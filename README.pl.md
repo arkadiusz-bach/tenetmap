@@ -262,7 +262,7 @@ Sekwencja mieści od 2 do 8 uczestników o unikalnych nazwach do 60 znaków oraz
 
 Projekt można połączyć z repozytorium na GitHubie. Od tej chwili aplikacja sama utrzymuje tam aktualną kopię projektu i nie ma żadnego przycisku synchronizacji. W menu **⋯** obok nazwy projektu wybierz **Integracja z GitHubem…**, podaj repozytorium w postaci `właściciel/nazwa` i wklej token dostępu. Zapis od razu sprawdza token, dostęp do repozytorium i włączone Issues, więc błąd widać jeszcze w formularzu.
 
-Token utwórz jako **fine-grained personal access token** tylko dla tego repozytorium, z uprawnieniami **Issues: Read and write** i **Contents: Read and write**. Uprawnienie **Metadata: Read-only** GitHub dodaje sam. Token klasyczny potrzebuje zakresu `repo`, a przy publicznym repozytorium wystarczy `public_repo`. Publiczne repozytorium wymaga osobnej zgody w formularzu, bo zadania, komentarze i mapa byłyby widoczne dla wszystkich.
+Token utwórz jako **fine-grained personal access token** tylko dla tego repozytorium, z uprawnieniami **Issues: Read and write** i **Contents: Read and write**. Uprawnienie **Metadata: Read-only** GitHub dodaje sam. Token klasyczny potrzebuje zakresu `repo`, a przy publicznym repozytorium wystarczy `public_repo`. Publiczne repozytorium wymaga osobnej zgody w formularzu, bo zadania, komentarze i mapa byłyby widoczne dla wszystkich. Commity kopii mapy aplikacja podpisuje adresem noreply Twojego konta na GitHubie, więc nie pokazują Twojego adresu e-mail.
 
 | W aplikacji | Na GitHubie |
 |---|---|

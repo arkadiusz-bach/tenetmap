@@ -797,6 +797,24 @@ class BackupTests(MirrorCase):
         self.assertEqual(repo.files("main"), {"README.md": b"# Tenetmap\n"})
         self.assertEqual(github_sync.summary("orders")["warnings"], [])
 
+    def test_commits_carry_the_private_address_of_the_account(self):
+        self.github.add_token("token-ewa", "ewa", name="Ewa Nowak")
+        github_sync.configure("orders", dict(repo=REPO, token="token-ewa"))
+        self.sync()
+        self.accept(update("cart", description="Check the items and the prices."))
+        self.sync()
+        ewa = ("Ewa Nowak", f"{self.github.accounts['ewa']}+ewa@users.noreply.127.0.0.1")
+        self.assertEqual(self.repo.authors("tenetmap"), [ewa, ewa])
+        # The first commit of an empty repository goes through another request and is signed the same way.
+        self.github.add_repo("anna/empty", empty=True)
+        github_sync.configure("orders", dict(repo="anna/empty", token=TOKEN))
+        self.sync()
+        anna = ("anna", f"{self.github.accounts['anna']}+anna@users.noreply.127.0.0.1")
+        repo = self.github.repo("anna/empty")
+        self.assertEqual((repo.authors("main"), repo.authors("tenetmap")), ([anna], [anna]))
+        self.assertEqual(github_sync._identity("https://api.github.com", dict(login="anna", id=17, name=None)),
+                         dict(name="anna", email="17+anna@users.noreply.github.com"))
+
     def test_backup_can_be_switched_off_and_sent_to_another_branch(self):
         self.connect(backup=False)
         self.sync()

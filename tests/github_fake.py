@@ -66,9 +66,9 @@ class Repo:
         self.objects[sha] = ("tree", dict(files))
         return sha
 
-    def commit(self, ref, files, message, parent=None):
+    def commit(self, ref, files, message, parent=None, author=None):
         tree = self.tree({path: self.blob(content) for path, content in files.items()})
-        body = dict(tree=tree, parents=[parent] if parent else [], message=message)
+        body = dict(tree=tree, parents=[parent] if parent else [], message=message, author=author)
         sha = _sha("commit", json.dumps(body, sort_keys=True).encode())
         self.objects[sha] = ("commit", body)
         self.refs[ref] = sha
@@ -79,14 +79,21 @@ class Repo:
         commit = self.objects[self.refs["heads/" + branch]][1]
         return {path: self.objects[sha][1] for path, sha in self.objects[commit["tree"]][1].items()}
 
-    def history(self, branch):
-        """Commit messages of a branch, newest first."""
-        messages, sha = [], self.refs.get("heads/" + branch)
+    def _commits(self, branch):
+        sha = self.refs.get("heads/" + branch)
         while sha:
             commit = self.objects[sha][1]
-            messages.append(commit["message"])
+            yield commit
             sha = commit["parents"][0] if commit["parents"] else None
-        return messages
+
+    def history(self, branch):
+        """Commit messages of a branch, newest first."""
+        return [commit["message"] for commit in self._commits(branch)]
+
+    def authors(self, branch):
+        """Name and e-mail on every commit of a branch, newest first."""
+        return [(commit["author"]["name"], commit["author"]["email"]) for commit in self._commits(branch)
+                if commit["author"]]
 
     def issue_labels(self, number):
         return [self.labels[key]["name"] for key in self.issues[number]["labels"]]
@@ -101,7 +108,8 @@ class FakeGitHub:
     def __init__(self):
         self.lock = threading.RLock()
         self.repos = {}
-        self.tokens = {}  # token -> dict(login, issues, contents, repos)
+        self.tokens = {}  # token -> dict(login, id, name, issues, contents, repos)
+        self.accounts = {}  # login -> id
         self.moved = {}  # old full name without case -> new full name
         self.faults = []
         self.log = []  # (method, path) of every request, in order
@@ -115,10 +123,11 @@ class FakeGitHub:
         repo = self.repos[full_name.casefold()] = Repo(full_name, **options)
         return repo
 
-    def add_token(self, token, login, issues=True, contents=True, repos=None, scopes=None):
+    def add_token(self, token, login, issues=True, contents=True, repos=None, scopes=None, name=None):
         """A fine-grained token with the given permissions, or a classic one when scopes are named."""
-        self.tokens[token] = dict(login=login, issues=issues, contents=contents, scopes=scopes,
-                                  repos=None if repos is None else {name.casefold() for name in repos})
+        self.accounts.setdefault(login, len(self.accounts) + 17)
+        self.tokens[token] = dict(login=login, id=self.accounts[login], name=name, issues=issues, contents=contents,
+                                  scopes=scopes, repos=None if repos is None else {repo.casefold() for repo in repos})
 
     def repo(self, full_name):
         return self.repos[full_name.casefold()]
@@ -227,7 +236,7 @@ class FakeGitHub:
         if token is None:
             raise Refused(401, "Bad credentials")
         if (method, path) == ("GET", "/user"):
-            return {"login": token["login"]}
+            return {"login": token["login"], "id": token["id"], "name": token["name"], "email": None}
         found = re.fullmatch(r"/repos/([^/]+/[^/]+)(/.*)?", path)
         if not found:
             raise Refused(404, "Not Found")
@@ -476,11 +485,18 @@ class FakeGitHub:
             files[entry["path"]] = entry["sha"]
         return 201, {"sha": repo.tree(files)}
 
+    @staticmethod
+    def _signature(token, named=None):
+        """Who a commit is by. A request that names nobody gets the account with its own e-mail address,
+        which is what GitHub does for an account that does not keep its address private."""
+        return named or {"name": token.get("name") or token["login"], "email": token["login"] + "@mail.example"}
+
     def commit_create(self, repo, token, query, body):
         self._object(repo, body["tree"], "tree")
         for parent in body.get("parents", []):
             self._object(repo, parent, "commit")
-        commit = dict(tree=body["tree"], parents=list(body.get("parents", [])), message=body["message"])
+        commit = dict(tree=body["tree"], parents=list(body.get("parents", [])), message=body["message"],
+                      author=self._signature(token, body.get("author")))
         sha = _sha("commit", json.dumps(commit, sort_keys=True).encode() + str(time.time()).encode())
         repo.objects[sha] = ("commit", commit)
         return 201, {"sha": sha}
@@ -489,7 +505,8 @@ class FakeGitHub:
         parent = repo.refs.get("heads/main")
         files = dict(repo.files("main")) if parent else {}
         files[path] = base64.b64decode(body["content"])
-        sha = repo.commit("heads/main", files, body["message"], parent)
+        sha = repo.commit("heads/main", files, body["message"], parent,
+                          self._signature(token, body.get("author") or body.get("committer")))
         return 201, {"commit": {"sha": sha}}
 
     ROUTES = (

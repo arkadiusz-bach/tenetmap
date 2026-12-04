@@ -262,7 +262,7 @@ A sequence holds 2 to 8 participants with unique names of up to 60 characters an
 
 You can connect a project to a GitHub repository. From then on the app keeps an up-to-date copy of the project there by itself, and there is no sync button. In the **⋯** menu next to the project's name, choose **GitHub integration…**, give the repository as `owner/name` and paste an access token. Saving checks the token, the access to the repository and whether Issues are on, so an error shows in the form.
 
-Create the token as a **fine-grained personal access token** for this repository only, with **Issues: Read and write** and **Contents: Read and write**. GitHub adds **Metadata: Read-only** by itself. A classic token needs the `repo` scope, or `public_repo` for a public repository. A public repository needs a separate consent in the form, because tasks, comments and the map would be visible to everyone.
+Create the token as a **fine-grained personal access token** for this repository only, with **Issues: Read and write** and **Contents: Read and write**. GitHub adds **Metadata: Read-only** by itself. A classic token needs the `repo` scope, or `public_repo` for a public repository. A public repository needs a separate consent in the form, because tasks, comments and the map would be visible to everyone. The app signs the commits of the map's copy with your account's noreply address from GitHub, so they do not show your e-mail.
 
 | In the app | On GitHub |
 |---|---|

@@ -1238,13 +1238,15 @@ class Mirror:
         client, git = self.client, self.client.repo_path("/git")
         ref = "/ref/heads/" + urllib.parse.quote(branch, safe="/")
         parent, base_tree, remote = None, None, {}
+        signature = _identity(client.api_url, client.get("/user"))
         try:
             parent = client.get(git + ref)["object"]["sha"]
         except GitHubError as error:
             if error.status == 409:
                 # An empty repository has no objects yet, and only the contents API can make the first commit.
                 client.write("PUT", client.repo_path("/contents/README.md"),
-                             {"message": "Tenetmap", "content": base64.b64encode(b"# Tenetmap\n").decode()})
+                             {"message": "Tenetmap", "content": base64.b64encode(b"# Tenetmap\n").decode(),
+                              **({"committer": signature} if signature else {})})
             elif error.status != 404:
                 raise
         if parent:
@@ -1261,7 +1263,8 @@ class Mirror:
             entries.append({"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]})
         tree = client.write("POST", git + "/trees", {"tree": entries, **({"base_tree": base_tree} if base_tree else {})})
         commit = client.write("POST", git + "/commits", {"message": message, "tree": tree["sha"],
-                                                         "parents": [parent] if parent else []})
+                                                         "parents": [parent] if parent else [],
+                                                         **({"author": signature} if signature else {})})
         if parent:
             client.write("PATCH", git + "/refs/heads/" + urllib.parse.quote(branch, safe="/"), {"sha": commit["sha"]})
         else:
@@ -1352,6 +1355,17 @@ def _html_url(api_url, repo):
     host = urllib.parse.urlsplit(api_url)
     base = "https://github.com" if host.netloc == "api.github.com" else f"{host.scheme}://{host.netloc}"
     return f"{base}/{repo}"
+
+
+def _identity(api_url, user):
+    """Who signs the commits of the copy: the account, under the address GitHub gives every account for
+    keeping its own e-mail private. A commit that names nobody may get the account's real address from
+    GitHub, and the branch of a public repository would show it to everyone."""
+    host = (urllib.parse.urlsplit(api_url).hostname or "").removeprefix("api.")
+    login, number = user.get("login"), user.get("id")
+    if not (host and login and number):
+        return None
+    return {"name": user.get("name") or login, "email": f"{number}+{login}@users.noreply.{host}"}
 
 
 def view(project_id):
