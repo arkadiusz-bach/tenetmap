@@ -1,16 +1,24 @@
 name: CI
 
+# Standard GitHub-hosted runners are free for public repositories. The workflow runs for main and for
+# pull requests only, cancels a run that a newer push replaces and stops a stuck job early.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   python:
     name: Python tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -21,6 +29,7 @@ jobs:
   frontend:
     name: Frontend tests and build
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -34,6 +43,7 @@ jobs:
   image:
     name: Image with MCP, export and review in a browser
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
