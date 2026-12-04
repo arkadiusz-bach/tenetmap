@@ -1,0 +1,27 @@
+{
+  "name": "tenetmap",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/app.jsx --bundle --format=esm --minify --outfile=web/app.js --legal-comments=linked"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-list": "3.35.1",
+    "@tiptap/extension-table": "3.35.1",
+    "@tiptap/extensions": "3.35.1",
+    "@tiptap/markdown": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "@xyflow/react": "12.12.1",
+    "lucide-react": "1.25.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

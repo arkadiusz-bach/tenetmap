@@ -1,0 +1,153 @@
+# Plan rozwoju Tenetmap
+
+[English](roadmap.md) · Polski
+
+Ten plan opisuje, czego brakuje, żeby Tenetmap spełniał swój cel, oraz w jakiej kolejności prowadzimy prace. Bieżące decyzje są w [decisions.pl.md](decisions.pl.md). Po zakończeniu etapu albo zmianie decyzji aktualizujemy ten plik.
+
+## 1. Cel
+
+Tenetmap jest jedną mapą projektu, której trzymają się ludzie i agenci. Na dużym projekcie agenci gubią ustalenia albo zmieniają je po cichu. Mapa zbiera plan, założenia i decyzje w jednym miejscu. Agent dostaje z niej wiążące zasady przez MCP i hooki, a człowiek widzi od ręki, co obowiązuje, kto nad czym pracuje i co czeka na jego decyzję. Tenetmap jest otwartym narzędziem ogólnego zastosowania, które można zintegrować z innymi platformami.
+
+| Tenetmap spełnia cel, gdy | Stan |
+|---|---|
+| Agent zna wiążące założenia bez czytania całej mapy | Działa. Spis na starcie sesji, podpowiedzi przy poleceniu, `get_rules` i `check_change` |
+| Żadne założenie nie zmienia się bez śladu | Działa. Osobne potwierdzenie w recenzji, blokada wyniku zadania, status i historia decyzji z imieniem recenzenta |
+| Na mapie widać, kto nad czym pracuje i co czeka na człowieka | Działa. Agent zapisuje pracę przez MCP. Karty i nagłówki zwiniętych grup pokazują zadania w toku, wyniki do odbioru, blokady, pytania i szkice, a filtry nad mapą podświetlają pracę |
+| Wynik pracy agenta odbiera człowiek | Działa. Agent zgłasza wynik do recenzji, a zadanie kończy człowiek przyciskiem **Przyjmij wynik** albo zwraca je z prośbą o poprawki |
+| Zmiana w kodzie wskazuje założenia i elementy mapy, których dotyczy | Odłożone do etapu D |
+| Nowa osoba uruchamia Tenetmap i podłącza swoje repozytorium bez pomocy autora | Częściowo. `tenetmap connect` podłącza repozytorium jednym poleceniem, a dokumentacja jest po angielsku z polskim tłumaczeniem. Brakuje wydań i opublikowanego obrazu |
+
+## 2. Co już działa
+
+- **Mapa.** Jedna mapa główna z dowolnie zagnieżdżonymi poddiagramami, zakładkami, hierarchią, grupami, etykietami i aktorami. Trzy widoki, jasny i ciemny motyw, wyszukiwanie, filtry etykiet i linki do elementów.
+- **Zmiany mapy.** Jeden szkic obejmuje wiele poddiagramów. Recenzja pokazuje różnice na mapie i na liście. Człowiek zatwierdza konkretną wersję, prosi o poprawki albo odrzuca szkic.
+- **MCP.** Streamable HTTP pod `/mcp` w wersjach protokołu 2025-11-25 i 2026-07-28: odczyt mapy i kontekstu elementu, zadania (`create_task`, `claim_task`, `update_task`, `record_result`), pytania do właściciela (`ask_owner`) oraz propozycje zmian. Token agenta nie pozwala zatwierdzić zmiany.
+- **Założenia.** Mapa jest źródłem prawdy. Agenci dostają założenia przez `get_rules`, `check_change` i hooki Claude Code oraz Codex. Zmiana założenia wymaga osobnego potwierdzenia, a wynik zadania jest odrzucany, gdy założenia zmieniły się w trakcie pracy. Założenie ma status **Obowiązuje**, **Propozycja** albo **Nieaktualne**, z następcą, uzasadnieniem i datą. Szczegóły: [agents.pl.md](agents.pl.md).
+- **Praca zespołu.** Uczestnicy z osobnymi tokenami agentów, odbiór wyniku przez człowieka, pytania agentów do właściciela, znaczniki pracy na kartach i w zwiniętych grupach, filtry pracy nad mapą, tablica zadań i graf zależności zadań.
+- **Panel asystenta.** Demo lokalne przygotowuje szkice. Z obrazem `agents` Claude albo Codex prowadzą rozmowę wyłącznie z narzędziami MCP Tenetmap. Panel pokazuje ich postęp na bieżąco i pozwala ich zatrzymać, a zmiany mapy czekają na zatwierdzenie. Strona **Dostęp agentów** loguje programy.
+- **Podłączenie repozytorium.** `tenetmap connect` przygotowuje hooki i serwer MCP dla Claude Code i Codex, a `tenetmap doctor` sprawdza połączenie.
+- **Kopia projektu.** `tenetmap export` i `tenetmap import` przenoszą projekt w pliku JSON, bez tokenów.
+- **Uruchomienie.** Docker Compose, SQLite z numerowanymi migracjami schematu, testy Python i JS, CI w GitHub Actions oraz generator dużej mapy z pomiarami w README.
+- **Kopia na GitHubie.** Projekt połączony z repozytorium ma tam automatyczną kopię: zadania jako issue z etykietami stanu, wykonawcy i miejsca na mapie, dziennik pracy w komentarzach, zależności jako „blocked by” oraz mapę, założenia i pełny eksport w osobnej gałęzi. Komentarze z GitHuba wracają do historii zadań. Szczegóły: [README.pl.md](../README.pl.md#synchronizacja-z-githubem).
+
+## 3. Czego brakuje
+
+| Brak | Skutek | Etap |
+|---|---|---|
+| Listy `assumptions` przy krokach i zbiory założeń to dwa osobne modele | Założenia kroków nie trafiają do spisu na starcie sesji | B |
+| Inspektor ma tylko zakładki **Szczegóły** i **Zadania** | Nie widać historii elementu ani powiązanego kodu | B, D |
+| Projekt nie może zdefiniować własnych typów węzłów | Planowane rozszerzenie z [decisions.pl.md](decisions.pl.md) czeka | B |
+| Poprawka szkicu Claude albo Codex wysyła programowi całą mapę w jednym żądaniu, z limitem 90 sekund i bez postępu | Poprawianie szkiców nie nadaje się do pracy na dużej mapie | C |
+| Brak powiązań kodu i pull requestów z mapą oraz analizy wpływu zmian w kodzie | Tenetmap nie widzi, czy kod trzyma się założeń | D |
+| Brak wydań, opublikowanego obrazu, listy zmian i przewodnika dla współtwórców | Nowa osoba musi zbudować Tenetmap ze źródeł | E |
+
+## 4. Zasady prowadzenia prac
+
+- Mapa pozostaje źródłem prawdy dla założeń. Ustalenia dotyczące samej aplikacji Tenetmap zapisujemy w [decisions.pl.md](decisions.pl.md).
+- Każdy etap kończy się testami i przejściem jego listy odbioru w przeglądarce.
+- Zmiana schematu danych wchodzi razem z migracją i testem na kopii starszej bazy.
+- Tenetmap nie zmienia repozytoriów projektów bez zgody ich właściciela. Przygotowuje pliki i pokazuje różnicę.
+- Prototyp korzysta z React, Pythona i SQLite. Docelową bazą jest PostgreSQL w osobnym kontenerze Docker Compose z własnym trwałym wolumenem.
+
+## 5. Etap A: praca widoczna na mapie
+
+Gotowe. Działają uczestnicy z osobnymi tokenami, zadania przez MCP przypięte do mapy, odbiór wyniku przez człowieka, rewizja założeń przy zadaniu, postęp na mapie, filtry pracy, zależności zadań i pytania do właściciela. Listę odbioru sprawdziliśmy w przeglądarce z dwoma klientami MCP o osobnych tokenach, w `tests/test_team.py` i `tests/workMarks.test.mjs` oraz w teście dwóch procesów korzystających ze wspólnej bazy SQLite.
+
+## 6. Etap B: jeden model założeń i decyzji
+
+1. **Jeden model założeń.** Każdy zbiór założeń ma własny rodzaj, a Tenetmap nie rozpoznaje go już po nazwie, np. „Założenia” albo „Założenia projektu”. Każde założenie ma ID, status i historię, także założenie zapisane dziś jako pozycja listy `assumptions` przy kroku. Migrację Tenetmap przygotowuje jako szkic do recenzji, więc właściciel widzi każdą zmianę. Po migracji spis na starcie sesji obejmuje wszystkie wiążące założenia.
+2. **Pełny zapis decyzji.** Założenie może mieć pola **Rozważane warianty** i **Skutki** obok uzasadnienia, daty i następcy. Taki wpis odpowiada rekordowi decyzji architektonicznej (ADR) bez osobnego typu dokumentu.
+3. **Historia elementu.** Zakładka **Historia** w inspektorze pokazuje, kto, kiedy i w którym szkicu zmienił element, z wartościami przed zmianą i po niej.
+4. **Zmiana założeń widoczna dla ludzi.** Po zatwierdzeniu zmiany założeń pasek nad mapą informuje, co się zmieniło w rewizji N, i prowadzi do różnicy. Dziś takie ostrzeżenie dostają tylko agenci przez hook.
+5. **Przegląd projektu.** Widok obszarów mapy z liczbą zadań według stanu, otwartych pytań i szkiców oraz z ostatnio zmienionymi założeniami.
+6. **Własne typy węzłów.** Projekt definiuje typy z ikoną i kolorem. Legenda i formularz korzystają z tej listy, a MCP ją udostępnia. To planowane rozszerzenie z [decisions.pl.md](decisions.pl.md).
+
+**Odbiór etapu B**
+
+- [ ] Po migracji `get_rules` zwraca każde wiążące założenie, także te zapisane wcześniej przy krokach. Liczba założeń przed migracją i po niej się zgadza.
+- [ ] Zastępuję założenie nowym, z wariantami i skutkami. Inspektor pokazuje oba założenia, a historia elementu pokazuje, kto i kiedy zatwierdził zmianę.
+- [ ] Dodaję typ „Ekran” z własną ikoną. Legenda go pokazuje, a agent tworzy taki węzeł przez MCP.
+
+## 7. Etap C: agenci w codziennej pracy
+
+1. **Panel na dużej mapie.** Rozmowa z Claude albo Codex już odczytuje mapę przez MCP, pokazuje postęp na bieżąco i można ją zatrzymać. Poprawka szkicu Claude albo Codex nadal wysyła całą mapę w jednym żądaniu. Powinna przechodzić przez tę samą rozmowę, z wybranym zakresem, sąsiednimi elementami i założeniami z `check_change`. Użytkownik widzi, które założenia trafiły do agenta.
+2. **Codex i Claude bez szukania w dokumentacji.** Gotowe. Gdy dostawca jest niedostępny, panel prowadzi do strony **Dostęp agentów**, która wyjaśnia obraz `agents`, logowanie i polecenie.
+3. **Podłączenie repozytorium jednym poleceniem.** Gotowe. `tenetmap connect --project ID` uruchomione w repozytorium tworzy lub uzupełnia `.claude/settings.json`, `.codex/hooks.json`, `.mcp.json` i `.codex/config.toml`. Najpierw pokazuje różnicę i zapisuje pliki dopiero po zgodzie. Claude Code i Codex dostają osobne połączenia agentów z tokenami poza repozytorium. Hooki wysyłają zapytanie do serwera, więc nie zależą od miejsca instalacji Tenetmap. `tenetmap doctor` sprawdza serwer, hooki, serwer MCP i token oraz to, czy agent łączył się z MCP i czy jego sesja dostała spis założeń. Opis: [agents.pl.md](agents.pl.md#podłączenie-repozytorium-projektu).
+4. **Aktualny protokół MCP.** Gotowe. Serwer obsługuje wersję 2026-07-28 (żądania bez stanu i bez `initialize`, `server/discover`, nagłówki `MCP-Protocol-Version`, `Mcp-Method` i `Mcp-Name` sprawdzane z treścią żądania, wskazówki `ttlMs` i `cacheScope`) obok wersji 2025-11-25 z `initialize`. `scripts/mcp_client.py` mówi w obu wersjach (`--protocol`). Claude Code 2.1.334 łączy się w wersji 2026-07-28. Próba z Codex jest jeszcze do zrobienia.
+5. **Dopasowanie po znaczeniu, opcjonalnie.** `check_change` porównuje słowa, więc nie łączy synonimów, np. „zwrot” i „oddanie pieniędzy”. Opcjonalny lokalny model wektorowy poprawi dopasowanie. Domyślnie pozostaje wyłączony, żeby Tenetmap działał offline i bez dodatkowych zależności.
+
+### Agenci w terminalu i na desktopie
+
+Zewnętrzny agent łączy się z serwerem MCP Tenetmap jako klient. Punktem wejścia jest rozmowa użytkownika z agentem. Na prośbę „pokaż otwarte zadania” wystarcza odczyt. Na prośbę „podejmij zadanie dotyczące ponowienia płatności” agent wybiera pasujący wpis, podejmuje go i po wykonaniu zgłasza wynik. Inny klient może później odczytać to samo zadanie po ID. Mapa służy do śledzenia pracy i przeglądania zmian.
+
+**Odbiór etapu C**
+
+- [ ] W terminalu proszę agenta o zapisanie zadania. W aplikacji desktopowej proszę drugiego agenta o znalezienie i podjęcie tego zadania. Po zgłoszeniu wyniku mogę go odczytać w obu klientach i w widokach zadań Tenetmap.
+- [ ] Na dużej mapie, np. z `scripts/large_map.py`, panel z Claude zmienia jeden krok. Widzę postęp i mogę zatrzymać pracę. Agent dostał tylko zakres i pasujące założenia.
+- [ ] W nowym repozytorium uruchamiam `tenetmap connect`, zatwierdzam różnicę i startuję Claude Code oraz Codex. Oba dostają spis założeń na starcie sesji. Claude Code 2.1.334 sprawdziliśmy w testowym repozytorium: dostał spis założeń na starcie, hook przed poleceniem zadziałał, a MCP przyjął token z `headersHelper`. Bez zaakceptowanego zaufania do katalogu Claude Code nie uruchamia `headersHelper`, co `tenetmap doctor` wykrywa. Próba z Codex jest jeszcze do zrobienia.
+- [x] Klient MCP w wersji 2025-11-25 i klient w wersji 2026-07-28 przechodzą ten sam scenariusz z `scripts/mcp_client.py`. Sprawdzone w `tests/test_mcp_protocol.py` (`demo` i `demo-work` w obu wersjach) i z Claude Code 2.1.334, który połączył się w wersji 2026-07-28 bez `initialize`.
+
+## 8. Etap D: kod i GitHub
+
+Odłożone. Termin wybiera właściciel projektu.
+
+**Zrobione poza kolejnością: kopia projektu na GitHubie.** Po podaniu repozytorium i tokenu aplikacja sama utrzymuje issue zadań, etykiety, komentarze z dziennika pracy, powiązania „blocked by” i pliki projektu w osobnej gałęzi, a komentarze z GitHuba zapisuje w historii zadań (`github_sync.py`, opis w [README.pl.md](../README.pl.md#synchronizacja-z-githubem)). Korzysta z osobistego tokenu właściciela i odpytuje GitHuba co pół minuty. Punkty poniżej pozostają do zrobienia. GitHub App i webhooki z punktu 3 mogą później zastąpić token i odpytywanie.
+
+1. **Powiązania kodu z mapą.** Plik `.tenetmap/bindings.yml` w repozytorium kodu przypisuje wzorce ścieżek do ID elementów i założeń. Plik ma wersję, a wynik analizy podaje regułę, która zadziałała.
+2. **Analiza lokalna.** `tenetmap impact --base main` wskazuje elementy i założenia dotknięte przez diff. Uwzględnia zmianę nazwy pliku i podaje pliki bez reguły. Narzędzie MCP `get_change_impact` i filtr **Wpływ tej zmiany** korzystają z tego samego modułu.
+3. **GitHub.** GitHub App z odczytem PR, narzędzie `link_pull_request` oraz stan PR, recenzje i scalenie w zakładce **Kod i PR**. Webhooki z weryfikacją podpisu i deduplikacją według `X-GitHub-Delivery`. Lokalnie przycisk **Synchronizuj teraz**.
+4. **Kontrola w CI.** Akcja GitHub dopisuje do PR komentarz z założeniami, których dotyczy zmiana. Na początku tylko informuje. Później może wymagać odwołania do ID założenia w opisie PR.
+5. **Adaptery.** Wspólny interfejs dla kolejnych platform, np. GitLab, Jira i Azure DevOps.
+
+**Odbiór etapu D**
+
+- [ ] **Pull request.** Podpinam istniejący PR. Widzę jego stan, autorów recenzji, moment żądania poprawek, późniejszą rewizję i informację o scaleniu albo zamknięciu. Dwie identyczne dostawy webhooka dają jedno zdarzenie. Spóźniona dostawa nie cofa aktualnego stanu.
+- [ ] **Wpływ kodu.** Zmieniam jeden plik przykładowej polityki. Widzę bezpośrednie trafienia, pośrednio powiązany raport i agenta pracującego nad inną dotkniętą gałęzią. Sprawdzam także zmianę nazwy, plik bez reguły i nową rewizję PR. Dla równoważnego diffu oraz tej samej wersji reguł CLI, MCP i interfejs zgadzają się co do trafień.
+
+## 9. Etap E: wydanie open source
+
+Gotowe:
+
+- **Licencja.** MIT w pliku `LICENSE` i w polu `license` w `package.json`. Zależności są zgodne: pakiety JS mają licencje MIT, ISC i BSD-3-Clause, a serwer korzysta tylko z biblioteki standardowej Pythona. Informacje o licencjach bibliotek frontendu są w `app.js.LEGAL.txt`.
+- **Język.** Kod pisze po angielsku, a polskie tłumaczenie jest w `locales/pl.json`, wspólnym dla serwera, `tenetmap` i interfejsu (`i18n.py`, `src/i18n.mjs`). Serwer odpowiada w języku żądania: z przełącznika języka, a bez niego w języku przeglądarki. `tenetmap` mówi językiem powłoki. `tests/test_i18n.py` sprawdza, że katalog tłumaczy dokładnie oznaczone teksty i zachowuje ich pola. Dokumentacja jest po angielsku, z polską wersją obok każdego pliku.
+- **Dane i migracje.** SQLite ma numerowane migracje schematu. `tests/test_migrations.py` otwiera zrzuty baz zapisanych przez kod schematów 1–3 (`tests/fixtures/schema-N.sql`) i sprawdza, że mapy, szkice, historia, wyniki zadań i połączenia agentów przechodzą aktualizację bez zmian. Przed każdą nową migracją powstaje zrzut bieżącego schematu (`tests/fixtures/make_schema_fixture.py`). `tenetmap export` i `tenetmap import` przenoszą projekt w pliku JSON, bez tokenów. Import nigdy nie zastępuje istniejącego projektu, a z `--as` tworzy kopię z nowymi ID szkiców.
+- **CI.** `.github/workflows/ci.yml` uruchamia w GitHub Actions testy Python i JS oraz buduje frontend i obraz. Na świeżym kontenerze przechodzi scenariusz MCP z `scripts/mcp_client.py` w obu wersjach protokołu, eksport i import projektu oraz zatwierdzenie szkicu agenta w przeglądarce (`tests/e2e_scenario.py`). Dependabot pilnuje zależności JS, obrazów bazowych i akcji.
+- **Bezpieczeństwo.** [security.pl.md](security.pl.md) opisuje model zagrożeń: kto ma jaki dostęp, zabezpieczenia (pętla zwrotna, nagłówki `Host` i `Origin`, tokeny MCP zapisane jako skróty, decyzje tylko dla człowieka) i ich granice. Interfejs nie ma logowania, więc nie wolno go wystawiać w sieci. Agent z powłoką na tym samym komputerze może ustawić te nagłówki i podać się za właściciela, dlatego polecenia agentów powinny działać w piaskownicy bez sieci. Tryb zespołowy wymaga logowania i TLS.
+
+Do zrobienia:
+
+1. **Wydania.** Obraz Docker w GitHub Container Registry dla amd64 i arm64, wersje według semver, `CHANGELOG.md` i notatki do wydań. Start jednym poleceniem `docker compose up -d` z trwałym wolumenem danych. Narzędzia `tenetmap connect`, `tenetmap doctor` i `tenetmap impact` jako pakiet instalowany przez `pipx`.
+2. **Dokumentacja dla nowych osób.** README wyjaśnia, do czego służy Tenetmap, pokazuje zrzut ekranu, start w trzech poleceniach oraz podłączenie Claude Code i Codex. Osobne dokumenty opisują architekturę, model danych i kontrakt MCP. Do tego `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, szablony zgłoszeń i ten plan jako roadmapa.
+3. **Demo.** Fikcyjny proces zamówienia z odrzuconą płatnością z `seed.py` ma już zadania w każdym stanie. Dostanie wiążące założenia, uczestników i oczekujący szkic. Drugim przykładem może być własna mapa Tenetmap z jego założeniami i tym planem. Generator `scripts/large_map.py` służy do prób wydajności.
+
+**Odbiór etapu E**
+
+- [ ] Osoba, która nie zna polskiego, uruchamia Tenetmap na czystym komputerze jednym poleceniem z README. Otwiera demo i łączy Claude Code albo Codex z własnym repozytorium.
+- [ ] Repozytorium i obraz nie zawierają tokenów, prywatnych map ani danych z `.local/`.
+- [ ] CI przechodzi na świeżym forku. Kroki CI już przechodzą lokalnie na obrazie zbudowanym z repozytorium.
+- [ ] Aktualizacja z wersji 0.1.0 do kolejnej zachowuje mapy, szkice i historię. Tak samo są już sprawdzane bazy schematów 1–3 (`tests/test_migrations.py`). Zrzut bazy wydania 0.1.0 dojdzie przy wydaniu.
+
+## 10. Kolejność i rozmiar
+
+| Krok | Zakres | Rozmiar | Uwagi |
+|---|---|---|---|
+| 1 | Etap A: praca widoczna na mapie | Duży | Gotowe |
+| 2 | Etap C: panel, `tenetmap connect`, MCP | Średni | Podłączenie repozytorium i protokół MCP są gotowe. Zostały panel na dużej mapie i próba z Codex |
+| 3 | Etap E: przygotowanie wydania 0.1.0 | Duży | Licencja, język, migracje, CI i bezpieczeństwo są gotowe. Zostały wydania, dokumentacja dla nowych osób i demo |
+| 4 | Etap B: jeden model założeń i decyzji | Średni | Może wejść do wydania 0.2 |
+| 5 | Etap D: kod i GitHub | Bardzo duży | Kopia zadań i mapy na GitHubie działa. Reszta po decyzji właściciela |
+
+Rozmiary są względne. Proponowane pierwsze wydanie 0.1.0 obejmuje to, co działa dziś, oraz etapy A, C i E. Główna wartość Tenetmap, czyli agenci trzymający się założeń i człowiek kierujący ich pracą, działa bez GitHuba. Wersje 0.x działają lokalnie dla jednej osoby. Serwer zespołowy z logowaniem przyjdzie po pierwszych użytkownikach.
+
+### Migracja z SQLite do PostgreSQL
+
+Termin migracji pozostaje otwarty. Przed przełączeniem aplikacji przeniesiemy kopię istniejącej bazy i sprawdzimy kompletność map, szkiców, zadań, wykonawców i historii. Na PostgreSQL powtórzymy test dwóch niezależnych agentów podejmujących równocześnie to samo zadanie. Dokładnie jedna transakcja ma zapisać wykonawcę, status i wpis w historii, a drugi agent ma otrzymać konflikt.
+
+## 11. Ryzyka
+
+- **Zmiany w Claude Code i Codex.** Format hooków i konfiguracji MCP się zmienia. Hooki pozostają cienkie, a `tenetmap doctor` i CI sprawdzają je na bieżących wersjach.
+- **Dopasowanie słowne.** `check_change` nie łączy synonimów. Agent nadal czyta całe grupy założeń przez `get_rules`, a dopasowanie po znaczeniu jest opcją z etapu C.
+- **Duże mapy i wiele osób.** Projekt jest zapisany jako jeden dokument JSON. Przy tysiącach elementów spowalnia to zapis i utrudnia równoczesną pracę wielu osób. Tryb zespołowy wymaga osobnych tabel i migracji.
+- **Model zaufania.** Interfejs ufa każdemu, kto ma dostęp do lokalnego portu. README i [security.pl.md](security.pl.md) jasno zabraniają wystawiania go w sieci bez logowania.
+- **Utrzymanie po wydaniu.** Zgłoszenia i pytania zajmą czas. Pomogą szablony zgłoszeń, jasno opisany zakres i oznaczone zadania dla nowych osób.
+- **Zmiany protokołu MCP.** Wersja 2026-07-28 zmienia transport. Obsługa dwóch wersji i testy zgodności ograniczają to ryzyko.

@@ -1,0 +1,132 @@
+# Agents and the project map
+
+English · [Polski](agents.pl.md)
+
+The Tenetmap map is the source of truth for a project's assumptions. An agent gets the binding assumptions from the map at the start of a session and learns about their changes before each command. Tenetmap also does not let anyone change an assumption, or hand in work done on outdated assumptions, without a trace.
+
+## What an agent gets
+
+| When | From | What goes into the context |
+|---|---|---|
+| Session start, also after `/clear` and context compaction | The `SessionStart` hook, i.e. `POST /api/hook/session-start` | The list of binding assumptions: groups with their IDs and the names of the assumptions, up to 9000 characters. At the end, a short list of the assumptions that are not binding |
+| Before each command of the user | The `UserPromptSubmit` hook, i.e. `POST /api/hook/prompt` | After a change of the assumptions: a warning and the full text of the changed or removed assumptions. Up to 4 assumptions that clearly match the command, with fragments of their text. A session that did not get the list at its start gets it with its first command. When nothing changed and nothing matches, the hook adds nothing |
+| Before a change in the code or on the map | MCP `check_change` or `GET /api/check` | The assumptions that the described change may concern, best matches first, with fragments of their text |
+| When the agent asks | MCP `get_rules` or `GET /api/rules` | The full text of chosen assumptions or of a whole group, search by text, changes since a given revision |
+
+The 9000-character limit comes from the hooks. Claude Code cuts hook output above 10,000 characters and keeps only the start. Codex accepts about 2500 tokens by default, so `.codex/hooks.json` sets `additionalContextLimit`. When the list is longer, the hook shows only the groups with the number of their assumptions.
+
+The hints at a command come from `/api/check` with a higher threshold (`min_score=1.35`, at least 2 matching words) and fit in 2500 characters. A command unrelated to the assumptions, e.g. “Refactor the HttpClient”, gets nothing. The parameter `relevant=N` in the hook's address changes the number of hints, and `relevant=0` turns them off.
+
+The server records the map revision each session saw in the `hook_sessions` table and removes the record after 30 days without contact. This record does not change the map, so it does not refresh the views in the browser. The hook command always ends with code 0, because code 2 would block the user's command. When Tenetmap is down, the agent gets a warning at the start to ask the person.
+
+### `get_rules` and `/api/rules`
+
+| MCP parameter | HTTP parameter | Effect |
+|---|---|---|
+| no filters | no filters | A compact index: `id`, `label`, `group_id`, `path`, `changed_revision` |
+| `ids` | `ids=a,b` | IDs of assumptions or of groups that contain them. Returns the full text |
+| `query` | `q=word` | Search in the name, description and content of the assumptions |
+| `full` | `full=1` | The full text for the whole selection |
+| `since_revision` | `since=N` | Only the assumptions changed after revision N, and the list of removed ones |
+| — | `format=md`, `limit=characters` | Text ready for a hook or a terminal, optionally shortened |
+
+The HTTP response has the headers `X-Tenetmap-Revision` and `X-Tenetmap-Count`. Assumptions with the status proposal or superseded do not go into `rules`, and the index lists them in `not_binding`. In `since` mode, the ones that changed after revision N are in `removed` with their status.
+
+### `check_change` and `/api/check`
+
+An agent describes a planned change in plain text, e.g. the user's command or the description of a pull request. Tenetmap returns the binding assumptions that this change may concern, with fragments of their text. The result shows what to read before the work. It does not judge whether the change follows the assumptions.
+
+| MCP parameter | HTTP parameter | Effect |
+|---|---|---|
+| `description` | `text` | The description of the change. Assumptions whose ID appears in it are always in the result |
+| `element_ids` | `ids=a,b` | The map elements the change concerns. Adds the assumptions that lie in these elements and the `assumptions` lists of the elements and their parents |
+| `limit` | `limit=N` | At most N assumptions, from 1 to 30, 8 by default |
+| — | `min_score=0.45`, `min_terms=1` | The match threshold and the least number of matching words |
+| — | `format=md`, `chars=characters` | Text ready for an agent or a terminal, optionally shortened |
+
+Each assumption in the result has a `reason`: `element` (it lies in a given element), `id` (its ID is in the description) or `text` (words match). With `text` there are also `score`, `matched` and `snippets`. The match compares word stems with BM25. The name of an assumption weighs three times as much as its description and content. A score of 1 is roughly one word that occurs in only one assumption, so the thresholds do not depend on the number of assumptions. The HTTP response has the headers `X-Tenetmap-Revision` and `X-Tenetmap-Count`.
+
+```sh
+curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
+  --data-urlencode 'text=Retry a payment declined by the card once more'
+```
+
+## Connecting a project repository
+
+The owner of a project repository connects it with one command in the repository's directory. Tenetmap itself changes nothing in it.
+
+```sh
+cd path/to/your/repository
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+```
+
+The server serves the same file as `scripts/tenetmap.py`, so in a checkout of the sources `python3 path/to/tenetmap/scripts/tenetmap.py connect …` works too. The script needs Python 3.8 or newer, and the hooks need `curl`.
+
+`tenetmap connect` shows the differences in the files and the connections it will create on the server, and writes them only after you confirm. `--dry-run` only shows the changes, `--yes` saves without asking, and `--clients claude` or `--clients codex` connects one program. Running it again changes nothing unless something is missing.
+
+| File in the repository | What `tenetmap connect` adds |
+|---|---|
+| `.claude/settings.json` | The `SessionStart` and `UserPromptSubmit` hooks for Claude Code |
+| `.codex/hooks.json` | The same hooks for Codex, with `additionalContextLimit` |
+| `.mcp.json` | The MCP server `tenetmap` for Claude Code |
+| `.codex/config.toml` | The MCP server `tenetmap` for Codex |
+
+- **Hooks without paths.** A hook is one `curl` command. It sends the server the JSON it got from the client and prints the answer, so it does not depend on where Tenetmap is installed. Other hooks and settings in these files stay, and an earlier Tenetmap hook is replaced.
+- **Own connections and tokens.** Each program gets its own agent connection, e.g. “Claude · shop” and “Codex · shop”, limited to the project. The token goes to `~/.config/tenetmap/headers/` with mode `0600`, not to the repository, so you can commit the repository's files to git. The clients read it with a `headersHelper` command (Claude Code) and `http_headers_helper` (Codex). When the token file is lost, `tenetmap connect` issues a new token for the connection. It does not turn back on a connection switched off in the **Members** view.
+- **Consent in the clients.** At its first start, Claude Code asks for consent to the MCP server from `.mcp.json`. Codex loads `.codex/hooks.json` and `.codex/config.toml` only in a trusted project, and runs the hooks only after they are approved in `/hooks`. Every change of the hooks file needs a new approval.
+
+`tenetmap doctor` checks the connection: the server, the project, the hooks, the MCP server and the token, and also whether the agent connected to MCP and whether its last session got the list of assumptions. For each problem it gives a fix and ends with code 1. It reads the project's ID from the repository's hooks. Checking the token does not change the connection's time of last use, so `tenetmap doctor` does not mistake its own request for the agent's work.
+
+## Protection against silent changes of assumptions
+
+- **Draft review.** Each version of a draft has a list `rule_changes`: added, changed and removed project assumptions and changed assumption lists of steps. The review panel shows it above the differences. The approve button works only after the confirmation is checked. The API `/api/decision` rejects `approve` without `confirm_rules: true`.
+- **Draft list and history.** A draft that changes assumptions has the mark “Assumptions: N”. The approval event in the history records which assumptions changed.
+- **Tasks.** `record_result` rejects a result when, after the task was claimed, the project's assumptions or the assumptions of the elements the task is pinned to changed. The message lists the changes. The agent reads them with `get_rules`, checks the result and submits it again with `rules_revision` equal to the current revision. The task records this revision. When an assumption changes after the work started, the task gets the mark **To check again** in the interface, and `get_task` returns these changes in `rules_drift`.
+- **What counts as a change of an assumption.** A change of the name, type, description, assumption text, status, successor, rationale or decision date. Also entering or leaving an assumption collection, e.g. by moving a whole group. Moving a card, a label, or moving within a collection is not a change.
+
+## Tasks and accepting results
+
+Agents write tasks over MCP, usually at a person's request in a terminal or a desktop app. The person follows the work in the **Task board** and **Team work** views and accepts the results.
+
+1. `create_task` saves a task with a stable ID. `description` says what to do, and `criteria` when the person will accept the result. `owner` assigns the task to a member by the name from the **Members** view, e.g. to another agent connection. `reviewer` names the person who accepts the result. Only its assignee can claim an assigned task. `depends` names tasks that already exist, so dependencies cannot form a cycle. A task can be claimed only after the tasks it depends on are done.
+2. Every task is pinned to the map. `create_task` requires `anchors`, at least one existing node or arrow that the work concerns. When the work fits no element, the agent does not create the task but proposes the missing element with `propose_map_change` or asks the owner. The pin changes later through a map draft, with an `update` operation of kind `task` and `values.anchors`. A draft that would leave an open task without any element is rejected.
+3. The assignee finds their work with `list_work` and `mine: true`, reads the context with `get_task` and `get_element_context`, and starts the work with `claim_task`.
+4. `update_task` sets `in_progress` or `blocked` with a note, and `todo` gives the task back. `record_result` submits the result and sets the state “To review”.
+   During the work the agent keeps the task's log with `comment_task`. After each important step it adds a short entry of kind `progress` (what it did), `finding` (what it found out), `decision` (what it chose and why) or `summary` (the state of the work, e.g. before a break). In `minutes` it gives the time spent on the step, and the text can be Markdown. The agent reads the owner's comments in the history returned by `get_task`. The entries and the state changes make up the task's history, shown in the task's details and in the card of the map element the task is pinned to.
+5. A person closes the task. **Accept the result** sets the state “Done”. **Request changes** brings back the state “In progress” with a comment in `review_feedback`. The agent fixes the work and submits a new result with a new `request_id`.
+6. When the owner connected the project to GitHub, each task has its issue there, and the app updates it by itself. `get_task` then returns the field `issue` with the repository, the number and the address. An agent working in that repository writes `#number` in a commit or a pull request description, so that the work shows at the issue. It does not close the issue with words like `Fixes #number` and does not edit it by hand. The task's state changes only over MCP, and the person's acceptance of the result closes the issue. Comments written on GitHub by people with access to the repository appear in the task's history with the field `origin`.
+
+Each agent connection has its own token. A connection limited to one project is refused on other maps. Turning a connection off in the **Members** view cuts its token off at once.
+
+## Questions to the owner
+
+When the map and the assumptions do not settle a decision, an agent does not guess. `ask_owner` saves a question pinned to a map element (`element_id`), a task (`task_id`) or both. In `options` the agent gives the answers it considers, and in `context` what it already knows. Repeating it with the same `request_id` returns the same question.
+
+The person answers in the app or closes the question without an answer. The agent reads the state and the answer with `get_question` or `list_questions` with `mine: true`, and also sees the questions at an element in `get_element_context`. Until then it does the work that does not depend on the answer.
+
+An answer points the way but is not an assumption. It binds agents only when the person adds it to the map. **Save as an assumption** prepares such a draft, and the assumption binds once the draft is approved.
+
+## Assumption status
+
+| Status | On the map | For agents |
+|---|---|---|
+| `accepted`, the default | A plain card | Binding: the list at session start, `get_rules`, `check_change`, the task result lock |
+| `proposed` | A dashed frame and the mark “Proposal” | Not binding. The list names them separately as proposals |
+| `superseded` | A faded, struck-through card with the mark “Superseded” | Not binding. The list gives the successor |
+
+You do not need to delete a superseded assumption. Set `status` to `superseded`, give the successor in `superseded_by` and add a `rationale` (why it was decided so) and `decided` (the date of the decision as YYYY-MM-DD). The assumption stays on the map as a record of the decision, and agents see what replaced it. Only another assumption can be a successor. Tenetmap refuses to delete an assumption that is the successor of another one. To accept a proposal, set `status` to `accepted`. Tenetmap stores this status as a missing field.
+
+```json
+{"op": "update", "kind": "node", "id": "rule-retry-once",
+ "values": {"status": "superseded", "superseded_by": "rule-retry-twice",
+            "rationale": "Customers asked for a second attempt.", "decided": "2026-11-13"}}
+```
+
+In the assumption form, the same fields are **Assumption status**, **Decision date**, **Superseded by** and **Rationale**. The inspector shows a section “Decision” with links to the successor and to the assumptions this one replaces.
+
+## Limits
+
+- The list at session start covers the project's assumptions, the collections named “Assumptions…”. The agent gets the `assumptions` lists at steps with `get_element_context`. The review and the task result lock protect them too.
+- `check_change` compares words, not meaning. A synonym without a common stem, e.g. “refund” and “money back”, is not matched. The result may also point at an assumption that is similar only in its words.
+- The Codex documentation does not say how Codex runs `http_headers_helper`. `tenetmap connect` writes this command as `sh -c '…'`, which works both in a shell and after splitting into words. If Codex still does not connect to MCP, `tenetmap doctor` shows it.
+- Tenetmap does not check code yet. An agent can change the behavior of the product against an assumption without changing the map. The next step is references to assumption IDs in pull requests and a check in CI.

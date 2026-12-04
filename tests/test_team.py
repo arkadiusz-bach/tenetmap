@@ -1,0 +1,501 @@
+"""People, agent connections and the owner's decisions on tasks (team.py), down to MCP and HTTP."""
+
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from unittest.mock import patch
+
+import mcp_transport
+import server
+import store
+import team
+from scripts.mcp_client import Client
+
+
+def update(key, kind="node", **values):
+    return {"op": "update", "kind": kind, "id": key, "values": values}
+
+
+class Database(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "map.sqlite3"
+        env = patch.dict(os.environ, {"MAP_DB": str(self.path)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.initial = store.map_data("orders")
+
+    def accept(self, *operations):
+        revision = store.map_data("orders")["revision"]
+        draft = store.propose("orders", revision, list(operations), "Codex", "A change")
+        store.decide(draft["id"], draft["version"], "approve", "Anna")
+        return store.map_data("orders")["revision"]
+
+    def events(self, task_id):
+        return [event["event"] for event in team.get_task("orders", task_id)["history"]]
+
+
+class SchemaTests(Database):
+    def test_schema_1_database_is_upgraded_in_place(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("DROP TABLE members")
+            db.execute("PRAGMA user_version=1")
+            db.commit()
+        self.assertEqual(store.map_data("orders"), self.initial)
+        self.assertEqual(team.members(), [])
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], store.SCHEMA_VERSION)
+
+    def test_database_from_a_newer_version_is_refused(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute(f"PRAGMA user_version={store.SCHEMA_VERSION + 1}")
+            db.commit()
+        with self.assertRaises(RuntimeError):
+            store.map_data("orders")
+
+
+class MemberTests(Database):
+    def test_owner_name_replaces_the_generic_reviewer(self):
+        self.assertEqual(team.owner_name(), store.LOCAL_REVIEWER)
+        for name in ("local reviewer", "recenzent lokalny", "  ", "x" * 61):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                team.set_owner(name)
+        team.add_member("human", "Eve")
+        with self.assertRaises(store.Conflict):
+            team.set_owner("eve")
+        team.set_owner("Alex")
+        team.set_owner("Alexandra")
+        self.assertEqual(team.owner_name(), "Alexandra")
+        self.assertEqual([m["id"] for m in team.members() if m["kind"] == "human"], ["eve", "owner"])
+        with self.assertRaises(ValueError):
+            team.revoke_member(store.OWNER_ID)
+        self.assertEqual(team.member_name("alexandra", "human"), "Alexandra")
+        team.revoke_member("eve")
+        with self.assertRaises(ValueError):
+            team.member_name("Eve")
+        team.restore_member("eve")
+        self.assertEqual(team.member_name("EVE"), "Eve")
+
+    def test_owner_continues_a_map_draft_after_naming_themselves(self):
+        revision = self.initial["revision"]
+        first = [update("cart", description="Check the items.")]
+        second = [update("cart", description="Check the items and the prices.")]
+        # A draft saved before drafts recorded their source still counts as the browser's.
+        legacy = store.propose("orders", revision, first, store.LOCAL_REVIEWER, "Description")
+        team.set_owner("Alex")
+        continued = store.propose("orders", revision, second, "Alex", "Description", legacy["id"], legacy["version"], ui=True)
+        self.assertEqual((continued["version"], continued["author"], continued["source"]), (2, "Alex", "ui"))
+        with self.assertRaises(PermissionError):
+            store.propose("orders", revision, first, "Codex", "Takeover", legacy["id"], continued["version"])
+        agent = store.propose("orders", revision, first, "Codex", "The agent's draft")
+        with self.assertRaises(PermissionError):
+            store.propose("orders", revision, second, "Alex", "Takeover", agent["id"], agent["version"], ui=True)
+
+    def test_agent_connection_has_its_own_revocable_token(self):
+        member, token = team.add_member("agent", "Claude · Linux · Shop", guardian="Alex",
+                                        environment="WSL, ~/shop", project_id="orders")
+        self.assertEqual(member["id"], "claude-linux-shop")
+        self.assertTrue(member["has_token"])
+        self.assertNotIn("token_hash", member)
+        self.assertEqual(team.authenticate(token),
+                         {"id": "claude-linux-shop", "name": "Claude · Linux · Shop", "project_id": "orders"})
+        listed = next(m for m in team.members() if m["id"] == member["id"])
+        self.assertIsNotNone(listed["last_seen"])
+        self.assertEqual((listed["guardian"], listed["environment"]), ("Alex", "WSL, ~/shop"))
+        self.assertIsNone(team.authenticate(token + "x"))
+        self.assertIsNone(team.authenticate(""))
+
+        with self.assertRaises(store.Conflict):
+            team.add_member("agent", "claude · linux · shop")
+        with self.assertRaises(ValueError):
+            team.add_member("agent", store.LOCAL_REVIEWER)
+        with self.assertRaises(ValueError):
+            team.add_member("agent", store.FORMER_LOCAL_REVIEWER)  # the same name before the English interface
+        with self.assertRaises(ValueError):
+            team.add_member("human", "Eve", environment="Linux")
+        with self.assertRaises(ValueError):
+            team.add_member("robot", "R2")
+        with self.assertRaises(store.NotFound):
+            team.add_member("agent", "Guest", project_id="missing")
+        self.assertEqual(team.add_member("human", "Eve")[1], None)
+
+        _, second = team.issue_token(member["id"])
+        self.assertIsNone(team.authenticate(token))
+        self.assertEqual(team.authenticate(second)["id"], member["id"])
+        self.assertIsNotNone(team.revoke_member(member["id"])["revoked"])
+        self.assertIsNone(team.authenticate(second))
+        with self.assertRaises(ValueError):
+            team.restore_member(member["id"])
+        _, third = team.issue_token(member["id"])  # A switched-off connection returns with a new token.
+        self.assertEqual(team.authenticate(third)["id"], member["id"])
+        with self.assertRaises(ValueError):
+            team.issue_token("eve")
+
+    def test_builtin_agents_follow_their_token_files_until_revoked(self):
+        team.register_builtin("agent", "Codex MCP", "first")
+        team.register_builtin("panel-demo", "Local demo", "panel", internal=True)
+        self.assertEqual(team.authenticate("first")["name"], "Codex MCP")
+        team.register_builtin("agent", "Codex MCP", "second")  # The file changed between two starts.
+        self.assertIsNone(team.authenticate("first"))
+        self.assertEqual(team.authenticate("second")["id"], "agent")
+        team.revoke_member("agent")
+        team.register_builtin("agent", "Codex MCP", "second")  # A restart does not switch it back on.
+        self.assertIsNone(team.authenticate("second"))
+        _, token = team.issue_token("agent")
+        team.register_builtin("agent", "Codex MCP", token)
+        self.assertEqual(team.authenticate(token)["id"], "agent")
+        for action in (team.issue_token, team.revoke_member):
+            with self.subTest(action=action.__name__), self.assertRaises(ValueError):
+                action("panel-demo")
+        with self.assertRaises(ValueError):
+            team.member_name("Local demo")  # The panel's identities take no assignments.
+        team.add_member("agent", "Gemini")
+        with self.assertRaises(store.Conflict):
+            team.register_builtin("gemini", "Gemini", "x")
+
+
+class TaskTests(Database):
+    def test_only_a_person_closes_a_task(self):
+        store.claim_task("orders", "t-retry", "Codex")
+        with self.assertRaises(PermissionError):
+            store.update_task("orders", "t-retry", "Codex", status="done")
+        with self.assertRaises(ValueError):
+            store.update_task("orders", "t-retry", "Codex", status="review")
+        with self.assertRaises(store.Conflict):
+            team.review_task("orders", "t-retry", "Alex", "accept")  # Nothing to accept yet.
+        submitted = store.record_result("orders", "t-retry", "Codex", "The retry works.", "r1")
+        with self.assertRaises(ValueError):
+            team.review_task("orders", "t-retry", "Alex", "request_changes", "  ")
+        with self.assertRaises(ValueError):
+            team.review_task("orders", "t-retry", "Alex", "merge")
+        with self.assertRaises(store.Conflict):
+            team.review_task("orders", "t-retry", "Alex", "accept", expected_updated_at="2000-01-01T00:00:00Z")
+        done = team.review_task("orders", "t-retry", "Alex", "accept", expected_updated_at=submitted["updated_at"])
+        self.assertEqual((done["status"], done["accepted_by"]), ("done", "Alex"))
+        with self.assertRaises(store.Conflict):
+            store.update_task("orders", "t-retry", "Codex", note="One more thing.")
+        self.assertEqual(self.events("t-retry"), ["task_claimed", "task_result", "task_accepted"])
+
+    def test_requested_changes_go_back_to_the_assignee(self):
+        store.claim_task("orders", "t-retry", "Codex")
+        changed = self.accept(update("payment", assumptions=["At most three attempts."]))
+        store.record_result("orders", "t-retry", "Codex", "First version", "r1", rules_revision=changed)
+        returned = team.review_task("orders", "t-retry", "Alex", "request_changes", "Add a message about the limit.")
+        self.assertEqual((returned["status"], returned["review_feedback"]), ("in_progress", "Add a message about the limit."))
+        # No rule changed since the first result, so the agent need not confirm the rules again.
+        again = store.record_result("orders", "t-retry", "Codex", "Second version", "r2")
+        self.assertEqual((again["status"], again["review_feedback"]), ("review", "Add a message about the limit."))
+        done = team.review_task("orders", "t-retry", "Alex", "accept")
+        self.assertNotIn("review_feedback", done)
+        history = team.get_task("orders", "t-retry")["history"]
+        self.assertEqual([e["event"] for e in history],
+                         ["task_claimed", "task_result", "task_changes_requested", "task_result", "task_accepted"])
+        self.assertEqual(history[2]["feedback"], "Add a message about the limit.")
+
+    def test_rules_changed_under_work_in_progress_are_flagged(self):
+        store.claim_task("orders", "t-retry", "Codex")
+        self.accept(update("payment", assumptions=["A new condition."]))
+        snapshot = {t["id"]: t for t in store.ui_snapshot("orders")["project"]["tasks"]}
+        self.assertEqual([d["id"] for d in snapshot["t-retry"]["rules_drift"]], ["payment"])
+        self.assertNotIn("rules_drift", snapshot["t-auth"])  # Claimed before revisions were recorded.
+        self.assertNotIn("rules_drift", store.map_data("orders")["tasks"][0])  # Computed, never stored.
+        detail = team.get_task("orders", "t-retry")
+        self.assertEqual(detail["rules_drift"], snapshot["t-retry"]["rules_drift"])
+        self.assertEqual([a["id"] for a in detail["anchors"]], ["payment", "e-declined"])
+        current = store.map_data("orders")["revision"]
+        store.record_result("orders", "t-retry", "Codex", "Checked against the new condition.", "r1", rules_revision=current)
+        self.assertNotIn("rules_drift", team.get_task("orders", "t-retry"))
+
+
+class McpTests(Database):
+    def call(self, name, arguments, actor="Codex", scope=None):
+        status, body = mcp_transport.handle(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}},
+            actor, "http://127.0.0.1:8765", scope=scope)
+        self.assertEqual(status, 200)
+        result = body["result"]
+        text = result["content"][0]["text"]
+        return (text, True) if result.get("isError") else (json.loads(text), False)
+
+    def test_connection_scoped_to_one_project(self):
+        draft = store.propose("other", 0, [{"op": "add", "kind": "node", "id": "start",
+                                            "values": {"label": "Start", "x": 0, "y": 0}}],
+                              "Codex", "A new map", project_name="Another project")
+        store.decide(draft["id"], draft["version"], "approve", "Anna")
+        self.assertIn("other", [p["id"] for p in self.call("list_projects", {})[0]])
+        self.assertEqual([p["id"] for p in self.call("list_projects", {}, scope="orders")[0]], ["orders"])
+        message, refused = self.call("get_project_map", {"project_id": "other"}, scope="orders")
+        self.assertTrue(refused)
+        self.assertIn("orders", message)
+        self.assertTrue(self.call("get_change_proposal", {"proposal_id": draft["id"]}, scope="orders")[1])
+        store.propose("orders", self.initial["revision"], [update("cart", label="Basket")], "Codex", "Name")
+        listed, _ = self.call("list_change_proposals", {}, scope="orders")
+        self.assertEqual({p["project_id"] for p in listed}, {"orders"})
+        self.assertFalse(self.call("get_project_map", {"project_id": "orders"}, scope="orders")[1])
+
+    def test_agent_assigns_work_to_members_by_name(self):
+        team.add_member("agent", "Claude · Linux · Shop")
+        team.set_owner("Alex")
+        created, refused = self.call("create_task", {
+            "project_id": "orders", "task_id": "t-limits", "label": "Limits of attempts", "criteria": "The description has a limit.",
+            "anchors": ["payment"],
+            "owner": "claude · linux · shop", "reviewer": "alex"})
+        self.assertFalse(refused, created)
+        self.assertEqual((created["owner"], created["reviewer"], created["criteria"]),
+                         ("Claude · Linux · Shop", "Alex", "The description has a limit."))
+        for field, value in (("owner", "Unknown"), ("reviewer", "Claude · Linux · Shop")):
+            with self.subTest(field=field):
+                arguments = {"project_id": "orders", "task_id": "t-other", "label": "Other", field: value}
+                self.assertTrue(self.call("create_task", arguments)[1])
+        mine, _ = self.call("list_work", {"project_id": "orders", "mine": True}, actor="Claude · Linux · Shop")
+        self.assertEqual([t["id"] for t in mine], ["t-limits"])
+        detail, _ = self.call("get_task", {"project_id": "orders", "task_id": "t-limits"})
+        self.assertEqual((detail["task"]["id"], [e["event"] for e in detail["history"]]), ("t-limits", ["task_created"]))
+        self.call("claim_task", {"project_id": "orders", "task_id": "t-limits"}, actor="Claude · Linux · Shop")
+        message, refused = self.call("update_task", {"project_id": "orders", "task_id": "t-limits", "status": "done"},
+                                     actor="Claude · Linux · Shop")
+        self.assertTrue(refused, message)
+
+
+
+class QuestionTests(Database):
+    call = McpTests.call
+
+    def ask(self, actor="Codex", scope=None, **arguments):
+        return self.call("ask_owner", {"project_id": "orders", "request_id": "q1", **arguments}, actor, scope)
+
+    def test_agent_asks_and_reads_the_owners_answer(self):
+        team.set_owner("Alex")
+        asked, refused = self.ask(question="How many payment attempts do we allow?", element_id="e-declined",
+                                  task_id="t-retry", options=["2", "3"], context="The map gives no limit.")
+        self.assertFalse(refused, asked)
+        self.assertEqual((asked["status"], asked["asked_by"], asked["options"]), ("open", "Codex", ["2", "3"]))
+        self.assertEqual(self.ask(question="How many payment attempts do we allow?", element_id="e-declined",
+                                  task_id="t-retry")[0]["id"], asked["id"])  # A retry returns the same question.
+        message, refused = self.ask(question="Another question", element_id="e-declined")
+        self.assertTrue(refused, message)
+        context, _ = self.call("get_element_context", {"project_id": "orders", "element_id": "e-declined"})
+        self.assertEqual([q["id"] for q in context["questions"]], [asked["id"]])
+        self.assertEqual(self.call("list_questions", {"project_id": "orders", "mine": True}, actor="Claude")[0], [])
+
+        answered = team.answer_question("orders", asked["id"], team.owner_name(), "answer", " Three attempts. ")
+        self.assertEqual((answered["status"], answered["answer"], answered["answered_by"]),
+                         ("answered", "Three attempts.", "Alex"))
+        read, _ = self.call("get_question", {"project_id": "orders", "question_id": asked["id"]})
+        self.assertEqual((read["question"]["answer"], read["element"]["id"], read["task"]["id"]),
+                         ("Three attempts.", "e-declined", "t-retry"))
+        mine, _ = self.call("list_questions", {"project_id": "orders", "status": "answered", "mine": True})
+        self.assertEqual([q["id"] for q in mine], [asked["id"]])
+        with self.assertRaises(store.Conflict):
+            team.answer_question("orders", asked["id"], "Alex", "dismiss")
+        self.assertEqual(self.events("t-retry")[-2:], ["question_asked", "question_answered"])
+
+    def test_question_needs_a_place_on_the_map_or_a_task(self):
+        for arguments in ({}, {"element_id": "missing"}, {"task_id": "missing"},
+                          {"element_id": "cart", "options": ["Yes", "yes"]},
+                          {"element_id": "cart", "options": ["x"] * (team.MAX_OPTIONS + 1)}):
+            with self.subTest(arguments=arguments):
+                self.assertTrue(self.ask(question="Really?", **arguments)[1])
+        self.assertTrue(self.ask(question="  ", element_id="cart")[1])
+        self.assertTrue(self.ask(question="Really?", element_id="cart", scope="other")[1])
+        self.assertEqual(store.map_data("orders").get("questions", []), [])
+
+    def test_owner_closes_a_question_or_turns_the_answer_into_a_draft(self):
+        first, _ = self.ask(question="Does the cart have a limit of items?", element_id="cart")
+        second, _ = self.ask(question="Should the prices include tax?", element_id="cart", actor="Claude")
+        with self.assertRaises(ValueError):
+            team.answer_question("orders", first["id"], "Alex", "answer", " ")
+        closed = team.answer_question("orders", second["id"], "Alex", "dismiss")
+        self.assertEqual((closed["status"], closed.get("answer")), ("dismissed", None))
+        with self.assertRaises(store.Conflict):
+            team.draft_rule("orders", first["id"], "Alex", "The cart holds up to 50 items.")
+        team.answer_question("orders", first["id"], "Alex", "answer", "Yes, 50.")
+        draft = team.draft_rule("orders", first["id"], "Alex", "The cart holds at most 50 items.")
+        self.assertEqual((draft["author"], draft["source"]), ("Alex", "ui"))
+        self.assertEqual(draft["rule_changes"][0]["id"], "cart")
+        self.assertEqual(team.get_question("orders", first["id"])["question"]["draft_id"], draft["id"])
+        self.assertNotIn("The cart holds at most 50 items.", store.get_element_context("orders", "cart")["assumptions"]["values"])
+        with self.assertRaises(ValueError):  # A rule change needs the owner's explicit confirmation.
+            store.decide(draft["id"], draft["version"], "approve", "Alex", confirm_rules=False)
+        store.decide(draft["id"], draft["version"], "approve", "Alex")
+        self.assertEqual(store.get_element_context("orders", "cart")["assumptions"]["values"][-1],
+                         "The cart holds at most 50 items.")
+
+
+class MapWorkTests(Database):
+    def test_waiting_drafts_name_the_elements_they_change(self):
+        revision = store.map_data("orders")["revision"]
+        draft = store.propose("orders", revision, [
+            update("cart", label="The customer's cart"),
+            update("t-retry", kind="task", anchors=["payment", "fulfill"]),
+        ], "Codex", "Payment retry")
+        decided = store.propose("orders", revision, [update("order", label="Order")], "Claude", "Name")
+        store.decide(decided["id"], decided["version"], "reject", "Alex", "The old name stays")
+        drafts = {p["id"]: p for p in store.ui_snapshot("orders")["proposals"]}
+        # The task was relinked from the arrow e-declined to fulfill; payment stays as it was.
+        self.assertEqual(drafts[draft["id"]]["elements"], ["cart", "e-declined", "fulfill"])
+        self.assertNotIn("elements", drafts[decided["id"]])
+        other = {p["id"]: p for p in store.ui_snapshot("other")["proposals"]}
+        self.assertNotIn("elements", other[draft["id"]])
+
+    def test_a_draft_with_new_elements_names_where_they_attach(self):
+        revision = store.map_data("orders")["revision"]
+        draft = store.propose("orders", revision, [
+            {"op": "add", "kind": "node", "id": "sms",
+             "values": {"label": "SMS notification", "type": "action", "x": 300, "y": 512}},
+            {"op": "add", "kind": "edge", "id": "e-sms", "values": {"source": "fulfill", "target": "sms"}},
+            {"op": "add", "kind": "node", "id": "authorize-log",
+             "values": {"label": "Attempt log", "type": "action", "parent": "authorize", "x": 630, "y": 190}},
+            update("t-retry", kind="task", anchors=["payment", "e-declined", "sms", "e-sms"]),
+        ], "Claude", "SMS notification")
+        drafts = {p["id"]: p for p in store.ui_snapshot("orders")["proposals"]}
+        # sms, e-sms and authorize-log appear on the map only after approval; fulfill and authorize are there now.
+        self.assertEqual(drafts[draft["id"]]["elements"], ["sms", "authorize-log", "authorize", "e-sms", "fulfill"])
+
+
+    def test_a_task_depends_only_on_existing_tasks(self):
+        with self.assertRaisesRegex(ValueError, "These required tasks do not exist: t-later, t-gone"):
+            store.create_task("orders", "t-next", "Next step", "Codex", depends=["t-auth", "t-later", "t-gone"])
+        with self.assertRaisesRegex(ValueError, "cannot depend on itself"):
+            store.create_task("orders", "t-next", "Next step", "Codex", depends=["t-next"])
+        created = store.create_task("orders", "t-next", "Next step", "Codex", depends=["t-auth", "t-copy"],
+                                    anchors=["payment"])
+        self.assertEqual(created["depends"], ["t-auth", "t-copy"])
+
+
+class OwnerHttpTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        state = Path(temp.name)
+        env = patch.dict(os.environ, {"MAP_DB": str(state / "map.sqlite3"), "no_proxy": "127.0.0.1"})
+        env.start()
+        self.addCleanup(env.stop)
+        settings = patch.object(server, "STATE", state)
+        settings.start()
+        self.addCleanup(settings.stop)
+        server.init()
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        self.addCleanup(self.httpd.server_close)
+        self.origin = f"http://127.0.0.1:{self.httpd.server_port}"
+        self.httpd.origin = self.origin
+        thread = threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.02})
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(self.httpd.shutdown)
+
+    def request(self, path, body=None, headers=None):
+        headers = dict(headers or {})
+        payload = None
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            payload = json.dumps(body).encode()
+        conn = HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=5)
+        try:
+            conn.request("GET" if body is None else "POST", path, body=payload, headers=headers)
+            res = conn.getresponse()
+            return res.status, json.load(res)
+        finally:
+            conn.close()
+
+    def post(self, path, body):
+        status, data = self.request(path, body, {"Origin": self.origin})
+        self.assertEqual(status, 200, data)
+        return data
+
+    def test_owner_connects_an_agent_and_accepts_its_result(self):
+        status, state = self.request("/api/state")
+        self.assertEqual((status, state["me"]), (200, store.LOCAL_REVIEWER))
+        self.assertLessEqual({"agent", "agent-b", "panel-demo"}, {m["id"] for m in state["members"]})
+        self.assertNotIn("token_hash", json.dumps(state))
+        for path in ("/api/members", "/api/task"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path, {"action": "owner", "name": "Alex"})[0], 403)
+
+        self.post("/api/members", {"action": "owner", "name": "Alex"})
+        added = self.post("/api/members", {"action": "add", "kind": "agent", "name": "Claude · Linux · Shop",
+                                           "environment": "WSL, ~/shop", "project_id": "orders"})
+        token = added["token"]
+        state = self.request("/api/state")[1]
+        self.assertEqual(state["me"], "Alex")
+        self.assertNotIn(token, json.dumps(state))
+        # Another agent writes the task down at the owner's request and assigns it by name.
+        planner = Client(self.origin + "/mcp", server.secret("agent-b"))
+        planner.initialize()
+        created = planner.call("create_task", {"project_id": "orders", "task_id": "t-limits",
+                                               "label": "Describe the limits of attempts", "owner": "claude · linux · shop",
+                                               "anchors": ["payment"],
+                                               "criteria": "The description has a limit."})
+        self.assertEqual(created["owner"], "Claude · Linux · Shop")
+        # Tasks come from agents over MCP; the map only takes the owner's decision on a result.
+        refused = self.request("/api/task", {"action": "save", "project_id": "orders", "values": {"label": "X"}},
+                               {"Origin": self.origin})
+        self.assertEqual(refused[0], 400)
+
+        client = Client(self.origin + "/mcp", token)
+        client.initialize()
+        self.assertEqual([p["id"] for p in client.call("list_projects", {})], ["orders"])
+        mine = client.call("list_work", {"project_id": "orders", "mine": True})
+        self.assertEqual([t["id"] for t in mine], [created["id"]])
+        client.call("claim_task", {"project_id": "orders", "task_id": created["id"]})
+        submitted = client.call("record_result", {"project_id": "orders", "task_id": created["id"],
+                                                  "result": "The limit of three attempts is described.", "request_id": "r1"})
+        accepted = self.post("/api/task", {"action": "review", "project_id": "orders", "task_id": created["id"],
+                                           "decision": "accept", "expected_updated_at": submitted["updated_at"]})
+        self.assertEqual((accepted["status"], accepted["accepted_by"]), ("done", "Alex"))
+
+        self.post("/api/members", {"action": "revoke", "id": added["member"]["id"]})
+        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        self.assertEqual(self.request("/mcp", call, {"Authorization": "Bearer " + token})[0], 401)
+
+    def test_new_token_for_a_builtin_agent_replaces_its_file(self):
+        old = server.secret("agent")
+        issued = self.post("/api/members", {"action": "token", "id": "agent"})
+        self.assertEqual(server.secret("agent"), issued["token"])
+        self.assertNotEqual(old, issued["token"])
+        self.assertEqual((server.STATE / "agent.token").stat().st_mode & 0o777, 0o600)
+        server.init()  # A restart keeps the new token.
+        Client(self.origin + "/mcp", issued["token"]).initialize()
+        with self.assertRaises(ValueError):
+            Client(self.origin + "/mcp", old).initialize()
+
+    def test_owner_answers_a_question_in_the_app(self):
+        self.post("/api/members", {"action": "owner", "name": "Alex"})
+        agent = Client(self.origin + "/mcp", server.secret("agent-b"))
+        agent.initialize()
+        asked = agent.call("ask_owner", {"project_id": "orders", "request_id": "q1", "element_id": "e-declined",
+                                         "question": "How many payment attempts do we allow?", "options": ["2", "3"]})
+        self.assertEqual([q["id"] for q in self.request("/api/state")[1]["project"]["questions"]], [asked["id"]])
+        answer = {"action": "answer", "project_id": "orders", "question_id": asked["id"], "text": "3"}
+        self.assertEqual(self.request("/api/question", answer)[0], 403)
+        self.assertEqual(self.post("/api/question", answer)["answered_by"], "Alex")
+        read = agent.call("get_question", {"project_id": "orders", "question_id": asked["id"]})
+        self.assertEqual((read["question"]["status"], read["question"]["answer"]), ("answered", "3"))
+        draft = self.post("/api/question", {"action": "draft_rule", "project_id": "orders", "question_id": asked["id"],
+                                            "text": "After a declined payment, we allow three attempts."})
+        self.assertEqual((draft["author"], draft["source"], draft["status"]), ("Alex", "ui", "pending"))
+
+    def test_map_review_is_recorded_under_the_owner_name(self):
+        self.post("/api/members", {"action": "owner", "name": "Alex"})
+        revision = self.request("/api/state")[1]["project"]["revision"]
+        draft = self.post("/api/propose", {"project_id": "orders", "base_revision": revision, "reason": "Description",
+                                           "operations": [update("cart", description="Check the items.")]})
+        self.assertEqual((draft["author"], draft["source"]), ("Alex", "ui"))
+        listed = next(p for p in self.request("/api/state")[1]["proposals"] if p["id"] == draft["id"])
+        self.assertEqual(listed["source"], "ui")
+        self.post("/api/decision", {"id": draft["id"], "version": draft["version"], "action": "approve"})
+        history = self.request("/api/state")[1]["project"]["history"]
+        approved = next(e for e in history if e["event"] == "approved" and e["proposal_id"] == draft["id"])
+        self.assertEqual(approved["actor"], "Alex")
+
+
+if __name__ == "__main__":
+    unittest.main()

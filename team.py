@@ -1,0 +1,437 @@
+"""Members and the owner's decisions on work.
+
+Members are the local owner, other people work can be assigned to, and agent connections. A
+connection is one agent setup, e.g. "Claude · Linux · shop": a name, where the agent runs, an
+optional single project and its own bearer token. Only the token's SHA-256 digest is stored, so a
+lost token is replaced, never shown again.
+
+Tasks live in the project document (store.py). Agents create and claim them and submit results over
+MCP, usually at the owner's request in a terminal. The owner follows the work at the map and decides
+on submitted results here: only a person closes a task.
+
+Questions live next to the tasks. When the map does not settle a decision, an agent asks the owner
+(ask_owner) instead of guessing, and reads the answer later over MCP.
+"""
+
+from datetime import datetime, timezone
+import hashlib
+import re
+import secrets
+import unicodedata
+
+from i18n import N_, _
+import store
+
+MEMBER_KINDS = ("human", "agent")
+MAX_MEMBER_NAME, MAX_MEMBER_TEXT = 60, 200
+SEEN_EVERY = 60  # seconds between last_seen writes; it only shows whether a connection is in use
+
+
+def _digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _name(value):
+    name = value.strip() if isinstance(value, str) else ""
+    if not 1 <= len(name) <= MAX_MEMBER_NAME or not name.isprintable():
+        raise ValueError(_("A member name needs 1 to {limit} characters.", limit=MAX_MEMBER_NAME))
+    return name
+
+
+def _member_name(value):
+    name = _name(value)
+    if name.casefold() in (store.LOCAL_REVIEWER.casefold(), store.FORMER_LOCAL_REVIEWER.casefold()):
+        raise ValueError(_("The name “{name}” stands for a browser where nobody gave a name.",
+                           name=store.LOCAL_REVIEWER))
+    return name
+
+
+def _optional_text(value, label):
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) > MAX_MEMBER_TEXT:
+        raise ValueError(_("The field “{field}” takes text of up to {limit} characters.", field=_(label),
+                           limit=MAX_MEMBER_TEXT))
+    return value.strip() or None
+
+
+def _member(row):
+    item = {key: row[key] for key in ("id", "name", "kind", "guardian", "environment", "project_id",
+                                      "created", "revoked", "last_seen")}
+    item.update(builtin=bool(row["builtin"]), internal=bool(row["internal"]), has_token=bool(row["token_hash"]))
+    return item
+
+
+def _row(db, member_id):
+    row = db.execute("SELECT * FROM members WHERE id=?", (store._id(member_id),)).fetchone()
+    if row is None:
+        raise store.NotFound(_("Member {id} not found.", id=member_id))
+    return row
+
+
+def _unique(db, name, member_id=None):
+    for row in db.execute("SELECT id,name FROM members"):
+        if row["id"] != member_id and row["name"].casefold() == name.casefold():
+            raise store.Conflict(_("A member named “{name}” already exists.", name=row["name"]))
+
+
+def _key(db, name):
+    """A readable, unique ID derived from the name, e.g. claude-linux-shop."""
+    ascii_name = unicodedata.normalize("NFKD", name.replace("ł", "l").replace("Ł", "L"))
+    base = re.sub(r"[^a-z0-9]+", "-", ascii_name.encode("ascii", "ignore").decode().lower()).strip("-")[:40]
+    base = base or "member"
+    key, number = base, 2
+    while key == store.OWNER_ID or db.execute("SELECT 1 FROM members WHERE id=?", (key,)).fetchone():
+        key, number = f"{base}-{number}", number + 1
+    return key
+
+
+def members():
+    """Everyone who can act on maps, people first. Tokens are never returned, only whether one is set."""
+    with store._transaction() as db:
+        return [_member(row) for row in db.execute("SELECT * FROM members ORDER BY kind='agent',created,rowid")]
+
+
+def owner_name():
+    """The name browser actions are recorded under: the owner's, or the generic reviewer until it is set."""
+    with store._transaction() as db:
+        row = db.execute("SELECT name FROM members WHERE id=?", (store.OWNER_ID,)).fetchone()
+    return row["name"] if row else store.LOCAL_REVIEWER
+
+
+def set_owner(name):
+    """Name the person at the local map. Later decisions, tasks and history carry this name."""
+    name = _member_name(name)
+    with store._transaction(True) as db:
+        _unique(db, name, store.OWNER_ID)
+        db.execute("""INSERT INTO members(id,name,kind,created) VALUES(?,?,'human',?)
+                      ON CONFLICT(id) DO UPDATE SET name=excluded.name,revoked=NULL""",
+                   (store.OWNER_ID, name, store._now()))
+        return _member(_row(db, store.OWNER_ID))
+
+
+def add_member(kind, name, guardian=None, environment=None, project_id=None):
+    """Add a person to assign work to, or an agent connection. Returns (member, token or None).
+
+    The token is returned once; afterwards only its digest exists. project_id limits a connection
+    to one project. guardian names the person responsible for an agent.
+    """
+    if kind not in MEMBER_KINDS:
+        raise ValueError(_("A member is a person (human) or an agent connection (agent)."))
+    name = _member_name(name)
+    guardian = _optional_text(guardian, N_("Guardian"))
+    environment = _optional_text(environment, N_("Environment"))
+    project_id = project_id or None
+    if kind == "human" and (environment or project_id):
+        raise ValueError(_("Only an agent connection has an environment and a project."))
+    token = secrets.token_urlsafe(32) if kind == "agent" else None
+    with store._transaction(True) as db:
+        if project_id is not None:
+            store._project(db, project_id)
+        _unique(db, name)
+        key = _key(db, name)
+        db.execute("""INSERT INTO members(id,name,kind,guardian,environment,project_id,token_hash,created)
+                      VALUES(?,?,?,?,?,?,?,?)""",
+                   (key, name, kind, guardian, environment, project_id, token and _digest(token), store._now()))
+        return _member(_row(db, key)), token
+
+
+def issue_token(member_id):
+    """Give an agent connection a new token. The previous one stops working immediately."""
+    token = secrets.token_urlsafe(32)
+    with store._transaction(True) as db:
+        row = _row(db, member_id)
+        if row["kind"] != "agent":
+            raise ValueError(_("Only an agent connection has a token."))
+        if row["internal"]:
+            raise ValueError(_("The server manages the token of the agent panel."))
+        db.execute("UPDATE members SET token_hash=?,revoked=NULL WHERE id=?", (_digest(token), row["id"]))
+        return _member(_row(db, row["id"])), token
+
+
+def revoke_member(member_id):
+    """Switch a member off: an agent's token stops working, a person leaves the assignee lists.
+
+    Their tasks and history stay as they are.
+    """
+    with store._transaction(True) as db:
+        row = _row(db, member_id)
+        if row["id"] == store.OWNER_ID or row["internal"]:
+            raise ValueError(_("This member cannot be switched off."))
+        db.execute("UPDATE members SET revoked=? WHERE id=? AND revoked IS NULL", (store._now(), row["id"]))
+        return _member(_row(db, row["id"]))
+
+
+def restore_member(member_id):
+    """Bring a person back. An agent connection comes back with a new token (issue_token)."""
+    with store._transaction(True) as db:
+        row = _row(db, member_id)
+        if row["kind"] != "human":
+            raise ValueError(_("An agent connection comes back with a new token."))
+        db.execute("UPDATE members SET revoked=NULL WHERE id=?", (row["id"],))
+        return _member(_row(db, row["id"]))
+
+
+def register_builtin(key, name, token, internal=False):
+    """Mirror a built-in agent whose token is a file in the server's state directory.
+
+    The file holds the valid token, except after the owner revoked the agent: that survives restarts.
+    internal marks the panel's own identities, which the owner cannot revoke or reissue.
+    """
+    digest = _digest(token)
+    with store._transaction(True) as db:
+        row = db.execute("SELECT * FROM members WHERE id=?", (store._id(key),)).fetchone()
+        if row is None:
+            db.execute("""INSERT INTO members(id,name,kind,token_hash,builtin,internal,created)
+                          VALUES(?,?,'agent',?,1,?,?)""", (key, name, digest, int(internal), store._now()))
+        elif not row["builtin"]:
+            raise store.Conflict(_("ID {id} already belongs to another member.", id=key))
+        elif row["revoked"] is None and row["token_hash"] != digest:
+            db.execute("UPDATE members SET token_hash=? WHERE id=?", (digest, key))
+
+
+def connection(token):
+    """The active agent connection holding this bearer token, as dict(id, name, project_id, last_seen), or None.
+
+    Unlike authenticate, it does not mark the connection as in use, so `tenetmap doctor` can check a token
+    without hiding whether the agent itself ever connected.
+    """
+    if not isinstance(token, str) or not token:
+        return None
+    with store._transaction() as db:
+        row = db.execute("""SELECT id,name,project_id,last_seen FROM members
+                            WHERE token_hash=? AND kind='agent' AND revoked IS NULL""", (_digest(token),)).fetchone()
+    return None if row is None else dict(row)
+
+
+def authenticate(token):
+    """The active agent connection holding this bearer token, as dict(id, name, project_id), or None."""
+    row = connection(token)
+    if row is None:
+        return None
+    seen = row["last_seen"]
+    if not seen or (datetime.now(timezone.utc) - datetime.fromisoformat(seen)).total_seconds() >= SEEN_EVERY:
+        with store._transaction(True) as db:
+            db.execute("UPDATE members SET last_seen=? WHERE id=?", (store._now(), row["id"]))
+    return dict(id=row["id"], name=row["name"], project_id=row["project_id"])
+
+
+def member_name(name, kind=None):
+    """The exact name of an active member (any letter case accepted), for work assigned over MCP."""
+    wanted = _name(name).casefold()
+    with store._transaction() as db:
+        for row in db.execute("SELECT name,kind FROM members WHERE revoked IS NULL AND internal=0"):
+            if row["name"].casefold() == wanted and kind in (None, row["kind"]):
+                return row["name"]
+    if kind == "human":
+        raise ValueError(_("There is no active person named “{name}”. Names are in the Members view.", name=name))
+    raise ValueError(_("There is no active member named “{name}”. Names are in the Members view.", name=name))
+
+
+# Tasks: the owner's side. Agents create, claim and submit tasks over MCP (store.py); the owner decides.
+
+def review_task(project_id, task_id, actor, decision, feedback="", expected_updated_at=None):
+    """The owner's decision on a result that waits for review.
+
+    accept closes the task as done. request_changes returns it to its assignee with the feedback,
+    which an agent reads in list_work, get_task and get_element_context before a new record_result.
+    """
+    store._text(actor, "actor")
+    store._text(feedback, "feedback", False)
+    feedback = feedback.strip()
+    if decision not in ("accept", "request_changes"):
+        raise ValueError(_("Unknown decision on a result."))
+    if decision == "request_changes" and not feedback:
+        raise ValueError(_("Write what needs to change."))
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        if task["status"] != "review":
+            raise store.Conflict(_("This task does not wait for review. Refresh the view."))
+        if expected_updated_at is not None and task.get("updated_at") != expected_updated_at:
+            raise store.Conflict(_("The assignee changed the result in the meantime. Read it again before you decide."))
+        now = store._now()
+        note = {"feedback": feedback} if feedback else {}
+        if decision == "accept":
+            task.update(status="done", accepted_by=actor, accepted_at=now, updated_at=now)
+            task.pop("review_feedback", None)  # Settled; the history keeps it.
+            store._history(data, "task_accepted", actor, task_id=task["id"], label=task["label"], **note)
+        else:
+            task.update(status="in_progress", review_feedback=feedback, updated_at=now)
+            store._history(data, "task_changes_requested", actor, task_id=task["id"], label=task["label"], **note)
+        store._save(db, data)
+        return task
+
+
+def get_task(project_id, task_id):
+    """One task with the map elements it is pinned to, its history and any rules changed under it."""
+    data = store.map_data(project_id)
+    task = store._task(data, task_id)
+    elements = store._index(data["nodes"] + data["edges"])
+    result = dict(project_id=project_id, revision=data["revision"], task=task,
+                  anchors=[dict(id=key, label=elements[key].get("label") or key)
+                           for key in task.get("anchors", ()) if key in elements],
+                  history=[event for event in data["history"] if event.get("task_id") == task["id"]])
+    drift = store._task_drift(data, task)
+    if drift:
+        result["rules_drift"] = drift
+    return result
+
+
+# Questions. A question is pinned to a map element or a task. The owner answers it in the app, or closes
+# it without an answer. An answer guides the agent but binds only once the owner approves it on the map
+# as an assumption, which draft_rule prepares as an ordinary draft for review.
+
+QUESTION_STATES = ("open", "answered", "dismissed")
+MAX_QUESTION, MAX_ANSWER, MAX_OPTION, MAX_OPTIONS = 2000, 4000, 200, 6
+
+
+def _limited(value, label, limit, required=True):
+    if value is None and not required:
+        return None
+    if not isinstance(value, str) or len(value) > limit or (required and not value.strip()):
+        raise ValueError(_("The field “{field}” takes text of up to {limit} characters.", field=label, limit=limit))
+    return value.strip() or None
+
+
+def _excerpt(text, limit=120):
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def _question(data, question_id):
+    store._id(question_id)
+    for item in data.setdefault("questions", []):
+        if item["id"] == question_id:
+            return item
+    raise store.NotFound(_("Question {id} not found.", id=question_id))
+
+
+def _task_ref(item):
+    """History fields that list a question's events in the history of its task."""
+    return {"task_id": item["task_id"]} if item.get("task_id") else {}
+
+
+def _options(options):
+    if options is None:
+        return []
+    if not isinstance(options, list) or len(options) > MAX_OPTIONS:
+        raise ValueError(_("Give at most {limit} suggested answers.", limit=MAX_OPTIONS))
+    result = [_limited(option, "options", MAX_OPTION) for option in options]
+    if len({option.casefold() for option in result}) != len(result):
+        raise ValueError(_("The suggested answers must differ."))
+    return result
+
+
+def ask_owner(project_id, actor, question, request_id, element_id=None, task_id=None, options=None, context=None):
+    """Store an agent's question to the owner. Repeating a request_id returns the stored question."""
+    store._text(actor, "actor")
+    store._id(request_id)
+    question = _limited(question, "question", MAX_QUESTION)
+    context = _limited(context, "context", MAX_ANSWER, required=False)
+    options = _options(options)
+    if element_id is None and task_id is None:
+        raise ValueError(_("Pin the question to a map element (element_id) or a task (task_id)."))
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        questions = data.setdefault("questions", [])
+        for item in questions:
+            if item["asked_by"] == actor and item["request_id"] == request_id:
+                if (item["question"], item.get("element_id"), item.get("task_id")) != (question, element_id, task_id):
+                    raise store.Conflict(_("This request_id already has another question. "
+                                           "Send a new question with a new request_id."))
+                return item
+        if element_id is not None and store._id(element_id) not in store._index(data["nodes"] + data["edges"]):
+            raise store.NotFound(_("Element {id} not found.", id=element_id))
+        if task_id is not None:
+            store._task(data, task_id)
+        taken = {item["id"] for item in questions}
+        key = "q-" + secrets.token_hex(4)
+        while key in taken:
+            key = "q-" + secrets.token_hex(4)
+        item = dict(id=key, status="open", question=question, asked_by=actor, asked_at=store._now(),
+                    revision=data["revision"], request_id=request_id)
+        for field, value in (("element_id", element_id), ("task_id", task_id), ("context", context)):
+            if value is not None:
+                item[field] = value
+        if options:
+            item["options"] = options
+        questions.append(item)
+        store._history(data, "question_asked", actor, question_id=key, label=_excerpt(question), **_task_ref(item))
+        store._save(db, data)
+        return item
+
+
+def list_questions(project_id, status=None, asked_by=None, element_id=None, task_id=None):
+    """Questions in a project, oldest first, optionally narrowed by status, author, element or task."""
+    if status is not None and status not in QUESTION_STATES:
+        raise ValueError(_("Unknown question status."))
+    with store._transaction() as db:
+        data = store._project(db, project_id)
+    return [item for item in data.get("questions", [])
+            if status in (None, item["status"]) and asked_by in (None, item["asked_by"])
+            and element_id in (None, item.get("element_id")) and task_id in (None, item.get("task_id"))]
+
+
+def get_question(project_id, question_id):
+    """One question with the map element and task it is pinned to."""
+    with store._transaction() as db:
+        data = store._project(db, project_id)
+    item = _question(data, question_id)
+    result = dict(project_id=project_id, revision=data["revision"], question=item)
+    element = store._index(data["nodes"] + data["edges"]).get(item.get("element_id"))
+    if element:
+        result["element"] = dict(id=element["id"], label=element.get("label") or element["id"])
+    task = store._index(data["tasks"]).get(item.get("task_id"))
+    if task:
+        result["task"] = dict(id=task["id"], label=task["label"], status=task["status"])
+    return result
+
+
+def answer_question(project_id, question_id, actor, decision, text=""):
+    """The owner's answer to an open question, or its closing without an answer (dismiss) with an optional note."""
+    store._text(actor, "actor")
+    if decision not in ("answer", "dismiss"):
+        raise ValueError(_("Unknown decision on a question."))
+    text = _limited(text or "", "answer", MAX_ANSWER, required=decision == "answer")
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        item = _question(data, question_id)
+        if item["status"] != "open":
+            raise store.Conflict(_("This question is already closed. Refresh the view."))
+        item.update(status="answered" if decision == "answer" else "dismissed", answered_by=actor,
+                    answered_at=store._now())
+        if text:
+            item["answer"] = text
+        store._history(data, "question_answered" if decision == "answer" else "question_dismissed", actor,
+                       question_id=item["id"], label=_excerpt(item["question"]), **_task_ref(item))
+        store._save(db, data)
+        return item
+
+
+def draft_rule(project_id, question_id, actor, text):
+    """A map draft that adds the answer to the assumptions of the question's element.
+
+    It goes through review like any draft from the map editor, so the answer binds agents only once
+    the owner approves it. The question keeps the draft's id so the app can link to it.
+    """
+    rule = _limited(text, "assumption", MAX_ANSWER)
+    data = store.map_data(project_id)
+    item = _question(data, question_id)
+    if item["status"] != "answered":
+        raise store.Conflict(_("An assumption comes from an answer. Answer the question first."))
+    nodes, edges = store._index(data["nodes"]), store._index(data["edges"])
+    key = item.get("element_id")
+    kind = "node" if key in nodes else "edge" if key in edges else None
+    if kind is None:
+        raise ValueError(_("The question is not pinned to an element that is on the map."))
+    element = (nodes if kind == "node" else edges)[key]
+    operation = dict(op="update", kind=kind, id=key, values=dict(assumptions=[*element.get("assumptions", []), rule]))
+    proposal = store.propose(project_id, data["revision"], [operation], actor,
+                             _("Assumption from the answer to a question: {question}",
+                               question=_excerpt(item["question"])), ui=True)
+    with store._transaction(True) as db:
+        current = store._project(db, project_id)
+        _question(current, question_id)["draft_id"] = proposal["id"]
+        store._save(db, current)
+    return proposal

@@ -1,0 +1,7 @@
+.local/
+node_modules/
+__pycache__/
+*.pyc
+web/app.js
+web/app.js.LEGAL.txt
+web/app.css

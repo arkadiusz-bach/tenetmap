@@ -1,0 +1,20 @@
+name: tenetmap
+
+services:
+  tenetmap:
+    build:
+      context: .
+      target: standalone
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    init: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:

@@ -1,0 +1,796 @@
+/* Work board, task dialog and the Uczestnicy page. Colors come from the theme tokens in web/style.css. */
+
+.workboard {
+  display: grid;
+  gap: 14px;
+}
+.worktools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.workfilters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.workchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface);
+}
+.workchip.sel {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accentbg);
+  font-weight: 600;
+}
+.workchip b {
+  background: var(--warnbg);
+  color: var(--warnink);
+  border-radius: 999px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+.workgroup h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 4px 0 8px;
+}
+.workgroup h3 small {
+  color: var(--dim);
+  font-weight: 500;
+}
+.workempty {
+  font-size: 13px;
+}
+.taskperson {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.taskflags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -4px 0 9px;
+}
+.taskflag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.taskflag.drift {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.taskflag.waiting {
+  background: var(--accentbg);
+  color: var(--accent);
+}
+.taskflag.feedback {
+  background: #fae3e6;
+  color: #aa4555;
+}
+.taskhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.taskhead .taskflags {
+  margin: 0;
+}
+.taskhead code {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 11px;
+}
+.taskfacts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 5px 12px;
+  margin: 10px 0 4px;
+  font-size: 12px;
+}
+.taskfacts dt {
+  color: var(--dim);
+}
+.taskfacts dd {
+  margin: 0;
+}
+.taskdetail .rule-alert {
+  margin-top: 12px;
+}
+.dialogbody .tasktext {
+  color: var(--ink);
+  white-space: pre-wrap;
+  margin: 4px 0 10px;
+}
+.dialogbody .taskresult {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px 11px;
+}
+.dialogbody .taskfeedback {
+  border-left: 3px solid #d27c8a;
+  padding-left: 9px;
+}
+.taskanchors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.taskdepends {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  display: grid;
+  gap: 5px;
+}
+.taskdepends li .status {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.taskdecision {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+.taskdecision textarea {
+  width: 100%;
+  font-size: 13px;
+}
+.taskdecision .form-actions {
+  margin-top: 10px;
+  justify-content: flex-start;
+}
+.taskhistory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+}
+.taskhistory small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.taskhistory q {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
+/* Uczestnicy */
+.memberspage {
+  display: grid;
+  gap: 18px;
+  padding: 18px;
+  max-width: 860px;
+}
+.membersection {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.membersection h2 {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.membersection > p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.memberform {
+  display: grid;
+  gap: 4px;
+}
+.memberform.inline,
+.memberspage > .membersection:first-child .memberform {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 10px;
+}
+.memberform.inline .field,
+.memberspage > .membersection:first-child .memberform .field {
+  margin-bottom: 0;
+}
+.connectionform {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.memberlist {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.memberrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 2px;
+}
+.memberrow.revoked {
+  opacity: 0.65;
+}
+.membericon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--muted);
+  flex: none;
+}
+.memberrow strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.memberrow small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.memberrow .membertag {
+  display: inline;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.memberrow .membertag.off {
+  color: #aa4555;
+}
+.memberrow .memberwork {
+  color: var(--ink);
+}
+.memberactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 50%;
+}
+.tokenbox {
+  border: 1px solid var(--accent);
+  background: var(--accentbg);
+  border-radius: 9px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.tokenbox h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.tokenbox h4 {
+  font-size: 12px;
+  margin: 12px 0 2px;
+}
+.tokenbox p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0 8px;
+  line-height: 1.55;
+}
+.copyfield {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.copyfield > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.copyfield input,
+.copyfield pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  background: var(--surface);
+}
+@media (max-width: 640px) {
+  .memberrow {
+    flex-wrap: wrap;
+  }
+  .memberactions {
+    max-width: none;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .memberform.inline,
+  .memberspage > .membersection:first-child .memberform {
+    grid-template-columns: 1fr;
+  }
+}
+.taskdetail .rule-alert small .textbtn {
+  display: inline-flex;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.workdrafts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+/* Questions from agents to the owner (Questions.jsx). */
+.questionlist {
+  display: grid;
+  gap: 10px;
+}
+.question {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.question.answered,
+.question.dismissed {
+  border-left-color: var(--line);
+}
+.question header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+.question.answered header,
+.question.dismissed header {
+  color: var(--muted);
+}
+.question header .taskperson {
+  color: var(--ink);
+  font-weight: 600;
+}
+.question header small {
+  margin-left: auto;
+  color: var(--dim);
+}
+.question .questiontext {
+  margin: 8px 0 6px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.questioncontext summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+.questioncontext p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.questiontarget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px 0;
+}
+.questiontarget small {
+  color: var(--muted);
+}
+.questiontarget .textbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.questionanswer {
+  margin-top: 8px;
+}
+.questionoptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.questionoptions .workchip {
+  cursor: pointer;
+}
+.questionanswer textarea,
+.questionrule textarea {
+  width: 100%;
+  font-size: 13px;
+}
+.questionanswer .form-actions,
+.questionrule .form-actions {
+  margin-top: 8px;
+}
+.questionreply {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.questionreply small {
+  color: var(--muted);
+}
+.questionreply p {
+  margin: 4px 0 8px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.questionrule .muted {
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+.workinbox {
+  margin-bottom: 6px;
+}
+.tabs .tabdot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* Work on map cards and arrows: tasks in progress, results to accept, blockers, questions and drafts. */
+.sf-work {
+  position: absolute;
+  top: -9px;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+}
+.sf-card.scheme .sf-work {
+  top: 3px;
+  right: 6px;
+}
+.sf-wire-label .sf-work {
+  top: -12px;
+  right: -10px;
+}
+.sf-wire-work {
+  right: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: all;
+}
+.sf-workmark {
+  --work-ink: #2b5fb8;
+  --work-bg: #e3edff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  color: var(--work-ink);
+  background: var(--work-bg);
+  box-shadow: 0 0 0 1.5px var(--sf-paper, #fff);
+  font: 700 10px/1 Inter, 'Segoe UI', system-ui, sans-serif;
+}
+.sf-workmark.mark-review {
+  --work-ink: #885409;
+  --work-bg: #ffecc4;
+}
+.sf-workmark.mark-blocked {
+  --work-ink: #a63a4b;
+  --work-bg: #fbe0e4;
+}
+.sf-workmark.mark-question {
+  --work-ink: #6d3fa6;
+  --work-bg: #efe4fb;
+}
+.sf-workmark.mark-draft {
+  --work-ink: #46566b;
+  --work-bg: #e7ecf3;
+}
+:root[data-theme='dark'] .sf-workmark {
+  --work-ink: #b9cfff;
+  --work-bg: #2c3f66;
+}
+:root[data-theme='dark'] .sf-workmark.mark-review {
+  --work-ink: #f6d48a;
+  --work-bg: #4a3a17;
+}
+:root[data-theme='dark'] .sf-workmark.mark-blocked {
+  --work-ink: #ffb3be;
+  --work-bg: #552a33;
+}
+:root[data-theme='dark'] .sf-workmark.mark-question {
+  --work-ink: #dcc3ff;
+  --work-bg: #43305f;
+}
+:root[data-theme='dark'] .sf-workmark.mark-draft {
+  --work-ink: #cfd9e6;
+  --work-bg: #3a4558;
+}
+.worklens {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 28px);
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #14253c09;
+}
+.worklens .workchip {
+  border-color: transparent;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.worklens .workchip.sel {
+  border-color: var(--accent);
+}
+.worklens small {
+  padding: 0 8px 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .worklens {
+    top: 46px;
+    left: 14px;
+    transform: none;
+    flex-wrap: wrap;
+    border-radius: 12px;
+  }
+}
+
+/* Task dependencies: prerequisites on the left, the tasks that need them to the right. */
+.taskgraph-wrap {
+  display: grid;
+  gap: 12px;
+}
+.taskgraph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.taskgraph-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.taskgraph-legend i,
+.taskbox > span > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tg);
+}
+.taskgraph-scroll {
+  overflow: auto;
+  padding: 4px 4px 12px;
+}
+.taskgraph {
+  position: relative;
+}
+.taskgraph > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.tg-edge {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.tg-edge.met {
+  stroke: var(--green);
+  stroke-dasharray: none;
+  opacity: 0.75;
+}
+.taskgraph marker path {
+  fill: var(--dim);
+}
+.taskbox {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 12px 8px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tg);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.taskbox:hover {
+  border-color: var(--accent);
+  border-left-color: var(--tg);
+}
+.taskbox strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.taskbox > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.taskbox .tg-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.taskbox small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  max-width: 45%;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.taskbox.tg-waiting {
+  background: var(--soft);
+}
+.taskbox.tg-done strong {
+  color: var(--muted);
+}
+.tg-ready {
+  --tg: #249775;
+}
+.tg-waiting {
+  --tg: #98a3b3;
+}
+.tg-in_progress {
+  --tg: #356ac7;
+}
+.tg-review {
+  --tg: #c98a1b;
+}
+.tg-blocked {
+  --tg: #c34551;
+}
+.tg-done {
+  --tg: #8cc5a8;
+}
+
+/* Work under way pulses, so it is easy to find on a large map: a ring around the card, a glow along
+   the arrow, a ring around the task in the dependency graph. With reduced motion they stay still. */
+.react-flow,
+.taskgraph {
+  --sf-pulse: #2f6fe4;
+}
+:root[data-theme='dark'] :is(.react-flow, .taskgraph) {
+  --sf-pulse: #8fb3ff;
+}
+.sf-pulse,
+.taskbox.tg-in_progress::after {
+  position: absolute;
+  inset: -1.2px;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: sf-pulse-ring 1.8s ease-out infinite;
+}
+.taskbox.tg-in_progress::after {
+  content: '';
+  inset: -1px -1px -1px -4px;
+}
+.react-flow__node.sf-dim .sf-pulse {
+  display: none;
+}
+.sf-wire-pulse {
+  stroke: var(--sf-pulse);
+  stroke-width: 10px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.14;
+  animation: sf-pulse-glow 1.8s ease-in-out infinite;
+}
+/* An open group is a large region: only the mark of its own task pulses. */
+.sf-card.expanded-group > .sf-work .sf-workmark:is(.mark-agent, .mark-human) {
+  animation: sf-pulse-mark 1.8s ease-out infinite;
+}
+@keyframes sf-pulse-mark {
+  0% {
+    box-shadow:
+      0 0 0 1.5px var(--sf-paper, #fff),
+      0 0 0 3px color-mix(in srgb, var(--sf-pulse) 70%, transparent);
+  }
+  80%,
+  100% {
+    box-shadow:
+      0 0 0 1.5px var(--sf-paper, #fff),
+      0 0 0 10px color-mix(in srgb, var(--sf-pulse) 0%, transparent);
+  }
+}
+@keyframes sf-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-pulse) 70%, transparent);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 16px color-mix(in srgb, var(--sf-pulse) 0%, transparent);
+  }
+}
+@keyframes sf-pulse-glow {
+  50% {
+    opacity: 0.42;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-pulse,
+  .taskbox.tg-in_progress::after {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--sf-pulse) 30%, transparent);
+  }
+  .sf-wire-pulse {
+    animation: none;
+    opacity: 0.3;
+  }
+  .sf-card.expanded-group > .sf-work .sf-workmark {
+    animation: none;
+  }
+}

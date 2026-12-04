@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/*.test.mjs
+      - run: npm run build
+
+  image:
+    name: Image with MCP, export and review in a browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the image
+        run: docker build --target standalone -t tenetmap:ci .
+      - name: Install Playwright with Chromium
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: MCP 2025-11-25 on a fresh server
+        run: |
+          docker run -d --name tenetmap-mcp-2025 -p 127.0.0.1:8765:8765 tenetmap:ci
+          for i in $(seq 60); do curl -fsS http://127.0.0.1:8765/healthz >/dev/null 2>&1 && break; sleep 1; done
+          python tests/e2e_scenario.py --url http://127.0.0.1:8765 --protocol 2025-11-25 --steps mcp \
+            --token "$(docker exec tenetmap-mcp-2025 cat /data/agent.token)"
+          docker rm -f tenetmap-mcp-2025
+      - name: MCP 2026-07-28, export and import, review in a browser
+        run: |
+          docker run -d --name tenetmap-mcp-2026 -p 127.0.0.1:8765:8765 tenetmap:ci
+          for i in $(seq 60); do curl -fsS http://127.0.0.1:8765/healthz >/dev/null 2>&1 && break; sleep 1; done
+          python tests/e2e_scenario.py --url http://127.0.0.1:8765 --steps mcp,transfer,browser \
+            --token "$(docker exec tenetmap-mcp-2026 cat /data/agent.token)"
+      - name: Server log
+        if: failure()
+        run: docker logs tenetmap-mcp-2025 || docker logs tenetmap-mcp-2026 || true

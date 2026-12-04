@@ -1,0 +1,66 @@
+/* Keep group regions behind the map and movement annotations above it in the same world-coordinate portal. */
+.tenetmap-flow .react-flow__viewport-portal:has(.sf-review-moves) {
+  z-index: auto;
+  pointer-events: none;
+}
+.tenetmap-flow .react-flow__viewport-portal:has(.sf-review-moves) .sf-group-regions {
+  z-index: -1;
+}
+.sf-review-moves {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--sf-edited);
+}
+.sf-review-move-before {
+  fill: currentColor;
+  fill-opacity: .035;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-dasharray: 6 4;
+}
+.sf-review-move-arrow,
+.sf-review-move-halo {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sf-review-move-halo {
+  stroke: var(--sf-canvas);
+  stroke-width: 4.5;
+}
+.sf-review-move-label rect {
+  fill: var(--sf-paper);
+  stroke: currentColor;
+}
+.sf-review-move-label text {
+  fill: currentColor;
+  font: 650 11px Inter, 'Segoe UI', system-ui, sans-serif;
+  text-anchor: middle;
+}
+.sf-review-move-ghost {
+  opacity: 0;
+  animation: sf-review-travel 850ms cubic-bezier(.27,.65,.42,1) both;
+}
+.sf-review-move-ghost rect {
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: currentColor;
+  fill-opacity: .14;
+}
+@keyframes sf-review-travel {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: .8; }
+  76% { opacity: .8; }
+  100% { opacity: 0; transform: translate(var(--move-x), var(--move-y)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-review-move-ghost { display: none; animation: none; }
+}

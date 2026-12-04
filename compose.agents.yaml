@@ -1,0 +1,11 @@
+services:
+  tenetmap:
+    image: "${COMPOSE_PROJECT_NAME:-tenetmap}-agents:local"
+    pull_policy: build
+    build:
+      target: agents
+    volumes:
+      - agent-home:/home/tenetmap
+
+volumes:
+  agent-home:

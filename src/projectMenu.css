@@ -1,0 +1,88 @@
+.project-menu {
+  position: relative;
+  flex: none;
+}
+.project-menu-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.boardtitle .project-menu-trigger svg {
+  color: inherit;
+}
+.project-menu-trigger:hover,
+.project-menu-trigger:focus-visible,
+.project-menu-trigger[aria-expanded='true'] {
+  color: var(--ink);
+  background: var(--soft);
+}
+.project-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.project-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--ink);
+  text-align: left;
+}
+.project-menu-list button:hover,
+.project-menu-list button:focus-visible {
+  background: var(--soft);
+}
+.project-menu-list .danger-item,
+.boardtitle .project-menu-list .danger-item svg {
+  color: #c0362c;
+}
+.project-menu-list .danger-item:hover,
+.project-menu-list .danger-item:focus-visible {
+  background: rgba(192, 54, 44, 0.1);
+}
+.project-menu-dot {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #8a97ab;
+}
+.project-menu-dot.on {
+  background: #2f9157;
+}
+.project-menu-dot.attention {
+  background: #c0362c;
+}
+.project-menu-trigger .project-menu-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+.delete-confirm-name {
+  font-family: ui-monospace, monospace;
+  user-select: all;
+}
+.delete-project-form .formactions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.delete-project-form .formactions .btn {
+  margin: 0;
+}

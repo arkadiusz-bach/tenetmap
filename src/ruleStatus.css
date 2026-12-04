@@ -1,0 +1,95 @@
+/* Assumption status: proposed and superseded rules stay visible but look different from binding ones. */
+:root {
+  --rule-proposed-bg: #eef3ff;
+  --rule-proposed-ink: #2d4fb8;
+  --rule-proposed-line: #9db4f2;
+  --rule-old-bg: #eef0f3;
+  --rule-old-ink: #4f5b6b;
+  --rule-old-line: #c3cad4;
+}
+:root[data-theme='dark'] {
+  --rule-proposed-bg: #26345a;
+  --rule-proposed-ink: #b9cbff;
+  --rule-proposed-line: #4c64a8;
+  --rule-old-bg: #2b3342;
+  --rule-old-ink: #c2cbd8;
+  --rule-old-line: #4b5669;
+}
+
+.rule-status-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.rule-status-badge.accepted {
+  border-color: var(--green);
+  color: var(--green);
+}
+.rule-status-badge.proposed {
+  border-color: var(--rule-proposed-line);
+  background: var(--rule-proposed-bg);
+  color: var(--rule-proposed-ink);
+}
+.rule-status-badge.superseded {
+  border-color: var(--rule-old-line);
+  background: var(--rule-old-bg);
+  color: var(--rule-old-ink);
+}
+.assumption-row h2 + .rule-status-badge {
+  margin-top: 4px;
+}
+
+.rule-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+}
+.rule-status-line .textbtn {
+  text-align: left;
+}
+.project-rules-note.rule-note-proposed {
+  background: var(--rule-proposed-bg);
+  color: var(--rule-proposed-ink);
+}
+.project-rules-note.rule-note-superseded {
+  background: var(--rule-old-bg);
+  color: var(--rule-old-ink);
+}
+
+/* Cards on the map: a dashed frame for proposals, a faded, struck-through title for superseded rules. */
+.sf-card[data-rule-status='proposed'] {
+  border-style: dashed;
+}
+.sf-card[data-rule-status='superseded'] {
+  opacity: 0.62;
+}
+.sf-card[data-rule-status='superseded'] .sf-name {
+  text-decoration: line-through;
+}
+.sf-card[data-rule-status] .sf-type::after {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.sf-card[data-rule-status='proposed'] .sf-type::after {
+  content: 'Propozycja';
+  background: var(--rule-proposed-bg);
+  color: var(--rule-proposed-ink);
+}
+.sf-card[data-rule-status='superseded'] .sf-type::after {
+  content: 'Nieaktualne';
+  background: var(--rule-old-bg);
+  color: var(--rule-old-ink);
+}

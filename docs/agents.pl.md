@@ -1,0 +1,132 @@
+# Agenci i mapa projektu
+
+[English](agents.md) · Polski
+
+Mapa Tenetmap jest źródłem prawdy dla założeń projektu. Agent dostaje wiążące założenia z mapy na starcie sesji, a przed każdym poleceniem dowiaduje się o ich zmianach. Tenetmap nie pozwala też zmienić założenia ani oddać pracy na nieaktualnych założeniach bez śladu.
+
+## Co dostaje agent
+
+| Moment | Skąd | Co trafia do kontekstu |
+|---|---|---|
+| Start sesji, także po `/clear` i streszczeniu kontekstu | Hook `SessionStart`, czyli `POST /api/hook/session-start` | Spis wiążących założeń: grupy z ID i nazwy założeń, do 9000 znaków. Na końcu krótka lista założeń, które nie obowiązują |
+| Przed każdym poleceniem użytkownika | Hook `UserPromptSubmit`, czyli `POST /api/hook/prompt` | Po zmianie założeń: ostrzeżenie i pełna treść zmienionych lub usuniętych założeń. Do 4 założeń, które wyraźnie pasują do treści polecenia, z fragmentami treści. Sesja, która nie dostała spisu na starcie, dostaje go przy pierwszym poleceniu. Gdy nic się nie zmieniło i nic nie pasuje, hook nic nie dodaje |
+| Przed zmianą w kodzie lub na mapie | MCP `check_change` albo `GET /api/check` | Założenia, których może dotyczyć opisana zmiana, od najlepiej pasujących, z fragmentami treści |
+| Na żądanie agenta | MCP `get_rules` albo `GET /api/rules` | Pełna treść wybranych założeń lub całej grupy, wyszukiwanie po treści, zmiany od wskazanej rewizji |
+
+Limit 9000 znaków wynika z hooków. Claude Code ucina tekst hooka powyżej 10 000 znaków i zostawia tylko początek. Codex domyślnie przyjmuje ok. 2500 tokenów, dlatego `.codex/hooks.json` ustawia `additionalContextLimit`. Gdy spis jest dłuższy, hook pokazuje same grupy z liczbą założeń.
+
+Podpowiedzi przy poleceniu pochodzą z `/api/check` z wyższym progiem (`min_score=1.35`, co najmniej 2 pasujące słowa) i mieszczą się w 2500 znakach. Polecenie niezwiązane z założeniami, np. „Zrefaktoruj HttpClient”, nie dostaje nic. Liczbę podpowiedzi zmienia parametr `relevant=N` w adresie hooka, a `relevant=0` je wyłącza.
+
+Rewizję mapy, którą widziała każda sesja, serwer zapisuje w tabeli `hook_sessions` i usuwa po 30 dniach bez kontaktu. Ten zapis nie zmienia mapy, więc nie odświeża widoków w przeglądarce. Polecenie hooka kończy się zawsze kodem 0, bo kod 2 zablokowałby polecenie użytkownika. Gdy Tenetmap nie działa, agent na starcie dostaje ostrzeżenie, żeby zapytał człowieka.
+
+### `get_rules` i `/api/rules`
+
+| Parametr MCP | Parametr HTTP | Działanie |
+|---|---|---|
+| bez filtrów | bez filtrów | Zwięzły indeks: `id`, `label`, `group_id`, `path`, `changed_revision` |
+| `ids` | `ids=a,b` | ID założeń albo ID grup, które je zawierają. Zwraca pełną treść |
+| `query` | `q=słowo` | Wyszukiwanie w nazwie, opisie i treści założeń |
+| `full` | `full=1` | Pełna treść dla całego wyboru |
+| `since_revision` | `since=N` | Tylko założenia zmienione po rewizji N oraz lista usuniętych |
+| — | `format=md`, `limit=znaki` | Tekst gotowy dla hooka albo terminala, opcjonalnie skrócony |
+
+Odpowiedź HTTP ma nagłówki `X-Tenetmap-Revision` i `X-Tenetmap-Count`. Założenia ze statusem propozycji albo nieaktualne nie trafiają do `rules`. Indeks wymienia je w `not_binding`. W trybie `since` te, które zmieniły się po rewizji N, są w `removed` ze statusem.
+
+### `check_change` i `/api/check`
+
+Agent opisuje planowaną zmianę zwykłym tekstem, np. treścią polecenia albo opisem PR. Tenetmap zwraca wiążące założenia, których ta zmiana może dotyczyć, z fragmentami ich treści. Wynik wskazuje, co przeczytać przed pracą. Nie ocenia, czy zmiana jest zgodna z założeniami.
+
+| Parametr MCP | Parametr HTTP | Działanie |
+|---|---|---|
+| `description` | `text` | Opis zmiany. Założenia, których ID występuje w opisie, są zawsze w wyniku |
+| `element_ids` | `ids=a,b` | Elementy mapy, których dotyczy zmiana. Dodaje założenia leżące w tych elementach oraz listy `assumptions` elementów i ich rodziców |
+| `limit` | `limit=N` | Najwyżej N założeń, od 1 do 30, domyślnie 8 |
+| — | `min_score=0.45`, `min_terms=1` | Próg dopasowania i najmniejsza liczba pasujących słów |
+| — | `format=md`, `chars=znaki` | Tekst gotowy dla agenta albo terminala, opcjonalnie skrócony |
+
+Każde założenie w wyniku ma `reason`: `element` (leży we wskazanym elemencie), `id` (jego ID jest w opisie) albo `text` (pasują słowa). Przy `text` są też `score`, `matched` i `snippets`. Dopasowanie porównuje rdzenie słów metodą BM25. Nazwa założenia waży trzy razy więcej niż opis i treść. Wynik 1 odpowiada mniej więcej jednemu słowu, które występuje tylko w jednym założeniu, więc progi nie zależą od liczby założeń. Odpowiedź HTTP ma nagłówki `X-Tenetmap-Revision` i `X-Tenetmap-Count`.
+
+```sh
+curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
+  --data-urlencode 'text=Ponów płatność odrzuconą kartą jeszcze raz'
+```
+
+## Podłączenie repozytorium projektu
+
+Repozytorium projektu podłącza jego właściciel jednym poleceniem w katalogu repozytorium. Tenetmap sam niczego w nim nie zmienia.
+
+```sh
+cd ścieżka/do/repozytorium
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+```
+
+Serwer udostępnia ten sam plik co `scripts/tenetmap.py`, więc w kopii źródeł wystarczy `python3 ścieżka/do/tenetmap/scripts/tenetmap.py connect …`. Skrypt potrzebuje Pythona 3.8 lub nowszego, a hooki programu `curl`.
+
+`tenetmap connect` pokazuje różnice w plikach i połączenia, które utworzy na serwerze, a zapisuje je dopiero po potwierdzeniu. `--dry-run` tylko pokazuje zmiany, `--yes` zapisuje bez pytania, a `--clients claude` albo `--clients codex` podłącza jeden program. Ponowne uruchomienie niczego nie zmienia, chyba że czegoś brakuje.
+
+| Plik w repozytorium | Co dodaje `tenetmap connect` |
+|---|---|
+| `.claude/settings.json` | Hooki `SessionStart` i `UserPromptSubmit` dla Claude Code |
+| `.codex/hooks.json` | Te same hooki dla Codex, z `additionalContextLimit` |
+| `.mcp.json` | Serwer MCP `tenetmap` dla Claude Code |
+| `.codex/config.toml` | Serwer MCP `tenetmap` dla Codex |
+
+- **Hooki bez ścieżek.** Hook to jedno polecenie `curl`. Wysyła do serwera JSON, który dostał od klienta, i wypisuje odpowiedź, więc nie zależy od miejsca instalacji Tenetmap. Inne hooki i ustawienia w tych plikach zostają, a wcześniejszy hook Tenetmap jest zastępowany.
+- **Własne połączenia i tokeny.** Każdy program dostaje osobne połączenie agenta, np. „Claude · shop” i „Codex · shop”, ograniczone do projektu. Token trafia do `~/.config/tenetmap/headers/` z prawami `0600`, a nie do repozytorium, więc pliki repozytorium można zatwierdzić w git. Klienci odczytują go poleceniem `headersHelper` (Claude Code) i `http_headers_helper` (Codex). Gdy plik tokenu zginie, `tenetmap connect` wydaje połączeniu nowy token. Połączenia wyłączonego w widoku **Uczestnicy** nie włącza ponownie.
+- **Zgoda w klientach.** Claude Code przy pierwszym uruchomieniu pyta o zgodę na serwer MCP z `.mcp.json`. Codex wczytuje `.codex/hooks.json` i `.codex/config.toml` tylko w zaufanym projekcie, a hooki dopiero po zatwierdzeniu w `/hooks`. Każda zmiana pliku hooków wymaga ponownego zatwierdzenia.
+
+`tenetmap doctor` sprawdza podłączenie: serwer, projekt, hooki, serwer MCP i token, a także to, czy agent łączył się z MCP i czy jego ostatnia sesja dostała spis założeń. Przy każdym problemie podaje poprawkę i kończy się kodem 1. ID projektu odczytuje z hooków repozytorium. Sprawdzenie tokenu nie zmienia czasu ostatniego użycia połączenia, więc `tenetmap doctor` nie myli własnego zapytania z pracą agenta.
+
+## Ochrona przed cichą zmianą założeń
+
+- **Recenzja szkicu.** Każda wersja szkicu ma listę `rule_changes`: dodane, zmienione i usunięte założenia projektu oraz zmienione listy założeń kroków. Panel recenzji pokazuje ją nad różnicami. Przycisk zatwierdzenia działa dopiero po zaznaczeniu potwierdzenia. API `/api/decision` odrzuca `approve` bez `confirm_rules: true`.
+- **Lista szkiców i historia.** Szkic zmieniający założenia ma znacznik „Założenia: N”. Zdarzenie zatwierdzenia w historii zapisuje, które założenia zmieniono.
+- **Zadania.** `record_result` odrzuca wynik, gdy po podjęciu zadania zmieniły się założenia projektu albo założenia elementów, do których przypięto zadanie. Komunikat wymienia zmiany. Agent czyta je przez `get_rules`, sprawdza wynik i ponawia zgłoszenie z `rules_revision` równym bieżącej rewizji. Zadanie zapisuje tę rewizję. Gdy założenie zmieni się po podjęciu pracy, zadanie dostaje w interfejsie znacznik **Do ponownego sprawdzenia**, a `get_task` zwraca te zmiany w `rules_drift`.
+- **Co jest zmianą założenia.** Zmiana nazwy, typu, opisu, treści założeń, statusu, następcy, uzasadnienia albo daty decyzji. Także wejście do zbioru założeń lub wyjście z niego, na przykład przez przeniesienie całej grupy. Przesunięcie karty, etykiety i przeniesienie w obrębie zbioru nie są zmianą.
+
+## Zadania i odbiór wyniku
+
+Zadania zapisują agenci przez MCP, zwykle na prośbę człowieka w terminalu albo aplikacji desktopowej. Człowiek śledzi pracę w widokach **Tablica zadań** i **Praca zespołu** oraz odbiera wyniki.
+
+1. `create_task` zapisuje zadanie ze stabilnym ID. `description` mówi, co zrobić, a `criteria`, kiedy człowiek przyjmie wynik. `owner` przypisuje zadanie uczestnikowi po nazwie z widoku **Uczestnicy**, np. innemu połączeniu agenta. `reviewer` wskazuje osobę, która odbiera wynik. Przypisane zadanie podejmie tylko jego wykonawca. `depends` wskazuje zadania, które już istnieją, więc zależności nie tworzą cyklu. Zadanie można podjąć dopiero po zakończeniu zadań, od których zależy.
+2. Każde zadanie jest przypięte do mapy. `create_task` wymaga `anchors`, czyli co najmniej jednego istniejącego węzła albo strzałki, których dotyczy praca. Gdy praca nie pasuje do żadnego elementu, agent nie tworzy zadania, tylko proponuje brakujący element przez `propose_map_change` albo pyta właściciela. Przypięcie zmienia się później przez szkic mapy, czyli operację `update` typu `task` z `values.anchors`. Szkic, który zostawiłby otwarte zadanie bez żadnego elementu, zostaje odrzucony.
+3. Wykonawca znajduje swoją pracę przez `list_work` z `mine: true`, czyta kontekst przez `get_task` i `get_element_context`, a pracę zaczyna od `claim_task`.
+4. `update_task` ustawia `in_progress` albo `blocked` z notatką, a `todo` oddaje zadanie. Wynik zgłasza `record_result`, który ustawia stan „Do recenzji”.
+   W trakcie pracy agent prowadzi dziennik zadania przez `comment_task`: po każdym ważnym kroku dopisuje krótki wpis rodzaju `progress` (co zrobił), `finding` (co ustalił), `decision` (co wybrał i dlaczego) albo `summary` (stan prac, np. przed przerwą). W `minutes` podaje czas poświęcony na opisany krok, a treść może pisać Markdownem. Komentarze właściciela agent odczytuje w historii zwracanej przez `get_task`. Wpisy i zmiany stanu tworzą historię zadania, widoczną w szczegółach zadania i w karcie elementu mapy, do którego zadanie jest przypięte.
+5. Zadanie kończy człowiek. **Przyjmij wynik** ustawia stan „Zakończone”. **Poproś o poprawki** przywraca stan „W toku” z komentarzem w `review_feedback`. Agent poprawia pracę i zgłasza nowy wynik z nowym `request_id`.
+6. Gdy właściciel połączył projekt z GitHubem, każde zadanie ma tam swoje issue i aplikacja sama je aktualizuje. `get_task` zwraca wtedy pole `issue` z repozytorium, numerem i adresem. Agent pracujący w tym repozytorium wpisuje `#numer` w commicie albo opisie pull requesta, żeby praca była widoczna przy issue. Nie zamyka issue słowami w rodzaju `Fixes #numer` i nie edytuje go ręcznie. Stan zadania zmienia się tylko przez MCP, a issue zamyka przyjęcie wyniku przez człowieka. Komentarze napisane na GitHubie przez osoby z dostępem do repozytorium pojawiają się w historii zadania z polem `origin`.
+
+Każde połączenie agenta ma własny token. Połączenie ograniczone do jednego projektu dostaje odmowę przy innych mapach. Wyłączenie połączenia w widoku **Uczestnicy** od razu odcina token.
+
+## Pytania do właściciela
+
+Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.
+
+Człowiek odpowiada w aplikacji albo zamyka pytanie bez odpowiedzi. Agent odczytuje stan i odpowiedź przez `get_question` albo `list_questions` z `mine: true`, a pytania przy elemencie widzi też w `get_element_context`. Do tego czasu wykonuje pracę, która nie zależy od odpowiedzi.
+
+Odpowiedź wskazuje kierunek, ale nie jest założeniem. Wiąże agentów dopiero wtedy, gdy człowiek dopisze ją do mapy. Przycisk **Zapisz jako założenie** przygotowuje taki szkic, a założenie obowiązuje po jego zatwierdzeniu.
+
+## Status założenia
+
+| Status | Na mapie | Dla agentów |
+|---|---|---|
+| `accepted`, domyślny | Zwykła karta | Obowiązuje: spis na starcie, `get_rules`, `check_change`, blokada wyniku zadania |
+| `proposed` | Przerywana ramka i znacznik „Propozycja” | Nie obowiązuje. Spis wymienia je osobno jako propozycje |
+| `superseded` | Wyblakła, przekreślona karta i znacznik „Nieaktualne” | Nie obowiązuje. Spis podaje następcę |
+
+Nieaktualnego założenia nie trzeba usuwać. Ustaw `status` na `superseded`, wskaż następcę w `superseded_by` i dopisz `rationale` (dlaczego tak ustalono) oraz `decided` (data decyzji w formacie RRRR-MM-DD). Założenie zostaje na mapie jako historia decyzji, a agenci widzą, co je zastąpiło. Następcą może być tylko inne założenie. Tenetmap odrzuca usunięcie założenia, które jest czyimś następcą. Aby przyjąć propozycję, ustaw `status` na `accepted`. Tenetmap zapisuje ten status jako brak pola.
+
+```json
+{"op": "update", "kind": "node", "id": "rule-retry-once",
+ "values": {"status": "superseded", "superseded_by": "rule-retry-twice",
+            "rationale": "Klienci prosili o drugą próbę.", "decided": "2026-11-13"}}
+```
+
+W formularzu założenia te same pola to **Status założenia**, **Data decyzji**, **Zastąpione przez** i **Uzasadnienie**. Inspektor pokazuje sekcję „Decyzja” z linkami do następcy i do założeń, które to założenie zastępuje.
+
+## Ograniczenia
+
+- Spis na starcie obejmuje założenia projektu, czyli zbiory „Założenia…”. Listy `assumptions` przy krokach agent dostaje przez `get_element_context`. Chroni je też recenzja i blokada wyniku zadania.
+- `check_change` porównuje słowa, nie znaczenie. Synonim bez wspólnego rdzenia, np. „zwrot” i „oddanie pieniędzy”, nie zostanie dopasowany. Wynik może też wskazać założenie podobne tylko słownie.
+- Dokumentacja Codex nie mówi, jak uruchamia `http_headers_helper`. `tenetmap connect` zapisuje to polecenie jako `sh -c '…'`, które działa zarówno w powłoce, jak i po podziale na słowa. Gdy Codex mimo to nie połączy się z MCP, `tenetmap doctor` to wykaże.
+- Tenetmap nie sprawdza jeszcze kodu. Agent może zmienić zachowanie aplikacji wbrew założeniu bez zmiany mapy. Następny krok to odwołania do ID założeń w PR i kontrola w CI.

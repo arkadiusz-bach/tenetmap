@@ -1,0 +1,95 @@
+.seq-edit,
+.seq-edit-add {
+  margin: 0 0 14px;
+}
+.seq-edit {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.seq-edit summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 9px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--soft);
+}
+.seq-edit summary::-webkit-details-marker {
+  display: none;
+}
+.seq-edit[open] > summary svg:first-child {
+  transform: rotate(90deg);
+}
+.seq-edit-body {
+  padding: 10px;
+}
+.seq-edit h4 {
+  margin: 10px 0 8px;
+}
+.seq-edit .field {
+  margin-bottom: 7px;
+}
+.seq-edit-person,
+.seq-edit-msghead,
+.seq-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.seq-edit-person {
+  align-items: flex-end;
+}
+.seq-edit-person label {
+  flex: 1;
+}
+.seq-edit-person > button {
+  margin-bottom: 9px;
+}
+.seq-edit-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+.seq-edit-icon:enabled:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+.seq-edit-icon:disabled {
+  opacity: 0.3;
+}
+.seq-edit-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seq-edit-messages li {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 9px;
+  margin-bottom: 8px;
+}
+.seq-edit-msghead {
+  margin-bottom: 5px;
+}
+.seq-edit-msghead strong {
+  flex: 1;
+  font-size: 12px;
+}
+.seq-edit-actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.seq-edit-body .seq-edit-note {
+  font-size: 11px;
+  margin: 6px 0;
+}
+.diff-sequence {
+  white-space: pre-line;
+}

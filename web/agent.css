@@ -1,0 +1,554 @@
+.agentrail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.agentrail-head {
+  min-height: 60px;
+  padding: 12px 17px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.agentrail-mark {
+  display: grid;
+  place-items: center;
+  background: var(--accentbg);
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.agentrail-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+.agentrail-close {
+  margin-left: auto;
+}
+.agentrail .agentrail-form {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+  display: flex;
+  flex-direction: column;
+}
+.agentrail-scroll {
+  flex: 1 1 auto;
+  min-height: 70px;
+  overflow: auto;
+  padding: 20px 17px;
+  scrollbar-width: thin;
+}
+.agentrail-context {
+  padding: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+.agentrail-project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 0 0 14px;
+}
+.agentrail-project svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.agentrail-project strong {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.agentrail-project span {
+  margin-left: auto;
+  font:
+    11px/1.3 ui-monospace,
+    monospace;
+  color: var(--dim);
+}
+.agentrail-context .field,
+.agentrail-provider {
+  margin: 0;
+}
+.agentrail select {
+  background: var(--surface);
+}
+.agentrail-provider span,
+.agentrail-review button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.agentrail-help,
+.agentrail-review p {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 7px 0;
+}
+.agentrail-examples {
+  margin-top: 24px;
+}
+.agentrail-examples h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.agentrail-examples button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.agentrail-examples button:hover,
+.agentrail-review button:hover {
+  background: var(--accentbg);
+  color: var(--accent);
+}
+.agentrail-examples svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.agentrail-review {
+  margin-top: 16px;
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+.agentrail-review button {
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--accent);
+}
+.agentrail-review p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.agentrail-review p strong {
+  display: block;
+  color: var(--ink);
+}
+.agentrail-composer {
+  padding: 14px 17px 17px;
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+  background: var(--surface);
+}
+.agentrail-composer .field {
+  margin: 0 0 6px;
+}
+.agentrail-composer textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 55px;
+  max-height: 22dvh;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.agentrail-composer .btn {
+  width: 100%;
+  margin-top: 9px;
+  justify-content: center;
+}
+.agentrail-spin {
+  animation: agentrail-busy 1s linear infinite;
+}
+@keyframes agentrail-busy {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentrail-spin {
+    animation: none;
+  }
+}
+@media (max-height: 430px) {
+  .agentrail-scroll {
+    min-height: 40px;
+    padding-block: 10px;
+  }
+  .agentrail-composer {
+    padding-block: 7px;
+  }
+  .agentrail-composer textarea {
+    height: 48px;
+    min-height: 40px;
+  }
+}
+.agentrail-configure {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  margin-top: -4px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agentrail-configure:hover {
+  text-decoration: underline;
+}
+.agentrail-focus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.agentrail-focus strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.agentrail-focus:not(.all) {
+  justify-content: space-between;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accentbg);
+}
+.agentrail-focus .iconbtn {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px;
+  display: grid;
+}
+.agentrail-focus.all button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Assistant conversation (Claude or Codex with the app's MCP tools). */
+.chat {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.chat-turn {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chat-turn.user {
+  justify-self: end;
+  max-width: 88%;
+  background: var(--accentbg);
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 4px 12px;
+  padding: 8px 12px;
+}
+.chat-turn.assistant {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+.chat-who {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.chat-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-text code {
+  font: 12px ui-monospace, monospace;
+  background: var(--soft);
+  border-radius: 4px;
+  padding: 0 3px;
+}
+.chat-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-steps li.ok svg {
+  color: var(--green);
+}
+.chat-steps li.error {
+  color: var(--warnink);
+}
+.chat-working {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat-results {
+  display: grid;
+  gap: 6px;
+}
+.chat-results button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 1px solid var(--accent);
+  background: var(--accentbg);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chat-results button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.chat-results button svg {
+  color: var(--accent);
+  flex: none;
+}
+.chat-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warnink);
+  background: var(--warnbg);
+  border: 1px solid var(--warnline);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.chat-end {
+  height: 1px;
+}
+.agentrail-composer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.agentrail-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.agentrail-clear:hover {
+  color: var(--ink);
+}
+.agentrail-scroll > .agentrail-focus {
+  margin-bottom: 14px;
+}
+.agentrail-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.agentrail {
+  position: relative;
+}
+.agentrail-resize {
+  position: absolute;
+  inset: 0 auto 0 -3px;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 4;
+  touch-action: none;
+}
+.agentrail-resize:hover,
+.agentrail-resize:focus-visible,
+body.agentrail-resizing .agentrail-resize {
+  background: linear-gradient(to right, transparent 2px, var(--accent) 2px, var(--accent) 4px, transparent 4px);
+  outline: none;
+}
+body.agentrail-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* Composer in the style of desktop chat apps: agent and model pickers under the message. */
+.agentrail-new {
+  margin-left: auto;
+}
+.agentrail-new + .agentrail-close {
+  margin-left: 0;
+}
+.composer-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.composer-box {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s;
+}
+.composer-box:focus-within {
+  border-color: var(--accent);
+}
+.agentrail-composer .composer-box textarea {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  padding: 11px 13px 4px;
+  min-height: 64px;
+  border-radius: 14px 14px 0 0;
+}
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 6px 8px;
+}
+.composer-pick {
+  min-width: 0;
+  max-width: 48%;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 4px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.composer-pick:hover:not(:disabled),
+.composer-pick:focus-visible {
+  background-color: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+.composer-pick:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.composer-send {
+  margin-left: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+:root[data-theme='dark'] .composer-send {
+  color: #0f1726;
+}
+.composer-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.composer-send.stop {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.composer-note .link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Agent panel beside the task pages: it stays in view while the page scrolls. */
+.app:not(.map-workspace) > .agentrail {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  flex: 0 0 clamp(295px, 24vw, 395px);
+  border-left: 1px solid var(--line);
+  z-index: 3;
+}
+@media (max-width: 900px) {
+  .app:not(.map-workspace) > .agentrail {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(375px, 92vw);
+    box-shadow: -5px 0 24px #17243822;
+    z-index: 30;
+  }
+}
+
+/* A window opened beside the agent panel (the task window) moves left of it and leaves the panel usable. */
+dialog.docked {
+  position: fixed;
+  inset: 0 var(--agentrail-w, 0px) 0 0;
+  margin: auto;
+  height: fit-content;
+  max-width: calc(100vw - var(--agentrail-w, 0px) - 28px);
+  z-index: 20;
+  box-shadow: 0 18px 70px #11213d40;
+}
+@media (max-width: 900px) {
+  dialog.docked {
+    inset: 0;
+    max-width: calc(100vw - 28px);
+  }
+}
+.dialogbody > header .dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.iconbtn.ask-agent[aria-pressed='true'] {
+  background: var(--accentbg);
+  color: var(--accent);
+}
