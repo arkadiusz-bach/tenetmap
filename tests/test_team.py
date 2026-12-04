@@ -139,6 +139,12 @@ class MemberTests(Database):
         with self.assertRaises(ValueError):
             team.issue_token("eve")
 
+    def test_tokens_never_start_with_a_dash(self):
+        # A command line would take such a token for an option, e.g. e2e_scenario.py --token -abc.
+        tokens = iter(["-first", "second"])
+        with patch.object(team.secrets, "token_urlsafe", lambda nbytes: next(tokens)):
+            self.assertEqual(team.new_token(), "second")
+
     def test_builtin_agents_follow_their_token_files_until_revoked(self):
         team.register_builtin("agent", "Codex MCP", "first")
         team.register_builtin("panel-demo", "Local demo", "panel", internal=True)

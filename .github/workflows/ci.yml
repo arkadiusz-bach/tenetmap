@@ -60,14 +60,14 @@ jobs:
           docker run -d --name tenetmap-mcp-2025 -p 127.0.0.1:8765:8765 tenetmap:ci
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8765/healthz >/dev/null 2>&1 && break; sleep 1; done
           python tests/e2e_scenario.py --url http://127.0.0.1:8765 --protocol 2025-11-25 --steps mcp \
-            --token "$(docker exec tenetmap-mcp-2025 cat /data/agent.token)"
+            --token="$(docker exec tenetmap-mcp-2025 cat /data/agent.token)"
           docker rm -f tenetmap-mcp-2025
       - name: MCP 2026-07-28, export and import, review in a browser
         run: |
           docker run -d --name tenetmap-mcp-2026 -p 127.0.0.1:8765:8765 tenetmap:ci
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8765/healthz >/dev/null 2>&1 && break; sleep 1; done
           python tests/e2e_scenario.py --url http://127.0.0.1:8765 --steps mcp,transfer,browser \
-            --token "$(docker exec tenetmap-mcp-2026 cat /data/agent.token)"
+            --token="$(docker exec tenetmap-mcp-2026 cat /data/agent.token)"
       - name: Server log
         if: failure()
         run: docker logs tenetmap-mcp-2025 || docker logs tenetmap-mcp-2026 || true

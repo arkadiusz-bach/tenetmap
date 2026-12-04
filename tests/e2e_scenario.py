@@ -9,7 +9,7 @@ It needs a fresh server. Steps:
 
 Locally, against an image built from this repository:
   docker run -d --name tenetmap-check -p 127.0.0.1:8798:8798 IMAGE python server.py --host 0.0.0.0 --port 8798
-  python3 tests/e2e_scenario.py --url http://127.0.0.1:8798 --token "$(docker exec tenetmap-check cat /data/agent.token)"
+  python3 tests/e2e_scenario.py --url http://127.0.0.1:8798 --token="$(docker exec tenetmap-check cat /data/agent.token)"
 The server answers only requests addressed to its own port, so publish it under the same port number.
 """
 

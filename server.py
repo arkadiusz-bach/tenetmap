@@ -5,7 +5,6 @@ import argparse
 import json
 import mimetypes
 import os
-import secrets
 import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -50,7 +49,7 @@ def init():
         except FileExistsError:
             continue
         with os.fdopen(fd, "w") as f:
-            f.write(secrets.token_urlsafe(27) + "\n")
+            f.write(team.new_token(27) + "\n")
     store.projects()
     for key, name in AGENTS.items():
         team.register_builtin(key, name, secret(key), internal=key in PANEL.values())

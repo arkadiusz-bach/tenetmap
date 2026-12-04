@@ -31,6 +31,14 @@ def _digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def new_token(nbytes=32):
+    """A random token that never starts with "-", so that a command line never takes it for an option."""
+    while True:
+        token = secrets.token_urlsafe(nbytes)
+        if not token.startswith("-"):
+            return token
+
+
 def _name(value):
     name = value.strip() if isinstance(value, str) else ""
     if not 1 <= len(name) <= MAX_MEMBER_NAME or not name.isprintable():
@@ -124,7 +132,7 @@ def add_member(kind, name, guardian=None, environment=None, project_id=None):
     project_id = project_id or None
     if kind == "human" and (environment or project_id):
         raise ValueError(_("Only an agent connection has an environment and a project."))
-    token = secrets.token_urlsafe(32) if kind == "agent" else None
+    token = new_token() if kind == "agent" else None
     with store._transaction(True) as db:
         if project_id is not None:
             store._project(db, project_id)
@@ -138,7 +146,7 @@ def add_member(kind, name, guardian=None, environment=None, project_id=None):
 
 def issue_token(member_id):
     """Give an agent connection a new token. The previous one stops working immediately."""
-    token = secrets.token_urlsafe(32)
+    token = new_token()
     with store._transaction(True) as db:
         row = _row(db, member_id)
         if row["kind"] != "agent":
