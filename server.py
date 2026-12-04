@@ -336,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
             )
 
     def task(self, data):
-        """The owner's decision on a submitted result: accept it, or return it with feedback."""
+        """The owner's side of tasks: decisions on results, comments and the board's changes."""
         if data.get("action") == "review":
             return team.review_task(
                 data["project_id"],
@@ -348,6 +348,20 @@ class Handler(BaseHTTPRequestHandler):
             )
         if data.get("action") == "comment":
             return store.comment_task(data["project_id"], data["task_id"], team.owner_name(), data["comment"], "comment")
+        # The owner's board: add, edit, move (to a column or a place in the order) and delete tasks.
+        if data.get("action") == "create":
+            values = {key: data[key] for key in team.TASK_EDIT_FIELDS if key in data and key not in ("label", "anchors")}
+            return team.add_task(data["project_id"], team.owner_name(), data.get("label"), data.get("anchors"),
+                                 before=data.get("before"), **values)
+        if data.get("action") == "edit":
+            return team.edit_task(data["project_id"], data["task_id"], team.owner_name(), data.get("values"),
+                                  data.get("expected_updated_at"))
+        if data.get("action") == "move":
+            return team.move_task(data["project_id"], data["task_id"], team.owner_name(), data.get("status"),
+                                  data.get("before"), data.get("feedback", ""), data.get("expected_updated_at"))
+        if data.get("action") == "delete":
+            return team.delete_task(data["project_id"], data["task_id"], team.owner_name(),
+                                    data.get("expected_updated_at"))
         raise ValueError(_("Unknown operation on a task."))
 
     def question(self, data):

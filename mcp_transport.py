@@ -129,7 +129,9 @@ TOOLS = [
          ["project_id", "description"], read_only=True),
     tool("get_element_context", "Read a node or edge with its group path, node actors, neighbors, element assumptions, project_assumptions and linked work: tasks and questions to the owner.",
          {**PROJECT, "element_id": STRING}, ["project_id", "element_id"], read_only=True),
-    tool("list_work", "List work in the project. Optionally filter by status or owner. Listing a task does not reserve it.",
+    tool("list_work", "List work in the project in the order the owner set on the task board: in todo, take the "
+         "first task you may claim before later ones. Optionally filter by status or owner. Listing a task does not "
+         "reserve it. priority (urgent, high, medium, low) and labels come from the owner.",
          {**PROJECT, "status": TASK_STATUS, "owner": STRING,
           "mine": {"type": "boolean", "description": "true lists only the tasks assigned to you. A task shows its "
                    "status, owner, anchors (map elements), description, criteria (when a human accepts the result), "
@@ -149,7 +151,9 @@ TOOLS = [
          "the result, reviewer which person accepts it. To move the task to other elements later, submit a task "
          "update with anchors in propose_map_change.",
          {**TASK, "label": STRING, "anchors": TEXT_LIST, "depends": TEXT_LIST, "description": STRING,
-          "criteria": STRING, "owner": STRING, "reviewer": STRING}, ["project_id", "task_id", "label", "anchors"]),
+          "criteria": STRING, "owner": STRING, "reviewer": STRING,
+          "priority": {"type": "string", "enum": list(store.TASK_PRIORITIES)}, "labels": TEXT_LIST},
+         ["project_id", "task_id", "label", "anchors"]),
     tool("claim_task", "Atomically claim available work as the authenticated agent. Wait for success before starting work. "
          "If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. "
          "Retrying an in-progress claim with the same agent token returns the existing assignment.",

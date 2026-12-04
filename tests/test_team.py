@@ -221,6 +221,98 @@ class TaskTests(Database):
         self.assertNotIn("rules_drift", team.get_task("orders", "t-retry"))
 
 
+class BoardTests(Database):
+    """The owner's task board: add, edit, move and reorder tasks, and the order agents take work in."""
+
+    def order(self, status=None):
+        return [task["id"] for task in store.list_work("orders", status)]
+
+    def test_owner_adds_a_task_at_the_end_of_to_do(self):
+        team.add_member("agent", "Codex")
+        task = team.add_task("orders", "Alex", " Limit retries ", ["payment"], owner="codex", priority="high",
+                             labels=["backend", " Backend ", "risk"], description="  ")
+        self.assertEqual((task["id"], task["label"], task["owner"], task["priority"], task["labels"]),
+                         ("T-1", "Limit retries", "Codex", "high", ["backend", "risk"]))
+        self.assertNotIn("description", task)
+        self.assertEqual(self.order("todo"), ["t-retry", "T-1"])
+        self.assertEqual(team.add_task("orders", "Alex", "First", ["cart"], before="t-retry")["id"], "T-2")
+        self.assertEqual(self.order("todo"), ["T-2", "t-retry", "T-1"])
+        for bad in ({"anchors": []}, {"anchors": ["nowhere"]}, {"priority": "asap"}, {"owner": "Nobody"},
+                    {"labels": ["x" * 41]}, {"depends": ["t-gone"]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                team.add_task("orders", "Alex", "Bad", **{"anchors": ["cart"], **bad})
+        self.assertEqual(self.events("T-1"), ["task_created"])
+
+    def test_agents_take_work_in_the_board_order(self):
+        store.create_task("orders", "t-new", "New", "Codex", anchors=["cart"], priority="low", labels=["ui"])
+        self.assertEqual(self.order("todo"), ["t-retry", "t-new"])
+        team.move_task("orders", "t-new", "Alex", before="t-retry")
+        self.assertEqual(self.order("todo"), ["t-new", "t-retry"])
+        team.move_task("orders", "t-new", "Alex")  # To the end of its column.
+        self.assertEqual(self.order("todo"), ["t-retry", "t-new"])
+        # Reordering is not news in the history and leaves the time of the last change alone.
+        self.assertEqual(self.events("t-new"), ["task_created"])
+
+    def test_moving_a_result_decides_on_it(self):
+        with self.assertRaises(ValueError):
+            team.move_task("orders", "t-copy", "Alex", "in_progress")  # Changes need feedback.
+        with self.assertRaises(store.Conflict):
+            team.move_task("orders", "t-copy", "Alex", "todo")
+        returned = team.move_task("orders", "t-copy", "Alex", "in_progress", feedback="Shorter, please.")
+        self.assertEqual((returned["status"], returned["review_feedback"]), ("in_progress", "Shorter, please."))
+        store.record_result("orders", "t-copy", "Claude", "Shorter copy", "r1")
+        done = team.move_task("orders", "t-copy", "Alex", "done")
+        self.assertEqual((done["status"], done["accepted_by"]), ("done", "Alex"))
+        reopened = team.move_task("orders", "t-copy", "Alex", "todo")
+        self.assertEqual(reopened["status"], "todo")
+        self.assertNotIn("accepted_by", reopened)
+        self.assertEqual(self.events("t-copy")[-4:],
+                         ["task_changes_requested", "task_result", "task_accepted", "task_reopened"])
+
+    def test_only_an_assignee_submits_and_only_acceptance_closes(self):
+        for task, status in (("t-retry", "review"), ("t-retry", "done"), ("t-auth", "done")):
+            with self.subTest(task=task, status=status), self.assertRaises(store.Conflict):
+                team.move_task("orders", task, "Alex", status)
+        with self.assertRaises(store.Conflict):
+            team.move_task("orders", "t-retry", "Alex", "in_progress")  # Nobody to work on it.
+        with self.assertRaises(store.Conflict):
+            team.move_task("orders", "t-ship", "Alex", "in_progress")  # t-auth is not done yet.
+        blocked = team.move_task("orders", "t-auth", "Alex", "blocked")
+        self.assertEqual((blocked["status"], blocked["owner"]), ("blocked", "Codex"))
+        with self.assertRaises(store.Conflict):
+            team.move_task("orders", "t-auth", "Alex", "todo", expected_updated_at="2000-01-01T00:00:00Z")
+
+    def test_owner_edits_a_task(self):
+        team.add_member("human", "Anna")
+        edited = team.edit_task("orders", "t-retry", "Alex", {
+            "label": "Retry twice", "description": "Two attempts.", "reviewer": "anna", "anchors": ["payment"],
+            "depends": ["t-auth"], "priority": "urgent", "labels": ["backend"]})
+        self.assertEqual((edited["label"], edited["reviewer"], edited["depends"], edited["priority"]),
+                         ("Retry twice", "Anna", ["t-auth"], "urgent"))
+        cleared = team.edit_task("orders", "t-retry", "Alex", {"description": "", "priority": None, "labels": []})
+        for field in ("description", "priority", "labels"):
+            self.assertNotIn(field, cleared)
+        history = team.get_task("orders", "t-retry")["history"]
+        self.assertEqual(history[-1]["fields"], ["description", "priority", "labels"])
+        with self.assertRaises(store.Conflict):
+            team.edit_task("orders", "t-retry", "Alex", {"label": "Late"}, "2000-01-01T00:00:00Z")
+        with self.assertRaises(ValueError):
+            team.edit_task("orders", "t-auth", "Alex", {"depends": ["t-ship"]})  # t-ship waits for t-auth.
+        with self.assertRaises(ValueError):
+            team.edit_task("orders", "t-retry", "Alex", {"status": "done"})
+        with self.assertRaises(store.Conflict):
+            team.edit_task("orders", "t-auth", "Alex", {"owner": None})
+        self.assertEqual(team.edit_task("orders", "t-retry", "Alex", {"label": "Retry twice"})["label"], "Retry twice")
+
+    def test_owner_deletes_a_task_nothing_requires(self):
+        with self.assertRaises(store.Conflict):
+            team.delete_task("orders", "t-auth", "Alex")  # t-ship requires it.
+        self.assertEqual(team.delete_task("orders", "t-ship", "Alex"), {"deleted": "t-ship"})
+        self.assertNotIn("t-ship", self.order())
+        event = store.map_data("orders")["history"][-1]
+        self.assertEqual((event["event"], event["task_id"], event["label"]), ("task_deleted", "t-ship", "Check the handover to fulfillment"))
+
+
 class McpTests(Database):
     def call(self, name, arguments, actor="Codex", scope=None):
         status, body = mcp_transport.handle(

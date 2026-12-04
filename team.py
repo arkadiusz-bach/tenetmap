@@ -238,6 +238,30 @@ def member_name(name, kind=None):
 
 # Tasks: the owner's side. Agents create, claim and submit tasks over MCP (store.py); the owner decides.
 
+def _review(data, task, actor, decision, feedback):
+    feedback = feedback.strip()
+    if decision not in ("accept", "request_changes"):
+        raise ValueError(_("Unknown decision on a result."))
+    if decision == "request_changes" and not feedback:
+        raise ValueError(_("Write what needs to change."))
+    if task["status"] != "review":
+        raise store.Conflict(_("This task does not wait for review. Refresh the view."))
+    now = store._now()
+    note = {"feedback": feedback} if feedback else {}
+    if decision == "accept":
+        task.update(status="done", accepted_by=actor, accepted_at=now, updated_at=now)
+        task.pop("review_feedback", None)  # Settled; the history keeps it.
+        store._history(data, "task_accepted", actor, task_id=task["id"], label=task["label"], **note)
+    else:
+        task.update(status="in_progress", review_feedback=feedback, updated_at=now)
+        store._history(data, "task_changes_requested", actor, task_id=task["id"], label=task["label"], **note)
+
+
+def _expected(task, expected_updated_at, message):
+    if expected_updated_at is not None and task.get("updated_at") != expected_updated_at:
+        raise store.Conflict(message)
+
+
 def review_task(project_id, task_id, actor, decision, feedback="", expected_updated_at=None):
     """The owner's decision on a result that waits for review.
 
@@ -246,29 +270,214 @@ def review_task(project_id, task_id, actor, decision, feedback="", expected_upda
     """
     store._text(actor, "actor")
     store._text(feedback, "feedback", False)
-    feedback = feedback.strip()
-    if decision not in ("accept", "request_changes"):
-        raise ValueError(_("Unknown decision on a result."))
-    if decision == "request_changes" and not feedback:
-        raise ValueError(_("Write what needs to change."))
     with store._transaction(True) as db:
         data = store._project(db, project_id)
         task = store._task(data, task_id)
-        if task["status"] != "review":
-            raise store.Conflict(_("This task does not wait for review. Refresh the view."))
-        if expected_updated_at is not None and task.get("updated_at") != expected_updated_at:
-            raise store.Conflict(_("The assignee changed the result in the meantime. Read it again before you decide."))
-        now = store._now()
-        note = {"feedback": feedback} if feedback else {}
-        if decision == "accept":
-            task.update(status="done", accepted_by=actor, accepted_at=now, updated_at=now)
-            task.pop("review_feedback", None)  # Settled; the history keeps it.
-            store._history(data, "task_accepted", actor, task_id=task["id"], label=task["label"], **note)
-        else:
-            task.update(status="in_progress", review_feedback=feedback, updated_at=now)
-            store._history(data, "task_changes_requested", actor, task_id=task["id"], label=task["label"], **note)
+        if task["status"] == "review":
+            _expected(task, expected_updated_at,
+                      _("The assignee changed the result in the meantime. Read it again before you decide."))
+        _review(data, task, actor, decision, feedback)
         store._save(db, data)
         return task
+
+
+# The owner's board: tasks added, edited, moved between columns and reordered by a person in the app.
+# A person still closes a task only by accepting its result, and only an assignee submits a result.
+
+TASK_EDIT_FIELDS = ("label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority", "labels")
+CHANGED_ELSEWHERE = N_("Someone changed this task in the meantime. Look at it again and repeat the change.")
+
+
+def _person(name, kind=None):
+    return member_name(name, kind) if name not in (None, "") else None
+
+
+def _check_depends(data, task_id, depends):
+    tasks = store._index(data["tasks"])
+    if task_id in depends:
+        raise ValueError(_("A task cannot depend on itself."))
+    missing = [key for key in depends if key not in tasks]
+    if missing:
+        raise ValueError(_("These required tasks do not exist: {tasks}.", tasks=", ".join(missing)))
+    # The new prerequisites must not lead back to this task.
+    seen, stack = set(), list(depends)
+    while stack:
+        key = stack.pop()
+        if key == task_id:
+            raise ValueError(_("These prerequisites would make a cycle: the task would wait for itself."))
+        if key not in seen:
+            seen.add(key)
+            stack.extend(tasks[key].get("depends", ()) if key in tasks else ())
+
+
+def _check_anchors(data, anchors):
+    if not anchors:
+        raise ValueError(_("Pin the task to at least one element of the map."))
+    elements = store._index(data["nodes"] + data["edges"])
+    unknown = [key for key in anchors if key not in elements]
+    if unknown:
+        raise ValueError(_("These elements are not on the map: {ids}.", ids=", ".join(unknown)))
+
+
+def _task_values(values):
+    """Checked fields of a task as the owner edits them; None or an empty value clears an optional field."""
+    if not isinstance(values, dict) or set(values) - set(TASK_EDIT_FIELDS):
+        raise ValueError(_("Fields not allowed for {kind}.", kind="task"))
+    result = {}
+    for field, value in values.items():
+        if field == "label":
+            result[field] = store._text(value, "label").strip()
+        elif field in ("description", "criteria"):
+            result[field] = store._text(value or "", field, False).strip() or None
+        elif field == "owner":
+            result[field] = _person(value)
+        elif field == "reviewer":
+            result[field] = _person(value, "human")
+        elif field in ("anchors", "depends"):
+            result[field] = store._ids(value or [])
+        elif field == "priority":
+            result[field] = store._task_priority(value) if value else None
+        elif field == "labels":
+            result[field] = store._task_labels(value or []) or None
+    return result
+
+
+def _new_task_id(data):
+    taken = {item["id"] for item in data["tasks"] + data["nodes"] + data["edges"]}
+    numbers = [int(match[1]) for key in taken if (match := re.fullmatch(r"T-(\d+)", key))]
+    number = max(numbers, default=0) + 1
+    while f"T-{number}" in taken:
+        number += 1
+    return f"T-{number}"
+
+
+def _place(data, task, before=None):
+    """Put a task right before another one in the board's order, or at the end of its column."""
+    order = [item for item in store.task_queue(data["tasks"]) if item is not task]
+    if before is not None:
+        positions = [index for index, item in enumerate(order) if item["id"] == before]
+        if not positions:
+            raise store.NotFound(_("Task {id} not found.", id=before))
+        index = positions[0]
+    else:
+        column = [index for index, item in enumerate(order) if item["status"] == task["status"]]
+        index = column[-1] + 1 if column else len(order)
+    order.insert(index, task)
+    for rank, item in enumerate(order, 1):
+        item["rank"] = rank
+
+
+def add_task(project_id, actor, label, anchors, before=None, **values):
+    """A task the owner adds on the board. It gets the next free ID T-<n> and joins the end of To do,
+    or the place before another task."""
+    store._text(actor, "actor")
+    values = _task_values({"label": label, "anchors": anchors, **values})
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        _check_anchors(data, values["anchors"])
+        task_id = _new_task_id(data)
+        _check_depends(data, task_id, values.get("depends") or [])
+        task = dict(id=task_id, label=values["label"], status="todo", owner=values.get("owner"),
+                    depends=values.get("depends") or [], anchors=values["anchors"], created_by=actor,
+                    updated_at=store._now())
+        task.update({key: value for key, value in values.items() if key not in task and value is not None})
+        data["tasks"].append(task)
+        _place(data, task, before)
+        store._history(data, "task_created", actor, task_id=task_id, label=task["label"])
+        store._save(db, data)
+        return task
+
+
+def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
+    """The owner changes what a task says, who does and accepts it, where it sits on the map and what it waits for."""
+    store._text(actor, "actor")
+    values = _task_values(values)
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        _expected(task, expected_updated_at, _(CHANGED_ELSEWHERE))
+        if "anchors" in values:
+            _check_anchors(data, values["anchors"])
+        if "depends" in values:
+            _check_depends(data, task["id"], values["depends"])
+        if "owner" in values and not values["owner"] and task["status"] in ("in_progress", "review"):
+            raise store.Conflict(_("A task in progress needs an assignee. Move it back to To do first."))
+        changed = [field for field in TASK_EDIT_FIELDS if field in values and values[field] != task.get(field)]
+        if not changed:
+            return task
+        for field in changed:
+            if field == "owner" or values[field] is not None:
+                task[field] = values[field] if field != "depends" else values[field] or []
+            else:
+                task.pop(field, None)
+        task["updated_at"] = store._now()
+        extra = {"owner": task.get("owner")} if "owner" in changed else {}
+        store._history(data, "task_edited", actor, task_id=task["id"], label=task["label"], fields=changed, **extra)
+        store._save(db, data)
+        return task
+
+
+def move_task(project_id, task_id, actor, status=None, before=None, feedback="", expected_updated_at=None):
+    """A card moved on the board: to another column, to another place in the order, or both.
+
+    Moving a result from To review to Done accepts it, and back to In progress asks for changes with the
+    feedback. Only an assignee submits a result, so no card moves into To review, and a person closes a
+    task only by accepting its result. Done reopens into To do, In progress or Blocked."""
+    store._text(actor, "actor")
+    store._text(feedback or "", "feedback", False)
+    if status is not None and status not in store.TASK_STATES:
+        raise ValueError(_("Unknown task status."))
+    if before is not None:
+        store._id(before)
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        _expected(task, expected_updated_at, _(CHANGED_ELSEWHERE))
+        if before == task["id"]:
+            before = None
+        previous = task["status"]
+        target = status or previous
+        if target != previous:
+            if previous == "review":
+                if target not in ("done", "in_progress"):
+                    raise store.Conflict(_("A result waits for review: accept it or ask for changes."))
+                _review(data, task, actor, "accept" if target == "done" else "request_changes", feedback or "")
+            elif target == "review":
+                raise store.Conflict(_("Only the assignee submits a result for review."))
+            elif target == "done":
+                raise store.Conflict(_("A person closes a task by accepting its result in To review."))
+            else:
+                if target == "in_progress":
+                    if not task.get("owner"):
+                        raise store.Conflict(_("Assign the task to someone before it moves to In progress."))
+                    store._prerequisites(data, task)
+                event = "task_reopened" if previous == "done" else "task_updated"
+                if previous == "done":
+                    for field in ("accepted_by", "accepted_at"):
+                        task.pop(field, None)
+                task.update(status=target, updated_at=store._now())
+                store._history(data, event, actor, task_id=task["id"], label=task["label"], before=previous,
+                               after=target)
+        _place(data, task, before)
+        store._save(db, data)
+        return task
+
+
+def delete_task(project_id, task_id, actor, expected_updated_at=None):
+    """Remove a task the owner no longer wants. Tasks that require it must drop it first."""
+    store._text(actor, "actor")
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        _expected(task, expected_updated_at, _(CHANGED_ELSEWHERE))
+        dependents = [item["id"] for item in data["tasks"] if task["id"] in item.get("depends", ())]
+        if dependents:
+            raise store.Conflict(_("These tasks require this one: {tasks}. Remove it from their prerequisites first.",
+                                   tasks=", ".join(dependents)))
+        data["tasks"] = [item for item in data["tasks"] if item is not task]
+        store._history(data, "task_deleted", actor, task_id=task["id"], label=task["label"], status=task["status"])
+        store._save(db, data)
+        return {"deleted": task["id"]}
 
 
 def get_task(project_id, task_id):

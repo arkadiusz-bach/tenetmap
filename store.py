@@ -31,6 +31,9 @@ NODE_TYPES = {"action", "start", "end", "blocked_end", "decision", "group", "not
 DIAGRAM_KINDS = {"flow", "assumptions", "sequence"}
 TASK_STATES = {"todo", "in_progress", "blocked", "review", "done"}
 TASK_COMMENT_KINDS = {"comment", "progress", "summary", "finding", "decision"}
+# Priority of a task, most pressing first. A task without one has none.
+TASK_PRIORITIES = ("urgent", "high", "medium", "low")
+MAX_TASK_LABELS, MAX_TASK_LABEL = 12, 40
 FINAL_STATES = {"approved", "rejected"}
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}")
 NODE_FIELDS = {"label", "type", "x", "y", "description", "assumptions", "parent", "owner", "sequence", "diagram_kind", "tags", "actors",
@@ -1383,11 +1386,41 @@ def get_submap(project_id, parent_id=None):
                 project_assumptions=data["project_assumptions"])
 
 
+def task_queue(tasks):
+    """Tasks in the order the owner set on the board: by rank, and a task without one by its place in the list.
+    In To do it is the queue agents take work from, first task first."""
+    return [pair[1] for pair in sorted(enumerate(tasks), key=lambda pair: (pair[1].get("rank", pair[0]), pair[0]))]
+
+
+def _next_rank(tasks):
+    return max((task.get("rank", index) for index, task in enumerate(tasks)), default=0) + 1
+
+
+def _task_priority(value):
+    if value not in TASK_PRIORITIES:
+        raise ValueError(_("The priority of a task is one of: {values}.", values=", ".join(TASK_PRIORITIES)))
+    return value
+
+
+def _task_labels(values):
+    """Labels of a task: short names, repeated ones (in any letter case) given once."""
+    if not isinstance(values, list) or len(values) > MAX_TASK_LABELS:
+        raise ValueError(_("A task has at most {count} labels.", count=MAX_TASK_LABELS))
+    result = []
+    for value in values:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > MAX_TASK_LABEL:
+            raise ValueError(_("A label has 1 to {count} characters.", count=MAX_TASK_LABEL))
+        name = " ".join(value.split())
+        if name.casefold() not in {known.casefold() for known in result}:
+            result.append(name)
+    return result
+
+
 def list_work(project_id, status=None, owner=None):
     if status is not None and status not in TASK_STATES:
         raise ValueError(_("Unknown task status."))
     data = map_data(project_id)
-    return [task for task in data["tasks"]
+    return [task for task in task_queue(data["tasks"])
             if (not status or task["status"] == status) and (owner is None or task.get("owner") == owner)]
 
 
@@ -1399,7 +1432,7 @@ def _task(data, task_id):
 
 
 def create_task(project_id, task_id, label, author, depends=None, *, anchors=None, description=None,
-                criteria=None, owner=None, reviewer=None):
+                criteria=None, owner=None, reviewer=None, priority=None, labels=None):
     """Create a task over MCP. anchors pin it to at least one map element (node or edge), so every task
     belongs to a visible part of the project. owner assigns it to a member, who claims it to start; criteria tell
     the reviewer when to accept the result. Repeating the same call returns the same task."""
@@ -1415,6 +1448,10 @@ def create_task(project_id, task_id, label, author, depends=None, *, anchors=Non
     for field, value in (("owner", owner), ("reviewer", reviewer)):
         if value is not None:
             details[field] = _text(value, field).strip()
+    if priority is not None:
+        details["priority"] = _task_priority(priority)
+    if labels:
+        details["labels"] = _task_labels(labels)
     with _transaction(True) as db:
         data = _project(db, project_id)
         tasks = _index(data["tasks"])
@@ -1440,7 +1477,7 @@ def create_task(project_id, task_id, label, author, depends=None, *, anchors=Non
             raise ValueError(_("These elements are not on the map: {ids}. Read the map with get_project_map and give "
                                "existing IDs.", ids=", ".join(unknown)))
         task = dict(id=task_id, label=label, status="todo", owner=None, depends=depends,
-                    anchors=anchors, created_by=author, updated_at=_now())
+                    anchors=anchors, created_by=author, updated_at=_now(), rank=_next_rank(data["tasks"]))
         task.update(details)
         data["tasks"].append(task)
         _history(data, "task_created", author, task_id=task_id, label=label)
