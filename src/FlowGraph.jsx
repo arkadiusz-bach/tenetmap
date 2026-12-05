@@ -931,11 +931,13 @@ function rootOf(nodes) {
 
 // The places of the cards in each variant. The current map and A keep the stored layout; B sets the
 // areas in a table with corridors between them; C lays out the areas and the elements in them by their arrows.
+// A + C is the layout of C with the rows of A.
 function variantLayout(variant, stored, edges, data) {
   if (variant === 'classic') return { geometry: layoutCards(stored, data, cardDetails) };
-  const ports = variant === 'ports' ? portRows(stored, edges.values(), new Set(data.collapsed)) : undefined;
+  const byFlow = variant === 'flow' || variant === 'mix';
+  const ports = variant === 'ports' || variant === 'mix' ? portRows(stored, edges.values(), new Set(data.collapsed)) : undefined;
   if (ports) data = { ...data, portRows: ports.rows };
-  const laid = variant === 'flow' ? withFlowRows(stored, edges.values()) : stored;
+  const laid = byFlow ? withFlowRows(stored, edges.values()) : stored;
   const roots = [...laid.values()]
     .filter((n) => !laid.has(n.parent))
     .sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));
@@ -943,7 +945,7 @@ function variantLayout(variant, stored, edges, data) {
   const first = layoutCards(laid, data, cardDetails);
   const ids = roots.map((n) => n.id);
   let cells;
-  if (variant === 'flow') {
+  if (byFlow) {
     const areaOf = rootOf(laid);
     const links = [];
     for (const e of edges.values()) {
@@ -953,7 +955,7 @@ function variantLayout(variant, stored, edges, data) {
     }
     cells = arrangeAreas(ids, links);
   } else cells = storedCells(roots);
-  const gutter = variant === 'flow' ? FLOW_GUTTER : variant === 'gates' ? CABLE_GUTTER : PORT_GUTTER;
+  const gutter = byFlow ? FLOW_GUTTER : variant === 'gates' ? CABLE_GUTTER : PORT_GUTTER;
   const places = placeTable(cells, rootExtents(ids, first), gutter);
   const placed = new Map(laid);
   for (const [id, p] of places) placed.set(id, { ...laid.get(id), ...p });

@@ -5,12 +5,13 @@
 //   gates  B: the frame of an area is a wall. The arrows between two areas are one cable that leaves each
 //             area through a gate, runs in the corridors between the areas and lists the arrows it holds.
 //   flow   C: the areas and the elements inside them are laid out by the direction of their arrows.
+//   mix    A + C: the layout of C with the rows of A on collapsed groups.
 import { opensInPlace } from './containers.mjs';
 import { isAssumptionHub } from './assumptions.mjs';
 import { PORT_PADDING, PORT_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
 
-export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow'];
+export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow', 'mix'];
 export const mapVariant = (value) => (MAP_VARIANTS.includes(value) ? value : 'classic');
 
 const byStoredPlace = (a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -249,7 +250,8 @@ export function withFlowRows(nodes, edges) {
 }
 
 // C. The areas joined by arrows in a grid, so that areas with arrows between them are neighbours and the
-// arrows run right and down. Up to eight areas try every arrangement; more take the order of a walk along
+// arrows run right and down. Two arrows that run corner to corner across the same four cells, one each way,
+// cross, so that costs extra. Up to eight areas try every arrangement; more take the order of a walk along
 // the arrows. Areas without arrows to the others follow in a row of their own.
 // `links` are the arrows between areas, { from, to }, once for every arrow.
 export function arrangeAreas(ids, links) {
@@ -276,6 +278,12 @@ export function arrangeAreas(ids, links) {
     const d = Math.abs(dc) + Math.abs(dr);
     return w * (d * d + (dc < 0 ? 2 : 0) + (dc === 0 && dr < 0 ? 1 : 0));
   }
+  // A link corner to corner between two cells: the block of four cells it crosses and its direction there.
+  const CROSSING = 3;
+  function diagonal(p, q, w) {
+    if (Math.abs(p.col - q.col) !== 1 || Math.abs(p.row - q.row) !== 1) return null;
+    return { block: Math.min(p.row, q.row) * 1000 + Math.min(p.col, q.col), main: (q.row - p.row) * (q.col - p.col) > 0, w };
+  }
   const place = new Array(n);
   if (n <= 8) {
     // Areas with the most arrows go first, so the bound cuts early.
@@ -283,6 +291,7 @@ export function arrangeAreas(ids, links) {
     const sequence = linked.map((_, i) => i).sort((a, b) => degree[b] - degree[a] || a - b);
     const assigned = new Array(n).fill(null),
       used = new Array(cells.length).fill(false);
+    const diagonals = [];
     let best = Infinity;
     function search(k, cost) {
       if (cost >= best) return;
@@ -295,13 +304,24 @@ export function arrangeAreas(ids, links) {
       for (let c = 0; c < cells.length; c++) {
         if (used[c]) continue;
         let added = Math.abs(c - i) * 0.001;
+        const fresh = [];
         for (const p of pairs) {
-          if (p.a === i && assigned[p.b]) added += linkCost(cells[c], assigned[p.b], p.w);
-          else if (p.b === i && assigned[p.a]) added += linkCost(assigned[p.a], cells[c], p.w);
+          let from, to;
+          if (p.a === i && assigned[p.b]) [from, to] = [cells[c], assigned[p.b]];
+          else if (p.b === i && assigned[p.a]) [from, to] = [assigned[p.a], cells[c]];
+          else continue;
+          added += linkCost(from, to, p.w);
+          const d = diagonal(from, to, p.w);
+          if (!d) continue;
+          for (const e of diagonals) if (e.block === d.block && e.main !== d.main) added += CROSSING * e.w * d.w;
+          for (const e of fresh) if (e.block === d.block && e.main !== d.main) added += CROSSING * e.w * d.w;
+          fresh.push(d);
         }
         used[c] = true;
         assigned[i] = cells[c];
+        diagonals.push(...fresh);
         search(k + 1, cost + added);
+        diagonals.length -= fresh.length;
         assigned[i] = null;
         used[c] = false;
       }

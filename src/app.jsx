@@ -1869,6 +1869,7 @@ function App() {
                                     <option value="ports">{t('A · Ports')}</option>
                                     <option value="gates">{t('B · Cables')}</option>
                                     <option value="flow">{t('C · Flow')}</option>
+                                    <option value="mix">{t('A + C · Ports and flow')}</option>
                                   </select>
                                 </label>
                               </div>

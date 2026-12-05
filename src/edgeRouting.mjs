@@ -42,6 +42,22 @@ function sideToward(rect, dx, dy, sidewaysOnly) {
 
 function ports(edges, rectangles, spacing) {
   const bySide = new Map();
+  // An arrow between the rows of two cards one above the other runs along the outer side of the map, so it
+  // stays out of the corridors between the columns, where the arrows across the map run.
+  let left = Infinity,
+    right = -Infinity;
+  for (const r of rectangles.values()) {
+    left = Math.min(left, r.x);
+    right = Math.max(right, r.x + r.width);
+  }
+  const centre = (left + right) / 2,
+    reach = (right - left) / 6;
+  function outerSide(cardA, cardB) {
+    const overlap = Math.min(cardA.x + cardA.width, cardB.x + cardB.width) - Math.max(cardA.x, cardB.x);
+    if (overlap <= 0) return null;
+    const offset = cardA.x + cardA.width / 2 - centre;
+    return Math.abs(offset) < reach ? null : offset < 0 ? 'left' : 'right';
+  }
   function add(id, rect, tight, side, key, other, ends, name) {
     const group = id + '\0' + side;
     if (!bySide.has(group)) bySide.set(group, []);
@@ -58,10 +74,14 @@ function ports(edges, rectangles, spacing) {
       dy = q.y - p.y;
     const loop = edge.source === edge.target && !edge.sourceRect && !edge.targetRect;
     const custom = Boolean(edge.sourceRect || edge.targetRect || edge.sourceSide || edge.targetSide);
-    const side = loop ? 'right' : edge.sourceSide || sideToward(a, dx, dy, Boolean(edge.sourceRect));
+    const stacked = !loop && (edge.sourceRect || edge.targetRect) ? outerSide(cardA, cardB) : null;
+    const side = loop
+      ? 'right'
+      : edge.sourceSide || (edge.sourceRect && stacked) || sideToward(a, dx, dy, Boolean(edge.sourceRect));
     const end = loop
       ? 'top'
-      : edge.targetSide || (custom ? sideToward(b, -dx, -dy, Boolean(edge.targetRect)) : opposite[side]);
+      : edge.targetSide || (edge.targetRect && stacked) ||
+        (custom ? sideToward(b, -dx, -dy, Boolean(edge.targetRect)) : opposite[side]);
     const result = { ...edge, side, end, sourceCenter: port(cardA, side, 0), targetCenter: port(cardB, end, 0) };
     add(edge.sourceKey || edge.source, a, Boolean(edge.sourceRect), side, edge.key, q, result, 'start');
     add(edge.targetKey || edge.target, b, Boolean(edge.targetRect), end, edge.key, p, result, 'finish');

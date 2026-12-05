@@ -6,6 +6,7 @@
   "--dry-run: nothing was saved.": "Tryb --dry-run: niczego nie zapisano.",
   ".codex/config.toml would not be valid TOML after the change ({error}), so it stays as it is.": ".codex/config.toml po zmianie nie byłby poprawnym TOML ({error}), więc go nie zmieniam.",
   "@ Mention…": "@ Wspomnij…",
+  "A + C · Ports and flow": "A + C · Porty i przepływ",
   "A binding assumption of the project. Agents get it at the start of a session, and changing it needs a confirmation when you approve the draft.": "Wiążące założenie projektu. Agenci dostają je na starcie sesji, a jego zmiana wymaga potwierdzenia przy zatwierdzaniu szkicu.",
   "A checklist has at most {count} items.": "Checklista ma najwyżej {count} pozycji.",
   "A checklist item has 1 to {count} characters.": "Pozycja checklisty ma od 1 do {count} znaków.",

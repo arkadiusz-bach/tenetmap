@@ -196,3 +196,52 @@ test('a cable between two areas runs around a third one and reaches the cards in
   assert.deepEqual(branch.points[0], { x: gateB.x, y: gateB.y });
   assert.equal(branch.points.at(-1).x, 830);
 });
+
+test('arrows between areas do not cross corner to corner when another arrangement is as good', () => {
+  // The areas of the tenetmap project and the arrows between them.
+  const links = [
+    ['agents', 'changes'], ['agents', 'changes'], ['agents', 'rules'], ['agents', 'tasks'], ['agents', 'rules'],
+    ['changes', 'rules'], ['rules', 'changes'], ['rules', 'tasks'], ['tasks', 'rules'], ['tasks', 'map'],
+    ['tasks', 'code'], ['changes', 'code'], ['code', 'map'],
+  ].map(([from, to]) => ({ from, to }));
+  const cells = arrangeAreas(['agents', 'changes', 'rules', 'tasks', 'code', 'map'], links);
+  const corners = [];
+  for (const { from, to } of links) {
+    const p = cells.get(from),
+      q = cells.get(to);
+    if (Math.abs(p.col - q.col) === 1 && Math.abs(p.row - q.row) === 1)
+      corners.push({ block: Math.min(p.row, q.row) + ',' + Math.min(p.col, q.col), main: (q.row - p.row) * (q.col - p.col) > 0 });
+  }
+  for (const a of corners)
+    for (const b of corners) assert.ok(a.block !== b.block || a.main === b.main, 'two arrows cross in block ' + a.block);
+});
+
+test('an arrow between the rows of two cards one above the other runs on the outer side of the map', () => {
+  const rectangles = new Map([
+    ['top', { x: 0, y: 0, width: 212, height: 110 }],
+    ['bottom', { x: 0, y: 300, width: 212, height: 110 }],
+    ['far', { x: 1000, y: 0, width: 212, height: 58 }],
+  ]);
+  const edge = {
+    key: 'e',
+    source: 'top',
+    target: 'bottom',
+    text: '',
+    sourceRect: portRect(rectangles.get('top'), 0, 2),
+    targetRect: portRect(rectangles.get('bottom'), 1, 2),
+    sourceKey: 'top/a',
+    targetKey: 'bottom/b',
+  };
+  const r = routeEdges([edge], rectangles).get('e');
+  assert.equal(r.side, 'left');
+  assert.equal(r.end, 'left');
+  // On the right of the map the outer side is the right one.
+  const mirrored = new Map([
+    ['top', { x: 1000, y: 0, width: 212, height: 110 }],
+    ['bottom', { x: 1000, y: 300, width: 212, height: 110 }],
+    ['far', { x: 0, y: 0, width: 212, height: 58 }],
+  ]);
+  const m = routeEdges([{ ...edge, sourceRect: portRect(mirrored.get('top'), 0, 2), targetRect: portRect(mirrored.get('bottom'), 1, 2) }], mirrored).get('e');
+  assert.equal(m.side, 'right');
+  assert.equal(m.end, 'right');
+});
