@@ -1,35 +1,26 @@
-.brand-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-}
-.brand-row .brand {
-  min-width: 0;
-}
 .inbox-menu {
   flex: none;
   display: flex;
-  margin-top: -4px;
 }
 .inbox-trigger {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
-  color: #a9b8ce;
+  border-radius: 8px;
+  color: var(--muted);
 }
 .inbox-trigger:hover,
 .inbox-trigger[aria-expanded='true'] {
-  background: #23344c;
-  color: #e6edf8;
+  background: var(--soft);
+  color: var(--ink);
 }
+.nav .inbox-count,
 .inbox-count {
   position: absolute;
-  top: -3px;
-  right: -4px;
+  top: 0;
+  right: -1px;
   min-width: 16px;
   padding: 0 4px;
   border-radius: 999px;
@@ -39,10 +30,10 @@
   font-weight: 700;
   line-height: 14px;
   text-align: center;
-  border: 2px solid #152238;
+  border: 2px solid var(--surface);
 }
 .inbox-trigger.has-items svg {
-  color: #f2b45a;
+  color: #c77a12;
 }
 .inbox-list {
   position: fixed;
@@ -168,16 +159,6 @@
   background: #d9820f;
   border: 2px solid #1c2b43;
 }
-@media (min-width: 901px) {
-  .rail-compact .brand-row {
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-  }
-  .rail-compact .inbox-menu {
-    margin: 0 0 8px;
-  }
-}
 .inbox-scope {
   display: inline-flex;
   align-self: flex-start;
@@ -203,4 +184,10 @@
 .inbox-scope button[aria-pressed='true'] {
   background: var(--accentbg);
   color: var(--accent);
+}
+/* The assistant floats over the right edge; the toolbars keep the bell beside it, not under it. */
+.agent-open .topbar,
+.agent-open .map-workspace .boardbar,
+.map-workspace.agent-open .boardbar {
+  padding-right: calc(var(--agentrail-w, 0px) + 12px);
 }

@@ -10,7 +10,7 @@ const KINDS = {
   question: { icon: CircleHelp, text: () => t('Question from an agent') },
 };
 
-// A bell beside the project choice: everything that waits for the owner's decision in every project,
+// A bell beside the assistant button in the top right corner: everything that waits for the owner's decision in every project,
 // with its number, so nobody has to look through the proposals and the task board to find it.
 // The list opens beside the menu; a click goes straight to the draft, the task or the question.
 export default function InboxMenu({ inbox, current, onOpen }) {
@@ -66,9 +66,9 @@ export default function InboxMenu({ inbox, current, onOpen }) {
       <button type="button" className={'inbox-trigger' + (total ? ' has-items' : '')} aria-haspopup="menu"
         aria-expanded={open} title={bellLabel} aria-label={bellLabel}
         onClick={(e) => {
+          // Under the bell, aligned to its right edge, fixed to the window so no toolbar cuts it off.
           const box = e.currentTarget.getBoundingClientRect();
-          const side = window.innerWidth > 900;
-          setPlace(side ? { left: box.right + 8, top: Math.max(8, box.top) } : { left: 8, top: box.bottom + 4, right: 8 });
+          setPlace({ right: Math.max(8, window.innerWidth - box.right), top: box.bottom + 6 });
           setOpen((v) => !v);
         }}>
         <Bell size={18} aria-hidden="true" />

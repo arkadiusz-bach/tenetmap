@@ -1339,18 +1339,15 @@ function App() {
     review &&
     (conflict || review.base_revision !== publishedProject.revision || (latest && latest.version !== review.version));
   return (
-    <div className={'app ' + (compact ? 'rail-compact ' : '') + (page === 'map' ? 'map-workspace' : '')}>
+    <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '') + (page === 'map' ? 'map-workspace' : '')}>
       <aside
         id="navigation"
         aria-label={t('Navigation of the project')}
         className={'sidebar ' + (menu ? 'mobile-open' : '')}
       >
-        <div className="brand-row">
-          <div className="brand" title="Tenetmap">
-            <img src="/mark.svg" alt="Tenetmap" />
-            <span aria-hidden="true">Tenetmap</span>
-          </div>
-          <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
+        <div className="brand" title="Tenetmap">
+          <img src="/mark.svg" alt="Tenetmap" />
+          <span aria-hidden="true">Tenetmap</span>
         </div>
         <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
@@ -1492,6 +1489,7 @@ function App() {
                   {t('Add an assumption')}
                 </Btn>
               )}
+              <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
               {page !== 'assumptions' && !agentOpen && (
                 <Btn icon={Sparkles} className="primary small agentbutton" onClick={openAgent}>
                   {t('Assistant')}
@@ -1710,6 +1708,7 @@ function App() {
                             <span>{rulesView ? t('Assumption') : t('Node')}</span>
                           </Btn>
                         )}
+                        <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
                         {!agentOpen && (
                           <Btn
                             icon={Sparkles}
