@@ -194,11 +194,7 @@ Hooki instalowane przez `tenetmap connect` wysyłają własny token agenta, wię
 - Na starcie sesji dostaje wszystko, co czeka, a przed każdym promptem to, co przyszło od ostatniego razu.
 - Gdy kończy turę, a w jej trakcie coś przyszło, na przykład kliknąłeś **Poproś o poprawki**, hook Stop każe mu się tym zająć. Raz na nowość, więc agent się nie zapętla.
 - Nic nie musi zostać otwarte: dziennik, wynik, zmiany w kodzie i twoje uwagi są przy zadaniu, więc każda nowa sesja podejmie pracę przez `get_task`. W Claude Code `/mcp__tenetmap__work_queue` przechodzi przez wszystko, co czeka; każdy agent może wywołać `get_inbox`.
-- Dla repozytorium, w którym nie ma otwartej sesji, `tenetmap watch` jest agentem na dyżurze. Co minutę, a także zaraz po ponownym uruchomieniu komputera, sprawdza, co czeka. Powiadamia cię albo z `--run claude` lub `--run codex` uruchamia agenta w repozytorium: przy poprawkach wznawia sesję, która wykonała pracę, jeśli się da, a w przeciwnym razie zaczyna nową.
-
-```sh
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) watch --run claude -- --permission-mode acceptEdits
-```
+- Agenci zawsze sami przychodzą do mapy, przez MCP i hooki. Mapa nigdy nie łączy się z agentem ani go nie uruchamia, więc to, co czeka, dociera do agenta, gdy z nim pracujesz.
 
 Repozytorium połączone wcześniej działa jak dotąd; uruchom `tenetmap connect` jeszcze raz, żeby dostać osobistą skrzynkę i hook Stop.
 

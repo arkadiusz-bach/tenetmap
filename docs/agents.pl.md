@@ -119,7 +119,7 @@ Jak uruchomić recenzenta:
 
 ## Co czeka na agenta
 
-`tenetmap connect` daje każdemu repozytorium własne połączenie agenta, a hooki sesji wysyłają jego token. Hooki wkładają wtedy do sesji skrzynkę agenta (`get_inbox`: poprawki zlecone przy jego wynikach, wzmianki, zadania przypisane mu w Do zrobienia): wszystko na starcie, przed każdym promptem to, co przyszło od ostatniego razu, a przez hook Stop to, co przyszło w trakcie tury, raz na nowość. Hooki zapisują też sesję agenta przy jego zadaniach w toku (`agent_session`), więc `tenetmap watch --run claude|codex` może wznowić tę sesję przy poprawkach albo zacząć nową. Stan pracy jest przy zadaniu, więc zamknięty laptop niczego nie gubi. Prompt MCP `work_queue` ma kolejne kroki.
+`tenetmap connect` daje każdemu repozytorium własne połączenie agenta, a hooki sesji wysyłają jego token. Hooki wkładają wtedy do sesji skrzynkę agenta (`get_inbox`: poprawki zlecone przy jego wynikach, wzmianki, zadania przypisane mu w Do zrobienia): wszystko na starcie, przed każdym promptem to, co przyszło od ostatniego razu, a przez hook Stop to, co przyszło w trakcie tury, raz na nowość. Agent zawsze sam przychodzi do mapy, przez MCP i hooki; mapa nigdy nie łączy się z agentem ani go nie uruchamia. Stan pracy jest przy zadaniu, więc zamknięty laptop niczego nie gubi: następna sesja go podejmie. Prompt MCP `work_queue` ma kolejne kroki.
 
 ## Pytania do właściciela
 

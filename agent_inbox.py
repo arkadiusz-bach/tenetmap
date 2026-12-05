@@ -2,13 +2,11 @@
 
 An agent connected with `tenetmap connect` sends its own token with the session hooks. The hooks then tell it:
 at the start of a session everything in its inbox, before each prompt what came since, and when it is about to
-stop, what came during its turn (the Stop hook makes it go on, once per novelty). `tenetmap watch` asks the same
-inbox for a repository where no session is open and can start an agent for it. The MCP tool get_inbox and the
+stop, what came during its turn (the Stop hook makes it go on, once per novelty). The MCP tool get_inbox and the
 prompt work_queue give the same list on demand.
 
-Nothing waits in memory: the state of the work lives on the task (log, result, code, review feedback), so any new
-session picks it up. The hooks remember the last session of an agent on its tasks in progress (agent_session), so
-`tenetmap watch --run` can resume that session for requested changes and start a new one when it cannot.
+Agents always come to the server (MCP, hooks); the server never connects to them or starts them. Nothing waits in
+memory: the state of the work lives on the task (log, result, code, review feedback), so any new session picks it up.
 """
 
 import store
@@ -45,8 +43,7 @@ def inbox(project_id, name):
         if task["status"] == "in_progress" and task.get("review_feedback"):
             event = _last(history, task["id"], ("task_changes_requested",))
             items.append(dict(kind="changes", task_id=task["id"], label=task["label"], feedback=task["review_feedback"],
-                              by=event["actor"] if event else None, time=event["time"] if event else task["updated_at"],
-                              session=task.get("agent_session")))
+                              by=event["actor"] if event else None, time=event["time"] if event else task["updated_at"]))
         elif task["status"] == "todo":
             event = _last(history, task["id"], ("task_created", "task_edited", "task_reopened", "task_updated"))
             items.append(dict(kind="assigned", task_id=task["id"], label=task["label"], priority=task.get("priority"),
@@ -86,19 +83,3 @@ def markdown(items, name, intro=None):
               "has the steps."]
     return "\n".join(lines)[:CHARS]
 
-
-def remember_session(project_id, name, client, session_id):
-    """Note the agent's current session on its tasks in progress, so watch can resume it later."""
-    if not session_id or session_id == "no-session":
-        return
-    with store._transaction(True) as db:
-        data = store._project(db, project_id)
-        changed = False
-        for task in data["tasks"]:
-            if task.get("owner") == name and task["status"] in ("in_progress", "review"):
-                current = task.get("agent_session") or {}
-                if (current.get("client"), current.get("id")) != (client, session_id):
-                    task["agent_session"] = {"client": client, "id": session_id, "time": store._now()}
-                    changed = True
-        if changed:
-            store._save(db, data)

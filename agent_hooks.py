@@ -134,8 +134,6 @@ def session_start(project_id, payload, client, base_url=None, member=None):
     client = _client(client)
     data = store.project_rules(project_id)
     _remember(project_id, _session(payload), client, data["revision"], started=True)
-    if member:
-        agent_inbox.remember_session(project_id, member["name"], client, _session(payload))
     mentions = _waiting(project_id, member)
     rules = store.rules_markdown(data, base_url, INDEX_CHARS - (len(mentions) + 2 if mentions else 0))
     return rules + ("\n\n" + mentions if mentions else "")
@@ -155,8 +153,6 @@ def prompt(project_id, payload, client, base_url=None, relevant=None, member=Non
     since = _seen_at(project_id, session)
     # Mentions written since this session's last prompt (all open ones after a late start); they come last.
     mentions = _waiting(project_id, member, since if seen is not None else None)
-    if member:
-        agent_inbox.remember_session(project_id, member["name"], client, session)
     room = INDEX_CHARS - (len(mentions) + 1 if mentions else 0)
     output = []
     if seen is None:

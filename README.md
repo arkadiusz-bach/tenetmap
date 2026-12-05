@@ -194,11 +194,7 @@ The hooks `tenetmap connect` installs send the agent's own token, so the agent l
 - At the start of a session it gets everything waiting, and before each prompt what came since.
 - When it is about to stop and something came during its turn, for example you clicked **Request changes**, the Stop hook makes it go on with that. Once per novelty, so it never loops.
 - Nothing has to stay open: the work log, the result, the code changes and your feedback live on the task, so any new session picks the work up with `get_task`. In Claude Code, `/mcp__tenetmap__work_queue` goes through everything waiting; any agent can call `get_inbox`.
-- For a repository where no session is open, `tenetmap watch` is the agent on duty. Every minute, and right after the computer starts again, it checks what waits. It tells you, or with `--run claude` or `--run codex` starts the agent in the repository: for requested changes it resumes the session that did the work when it can, and starts a new one otherwise.
-
-```sh
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) watch --run claude -- --permission-mode acceptEdits
-```
+- Agents always come to the map themselves, over MCP and the hooks. The map never connects to an agent or starts one, so what waits reaches an agent when you work with it.
 
 A repository connected before this works as before; run `tenetmap connect` again to get the personal inbox and the Stop hook.
 

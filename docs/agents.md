@@ -119,7 +119,7 @@ To start a reviewer:
 
 ## What waits for an agent
 
-`tenetmap connect` gives each repository its own agent connection, and the session hooks send its token. The hooks then put the agent's inbox (`get_inbox`: changes requested on its results, mentions, tasks assigned to it in To do) into the session: everything at the start, what came since before each prompt, and through the Stop hook what came during its turn, once per novelty. The hooks also note the agent's session on its tasks in progress (`agent_session`), so `tenetmap watch --run claude|codex` can resume that session for requested changes, or start a new one. The work's state lives on the task, so a closed laptop loses nothing. The MCP prompt `work_queue` has the steps.
+`tenetmap connect` gives each repository its own agent connection, and the session hooks send its token. The hooks then put the agent's inbox (`get_inbox`: changes requested on its results, mentions, tasks assigned to it in To do) into the session: everything at the start, what came since before each prompt, and through the Stop hook what came during its turn, once per novelty. The agent always comes to the map, over MCP and the hooks; the map never connects to an agent or starts one. The work's state lives on the task, so a closed laptop loses nothing: the next session picks it up. The MCP prompt `work_queue` has the steps.
 
 ## Questions to the owner
 

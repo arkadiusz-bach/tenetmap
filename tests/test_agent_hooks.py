@@ -489,9 +489,9 @@ if __name__ == "__main__":
 
 
 class AgentInboxTest(CliCase):
-    """What waits for an agent reaches it by itself: hooks with its token, the Stop hook and tenetmap watch."""
+    """What waits for an agent reaches it by itself: hooks with its token and the Stop hook."""
 
-    def test_requested_changes_reach_the_agent_through_its_hooks_once_and_watch_sees_them(self):
+    def test_requested_changes_reach_the_agent_through_its_hooks_once(self):
         self.connect("--clients", "claude")
         name = next(iter(self.agents()))
         self.assertTrue(cli.header_line_file("orders", "claude").exists())
@@ -502,7 +502,6 @@ class AgentInboxTest(CliCase):
         store.claim_task("orders", "t-new", name)
         store.record_result("orders", "t-new", name, "Done", "r1")
         self.assertEqual(hook(self, self.url, "claude", "prompt", session="w1"), "")
-        self.assertEqual(store.map_data("orders")["tasks"][-1]["agent_session"]["id"], "w1")
         # The owner asks for changes while the agent is still in its turn; when it stops, it goes on with them.
         team.review_task("orders", "t-new", "Alex", "request_changes", "Add a test.")
         stop = json.loads(hook(self, self.url, "claude", "stop", session="w1"))
@@ -512,12 +511,3 @@ class AgentInboxTest(CliCase):
         self.assertEqual(hook(self, self.url, "claude", "stop", session="w1"), "")  # Told once.
         # Without its token the hook says nothing about the agent's own work.
         self.assertNotIn("t-new", self.hook("session-start", session="w2"))
-        # tenetmap watch sees the same, with the session to resume.
-        code, out, err = self.command("watch", "--once")
-        self.assertEqual(code, 0, err)
-        self.assertIn("Changes requested: t-new", out)
-        status, text = self.request("/api/hook/inbox?project=orders")
-        self.assertEqual(status, 401)
-        commands = cli.agent_commands("claude", "go", {"session": {"client": "claude", "id": "w1"}}, [])
-        self.assertEqual(commands[0][:4], ["claude", "-p", "--resume", "w1"])
-        self.assertEqual(commands[-1], ["claude", "-p", "go"])

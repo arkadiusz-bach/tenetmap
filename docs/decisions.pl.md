@@ -66,5 +66,6 @@
 ## Decyzje techniczne
 
 - Interfejs jest aplikacją React. Jeden serwer Python udostępnia aplikację oraz endpoint MCP przez Streamable HTTP pod ścieżką `/mcp`.
+- **Agenci przychodzą do mapy; mapa nigdy nie idzie do nich.** Agenci sami łączą się z serwerem MCP i uruchamiają hooki sesji. Serwer nigdy nie łączy się z agentem, nie budzi go ani nie uruchamia i sam nie uruchamia agentów repozytorium. To, co czeka na agenta (poprawki, wzmianki, przypisane zadania), dociera do niego przez jego własne hooki: na starcie sesji, przed każdym promptem i gdy kończy turę, a także przez `get_inbox`. Stan pracy jest przy zadaniu, więc zamknięty komputer niczego nie gubi. Rozważone i odrzucone (2026-12-05): serwer uruchamiający agentów i obserwator uruchamiający ich na komputerze użytkownika.
 - SQLite przechowuje mapy, wersje szkiców, zadania i historię. Token Bearer wskazuje autora operacji MCP. Człowiek zatwierdza szkic w lokalnej przeglądarce. API interfejsu przy zapisie sprawdza zgodność nagłówka `Origin` z adresem aplikacji i odrzuca nagłówek `Authorization`.
 - Domyślna konfiguracja Docker Compose zawiera lokalnego agenta demonstracyjnego. Opcjonalny obraz zawiera Codex CLI i Claude Code. Dane projektu i konfiguracja kont dostawców mają osobne wolumeny.

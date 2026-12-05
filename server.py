@@ -12,7 +12,6 @@ from urllib.parse import urlsplit, parse_qs
 
 import agent_access
 import agent_hooks
-import agent_inbox
 import agent_panel
 import agent_usage
 import project_settings
@@ -159,17 +158,6 @@ class Handler(BaseHTTPRequestHandler):
             if not post:
                 if path == "/healthz":
                     return self.send_data(200, {"status": "ok"})
-                if path == "/api/hook/inbox":
-                    # What waits for the agent whose token comes along, for `tenetmap watch`.
-                    member = self.hook_member()
-                    if not member:
-                        return self.send_data(401, {"error": _("An agent token is required.")})
-                    if member.get("project_id") not in (None, q["project"]):
-                        return self.send_data(403, {"error": _("This connection has access only to the project "
-                                                               "{project}.", project=member["project_id"])})
-                    return self.send_data(200, {"project_id": q["project"], "member": member["name"],
-                                                "items": agent_inbox.inbox(q["project"], member["name"]),
-                                                "instructions": agent_inbox.WORK_QUEUE})
                 if path == "/api/hook/status":
                     sessions = agent_hooks.sessions(q["project"])
                     return self.send_data(200, {"project_id": q["project"], "sessions": sessions})

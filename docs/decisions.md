@@ -66,5 +66,6 @@ English · [Polski](decisions.pl.md)
 ## Technical decisions
 
 - The interface is a React app. One Python server serves the app and the MCP endpoint over Streamable HTTP at `/mcp`.
+- **Agents come to the map; the map never goes to them.** Agents connect to the MCP server and run the session hooks themselves. The server never connects to an agent, wakes it or starts it, and runs no agents of the repository on its own. What waits for an agent (requested changes, mentions, assigned tasks) reaches it through its own hooks, at the start of a session, before each prompt and when it is about to stop, and through `get_inbox`. The state of the work lives on the task, so a closed computer loses nothing. A server that starts agents and a watcher that starts them on the user's computer were considered and dropped (2026-12-05).
 - SQLite stores the maps, draft versions, tasks and history. The Bearer token tells who the author of an MCP operation is. A person approves a draft in the local browser. For writes, the interface's API checks that the `Origin` header matches the app's address and rejects the `Authorization` header.
 - The default Docker Compose setup includes the local demo agent. The optional image adds the Codex CLI and Claude Code. The project data and the configuration of the providers' accounts have separate volumes.
