@@ -1,13 +1,15 @@
 """Automatic mirror of a project on GitHub: tasks as issues, the map as files in a branch.
 
 Once the owner connects a project to a repository, a background worker keeps GitHub up to date without
-any button. Every task has an issue. Its state, assignee and map elements are labels, its work log is
-issue comments, its prerequisites are "blocked by" links, and an accepted result closes the issue.
+any button. Every task has an issue. Its state, priority, assignee, map elements and own labels are
+labels, its work log is issue comments, its prerequisites are "blocked by" links, and an accepted result
+closes the issue.
 After each approved map revision the map, the rules and a full export of the project are committed to
 a branch. Comments that collaborators write on GitHub come back into the task history.
 
 Each field has one owner. The app owns the work state and overwrites it on GitHub. Labels, assignees
-and comments that people add on GitHub are theirs and stay untouched.
+and comments that people add on GitHub are theirs and stay untouched. A label of a task has an ordinary
+name that people may use on GitHub too, so the mirror takes off an issue only what it put there.
 
 The mirror is a reconciler, not a queue: every pass compares what the app holds with what was last
 pushed and sends the difference, so a pause, a restart or a lost network only delays it. Issues and
@@ -99,7 +101,11 @@ SCHEMA = (
 
 LABEL_COLORS = {"project": "6f42c1", "status:todo": "cfd3d7", "status:in_progress": "1d76db",
                 "status:blocked": "d73a4a", "status:review": "fbca04", "owner": "c5def5", "element": "bfdadc",
-                "waiting": "f9a03f", "drift": "b60205"}
+                "waiting": "f9a03f", "drift": "b60205", "priority:urgent": "d1343f", "priority:high": "e07a1f",
+                "priority:medium": "c9a227", "priority:low": "5e8fd6"}
+# A label of a task gets the color it has on the task board, which picks it from the name
+# (labelColor in src/taskBoard.mjs, the tints of .tlabel in src/taskBoard.css).
+TASK_LABEL_COLORS = ("e3edff", "e0f3e8", "fff0d4", "fae3e6", "efe4fb", "dff4f4", "fde6f3", "ebeef3")
 
 # The language of the mirror is a setting of the integration, not of the browser that looks at the app:
 # labels and comments on GitHub have to read the same for everyone.
@@ -109,18 +115,24 @@ TEXTS = {
         "label.status:todo": "stan: do zrobienia", "label.status:in_progress": "stan: w toku",
         "label.status:blocked": "stan: zablokowane", "label.status:review": "stan: do recenzji",
         "label.waiting": "czeka na Ciebie", "label.drift": "założenia zmienione",
+        "label.priority:urgent": "priorytet: pilny", "label.priority:high": "priorytet: wysoki",
+        "label.priority:medium": "priorytet: średni", "label.priority:low": "priorytet: niski",
         "desc.project": "Zadania projektu prowadzonego w Tenetmap",
         "desc.status": "Stan zadania, ustawia go Tenetmap",
         "desc.owner": "Wykonawca zadania w Tenetmap",
         "desc.element": "Element mapy projektu, do którego przypięto zadanie",
         "desc.waiting": "Wynik albo pytanie czeka na decyzję właściciela",
         "desc.drift": "Założenia zmieniły się po podjęciu zadania",
+        "desc.priority": "Priorytet zadania, ustawia go Tenetmap",
+        "desc.label": "Etykieta zadania w Tenetmap",
         "status.todo": "Do zrobienia", "status.in_progress": "W toku", "status.blocked": "Zablokowane",
         "status.review": "Do recenzji", "status.done": "Zakończone",
+        "priority.urgent": "Pilny", "priority.high": "Wysoki", "priority.medium": "Średni", "priority.low": "Niski",
         "body.intro": "> Zadanie `{task}` z mapy projektu **{project}**. Prowadzi je Tenetmap: stan, wykonawcę "
                       "i treść zmienia aplikacja. Komentarze i własne etykiety dodawaj tutaj, komentarze trafią "
                       "do historii zadania.",
-        "body.state": "Stan", "body.owner": "Wykonawca", "body.reviewer": "Recenzent", "body.author": "Autor",
+        "body.state": "Stan", "body.priority": "Priorytet", "body.owner": "Wykonawca",
+        "body.reviewer": "Recenzent", "body.author": "Autor",
         "body.description": "Opis", "body.criteria": "Kryterium odbioru", "body.map": "Miejsce na mapie",
         "body.depends": "Zależy od", "body.note": "Notatka wykonawcy", "body.result": "Wynik",
         "body.feedback": "Do poprawy", "body.drift": "Założenia zmienione po podjęciu pracy",
@@ -131,11 +143,13 @@ TEXTS = {
         "event.task_accepted": "Wynik przyjęty", "event.task_changes_requested": "Prośba o poprawki",
         "event.question_asked": "Pytanie do właściciela", "event.question_answered": "Odpowiedź na pytanie",
         "event.question_dismissed": "Pytanie zamknięte bez odpowiedzi", "event.note": "Notatka",
+        "event.task_reopened": "Zadanie otwarte ponownie", "event.task_deleted": "Zadanie usunięte",
         "event.state": "Stan: {before} → {after}", "event.minutes": "{minutes} min",
         "event.options": "Proponowane odpowiedzi",
         "kind.comment": "Komentarz", "kind.progress": "Postęp", "kind.finding": "Ustalenie",
         "kind.decision": "Decyzja", "kind.summary": "Podsumowanie",
         "removed": "Zadanie usunięto z mapy projektu (rewizja {revision}). Issue zamknięto jako nieplanowane.",
+        "closed": "Issue zamknięto jako nieplanowane.",
         "commit": "{project}: rewizja {revision}",
         "readme": "# {project}\n\nKopia projektu `{id}` z Tenetmap, rewizja {revision}. Tę gałąź zapisuje "
                   "aplikacja po każdej zatwierdzonej zmianie mapy, nie edytuj jej ręcznie.\n\n"
@@ -175,18 +189,24 @@ TEXTS = {
         "label.status:todo": "status: to do", "label.status:in_progress": "status: in progress",
         "label.status:blocked": "status: blocked", "label.status:review": "status: in review",
         "label.waiting": "waiting for you", "label.drift": "rules changed",
+        "label.priority:urgent": "priority: urgent", "label.priority:high": "priority: high",
+        "label.priority:medium": "priority: medium", "label.priority:low": "priority: low",
         "desc.project": "Tasks of a project kept in Tenetmap",
         "desc.status": "Task status, set by Tenetmap",
         "desc.owner": "Who works on the task in Tenetmap",
         "desc.element": "Element of the project map the task is pinned to",
         "desc.waiting": "A result or a question waits for the owner's decision",
         "desc.drift": "Rules changed after the task was claimed",
+        "desc.priority": "Task priority, set by Tenetmap",
+        "desc.label": "Label of a task in Tenetmap",
         "status.todo": "To do", "status.in_progress": "In progress", "status.blocked": "Blocked",
         "status.review": "In review", "status.done": "Done",
+        "priority.urgent": "Urgent", "priority.high": "High", "priority.medium": "Medium", "priority.low": "Low",
         "body.intro": "> Task `{task}` from the map of project **{project}**. Tenetmap keeps it: the app changes "
                       "its status, owner and text. Add comments and your own labels here; comments go to the task "
                       "history.",
-        "body.state": "Status", "body.owner": "Owner", "body.reviewer": "Reviewer", "body.author": "Author",
+        "body.state": "Status", "body.priority": "Priority", "body.owner": "Owner",
+        "body.reviewer": "Reviewer", "body.author": "Author",
         "body.description": "Description", "body.criteria": "Acceptance criteria", "body.map": "Place on the map",
         "body.depends": "Depends on", "body.note": "Owner's note", "body.result": "Result",
         "body.feedback": "To fix", "body.drift": "Rules changed since the work started",
@@ -197,11 +217,13 @@ TEXTS = {
         "event.task_accepted": "Result accepted", "event.task_changes_requested": "Changes requested",
         "event.question_asked": "Question to the owner", "event.question_answered": "Answer to the question",
         "event.question_dismissed": "Question closed without an answer", "event.note": "Note",
+        "event.task_reopened": "Task reopened", "event.task_deleted": "Task deleted",
         "event.state": "Status: {before} → {after}", "event.minutes": "{minutes} min",
         "event.options": "Suggested answers",
         "kind.comment": "Comment", "kind.progress": "Progress", "kind.finding": "Finding",
         "kind.decision": "Decision", "kind.summary": "Summary",
         "removed": "The task was removed from the project map (revision {revision}). The issue is closed as not planned.",
+        "closed": "The issue is closed as not planned.",
         "commit": "{project}: revision {revision}",
         "readme": "# {project}\n\nA copy of project `{id}` from Tenetmap, revision {revision}. The app writes this "
                   "branch after every approved map change; do not edit it by hand.\n\n"
@@ -579,6 +601,24 @@ def _label_text(text):
     return text if len(text) <= MAX_LABEL else text[: MAX_LABEL - 1].rstrip() + "…"
 
 
+def _task_labels(task):
+    """Labels of a task under the names GitHub takes, each once: GitHub tells label names apart without
+    regard to letter case."""
+    names = []
+    for value in task.get("labels") or []:
+        name = _label_text(value) if isinstance(value, str) else ""
+        if name and name.casefold() not in {known.casefold() for known in names}:
+            names.append(name)
+    return names
+
+
+def _task_label_color(name):
+    number = 0
+    for char in name.lower():
+        number = (number * 31 + ord(char)) & 0xFFFFFFFF
+    return TASK_LABEL_COLORS[number % len(TASK_LABEL_COLORS)]
+
+
 def _blob_sha(content):
     return hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest()
 
@@ -711,6 +751,10 @@ class Mirror:
                 self.open_questions.setdefault(item["task_id"], []).append(item)
         self.drift = {task["id"]: store._task_drift(data, task) for task in data["tasks"]}
         self.events = {task_id: task_events(data, task_id) for task_id in self.tasks}
+        self.spelling = {}  # a label of tasks as the first task that has it writes it
+        for task in data["tasks"]:
+            for name in _task_labels(task):
+                self.spelling.setdefault(name.casefold(), name)
 
     def status_name(self, status):
         return self.t("status." + status) if status in store.TASK_STATES else str(status)
@@ -733,9 +777,12 @@ class Mirror:
         keys = ["project"]
         if task["status"] != "done":
             keys.append("status:" + task["status"])
+        if task.get("priority") in store.TASK_PRIORITIES:
+            keys.append("priority:" + task["priority"])
         if task.get("owner"):
             keys.append("owner:" + task["owner"])
         keys += ["element:" + key for key in task.get("anchors", [])[:MAX_ELEMENT_LABELS] if key in self.elements]
+        keys += ["label:" + name.casefold() for name in _task_labels(task)]
         if task["status"] != "done" and self.waits(task):
             keys.append("waiting")
         if self.drift.get(task["id"]):
@@ -744,9 +791,12 @@ class Mirror:
 
     def label_spec(self, key):
         kind, _, value = key.partition(":")
+        if kind == "label":  # the owner's own name, as it is on the task board
+            name = self.spelling.get(value, value)
+            return name, _task_label_color(name), self.t("desc.label")[:100]
         if kind == "project":
             name = self.t("label.project", name=self.data["name"])
-        elif kind == "status":
+        elif kind in ("status", "priority"):
             name = self.t("label." + key)
         elif kind == "owner":
             name = self.t("label.owner", name=value)
@@ -760,6 +810,8 @@ class Mirror:
     def body(self, task):
         t, pid = self.t, self.pid
         facts = [f"**{t('body.state')}:** {self.status_name(task['status'])}"]
+        if task.get("priority") in store.TASK_PRIORITIES:
+            facts.append(f"**{t('body.priority')}:** {t('priority.' + task['priority'])}")
         for field, key in (("owner", "body.owner"), ("reviewer", "body.reviewer"), ("created_by", "body.author")):
             if task.get(field):
                 facts.append(f"**{t(key)}:** {_inline(task[field])}")
@@ -822,7 +874,9 @@ class Mirror:
         needed = []
         for want in self.want.values():
             needed += [key for key in want["labels"] if key not in needed]
+        needed.sort(key=lambda key: key.startswith("label:"))  # the mirror's own names are settled first
         taken = {name.casefold(): key for key, name in self.labels.items() if not key.startswith("retired:")}
+        existing = None  # the labels of the repository, asked for once and only when one may be missing
         for key in needed:
             name, color, description = self.label_spec(key)
             base, number = name, 1
@@ -833,6 +887,8 @@ class Mirror:
             current = self.labels.get(key)
             if current == name:
                 continue
+            if current is not None and key.startswith("label:") and current.casefold() == name.casefold():
+                continue  # the same label to GitHub; the repository keeps its spelling, color and description
             renamed = False
             if current is not None:
                 taken.pop(current.casefold(), None)
@@ -842,6 +898,9 @@ class Mirror:
                         path = self.client.repo_path("/labels/" + urllib.parse.quote(current, safe=""))
                         self.client.write("PATCH", path, {"new_name": name, "color": color, "description": description})
                         renamed = True
+                        if existing is not None:
+                            existing.pop(current.casefold(), None)
+                            existing[name.casefold()] = name
                     except GitHubError as error:
                         if error.status not in (404, 422):
                             raise
@@ -851,12 +910,20 @@ class Mirror:
                     # exists there. Our issues drop it as they are updated.
                     self.save_label("retired:" + current.casefold(), current)
             if not renamed:
-                try:
-                    self.client.write("POST", self.client.repo_path("/labels"),
-                                      {"name": name, "color": color, "description": description})
-                except GitHubError as error:
-                    if error.status != 422:  # 422: a label with this name already exists and is adopted
-                        raise
+                if existing is None:
+                    existing = {label["name"].casefold(): label["name"]
+                                for label in self.client.pages(self.client.repo_path("/labels"))}
+                found = existing.get(name.casefold())
+                if found is None:
+                    try:
+                        self.client.write("POST", self.client.repo_path("/labels"),
+                                          {"name": name, "color": color, "description": description})
+                    except GitHubError as error:
+                        if error.status != 422:  # 422: someone made a label of this name just now; it is adopted
+                            raise
+                    existing[name.casefold()] = name
+                elif key.startswith("label:"):
+                    name = found  # a label that the repository already has is adopted as it is written there
             taken[name.casefold()] = key
             self.save_label(key, name)
 
@@ -876,10 +943,12 @@ class Mirror:
     # issues
 
     def find_issues(self):
-        """Issues of this project that already exist in the repository, by the marker at the end of the body."""
+        """Issues of this project that already exist in the repository, by the marker at the end of the body.
+        The oldest issue with a marker is the one the mirror made; a later one is somebody's copy of its text."""
         name = self.labels.get("project") or self.label_spec("project")[0]
         found = {}
-        for issue in self.client.pages(self.client.repo_path("/issues"), {"labels": name, "state": "all"}):
+        for issue in self.client.pages(self.client.repo_path("/issues"), {"labels": name, "state": "all",
+                                                                          "sort": "created", "direction": "asc"}):
             mark = TASK_MARKER.search(issue.get("body") or "")
             if (mark and mark[1] == self.pid and "pull_request" not in issue
                     and issue.get("author_association") in TRUSTED_AUTHORS):
@@ -916,7 +985,7 @@ class Mirror:
                             pushed={}, events=0, pending=None)
         self.tick()
         if want["state"] == "open" and not want["assign"]:
-            row["pushed"]["fp"] = self.fingerprint(want)
+            row["pushed"] = {"fp": self.fingerprint(want), **self.own_labels(want)}
             self.save_row(task_id)
         return row
 
@@ -976,6 +1045,11 @@ class Mirror:
             self.save_row(task_id)
             self.warnings["task:" + task_id] = self.t("warn.task", task=_inline(task["label"]), detail=error.detail)
 
+    def own_labels(self, want):
+        """The labels of a task that an issue carries because the mirror put them there."""
+        names = [self.labels[key] for key in want["labels"] if key.startswith("label:") and key in self.labels]
+        return {"labels": names} if names else {}
+
     def update_issue(self, task):
         task_id = task["id"]
         row, want = self.rows[task_id], self.want[task_id]
@@ -993,8 +1067,12 @@ class Mirror:
             patch["state"] = want["state"]
             patch["state_reason"] = want["reason"] if want["state"] == "closed" else "reopened"
         remote = [label["name"] if isinstance(label, dict) else label for label in issue.get("labels", [])]
-        ours = {name.casefold() for name in self.labels.values()}
-        target = [name for name in remote if name.casefold() not in ours] + self.label_names(want["labels"])
+        names = self.label_names(want["labels"])
+        # The labels of state are the mirror's alone. A label of a task can also be one that people use on
+        # GitHub, so the mirror takes off an issue only those that it put there itself.
+        ours = {name.casefold() for key, name in self.labels.items() if not key.startswith("label:")}
+        ours |= {name.casefold() for name in [*names, *(row["pushed"].get("labels") or [])]}
+        target = [name for name in remote if name.casefold() not in ours] + names
         if sorted(name.casefold() for name in target) != sorted(name.casefold() for name in remote):
             patch["labels"] = target
         if self.assignee:
@@ -1017,15 +1095,16 @@ class Mirror:
                 patch.pop("assignees")
                 if patch:
                     self.client.write("PATCH", self.issue_path(row), patch)
-        row["pushed"] = {**{k: v for k, v in row["pushed"].items() if k == "blocked_by"}, "fp": fingerprint}
+        row["pushed"] = {**{k: v for k, v in row["pushed"].items() if k == "blocked_by"}, "fp": fingerprint,
+                         **self.own_labels(want)}
         self.save_row(task_id)
 
     # comments
 
     def event_block(self, event, old):
         t, kind = self.t, event.get("event")
-        if kind == "task_created" or event.get("origin"):
-            return None  # the issue itself tells this; a comment written on GitHub is already there
+        if event.get("origin"):
+            return None  # a comment written on GitHub is already there
         head, text = [f"**{_inline(event.get('actor') or '?')}**"], ""
         if kind == "task_comment":
             head.append(t("kind." + event.get("kind", "progress")) if event.get("kind") in store.TASK_COMMENT_KINDS
@@ -1033,11 +1112,13 @@ class Mirror:
             if event.get("minutes"):
                 head.append(t("event.minutes", minutes=event["minutes"]))
             text = event.get("comment") or ""
-        elif kind == "task_updated":
+        elif kind in ("task_updated", "task_reopened"):
+            if kind == "task_reopened":
+                head.append(t("event.task_reopened"))
             if event.get("before") != event.get("after"):
                 head.append(t("event.state", before=self.status_name(event.get("before")),
                               after=self.status_name(event.get("after"))))
-            else:
+            elif kind == "task_updated":
                 head.append(t("event.note"))
             text = event.get("note") or ""
         elif kind == "task_result":
@@ -1063,7 +1144,9 @@ class Mirror:
         elif kind == "task_claimed":
             head.append(t("event.task_claimed"))
         else:
-            head.append(str(kind))
+            # A task created, edited or deleted shows on the issue itself, in its text, labels and state.
+            # So does the outcome of an event that the app got later and the mirror has no words for yet.
+            return None
         if old and event.get("time"):
             head.append(str(event["time"])[:16].replace("T", " ") + " UTC")
         block = " · ".join(head)
@@ -1176,8 +1259,18 @@ class Mirror:
             row["pushed"]["blocked_by"] = have
             self.save_row(task_id)
 
+    def farewell(self, task_id):
+        """What the issue of a task that left the project says last: who deleted the task, when the history knows."""
+        for event in reversed(task_events(self.data, task_id)):
+            if event.get("event") == "task_deleted":
+                return f"**{_inline(event.get('actor') or '?')}** · {self.t('event.task_deleted')}\n\n{self.t('closed')}"
+            if event.get("event") == "task_created":
+                break  # this task was made after the last deletion, and left the project some other way
+        return self.t("removed", revision=self.data["revision"])
+
     def close_removed(self):
-        """A task removed from the project keeps its issue as a record, closed as not planned."""
+        """A task removed from the project keeps its issue as a record, closed as not planned. When a task
+        with the same ID comes back, update_issue opens that issue again."""
         for task_id, row in list(self.rows.items()):
             if task_id in self.tasks or not row["number"] or row["pushed"].get("removed") == 2:
                 continue
@@ -1186,7 +1279,7 @@ class Mirror:
                     self.client.write("PATCH", self.issue_path(row), {"state": "closed", "state_reason": "not_planned"})
                     self.save_row(task_id, pushed={"removed": 1})
                 self.client.write("POST", self.issue_path(row, "/comments"),
-                                  {"body": self.t("removed", revision=self.data["revision"]) + "\n\n" + NOTE_MARKER})
+                                  {"body": self.farewell(task_id) + "\n\n" + NOTE_MARKER})
             except GitHubError as error:
                 if error.status not in (301, 404, 410):
                     raise

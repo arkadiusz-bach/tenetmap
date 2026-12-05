@@ -297,16 +297,18 @@ Token utwórz jako **fine-grained personal access token** tylko dla tego repozyt
 | Zadanie | Issue z opisem, kryterium odbioru, miejscem na mapie, zależnościami, pytaniami do właściciela, wynikiem i uwagami do poprawy |
 | Stan zadania | Etykieta `stan: do zrobienia`, `stan: w toku`, `stan: zablokowane` albo `stan: do recenzji`. Przyjęty wynik zamyka issue jako ukończone |
 | Projekt, wykonawca i elementy mapy | Etykiety `projekt: …`, `wykonawca: …` i `mapa: …`, do sześciu elementów na zadanie |
+| Priorytet | Etykieta `priorytet: pilny`, `priorytet: wysoki`, `priorytet: średni` albo `priorytet: niski` |
+| Etykiety zadania | Etykiety o tych samych nazwach, w kolorach z tablicy zadań. Etykieta, którą repozytorium już ma, zostaje taka, jaka jest |
 | Wynik albo pytanie czeka na właściciela | Etykieta `czeka na Ciebie` i przypisanie issue do loginu podanego w ustawieniach |
 | Założenia zmienione po podjęciu zadania | Etykieta `założenia zmienione` |
 | Dziennik pracy: zmiany stanu, wpisy agentów, pytania i odpowiedzi | Komentarze w issue |
 | Wymagane zadania | Powiązania „blocked by”. Gdy repozytorium ich nie obsługuje, zależności zostają w treści issue |
-| Zadanie usunięte z mapy | Issue zamknięte jako nieplanowane, z komentarzem |
+| Usunięte zadanie | Issue zamknięte jako nieplanowane, z komentarzem. Zadanie, które wraca pod tym samym ID, otwiera je ponownie |
 | Mapa, założenia i pełna kopia projektu | Pliki `ID/map.json`, `ID/rules.md` i `ID/project.json` w gałęzi `tenetmap` |
 
 Etykiety i komentarze mają język wybrany w ustawieniach integracji. Tabela pokazuje polskie.
 
-**Każde pole ma jednego właściciela.** Aplikacja jest źródłem prawdy dla pracy. Nadpisuje na GitHubie tytuł, treść i stan issue oraz własne etykiety. Etykiety, przypisania, kamienie milowe i komentarze dodane przez ludzi na GitHubie zostawia, więc issue można tam dodatkowo porządkować własnymi etykietami i tablicami. Ręczną zmianę tytułu, treści albo stanu issue aplikacja cofnie przy najbliższej zmianie tego zadania.
+**Każde pole ma jednego właściciela.** Aplikacja jest źródłem prawdy dla pracy. Nadpisuje na GitHubie tytuł, treść i stan issue oraz własne etykiety. Etykiety, przypisania, kamienie milowe i komentarze dodane przez ludzi na GitHubie zostawia, więc issue można tam dodatkowo porządkować własnymi etykietami i tablicami. Etykiety zadań mają zwykłe nazwy, np. `bug`, dlatego aplikacja zdejmuje z issue tylko te, które sama tam założyła, a etykieta o tej samej nazwie dodana ręcznie do innego issue zostaje. Ręczną zmianę tytułu, treści albo stanu issue aplikacja cofnie przy najbliższej zmianie tego zadania.
 
 **Komentarze z GitHuba wracają do aplikacji.** Komentarz napisany w issue przez właściciela repozytorium, członka organizacji albo współpracownika trafia do historii zadania z oznaczeniem **z GitHuba** i linkiem do oryginału. Komentarze pozostałych osób zostają tylko na GitHubie, żeby obcy tekst nie trafiał do agentów.
 

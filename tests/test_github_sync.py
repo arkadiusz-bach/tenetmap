@@ -7,6 +7,7 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import tempfile
 import threading
@@ -265,11 +266,16 @@ class FirstPassTests(MirrorCase):
             self.assertEqual(self.github.log, [])
 
     def test_polish_mirror(self):
+        team.edit_task("orders", "t-copy", "Anna", dict(priority="urgent"))
         self.connect(language="pl")
         self.sync()
-        self.assertEqual(self.labels("t-copy"), ["projekt: Order system", "stan: do recenzji", "wykonawca: Claude",
-                                                 "mapa: Refusal message", "mapa: Declined", "czeka na Ciebie"])
-        self.assertIn("**Stan:** Do recenzji", self.issue("t-copy")["body"])
+        self.assertEqual(self.labels("t-copy"), ["projekt: Order system", "stan: do recenzji", "priorytet: pilny",
+                                                 "wykonawca: Claude", "mapa: Refusal message", "mapa: Declined",
+                                                 "czeka na Ciebie"])
+        self.assertIn("**Stan:** Do recenzji · **Priorytet:** Pilny", self.issue("t-copy")["body"])
+        team.delete_task("orders", "t-retry", "Anna")
+        self.sync()
+        self.assertTrue(self.repo.bodies(1)[-1].startswith("**Anna** · Zadanie usunięte\n\nIssue zamknięto jako nieplanowane."))
 
     def test_the_interface_learns_about_new_issues(self):
         self.connect()
@@ -422,6 +428,117 @@ class ChangeTests(MirrorCase):
         self.assertEqual([path for method, path in self.github.writes() if method == "POST"],
                          [f"/repos/{REPO}/issues", f"/repos/{REPO}/issues/6/dependencies/blocked_by",
                           f"/repos/{REPO}/issues/6/dependencies/blocked_by"])
+
+    def test_priority_and_labels_of_a_task_are_labels_of_its_issue(self):
+        self.github._label(self.repo, "Bug").update(color="d73a4a", description="Something isn't working")
+        self.connected()
+        team.edit_task("orders", "t-retry", "Anna", dict(priority="high", labels=["bug", "Checkout, payments"]))
+        self.sync()
+        self.assertEqual(self.labels("t-retry"), ["project: Order system", "status: to do", "priority: high",
+                                                  "map: Payment result", "map: Declined", "Bug", "Checkout payments"])
+        self.assertIn("**Status:** To do · **Priority:** High", self.issue("t-retry")["body"])
+        self.assertEqual(self.repo.labels["priority: high"]["color"], "e07a1f")
+        # A label that the repository already has keeps its spelling and looks. A new one gets the color of the board.
+        self.assertEqual((self.repo.labels["bug"]["color"], self.repo.labels["bug"]["description"]),
+                         ("d73a4a", "Something isn't working"))
+        made = self.repo.labels["checkout payments"]
+        self.assertEqual((made["color"], made["description"]),
+                         (github_sync._task_label_color("Checkout payments"), "Label of a task in Tenetmap"))
+        self.assertEqual(github_sync._task_label_color("Bug"), "efe4fb")  # the board's color for this name
+        self.assertEqual(self.rows("SELECT name FROM github_labels WHERE key='label:bug'"), [dict(name="Bug")])
+        writes = self.github.writes()
+        self.assertEqual(writes.count(("POST", f"/repos/{REPO}/labels")), 2)  # nothing is asked for a label that exists
+        self.assertEqual(writes.count(("PATCH", f"/repos/{REPO}/issues/1")), 1)
+        self.assertEqual(self.comments("t-retry"), [])  # an edit shows on the issue itself, not in a comment
+
+        # Someone puts the same label on another issue by hand. It is theirs: the mirror leaves it there.
+        self.repo.issues[self.number("t-auth")]["labels"].append("bug")
+        store.update_task("orders", "t-auth", "Codex", status="blocked", note="Waiting for the operator.")
+        self.sync()
+        self.assertEqual(self.labels("t-auth")[:2], ["Bug", "project: Order system"])
+        self.assertIn("status: blocked", self.labels("t-auth"))
+        # The owner takes the label and the priority off the task, and they leave its issue.
+        team.edit_task("orders", "t-retry", "Anna", dict(priority=None, labels=["Checkout, payments"]))
+        self.sync()
+        self.assertEqual(self.labels("t-retry"), ["project: Order system", "status: to do", "map: Payment result",
+                                                  "map: Declined", "Checkout payments"])
+        self.assertNotIn("Priority", self.issue("t-retry")["body"])
+        self.assertIn("Bug", self.labels("t-auth"))
+        self.assertIn("bug", self.repo.labels)  # labels are never deleted from the repository
+
+    def test_labels_of_tasks_have_the_colors_of_the_task_board(self):
+        styles = Path(github_sync.__file__).with_name("src") / "taskBoard.css"
+        if not styles.exists():
+            self.skipTest("the sources of the interface are not here")
+        board = tuple(re.findall(r"\.tlabel\.c\d+,[^{]*\{ --lc-bg: #([0-9a-f]{6});", styles.read_text()))
+        self.assertEqual(github_sync.TASK_LABEL_COLORS, board,
+                         "the board has other label colors now: copy them to github_sync.TASK_LABEL_COLORS")
+
+    def test_two_spellings_of_a_label_are_one_label_on_github(self):
+        team.edit_task("orders", "t-retry", "Anna", dict(labels=["Payments"]))
+        team.edit_task("orders", "t-auth", "Anna", dict(labels=["payments", "PAYMENTS "]))
+        self.connected()
+        self.assertEqual((self.labels("t-retry")[-1], self.labels("t-auth")[-1]), ("Payments", "Payments"))
+        self.assertEqual([name for name in self.repo.labels if "payments" in name], ["payments"])
+        # The first task drops the label. GitHub keeps its spelling and nothing is renamed.
+        team.edit_task("orders", "t-retry", "Anna", dict(labels=[]))
+        self.sync()
+        self.assertEqual(self.labels("t-auth")[-1], "Payments")
+        self.assertEqual([path for method, path in self.github.writes() if "/labels" in path], [])
+
+    def test_moves_on_the_board_reach_the_issue_and_a_new_order_alone_sends_nothing(self):
+        self.connected()
+        team.move_task("orders", "t-retry", "Anna", status="blocked")
+        self.sync()
+        self.assertIn("status: blocked", self.labels("t-retry"))
+        self.assertEqual(self.comments("t-retry")[-1].split("\n")[0], "**Anna** · Status: To do → Blocked")
+        self.github.log.clear()
+        team.move_task("orders", "t-retry", "Anna", before="t-auth")  # only its place on the board changes
+        self.sync()
+        self.assertEqual(self.github.writes(), [])
+        # A finished task taken back to work opens its issue again.
+        team.move_task("orders", "t-cart", "Anna", status="todo")
+        self.sync()
+        issue = self.issue("t-cart")
+        self.assertEqual((issue["state"], issue["state_reason"]), ("open", "reopened"))
+        self.assertEqual(self.labels("t-cart"), ["project: Order system", "status: to do", "owner: Anna",
+                                                 "map: Cart check"])
+        self.assertEqual(self.comments("t-cart")[-1].split("\n")[0], "**Anna** · Task reopened · Status: Done → To do")
+
+    def test_deleted_task_closes_its_issue_and_the_same_id_opens_it_again(self):
+        self.connected()
+        team.delete_task("orders", "t-retry", "Anna")
+        self.sync()
+        issue = self.repo.issues[1]
+        self.assertEqual((issue["state"], issue["state_reason"]), ("closed", "not_planned"))
+        self.assertEqual(self.repo.bodies(1), ["**Anna** · Task deleted\n\nThe issue is closed as not planned.\n\n"
+                                               "<!-- tenetmap:note -->"])
+        self.assertNotIn("t-retry", github_sync.summary("orders")["issues"])
+        self.github.log.clear()
+        self.sync()
+        self.assertEqual(self.github.writes(), [])
+        # An agent makes a task under the same ID. To the app it is that task again, so its issue opens again.
+        store.create_task("orders", "t-retry", "Handle a payment retry once more", "Codex", anchors=["payment"])
+        store.claim_task("orders", "t-retry", "Codex")
+        self.sync()
+        self.assertEqual((self.number("t-retry"), len(self.repo.issues)), (1, 5))
+        self.assertEqual((issue["state"], issue["state_reason"], issue["title"]),
+                         ("open", "reopened", "Handle a payment retry once more"))
+        self.assertEqual([text.split("\n")[0] for text in self.repo.bodies(1)],
+                         ["**Anna** · Task deleted", "**Codex** · Task claimed"])
+
+    def test_history_the_mirror_has_no_words_for_is_not_posted(self):
+        self.connected()
+        with store._transaction(True) as db:
+            body = store._project(db, "orders")
+            store._history(body, "task_archived", "Anna", task_id="t-auth", label="Check the authorization result")
+            store._save(db, body)
+        self.sync()
+        self.assertEqual(self.github.writes(), [])
+        store.comment_task("orders", "t-auth", "Codex", "A step.")
+        self.sync()
+        self.assertEqual(len(self.comments("t-auth")), 1)
+        self.assertTrue(self.comments("t-auth")[0].startswith("**Codex** · Progress\n\nA step."))
 
     def test_task_gone_from_the_project_keeps_a_closed_issue(self):
         self.connected()
@@ -654,10 +771,13 @@ class FailureTests(MirrorCase):
         for table in ("github_issues", "github_labels", "github_comments"):
             self.execute(f"DELETE FROM {table}")
         store.comment_task("orders", "t-auth", "Codex", "Another step.")
+        self.github.log.clear()
         self.sync()
         self.assertEqual(len(self.repo.issues), 5)
         self.assertEqual([self.number(task) for task in TASKS], [1, 2, 3, 4, 5])
         self.assertEqual(len(self.repo.labels), 16)
+        # The labels are read from the repository, not created again one by one: that would use up the hour's requests.
+        self.assertEqual([path for method, path in self.github.writes() if path.endswith("/labels")], [])
         comments = self.comments("t-auth")
         self.assertEqual((len(comments), comments[1].count("Another step."), comments[1].count("A step.")), (2, 1, 0))
         self.assertEqual(self.repo.blocked_by[5], [self.repo.issues[2]["id"]])
@@ -684,6 +804,16 @@ class FailureTests(MirrorCase):
         # The mirror's own comments are not taken for comments of people, whatever name their marker carries.
         self.assertEqual([event for event in self.events("t-auth") if event.get("origin")], [])
         self.assertTrue(self.issue("t-auth")["body"].endswith(github_sync.task_marker("orders", "t-auth")))
+
+    def test_copy_of_an_issue_is_not_taken_for_the_issue_of_its_task(self):
+        self.connected()
+        copy = self.github.issue(REPO, "anna", "A copy for another team", self.issue("t-auth")["body"], "OWNER",
+                                 labels=["project: Order system"])
+        for table in ("github_issues", "github_labels", "github_comments"):
+            self.execute(f"DELETE FROM {table}")
+        self.sync()
+        self.assertEqual([self.number(task) for task in TASKS], [1, 2, 3, 4, 5])
+        self.assertEqual((len(self.repo.issues), self.repo.issues[copy]["title"]), (6, "A copy for another team"))
 
     def test_strangers_cannot_plant_markers(self):
         self.repo.private = False

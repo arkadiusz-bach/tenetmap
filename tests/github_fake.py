@@ -373,6 +373,8 @@ class FakeGitHub:
         found = [issue for issue in repo.issues.values() if not issue.get("deleted")
                  and state in ("all", issue["state"]) and all(key in issue["labels"] for key in wanted)
                  and (not since or issue["updated_at"] >= since)]
+        # GitHub lists the newest issue first unless it is asked otherwise.
+        found.sort(key=lambda issue: issue["number"], reverse=query.get("direction", "desc") != "asc")
         return self._page([self._shown(repo, issue) for issue in found], query)
 
     # comments

@@ -297,16 +297,18 @@ Create the token as a **fine-grained personal access token** for this repository
 | Task | An issue with the description, acceptance criterion, place on the map, dependencies, questions to the owner, the result and the requested changes |
 | Task state | The label `status: to do`, `status: in progress`, `status: blocked` or `status: in review`. An accepted result closes the issue as completed |
 | Project, assignee and map elements | The labels `project: …`, `owner: …` and `map: …`, up to six elements per task |
+| Priority | The label `priority: urgent`, `priority: high`, `priority: medium` or `priority: low` |
+| Labels of a task | Labels of the same names, in the colors of the task board. A label that the repository already has is used as it is |
 | A result or a question waits for the owner | The label `waiting for you` and the issue assigned to the login given in the settings |
 | Assumptions changed after the task was claimed | The label `rules changed` |
 | Work log: state changes, agents' entries, questions and answers | Comments on the issue |
 | Required tasks | “Blocked by” relationships. When the repository does not support them, the dependencies stay in the issue's text |
-| A task deleted from the map | The issue closed as not planned, with a comment |
+| A deleted task | The issue closed as not planned, with a comment. A task that comes back under the same ID opens it again |
 | The map, assumptions and a full copy of the project | The files `ID/map.json`, `ID/rules.md` and `ID/project.json` in the `tenetmap` branch |
 
 Labels and comments use the language chosen in the integration's settings. The table shows the English ones.
 
-**Each field has one owner.** The app is the source of truth for the work. On GitHub it overwrites the issue's title, text and state and its own labels. It leaves the labels, assignments, milestones and comments that people add on GitHub, so you can also organize issues there with your own labels and boards. The app undoes a manual change of an issue's title, text or state at the next change of that task.
+**Each field has one owner.** The app is the source of truth for the work. On GitHub it overwrites the issue's title, text and state and its own labels. It leaves the labels, assignments, milestones and comments that people add on GitHub, so you can also organize issues there with your own labels and boards. Labels of tasks have ordinary names such as `bug`, so the app takes off an issue only the ones it put there itself, and a label of the same name that you add to another issue by hand stays. The app undoes a manual change of an issue's title, text or state at the next change of that task.
 
 **Comments from GitHub come back to the app.** A comment written on the issue by the repository's owner, a member of the organization or a collaborator goes into the task's history marked **from GitHub**, with a link to the original. Comments from other people stay on GitHub only, so that a stranger's text does not reach agents.
 
