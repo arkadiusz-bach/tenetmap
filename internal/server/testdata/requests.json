@@ -1,0 +1,1928 @@
+[
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Host": "example.com"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Host": "localhost:{port}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Origin": "http://evil.example"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Origin": "http://localhost:{port}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Origin": "{host}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Accept-Language": "pl",
+   "Host": "example.com"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {
+   "Cookie": "a=b; tenetmap_lang=pl",
+   "Host": "example.com"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/mcp",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/state",
+  "headers": {
+   "Accept-Language": "pl-PL,pl;q=0.9"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "PUT",
+  "path": "/api/state",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "PATCH",
+  "path": "/x",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/style.css",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/mark.svg",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/nothing",
+  "headers": {
+   "Accept-Language": "pl"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/locales/pl.json",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/locales/en.json",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/locales/xx.json",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/tenetmap.py",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/.well-known/oauth-authorization-server",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/register",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/token",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/mcp",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/list"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json",
+   "Authorization": "Bearer wrong"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/list"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}",
+   "Accept": "application/json, text/event-stream"
+  },
+  "body": {
+   "raw": "{not json"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Authorization": "Bearer {token:agent}",
+   "Content-Type": "text/plain"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}",
+   "Accept": "application/json, text/event-stream",
+   "MCP-Protocol-Version": "2025-11-25"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {},
+    "clientInfo": {
+     "name": "t",
+     "version": "1"
+    }
+   }
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}",
+   "Accept": "application/json, text/event-stream",
+   "MCP-Protocol-Version": "2025-11-25"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "method": "notifications/initialized"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}",
+   "Accept": "application/json, text/event-stream",
+   "MCP-Protocol-Version": "2025-11-25"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 2,
+   "method": "tools/call",
+   "params": {
+    "name": "list_work",
+    "arguments": {
+     "project_id": "orders"
+    }
+   }
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/mcp",
+  "headers": {
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}",
+   "Accept": "application/json, text/event-stream",
+   "MCP-Protocol-Version": "1999-01-01"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 3,
+   "method": "tools/list"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=orders&since={ref:33:generation}",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=orders&since=",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders&format=md",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders&format=md&limit=300",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders&ids=,a-card,,nothing&full=1",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders&since=0",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders&since=abc",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=orders&q=karta+p%C5%82atno%C5%9B%C4%87&format=md",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules?project=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/rules",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/check?project=orders&text=payment+card",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/check?project=orders&text=payment+card&format=md&chars=200",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/check?project=orders&text=card&limit=1&min_score=0.1&min_terms=1&ids=cart",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/check?project=orders&text=card&min_score=abc",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/check?project=orders&text=card&limit=x%zz",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/agents",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/agents",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/conversation?id=c-1",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/conversation?id=c-1",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/history",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/history",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant?id=x",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant?id=x",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/agents/login",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/agents/login",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/inbox",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/inbox",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/settings?project=orders",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/settings?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/github?project=orders",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/github?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export?project=orders",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export/files?project=orders",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export/files?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export/zip?project=orders",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export/zip?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/conversation?id=bad%20id",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/conversation",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant/history?limit=x",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/assistant?id=x&after=y",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/settings?project=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/settings",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/github?project=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export?project=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export/files?project=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/proposal?id=nothing",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/proposal",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/connection",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/connection",
+  "headers": {
+   "Authorization": "Bearer wrong"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/connection",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/hook/status?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/hook/status",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Origin": "http://{host}"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "raw": ""
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "raw": "[1, 2]"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "raw": "{pad:3999998}{}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Content-Type": "application/json"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/nothing",
+  "headers": {
+   "Content-Type": "application/json",
+   "Origin": "http://localhost:{port}"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/decision",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/decision",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "id": "nothing",
+   "version": 1,
+   "action": "approve"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/propose",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "orders",
+   "base_revision": 1,
+   "reason": "Nowy krok",
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "n-check",
+     "values": {
+      "label": "Sprawdź",
+      "type": "action",
+      "x": 30,
+      "y": 600
+     }
+    },
+    {
+     "op": "add",
+     "kind": "edge",
+     "id": "e-check",
+     "values": {
+      "source": "cart",
+      "target": "n-check",
+      "label": ""
+     }
+    }
+   ]
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/proposal?id={ref:99:id}",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/propose",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "orders",
+   "base_revision": 1,
+   "operations": []
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/decision",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json",
+   "Accept-Language": "pl"
+  },
+  "body": {
+   "id": "{ref:99:id}",
+   "version": "{ref:99:version}",
+   "action": "approve"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/decision",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "id": "{ref:99:id}",
+   "version": "{ref:99:version}",
+   "action": "approve",
+   "confirm_rules": true
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "create",
+   "project_id": "orders",
+   "label": "Sprawdzić stany",
+   "anchors": [
+    "n-check"
+   ],
+   "description": "Opis",
+   "priority": "high",
+   "nonsense": 1
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "create",
+   "project_id": "orders",
+   "label": "",
+   "anchors": []
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "comment",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "comment": "Uwaga @Claude MCP"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "comment",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "move",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "status": "in_progress"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "edit",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "values": {
+    "criteria": "Testy",
+    "owner": "Claude MCP",
+    "checklist": [
+     {
+      "text": "Krok"
+     }
+    ]
+   }
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "edit",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "values": {
+    "criteria": "Stare"
+   },
+   "expected_updated_at": "2020-01-01T00:00:00.000+00:00"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "move",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "status": "in_progress"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "move",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "status": "review"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "board",
+   "project_id": "orders",
+   "wip": 3
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "board",
+   "project_id": "orders",
+   "wip": "many"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "check",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "item_id": "{ref:110:checklist.0.id}",
+   "done": true
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "review",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "decision": "changes",
+   "feedback": "Popraw"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "move",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "status": "review"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "review",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}",
+   "decision": "accept"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "comment",
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "comment": "Pytanie"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "edit_comment",
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "comment_id": "{ref:121:project.history.-1.comment_id}",
+   "comment": "Pytanie 2"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "delete_comment",
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "comment_id": "{ref:121:project.history.-1.comment_id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "delete",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "restore",
+   "project_id": "orders",
+   "task_id": "{ref:105:id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "fly",
+   "project_id": "orders"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/task",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "move",
+   "task_id": "{ref:105:id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/question",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "answer",
+   "project_id": "orders",
+   "question_id": "q-nothing",
+   "text": "Tak"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/question",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "draft_rule",
+   "project_id": "orders",
+   "question_id": "q-nothing"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/question",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "guess"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "owner",
+   "name": "Arek"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "add",
+   "kind": "agent",
+   "name": "Robot",
+   "project_id": "orders"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "add",
+   "kind": "human",
+   "name": "Ola"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "token",
+   "id": "{ref:132:member.id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "revoke",
+   "id": "{ref:132:member.id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "restore",
+   "id": "{ref:132:member.id}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "token",
+   "id": "agent"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/connection",
+  "headers": {
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/members",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "action": "fly"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/inbox",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/settings",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "orders",
+   "repos": [
+    {
+     "repo": "acme/shop",
+     "purpose": "Sklep"
+    }
+   ]
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/settings",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "nothing",
+   "repos": []
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/settings?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/github",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "nothing"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/github",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "orders",
+   "action": "fly"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/agents/login",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "claude"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/agents/login",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/agents/logout",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "openai"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/agents/login/cancel",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {},
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/assistant",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "Nobody"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/assistant",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "Local demo",
+   "message": "x"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/assistant",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "Claude",
+   "project_id": "orders",
+   "message": "x"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/assistant/cancel",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "id": "nothing"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/plan",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "Nobody"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/plan",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "Local demo",
+   "project_id": "orders",
+   "base_revision": 2,
+   "selected": "cart",
+   "prompt": "Add step Pakowanie"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/plan",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "provider": "Local demo",
+   "project_id": "orders",
+   "base_revision": 1,
+   "prompt": "add step X"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/proposal?id={ref:155:id}",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/session-start?project=orders&client=claude",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "session_id": "s-1",
+   "hook_event_name": "SessionStart",
+   "cwd": "/repo"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/session-start?project=orders&client=claude",
+  "headers": {
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "session_id": "s-1",
+   "hook_event_name": "SessionStart",
+   "cwd": "/repo"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/session-start?project=orders&client=claude",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json",
+   "Authorization": "Bearer wrong"
+  },
+  "body": {
+   "session_id": "s-1",
+   "hook_event_name": "SessionStart",
+   "cwd": "/repo"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/session-start?project=orders&client=claude",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": {
+   "session_id": "s-1",
+   "hook_event_name": "SessionStart",
+   "cwd": "/repo"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/prompt?project=orders&client=codex&relevant=1",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "session_id": "s-1",
+   "prompt": "Zmień płatność kartą w koszyku"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/stop?project=orders&client=claude",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json",
+   "Authorization": "Bearer {token:agent}"
+  },
+  "body": {
+   "session_id": "s-1"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/hook/stop",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "session_id": "s-1"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/hook/status?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/project/export?project=orders",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/import?as=copy&name=Kopia&dry_run=1",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "raw": "{ref-body:166}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/import?as=copy&name=Kopia",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "raw": "{ref-body:166}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/import?as=copy",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "raw": "{ref-body:166}"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/import",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "format": "other"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/export/repository",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "copy"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/export/repository",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "nothing"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=copy",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/delete",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "copy",
+   "expected_revision": "{ref:173:project.revision}",
+   "confirmed_name": "Zła"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/delete",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "copy",
+   "expected_revision": "{ref:173:project.revision}",
+   "confirmed_name": "Kopia"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/delete",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "copy",
+   "expected_revision": "{ref:173:project.revision}",
+   "confirmed_name": "Kopia"
+  },
+  "binary": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/project/delete",
+  "headers": {
+   "Origin": "http://{host}",
+   "Content-Type": "application/json"
+  },
+  "body": {
+   "project_id": "copy"
+  },
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/state?project=copy",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/inbox",
+  "headers": {},
+  "body": null,
+  "binary": false
+ }
+]

@@ -352,6 +352,10 @@ func writeSep(b *strings.Builder, v any, indent, level int, ascii bool, itemSep,
 		newline(level)
 		b.WriteByte(']')
 	case *Object:
+		if t == nil { // a missing dict, None in Python
+			b.WriteString("null")
+			return
+		}
 		if t.Len() == 0 {
 			b.WriteString("{}")
 			return

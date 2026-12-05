@@ -236,3 +236,6 @@ func lineDiff(want, got string) string {
 	}
 	return ""
 }
+
+// LineDiff shows the first lines where two texts differ, for tests that compare their own records.
+func LineDiff(want, got string) string { return lineDiff(want, got) }

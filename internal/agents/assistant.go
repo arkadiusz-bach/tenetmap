@@ -555,19 +555,19 @@ func StartAssistant(ctx context.Context, data py.Dict, url, token string) (py.Di
 // RunView is the state of a run with its events from after on (Python slicing: a negative after counts from the
 // end).
 func RunView(ctx context.Context, runID any, after any) (py.Dict, error) {
-	if after == nil {
-		after = int64(0)
-	}
-	from, err := pyInt(after)
-	if err != nil {
-		return nil, err
-	}
 	runsLock.Lock()
 	defer runsLock.Unlock()
 	id, _ := runID.(string)
 	run := runs[id]
 	if run == nil {
 		return nil, apperr.Invalidf(i18n.T(ctx, "This conversation with the agent was not found."))
+	}
+	if after == nil {
+		after = int64(0)
+	}
+	from, err := pyInt(after)
+	if err != nil {
+		return nil, err
 	}
 	n := int64(len(run.events))
 	if from < 0 {

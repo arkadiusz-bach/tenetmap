@@ -1,0 +1,1045 @@
+// Package server is Tenetmap's local server (server.py): the map interface, its API and the MCP endpoint for
+// agents.
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"strconv"
+	"strings"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/agents"
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/repoexport"
+	"github.com/arkadiusz-bach/tenetmap/internal/settings"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/team"
+	"github.com/arkadiusz-bach/tenetmap/internal/transfer"
+)
+
+// Agents are the built-in agent connections, each with a token file in the state directory.
+var Agents = [][2]string{
+	{"agent", "Codex MCP"},
+	{"agent-b", "Claude MCP"},
+	{"panel-demo", "Local demo"},
+	{"panel-codex", "Codex"},
+	{"panel-claude", "Claude"},
+}
+
+// Panel maps a provider of the agent panel to its built-in connection.
+var Panel = map[string]string{"Local demo": "panel-demo", "Codex": "panel-codex", "Claude": "panel-claude"}
+
+const version = "Tenetmap/0.1"
+
+// Server serves one port. Root holds web/ and scripts/; State the tokens and, unless MAP_DB says otherwise, the
+// database.
+type Server struct {
+	Root, State string
+	Port        int
+	Origin      string
+}
+
+// New is a server for a port; MAP_STATE_DIR names the state directory (Root/.local by default).
+func New(root string, port int) *Server {
+	root, _ = filepath.Abs(root)
+	state := os.Getenv("MAP_STATE_DIR")
+	if state == "" {
+		state = filepath.Join(root, ".local")
+	}
+	state, _ = filepath.Abs(state)
+	if os.Getenv("MAP_DB") == "" {
+		os.Setenv("MAP_DB", filepath.Join(state, "map.sqlite3"))
+	}
+	store.Root = root
+	return &Server{Root: root, State: state, Port: port, Origin: fmt.Sprintf("http://127.0.0.1:%d", port)}
+}
+
+// newToken is secrets.token_urlsafe(n) that never starts with "-".
+func newToken(n int) string {
+	for {
+		b := make([]byte, n)
+		if _, err := rand.Read(b); err != nil {
+			panic(err)
+		}
+		if token := base64.RawURLEncoding.EncodeToString(b); !strings.HasPrefix(token, "-") {
+			return token
+		}
+	}
+}
+
+func (s *Server) secret(name string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(s.State, name+".token"))
+	if err != nil {
+		return "", err
+	}
+	return py.Strip(string(data)), nil
+}
+
+// Init makes the state directory and the tokens of the built-in agents, and registers them.
+func (s *Server) Init(ctx context.Context) error {
+	if err := os.MkdirAll(s.State, 0o700); err != nil {
+		return err
+	}
+	for _, agent := range Agents {
+		f, err := os.OpenFile(filepath.Join(s.State, agent[0]+".token"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = f.WriteString(newToken(27) + "\n")
+		if closeErr := f.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if _, err := store.Projects(ctx); err != nil {
+		return err
+	}
+	for _, agent := range Agents {
+		token, err := s.secret(agent[0])
+		if err != nil {
+			return err
+		}
+		_, internal := map[string]bool{"panel-demo": true, "panel-codex": true, "panel-claude": true}[agent[0]]
+		if err := team.RegisterBuiltin(ctx, agent[0], agent[1], token, internal); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeSecret replaces a built-in agent's token file atomically, readable only by the server's user.
+func (s *Server) writeSecret(name, token string) error {
+	temporary := filepath.Join(s.State, name+".token.tmp")
+	f, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(token + "\n")
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(temporary, filepath.Join(s.State, name+".token"))
+}
+
+// unsupported is the error page of Python's http.server for a method it has no handler for.
+func unsupported(method string) *answer {
+	message := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(
+		fmt.Sprintf("Unsupported method (%s)", py.Repr(method))) // html.escape(quote=False)
+	page := fmt.Sprintf(`<!DOCTYPE HTML>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Error response</title>
+    </head>
+    <body>
+        <h1>Error response</h1>
+        <p>Error code: 501</p>
+        <p>Message: %s.</p>
+        <p>Error code explanation: 501 - Server does not support this operation.</p>
+    </body>
+</html>
+`, message)
+	return &answer{501, []byte(page), "text/html;charset=utf-8", [][2]string{{"Connection", "close"}}, true}
+}
+
+// --- answers ---------------------------------------------------------------------------------------------------------
+
+type answer struct {
+	status  int
+	body    []byte
+	mime    string
+	headers [][2]string
+	bare    bool // only the headers of an error page, as Python's send_error sends them
+}
+
+func data(status int, value any, headers ...[2]string) *answer {
+	return &answer{status, []byte(ojson.Dumps(value, -1)), "application/json", headers, false}
+}
+
+func raw(status int, body []byte, mime string, headers ...[2]string) *answer {
+	return &answer{status, body, mime, headers, false}
+}
+
+func failure(status int, message string, headers ...[2]string) *answer {
+	return data(status, py.NewDict("error", message), headers...)
+}
+
+func (a *answer) write(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Server", version)
+	h.Set("Content-Type", a.mime)
+	h.Set("Content-Length", strconv.Itoa(len(a.body)))
+	if a.bare {
+		for _, kv := range a.headers {
+			h.Set(kv[0], kv[1])
+		}
+		w.WriteHeader(a.status)
+		w.Write(a.body)
+		return
+	}
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "+
+		"frame-ancestors 'none'; base-uri 'none'")
+	for _, kv := range a.headers {
+		h.Set(kv[0], kv[1])
+	}
+	w.WriteHeader(a.status)
+	if len(a.body) > 0 {
+		w.Write(a.body)
+	}
+}
+
+// denied is a request the server refuses with 403 (Python's Denied).
+type denied struct{ msg string }
+
+func (d denied) Error() string { return d.msg }
+
+// keyError is a missing field or parameter (Python's KeyError): 400 with the name in quotes.
+type keyError string
+
+func (k keyError) Error() string { return "'" + string(k) + "'" }
+
+// query is parse_qs of the address: the last non-empty value of each name.
+type query map[string]string
+
+func (q query) get(key string) (string, bool) {
+	v, ok := q[key]
+	return v, ok
+}
+
+// must is q[key]: a missing name stops the request with 400.
+func (q query) must(key string) string {
+	v, ok := q[key]
+	if !ok {
+		panic(keyError(key))
+	}
+	return v
+}
+
+// opt is q.get(key) as a value: nil when missing.
+func (q query) opt(key string) any {
+	if v, ok := q[key]; ok {
+		return v
+	}
+	return nil
+}
+
+func unquotePlus(s string) string {
+	s = strings.ReplaceAll(s, "+", " ")
+	var b []byte
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s)+0 && isHex(s[i+1]) && i+2 < len(s) && isHex(s[i+2]) {
+			v, _ := strconv.ParseUint(s[i+1:i+3], 16, 8)
+			b = append(b, byte(v))
+			i += 2
+			continue
+		}
+		b = append(b, s[i])
+	}
+	return strings.ToValidUTF8(string(b), "�")
+}
+
+func isHex(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+}
+
+func parseQuery(raw string) query {
+	q := query{}
+	for _, part := range strings.Split(raw, "&") {
+		name, value, ok := strings.Cut(part, "=")
+		if !ok || value == "" {
+			continue // parse_qs leaves out blank values
+		}
+		q[unquotePlus(name)] = unquotePlus(value)
+	}
+	return q
+}
+
+// field is data[key]: a missing key stops the request with 400.
+func field(d py.Dict, key string) any {
+	v, ok := d.Get(key)
+	if !ok {
+		panic(keyError(key))
+	}
+	return v
+}
+
+func getOr(d py.Dict, key string, def any) any {
+	if v, ok := d.Get(key); ok {
+		return v
+	}
+	return def
+}
+
+// pyInt is int() of a parameter.
+func pyInt(text string) int64 {
+	n, err := strconv.ParseInt(strings.ReplaceAll(py.Strip(text), "_", ""), 10, 64)
+	if err != nil {
+		panic(apperr.Invalidf("invalid literal for int() with base 10: " + py.Repr(text)))
+	}
+	return n
+}
+
+func pyFloat(text string) float64 {
+	f, err := strconv.ParseFloat(strings.ReplaceAll(py.Strip(text), "_", ""), 64)
+	if err != nil || strings.ContainsAny(strings.ToLower(text), "xp") && !strings.Contains(strings.ToLower(text), "inf") {
+		panic(apperr.Invalidf("could not convert string to float: " + py.Repr(text)))
+	}
+	return f
+}
+
+// --- the handler -----------------------------------------------------------------------------------------------------
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ctx := i18n.With(r.Context(), i18n.LanguageOf(r.Header.Get("Cookie"), r.Header.Get("Accept-Language")))
+	var a *answer
+	switch r.Method {
+	case http.MethodGet, http.MethodPost:
+		a = s.dispatch(ctx, r, r.Method == http.MethodPost)
+	case http.MethodDelete:
+		// The MCP endpoint keeps no sessions to end (2026-07-28 answers GET and DELETE with 405), and the API has
+		// no DELETE routes.
+		// It is answered before the language of the request is chosen, so always in English.
+		a = failure(405, "Unsupported method.", [2]string{"Allow", "GET, POST"})
+	default:
+		a = unsupported(r.Method)
+	}
+	a.write(w)
+}
+
+func (s *Server) dispatch(ctx context.Context, r *http.Request, post bool) (a *answer) {
+	defer func() {
+		if v := recover(); v != nil {
+			err, ok := v.(error)
+			if !ok {
+				panic(v)
+			}
+			a = s.fail(ctx, err)
+		}
+	}()
+	result, err := s.route(ctx, r, post)
+	if err != nil {
+		return s.fail(ctx, err)
+	}
+	return result
+}
+
+func (s *Server) fail(ctx context.Context, err error) *answer {
+	var d denied
+	var k keyError
+	var e *apperr.Error
+	switch {
+	case errors.As(err, &d):
+		return failure(403, d.msg)
+	case errors.As(err, &k):
+		return failure(400, k.Error())
+	case errors.As(err, &e):
+		return failure(apperr.Status(err), e.Msg)
+	}
+	fmt.Fprintf(os.Stderr, "server error: %v\n%s", err, debug.Stack())
+	return failure(500, i18n.T(ctx, "Server error. The details are in the terminal."))
+}
+
+// local refuses requests that do not come from this machine's own address and port.
+func (s *Server) local(ctx context.Context, r *http.Request) {
+	hosts := map[string]bool{fmt.Sprintf("127.0.0.1:%d", s.Port): true, fmt.Sprintf("localhost:%d", s.Port): true}
+	origin, hasOrigin := r.Header["Origin"]
+	if !hosts[r.Host] || hasOrigin && !hosts[strings.TrimPrefix(origin[0], "http://")] ||
+		hasOrigin && !strings.HasPrefix(origin[0], "http://") {
+		panic(denied{i18n.T(ctx, "The server accepts only local requests.")})
+	}
+}
+
+func notFound(err error) bool { return apperr.Is(err, apperr.NotFound) }
+
+// owner is the request has no Authorization header: only the owner's browser reads these routes.
+func owner(r *http.Request) bool { return r.Header.Get("Authorization") == "" }
+
+func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer, error) {
+	s.local(ctx, r)
+	path := r.URL.Path
+	q := parseQuery(r.URL.RawQuery)
+	if strings.HasPrefix(path, "/.well-known/") || path == "/register" || path == "/authorize" || path == "/token" {
+		// After a 401 MCP clients look for OAuth. Name the agent token instead of a misleading 403.
+		return failure(404, i18n.T(ctx, "Tenetmap does not support OAuth. An MCP client connects with an agent token in "+
+			"the Authorization header: run tenetmap connect in the repository or issue a token in the Members view.")), nil
+	}
+	if path == "/mcp" {
+		return s.mcp(ctx, r, post)
+	}
+	if !post {
+		return s.get(ctx, r, path, q)
+	}
+	limit := int64(4_000_000)
+	if path == "/api/project/import" {
+		limit = transfer.MaxBytes
+	}
+	value, err := body(ctx, r, limit)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := value.(py.Dict)
+	if !ok {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+	}
+	if path == "/api/hook/session-start" || path == "/api/hook/prompt" || path == "/api/hook/stop" {
+		return s.hook(ctx, r, path, q, d)
+	}
+	// The loopback UI belongs to the local user. Browser writes must originate from that UI. MCP credentials
+	// authorize only /mcp.
+	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	return s.post(ctx, path, q, d)
+}
+
+// body is the request's JSON.
+func body(ctx context.Context, r *http.Request, limit int64) (any, error) {
+	kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil {
+		kind = "text/plain"
+	}
+	if kind != "application/json" {
+		return nil, apperr.Invalidf(i18n.T(ctx, "The Content-Type must be application/json."))
+	}
+	if !(0 < r.ContentLength && r.ContentLength <= limit) {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Invalid size of the data."))
+	}
+	text, err := io.ReadAll(io.LimitReader(r.Body, r.ContentLength))
+	if err != nil {
+		return nil, err
+	}
+	value, err := ojson.LoadsPy(text)
+	if err != nil {
+		return nil, apperr.Invalidf(err.Error())
+	}
+	return value, nil
+}
+
+func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, error) {
+	if !post {
+		return raw(405, nil, "application/json", [2]string{"Allow", "POST"}), nil
+	}
+	auth := r.Header.Get("Authorization")
+	var member py.Dict
+	if strings.HasPrefix(auth, "Bearer ") {
+		var err error
+		if member, err = team.Authenticate(ctx, auth[7:]); err != nil {
+			return nil, err
+		}
+	}
+	if member == nil {
+		return failure(401, i18n.T(ctx, "An agent token is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
+	}
+	message, err := body(ctx, r, 4_000_000)
+	if err != nil {
+		if apperr.Is(err, apperr.Invalid) {
+			return data(400, py.NewDict("jsonrpc", "2.0", "id", nil,
+				"error", py.NewDict("code", int64(-32700), "message", "Parse error"))), nil
+		}
+		return nil, err
+	}
+	// The version check is in HandleHTTP: an unknown version gets the JSON-RPC error of 2026-07-28.
+	scope, _ := member.Value("project_id").(string)
+	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value("name")), s.Origin, scope)
+	if err != nil {
+		return nil, err
+	}
+	if reply == nil {
+		return raw(code, nil, "application/json"), nil
+	}
+	return data(code, reply), nil
+}
+
+var assets = map[string]string{
+	"/":                 "index.html",
+	"/app.js":           "app.js",
+	"/style.css":        "style.css",
+	"/app.css":          "app.css",
+	"/mark.svg":         "mark.svg",
+	"/app.js.LEGAL.txt": "app.js.LEGAL.txt",
+}
+
+var assetTypes = map[string]string{".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+	".svg": "image/svg+xml", ".txt": "text/plain"}
+
+func (s *Server) get(ctx context.Context, r *http.Request, path string, q query) (*answer, error) {
+	ownerOnly := func(message string) *answer {
+		if owner(r) {
+			return nil
+		}
+		return failure(403, i18n.T(ctx, message))
+	}
+	switch path {
+	case "/healthz":
+		return data(200, py.NewDict("status", "ok")), nil
+	case "/api/hook/status":
+		project := q.must("project")
+		sessions, err := hooks.Sessions(ctx, project, 20)
+		if err != nil {
+			return nil, err
+		}
+		return data(200, py.NewDict("project_id", project, "sessions", sessions)), nil
+	case "/api/connection":
+		// Which agent connection a token belongs to, for `tenetmap doctor`. Unlike /mcp it does not mark the
+		// connection as in use.
+		auth := r.Header.Get("Authorization")
+		var member py.Dict
+		if strings.HasPrefix(auth, "Bearer ") {
+			var err error
+			if member, err = team.Connection(ctx, auth[7:]); err != nil {
+				return nil, err
+			}
+		}
+		if member == nil {
+			return failure(401, i18n.T(ctx, "The token does not belong to an active agent connection.")), nil
+		}
+		return data(200, member), nil
+	}
+	if strings.HasPrefix(path, "/locales/") && strings.HasSuffix(path, ".json") {
+		// The catalog for `tenetmap` started from /tenetmap.py, which has no repository next to it.
+		if text, ok := i18n.Raw[path[len("/locales/"):len(path)-len(".json")]]; ok && path != "/locales/en.json" {
+			catalog, err := ojson.LoadsPy(text)
+			if err != nil {
+				return nil, err
+			}
+			return data(200, catalog), nil
+		}
+	}
+	switch path {
+	case "/tenetmap.py":
+		// `tenetmap connect` and `tenetmap doctor` for machines without this repository.
+		script, err := os.ReadFile(filepath.Join(s.Root, "scripts", "tenetmap.py"))
+		if err != nil {
+			return nil, err
+		}
+		return raw(200, script, "text/x-python; charset=utf-8"), nil
+	case "/api/state":
+		return s.state(ctx, r, q)
+	case "/api/rules":
+		return s.rules(ctx, q)
+	case "/api/check":
+		return s.check(ctx, q)
+	case "/api/agents":
+		if a := ownerOnly("Only the owner sees the state of agent access."); a != nil {
+			return a, nil
+		}
+		return data(200, agents.Status(ctx)), nil
+	case "/api/assistant/conversation":
+		if a := ownerOnly("Only the owner sees conversations with the assistant."); a != nil {
+			return a, nil
+		}
+		view, err := agents.ConversationView(ctx, q.opt("id"))
+		return answerOf(view, err)
+	case "/api/assistant/history":
+		if a := ownerOnly("Only the owner sees the history of the assistant."); a != nil {
+			return a, nil
+		}
+		var limit any = int64(50)
+		if v, ok := q.get("limit"); ok {
+			limit = v
+		}
+		history, err := agents.History(ctx, limit, nil)
+		return answerOf(history, err)
+	case "/api/assistant":
+		if a := ownerOnly("Only the owner sees conversations with the assistant."); a != nil {
+			return a, nil
+		}
+		var after any = int64(0)
+		if v, ok := q.get("after"); ok {
+			after = v
+		}
+		view, err := agents.RunView(ctx, q.opt("id"), after)
+		return answerOf(view, err)
+	case "/api/agents/login":
+		if a := ownerOnly("Only the owner sees the state of agent access."); a != nil {
+			return a, nil
+		}
+		return data(200, agents.LoginState(ctx)), nil
+	case "/api/inbox":
+		// What waits for the owner in every project, for the "Waiting for you" list in the menu.
+		if a := ownerOnly("Only the owner sees what waits for the owner."); a != nil {
+			return a, nil
+		}
+		name, err := team.OwnerName(ctx)
+		if err != nil {
+			return nil, err
+		}
+		waiting, err := inbox.Waiting(ctx, name)
+		return answerOf(waiting, err)
+	case "/api/project/settings":
+		// Repositories and other settings of a project, edited on its settings page.
+		if a := ownerOnly("Only the owner sees the settings of a project."); a != nil {
+			return a, nil
+		}
+		view, err := settings.View(ctx, q.must("project"))
+		return answerOrNotFound(view, err)
+	case "/api/github":
+		// How the project reads its repositories on GitHub: whether a token is set, and what each repository last
+		// answered. Never the token.
+		if a := ownerOnly("Only the owner sees the settings of a project."); a != nil {
+			return a, nil
+		}
+		view, err := pulls.View(ctx, q.must("project"))
+		return answerOrNotFound(view, err)
+	case "/api/project/export":
+		// A whole project with drafts and history, for `tenetmap export`. Agents read the map over MCP.
+		if a := ownerOnly("Only the owner can export a project."); a != nil {
+			return a, nil
+		}
+		document, err := transfer.Export(ctx, q.must("project"))
+		if notFound(err) {
+			return failure(404, err.Error()), nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		project := document.Value("project").(py.Dict)
+		disposition := fmt.Sprintf(`attachment; filename="%s-r%s.json"`, py.Str(project.Value("id")),
+			py.Str(project.Value("revision")))
+		return data(200, document, [2]string{"Content-Disposition", disposition}), nil
+	case "/api/project/export/files", "/api/project/export/zip":
+		// The export for a repository (docs/export): Markdown and project.json, for `tenetmap export --md` as JSON
+		// and for the Export button as a zip.
+		if a := ownerOnly("Only the owner can export a project."); a != nil {
+			return a, nil
+		}
+		project := q.must("project")
+		contents, err := repoexport.Files(ctx, project)
+		if notFound(err) {
+			return failure(404, err.Error()), nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if strings.HasSuffix(path, "/files") {
+			return data(200, py.NewDict("project_id", project, "directory", repoexport.Directory, "files", contents)), nil
+		}
+		zipped, err := repoexport.ZipBytes(contents, "")
+		if err != nil {
+			return nil, err
+		}
+		return raw(200, zipped, "application/zip",
+			[2]string{"Content-Disposition", fmt.Sprintf(`attachment; filename="%s-export.zip"`, project)}), nil
+	case "/api/proposal":
+		proposal, err := store.Proposal(ctx, q.must("id"), nil, true)
+		return answerOf(proposal, err)
+	}
+	if file, ok := assets[path]; ok {
+		full := filepath.Join(s.Root, "web", file)
+		content, err := os.ReadFile(full)
+		if err != nil {
+			return nil, err
+		}
+		kind := assetTypes[filepath.Ext(file)]
+		if kind == "" {
+			kind = "text/plain"
+		}
+		return raw(200, content, kind), nil
+	}
+	return failure(404, i18n.T(ctx, "Resource not found.")), nil
+}
+
+func answerOf(value py.Dict, err error) (*answer, error) {
+	if err != nil {
+		return nil, err
+	}
+	return data(200, value), nil
+}
+
+func answerOrNotFound(value py.Dict, err error) (*answer, error) {
+	if notFound(err) {
+		return failure(404, err.Error()), nil
+	}
+	return answerOf(value, err)
+}
+
+func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, error) {
+	project, ok := q.get("project")
+	if !ok {
+		project = "orders"
+	}
+	since, hasSince := q.get("since")
+	snapshot, err := store.UISnapshot(ctx, project, since, hasSince)
+	if err != nil {
+		return nil, err
+	}
+	if !py.Truthy(snapshot.Value("unchanged")) {
+		members, err := team.Members(ctx)
+		if err != nil {
+			return nil, err
+		}
+		me, err := team.OwnerName(ctx)
+		if err != nil {
+			return nil, err
+		}
+		snapshot.Set("members", members)
+		snapshot.Set("me", me)
+		if p, ok := snapshot.Value("project").(py.Dict); ok && p != nil {
+			summary, err := pulls.Summary(ctx, py.Str(p.Value("id")), p.List("tasks"))
+			if err != nil {
+				return nil, err
+			}
+			snapshot.Set("pulls", summary)
+		}
+	}
+	providers := []any{"Local demo"}
+	for _, name := range []string{"Codex", "Claude"} {
+		if agents.Which(strings.ToLower(name)) != "" {
+			providers = append(providers, name)
+		}
+	}
+	snapshot.Set("reviewer", owner(r))
+	snapshot.Set("providers", providers)
+	return data(200, snapshot), nil
+}
+
+func idList(q query) any {
+	text, ok := q.get("ids")
+	if !ok {
+		return nil
+	}
+	ids := []any{}
+	for _, x := range strings.Split(text, ",") {
+		if x != "" {
+			ids = append(ids, x)
+		}
+	}
+	return ids
+}
+
+// rules are the read-only rules for agent hooks and shells:
+// ?project=ID[&ids=a,b][&since=N][&q=text][&full=1][&format=md[&limit=chars]]
+func (s *Server) rules(ctx context.Context, q query) (*answer, error) {
+	ids := idList(q)
+	var since, text any
+	if v, ok := q.get("since"); ok {
+		since = pyInt(v)
+	}
+	if v, ok := q.get("q"); ok {
+		text = v
+	}
+	full, _ := q.get("full")
+	rules, err := store.ProjectRules(ctx, q.must("project"), store.RulesQuery{IDs: ids, SinceRevision: since, Query: text,
+		Full: full == "1"})
+	if err != nil {
+		return nil, err
+	}
+	count, _ := py.Int(rules.Value("count"))
+	removed, _ := rules.Value("removed").([]any)
+	headers := [][2]string{{"X-Tenetmap-Revision", py.Str(rules.Value("revision"))},
+		{"X-Tenetmap-Count", strconv.FormatInt(count+int64(len(removed)), 10)}}
+	if format, _ := q.get("format"); format == "md" {
+		limit := 0
+		if v, ok := q.get("limit"); ok {
+			limit = int(pyInt(v))
+		}
+		markdown := store.RulesMarkdown(ctx, rules, s.Origin, limit)
+		return raw(200, []byte(markdown), "text/markdown; charset=utf-8", headers...), nil
+	}
+	return data(200, rules, headers...), nil
+}
+
+// check is the rules a planned change may touch, for agent hooks and shells:
+// ?project=ID&text=planned change[&ids=a,b][&limit=N][&min_score=X][&min_terms=N][&format=md[&chars=N]]
+func (s *Server) check(ctx context.Context, q query) (*answer, error) {
+	args := store.CheckArgs{ElementIDs: idList(q)}
+	if v, ok := q.get("limit"); ok {
+		args.Limit = pyInt(v)
+	}
+	if v, ok := q.get("min_score"); ok {
+		args.MinScore = pyFloat(v)
+	}
+	if v, ok := q.get("min_terms"); ok {
+		args.MinTerms = pyInt(v)
+	}
+	text, _ := q.get("text")
+	found, err := store.CheckChange(ctx, q.must("project"), text, args)
+	if err != nil {
+		return nil, err
+	}
+	headers := [][2]string{{"X-Tenetmap-Revision", py.Str(found.Value("revision"))},
+		{"X-Tenetmap-Count", strconv.Itoa(len(found.List("rules")) + len(found.List("element_assumptions")))}}
+	if format, _ := q.get("format"); format == "md" {
+		chars := 0
+		if v, ok := q.get("chars"); ok {
+			chars = int(pyInt(v))
+		}
+		markdown := store.CheckMarkdown(ctx, found, s.Origin, chars)
+		return raw(200, []byte(markdown), "text/markdown; charset=utf-8", headers...), nil
+	}
+	return data(200, found, headers...), nil
+}
+
+// hookMember is the agent connection of the hook's token, or nil: hooks work without one too.
+func hookMember(ctx context.Context, r *http.Request) (py.Dict, error) {
+	auth := r.Header.Get("Authorization")
+	if !strings.HasPrefix(auth, "Bearer ") {
+		return nil, nil
+	}
+	return team.Authenticate(ctx, auth[7:])
+}
+
+// hook answers the session hooks of Claude Code and Codex: the body is the hook's own JSON, the reply its context.
+// With the agent's token (tenetmap connect sends it) the reply also says what waits for that agent, so they come
+// before the owner's check, which refuses a token; they only read and note sessions.
+func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query, d py.Dict) (*answer, error) {
+	member, err := hookMember(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if r.Header.Get("Origin") != "http://"+r.Host || (!owner(r) && member == nil) {
+		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	project := q.must("project")
+	client, _ := q.get("client")
+	var text string
+	switch {
+	case strings.HasSuffix(path, "session-start"):
+		text, err = hooks.SessionStart(ctx, project, d, client, s.Origin, member)
+	case strings.HasSuffix(path, "stop"):
+		text, err = hooks.Stop(ctx, project, d, client, member)
+	default:
+		text, err = hooks.Prompt(ctx, project, d, client, s.Origin, q.opt("relevant"), member)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return raw(200, []byte(text), "text/plain; charset=utf-8"), nil
+}
+
+func projectOf(ctx context.Context, d py.Dict) string {
+	id, err := store.ID(ctx, field(d, "project_id"))
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
+func ownerName(ctx context.Context) string {
+	name, err := team.OwnerName(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return name
+}
+
+func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
+	var result any
+	var err error
+	switch path {
+	case "/api/decision":
+		result, err = store.Decide(ctx, field(d, "id"), field(d, "version"), field(d, "action"), ownerName(ctx),
+			getOr(d, "feedback", ""), d.Value("confirm_rules") == true)
+	case "/api/propose":
+		result, err = store.Propose(ctx, field(d, "project_id"), field(d, "base_revision"), field(d, "operations"),
+			ownerName(ctx), field(d, "reason"), store.ProposeArgs{ProposalID: d.Value("proposal_id"),
+				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true})
+	case "/api/project/delete":
+		project := field(d, "project_id")
+		result, err = store.DeleteProject(ctx, project, field(d, "expected_revision"), field(d, "confirmed_name"))
+		if err == nil {
+			id := py.Str(project)
+			if err = settings.Forget(ctx, id); err == nil {
+				err = pulls.Forget(ctx, id)
+			}
+		}
+		if notFound(err) {
+			return failure(404, err.Error()), nil
+		}
+	case "/api/project/import":
+		// The body is a document from /api/project/export. ?as=ID imports a copy, ?dry_run=1 only checks it.
+		dry, _ := q.get("dry_run")
+		result, err = transfer.Import(ctx, d, q.opt("as"), q.opt("name"), dry == "1")
+	case "/api/project/export/repository":
+		// The Export button: docs/export in the project's repository on this machine, if the server has one.
+		result, err = repoexport.SaveToRepository(ctx, field(d, "project_id"), s.Root)
+	case "/api/task":
+		result, err = s.task(ctx, d)
+	case "/api/members":
+		result, err = s.members(ctx, d)
+	case "/api/question":
+		result, err = question(ctx, d)
+	case "/api/project/settings":
+		result, err = settings.Save(ctx, field(d, "project_id"), d)
+		pulls.Wake() // a repository added to the list is read at once
+	case "/api/github":
+		result, err = pulls.Configure(ctx, py.Str(field(d, "project_id")), d)
+		if notFound(err) {
+			return failure(404, err.Error()), nil
+		}
+	case "/api/agents/login":
+		result, err = agents.StartLogin(ctx, d.Value("provider"))
+	case "/api/agents/login/cancel":
+		result = agents.CancelLogin(ctx)
+	case "/api/agents/logout":
+		result, err = agents.Logout(ctx, d.Value("provider"))
+	case "/api/assistant", "/api/plan":
+		provider, _ := d.Value("provider").(string)
+		key, ok := Panel[provider]
+		if !ok {
+			return nil, apperr.Invalidf(i18n.T(ctx, "Unknown provider."))
+		}
+		token, terr := s.secret(key)
+		if terr != nil {
+			return nil, terr
+		}
+		if path == "/api/assistant" {
+			result, err = agents.StartAssistant(ctx, d, s.Origin, token)
+		} else {
+			result, err = agents.Plan(ctx, d, s.Origin, token)
+		}
+	case "/api/assistant/cancel":
+		result, err = agents.CancelAssistant(ctx, d.Value("id"))
+	default:
+		return failure(404, i18n.T(ctx, "Operation not found.")), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return data(200, result), nil
+}
+
+// task is the owner's side of tasks: decisions on results, comments and the board's changes.
+func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
+	action := d.Value("action")
+	me := func() string { return ownerName(ctx) }
+	switch action {
+	case "review":
+		return team.ReviewTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), field(d, "decision"),
+			getOr(d, "feedback", ""), d.Value("expected_updated_at"))
+	case "comment":
+		return team.AddComment(ctx, projectOf(ctx, d), field(d, "task_id"), me(), field(d, "comment"), "comment", nil,
+			d.Value("reply_to"))
+	case "edit_comment":
+		return team.EditComment(ctx, projectOf(ctx, d), field(d, "task_id"), field(d, "comment_id"), me(),
+			field(d, "comment"))
+	case "delete_comment":
+		return team.DeleteComment(ctx, projectOf(ctx, d), field(d, "task_id"), field(d, "comment_id"), me())
+	case "check":
+		return team.CheckItem(ctx, projectOf(ctx, d), field(d, "task_id"), me(), field(d, "item_id"), d.Value("done"), true)
+	case "board":
+		return team.SetBoard(ctx, projectOf(ctx, d), me(), d.Value("wip"), d.Value("wip_per_owner"))
+	case "restore":
+		return team.RestoreTask(ctx, projectOf(ctx, d), field(d, "task_id"), me())
+	// The owner's board: add, edit, move (to a column or a place in the order) and delete tasks.
+	case "create":
+		project := projectOf(ctx, d)
+		values := ojson.NewObject()
+		for _, key := range team.TaskEditFields {
+			if v, ok := d.Get(key); ok && key != "label" && key != "anchors" {
+				values.Set(key, v)
+			}
+		}
+		task, err := team.AddTask(ctx, project, me(), d.Value("label"), d.Value("anchors"), d.Value("before"), values)
+		if err == nil && py.Truthy(task.Value("pulls")) {
+			err = pulls.Look(ctx, project, false)
+		}
+		return task, err
+	case "accept_change", "reject_change":
+		project := projectOf(ctx, d)
+		task, err := team.DecideTaskChange(ctx, project, field(d, "task_id"), field(d, "proposal_id"), me(),
+			action == "accept_change", getOr(d, "note", ""))
+		if err == nil && action == "accept_change" && py.Truthy(task.Value("pulls")) {
+			err = pulls.Look(ctx, project, false)
+		}
+		return task, err
+	case "edit":
+		project := projectOf(ctx, d)
+		task, err := team.EditTask(ctx, project, field(d, "task_id"), me(), d.Value("values"),
+			d.Value("expected_updated_at"))
+		if values, ok := d.Value("values").(py.Dict); err == nil && ok && py.Truthy(values.Value("pulls")) {
+			err = pulls.Look(ctx, project, false) // a pinned pull request shows its state without a wait
+		}
+		return task, err
+	case "move":
+		return team.MoveTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("status"), d.Value("before"),
+			getOr(d, "feedback", ""), d.Value("expected_updated_at"))
+	case "delete":
+		return team.DeleteTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("expected_updated_at"))
+	}
+	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on a task."))
+}
+
+// question is the owner's answer to an agent's question, or a draft that adds the answer to the map as an assumption.
+func question(ctx context.Context, d py.Dict) (any, error) {
+	switch action := d.Value("action"); action {
+	case "answer", "dismiss":
+		return team.AnswerQuestion(ctx, projectOf(ctx, d), field(d, "question_id"), ownerName(ctx), action,
+			getOr(d, "text", ""))
+	case "draft_rule":
+		return team.DraftRule(ctx, projectOf(ctx, d), field(d, "question_id"), ownerName(ctx), field(d, "text"))
+	}
+	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on a question."))
+}
+
+// members are people and agent connections. A new token appears once, in this response only.
+func (s *Server) members(ctx context.Context, d py.Dict) (any, error) {
+	withToken := func(member py.Dict, token string, err error) (any, error) {
+		if err != nil {
+			return nil, err
+		}
+		var t any
+		if token != "" {
+			t = token
+		}
+		return py.NewDict("member", member, "token", t), nil
+	}
+	switch d.Value("action") {
+	case "owner":
+		member, err := team.SetOwner(ctx, field(d, "name"))
+		if err != nil {
+			return nil, err
+		}
+		return py.NewDict("member", member), nil
+	case "add":
+		return withToken(team.AddMember(ctx, field(d, "kind"), field(d, "name"), d.Value("guardian"),
+			d.Value("environment"), d.Value("project_id")))
+	case "token":
+		member, token, err := team.IssueToken(ctx, field(d, "id"))
+		if err == nil && py.Truthy(member.Value("builtin")) {
+			err = s.writeSecret(py.Str(member.Value("id")), token)
+		}
+		return withToken(member, token, err)
+	case "revoke":
+		member, err := team.RevokeMember(ctx, field(d, "id"))
+		if err != nil {
+			return nil, err
+		}
+		return py.NewDict("member", member), nil
+	case "restore":
+		member, err := team.RestoreMember(ctx, field(d, "id"))
+		if err != nil {
+			return nil, err
+		}
+		return py.NewDict("member", member), nil
+	}
+	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on members."))
+}

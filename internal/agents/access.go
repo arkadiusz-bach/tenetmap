@@ -51,6 +51,9 @@ var ClaudeModels = [][2]string{{"fable", "Fable"}, {"opus", "Opus"}, {"sonnet", 
 var ModelID = regexp.MustCompile(`\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\n?\z`)
 
 // which is shutil.which: the program's path on PATH, or "".
+// Which is shutil.which: the path of a program on PATH, or "".
+func Which(name string) string { return which(name) }
+
 func which(name string) string {
 	path, err := exec.LookPath(name)
 	if err != nil {

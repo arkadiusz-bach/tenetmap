@@ -1,0 +1,62 @@
+// Command tenetmap-server is Tenetmap's local server: the map interface, its API and the MCP endpoint for agents.
+//
+//	tenetmap-server [--port 8765] [--host 127.0.0.1|0.0.0.0] [--root DIR]
+//
+// --root is the folder with web/ and scripts/ (the repository, or /app in the image); the current folder by
+// default. MAP_STATE_DIR names the folder of the tokens and the database (ROOT/.local by default), MAP_DB the
+// database itself.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
+	"github.com/arkadiusz-bach/tenetmap/internal/server"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+)
+
+func main() {
+	port := flag.Int("port", 8765, "port")
+	host := flag.String("host", "127.0.0.1", "address to listen on: 127.0.0.1 or 0.0.0.0")
+	root := flag.String("root", ".", "folder with web/ and scripts/")
+	flag.Parse()
+	if *host != "127.0.0.1" && *host != "0.0.0.0" {
+		fmt.Fprintf(os.Stderr, "tenetmap-server: --host must be 127.0.0.1 or 0.0.0.0, not %q\n", *host)
+		os.Exit(2)
+	}
+	s := server.New(*root, *port)
+	if err := s.Init(context.Background()); err != nil {
+		fmt.Fprintln(os.Stderr, "tenetmap-server:", err)
+		os.Exit(1)
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(*host, fmt.Sprint(*port)))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tenetmap-server:", err)
+		os.Exit(1)
+	}
+	pulls.Start()
+	fmt.Printf("Tenetmap: %s\nMCP: %s/mcp\n", s.Origin, s.Origin)
+	httpServer := &http.Server{Handler: s, ReadHeaderTimeout: 30 * time.Second}
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-stop
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		httpServer.Shutdown(ctx)
+	}()
+	if err := httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		fmt.Fprintln(os.Stderr, "tenetmap-server:", err)
+		os.Exit(1)
+	}
+	store.Close()
+}
