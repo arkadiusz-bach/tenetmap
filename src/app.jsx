@@ -10,11 +10,11 @@ import {
   ChevronDown,
   ChevronRight,
   Plus,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Trash2,
   Minus,
   Scan,
-  Eye,
-  EyeOff,
   Search,
   X,
   Check,
@@ -65,7 +65,6 @@ import { mapTagIndex, filterMapTags } from './tagFilter.mjs';
 import { Sequence } from './NodeDetails.jsx';
 import NodeTags from './NodeTags.jsx';
 import MapFilters from './MapFilters.jsx';
-import FolderViewPicker from './FolderViewPicker.jsx';
 import SidebarMapTree from './SidebarMapTree.jsx';
 import TaskBoard from './TaskBoard.jsx';
 import TaskTimeline, { timelineEvents } from './TaskTimeline.jsx';
@@ -88,14 +87,6 @@ const query = new URLSearchParams(location.search);
 // browser's back and forward buttons come back to the same view.
 const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions'];
 const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
-// Previously shared comparison links open the same groups with the chosen outline.
-const requestedGroupView = query.get('groups');
-const hasLinkedGroupView = ['contour', 'islands', 'ribbon', 'off'].includes(requestedGroupView);
-// An open group is a frame with a title. Links and choices saved for the two older outline views open it too.
-const folderViews = ['frames', 'tree', 'focus'];
-const folderViewOf = (name) =>
-  ['pencil', 'contour'].includes(name) ? 'frames' : folderViews.find((view) => view === name);
-const entryFolderView = folderViewOf(query.get('folders'));
 const EMPTY_LIST = [];
 function readView(key, fallback) {
   try {
@@ -108,13 +99,6 @@ function saveView(key, value) {
   try {
     sessionStorage.setItem('tenetmap.view.' + key, JSON.stringify(value));
   } catch {}
-}
-function preferredFolderView() {
-  return folderViewOf(readView('folder-view', null)) ?? (readView('group-region-mode', null) === 'off' ? 'tree' : 'frames');
-}
-function folderViewParams(view, linked) {
-  if (!linked) return { folders: view };
-  return { folders: view, groups: view === 'frames' ? 'contour' : 'off' };
 }
 const statuses = {
   todo: t('To do'),
@@ -377,11 +361,6 @@ function App() {
     [owner, setOwner] = useState(''),
     [workFilter, setWorkFilter] = useState(''),
     [folds, setFolds] = useState(() => new Map(readView('groups', []))),
-    [folderView, setFolderView] = useState(() => {
-      if (entryFolderView) return entryFolderView;
-      if (hasLinkedGroupView) return requestedGroupView === 'off' ? 'tree' : 'frames';
-      return preferredFolderView();
-    }),
     [mapTabs, setMapTabs] = useState(() => readView('open-maps', {})),
     [zoom, setZoom] = useState(100);
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system'),
@@ -400,7 +379,8 @@ function App() {
     hooks = useRef({}),
     latestPid = useRef(pid),
     searchBox = useRef(null),
-    fitNext = useRef(true);
+    fitNext = useRef(true),
+    fitAfterFold = useRef(false);
   const initialFocus = useRef(query.get('element'));
   const [treeCamera, setTreeCamera] = useState(null);
   const restoreReloadCamera = useRef(performance.getEntriesByType('navigation')[0]?.type === 'reload');
@@ -487,10 +467,7 @@ function App() {
   );
   const level = useMemo(() => projectLevel(graphProject, changes, inside), [graphProject, changes, inside]);
   const viewKey = JSON.stringify([pid, review?.id || null, inside]);
-  const linkedGroupView = hasLinkedGroupView && pid === query.get('project') && inside === query.get('inside');
-  const foldKey = linkedGroupView ? 'comparison.' + viewKey : viewKey;
-  const cameraKey = (linkedGroupView ? 'comparison.' : '') +
-    (compactAssumptions ? 'camera.compact-assumptions.' : 'camera.') + viewKey;
+  const cameraKey = (compactAssumptions ? 'camera.compact-assumptions.' : 'camera.') + viewKey;
   const projectTabs = mapTabs[pid] || { ids: [], recent: [] };
   const openIds = new Set([null, ...projectTabs.ids, inside]);
   const nodeNames = useMemo(() => new Map(modelNodes.map((n) => [n.id, n.label])), [modelNodes]);
@@ -518,6 +495,7 @@ function App() {
   useEffect(() => {
     saveView('open-maps', mapTabs);
   }, [mapTabs]);
+  // A large map opens with its groups collapsed, as an overview of its areas.
   const initialGroups = useMemo(() => {
     const values = new Map(project.nodes.map((n) => [n.id, n]));
     for (const c of changes) if (c.kind === 'node') values.set(c.id, c.after || c.before);
@@ -525,39 +503,40 @@ function App() {
       ? [...values.values()].filter((n) => n.type === 'group').map((n) => n.id)
       : EMPTY_LIST;
   }, [project.nodes, changes]);
-  const scopeGroupId = parentNode?.type === 'group' ? inside : null;
-  const directGroups = useMemo(() => {
-    const groups = [];
-    for (const [id, parent] of level.nodeParents) {
-      if (parent === inside && groupIndex.has(id) && level.submapCounts[id]) groups.push(id);
-    }
-    return groups;
-  }, [level, groupIndex, inside]);
-  const hasGroups = directGroups.length > 0 ||
-    [...level.nodeParents.values()].some((parent) => groupTrails.get(parent)?.length);
-  const showGroupHeaders = folderView === 'frames';
-  const outlinesVisible = showGroupHeaders;
-  const outlineAction = outlinesVisible ? t('Hide the frames of groups') : t('Show the frames of groups');
-  const collapsed = useMemo(() => {
-    if (folds.has(foldKey)) return folds.get(foldKey);
-    const saved = folds.get(viewKey) ?? folds.get(pid) ?? initialGroups;
-    if (!linkedGroupView || !directGroups.length || directGroups.some((id) => !saved.includes(id))) return saved;
-    const open = new Set(directGroups.slice(0, 2));
-    return saved.filter((id) => !open.has(id));
-  }, [folds, foldKey, viewKey, pid, linkedGroupView, initialGroups, directGroups]);
-  const legendTypes = useMemo(
-    () => visibleNodeTypes(level, collapsed, !showGroupHeaders),
-    [level, collapsed, showGroupHeaders],
+  const collapsed = useMemo(
+    () => folds.get(viewKey) ?? folds.get(pid) ?? initialGroups,
+    [folds, viewKey, pid, initialGroups],
   );
+  const legendTypes = useMemo(() => visibleNodeTypes(level, collapsed), [level, collapsed]);
+  // The groups of this map that have something inside, however deep they are nested.
+  const foldable = useMemo(
+    () => level.nodes
+      .filter((n) => n.type === 'group' && !n.externalReference && level.submapCounts[n.id])
+      .map((n) => n.id),
+    [level],
+  );
+  const canCollapseAll = foldable.some((id) => !collapsed.includes(id));
+  const canExpandAll = foldable.some((id) => collapsed.includes(id));
   function toggleGroup(id) {
     setFolds((previous) => {
-      const current = previous.get(foldKey) ?? collapsed;
-      return new Map(previous).set(foldKey, current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+      const current = previous.get(viewKey) ?? collapsed;
+      return new Map(previous).set(viewKey, current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
     });
     if (!collapsed.includes(id) && selected !== id && pathTo(modelNodes, selected).some((n) => n.id === id)) {
       setSelected(id);
       url(pid, id, review?.id, inside);
     }
+  }
+  // Collapsing everything gives the overview of the areas, expanding everything the whole map.
+  // Either way the map changes its size, so the camera shows all of it again.
+  function foldAll(closed) {
+    setFolds((previous) => new Map(previous).set(viewKey, closed ? foldable : EMPTY_LIST));
+    const hidden = closed && pathTo(modelNodes, selected).find((n) => n.id !== selected && foldable.includes(n.id));
+    if (hidden) {
+      setSelected(hidden.id);
+      url(pid, hidden.id, review?.id, inside);
+    }
+    fitAfterFold.current = true;
   }
   useEffect(() => {
     saveView('groups', [...folds]);
@@ -673,8 +652,7 @@ function App() {
     return () => window.removeEventListener('keydown', key);
   }, []);
   function url(id, element = null, proposal = null, parent = inside, detail = null, push = false) {
-    const linked = hasLinkedGroupView && id === query.get('project') && parent === query.get('inside');
-    const q = new URLSearchParams({ project: id, ...folderViewParams(folderView, linked) });
+    const q = new URLSearchParams({ project: id });
     if (parent) q.set('inside', parent);
     else if (!element && !proposal && parent === null) q.set('view', 'root');
     if (element) q.set('element', element);
@@ -682,19 +660,6 @@ function App() {
     if (detail && element === detail) q.set('detail', '1');
     else if (element && detail === false) q.set('detail', '0');
     history[push ? 'pushState' : 'replaceState'](null, '', '/?' + q);
-  }
-  function chooseFolderView(view) {
-    setFolderView(view);
-    saveView('folder-view', view);
-    const locationUrl = new URL(location.href);
-    for (const name of ['folders', 'groups']) locationUrl.searchParams.delete(name);
-    for (const [key, value] of Object.entries(folderViewParams(view, linkedGroupView))) {
-      locationUrl.searchParams.set(key, value);
-    }
-    history.replaceState(null, '', locationUrl);
-  }
-  function toggleGroupOutlines() {
-    chooseFolderView(outlinesVisible ? 'tree' : 'frames');
   }
   useEffect(() => {
     // Rehydrate the same deep link that also works in a fresh tab.
@@ -723,7 +688,7 @@ function App() {
   useEffect(() => {
     if (drawer !== 'details' || modal) return;
     function dismiss(event) {
-      if (event.key !== 'Escape' || event.target.closest?.('.folder-view-picker:has(.folder-view-panel)')) return;
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
       setDrawer(review ? 'review' : '');
@@ -863,7 +828,6 @@ function App() {
     }
   }
   function switchProject(id, remember = true) {
-    setFolderView(preferredFolderView());
     setEditProject(null);
     if (remember && pid && page === 'map') rememberTab();
     setInsideId(undefined);
@@ -1219,10 +1183,6 @@ function App() {
     g.render({
       ...level,
       groupIndex,
-      groupTrails,
-      showGroupOutlines: showGroupHeaders,
-      folderView: showGroupHeaders ? null : folderView,
-      scopeGroupId,
       editable: editing && !busy,
       compactAssumptions,
       selected,
@@ -1249,6 +1209,10 @@ function App() {
       if (loadedLocation) restoreReloadCamera.current = false;
       fitNext.current = false;
     }
+    if (fitAfterFold.current) {
+      fitAfterFold.current = false;
+      g.fit();
+    }
     if (
       initialFocus.current &&
       initialFocus.current === selected &&
@@ -1262,10 +1226,6 @@ function App() {
   }, [
     level,
     groupIndex,
-    groupTrails,
-    showGroupHeaders,
-    folderView,
-    scopeGroupId,
     compactAssumptions,
     editing,
     busy,
@@ -1302,7 +1262,6 @@ function App() {
           '/?' +
           new URLSearchParams({
             project: pid,
-            ...folderViewParams(folderView, linkedGroupView),
             ...(inside ? { inside } : {}),
             ...(selected ? { element: selected } : {}),
             ...(review && drawer === 'details' ? { detail: '1' } : {}),
@@ -1803,20 +1762,28 @@ function App() {
                                   >
                                     <Scan size={16} />
                                   </button>
+                                  {foldable.length > 0 && (
+                                    <>
+                                      <i />
+                                      <button
+                                        aria-label={t('Collapse all groups')}
+                                        title={t('Collapse all groups')}
+                                        disabled={!canCollapseAll}
+                                        onClick={() => foldAll(true)}
+                                      >
+                                        <ChevronsDownUp size={16} />
+                                      </button>
+                                      <button
+                                        aria-label={t('Expand all groups')}
+                                        title={t('Expand all groups')}
+                                        disabled={!canExpandAll}
+                                        onClick={() => foldAll(false)}
+                                      >
+                                        <ChevronsUpDown size={16} />
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
-                                {hasGroups && (
-                                  <button
-                                    type="button"
-                                    className="group-region-visibility"
-                                    aria-label={outlineAction}
-                                    title={outlineAction}
-                                    aria-pressed={outlinesVisible}
-                                    onClick={toggleGroupOutlines}
-                                  >
-                                    {outlinesVisible ? <Eye size={16} /> : <EyeOff size={16} />}
-                                  </button>
-                                )}
-                                {hasGroups && <FolderViewPicker mode={folderView} onChange={chooseFolderView} />}
                               </div>
                               {!drawer && (
                                 <Btn

@@ -62,9 +62,9 @@ An assumption is **Binding**, a **Proposal** or **Superseded**. Only binding one
 
 ## Node details and nested maps
 
-By default, a thin grey outline that follows their layout surrounds the cards of one folder. Point at the empty space between subgroups to see the outline of their common folder. Inside a subgroup, the deepest group under the pointer stands out. Click the label of a folder to keep its group and cards highlighted while you read the description. Clicking the empty background clears the selection.
+A group is a frame in the color of the group around everything that belongs to it. The title of the group sits on the top edge of the frame and shows the progress of its tasks (done out of all), the marks of the work inside and an arrow that collapses the group into one card. A collapsed group keeps the same summary on its card. Double-click a group to expand or collapse it, and double-click a card with a subdiagram to open it. The two buttons next to the zoom collapse or expand all groups at once and fit the map again. A large map opens with its groups collapsed, as an overview of its areas.
 
-Under each card of a folder there is a small tree. Indents show the levels, and one folder has the same label color on all cards. Clicking a name opens the folder's description in the inspector. The eye next to the zoom buttons hides or brings back the outlines. The tree, the positions of the cards and the zoom stay in place.
+The map shows as much as fits at the current zoom. Close up, a card has its type, title, assignee, tags and the progress of its tasks. Halfway, only the titles stay, in a larger font. From afar, cards become blocks in the color of their type, and the titles of the groups stay readable. Work marks and progress bars keep a visible size at every zoom. Click the title of a group to keep its frame and cards highlighted while you read the description. Clicking the empty background clears the selection.
 
 In the left menu, expand **Project map**. The arrow at a branch shows its groups and cards. Clicking the name of a card opens its details and centers it in the visible part of the diagram. Clicking the name of a group selects it and frames its content. After you pan the diagram by hand, click the same name again to get back to the element. A subdiagram opens in a tab. The open icon at a group shows it the same way. Click the empty background of the diagram to deselect a group. Clicking **Project map** goes back to the root of the map.
 
@@ -73,8 +73,6 @@ The **Task board** in the left menu shows the tasks of the whole project in colu
 ![The task board](docs/images/task-board.webp)
 
 *The task board with the work of people and agents. Cards show the priority, labels, the map element and the assignee, and a task can wait for another one: here the refunds wait for the inspection checklist.*
-
-The menu **Choose the view of folders** also turns on **Group on demand** or **Show collapsible folders**. In the first view, pointing at a name shows the extent of one folder. In the second, the arrow in the header expands or collapses the group.
 
 The legend at the bottom explains the icons on the diagram. A square is an action, a diamond a decision, and a red octagon with a cross an end with a blockage. In the form, choose **Blocked end**. Over MCP, write this type as `blocked_end`.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FRAME_PAD, buildGroupFrames, trailContours, trailMembers } from '../src/groupRegions.mjs';
+import { FRAME_PAD, buildGroupFrames } from '../src/groupRegions.mjs';
 
 function fixture(rows, expanded = ['g']) {
   const nodes = new Map(), rectangles = new Map();
@@ -9,51 +9,6 @@ function fixture(rows, expanded = ['g']) {
     rectangles.set(id, { x, y, width: 80, height: 40 });
   }
   return { nodes, rectangles, expandedGroups: new Set(expanded) };
-}
-
-test('path previews outline immediate folders or one selected ancestor, without headers', () => {
-  const { rectangles } = fixture([['boot', 'start', 10, 0], ['read', 'docs', 300, 0]]);
-  const cards = [['boot', ['stage', 'start']], ['read', ['stage', 'docs']]].map(([id, path]) => ({
-    id, data: { membershipTrail: path.map((folder) => ({ id: folder })) },
-  }));
-  const direct = trailMembers(cards, false);
-  const pencil = trailContours(direct, rectangles, direct.keys());
-  assert.deepEqual(pencil.map((r) => r.id), ['start', 'docs']);
-  assert.equal(contains(pencil[0].d, 310, 10), false);
-
-  const all = trailMembers(cards, true);
-  const [whole] = trailContours(all, rectangles, ['stage']);
-  assert.ok(contains(whole.d, 20, 10) && contains(whole.d, 310, 10));
-  // The empty canvas between sibling groups belongs to their parent.
-  assert.ok(pencil.every(({ d }) => !contains(d, 185, 20)));
-  assert.ok(contains(whole.d, 185, 20));
-  assert.deepEqual(whole.box, { x: -8, y: -18, width: 406, height: 76 });
-  assert.deepEqual(trailContours(all, rectangles, [null]), []);
-});
-
-// Sample the quadratic corners and count crossings using SVG's nonzero fill rule.
-function contains(path, x, y) {
-  let winding = 0, current, start;
-  function line(next) {
-    const [x0, y0] = current, [x1, y1] = next;
-    if ((y0 > y) !== (y1 > y) && x0 + (y - y0) * (x1 - x0) / (y1 - y0) > x)
-      winding += y1 > y0 ? 1 : -1;
-    current = next;
-  }
-  for (const [, cmd, args] of path.matchAll(/([MLQZ])([^MLQZ]*)/g)) {
-    const nums = args.split(/[, ]/).map(Number);
-    if (cmd === 'M') start = current = nums;
-    if (cmd === 'L') line(nums);
-    if (cmd === 'Z') line(start);
-    if (cmd === 'Q') {
-      const [x0, y0] = current, [cx, cy, x1, y1] = nums;
-      for (let i = 1; i <= 8; i++) {
-        const t = i / 8, s = 1 - t;
-        line([s*s*x0 + 2*s*t*cx + t*t*x1, s*s*y0 + 2*s*t*cy + t*t*y1]);
-      }
-    }
-  }
-  return winding !== 0;
 }
 
 const inside = (outer, inner) => outer.x <= inner.x && outer.y <= inner.y &&

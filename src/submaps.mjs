@@ -231,11 +231,8 @@ export function highlightedGroupNodes(nodes, children, collapsed, selected) {
   return related;
 }
 
-export function isFolderHeader(item, children) {
-  return item.type === 'group' && !item.externalReference && (children.get(item.id)?.length ?? 0) > 0;
-}
 
-export function visibleNodeTypes(level, collapsed, hideFolders = false) {
+export function visibleNodeTypes(level, collapsed) {
   const nodes = new Map(level.nodes.map((node) => [node.id, node]));
   for (const change of level.changes) {
     if (change.kind === 'node') nodes.set(change.id, change.after || change.before);
@@ -253,9 +250,8 @@ export function visibleNodeTypes(level, collapsed, hideFolders = false) {
   const types = new Set();
   for (let i = 0; i < visible.length; i++) {
     const node = visible[i];
-    const hiddenHeader = hideFolders && isFolderHeader(node, children);
-    if (!hiddenHeader) types.add(nodeAppearanceKey(node));
-    if (hiddenHeader || !folded.has(node.id)) {
+    types.add(nodeAppearanceKey(node));
+    if (!folded.has(node.id)) {
       for (const child of children.get(node.id) || []) visible.push(child);
     }
   }

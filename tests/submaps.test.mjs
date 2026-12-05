@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { containingLevel, highlightedGroupNodes, isFolderHeader, pathTo, projectLevel, visibleNodeTypes } from '../src/submaps.mjs';
+import { containingLevel, highlightedGroupNodes, pathTo, projectLevel, visibleNodeTypes } from '../src/submaps.mjs';
 
 const node = (id, parent = null, type = 'action') => ({ id, parent, type, x: 30, y: 80 });
 const edge = (id, source, target) => ({ id, source, target, label: id });
@@ -198,23 +198,4 @@ test('the main map identifies an assumptions collection separately from ordinary
   const level = {nodes: [hub, entry, folder], changes: []};
   assert.deepEqual(visibleNodeTypes(level, ['rules']), new Set(['assumption_hub', 'group']));
   assert.deepEqual(visibleNodeTypes(level, []), new Set(['assumption_hub', 'assumption', 'group']));
-});
-
-test('hiding structural folders reveals nested card types despite stored folds', () => {
-  const outer = { ...node('rules', null, 'group'), label: 'General assumptions' };
-  const inner = node('chapter', 'rules', 'group');
-  const card = node('card', 'chapter', 'action');
-  const level = { nodes: [outer, inner, card], changes: [] };
-  const folded = [outer.id, inner.id];
-  assert.deepEqual(visibleNodeTypes(level, folded, true), new Set(['action']));
-
-  const empty = node('empty', 'chapter', 'group');
-  const shortcut = { ...outer, id: 'ref', externalReference: true };
-  level.nodes.push(empty, shortcut);
-  assert.deepEqual(visibleNodeTypes(level, folded, true), new Set(['action', 'group', 'assumption_hub']));
-  const children = new Map([[outer.id, [inner.id]], [card.id, ['own-map']], [shortcut.id, ['remote-card']]]);
-  assert.equal(isFolderHeader(outer, children), true);
-  assert.equal(isFolderHeader(empty, children), false);
-  assert.equal(isFolderHeader(card, children), false);
-  assert.equal(isFolderHeader(shortcut, children), false);
 });

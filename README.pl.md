@@ -62,9 +62,9 @@ Założenie ma status **Obowiązuje**, **Propozycja** albo **Nieaktualne**. Agen
 
 ## Szczegóły węzła i zagnieżdżone mapy
 
-Domyślnie karty z jednego katalogu otacza cienki szary obrys dopasowany do ich rozmieszczenia. Najedź na puste miejsce między podgrupami, żeby zobaczyć obrys ich wspólnego katalogu. Wewnątrz podgrupy wyróżnia się najgłębsza grupa pod kursorem. Kliknij etykietę katalogu, aby utrzymać podświetlenie grupy i jej kart podczas czytania opisu. Kliknięcie pustego tła usuwa zaznaczenie.
+Grupa to ramka w kolorze grupy, która otacza wszystko, co do niej należy. Tytuł grupy leży na górnej krawędzi ramki i pokazuje postęp zadań (zrobione ze wszystkich), znaczniki pracy w środku oraz strzałkę, która zwija grupę do jednej karty. Zwinięta grupa pokazuje to samo podsumowanie na swojej karcie. Podwójne kliknięcie grupy rozwija ją albo zwija, a podwójne kliknięcie karty z poddiagramem otwiera go. Dwa przyciski obok powiększenia zwijają albo rozwijają wszystkie grupy naraz i ponownie dopasowują mapę. Duża mapa otwiera się ze zwiniętymi grupami, jako przegląd obszarów.
 
-Pod każdą kartą z katalogu widać drzewko. Wcięcia pokazują kolejne poziomy, a ten sam katalog ma ten sam kolor etykiety na wszystkich kartach. Kliknięcie nazwy otwiera opis katalogu w inspektorze. Oko obok przycisków powiększenia ukrywa lub przywraca obrysy. Drzewko, pozycje kart i powiększenie pozostają na miejscu.
+Mapa pokazuje tyle, ile mieści się przy bieżącym powiększeniu. Z bliska karta ma typ, tytuł, wykonawcę, etykiety i postęp zadań. W połowie zostają same tytuły, większą czcionką. Z daleka karty stają się blokami w kolorze typu, a tytuły grup pozostają czytelne. Znaczniki pracy i paski postępu zachowują widoczny rozmiar przy każdym powiększeniu. Kliknij tytuł grupy, żeby jej ramka i karty pozostały wyróżnione podczas czytania opisu. Kliknięcie pustego tła usuwa zaznaczenie.
 
 W lewym menu rozwiń **Mapa projektu**. Strzałka przy gałęzi pokazuje jej grupy i karty. Kliknięcie nazwy karty otwiera szczegóły i centruje kartę w widocznej części diagramu. Kliknięcie nazwy grupy zaznacza ją i kadruje jej zawartość. Po ręcznym przesunięciu diagramu kliknij tę samą nazwę ponownie, żeby wrócić do elementu. Poddiagram otwiera się w zakładce. Ikona otwarcia przy grupie pozwala obejrzeć ją tak samo. Kliknij puste tło diagramu, żeby odznaczyć grupę. Kliknięcie **Mapa projektu** wraca do korzenia mapy.
 
@@ -73,8 +73,6 @@ Zadania całego projektu pokazuje **Tablica zadań** w lewym menu, w kolumnach w
 ![Tablica zadań](docs/images/task-board.webp)
 
 *Tablica zadań z pracą ludzi i agentów. Karty pokazują priorytet, etykiety, element mapy i wykonawcę, a zadanie może czekać na inne: zwroty pieniędzy czekają tu na listę kontrolną oględzin.*
-
-W menu **Wybierz widok katalogów** możesz też włączyć **Grupę na żądanie** lub **Pokaż zwijane katalogi**. W pierwszym widoku wskazanie nazwy pokazuje zasięg jednego katalogu. W drugim strzałka przy nagłówku rozwija albo zwija grupę.
 
 Dolna legenda objaśnia ikony widoczne na diagramie. Kwadrat oznacza czynność, romb decyzję, a czerwony ośmiokąt z krzyżykiem zakończenie z blokadą. W formularzu można wybrać **Koniec z blokadą**, a w MCP zapisać ten typ jako `blocked_end`.
 

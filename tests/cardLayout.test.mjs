@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutCards, compareCardPositions } from '../src/cardLayout.mjs';
+import { FRAME_PAD } from '../src/groupRegions.mjs';
 import { positionOnlyChange, projectLevel } from '../src/submaps.mjs';
 
 const node = (id, x, y, parent = null, type = 'action') => ({ id, parent, x, y, label: id, type });
@@ -12,7 +13,7 @@ function scene(nodes, changes = [], view = {}) {
   const projected = new Map(level.nodes.map((n) => [n.id, n]));
   for (const c of changes.filter((c) => c.kind === 'node')) index.set(c.id, c.after ?? c.before);
   for (const c of level.changes.filter((c) => c.kind === 'node')) projected.set(c.id, c.after ?? c.before);
-  const data = { ...level, projectNodes: index, showGroupOutlines: false, compactGroups: nodes.length > 100, ...view };
+  const data = { ...level, projectNodes: index, compactGroups: nodes.length > 100, ...view };
   const display = layoutCards(projected, data, details);
   return {
     display, base: level.beforeLayout,
@@ -32,7 +33,8 @@ test('only actual moves of existing local nodes get world-coordinate endpoints',
   const [move] = moves;
   assert.equal(moves.length, 1);
   assert.equal(move.id, 'step');
-  assert.deepEqual(move.before, { x: 90, y: 310, width: 212, height: 84 });
+  // Each open group puts its content under a title of one row: 90 + 46 + 40 + 46 + 70.
+  assert.deepEqual(move.before, { x: 90, y: 292, width: 212, height: 48 });
   assert.equal(move.after, display.rectangles.get('step'));
   assert.equal(move.after.x - move.before.x, 120);
   assert.equal(move.after.y - move.before.y, -100);
@@ -40,33 +42,35 @@ test('only actual moves of existing local nodes get world-coordinate endpoints',
   assert.equal(scene(nodes, changes.slice(1)).base, null);
 });
 
-test('moving an invisible structural folder traces native descendants and no unrelated cards', () => {
+test('moving an open group traces its whole frame, and a collapsed group its card', () => {
   const group = node('folder', 60, 80, null, 'group'), sub = node('deep', 30, 50, group.id, 'group');
   const first = node('first', -30, 20, group.id), last = node('last', 360, 190, sub.id);
   const nodes = [group, sub, first, last, node('loose', -1000, -1000)];
   const change = update(group, { x: -40, y: 180 });
   const { moves, display } = scene(nodes, [change]);
-  const start = scene(nodes).display.rectangles.get(first.id);
-  const end = scene(nodes).display.rectangles.get(last.id);
-  assert.equal(display.rectangles.has(group.id), false);
+  const drawn = scene(nodes).display.rectangles;
+  const title = drawn.get(group.id), start = drawn.get(first.id), end = drawn.get(last.id);
+  assert.equal(display.rectangles.has(group.id), true);
   assert.deepEqual(moves.map(m => m.id), [group.id]);
+  // The trace runs from the title to the last card inside, with the padding of every frame around it.
+  const left = start.x - FRAME_PAD, right = end.x + end.width + 2 * FRAME_PAD;
   assert.deepEqual(moves[0].before, {
-    x: start.x, y: start.y, width: end.x + end.width - start.x, height: end.y + end.height - start.y,
+    x: left, y: title.y, width: right - left, height: end.y + end.height + 2 * FRAME_PAD - title.y,
   });
-  assert.deepEqual(moves[0].after, { ...moves[0].before, x: start.x - 100, y: start.y + 100 });
-  const headers = scene(nodes, [change], { showGroupOutlines: true, collapsed: [group.id] });
-  assert.deepEqual(headers.moves[0].after, headers.display.rectangles.get(group.id));
-  assert.deepEqual(scene(nodes, [update(last, { x: -20 })], { showGroupOutlines: true, collapsed: [group.id] }).moves, []);
+  assert.deepEqual(moves[0].after, { ...moves[0].before, x: left - 100, y: title.y + 100 });
+  const folded = scene(nodes, [change], { collapsed: [group.id] });
+  assert.equal(folded.moves[0].after, folded.display.rectangles.get(group.id));
+  assert.deepEqual(scene(nodes, [update(last, { x: -20 })], { collapsed: [group.id] }).moves, []);
 });
 
-test('reparenting uses former membership depth, and identical drawn positions are skipped', () => {
+test('reparenting compares the drawn places in the old and the new group, and identical ones are skipped', () => {
   const a = node('a', 50, 50, null, 'group'), b = node('b', 500, 50, null, 'group');
   const sub = node('sub', 20, 20, a.id, 'group'), step = node('step', 15, 60, sub.id);
   const nodes = [a, b, sub, step];
   const { moves } = scene(nodes, [update(step, { parent: b.id })]);
   assert.deepEqual(moves[0].before, scene(nodes).display.rectangles.get(step.id));
-  assert.equal(moves[0].before.height - moves[0].after.height, 18);
   assert.equal(moves[0].after.x, 515);
+  assert.equal(moves[0].before.y - moves[0].after.y, 20 + 46);
   const overlapping = [a, { ...b, x: a.x, y: a.y }, { ...step, parent: a.id }];
   assert.deepEqual(scene(overlapping, [update(overlapping[2], { parent: b.id })]).moves, []);
 });
@@ -74,7 +78,7 @@ test('reparenting uses former membership depth, and identical drawn positions ar
 test('compression is calculated separately for the old and displayed layouts', () => {
   const a = node('a', 60, 250, null, 'group'), b = node('b', 60, 3500, null, 'group');
   const nodes = [a, b, ...Array.from({ length: 100 }, (_, i) => node('card' + i, 0, i * 120, i % 2 ? a.id : b.id))];
-  const options = { showGroupOutlines: true, collapsed: [a.id, b.id] };
+  const options = { collapsed: [a.id, b.id] };
   const { moves, display } = scene(nodes, [update(b, { y: 4500 })], options);
   assert.deepEqual(moves[0].before, scene(nodes, [], options).display.rectangles.get('b'));
   assert.equal(moves[0].after, display.rectangles.get('b'));
