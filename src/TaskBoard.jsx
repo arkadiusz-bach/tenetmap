@@ -858,7 +858,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
           {t('This project has no tasks yet. Add the first one here, or ask an agent to plan the work over MCP.')}
         </p>
         <div className="board-columns">
-          <Column status="todo" lane="" list={[]} ctx={ctx} />
+          {COLUMNS.map((status) => <Column key={status} status={status} lane="" list={[]} ctx={ctx} />)}
         </div>
       </div>
     );
