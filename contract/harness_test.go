@@ -1,8 +1,7 @@
 // Package contract holds the contract tests of the Tenetmap server: they talk to it only over HTTP and MCP,
-// so the same tests check the Python server today and the Go server that replaces it.
+// so they check any build of the server the same way.
 //
-// By default the tests start a fresh server from this repository (python3 server.py) with its own state
-// directory. Other servers:
+// By default the tests build cmd/tenetmap-server and start a fresh one with its own state directory. Other servers:
 //
 //	TENETMAP_CONTRACT_SERVER='./tenetmap-server --port {port}'  a command to start, run in the repository root;
 //	                                                         {port} is a free port, MAP_STATE_DIR is set
@@ -48,13 +47,20 @@ func run(m *testing.M) (int, error) {
 		baseURL, stateDir = strings.TrimRight(url, "/"), os.Getenv("TENETMAP_CONTRACT_STATE")
 		return m.Run(), nil
 	}
+	root, _ := filepath.Abs("..")
 	command := os.Getenv("TENETMAP_CONTRACT_SERVER")
 	if command == "" {
-		if _, err := exec.LookPath("python3"); err != nil {
-			fmt.Fprintln(os.Stderr, "contract: python3 is not installed and no server was given; skipping")
-			return 0, nil
+		bin, err := os.MkdirTemp("", "tenetmap-contract-bin-")
+		if err != nil {
+			return 0, err
 		}
-		command = "python3 server.py --port {port}"
+		defer os.RemoveAll(bin)
+		build := exec.Command("go", "build", "-o", filepath.Join(bin, "tenetmap-server"), "./cmd/tenetmap-server")
+		build.Dir = root
+		if out, err := build.CombinedOutput(); err != nil {
+			return 0, fmt.Errorf("go build: %v\n%s", err, out)
+		}
+		command = filepath.Join(bin, "tenetmap-server") + " --port {port} --root ."
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -68,10 +74,9 @@ func run(m *testing.M) (int, error) {
 	}
 	defer os.RemoveAll(dir)
 	stateDir = dir
-	root, _ := filepath.Abs("..")
 	cmd := exec.Command("sh", "-c", "exec "+strings.ReplaceAll(command, "{port}", fmt.Sprint(port)))
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "MAP_STATE_DIR="+dir, "PYTHONDONTWRITEBYTECODE=1")
+	cmd.Env = append(os.Environ(), "MAP_STATE_DIR="+dir)
 	var log bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &log, &log
 	if err := cmd.Start(); err != nil {

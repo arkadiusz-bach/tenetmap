@@ -1,17 +1,15 @@
 package pulls
 
 // The parity test runs one script with github_pulls.py and with this package, each against its own new stand-in for
-// GitHub (testdata/fake_server.py, built on tests/github_fake.py), and compares the answers, the stored copy and
+// GitHub (fakegithub_test.go), and compares the answers, the stored copy and
 // every request sent to GitHub (see paritytest).
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"regexp"
 	"testing"
 
@@ -159,21 +157,9 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 // startFake starts a new stand-in for GitHub for one side of the test.
 func startFake(t *testing.T) []string {
-	root := paritytest.Root(t)
-	cmd := exec.Command(paritytest.Python(t), "testdata/fake_server.py", root)
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-	line, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakeURL = line[:len(line)-1]
+	fake := newFakeGitHub()
+	t.Cleanup(fake.server.Close)
+	fakeURL = fake.url
 	return []string{"TENETMAP_GITHUB_API=" + fakeURL, "no_proxy=127.0.0.1", "NO_PROXY=127.0.0.1"}
 }
 
@@ -182,6 +168,9 @@ var nowTimes = regexp.MustCompile(`"(synced_at|saved_at|paused_until)": "\d{4}-[
 
 func TestPullsParity(t *testing.T) {
 	defer store.Close()
+	anonymous.Lock()
+	anonymous.times = nil // a run of -count=2 starts without the budget the one before used
+	anonymous.Unlock()
 	paritytest.RunWith(t, "testdata/run_pulls.py", "testdata/steps.json", call, paritytest.Options{
 		Setup:     startFake,
 		Normalize: func(s string) string { return nowTimes.ReplaceAllString(s, `"$1": "NOW"`) },

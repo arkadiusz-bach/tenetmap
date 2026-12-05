@@ -1,7 +1,7 @@
 package agents
 
 // The parity test runs one script with agent_access.py, agent_usage.py and agent_panel.py and with this package. Each
-// side has its own folder with stand-ins for the claude and codex programs (testdata/fakecli.py) and its own local
+// side has its own folder with stand-ins for the claude and codex programs (the test binary itself, see fakecli_test.go) and its own local
 // MCP endpoint for the planner (see paritytest).
 
 import (
@@ -35,7 +35,10 @@ var (
 func folder() string { return os.Getenv("FAKE_CLI_DIR") }
 
 func install(names []any) error {
-	here, _ := filepath.Abs("testdata")
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
 	for _, name := range []string{"claude", "codex"} {
 		path := filepath.Join(folder(), "bin", name)
 		wanted := false
@@ -43,7 +46,7 @@ func install(names []any) error {
 			wanted = wanted || n == name
 		}
 		if wanted {
-			script := fmt.Sprintf("#!/bin/sh\nexec python3 \"%s/fakecli.py\" %s \"$@\"\n", here, name)
+			script := fmt.Sprintf("#!/bin/sh\nTENETMAP_FAKECLI=%s exec \"%s\" \"$@\"\n", name, self)
 			if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 				return err
 			}
