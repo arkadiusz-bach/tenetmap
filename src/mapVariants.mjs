@@ -6,7 +6,8 @@
 //             area through a gate, runs in the corridors between the areas and lists the arrows it holds.
 //   flow   C: the areas and the elements inside them are laid out by the direction of their arrows.
 //   mix    A + C: the layout of C with the rows of A on collapsed groups, its arrows drawn in the ways of
-//          EDGE_CHOICES, each of which can be turned off, and groups that open one at a time (openFocused).
+//          EDGE_CHOICES, each of which can be turned off, and a switch for groups that open one at a time
+//          (openFocused), off at first.
 import { opensInPlace } from './containers.mjs';
 import { isAssumptionHub } from './assumptions.mjs';
 import { PORT_PADDING, PORT_ROW_HEIGHT, portSpace } from './cardLayout.mjs';

@@ -394,9 +394,10 @@ function App() {
     saveView('edgeOptions', edgeOptions);
   }, [edgeOptions]);
   // And with groups: on A + C, opening a group can collapse the others, so one area is open at a time.
-  const [focusGroups, setFocusGroups] = useState(() => readView('focusGroups', true) !== false);
+  // Off at first: several groups open side by side is how a map is read.
+  const [focusGroups, setFocusGroups] = useState(() => readView('oneArea', false) === true);
   useEffect(() => {
-    saveView('focusGroups', focusGroups);
+    saveView('oneArea', focusGroups);
   }, [focusGroups]);
   const [tab, setTab] = useState('desc'),
     [provider, setProvider] = useState(DEMO_AGENTS[0]),
