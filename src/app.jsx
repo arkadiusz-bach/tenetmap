@@ -80,6 +80,7 @@ import { WORK_LENSES, agentDrafts, workIndex, workLens } from './workMarks.mjs';
 import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, questionsFor, waitingTotal } from './team.mjs';
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
+import { opensInPlace } from './containers.mjs';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
@@ -502,7 +503,7 @@ function App() {
     const values = new Map(project.nodes.map((n) => [n.id, n]));
     for (const c of changes) if (c.kind === 'node') values.set(c.id, c.after || c.before);
     return values.size > 100
-      ? [...values.values()].filter((n) => n.type === 'group').map((n) => n.id)
+      ? [...values.values()].filter(opensInPlace).map((n) => n.id)
       : EMPTY_LIST;
   }, [project.nodes, changes]);
   // A draft under review opens the groups around what it changes, so every change is in view at once.
@@ -536,7 +537,7 @@ function App() {
   // The groups of this map that have something inside, however deep they are nested.
   const foldable = useMemo(
     () => level.nodes
-      .filter((n) => n.type === 'group' && !n.externalReference && level.submapCounts[n.id])
+      .filter((n) => opensInPlace(n) && !n.externalReference && level.submapCounts[n.id])
       .map((n) => n.id),
     [level],
   );
@@ -1093,7 +1094,7 @@ function App() {
       if (added && page === 'map') {
         const parent = added.values.parent;
         const target =
-          parent === inside || level.nodes.some((n) => n.id === parent && n.type === 'group')
+          parent === inside || level.nodes.some((n) => n.id === parent && opensInPlace(n))
             ? inside
             : containingLevel([...project.nodes, { id: added.id, ...added.values }], added.id);
         if (target !== inside) {

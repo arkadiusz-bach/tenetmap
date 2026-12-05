@@ -21,8 +21,9 @@ import NodeTags from './NodeTags.jsx';
 import { WorkMarks } from './WorkMarks.jsx';
 import { inProgress, mergeWork, midpoint, workText } from './workMarks.mjs';
 import { isAssumptionHub, nodeAppearanceKey } from './assumptions.mjs';
+import { opensInPlace } from './containers.mjs';
 import { layoutCards, compareCardPositions, MEMBERSHIP_ROW_HEIGHT } from './cardLayout.mjs';
-import { buildGroupFrames } from './groupRegions.mjs';
+import { buildGroupFrames, FRAME_PAD } from './groupRegions.mjs';
 import { areaWires, bundleWires } from './edgeBundles.mjs';
 import { estimateWidth, fitType } from './typeFit.mjs';
 import { progressText, taskProgress } from './taskProgress.mjs';
@@ -128,7 +129,7 @@ function cardDetails(item, submapCount) {
   const sequence = Boolean(item.sequence?.messages?.length);
   const submap =
     item.type === 'diagram' || isAssumptionHub(item) || (item.type !== 'group' && submapCount > 0);
-  const fold = item.type === 'group' && !item.externalReference && submapCount > 0;
+  const fold = opensInPlace(item) && !item.externalReference && submapCount > 0;
   const typeName = appearance.label;
   const title = item.label.trim().toLocaleLowerCase('pl');
   const showType =
@@ -307,6 +308,7 @@ const Card = memo(function Card({ id, data }) {
         '--sf-selection-ink': selectedGroup ? `var(--sf-group-${selectedGroup.tone})` : undefined,
         '--sf-member-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + 'px',
         '--sf-frame-room': frame ? frame.room + 'px' : undefined,
+        '--sf-title-most': frame?.most,
         '--sf-fit': landmark?.far,
         '--sf-fit-mid': landmark?.mid,
         '--sf-spread-w': landmark?.spread ? landmark.spread.width + 'px' : undefined,
@@ -324,6 +326,7 @@ const Card = memo(function Card({ id, data }) {
         membershipTrail.length ? 'has-membership' : '',
         landmark ? 'sf-landmark' : '',
         landmark?.spread ? 'sf-spread' : '',
+        landmark?.spread?.nested ? 'sf-spread-nested' : '',
         inArea ? 'sf-in-area' : '',
         state,
       ].join(' ')}
@@ -738,6 +741,37 @@ function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
     boxes.set(id, box);
     spreads.set(id, box);
   }
+  // A frame that holds other frames is a map of areas inside the map: a collapsed group in it is an area
+  // too, so it grows into the room its open siblings have, within the frame, and keeps its control.
+  const members = new Map();
+  for (const id of rectangles.keys()) {
+    const parent = nodes.get(id)?.parent;
+    if (!frames.has(parent) || nodes.get(id).externalReference) continue;
+    if (!members.has(parent)) members.set(parent, []);
+    members.get(parent).push(id);
+  }
+  for (const [parent, ids] of members) {
+    const open = ids.filter((id) => frames.has(id));
+    if (!open.length) continue;
+    const boxOf = (id) => (frames.has(id) ? bounds([rectangles.get(id), frames.get(id).box]) : rectangles.get(id));
+    const width = Math.max(...open.map((id) => boxOf(id).width)),
+      height = Math.max(...open.map((id) => boxOf(id).height));
+    const outer = frames.get(parent).box;
+    for (const id of ids) {
+      if (frames.has(id) || !isLandmark(id)) continue;
+      const rect = rectangles.get(id);
+      const others = ids.filter((key) => key !== id).map(boxOf);
+      const grown = spreadBox(rect, others, width, height);
+      const box = {
+        x: grown.x,
+        y: grown.y,
+        width: Math.max(rect.width, Math.min(grown.width, outer.x + outer.width - FRAME_PAD - grown.x)),
+        height: Math.max(rect.height, Math.min(grown.height, outer.y + outer.height - FRAME_PAD - grown.y)),
+        nested: true,
+      };
+      spreads.set(id, box);
+    }
+  }
   const wires = areaWires(edges.values(), areaOf);
   // These lines are read at a third of the size or less, so they keep three times the distances.
   const routes = routeEdges(wires, boxes, FAR_SPACING);
@@ -808,7 +842,7 @@ function makeModel(data, callbacks) {
     const seen = new Set();
     for (let node = nodes.get(start); node && !seen.has(node.id); node = nodes.get(node.parent)) {
       seen.add(node.id);
-      if (node.type !== 'group') continue;
+      if (!opensInPlace(node)) continue;
       if (!rollups.has(node.id)) rollups.set(node.id, { tasks: new Map() });
       const tally = rollups.get(node.id);
       for (const task of links.get(key) || []) tally.tasks.set(task.id, task);
@@ -821,6 +855,8 @@ function makeModel(data, callbacks) {
     addToGroups(e.target, e.id);
   }
   const selectedGroup = groupIndex.get(data.selected);
+  // A flow diagram open in place has a frame too, though it is no group its cards belong to.
+  const toneOf = (id) => groupIndex.get(id)?.tone ?? [...id].reduce((sum, c) => sum + c.codePointAt(0), 0) % 10;
   const relatedToGroup = highlightedGroupNodes(nodes, children, collapsed, data.selected);
   const cached = geometryCache.get(callbacks);
   const sameGeometry = cached && geometryKeys.every((key) => cached.data[key] === data[key]);
@@ -835,7 +871,7 @@ function makeModel(data, callbacks) {
     if (frames.has(parent)) outerFrames.add(parent);
   }
   const submapCountOf = (item) =>
-    item.type === 'group' ? children.get(item.id)?.length || 0 : data.submapCounts?.[item.id] || 0;
+    opensInPlace(item) ? children.get(item.id)?.length || 0 : data.submapCounts?.[item.id] || 0;
   // A card that stands for a whole part of the map: a collapsed group, a diagram, a card with a subdiagram.
   function isLandmark(id) {
     if (expandedGroups.has(id)) return false;
@@ -895,6 +931,8 @@ function makeModel(data, callbacks) {
           depth: frame.depth,
           room: frame.box.x + frame.box.width - r.x,
           leaf: !outerFrames.has(id),
+          // The largest scale at which the whole title, with its buttons, still fits along the frame.
+          most: Math.max(1, Math.min(16, (frame.box.x + frame.box.width - r.x - 22) / (13 * nameWidth(item.label) + 76))),
         },
         // A card that stands for a whole part of the map keeps its whole name from a distance. The name takes
         // the largest type its room has: beside the control that goes inside halfway; from far away the
@@ -1029,7 +1067,7 @@ function makeModel(data, callbacks) {
         depth,
         box,
         label: item.label,
-        tone: groupIndex.get(id).tone,
+        tone: toneOf(id),
         progress,
         work: sum?.work,
         fit: areaFit(item.label, box),
@@ -1049,6 +1087,7 @@ function makeModel(data, callbacks) {
     children,
     expandedGroups,
     groupIndex,
+    toneOf,
     regionInput,
     regions,
     areaLines: far.lines,
@@ -1233,7 +1272,7 @@ function Canvas({ model, controller, moveReplay }) {
           <svg className="sf-group-regions" aria-hidden="true">
             {regions.map(({ id, depth, box }) => (
               <rect key={id} data-region-id={id} data-depth={depth} data-selected={id === model.selectedGroup || undefined}
-                style={{ color: 'var(--sf-group-' + model.groupIndex.get(id).tone + ')' }}
+                style={{ color: 'var(--sf-group-' + model.toneOf(id) + ')' }}
                 x={box.x} y={box.y} width={box.width} height={box.height} rx={14} />
             ))}
             {far && (

@@ -199,3 +199,20 @@ test('the main map identifies an assumptions collection separately from ordinary
   assert.deepEqual(visibleNodeTypes(level, ['rules']), new Set(['assumption_hub', 'group']));
   assert.deepEqual(visibleNodeTypes(level, []), new Set(['assumption_hub', 'assumption', 'group']));
 });
+
+test('a flow diagram shares the canvas of its level, a sequence or assumption diagram keeps its own', () => {
+  const plan = { ...node('plan', null, 'diagram'), diagram_kind: 'flow' };
+  const chat = { ...node('chat', null, 'diagram'), diagram_kind: 'sequence' };
+  const level = projectLevel({
+    nodes: [node('start'), plan, node('a', 'plan'), node('b', 'plan'), chat, node('m', 'chat')],
+    edges: [edge('in', 'start', 'a'), edge('step', 'a', 'b'), edge('talk', 'start', 'm')],
+    tasks: [{ id: 'stage', anchors: ['b'] }],
+  });
+  assert.deepEqual(ids(level.nodes), ['a', 'b', 'chat', 'plan', 'start']);
+  assert.deepEqual(level.edges.map((e) => [e.id, e.source, e.target]),
+    [['in', 'start', 'a'], ['step', 'a', 'b'], ['talk', 'start', 'chat']]);
+  assert.deepEqual(level.tasks[0].anchors, ['b']);
+  assert.equal(level.submapCounts.plan, 2);
+  // Its own tab still shows the stages alone.
+  assert.deepEqual(ids(projectLevel({ nodes: [plan, node('a', 'plan'), node('b', 'plan')], edges: [] }, [], 'plan').nodes), ['a', 'b']);
+});

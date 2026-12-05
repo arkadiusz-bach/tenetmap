@@ -1,5 +1,6 @@
 import { collectionAxis } from './assumptionLayout.mjs';
 import { isAssumptionHub } from './assumptions.mjs';
+import { opensInPlace } from './containers.mjs';
 
 const identity = { forward: (x) => x, unprojectMove: (_, x) => x };
 const plainAxes = { x: identity, y: identity };
@@ -55,6 +56,48 @@ function flowAxes(items, boundsOf, folded) {
   };
 }
 
+// A flow diagram open in place keeps the layout of its own canvas, which is wider than a group usually is.
+// What stands beside it in the same rows moves aside, so its frame never covers a neighbour. Groups keep
+// their places: a group stays where it was put, however far its members reach.
+const DIAGRAM_ROOM = 64;
+function makeRoom(items, axes, boundsOf, isOpenDiagram) {
+  if (!items.some((n) => isOpenDiagram(n.id))) return axes;
+  const boxes = items.map((n) => {
+    const box = boundsOf(n.id), x = axes.x.forward(n.x), y = axes.y.forward(n.y);
+    return { id: n.id, start: x, left: x + box.left, right: x + box.right, top: y + box.top, bottom: y + box.bottom };
+  });
+  const starts = [...new Set(boxes.map((b) => b.start))].sort((a, b) => a - b);
+  const shiftOf = new Map();
+  const columns = [];
+  let shift = 0;
+  for (const start of starts) {
+    for (const own of boxes) {
+      if (own.start !== start) continue;
+      for (const other of boxes)
+        if (other.start < start && isOpenDiagram(other.id) && other.top < own.bottom && own.top < other.bottom)
+          shift = Math.max(shift, other.right + shiftOf.get(other.id) + DIAGRAM_ROOM - own.left);
+    }
+    for (const own of boxes) if (own.start === start) shiftOf.set(own.id, shift);
+    columns.push({ start, shift });
+  }
+  if (!shift) return axes;
+  function shiftAt(value, moved) {
+    let result = 0;
+    for (const column of columns) if ((moved ? column.start + column.shift : column.start) <= value) result = column.shift;
+    return result;
+  }
+  return {
+    ...axes,
+    x: {
+      forward: (x) => {
+        const value = axes.x.forward(x);
+        return value + shiftAt(value, false);
+      },
+      unprojectMove: (id, position) => axes.x.unprojectMove(id, position - shiftAt(position, true)),
+    },
+  };
+}
+
 export function groupLayout(nodes, children, collapsed, { compactGroups, compactAssumptions, compactFoldedLayout }, sizeOf) {
   const largeMap = compactGroups || nodes.size > 100;
   const expandedGroups = new Set();
@@ -67,12 +110,13 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
   const levels = new Map();
   const folded = compactFoldedLayout ?? (collapsed.size > 0);
   const roots = [...nodes.values()].filter((item) => !nodes.has(item.parent)).map((item) => item.id);
+  const isOpenDiagram = (id) => expandedGroups.has(id) && nodes.get(id).type === 'diagram';
 
   function measure(id, hidden) {
     if (visible.has(id)) return;
     visible.set(id, hidden || id);
     const kids = children.get(id) || [];
-    const expanded = nodes.get(id).type === 'group' && kids.length > 0 && !collapsed.has(id);
+    const expanded = opensInPlace(nodes.get(id)) && kids.length > 0 && !collapsed.has(id);
     if (!hidden && expanded) expandedGroups.add(id);
     const hiddenParent = hidden || (collapsed.has(id) ? id : null);
     for (const child of kids) measure(child, hiddenParent);
@@ -129,13 +173,14 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
     // around whatever stands beside the groups. A large map of open groups packs a single column too.
     const closed = items.some((n) => collapsed.has(n.id));
     const flowGroups = !assumptions && items.length > 1 &&
-      (closed || (largeMap && items.every((n) => n.type === 'group')));
+      (closed || (largeMap && items.every(opensInPlace)));
     const packed = folded || closed;
     if (assumptions && items.length > 1) {
       axes = assumptionAxes(items);
     } else if (flowGroups) {
       axes = flowAxes(items, (id) => bounds.get(id), packed);
     }
+    if (!assumptions) axes = makeRoom(items, axes, (key) => bounds.get(key), isOpenDiagram);
     const level = { items, axes, flowGroups, packed, assumptions, parent };
     for (const item of items) {
       levels.set(item.id, level);
@@ -165,7 +210,7 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
       const items = current === id ? level.items.map((n) => (n.id === id ? moved : n)) : level.items;
       const boundsOf = (key) => (key === current && changedBox ? changedBox : bounds.get(key));
       let axes = level.axes;
-      if (level.flowGroups) axes = flowAxes(items, boundsOf, level.packed);
+      if (level.flowGroups) axes = makeRoom(items, flowAxes(items, boundsOf, level.packed), boundsOf, isOpenDiagram);
       else if (current === id && level.assumptions && items.length > 1) axes = assumptionAxes(items);
       const header = current === id ? moved : nodes.get(current);
       worldX += axes.x.forward(header.x);
@@ -202,7 +247,7 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
         let nextAxes = axes;
         if (flowGroups && x !== item.x) {
           const moved = level.items.map((n) => (n.id === id ? { ...n, x: Math.round(x) } : n));
-          nextAxes = flowAxes(moved, (k) => bounds.get(k), level.packed);
+          nextAxes = makeRoom(moved, flowAxes(moved, (k) => bounds.get(k), level.packed), (k) => bounds.get(k), isOpenDiagram);
         }
         const y = nextAxes.y.unprojectMove(id, axes.y.forward(item.y) + delta.y);
         if (!projectedParent) return { x, y };

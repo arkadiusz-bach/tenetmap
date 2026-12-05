@@ -1,3 +1,4 @@
+import { opensInPlace } from './containers.mjs';
 import { groupLayout } from './groupLayout.mjs';
 import { makeGroupIndex } from './groupMembership.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
@@ -26,7 +27,7 @@ export function layoutCards(nodes, data, cardDetails) {
     { ...data, compactFoldedLayout: collapsed.size > 0 },
     (item, expanded) => {
       const count =
-        item.type === 'group' ? children.get(item.id)?.length || 0 : data.submapCounts?.[item.id] || 0;
+        opensInPlace(item) ? children.get(item.id)?.length || 0 : data.submapCounts?.[item.id] || 0;
       const details = cardDetails(item, count);
       // The title of an open group is one row, on the outline of its frame.
       const height = expanded

@@ -1,4 +1,5 @@
 import { isAssumptionHub, nodeAppearanceKey } from './assumptions.mjs';
+import { opensInPlace } from './containers.mjs';
 
 const collections = { node: 'nodes', edge: 'edges', task: 'tasks' };
 
@@ -72,7 +73,7 @@ function levelView(data, inside, referenceSlots) {
   const counts = new Map();
   const nodeParents = new Map();
   const anchors = new Map();
-  // Group children share their parent's canvas. An ordinary node owns a separate canvas:
+  // Children of a group or a flow diagram share their parent's canvas. Any other node owns a separate canvas:
   // its deeper descendants are represented by that visible node on the current level.
   let referenceTop = 30;
   const queue = (children.get(inside) ?? []).map((node) => ({ node, representative: null, offsetY: 0 }));
@@ -87,7 +88,7 @@ function levelView(data, inside, referenceSlots) {
       counts.set(node.id, childCount(node.id));
       referenceTop = Math.max(referenceTop, offsetY + node.y + 170);
     }
-    const next = representative ?? (node.type === 'group' ? null : node.id);
+    const next = representative ?? (opensInPlace(node) ? null : node.id);
     for (const child of kids) queue.push({ node: child, representative: next, offsetY: offsetY + node.y });
   }
 
@@ -215,16 +216,16 @@ export function highlightedGroupNodes(nodes, children, collapsed, selected) {
   const item = nodes.get(selected);
   if (!item) return related;
   for (const parent of pathTo(nodes, item.parent)) {
-    if (parent.type === 'group') related.add(parent.id);
+    if (opensInPlace(parent)) related.add(parent.id);
   }
-  if (item.type === 'group') {
+  if (opensInPlace(item)) {
     const pending = [item.id];
     for (let i = 0; i < pending.length; i++) {
       if (collapsed.has(pending[i])) continue;
       for (const child of children.get(pending[i]) || []) {
         if (child === selected || related.has(child)) continue;
         related.add(child);
-        if (nodes.get(child)?.type === 'group') pending.push(child);
+        if (opensInPlace(nodes.get(child))) pending.push(child);
       }
     }
   }

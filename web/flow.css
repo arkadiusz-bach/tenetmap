@@ -596,6 +596,10 @@
 .sf-frame-title[data-nested] {
   --sf-title-scale: clamp(1, calc(0.86 / var(--sf-zoom)), 1.7);
 }
+/* From far away a frame that holds other areas carries its name as large as the names of areas are. */
+.tenetmap-flow[data-detail='far'] .sf-frame-title:not([data-leaf], [data-nested]) {
+  --sf-title-scale: clamp(1, calc(1.31 / var(--sf-zoom)), var(--sf-title-most, 16));
+}
 /* From a distance the title keeps what matters: the name, the count of done tasks and the work marks. */
 .tenetmap-flow:not([data-detail='near']) .sf-frame-title :is([role='img'], .sf-progress-bar, .node-tags) {
   display: none;
@@ -849,6 +853,10 @@
   font-size: min(calc(var(--sf-fit) * 1px), calc(17px / var(--sf-zoom)));
   text-align: center;
   visibility: visible;
+}
+/* Inside a frame of areas a block names a smaller part, as the names of the open areas beside it do. */
+.tenetmap-flow[data-detail='far'] .sf-card.sf-spread-nested > .sf-far-name {
+  font-size: min(calc(var(--sf-fit) * 1px), calc(13.5px / var(--sf-zoom)));
 }
 .sf-far-name > strong {
   font-weight: 700;

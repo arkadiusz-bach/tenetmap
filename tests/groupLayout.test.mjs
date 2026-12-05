@@ -188,3 +188,22 @@ test('a level with a collapsed group closes its gaps around other cards, on a sm
   assert.ok(mixed.get('c').y - mixed.get('a2').y - 58 >= 51);
   assert.equal(mixed.get('a1').x - mixed.get('a').x, 20);
 });
+
+test('a flow diagram opens in place, and what stands beside it in its rows moves aside', () => {
+  const items = [
+    item('area', 0, 0, null, 'group'), item('a1', 20, 90, 'area'),
+    item('plan', 300, 0, null, 'diagram'), item('s1', 30, 30, 'plan'), item('s2', 670, 30, 'plan'),
+    item('next', 620, 0, null, 'group'), item('n1', 20, 90, 'next'),
+    item('below', 620, 600, null, 'group'), item('b1', 20, 90, 'below'),
+  ];
+  const open = layout(items);
+  assert.ok(open.expandedGroups.has('plan'));
+  const planRight = open.rectangles.get('s2').x + 212;
+  // The group in the same row stands clear of the diagram, and its column keeps its own order.
+  assert.ok(open.rectangles.get('next').x >= planRight + 12);
+  assert.equal(open.rectangles.get('below').x, open.rectangles.get('next').x);
+  const closed = layout(items, ['plan']);
+  assert.equal(closed.expandedGroups.has('plan'), false);
+  assert.equal(closed.visible.get('s2'), 'plan');
+  assert.ok(closed.rectangles.get('next').x < planRight);
+});
