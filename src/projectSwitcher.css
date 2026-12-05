@@ -1,0 +1,141 @@
+.project-switcher {
+  position: relative;
+  margin: 0 0 18px;
+}
+.project-switcher-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 1px solid #334058;
+  border-radius: 8px;
+  background: #1c2b43;
+  color: #eaf0fb;
+  text-align: left;
+}
+.project-switcher-trigger:hover,
+.project-switcher-trigger[aria-expanded='true'] {
+  background: #23344c;
+  border-color: #475a77;
+}
+.project-switcher-mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: #3a5fae;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.project-switcher-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.project-switcher-text small {
+  font-size: 10px;
+  color: #9eafc5;
+  letter-spacing: 0.3px;
+}
+.project-switcher-text b {
+  font-size: 13px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-switcher-chevron {
+  flex: none;
+  color: #9eafc5;
+}
+.project-switcher-list {
+  position: fixed;
+  z-index: 40;
+  width: 260px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 1px solid #334058;
+  border-radius: 9px;
+  background: #1a2a42;
+  color: #dbe5f3;
+  box-shadow: 0 10px 28px #0b122166;
+}
+.project-switcher-group {
+  display: block;
+  padding: 5px 8px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: #95a6c0;
+  text-transform: uppercase;
+}
+.project-switcher-projects {
+  max-height: min(50vh, 360px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.project-switcher-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.project-switcher-list button:hover,
+.project-switcher-list button:focus-visible {
+  background: #273b5a;
+  outline: none;
+}
+.project-switcher-list button.current {
+  color: #fff;
+  font-weight: 600;
+}
+.project-switcher-list .project-switcher-mark {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  background: #35445d;
+}
+.project-switcher-list .current .project-switcher-mark {
+  background: #3a5fae;
+}
+.project-switcher-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-switcher-list hr {
+  border: 0;
+  border-top: 1px solid #334058;
+  margin: 5px 2px;
+}
+@media (min-width: 901px) {
+  .rail-compact .project-switcher-trigger {
+    justify-content: center;
+    padding: 6px 0;
+    border-color: transparent;
+    background: transparent;
+  }
+  .rail-compact .project-switcher-text,
+  .rail-compact .project-switcher-chevron {
+    display: none;
+  }
+}
+.sidefoot .collapse-nav {
+  color: #a9b8ce;
+  margin: 0 0 4px;
+}
+.sidefoot .collapse-nav:hover {
+  color: #e6edf8;
+}

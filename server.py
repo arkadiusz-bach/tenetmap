@@ -15,6 +15,7 @@ import agent_hooks
 import agent_panel
 import agent_usage
 import github_sync
+import project_settings
 import i18n
 from i18n import _
 import mcp_transport
@@ -208,6 +209,14 @@ class Handler(BaseHTTPRequestHandler):
                     if self.headers.get("Authorization"):
                         return self.send_data(403, {"error": _("Only the owner sets up the GitHub integration.")})
                     return self.send_data(200, github_sync.view(q["project"]))
+                if path == "/api/project/settings":
+                    # Repositories and other settings of a project, edited on its settings page.
+                    if self.headers.get("Authorization"):
+                        return self.send_data(403, {"error": _("Only the owner sees the settings of a project.")})
+                    try:
+                        return self.send_data(200, project_settings.view(q["project"]))
+                    except store.NotFound as exc:
+                        return self.send_data(404, {"error": str(exc)})
                 if path == "/api/project/export":
                     # A whole project with drafts and history, for `tenetmap export`. Agents read the map over MCP.
                     if self.headers.get("Authorization"):
@@ -275,6 +284,7 @@ class Handler(BaseHTTPRequestHandler):
                         expected_revision=data["expected_revision"],
                         confirmed_name=data["confirmed_name"],
                     )
+                    project_settings.forget(data["project_id"])
                 except store.NotFound as exc:
                     return self.send_data(404, {"error": str(exc)})
             elif path == "/api/project/import":
@@ -296,6 +306,8 @@ class Handler(BaseHTTPRequestHandler):
                 res = self.question(data)
             elif path == "/api/github":
                 res = self.github(data)
+            elif path == "/api/project/settings":
+                res = project_settings.save(data["project_id"], data)
             elif path == "/api/agents/login":
                 res = agent_access.start_login(data.get("provider"))
             elif path == "/api/agents/login/cancel":

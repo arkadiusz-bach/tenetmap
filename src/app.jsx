@@ -42,6 +42,7 @@ import {
   Move,
   SquareKanban,
   RotateCcw,
+  Settings,
 } from 'lucide-react';
 import { Graph } from './FlowGraph.jsx';
 import { nodeTypes, nodeAppearances } from './nodeTypes.js';
@@ -51,6 +52,8 @@ import MapEditor from './MapEditor.jsx';
 import AgentPanel, { DEMO_AGENTS, DRAFT_AGENTS, agentLabel, draftAgent } from './AgentPanel.jsx';
 import ProjectMenu from './ProjectMenu.jsx';
 import GitHubSync from './GitHubSync.jsx';
+import ProjectSwitcher from './ProjectSwitcher.jsx';
+import ProjectSettings from './ProjectSettings.jsx';
 import { useManualDraft } from './useManualDraft.js';
 import MapTabs from './MapTabs.jsx';
 import { searchMap } from './mapSearch.mjs';
@@ -343,27 +346,18 @@ function App() {
   useEffect(() => {
     localStorage.setItem('nav-collapsed', String(compact));
   }, [compact]);
+  // On a phone the menu slides in over the page, so its button stays in the page. On a wide screen the menu
+  // collapses with a button at its own bottom edge (see the sidebar).
   const toggleNav = (
-    <>
-      <Btn
-        className="nav-toggle iconbtn desktop-nav"
-        icon={compact ? PanelLeftOpen : PanelLeftClose}
-        title={compact ? t('Expand the navigation') : t('Collapse the navigation')}
-        aria-label={compact ? t('Expand the navigation') : t('Collapse the navigation')}
-        aria-expanded={!compact}
-        aria-controls="navigation"
-        onClick={() => setCompact(!compact)}
-      />
-      <Btn
-        className="nav-toggle iconbtn mobile-nav"
-        icon={PanelLeft}
-        title={t('Open the navigation')}
-        aria-label={t('Open the navigation')}
-        aria-expanded={menu}
-        aria-controls="navigation"
-        onClick={() => setMenu(true)}
-      />
-    </>
+    <Btn
+      className="nav-toggle iconbtn mobile-nav"
+      icon={PanelLeft}
+      title={t('Open the navigation')}
+      aria-label={t('Open the navigation')}
+      aria-expanded={menu}
+      aria-controls="navigation"
+      onClick={() => setMenu(true)}
+    />
   );
   const [conflict, setConflict] = useState(false),
     [review, setReview] = useState(null),
@@ -1297,6 +1291,8 @@ function App() {
           <img src="/mark.svg" alt="Tenetmap" />
           <span aria-hidden="true">Tenetmap</span>
         </div>
+        <ProjectSwitcher projects={projects} current={pid} onSwitch={switchProject}
+          onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
         <div className="navgroup">
           <section className="sidebar-explorer" aria-label={t('Menu of the project map')}>
             <div className="sidebar-map-heading">
@@ -1363,29 +1359,25 @@ function App() {
           <Nav icon={AgentAccessIcon} active={page === 'agents'} onClick={() => navigate('agents')}>
             {t('Agent access')}
           </Nav>
-        </div>
-        <div className="navgroup projectgroup">
-          <small>
-            <span>{t('Projects').toLocaleUpperCase(language)}</span>
-            <button title={t('New project')} aria-label={t('New project')} onClick={() => setOpenModal('new')}>
-              <Plus size={14} />
-            </button>
-          </small>
-          {projects.map((p) => (
-            <div className="project-entry" key={p.id}>
-              <button
-                title={p.name}
-                aria-label={p.name}
-                className={'projectlink ' + (p.id === pid ? 'current' : '')}
-                onClick={() => switchProject(p.id)}
-              >
-                <i />
-                <span>{p.name}</span>
-              </button>
-            </div>
-          ))}
+          {!emptyWorkspace && (
+            <Nav icon={Settings} active={page === 'settings'} onClick={() => navigate('settings')}>
+              {t('Project settings')}
+            </Nav>
+          )}
         </div>
         <div className="sidefoot">
+          <button
+            type="button"
+            className="nav collapse-nav desktop-nav"
+            title={compact ? t('Expand the menu') : t('Collapse the menu')}
+            aria-label={compact ? t('Expand the menu') : t('Collapse the menu')}
+            aria-expanded={!compact}
+            aria-controls="navigation"
+            onClick={() => setCompact(!compact)}
+          >
+            {compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            <span>{compact ? t('Expand the menu') : t('Collapse the menu')}</span>
+          </button>
           <button
             className="connection"
             title={t('MCP server')}
@@ -1447,6 +1439,7 @@ function App() {
                       assumptions: t('Assumptions of the project'),
                       people: t('Members'),
                       agents: t('Agent access'),
+                      settings: t('Project settings'),
                     }[page]
                   }
                 </h1>
@@ -1459,7 +1452,9 @@ function App() {
                         ? t('Your name, people and agents connected over MCP.')
                         : page === 'agents'
                           ? t('Subscriptions and API keys the assistant uses.')
-                          : project.name}
+                          : page === 'settings'
+                            ? t('Repositories, the connection to GitHub and other settings of “{name}”.', { name: project.name })
+                            : project.name}
                 </p>
               </div>
               {page === 'assumptions' ? (
@@ -1593,6 +1588,7 @@ function App() {
                         {!review && publishedProject.revision > 0 && (
                           <ProjectMenu name={publishedProject.name} disabled={busy}
                             github={github} onGitHub={() => setOpenModal('github')}
+                            onSettings={() => navigate('settings')}
                             onDelete={() => {
                               setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
                               setDeleteTyped('');
@@ -2295,6 +2291,20 @@ function App() {
                 </section>
               )}
               {page === 'agents' && <AgentAccessPage />}
+              {page === 'settings' && snapshot && !emptyWorkspace && (
+                <ProjectSettings
+                  key={pid}
+                  project={publishedProject}
+                  github={github}
+                  api={api}
+                  busy={busy}
+                  onDelete={publishedProject.revision > 0 ? () => {
+                    setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
+                    setDeleteTyped('');
+                    setOpenModal('delete-project');
+                  } : null}
+                />
+              )}
               {page === 'people' && snapshot && (
                 <MembersPage
                   members={members}

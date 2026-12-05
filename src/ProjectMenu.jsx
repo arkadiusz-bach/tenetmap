@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Ellipsis, GitBranch, Trash2 } from 'lucide-react';
+import { Ellipsis, GitBranch, Settings, Trash2 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import './projectMenu.css';
 
 // The "⋯" menu next to the project name: rare actions on the whole project. github is the state of the mirror
 // on GitHub (null while the project is not connected); a red dot says that the mirror needs attention.
-// Deleting is offered only where onDelete is given.
-export default function ProjectMenu({ name, disabled, github, onGitHub, onDelete }) {
+// Deleting is offered only where onDelete is given; onSettings opens the settings page of the project.
+export default function ProjectMenu({ name, disabled, github, onGitHub, onSettings, onDelete }) {
   const attention = github && (github.phase === 'error' || github.phase === 'paused' || github.warnings?.length > 0);
   const [open, setOpen] = useState(false);
   const root = useRef(null);
@@ -30,6 +30,12 @@ export default function ProjectMenu({ name, disabled, github, onGitHub, onDelete
       </button>
       {open && (
         <div className="project-menu-list" role="menu">
+          {onSettings && (
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); onSettings(); }}>
+              <Settings size={15} aria-hidden="true" />
+              {t('Project settings')}
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onGitHub(); }}>
             <GitBranch size={15} aria-hidden="true" />
             {t('GitHub integration…')}

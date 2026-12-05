@@ -1,0 +1,166 @@
+.project-settings {
+  display: grid;
+  gap: 16px;
+  max-width: 920px;
+}
+.project-settings .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.settings-section {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+  min-width: 0;
+}
+.settings-section h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+.settings-intro {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+  max-width: 70ch;
+}
+.settings-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 18px;
+  margin: 10px 0 0;
+}
+.settings-facts dt {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.settings-facts dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.settings-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  margin: 0 0 12px;
+}
+.settings-repo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 12px 4px;
+  margin: 0 0 10px;
+  min-width: 0;
+}
+.settings-repo-icon {
+  margin-top: 22px;
+  color: var(--muted);
+}
+.settings-repo-fields {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) minmax(150px, 1.4fr) minmax(170px, 0.7fr);
+  gap: 0 12px;
+  min-width: 0;
+}
+.settings-repo-fields .field {
+  margin-bottom: 8px;
+}
+.settings-repo-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.settings-repo-meta:empty {
+  display: none;
+}
+.settings-repo-meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+}
+.settings-badge {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.settings-repo-actions {
+  display: flex;
+  gap: 2px;
+  margin-top: 18px;
+}
+.settings-repo-actions .iconbtn:disabled {
+  opacity: 0.35;
+}
+.settings-repo-actions .danger-icon:hover:not(:disabled) {
+  color: #c0362c;
+}
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.settings-actions .btn.primary {
+  margin-left: auto;
+}
+.settings-saved {
+  color: #2f9157;
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+.settings-danger {
+  border-color: #e3b4ae;
+}
+.settings-danger .btn.danger {
+  margin-left: 0;
+}
+@media (max-width: 760px) {
+  .settings-section {
+    padding: 14px;
+  }
+  .settings-repo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-repo-icon {
+    display: none;
+  }
+  .settings-repo-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-repo-actions {
+    margin-top: 0;
+    justify-content: flex-end;
+  }
+}
+.settings-hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.settings-hint .textbtn {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0;
+}
