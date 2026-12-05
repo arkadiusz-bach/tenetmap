@@ -1,0 +1,1387 @@
+### step 0
+{
+ "ok": {
+  "format": "tenetmap-project",
+  "format_version": 1,
+  "exported_at": "TIME",
+  "schema": 5,
+  "project": {
+   "id": "orders",
+   "name": "Order system",
+   "revision": 1,
+   "nodes": [
+    {
+     "id": "order",
+     "label": "New order",
+     "type": "start",
+     "x": 30,
+     "y": 20,
+     "owner": "Anna",
+     "parent": null,
+     "description": "The customer starts placing an order.",
+     "assumptions": []
+    },
+    {
+     "id": "cart",
+     "label": "Cart check",
+     "type": "action",
+     "x": 300,
+     "y": 20,
+     "owner": "Codex",
+     "parent": null,
+     "description": "Check that the products are available and their current price.",
+     "assumptions": [
+      "The price includes the chosen delivery method."
+     ]
+    },
+    {
+     "id": "method",
+     "label": "Payment method",
+     "type": "action",
+     "x": 570,
+     "y": 20,
+     "owner": "Anna",
+     "parent": null,
+     "description": "The customer chooses one of the available payment methods.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize",
+     "label": "Authorization",
+     "type": "action",
+     "x": 570,
+     "y": 184,
+     "owner": "Claude",
+     "parent": null,
+     "description": "The payment operator returns the result of the authorization.",
+     "assumptions": [],
+     "sequence": {
+      "participants": [
+       "Shop",
+       "Operator",
+       "Bank"
+      ],
+      "messages": [
+       {
+        "from": "Shop",
+        "to": "Operator",
+        "label": "Request authorization"
+       },
+       {
+        "from": "Operator",
+        "to": "Bank",
+        "label": "Check the payment"
+       },
+       {
+        "from": "Bank",
+        "to": "Operator",
+        "label": "Pass on the decision"
+       },
+       {
+        "from": "Operator",
+        "to": "Shop",
+        "label": "Return the result"
+       }
+      ]
+     }
+    },
+    {
+     "id": "payment",
+     "label": "Payment result",
+     "type": "decision",
+     "x": 300,
+     "y": 184,
+     "owner": "Codex",
+     "parent": null,
+     "description": "The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.",
+     "assumptions": [
+      "An order goes to fulfillment only after the payment is confirmed.",
+      "A declined payment keeps the contents of the cart."
+     ]
+    },
+    {
+     "id": "declined",
+     "label": "Refusal message",
+     "type": "action",
+     "x": 30,
+     "y": 184,
+     "owner": "Claude",
+     "parent": null,
+     "description": "Show the customer the reason for the refusal and the next steps.",
+     "assumptions": []
+    },
+    {
+     "id": "fulfill",
+     "label": "Fulfillment",
+     "type": "action",
+     "x": 300,
+     "y": 348,
+     "owner": "Marek",
+     "parent": null,
+     "description": "Pass the paid order on to fulfillment.",
+     "assumptions": []
+    },
+    {
+     "id": "done",
+     "label": "Order complete",
+     "type": "end",
+     "x": 570,
+     "y": 348,
+     "owner": "Marek",
+     "parent": null,
+     "description": "Finish the process and notify the customer.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize-request",
+     "label": "Authorization request",
+     "type": "start",
+     "x": 30,
+     "y": 30,
+     "owner": "Codex",
+     "parent": "authorize",
+     "description": "The shop sends the operator the ID of the order and the amount.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize-check",
+     "label": "Bank check",
+     "type": "action",
+     "x": 330,
+     "y": 30,
+     "owner": "Claude",
+     "parent": "authorize",
+     "description": "The operator gets the bank's decision on the transaction.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize-result",
+     "label": "Result saved",
+     "type": "end",
+     "x": 630,
+     "y": 30,
+     "owner": "Codex",
+     "parent": "authorize",
+     "description": "The shop attaches the decision to the order.",
+     "assumptions": []
+    }
+   ],
+   "edges": [
+    {
+     "id": "e-cart",
+     "source": "order",
+     "target": "cart",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-method",
+     "source": "cart",
+     "target": "method",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-auth",
+     "source": "method",
+     "target": "authorize",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-payment",
+     "source": "authorize",
+     "target": "payment",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-declined",
+     "source": "payment",
+     "target": "declined",
+     "label": "Declined",
+     "condition": "The operator declined the authorization",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-accepted",
+     "source": "payment",
+     "target": "fulfill",
+     "label": "Accepted",
+     "condition": "The operator approved the payment",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-done",
+     "source": "fulfill",
+     "target": "done",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-authorize-check",
+     "source": "authorize-request",
+     "target": "authorize-check",
+     "label": "Request",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-authorize-result",
+     "source": "authorize-check",
+     "target": "authorize-result",
+     "label": "Decision",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    }
+   ],
+   "tasks": [
+    {
+     "id": "t-retry",
+     "label": "Handle a payment retry",
+     "status": "todo",
+     "owner": null,
+     "anchors": [
+      "payment",
+      "e-declined"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-auth",
+     "label": "Check the authorization result",
+     "status": "in_progress",
+     "owner": "Codex",
+     "anchors": [
+      "payment",
+      "authorize"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-copy",
+     "label": "Prepare the refusal message",
+     "status": "review",
+     "owner": "Claude",
+     "anchors": [
+      "declined",
+      "e-declined"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-cart",
+     "label": "Verify the availability of products",
+     "status": "done",
+     "owner": "Anna",
+     "anchors": [
+      "cart"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-ship",
+     "label": "Check the handover to fulfillment",
+     "status": "blocked",
+     "owner": "Marek",
+     "anchors": [
+      "fulfill"
+     ],
+     "depends": [
+      "t-auth"
+     ]
+    }
+   ],
+   "history": []
+  },
+  "drafts": [],
+  "results": []
+ }
+}
+### step 1
+{
+ "error": "not_found",
+ "message": "Map missing not found."
+}
+### step 2
+{
+ "error": "conflict",
+ "message": "Project orders already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 3
+{
+ "error": "conflict",
+ "message": "Project orders already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 4
+{
+ "error": "invalid",
+ "message": "An ID needs 1–120 ASCII letters, digits or the characters . _ : -."
+}
+### step 5
+{
+ "ok": {
+  "project_id": "orders-copy",
+  "name": "Copy",
+  "revision": 1,
+  "nodes": 11,
+  "edges": 9,
+  "tasks": 5,
+  "history": 0,
+  "drafts": 0,
+  "pending": 0,
+  "results": 0,
+  "imported": true,
+  "new_draft_ids": true
+ }
+}
+### step 6
+{
+ "error": "invalid",
+ "message": "Invalid field “name”."
+}
+### step 7
+{
+ "ok": {
+  "format": "tenetmap-project",
+  "format_version": 1,
+  "exported_at": "TIME",
+  "schema": 5,
+  "project": {
+   "id": "orders-copy",
+   "name": "Copy",
+   "revision": 1,
+   "nodes": [
+    {
+     "id": "order",
+     "label": "New order",
+     "type": "start",
+     "x": 30,
+     "y": 20,
+     "owner": "Anna",
+     "parent": null,
+     "description": "The customer starts placing an order.",
+     "assumptions": []
+    },
+    {
+     "id": "cart",
+     "label": "Cart check",
+     "type": "action",
+     "x": 300,
+     "y": 20,
+     "owner": "Codex",
+     "parent": null,
+     "description": "Check that the products are available and their current price.",
+     "assumptions": [
+      "The price includes the chosen delivery method."
+     ]
+    },
+    {
+     "id": "method",
+     "label": "Payment method",
+     "type": "action",
+     "x": 570,
+     "y": 20,
+     "owner": "Anna",
+     "parent": null,
+     "description": "The customer chooses one of the available payment methods.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize",
+     "label": "Authorization",
+     "type": "action",
+     "x": 570,
+     "y": 184,
+     "owner": "Claude",
+     "parent": null,
+     "description": "The payment operator returns the result of the authorization.",
+     "assumptions": [],
+     "sequence": {
+      "participants": [
+       "Shop",
+       "Operator",
+       "Bank"
+      ],
+      "messages": [
+       {
+        "from": "Shop",
+        "to": "Operator",
+        "label": "Request authorization"
+       },
+       {
+        "from": "Operator",
+        "to": "Bank",
+        "label": "Check the payment"
+       },
+       {
+        "from": "Bank",
+        "to": "Operator",
+        "label": "Pass on the decision"
+       },
+       {
+        "from": "Operator",
+        "to": "Shop",
+        "label": "Return the result"
+       }
+      ]
+     }
+    },
+    {
+     "id": "payment",
+     "label": "Payment result",
+     "type": "decision",
+     "x": 300,
+     "y": 184,
+     "owner": "Codex",
+     "parent": null,
+     "description": "The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.",
+     "assumptions": [
+      "An order goes to fulfillment only after the payment is confirmed.",
+      "A declined payment keeps the contents of the cart."
+     ]
+    },
+    {
+     "id": "declined",
+     "label": "Refusal message",
+     "type": "action",
+     "x": 30,
+     "y": 184,
+     "owner": "Claude",
+     "parent": null,
+     "description": "Show the customer the reason for the refusal and the next steps.",
+     "assumptions": []
+    },
+    {
+     "id": "fulfill",
+     "label": "Fulfillment",
+     "type": "action",
+     "x": 300,
+     "y": 348,
+     "owner": "Marek",
+     "parent": null,
+     "description": "Pass the paid order on to fulfillment.",
+     "assumptions": []
+    },
+    {
+     "id": "done",
+     "label": "Order complete",
+     "type": "end",
+     "x": 570,
+     "y": 348,
+     "owner": "Marek",
+     "parent": null,
+     "description": "Finish the process and notify the customer.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize-request",
+     "label": "Authorization request",
+     "type": "start",
+     "x": 30,
+     "y": 30,
+     "owner": "Codex",
+     "parent": "authorize",
+     "description": "The shop sends the operator the ID of the order and the amount.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize-check",
+     "label": "Bank check",
+     "type": "action",
+     "x": 330,
+     "y": 30,
+     "owner": "Claude",
+     "parent": "authorize",
+     "description": "The operator gets the bank's decision on the transaction.",
+     "assumptions": []
+    },
+    {
+     "id": "authorize-result",
+     "label": "Result saved",
+     "type": "end",
+     "x": 630,
+     "y": 30,
+     "owner": "Codex",
+     "parent": "authorize",
+     "description": "The shop attaches the decision to the order.",
+     "assumptions": []
+    }
+   ],
+   "edges": [
+    {
+     "id": "e-cart",
+     "source": "order",
+     "target": "cart",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-method",
+     "source": "cart",
+     "target": "method",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-auth",
+     "source": "method",
+     "target": "authorize",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-payment",
+     "source": "authorize",
+     "target": "payment",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-declined",
+     "source": "payment",
+     "target": "declined",
+     "label": "Declined",
+     "condition": "The operator declined the authorization",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-accepted",
+     "source": "payment",
+     "target": "fulfill",
+     "label": "Accepted",
+     "condition": "The operator approved the payment",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-done",
+     "source": "fulfill",
+     "target": "done",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-authorize-check",
+     "source": "authorize-request",
+     "target": "authorize-check",
+     "label": "Request",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    },
+    {
+     "id": "e-authorize-result",
+     "source": "authorize-check",
+     "target": "authorize-result",
+     "label": "Decision",
+     "condition": "",
+     "description": "",
+     "assumptions": []
+    }
+   ],
+   "tasks": [
+    {
+     "id": "t-retry",
+     "label": "Handle a payment retry",
+     "status": "todo",
+     "owner": null,
+     "anchors": [
+      "payment",
+      "e-declined"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-auth",
+     "label": "Check the authorization result",
+     "status": "in_progress",
+     "owner": "Codex",
+     "anchors": [
+      "payment",
+      "authorize"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-copy",
+     "label": "Prepare the refusal message",
+     "status": "review",
+     "owner": "Claude",
+     "anchors": [
+      "declined",
+      "e-declined"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-cart",
+     "label": "Verify the availability of products",
+     "status": "done",
+     "owner": "Anna",
+     "anchors": [
+      "cart"
+     ],
+     "depends": []
+    },
+    {
+     "id": "t-ship",
+     "label": "Check the handover to fulfillment",
+     "status": "blocked",
+     "owner": "Marek",
+     "anchors": [
+      "fulfill"
+     ],
+     "depends": [
+      "t-auth"
+     ]
+    }
+   ],
+   "history": []
+  },
+  "drafts": [],
+  "results": []
+ }
+}
+### step 8
+{
+ "ok": {
+  "project_id": "small",
+  "name": "Small",
+  "revision": 2,
+  "nodes": 2,
+  "edges": 1,
+  "tasks": 1,
+  "history": 1,
+  "drafts": 1,
+  "pending": 0,
+  "results": 1,
+  "imported": true,
+  "new_draft_ids": false
+ }
+}
+### step 9
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 10
+{
+ "ok": {
+  "project_id": "small-2",
+  "name": "Small",
+  "revision": 2,
+  "nodes": 2,
+  "edges": 1,
+  "tasks": 1,
+  "history": 1,
+  "drafts": 1,
+  "pending": 0,
+  "results": 1,
+  "imported": false,
+  "new_draft_ids": true
+ }
+}
+### step 11
+{
+ "ok": {
+  "project_id": "small-3",
+  "name": "Third",
+  "revision": 2,
+  "nodes": 2,
+  "edges": 1,
+  "tasks": 1,
+  "history": 1,
+  "drafts": 1,
+  "pending": 0,
+  "results": 1,
+  "imported": true,
+  "new_draft_ids": true
+ }
+}
+### step 12
+{
+ "ok": {
+  "format": "tenetmap-project",
+  "format_version": 1,
+  "exported_at": "TIME",
+  "schema": 5,
+  "project": {
+   "id": "small",
+   "name": "Small",
+   "revision": 2,
+   "nodes": [
+    {
+     "id": "a",
+     "label": "A",
+     "type": "start",
+     "x": 0,
+     "y": 0,
+     "tags": [
+      "x"
+     ]
+    },
+    {
+     "id": "b",
+     "label": "B",
+     "type": "action",
+     "x": 100,
+     "y": 0
+    }
+   ],
+   "edges": [
+    {
+     "id": "ab",
+     "source": "a",
+     "target": "b",
+     "label": "go"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "t-1",
+     "label": "Do",
+     "status": "todo",
+     "anchors": [
+      "a"
+     ]
+    }
+   ],
+   "history": [
+    {
+     "event": "approved",
+     "proposal_id": "UUID"
+    }
+   ],
+   "questions": [
+    {
+     "id": "q-1",
+     "draft_id": "UUID"
+    }
+   ]
+  },
+  "drafts": [
+   {
+    "id": "UUID",
+    "version": 2,
+    "status": "approved",
+    "feedback": "",
+    "updated": "2026-01-01",
+    "versions": [
+     {
+      "number": 1,
+      "body": {
+       "id": "UUID",
+       "project_id": "small",
+       "version": 1
+      }
+     },
+     {
+      "number": 2,
+      "body": {
+       "id": "UUID",
+       "project_id": "small",
+       "version": 2
+      }
+     }
+    ],
+    "decisions": [
+     {
+      "number": 2,
+      "action": "approve",
+      "reviewer": "Anna",
+      "feedback": "",
+      "at": "x",
+      "revision": 2
+     }
+    ]
+   }
+  ],
+  "results": [
+   {
+    "actor": "Claude",
+    "request_id": "r1",
+    "task_id": "t-1",
+    "result": "Done"
+   }
+  ]
+ }
+}
+### step 13
+{
+ "ok": {
+  "format": "tenetmap-project",
+  "format_version": 1,
+  "exported_at": "TIME",
+  "schema": 5,
+  "project": {
+   "id": "small-3",
+   "name": "Third",
+   "revision": 2,
+   "nodes": [
+    {
+     "id": "a",
+     "label": "A",
+     "type": "start",
+     "x": 0,
+     "y": 0,
+     "tags": [
+      "x"
+     ]
+    },
+    {
+     "id": "b",
+     "label": "B",
+     "type": "action",
+     "x": 100,
+     "y": 0
+    }
+   ],
+   "edges": [
+    {
+     "id": "ab",
+     "source": "a",
+     "target": "b",
+     "label": "go"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "t-1",
+     "label": "Do",
+     "status": "todo",
+     "anchors": [
+      "a"
+     ]
+    }
+   ],
+   "history": [
+    {
+     "event": "approved",
+     "proposal_id": "UUID"
+    }
+   ],
+   "questions": [
+    {
+     "id": "q-1",
+     "draft_id": "UUID"
+    }
+   ]
+  },
+  "drafts": [
+   {
+    "id": "UUID",
+    "version": 2,
+    "status": "approved",
+    "feedback": "",
+    "updated": "2026-01-01",
+    "versions": [
+     {
+      "number": 1,
+      "body": {
+       "id": "UUID",
+       "project_id": "small-3",
+       "version": 1
+      }
+     },
+     {
+      "number": 2,
+      "body": {
+       "id": "UUID",
+       "project_id": "small-3",
+       "version": 2
+      }
+     }
+    ],
+    "decisions": [
+     {
+      "number": 2,
+      "action": "approve",
+      "reviewer": "Anna",
+      "feedback": "",
+      "at": "x",
+      "revision": 2
+     }
+    ]
+   }
+  ],
+  "results": [
+   {
+    "actor": "Claude",
+    "request_id": "r1",
+    "task_id": "t-1",
+    "result": "Done"
+   }
+  ]
+ }
+}
+### step 14
+{
+ "error": "invalid",
+ "message": "Version 1 of draft UUID does not match the draft or the project."
+}
+### step 15
+{
+ "error": "invalid",
+ "message": "Wersja 1 szkicu UUID nie pasuje do szkicu albo projektu."
+}
+### step 16
+{
+ "error": "invalid",
+ "message": "This is not a Tenetmap project export."
+}
+### step 17
+{
+ "error": "invalid",
+ "message": "This is not a Tenetmap project export."
+}
+### step 18
+{
+ "error": "invalid",
+ "message": "This is not a Tenetmap project export."
+}
+### step 19
+{
+ "error": "invalid",
+ "message": "The export file gives no valid format version."
+}
+### step 20
+{
+ "error": "invalid",
+ "message": "The export file gives no valid format version."
+}
+### step 21
+{
+ "error": "invalid",
+ "message": "The export file gives no valid format version."
+}
+### step 22
+{
+ "error": "invalid",
+ "message": "The export file gives no valid format version."
+}
+### step 23
+{
+ "error": "invalid",
+ "message": "The export file gives no valid format version."
+}
+### step 24
+{
+ "error": "invalid",
+ "message": "The file comes from a newer Tenetmap (format 2; this version reads format 1). Update Tenetmap."
+}
+### step 25
+{
+ "error": "invalid",
+ "message": "The export file holds no project map."
+}
+### step 26
+{
+ "error": "invalid",
+ "message": "The export file holds no project map."
+}
+### step 27
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'id'."
+}
+### step 28
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'name'."
+}
+### step 29
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'revision'."
+}
+### step 30
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'nodes'."
+}
+### step 31
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'edges'."
+}
+### step 32
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 33
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 34
+{
+ "error": "invalid",
+ "message": "An ID needs 1–120 ASCII letters, digits or the characters . _ : -."
+}
+### step 35
+{
+ "error": "invalid",
+ "message": "Invalid field “name”."
+}
+### step 36
+{
+ "error": "invalid",
+ "message": "A revision or version number must be a whole number of at least 0."
+}
+### step 37
+{
+ "error": "invalid",
+ "message": "A revision or version number must be a whole number of at least 0."
+}
+### step 38
+{
+ "error": "invalid",
+ "message": "The field “nodes” in the export file should be a list of objects."
+}
+### step 39
+{
+ "error": "invalid",
+ "message": "The field “nodes” in the export file should be a list of objects."
+}
+### step 40
+{
+ "error": "invalid",
+ "message": "Item b appears twice in the export file."
+}
+### step 41
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'id'."
+}
+### step 42
+{
+ "error": "invalid",
+ "message": "Nodes, arrows and tasks need different IDs."
+}
+### step 43
+{
+ "error": "invalid",
+ "message": "Unknown node type “nope”."
+}
+### step 44
+{
+ "error": "invalid",
+ "message": "Arrow ab points to node z, which does not exist."
+}
+### step 45
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'label'."
+}
+### step 46
+{
+ "error": "invalid",
+ "message": "Invalid field “label”."
+}
+### step 47
+{
+ "error": "invalid",
+ "message": "Task t-1 has an unknown status."
+}
+### step 48
+{
+ "error": "invalid",
+ "message": "The export file has an invalid structure."
+}
+### step 49
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 50
+{
+ "error": "invalid",
+ "message": "The field “history” in the export file should be a list of objects."
+}
+### step 51
+{
+ "error": "invalid",
+ "message": "The field “questions” in the export file should be a list of objects."
+}
+### step 52
+{
+ "error": "invalid",
+ "message": "The field “drafts” in the export file should be a list of objects."
+}
+### step 53
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 54
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 55
+{
+ "error": "invalid",
+ "message": "The field “results” in the export file should be a list of objects."
+}
+### step 56
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'id'."
+}
+### step 57
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'version'."
+}
+### step 58
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'status'."
+}
+### step 59
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'feedback'."
+}
+### step 60
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'updated'."
+}
+### step 61
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'versions'."
+}
+### step 62
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'decisions'."
+}
+### step 63
+{
+ "error": "invalid",
+ "message": "An ID needs 1–120 ASCII letters, digits or the characters . _ : -."
+}
+### step 64
+{
+ "error": "invalid",
+ "message": "A revision or version number must be a whole number of at least 0."
+}
+### step 65
+{
+ "error": "invalid",
+ "message": "Szkic UUID ma nieznany status."
+}
+### step 66
+{
+ "error": "invalid",
+ "message": "The export file has an invalid structure."
+}
+### step 67
+{
+ "error": "invalid",
+ "message": "Draft UUID has an invalid field “feedback”."
+}
+### step 68
+{
+ "error": "invalid",
+ "message": "Draft UUID has an invalid field “updated”."
+}
+### step 69
+{
+ "error": "invalid",
+ "message": "The field “versions” in the export file should be a list of objects."
+}
+### step 70
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'body'."
+}
+### step 71
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'number'."
+}
+### step 72
+{
+ "error": "invalid",
+ "message": "A revision or version number must be a whole number of at least 0."
+}
+### step 73
+{
+ "error": "invalid",
+ "message": "Version 1 of draft UUID does not match the draft or the project."
+}
+### step 74
+{
+ "error": "invalid",
+ "message": "Version 1 of draft UUID does not match the draft or the project."
+}
+### step 75
+{
+ "error": "invalid",
+ "message": "Version 1 of draft UUID does not match the draft or the project."
+}
+### step 76
+{
+ "error": "invalid",
+ "message": "Draft UUID lacks some of its versions."
+}
+### step 77
+{
+ "error": "invalid",
+ "message": "Draft UUID lacks some of its versions."
+}
+### step 78
+{
+ "error": "invalid",
+ "message": "Version 1 of draft UUID does not match the draft or the project."
+}
+### step 79
+{
+ "error": "invalid",
+ "message": "Draft UUID lacks some of its versions."
+}
+### step 80
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'number'."
+}
+### step 81
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'action'."
+}
+### step 82
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'reviewer'."
+}
+### step 83
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'feedback'."
+}
+### step 84
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'at'."
+}
+### step 85
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'revision'."
+}
+### step 86
+{
+ "error": "invalid",
+ "message": "A decision on draft UUID does not match its versions."
+}
+### step 87
+{
+ "error": "invalid",
+ "message": "A decision on draft UUID does not match its versions."
+}
+### step 88
+{
+ "error": "invalid",
+ "message": "The export file has an invalid structure."
+}
+### step 89
+{
+ "error": "invalid",
+ "message": "Invalid field “reviewer”."
+}
+### step 90
+{
+ "error": "invalid",
+ "message": "Invalid field “feedback”."
+}
+### step 91
+{
+ "error": "invalid",
+ "message": "A decision on draft UUID has an invalid date or revision."
+}
+### step 92
+{
+ "error": "conflict",
+ "message": "Project small already exists. Import a copy under another project ID or delete the existing project first."
+}
+### step 93
+{
+ "error": "invalid",
+ "message": "A decision on draft UUID has an invalid date or revision."
+}
+### step 94
+{
+ "error": "invalid",
+ "message": "A decision on draft UUID has an invalid date or revision."
+}
+### step 95
+{
+ "error": "invalid",
+ "message": "The export file repeats draft IDs."
+}
+### step 96
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'actor'."
+}
+### step 97
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'request_id'."
+}
+### step 98
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'task_id'."
+}
+### step 99
+{
+ "error": "invalid",
+ "message": "The export file lacks the field 'result'."
+}
+### step 100
+{
+ "error": "invalid",
+ "message": "An ID needs 1–120 ASCII letters, digits or the characters . _ : -."
+}
+### step 101
+{
+ "error": "invalid",
+ "message": "A task result in the export file has empty fields."
+}
+### step 102
+{
+ "error": "invalid",
+ "message": "A task result in the export file has empty fields."
+}

@@ -1,0 +1,4212 @@
+### step 0
+{
+ "ok": []
+}
+### step 1
+{
+ "ok": "Local reviewer"
+}
+### step 2
+{
+ "error": "invalid",
+ "message": "The name “Local reviewer” stands for a browser where nobody gave a name."
+}
+### step 3
+{
+ "error": "invalid",
+ "message": "Nazwa uczestnika wymaga od 1 do 60 znaków."
+}
+### step 4
+{
+ "ok": {
+  "id": "owner",
+  "name": "Anna",
+  "kind": "human",
+  "guardian": null,
+  "environment": null,
+  "project_id": null,
+  "created": "TIME",
+  "revoked": null,
+  "last_seen": null,
+  "builtin": false,
+  "internal": false,
+  "has_token": false
+ }
+}
+### step 5
+{
+ "ok": "Anna"
+}
+### step 6
+{
+ "error": "conflict",
+ "message": "A member named “Anna” already exists."
+}
+### step 7
+{
+ "error": "invalid",
+ "message": "A member is a person (human) or an agent connection (agent)."
+}
+### step 8
+{
+ "error": "invalid",
+ "message": "Only an agent connection has an environment and a project."
+}
+### step 9
+{
+ "ok": {
+  "member": {
+   "id": "claude-linux-shop",
+   "name": "Claude · Linux · shop",
+   "kind": "agent",
+   "guardian": "Anna",
+   "environment": "WSL",
+   "project_id": "orders",
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 10
+{
+ "ok": {
+  "member": {
+   "id": "codex",
+   "name": "Codex",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 11
+{
+ "error": "invalid",
+ "message": "The field “Guardian” takes text of up to 200 characters."
+}
+### step 12
+{
+ "ok": {
+  "member": {
+   "id": "lukasz-zolc-ae",
+   "name": "Łukasz Żółć ąę",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 13
+{
+ "ok": {
+  "member": {
+   "id": "lukasz-zolc-ae-2",
+   "name": "lukasz zolc ae!",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 14
+{
+ "ok": {
+  "member": {
+   "id": "owner-2",
+   "name": "owner",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 15
+{
+ "ok": {
+  "member": {
+   "id": "marek",
+   "name": "Marek",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  "token": null
+ }
+}
+### step 16
+{
+ "ok": {
+  "member": {
+   "id": "ola",
+   "name": "Ola",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  "token": null
+ }
+}
+### step 17
+{
+ "ok": {
+  "member": {
+   "id": "claude",
+   "name": "Claude",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 18
+{
+ "ok": {
+  "member": {
+   "id": "member",
+   "name": "日本",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 19
+{
+ "error": "invalid",
+ "message": "A member name needs 1 to 60 characters."
+}
+### step 20
+{
+ "error": "invalid",
+ "message": "A member name needs 1 to 60 characters."
+}
+### step 21
+{
+ "error": "not_found",
+ "message": "Map missing not found."
+}
+### step 22
+{
+ "ok": [
+  {
+   "id": "owner",
+   "name": "Anna",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  {
+   "id": "marek",
+   "name": "Marek",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  {
+   "id": "ola",
+   "name": "Ola",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  {
+   "id": "claude-linux-shop",
+   "name": "Claude · Linux · shop",
+   "kind": "agent",
+   "guardian": "Anna",
+   "environment": "WSL",
+   "project_id": "orders",
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "lukasz-zolc-ae",
+   "name": "Łukasz Żółć ąę",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "lukasz-zolc-ae-2",
+   "name": "lukasz zolc ae!",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "owner-2",
+   "name": "owner",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "claude",
+   "name": "Claude",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "member",
+   "name": "日本",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  }
+ ]
+}
+### step 23
+{
+ "error": "invalid",
+ "message": "Only an agent connection has a token."
+}
+### step 24
+{
+ "error": "not_found",
+ "message": "Member nobody not found."
+}
+### step 25
+{
+ "ok": {
+  "member": {
+   "id": "codex",
+   "name": "Codex",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "token": "TOKEN"
+ }
+}
+### step 26
+{
+ "ok": null
+}
+### step 27
+{
+ "ok": {
+  "id": "codex",
+  "name": "Codex",
+  "project_id": null,
+  "last_seen": null
+ }
+}
+### step 28
+{
+ "ok": {
+  "id": "codex",
+  "name": "Codex",
+  "project_id": null
+ }
+}
+### step 29
+{
+ "ok": null
+}
+### step 30
+{
+ "ok": null
+}
+### step 31
+{
+ "error": "invalid",
+ "message": "This member cannot be switched off."
+}
+### step 32
+{
+ "ok": {
+  "id": "marek",
+  "name": "Marek",
+  "kind": "human",
+  "guardian": null,
+  "environment": null,
+  "project_id": null,
+  "created": "TIME",
+  "revoked": "TIME",
+  "last_seen": null,
+  "builtin": false,
+  "internal": false,
+  "has_token": false
+ }
+}
+### step 33
+{
+ "ok": {
+  "id": "marek",
+  "name": "Marek",
+  "kind": "human",
+  "guardian": null,
+  "environment": null,
+  "project_id": null,
+  "created": "TIME",
+  "revoked": "TIME",
+  "last_seen": null,
+  "builtin": false,
+  "internal": false,
+  "has_token": false
+ }
+}
+### step 34
+{
+ "ok": {
+  "id": "marek",
+  "name": "Marek",
+  "kind": "human",
+  "guardian": null,
+  "environment": null,
+  "project_id": null,
+  "created": "TIME",
+  "revoked": null,
+  "last_seen": null,
+  "builtin": false,
+  "internal": false,
+  "has_token": false
+ }
+}
+### step 35
+{
+ "error": "invalid",
+ "message": "An agent connection comes back with a new token."
+}
+### step 36
+{
+ "ok": null
+}
+### step 37
+{
+ "ok": null
+}
+### step 38
+{
+ "error": "conflict",
+ "message": "ID codex already belongs to another member."
+}
+### step 39
+{
+ "error": "invalid",
+ "message": "The server manages the token of the agent panel."
+}
+### step 40
+{
+ "error": "invalid",
+ "message": "This member cannot be switched off."
+}
+### step 41
+{
+ "ok": "Claude"
+}
+### step 42
+{
+ "error": "invalid",
+ "message": "There is no active person named “claude”. Names are in the Members view."
+}
+### step 43
+{
+ "error": "invalid",
+ "message": "There is no active member named “Panel”. Names are in the Members view."
+}
+### step 44
+{
+ "error": "invalid",
+ "message": "Nie ma aktywnego uczestnika o nazwie „Nobody”. Nazwy są w widoku Uczestnicy."
+}
+### step 45
+{
+ "error": "invalid",
+ "message": "There is no active person named “Nobody”. Names are in the Members view."
+}
+### step 46
+{
+ "ok": [
+  {
+   "id": "owner",
+   "name": "Anna",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  {
+   "id": "marek",
+   "name": "Marek",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  {
+   "id": "ola",
+   "name": "Ola",
+   "kind": "human",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": false
+  },
+  {
+   "id": "claude-linux-shop",
+   "name": "Claude · Linux · shop",
+   "kind": "agent",
+   "guardian": "Anna",
+   "environment": "WSL",
+   "project_id": "orders",
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": "TIME",
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "lukasz-zolc-ae",
+   "name": "Łukasz Żółć ąę",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "lukasz-zolc-ae-2",
+   "name": "lukasz zolc ae!",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "owner-2",
+   "name": "owner",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "claude",
+   "name": "Claude",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "member",
+   "name": "日本",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  {
+   "id": "panel",
+   "name": "Panel",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": true,
+   "internal": true,
+   "has_token": true
+  }
+ ]
+}
+### step 47
+{
+ "error": "invalid",
+ "message": "A limit is a whole number from 1 to 99."
+}
+### step 48
+{
+ "ok": {
+  "wip": {
+   "in_progress": 3,
+   "todo": 5
+  },
+  "wip_per_owner": 1
+ }
+}
+### step 49
+{
+ "ok": {
+  "id": "orders",
+  "name": "Order system",
+  "revision": 1,
+  "nodes": [
+   {
+    "id": "order",
+    "label": "New order",
+    "type": "start",
+    "x": 30,
+    "y": 20,
+    "owner": "Anna",
+    "parent": null,
+    "description": "The customer starts placing an order.",
+    "assumptions": []
+   },
+   {
+    "id": "cart",
+    "label": "Cart check",
+    "type": "action",
+    "x": 300,
+    "y": 20,
+    "owner": "Codex",
+    "parent": null,
+    "description": "Check that the products are available and their current price.",
+    "assumptions": [
+     "The price includes the chosen delivery method."
+    ]
+   },
+   {
+    "id": "method",
+    "label": "Payment method",
+    "type": "action",
+    "x": 570,
+    "y": 20,
+    "owner": "Anna",
+    "parent": null,
+    "description": "The customer chooses one of the available payment methods.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization",
+    "type": "action",
+    "x": 570,
+    "y": 184,
+    "owner": "Claude",
+    "parent": null,
+    "description": "The payment operator returns the result of the authorization.",
+    "assumptions": [],
+    "sequence": {
+     "participants": [
+      "Shop",
+      "Operator",
+      "Bank"
+     ],
+     "messages": [
+      {
+       "from": "Shop",
+       "to": "Operator",
+       "label": "Request authorization"
+      },
+      {
+       "from": "Operator",
+       "to": "Bank",
+       "label": "Check the payment"
+      },
+      {
+       "from": "Bank",
+       "to": "Operator",
+       "label": "Pass on the decision"
+      },
+      {
+       "from": "Operator",
+       "to": "Shop",
+       "label": "Return the result"
+      }
+     ]
+    }
+   },
+   {
+    "id": "payment",
+    "label": "Payment result",
+    "type": "decision",
+    "x": 300,
+    "y": 184,
+    "owner": "Codex",
+    "parent": null,
+    "description": "The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.",
+    "assumptions": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   {
+    "id": "declined",
+    "label": "Refusal message",
+    "type": "action",
+    "x": 30,
+    "y": 184,
+    "owner": "Claude",
+    "parent": null,
+    "description": "Show the customer the reason for the refusal and the next steps.",
+    "assumptions": []
+   },
+   {
+    "id": "fulfill",
+    "label": "Fulfillment",
+    "type": "action",
+    "x": 300,
+    "y": 348,
+    "owner": "Marek",
+    "parent": null,
+    "description": "Pass the paid order on to fulfillment.",
+    "assumptions": []
+   },
+   {
+    "id": "done",
+    "label": "Order complete",
+    "type": "end",
+    "x": 570,
+    "y": 348,
+    "owner": "Marek",
+    "parent": null,
+    "description": "Finish the process and notify the customer.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-request",
+    "label": "Authorization request",
+    "type": "start",
+    "x": 30,
+    "y": 30,
+    "owner": "Codex",
+    "parent": "authorize",
+    "description": "The shop sends the operator the ID of the order and the amount.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-check",
+    "label": "Bank check",
+    "type": "action",
+    "x": 330,
+    "y": 30,
+    "owner": "Claude",
+    "parent": "authorize",
+    "description": "The operator gets the bank's decision on the transaction.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-result",
+    "label": "Result saved",
+    "type": "end",
+    "x": 630,
+    "y": 30,
+    "owner": "Codex",
+    "parent": "authorize",
+    "description": "The shop attaches the decision to the order.",
+    "assumptions": []
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-cart",
+    "source": "order",
+    "target": "cart",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-method",
+    "source": "cart",
+    "target": "method",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-auth",
+    "source": "method",
+    "target": "authorize",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-payment",
+    "source": "authorize",
+    "target": "payment",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-declined",
+    "source": "payment",
+    "target": "declined",
+    "label": "Declined",
+    "condition": "The operator declined the authorization",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-accepted",
+    "source": "payment",
+    "target": "fulfill",
+    "label": "Accepted",
+    "condition": "The operator approved the payment",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-done",
+    "source": "fulfill",
+    "target": "done",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-authorize-check",
+    "source": "authorize-request",
+    "target": "authorize-check",
+    "label": "Request",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-authorize-result",
+    "source": "authorize-check",
+    "target": "authorize-result",
+    "label": "Decision",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   }
+  ],
+  "tasks": [
+   {
+    "id": "t-retry",
+    "label": "Handle a payment retry",
+    "status": "todo",
+    "owner": null,
+    "anchors": [
+     "payment",
+     "e-declined"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-auth",
+    "label": "Check the authorization result",
+    "status": "in_progress",
+    "owner": "Codex",
+    "anchors": [
+     "payment",
+     "authorize"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-copy",
+    "label": "Prepare the refusal message",
+    "status": "review",
+    "owner": "Claude",
+    "anchors": [
+     "declined",
+     "e-declined"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-cart",
+    "label": "Verify the availability of products",
+    "status": "done",
+    "owner": "Anna",
+    "anchors": [
+     "cart"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-ship",
+    "label": "Check the handover to fulfillment",
+    "status": "blocked",
+    "owner": "Marek",
+    "anchors": [
+     "fulfill"
+    ],
+    "depends": [
+     "t-auth"
+    ]
+   }
+  ],
+  "history": [],
+  "board": {
+   "wip": {
+    "in_progress": 3,
+    "todo": 5
+   },
+   "wip_per_owner": 1
+  },
+  "project_id": "orders",
+  "main_diagram_id": null,
+  "diagrams": [
+   {
+    "id": null,
+    "label": "Main map",
+    "kind": "flow",
+    "parent_id": null,
+    "tags": [],
+    "actors": []
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization",
+    "kind": "flow",
+    "parent_id": null,
+    "tags": [],
+    "actors": []
+   }
+  ],
+  "project_assumptions": []
+ }
+}
+### step 50
+{
+ "error": "invalid",
+ "message": "Unknown task status."
+}
+### step 51
+{
+ "error": "invalid",
+ "message": "A limit is a whole number from 1 to 99."
+}
+### step 52
+{
+ "error": "invalid",
+ "message": "A limit is a whole number from 1 to 99."
+}
+### step 53
+{
+ "error": "invalid",
+ "message": "A limit is a whole number from 1 to 99."
+}
+### step 54
+{
+ "ok": {
+  "id": "T-1",
+  "label": "Write the copy",
+  "status": "todo",
+  "owner": "Marek",
+  "depends": [],
+  "anchors": [
+   "declined"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "description": "Why",
+  "priority": "low",
+  "labels": [
+   "copy"
+  ],
+  "due": "2026-12-24",
+  "rank": 2
+ }
+}
+### step 55
+{
+ "ok": {
+  "id": "T-2",
+  "label": "Before",
+  "status": "todo",
+  "owner": null,
+  "depends": [
+   "t-cart"
+  ],
+  "anchors": [
+   "cart"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "reviewer": "Anna",
+  "checklist": [
+   {
+    "id": "i-ID",
+    "text": "one",
+    "done": false
+   },
+   {
+    "id": "i-ID",
+    "text": "two",
+    "done": false
+   }
+  ],
+  "pulls": [
+   "o/r#1"
+  ],
+  "rank": 1
+ }
+}
+### step 56
+{
+ "error": "invalid",
+ "message": "Pin the task to at least one element of the map."
+}
+### step 57
+{
+ "error": "not_found",
+ "message": "Task t-none not found."
+}
+### step 58
+{
+ "error": "invalid",
+ "message": "There is no active person named “Claude”. Names are in the Members view."
+}
+### step 59
+{
+ "error": "invalid",
+ "message": "There is no active member named “Nobody”. Names are in the Members view."
+}
+### step 60
+{
+ "error": "invalid",
+ "message": "Fields not allowed for task."
+}
+### step 61
+{
+ "error": "invalid",
+ "message": "These required tasks do not exist: t-none."
+}
+### step 62
+{
+ "ok": {
+  "id": "T-3",
+  "label": "X",
+  "status": "todo",
+  "owner": null,
+  "depends": [],
+  "anchors": [
+   "cart"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "start": "2026-12-02",
+  "due": "2026-12-01",
+  "rank": 4
+ }
+}
+### step 63
+{
+ "ok": {
+  "id": "T-1",
+  "label": "Copy",
+  "status": "todo",
+  "owner": null,
+  "depends": [
+   "t-cart"
+  ],
+  "anchors": [
+   "declined"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "labels": [
+   "copy"
+  ],
+  "due": "2026-12-24",
+  "rank": 3,
+  "start": "2026-12-01",
+  "planned_at": "TIME"
+ }
+}
+### step 64
+{
+ "ok": {
+  "id": "T-1",
+  "label": "Copy",
+  "status": "todo",
+  "owner": null,
+  "depends": [
+   "t-cart"
+  ],
+  "anchors": [
+   "declined"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "labels": [
+   "copy"
+  ],
+  "due": "2026-12-24",
+  "rank": 3,
+  "start": "2026-12-01",
+  "planned_at": "TIME"
+ }
+}
+### step 65
+{
+ "error": "conflict",
+ "message": "Someone changed this task in the meantime. Look at it again and repeat the change."
+}
+### step 66
+{
+ "error": "conflict",
+ "message": "A task in progress needs an assignee. Move it back to To do first."
+}
+### step 67
+{
+ "ok": {
+  "id": "t-cart",
+  "label": "Verify the availability of products",
+  "status": "done",
+  "owner": "Anna",
+  "anchors": [
+   "cart"
+  ],
+  "depends": [
+   "t-ship"
+  ],
+  "rank": 7,
+  "updated_at": "TIME",
+  "planned_at": "TIME"
+ }
+}
+### step 68
+{
+ "error": "invalid",
+ "message": "These prerequisites would make a cycle: the task would wait for itself."
+}
+### step 69
+{
+ "error": "invalid",
+ "message": "These elements are not on the map: gone."
+}
+### step 70
+{
+ "ok": {
+  "id": "t-auth",
+  "label": "Check the authorization result",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "authorize"
+  ],
+  "depends": [],
+  "rank": 5,
+  "labels": [
+   "A"
+  ],
+  "updated_at": "TIME"
+ }
+}
+### step 71
+{
+ "error": "conflict",
+ "message": "Assign the task to someone before it moves to In progress."
+}
+### step 72
+{
+ "error": "conflict",
+ "message": "Only the assignee submits a result for review."
+}
+### step 73
+{
+ "error": "conflict",
+ "message": "A person closes a task by accepting its result in To review."
+}
+### step 74
+{
+ "error": "invalid",
+ "message": "Unknown task status."
+}
+### step 75
+{
+ "ok": {
+  "id": "T-1",
+  "label": "Copy",
+  "status": "todo",
+  "owner": null,
+  "depends": [
+   "t-cart"
+  ],
+  "anchors": [
+   "declined"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "labels": [
+   "copy"
+  ],
+  "due": "2026-12-24",
+  "rank": 4,
+  "start": "2026-12-01",
+  "planned_at": "TIME"
+ }
+}
+### step 76
+{
+ "ok": {
+  "id": "T-1",
+  "label": "Copy",
+  "status": "todo",
+  "owner": null,
+  "depends": [
+   "t-cart"
+  ],
+  "anchors": [
+   "declined"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "labels": [
+   "copy"
+  ],
+  "due": "2026-12-24",
+  "rank": 4,
+  "start": "2026-12-01",
+  "planned_at": "TIME"
+ }
+}
+### step 77
+{
+ "error": "conflict",
+ "message": "A result waits for review: accept it or ask for changes."
+}
+### step 78
+{
+ "error": "invalid",
+ "message": "Write what needs to change."
+}
+### step 79
+{
+ "ok": {
+  "id": "t-copy",
+  "label": "Prepare the refusal message",
+  "status": "in_progress",
+  "owner": "Claude",
+  "anchors": [
+   "declined",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 6,
+  "review_feedback": "More tests",
+  "updated_at": "TIME"
+ }
+}
+### step 80
+{
+ "ok": {
+  "id": "t-copy",
+  "label": "Prepare the refusal message",
+  "status": "review",
+  "owner": "Claude",
+  "anchors": [
+   "declined",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 6,
+  "review_feedback": "More tests",
+  "updated_at": "TIME",
+  "result": "Again",
+  "rules_revision": 1,
+  "result_request_id": "r1"
+ }
+}
+### step 81
+{
+ "error": "conflict",
+ "message": "The assignee changed the result in the meantime. Read it again before you decide."
+}
+### step 82
+{
+ "error": "invalid",
+ "message": "Unknown decision on a result."
+}
+### step 83
+{
+ "ok": {
+  "id": "t-copy",
+  "label": "Prepare the refusal message",
+  "status": "done",
+  "owner": "Claude",
+  "anchors": [
+   "declined",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 6,
+  "updated_at": "TIME",
+  "result": "Again",
+  "rules_revision": 1,
+  "result_request_id": "r1",
+  "accepted_by": "Anna",
+  "accepted_at": "TIME"
+ }
+}
+### step 84
+{
+ "error": "conflict",
+ "message": "This task does not wait for review. Refresh the view."
+}
+### step 85
+{
+ "ok": {
+  "id": "t-copy",
+  "label": "Prepare the refusal message",
+  "status": "blocked",
+  "owner": "Claude",
+  "anchors": [
+   "declined",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 8,
+  "updated_at": "TIME",
+  "result": "Again",
+  "rules_revision": 1,
+  "result_request_id": "r1"
+ }
+}
+### step 86
+{
+ "error": "conflict",
+ "message": "Finish these tasks first: t-ship."
+}
+### step 87
+{
+ "error": "conflict",
+ "message": "Assign the task to someone before it moves to In progress."
+}
+### step 88
+{
+ "error": "conflict",
+ "message": "Finish these tasks first: t-auth."
+}
+### step 89
+{
+ "error": "conflict",
+ "message": "These tasks require this one: t-ship. Remove it from their prerequisites first."
+}
+### step 90
+{
+ "error": "conflict",
+ "message": "Someone changed this task in the meantime. Look at it again and repeat the change."
+}
+### step 91
+{
+ "ok": {
+  "deleted": "T-2"
+ }
+}
+### step 92
+{
+ "error": "not_found",
+ "message": "Task T-9 is not in the trash."
+}
+### step 93
+{
+ "ok": {
+  "id": "T-2",
+  "label": "Before",
+  "status": "todo",
+  "owner": null,
+  "depends": [
+   "t-cart"
+  ],
+  "anchors": [
+   "cart"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "reviewer": "Anna",
+  "checklist": [
+   {
+    "id": "i-ID",
+    "text": "one",
+    "done": false
+   },
+   {
+    "id": "i-ID",
+    "text": "two",
+    "done": false
+   }
+  ],
+  "pulls": [
+   "o/r#1"
+  ],
+  "rank": 4
+ }
+}
+### step 94
+{
+ "ok": {
+  "deleted": "T-2"
+ }
+}
+### step 95
+{
+ "ok": {
+  "id": "T-4",
+  "label": "After delete",
+  "status": "todo",
+  "owner": null,
+  "depends": [],
+  "anchors": [
+   "cart"
+  ],
+  "created_by": "Anna",
+  "updated_at": "TIME",
+  "rank": 4
+ }
+}
+### step 96
+{
+ "ok": {
+  "id": "tp-ID",
+  "author": "Codex",
+  "time": "TIME",
+  "changes": {
+   "label": [
+    "Handle a payment retry",
+    "Retry twice"
+   ],
+   "priority": [
+    null,
+    "urgent"
+   ]
+  },
+  "state": "pending",
+  "reason": "Because"
+ }
+}
+### step 97
+{
+ "error": "invalid",
+ "message": "A proposal changes some of these fields: label, description, criteria, labels, priority, anchors, depends, start, due, pulls."
+}
+### step 98
+{
+ "error": "invalid",
+ "message": "A proposal changes some of these fields: label, description, criteria, labels, priority, anchors, depends, start, due, pulls."
+}
+### step 99
+{
+ "ok": {
+  "id": "tp-ID",
+  "author": "Codex",
+  "time": "TIME",
+  "changes": {
+   "label": [
+    "Handle a payment retry",
+    "Retry the payment"
+   ]
+  },
+  "state": "pending"
+ }
+}
+### step 100
+{
+ "error": "conflict",
+ "message": "The task is done."
+}
+### step 101
+{
+ "ok": {
+  "id": "tp-ID",
+  "author": "Codex",
+  "time": "TIME",
+  "changes": {
+   "anchors": [
+    [
+     "payment",
+     "e-declined"
+    ],
+    [
+     "payment"
+    ]
+   ]
+  },
+  "state": "pending"
+ }
+}
+### step 102
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "todo",
+  "owner": null,
+  "anchors": [
+   "payment",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "pending"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME"
+ }
+}
+### step 103
+{
+ "error": "conflict",
+ "message": "This proposal was already decided."
+}
+### step 104
+{
+ "error": "not_found",
+ "message": "Proposal tp-none not found."
+}
+### step 105
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "todo",
+  "owner": null,
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "pending"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME"
+ }
+}
+### step 106
+{
+ "error": "conflict",
+ "message": "The task changed since the proposal was made (anchors). Ask for a new one."
+}
+### step 107
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "todo",
+  "owner": null,
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME"
+ }
+}
+### step 108
+{
+ "error": "conflict",
+ "message": "The owner set a limit of tasks in progress per assignee: 1. Yours: t-auth. Finish or hand back one of them first."
+}
+### step 109
+{
+ "ok": {
+  "wip": {},
+  "wip_per_owner": null
+ }
+}
+### step 110
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  }
+ }
+}
+### step 111
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ]
+ }
+}
+### step 112
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ]
+ }
+}
+### step 113
+{
+ "error": "forbidden",
+ "message": "Only the assignee can update this task."
+}
+### step 114
+{
+ "error": "invalid",
+ "message": "“nope” is not a pull request. Give its address on GitHub or owner/name#number."
+}
+### step 115
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ]
+ }
+}
+### step 116
+{
+ "ok": {
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-retry",
+   "label": "Retry twice",
+   "status": "in_progress",
+   "owner": "Codex",
+   "anchors": [
+    "payment",
+    "e-declined",
+    "cart"
+   ],
+   "depends": [],
+   "rank": 1,
+   "proposals": [
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "label": [
+       "Handle a payment retry",
+       "Retry twice"
+      ],
+      "priority": [
+       null,
+       "urgent"
+      ]
+     },
+     "state": "accepted",
+     "reason": "Because",
+     "decided_by": "Anna",
+     "decided_at": "TIME",
+     "note": "ok"
+    },
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "label": [
+       "Handle a payment retry",
+       "Retry the payment"
+      ]
+     },
+     "state": "pending"
+    },
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "anchors": [
+       [
+        "payment",
+        "e-declined"
+       ],
+       [
+        "payment"
+       ]
+      ]
+     },
+     "state": "rejected",
+     "decided_by": "Anna",
+     "decided_at": "TIME"
+    }
+   ],
+   "priority": "urgent",
+   "updated_at": "TIME",
+   "planned_at": "TIME",
+   "claimed_revision": 1,
+   "claimed_assumptions": {
+    "payment": {
+     "revision": 1,
+     "values": [
+      "An order goes to fulfillment only after the payment is confirmed.",
+      "A declined payment keeps the contents of the cart."
+     ]
+    },
+    "e-declined": {
+     "revision": 1,
+     "values": []
+    },
+    "cart": {
+     "revision": 1,
+     "values": [
+      "The price includes the chosen delivery method."
+     ]
+    }
+   },
+   "pulls": [
+    "o/r#7"
+   ]
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "e-declined",
+    "label": "Declined"
+   },
+   {
+    "id": "cart",
+    "label": "Cart check"
+   }
+  ],
+  "history": [
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "label",
+     "priority"
+    ],
+    "reason": "Because"
+   },
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "label"
+    ]
+   },
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "anchors"
+    ]
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "label",
+     "priority"
+    ],
+    "before_after": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "proposed_by": "Codex",
+    "proposal_id": "tp-ID"
+   },
+   {
+    "event": "task_change_accepted",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "proposal_id": "tp-ID",
+    "author": "Codex",
+    "note": "ok"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "anchors"
+    ],
+    "before_after": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment",
+       "e-declined",
+       "cart"
+      ]
+     ]
+    }
+   },
+   {
+    "event": "task_change_rejected",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "proposal_id": "tp-ID",
+    "author": "Codex"
+   },
+   {
+    "event": "task_claimed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "pulls"
+    ],
+    "before_after": {
+     "pulls": [
+      null,
+      [
+       "o/r#7"
+      ]
+     ]
+    }
+   },
+   {
+    "event": "task_comment",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "comment": "@codex please look, cc @Claude and anna@example.com and @Marek_x @MAREK.",
+    "kind": "comment",
+    "status": "in_progress",
+    "comment_id": "c-ID",
+    "mentions": [
+     "Claude",
+     "Codex",
+     "Marek"
+    ]
+   }
+  ]
+ }
+}
+### step 117
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ]
+ }
+}
+### step 118
+{
+ "ok": []
+}
+### step 119
+{
+ "ok": [
+  {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "task_label": "Retry twice",
+   "task_status": "in_progress",
+   "task_owner": "Codex",
+   "comment_id": "c-ID",
+   "reply_to": null,
+   "actor": "Anna",
+   "time": "TIME",
+   "comment": "@codex please look, cc @Claude and anna@example.com and @Marek_x @MAREK.",
+   "member": "Claude",
+   "state": "open",
+   "answered": false
+  }
+ ]
+}
+### step 120
+{
+ "ok": []
+}
+### step 121
+{
+ "ok": [
+  {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "task_label": "Retry twice",
+   "task_status": "in_progress",
+   "task_owner": "Codex",
+   "comment_id": "c-ID",
+   "reply_to": null,
+   "actor": "Anna",
+   "time": "TIME",
+   "comment": "@codex please look, cc @Claude and anna@example.com and @Marek_x @MAREK.",
+   "member": "Codex",
+   "state": "answered",
+   "answered": true
+  }
+ ]
+}
+### step 122
+{
+ "ok": [
+  {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "task_label": "Retry twice",
+   "task_status": "in_progress",
+   "task_owner": "Codex",
+   "comment_id": "c-ID",
+   "reply_to": null,
+   "actor": "Anna",
+   "time": "TIME",
+   "comment": "@codex please look, cc @Claude and anna@example.com and @Marek_x @MAREK.",
+   "member": "Claude",
+   "state": "open",
+   "answered": false
+  }
+ ]
+}
+### step 123
+{
+ "ok": {
+  "comment_id": "c-ID",
+  "member": "Claude",
+  "state": "done"
+ }
+}
+### step 124
+{
+ "error": "forbidden",
+ "message": "This comment does not mention you."
+}
+### step 125
+{
+ "error": "invalid",
+ "message": "A mention is marked as seen or done."
+}
+### step 126
+{
+ "ok": []
+}
+### step 127
+{
+ "ok": {
+  "event": "task_comment",
+  "actor": "Anna",
+  "time": "TIME",
+  "revision": 1,
+  "task_id": "t-retry",
+  "comment": "Now without mentions",
+  "kind": "comment",
+  "status": "in_progress",
+  "comment_id": "c-ID",
+  "mention_states": {
+   "Claude": {
+    "state": "done",
+    "time": "TIME"
+   }
+  },
+  "edited_at": "TIME"
+ }
+}
+### step 128
+{
+ "error": "forbidden",
+ "message": "Only the author of a comment can change it."
+}
+### step 129
+{
+ "ok": {
+  "event": "task_comment",
+  "actor": "Anna",
+  "time": "TIME",
+  "revision": 1,
+  "task_id": "t-retry",
+  "comment": "",
+  "kind": "comment",
+  "status": "in_progress",
+  "comment_id": "c-ID",
+  "mention_states": {
+   "Claude": {
+    "state": "done",
+    "time": "TIME"
+   }
+  },
+  "edited_at": "TIME",
+  "deleted_at": "TIME"
+ }
+}
+### step 130
+{
+ "error": "conflict",
+ "message": "This comment was deleted."
+}
+### step 131
+{
+ "error": "forbidden",
+ "message": "Only the assignee can update this task."
+}
+### step 132
+{
+ "error": "invalid",
+ "message": "done is true or false."
+}
+### step 133
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ],
+  "checklist": [
+   {
+    "id": "i-ID",
+    "text": "a",
+    "done": false
+   },
+   {
+    "id": "i-ID",
+    "text": "b",
+    "done": false
+   }
+  ]
+ }
+}
+### step 134
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ],
+  "checklist": [
+   {
+    "id": "i-ID",
+    "text": "a",
+    "done": true
+   },
+   {
+    "id": "i-ID",
+    "text": "b",
+    "done": false
+   }
+  ]
+ }
+}
+### step 135
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ],
+  "checklist": [
+   {
+    "id": "i-ID",
+    "text": "a",
+    "done": true
+   },
+   {
+    "id": "i-ID",
+    "text": "b",
+    "done": false
+   }
+  ]
+ }
+}
+### step 136
+{
+ "error": "forbidden",
+ "message": "Only the assignee can update this task."
+}
+### step 137
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Retry twice",
+  "status": "in_progress",
+  "owner": "Codex",
+  "anchors": [
+   "payment",
+   "e-declined",
+   "cart"
+  ],
+  "depends": [],
+  "rank": 1,
+  "proposals": [
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "state": "accepted",
+    "reason": "Because",
+    "decided_by": "Anna",
+    "decided_at": "TIME",
+    "note": "ok"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry the payment"
+     ]
+    },
+    "state": "pending"
+   },
+   {
+    "id": "tp-ID",
+    "author": "Codex",
+    "time": "TIME",
+    "changes": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment"
+      ]
+     ]
+    },
+    "state": "rejected",
+    "decided_by": "Anna",
+    "decided_at": "TIME"
+   }
+  ],
+  "priority": "urgent",
+  "updated_at": "TIME",
+  "planned_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   },
+   "cart": {
+    "revision": 1,
+    "values": [
+     "The price includes the chosen delivery method."
+    ]
+   }
+  },
+  "pulls": [
+   "o/r#7"
+  ],
+  "checklist": [
+   {
+    "id": "i-ID",
+    "text": "a",
+    "done": true
+   },
+   {
+    "id": "i-ID",
+    "text": "b",
+    "done": true
+   }
+  ]
+ }
+}
+### step 138
+{
+ "ok": {
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-retry",
+   "label": "Retry twice",
+   "status": "in_progress",
+   "owner": "Codex",
+   "anchors": [
+    "payment",
+    "e-declined",
+    "cart"
+   ],
+   "depends": [],
+   "rank": 1,
+   "proposals": [
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "label": [
+       "Handle a payment retry",
+       "Retry twice"
+      ],
+      "priority": [
+       null,
+       "urgent"
+      ]
+     },
+     "state": "accepted",
+     "reason": "Because",
+     "decided_by": "Anna",
+     "decided_at": "TIME",
+     "note": "ok"
+    },
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "label": [
+       "Handle a payment retry",
+       "Retry the payment"
+      ]
+     },
+     "state": "pending"
+    },
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "anchors": [
+       [
+        "payment",
+        "e-declined"
+       ],
+       [
+        "payment"
+       ]
+      ]
+     },
+     "state": "rejected",
+     "decided_by": "Anna",
+     "decided_at": "TIME"
+    }
+   ],
+   "priority": "urgent",
+   "updated_at": "TIME",
+   "planned_at": "TIME",
+   "claimed_revision": 1,
+   "claimed_assumptions": {
+    "payment": {
+     "revision": 1,
+     "values": [
+      "An order goes to fulfillment only after the payment is confirmed.",
+      "A declined payment keeps the contents of the cart."
+     ]
+    },
+    "e-declined": {
+     "revision": 1,
+     "values": []
+    },
+    "cart": {
+     "revision": 1,
+     "values": [
+      "The price includes the chosen delivery method."
+     ]
+    }
+   },
+   "pulls": [
+    "o/r#7"
+   ],
+   "checklist": [
+    {
+     "id": "i-ID",
+     "text": "a",
+     "done": true
+    },
+    {
+     "id": "i-ID",
+     "text": "b",
+     "done": true
+    }
+   ]
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "e-declined",
+    "label": "Declined"
+   },
+   {
+    "id": "cart",
+    "label": "Cart check"
+   }
+  ],
+  "history": [
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "label",
+     "priority"
+    ],
+    "reason": "Because"
+   },
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "label"
+    ]
+   },
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "anchors"
+    ]
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "label",
+     "priority"
+    ],
+    "before_after": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "proposed_by": "Codex",
+    "proposal_id": "tp-ID"
+   },
+   {
+    "event": "task_change_accepted",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "proposal_id": "tp-ID",
+    "author": "Codex",
+    "note": "ok"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "anchors"
+    ],
+    "before_after": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment",
+       "e-declined",
+       "cart"
+      ]
+     ]
+    }
+   },
+   {
+    "event": "task_change_rejected",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "proposal_id": "tp-ID",
+    "author": "Codex"
+   },
+   {
+    "event": "task_claimed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "pulls"
+    ],
+    "before_after": {
+     "pulls": [
+      null,
+      [
+       "o/r#7"
+      ]
+     ]
+    }
+   },
+   {
+    "event": "task_comment",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "comment": "",
+    "kind": "comment",
+    "status": "in_progress",
+    "comment_id": "c-ID",
+    "mention_states": {
+     "Claude": {
+      "state": "done",
+      "time": "TIME"
+     }
+    },
+    "edited_at": "TIME",
+    "deleted_at": "TIME"
+   },
+   {
+    "event": "task_comment",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "comment": "On it",
+    "kind": "progress",
+    "status": "in_progress",
+    "comment_id": "c-ID",
+    "reply_to": "c-ID"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "checklist"
+    ],
+    "before_after": {}
+   },
+   {
+    "event": "task_checked",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "item_id": "i-ID",
+    "text": "a",
+    "done": true
+   },
+   {
+    "event": "task_checked",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "item_id": "i-ID",
+    "text": "b",
+    "done": true
+   }
+  ]
+ }
+}
+### step 139
+{
+ "error": "not_found",
+ "message": "Task t-gone not found."
+}
+### step 140
+{
+ "ok": {
+  "id": "q-ID",
+  "status": "open",
+  "question": "Should a declined card retry?",
+  "asked_by": "Codex",
+  "asked_at": "TIME",
+  "revision": 1,
+  "request_id": "r1",
+  "element_id": "declined",
+  "context": "Bank says so",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ }
+}
+### step 141
+{
+ "ok": {
+  "id": "q-ID",
+  "status": "open",
+  "question": "Should a declined card retry?",
+  "asked_by": "Codex",
+  "asked_at": "TIME",
+  "revision": 1,
+  "request_id": "r1",
+  "element_id": "declined",
+  "context": "Bank says so",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ }
+}
+### step 142
+{
+ "error": "conflict",
+ "message": "This request_id already has another question. Send a new question with a new request_id."
+}
+### step 143
+{
+ "error": "invalid",
+ "message": "Pin the question to a map element (element_id) or a task (task_id)."
+}
+### step 144
+{
+ "error": "not_found",
+ "message": "Element nope not found."
+}
+### step 145
+{
+ "error": "not_found",
+ "message": "Task t-nope not found."
+}
+### step 146
+{
+ "error": "invalid",
+ "message": "The suggested answers must differ."
+}
+### step 147
+{
+ "error": "invalid",
+ "message": "The field “question” takes text of up to 2000 characters."
+}
+### step 148
+{
+ "ok": {
+  "id": "q-ID",
+  "status": "open",
+  "question": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word",
+  "asked_by": "Codex",
+  "asked_at": "TIME",
+  "revision": 1,
+  "request_id": "r3",
+  "task_id": "t-retry"
+ }
+}
+### step 149
+{
+ "ok": [
+  {
+   "id": "q-ID",
+   "status": "open",
+   "question": "Should a declined card retry?",
+   "asked_by": "Codex",
+   "asked_at": "TIME",
+   "revision": 1,
+   "request_id": "r1",
+   "element_id": "declined",
+   "context": "Bank says so",
+   "options": [
+    "Yes",
+    "No"
+   ]
+  },
+  {
+   "id": "q-ID",
+   "status": "open",
+   "question": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word",
+   "asked_by": "Codex",
+   "asked_at": "TIME",
+   "revision": 1,
+   "request_id": "r3",
+   "task_id": "t-retry"
+  }
+ ]
+}
+### step 150
+{
+ "ok": [
+  {
+   "id": "q-ID",
+   "status": "open",
+   "question": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word",
+   "asked_by": "Codex",
+   "asked_at": "TIME",
+   "revision": 1,
+   "request_id": "r3",
+   "task_id": "t-retry"
+  }
+ ]
+}
+### step 151
+{
+ "error": "invalid",
+ "message": "Unknown question status."
+}
+### step 152
+{
+ "ok": {
+  "project_id": "orders",
+  "revision": 1,
+  "question": {
+   "id": "q-ID",
+   "status": "open",
+   "question": "Should a declined card retry?",
+   "asked_by": "Codex",
+   "asked_at": "TIME",
+   "revision": 1,
+   "request_id": "r1",
+   "element_id": "declined",
+   "context": "Bank says so",
+   "options": [
+    "Yes",
+    "No"
+   ]
+  },
+  "element": {
+   "id": "declined",
+   "label": "Refusal message"
+  }
+ }
+}
+### step 153
+{
+ "ok": {
+  "project_id": "orders",
+  "revision": 1,
+  "question": {
+   "id": "q-ID",
+   "status": "open",
+   "question": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word",
+   "asked_by": "Codex",
+   "asked_at": "TIME",
+   "revision": 1,
+   "request_id": "r3",
+   "task_id": "t-retry"
+  },
+  "task": {
+   "id": "t-retry",
+   "label": "Retry twice",
+   "status": "in_progress"
+  }
+ }
+}
+### step 154
+{
+ "error": "not_found",
+ "message": "Question q-ID not found."
+}
+### step 155
+{
+ "error": "conflict",
+ "message": "An assumption comes from an answer. Answer the question first."
+}
+### step 156
+{
+ "error": "invalid",
+ "message": "The field “answer” takes text of up to 4000 characters."
+}
+### step 157
+{
+ "error": "invalid",
+ "message": "Unknown decision on a question."
+}
+### step 158
+{
+ "ok": {
+  "id": "q-ID",
+  "status": "answered",
+  "question": "Should a declined card retry?",
+  "asked_by": "Codex",
+  "asked_at": "TIME",
+  "revision": 1,
+  "request_id": "r1",
+  "element_id": "declined",
+  "context": "Bank says so",
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "answered_by": "Anna",
+  "answered_at": "TIME",
+  "answer": "Once"
+ }
+}
+### step 159
+{
+ "error": "conflict",
+ "message": "This question is already closed. Refresh the view."
+}
+### step 160
+{
+ "ok": {
+  "id": "q-ID",
+  "status": "dismissed",
+  "question": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word",
+  "asked_by": "Codex",
+  "asked_at": "TIME",
+  "revision": 1,
+  "request_id": "r3",
+  "task_id": "t-retry",
+  "answered_by": "Anna",
+  "answered_at": "TIME"
+ }
+}
+### step 161
+{
+ "error": "conflict",
+ "message": "An assumption comes from an answer. Answer the question first."
+}
+### step 162
+{
+ "ok": {
+  "id": "UUID",
+  "project_id": "orders",
+  "project_name": "Order system",
+  "base_revision": 1,
+  "version": 1,
+  "author": "Anna",
+  "reason": "Assumption from the answer to a question: Should a declined card retry?",
+  "operations": [
+   {
+    "op": "update",
+    "kind": "node",
+    "id": "declined",
+    "values": {
+     "assumptions": [
+      "Retry once"
+     ]
+    }
+   }
+  ],
+  "changes": [
+   {
+    "kind": "node",
+    "id": "declined",
+    "before": {
+     "id": "declined",
+     "label": "Refusal message",
+     "type": "action",
+     "x": 30,
+     "y": 184,
+     "owner": "Claude",
+     "parent": null,
+     "description": "Show the customer the reason for the refusal and the next steps.",
+     "assumptions": []
+    },
+    "after": {
+     "id": "declined",
+     "label": "Refusal message",
+     "type": "action",
+     "x": 30,
+     "y": 184,
+     "owner": "Claude",
+     "parent": null,
+     "description": "Show the customer the reason for the refusal and the next steps.",
+     "assumptions": [
+      "Retry once"
+     ]
+    }
+   }
+  ],
+  "rule_changes": [
+   {
+    "id": "declined",
+    "kind": "node",
+    "scope": "element",
+    "action": "added",
+    "fields": [
+     "assumptions"
+    ],
+    "label": "Refusal message"
+   }
+  ],
+  "feedback": "",
+  "created_at": "TIME",
+  "source": "ui",
+  "status": "pending",
+  "updated_at": "TIME"
+ }
+}
+### step 163
+{
+ "ok": [
+  {
+   "id": "q-ID",
+   "status": "answered",
+   "question": "Should a declined card retry?",
+   "asked_by": "Codex",
+   "asked_at": "TIME",
+   "revision": 1,
+   "request_id": "r1",
+   "element_id": "declined",
+   "context": "Bank says so",
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "answered_by": "Anna",
+   "answered_at": "TIME",
+   "answer": "Once",
+   "draft_id": "UUID"
+  }
+ ]
+}
+### step 164
+{
+ "ok": {
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-retry",
+   "label": "Retry twice",
+   "status": "in_progress",
+   "owner": "Codex",
+   "anchors": [
+    "payment",
+    "e-declined",
+    "cart"
+   ],
+   "depends": [],
+   "rank": 1,
+   "proposals": [
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "label": [
+       "Handle a payment retry",
+       "Retry twice"
+      ],
+      "priority": [
+       null,
+       "urgent"
+      ]
+     },
+     "state": "accepted",
+     "reason": "Because",
+     "decided_by": "Anna",
+     "decided_at": "TIME",
+     "note": "ok"
+    },
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "label": [
+       "Handle a payment retry",
+       "Retry the payment"
+      ]
+     },
+     "state": "pending"
+    },
+    {
+     "id": "tp-ID",
+     "author": "Codex",
+     "time": "TIME",
+     "changes": {
+      "anchors": [
+       [
+        "payment",
+        "e-declined"
+       ],
+       [
+        "payment"
+       ]
+      ]
+     },
+     "state": "rejected",
+     "decided_by": "Anna",
+     "decided_at": "TIME"
+    }
+   ],
+   "priority": "urgent",
+   "updated_at": "TIME",
+   "planned_at": "TIME",
+   "claimed_revision": 1,
+   "claimed_assumptions": {
+    "payment": {
+     "revision": 1,
+     "values": [
+      "An order goes to fulfillment only after the payment is confirmed.",
+      "A declined payment keeps the contents of the cart."
+     ]
+    },
+    "e-declined": {
+     "revision": 1,
+     "values": []
+    },
+    "cart": {
+     "revision": 1,
+     "values": [
+      "The price includes the chosen delivery method."
+     ]
+    }
+   },
+   "pulls": [
+    "o/r#7"
+   ],
+   "checklist": [
+    {
+     "id": "i-ID",
+     "text": "a",
+     "done": true
+    },
+    {
+     "id": "i-ID",
+     "text": "b",
+     "done": true
+    }
+   ]
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "e-declined",
+    "label": "Declined"
+   },
+   {
+    "id": "cart",
+    "label": "Cart check"
+   }
+  ],
+  "history": [
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "label",
+     "priority"
+    ],
+    "reason": "Because"
+   },
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "label"
+    ]
+   },
+   {
+    "event": "task_change_proposed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "proposal_id": "tp-ID",
+    "fields": [
+     "anchors"
+    ]
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "label",
+     "priority"
+    ],
+    "before_after": {
+     "label": [
+      "Handle a payment retry",
+      "Retry twice"
+     ],
+     "priority": [
+      null,
+      "urgent"
+     ]
+    },
+    "proposed_by": "Codex",
+    "proposal_id": "tp-ID"
+   },
+   {
+    "event": "task_change_accepted",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "proposal_id": "tp-ID",
+    "author": "Codex",
+    "note": "ok"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "anchors"
+    ],
+    "before_after": {
+     "anchors": [
+      [
+       "payment",
+       "e-declined"
+      ],
+      [
+       "payment",
+       "e-declined",
+       "cart"
+      ]
+     ]
+    }
+   },
+   {
+    "event": "task_change_rejected",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "proposal_id": "tp-ID",
+    "author": "Codex"
+   },
+   {
+    "event": "task_claimed",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "pulls"
+    ],
+    "before_after": {
+     "pulls": [
+      null,
+      [
+       "o/r#7"
+      ]
+     ]
+    }
+   },
+   {
+    "event": "task_comment",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "comment": "",
+    "kind": "comment",
+    "status": "in_progress",
+    "comment_id": "c-ID",
+    "mention_states": {
+     "Claude": {
+      "state": "done",
+      "time": "TIME"
+     }
+    },
+    "edited_at": "TIME",
+    "deleted_at": "TIME"
+   },
+   {
+    "event": "task_comment",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "comment": "On it",
+    "kind": "progress",
+    "status": "in_progress",
+    "comment_id": "c-ID",
+    "reply_to": "c-ID"
+   },
+   {
+    "event": "task_edited",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Retry twice",
+    "fields": [
+     "checklist"
+    ],
+    "before_after": {}
+   },
+   {
+    "event": "task_checked",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "item_id": "i-ID",
+    "text": "a",
+    "done": true
+   },
+   {
+    "event": "task_checked",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "item_id": "i-ID",
+    "text": "b",
+    "done": true
+   },
+   {
+    "event": "question_asked",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "question_id": "q-ID",
+    "label": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word…",
+    "task_id": "t-retry"
+   },
+   {
+    "event": "question_dismissed",
+    "actor": "Anna",
+    "time": "TIME",
+    "revision": 1,
+    "question_id": "q-ID",
+    "label": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word…",
+    "task_id": "t-retry"
+   }
+  ]
+ }
+}

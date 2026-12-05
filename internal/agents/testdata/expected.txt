@@ -1,0 +1,4564 @@
+### step 0
+{
+ "ok": null
+}
+### step 1
+{
+ "ok": {
+  "image": "standalone",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": false,
+     "version": null
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": false,
+     "version": null
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "OPENAI_API_KEY",
+     "source": null
+    },
+    "models": [],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 2
+{
+ "ok": null
+}
+### step 3
+{
+ "ok": null
+}
+### step 4
+{
+ "ok": null
+}
+### step 5
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": true,
+     "source": "claude auth status",
+     "plan": "max"
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": true,
+     "source": "codex login status",
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "OPENAI_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 6
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro lub Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": true,
+     "source": "claude auth status",
+     "plan": "max"
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro lub Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": true,
+     "source": "codex login status",
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "OPENAI_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 7
+{
+ "ok": [
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "--version"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  }
+ ]
+}
+### step 8
+{
+ "ok": [
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "--version"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "debug",
+    "models"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  }
+ ]
+}
+### step 9
+{
+ "ok": null
+}
+### step 10
+{
+ "ok": null
+}
+### step 11
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": true,
+     "env": "ANTHROPIC_API_KEY",
+     "source": "claude auth status"
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": true,
+     "env": "OPENAI_API_KEY",
+     "source": "codex login status"
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 12
+{
+ "ok": null
+}
+### step 13
+{
+ "ok": null
+}
+### step 14
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "OPENAI_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 15
+{
+ "ok": null
+}
+### step 16
+{
+ "ok": null
+}
+### step 17
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": true,
+     "env": "OPENAI_API_KEY",
+     "source": "OPENAI_API_KEY"
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 18
+{
+ "ok": null
+}
+### step 19
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": true,
+     "source": "CLAUDE_CODE_OAUTH_TOKEN",
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": true,
+     "env": "OPENAI_API_KEY",
+     "source": "OPENAI_API_KEY"
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 20
+{
+ "ok": null
+}
+### step 21
+{
+ "ok": null
+}
+### step 22
+{
+ "ok": [
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  }
+ ]
+}
+### step 23
+{
+ "ok": [
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  }
+ ]
+}
+### step 24
+{
+ "ok": {
+  "state": "idle"
+ }
+}
+### step 25
+{
+ "error": "invalid",
+ "message": "Only Codex can be signed in from the app. Sign Claude in with Claude Code."
+}
+### step 26
+{
+ "error": "invalid",
+ "message": "Z aplikacji można zalogować tylko Codex. Claude logujesz w Claude Code."
+}
+### step 27
+{
+ "error": "invalid",
+ "message": "Sign Claude out in Claude Code with the /logout command."
+}
+### step 28
+{
+ "ok": null
+}
+### step 29
+{
+ "ok": {
+  "provider": "openai",
+  "state": "pending",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "ABCD-1234",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": null
+ }
+}
+### step 30
+{
+ "ok": {
+  "provider": "openai",
+  "state": "pending",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "ABCD-1234",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": null
+ }
+}
+### step 31
+{
+ "ok": {
+  "provider": "openai",
+  "state": "done",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "ABCD-1234",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": "Signed in with the ChatGPT subscription."
+ }
+}
+### step 32
+{
+ "ok": {
+  "provider": "openai",
+  "state": "done",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "ABCD-1234",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": "Zalogowano subskrypcją ChatGPT."
+ }
+}
+### step 33
+{
+ "ok": null
+}
+### step 34
+{
+ "ok": {
+  "provider": "openai",
+  "state": "pending",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "AAAA-BBBB",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": null
+ }
+}
+### step 35
+{
+ "ok": {
+  "provider": "openai",
+  "state": "failed",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "AAAA-BBBB",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": "The sign-in failed or the code expired. Try again."
+ }
+}
+### step 36
+{
+ "ok": null
+}
+### step 37
+{
+ "ok": {
+  "provider": "openai",
+  "state": "pending",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "CCCC-DDDD",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": null
+ }
+}
+### step 38
+{
+ "ok": {
+  "provider": "openai",
+  "state": "cancelled",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "CCCC-DDDD",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": "Logowanie anulowane."
+ }
+}
+### step 39
+{
+ "ok": {
+  "provider": "openai",
+  "state": "cancelled",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "CCCC-DDDD",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": "The sign-in was cancelled."
+ }
+}
+### step 40
+{
+ "ok": {
+  "provider": "openai",
+  "state": "cancelled",
+  "url": "https://auth.openai.com/codex/device",
+  "code": "CCCC-DDDD",
+  "started_at": NOW,
+  "expires_at": NOW,
+  "message": "The sign-in was cancelled."
+ }
+}
+### step 41
+{
+ "ok": [
+  {
+   "args": [
+    "login",
+    "--device-auth"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "--device-auth"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "--device-auth"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  }
+ ]
+}
+### step 42
+{
+ "ok": null
+}
+### step 43
+{
+ "ok": {
+  "image": "agents",
+  "providers": [
+   {
+    "id": "claude",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "panel": "Claude",
+    "plan": "Claude Pro or Max",
+    "cli": {
+     "command": "claude",
+     "installed": true,
+     "version": "2.1.0 (Claude Code)"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "ANTHROPIC_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "fable",
+      "name": "Fable"
+     },
+     {
+      "id": "opus",
+      "name": "Opus"
+     },
+     {
+      "id": "sonnet",
+      "name": "Sonnet"
+     },
+     {
+      "id": "haiku",
+      "name": "Haiku"
+     }
+    ],
+    "commands": {
+     "login": "claude auth login",
+     "logout": "claude auth logout"
+    }
+   },
+   {
+    "id": "openai",
+    "name": "ChatGPT / Codex",
+    "vendor": "OpenAI",
+    "panel": "Codex",
+    "plan": "ChatGPT Plus, Pro or Business",
+    "cli": {
+     "command": "codex",
+     "installed": true,
+     "version": "codex-cli 0.50.0"
+    },
+    "subscription": {
+     "signed_in": false,
+     "source": null,
+     "plan": null
+    },
+    "api_key": {
+     "set": false,
+     "env": "OPENAI_API_KEY",
+     "source": null
+    },
+    "models": [
+     {
+      "id": "gpt-5.5",
+      "name": "gpt-5.5"
+     },
+     {
+      "id": "gpt-5.5-codex",
+      "name": "GPT-5.5 Codex"
+     },
+     {
+      "id": "no-priority",
+      "name": "no-priority"
+     }
+    ],
+    "commands": null
+   }
+  ],
+  "checked_at": NOW
+ }
+}
+### step 44
+{
+ "ok": null
+}
+### step 45
+{
+ "error": "invalid",
+ "message": "Codex nie wylogował konta."
+}
+### step 46
+{
+ "ok": null
+}
+### step 47
+{
+ "error": "invalid",
+ "message": "The server has no codex program."
+}
+### step 48
+{
+ "error": "invalid",
+ "message": "The server has no codex program. Run the agents image."
+}
+### step 49
+{
+ "ok": null
+}
+### step 50
+{
+ "ok": null
+}
+### step 51
+{
+ "ok": {
+  "runs": [
+   {
+    "id": "before",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": null,
+    "message": null,
+    "started_at": 50,
+    "finished_at": 60,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "get_rules",
+      "ok": true
+     }
+    ],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": null,
+    "output_tokens": null,
+    "cached_tokens": null,
+    "cost_usd": null,
+    "conversation_id": null,
+    "duration_s": D
+   }
+  ],
+  "day": {
+   "runs": 0,
+   "failed": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cached_tokens": 0,
+   "cost_usd": null,
+   "drafts": 0,
+   "tasks": 0,
+   "duration_s": D
+  },
+  "week": {
+   "runs": 0,
+   "failed": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cached_tokens": 0,
+   "cost_usd": null,
+   "drafts": 0,
+   "tasks": 0,
+   "duration_s": D
+  },
+  "by_provider": {}
+ }
+}
+### step 52
+{
+ "ok": null
+}
+### step 53
+{
+ "ok": null
+}
+### step 54
+{
+ "ok": null
+}
+### step 55
+{
+ "ok": null
+}
+### step 56
+{
+ "ok": null
+}
+### step 57
+{
+ "error": "invalid",
+ "message": "invalid literal for int() with base 10: 'many'"
+}
+### step 58
+{
+ "error": "invalid",
+ "message": "'project_id'"
+}
+### step 59
+{
+ "ok": {
+  "runs": [
+   {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "started_at": 863970,
+    "finished_at": NOW,
+    "state": "cancelled",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   },
+   {
+    "id": "r1",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 860400,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "check_change",
+      "ok": true
+     },
+     {
+      "tool": "create_task",
+      "ok": false
+     },
+     {
+      "tool": "create_task",
+      "ok": true
+     },
+     {
+      "tool": "propose_map_change",
+      "ok": false
+     }
+    ],
+    "drafts": [
+     {
+      "id": "p-1",
+      "version": 2
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t-1",
+      "title": "Limit"
+     }
+    ],
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   },
+   {
+    "id": "week",
+    "project_id": "orders",
+    "provider": "Codex",
+    "model": null,
+    "message": "Dodaj zadanie ✓",
+    "started_at": 604800,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 12,
+    "output_tokens": 2,
+    "cached_tokens": 3,
+    "cost_usd": 0.5,
+    "conversation_id": null,
+    "duration_s": D
+   },
+   {
+    "id": "old",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 172800,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "check_change",
+      "ok": true
+     },
+     {
+      "tool": "create_task",
+      "ok": false
+     },
+     {
+      "tool": "create_task",
+      "ok": true
+     },
+     {
+      "tool": "propose_map_change",
+      "ok": false
+     }
+    ],
+    "drafts": [
+     {
+      "id": "p-1",
+      "version": 2
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t-1",
+      "title": "Limit"
+     }
+    ],
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "conversation_id": null,
+    "duration_s": D
+   },
+   {
+    "id": "before",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": null,
+    "message": null,
+    "started_at": 50,
+    "finished_at": 60,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "get_rules",
+      "ok": true
+     }
+    ],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": null,
+    "output_tokens": null,
+    "cached_tokens": null,
+    "cost_usd": null,
+    "conversation_id": null,
+    "duration_s": D
+   }
+  ],
+  "day": {
+   "runs": 2,
+   "failed": 1,
+   "input_tokens": 100,
+   "output_tokens": 20,
+   "cached_tokens": 5000,
+   "cost_usd": 0.25,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "week": {
+   "runs": 3,
+   "failed": 1,
+   "input_tokens": 112,
+   "output_tokens": 22,
+   "cached_tokens": 5003,
+   "cost_usd": 0.75,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "by_provider": {
+   "Claude": {
+    "runs": 2,
+    "failed": 1,
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "drafts": 1,
+    "tasks": 1,
+    "duration_s": D
+   },
+   "Codex": {
+    "runs": 1,
+    "failed": 0,
+    "input_tokens": 12,
+    "output_tokens": 2,
+    "cached_tokens": 3,
+    "cost_usd": 0.5,
+    "drafts": 0,
+    "tasks": 0,
+    "duration_s": D
+   }
+  }
+ }
+}
+### step 60
+{
+ "ok": {
+  "runs": [
+   {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "started_at": 863970,
+    "finished_at": NOW,
+    "state": "cancelled",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   }
+  ],
+  "day": {
+   "runs": 2,
+   "failed": 1,
+   "input_tokens": 100,
+   "output_tokens": 20,
+   "cached_tokens": 5000,
+   "cost_usd": 0.25,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "week": {
+   "runs": 3,
+   "failed": 1,
+   "input_tokens": 112,
+   "output_tokens": 22,
+   "cached_tokens": 5003,
+   "cost_usd": 0.75,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "by_provider": {
+   "Claude": {
+    "runs": 2,
+    "failed": 1,
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "drafts": 1,
+    "tasks": 1,
+    "duration_s": D
+   },
+   "Codex": {
+    "runs": 1,
+    "failed": 0,
+    "input_tokens": 12,
+    "output_tokens": 2,
+    "cached_tokens": 3,
+    "cost_usd": 0.5,
+    "drafts": 0,
+    "tasks": 0,
+    "duration_s": D
+   }
+  }
+ }
+}
+### step 61
+{
+ "ok": {
+  "runs": [
+   {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "started_at": 863970,
+    "finished_at": NOW,
+    "state": "cancelled",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   },
+   {
+    "id": "r1",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 860400,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "check_change",
+      "ok": true
+     },
+     {
+      "tool": "create_task",
+      "ok": false
+     },
+     {
+      "tool": "create_task",
+      "ok": true
+     },
+     {
+      "tool": "propose_map_change",
+      "ok": false
+     }
+    ],
+    "drafts": [
+     {
+      "id": "p-1",
+      "version": 2
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t-1",
+      "title": "Limit"
+     }
+    ],
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   }
+  ],
+  "day": {
+   "runs": 2,
+   "failed": 1,
+   "input_tokens": 100,
+   "output_tokens": 20,
+   "cached_tokens": 5000,
+   "cost_usd": 0.25,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "week": {
+   "runs": 3,
+   "failed": 1,
+   "input_tokens": 112,
+   "output_tokens": 22,
+   "cached_tokens": 5003,
+   "cost_usd": 0.75,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "by_provider": {
+   "Claude": {
+    "runs": 2,
+    "failed": 1,
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "drafts": 1,
+    "tasks": 1,
+    "duration_s": D
+   },
+   "Codex": {
+    "runs": 1,
+    "failed": 0,
+    "input_tokens": 12,
+    "output_tokens": 2,
+    "cached_tokens": 3,
+    "cost_usd": 0.5,
+    "drafts": 0,
+    "tasks": 0,
+    "duration_s": D
+   }
+  }
+ }
+}
+### step 62
+{
+ "ok": {
+  "runs": [
+   {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "started_at": 863970,
+    "finished_at": NOW,
+    "state": "cancelled",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   }
+  ],
+  "day": {
+   "runs": 2,
+   "failed": 1,
+   "input_tokens": 100,
+   "output_tokens": 20,
+   "cached_tokens": 5000,
+   "cost_usd": 0.25,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "week": {
+   "runs": 3,
+   "failed": 1,
+   "input_tokens": 112,
+   "output_tokens": 22,
+   "cached_tokens": 5003,
+   "cost_usd": 0.75,
+   "drafts": 1,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "by_provider": {
+   "Claude": {
+    "runs": 2,
+    "failed": 1,
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "drafts": 1,
+    "tasks": 1,
+    "duration_s": D
+   },
+   "Codex": {
+    "runs": 1,
+    "failed": 0,
+    "input_tokens": 12,
+    "output_tokens": 2,
+    "cached_tokens": 3,
+    "cost_usd": 0.5,
+    "drafts": 0,
+    "tasks": 0,
+    "duration_s": D
+   }
+  }
+ }
+}
+### step 63
+{
+ "error": "invalid",
+ "message": "invalid literal for int() with base 10: 'many'"
+}
+### step 64
+{
+ "ok": [
+  {
+   "id": "r1",
+   "provider": "Claude",
+   "model": "opus",
+   "message": "Dodaj zadanie ✓",
+   "state": "done",
+   "started_at": 860400,
+   "events": [
+    {
+     "kind": "tool",
+     "tool": "check_change"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "check_change",
+     "ok": true
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task"
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": true,
+     "task": "t-1",
+     "title": "Limit"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": 0
+    },
+    {
+     "kind": "tool",
+     "tool": "propose_map_change"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "propose_map_change",
+     "ok": false,
+     "error": "conflict"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "propose_map_change",
+     "ok": true,
+     "draft": "p-1",
+     "version": 2
+    },
+    {
+     "kind": "text",
+     "text": "Zrobione ✓"
+    },
+    {
+     "kind": "done",
+     "ok": true,
+     "text": "Done"
+    }
+   ]
+  },
+  {
+   "id": "today",
+   "provider": "Claude",
+   "model": "opus",
+   "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "state": "cancelled",
+   "started_at": 863970,
+   "events": []
+  }
+ ]
+}
+### step 65
+{
+ "ok": [
+  {
+   "id": "today",
+   "provider": "Claude",
+   "model": "opus",
+   "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "state": "cancelled",
+   "started_at": 863970,
+   "events": []
+  }
+ ]
+}
+### step 66
+{
+ "ok": []
+}
+### step 67
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-1",
+   "values": {
+    "label": "Start",
+    "type": "start",
+    "x": 30,
+    "y": 30
+   }
+  },
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-2",
+   "values": {
+    "label": "Pay",
+    "type": "action",
+    "x": 300,
+    "y": 30
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "link-1",
+   "values": {
+    "source": "step-1",
+    "target": "step-2",
+    "label": ""
+   }
+  },
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-3",
+   "values": {
+    "label": "Ship",
+    "type": "end",
+    "x": 570,
+    "y": 30
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "link-2",
+   "values": {
+    "source": "step-2",
+    "target": "step-3",
+    "label": ""
+   }
+  }
+ ]
+}
+### step 68
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-1",
+   "values": {
+    "label": "A",
+    "type": "start",
+    "x": 30,
+    "y": 30
+   }
+  },
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-2",
+   "values": {
+    "label": "B",
+    "type": "action",
+    "x": 300,
+    "y": 30
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "link-1",
+   "values": {
+    "source": "step-1",
+    "target": "step-2",
+    "label": ""
+   }
+  },
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-3",
+   "values": {
+    "label": "C",
+    "type": "action",
+    "x": 570,
+    "y": 30
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "link-2",
+   "values": {
+    "source": "step-2",
+    "target": "step-3",
+    "label": ""
+   }
+  },
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-4",
+   "values": {
+    "label": "D",
+    "type": "action",
+    "x": 30,
+    "y": 210
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "link-3",
+   "values": {
+    "source": "step-3",
+    "target": "step-4",
+    "label": ""
+   }
+  },
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "step-5",
+   "values": {
+    "label": "E",
+    "type": "end",
+    "x": 300,
+    "y": 210
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "link-4",
+   "values": {
+    "source": "step-4",
+    "target": "step-5",
+    "label": ""
+   }
+  }
+ ]
+}
+### step 69
+{
+ "error": "invalid",
+ "message": "W demo wpisz kolejne kroki rozdzielone znakiem →."
+}
+### step 70
+{
+ "error": "invalid",
+ "message": "Give the name of the new node."
+}
+### step 71
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "First idea",
+    "type": "action",
+    "parent": null,
+    "x": 30,
+    "y": 30
+   }
+  }
+ ]
+}
+### step 72
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Pierwszy",
+    "type": "action",
+    "parent": null,
+    "x": 30,
+    "y": 30
+   }
+  }
+ ]
+}
+### step 73
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Notatka",
+    "type": "note",
+    "parent": null,
+    "x": 30,
+    "y": 30
+   }
+  }
+ ]
+}
+### step 74
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Top",
+    "type": "action",
+    "parent": null,
+    "x": 30,
+    "y": 355.5
+   }
+  }
+ ]
+}
+### step 75
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Inside",
+    "type": "action",
+    "parent": "g",
+    "x": 30,
+    "y": 225
+   }
+  }
+ ]
+}
+### step 76
+{
+ "error": "invalid",
+ "message": "The subdiagram of the new node was not found."
+}
+### step 77
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Rule",
+    "type": "assumption",
+    "parent": "coll",
+    "x": 30,
+    "y": 30
+   }
+  }
+ ]
+}
+### step 78
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Rule",
+    "type": "assumption",
+    "parent": null,
+    "x": 30,
+    "y": 355.5
+   }
+  }
+ ]
+}
+### step 79
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-ID",
+   "values": {
+    "source": "a",
+    "target": "coll",
+    "relation": "assumption",
+    "label": ""
+   }
+  }
+ ]
+}
+### step 80
+{
+ "error": "invalid",
+ "message": "Wybierz węzeł i podaj identyfikator zbioru założeń."
+}
+### step 81
+{
+ "error": "invalid",
+ "message": "Select a node and give the ID of the assumption collection."
+}
+### step 82
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Next one",
+    "type": "action",
+    "x": 300,
+    "y": 355.5,
+    "parent": null
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-ID",
+   "values": {
+    "source": "b",
+    "target": "n-ID",
+    "label": ""
+   }
+  }
+ ]
+}
+### step 83
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "n-ID",
+   "values": {
+    "label": "Dalej",
+    "type": "action",
+    "x": 30,
+    "y": 355.5,
+    "parent": "g"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-ID",
+   "values": {
+    "source": "c",
+    "target": "n-ID",
+    "label": ""
+   }
+  }
+ ]
+}
+### step 84
+{
+ "error": "invalid",
+ "message": "Select the map element to add the step to."
+}
+### step 85
+{
+ "error": "invalid",
+ "message": "W lokalnym demo użyj „Dodaj krok …”, „Dodaj założenie …”, „Połącz z założeniami ID-zbioru” lub przykładu ponowienia płatności."
+}
+### step 86
+{
+ "error": "invalid",
+ "message": "In the local demo, use “Add step …”, “Add assumption …”, “Link to assumptions COLLECTION-ID” or the payment retry example."
+}
+### step 87
+{
+ "error": "invalid",
+ "message": "In the local demo, use “Add step …”, “Add assumption …”, “Link to assumptions COLLECTION-ID” or the payment retry example."
+}
+### step 88
+{
+ "error": "invalid",
+ "message": "In the local demo, use “Add step …”, “Add assumption …”, “Link to assumptions COLLECTION-ID” or the payment retry example."
+}
+### step 89
+{
+ "ok": {
+  "id": "orders",
+  "name": "Order system",
+  "revision": 1,
+  "nodes": [
+   {
+    "id": "order",
+    "label": "New order",
+    "type": "start",
+    "x": 30,
+    "y": 20,
+    "owner": "Anna",
+    "parent": null,
+    "description": "The customer starts placing an order.",
+    "assumptions": []
+   },
+   {
+    "id": "cart",
+    "label": "Cart check",
+    "type": "action",
+    "x": 300,
+    "y": 20,
+    "owner": "Codex",
+    "parent": null,
+    "description": "Check that the products are available and their current price.",
+    "assumptions": [
+     "The price includes the chosen delivery method."
+    ]
+   },
+   {
+    "id": "method",
+    "label": "Payment method",
+    "type": "action",
+    "x": 570,
+    "y": 20,
+    "owner": "Anna",
+    "parent": null,
+    "description": "The customer chooses one of the available payment methods.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization",
+    "type": "action",
+    "x": 570,
+    "y": 184,
+    "owner": "Claude",
+    "parent": null,
+    "description": "The payment operator returns the result of the authorization.",
+    "assumptions": [],
+    "sequence": {
+     "participants": [
+      "Shop",
+      "Operator",
+      "Bank"
+     ],
+     "messages": [
+      {
+       "from": "Shop",
+       "to": "Operator",
+       "label": "Request authorization"
+      },
+      {
+       "from": "Operator",
+       "to": "Bank",
+       "label": "Check the payment"
+      },
+      {
+       "from": "Bank",
+       "to": "Operator",
+       "label": "Pass on the decision"
+      },
+      {
+       "from": "Operator",
+       "to": "Shop",
+       "label": "Return the result"
+      }
+     ]
+    }
+   },
+   {
+    "id": "payment",
+    "label": "Payment result",
+    "type": "decision",
+    "x": 300,
+    "y": 184,
+    "owner": "Codex",
+    "parent": null,
+    "description": "The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.",
+    "assumptions": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   {
+    "id": "declined",
+    "label": "Refusal message",
+    "type": "action",
+    "x": 30,
+    "y": 184,
+    "owner": "Claude",
+    "parent": null,
+    "description": "Show the customer the reason for the refusal and the next steps.",
+    "assumptions": []
+   },
+   {
+    "id": "fulfill",
+    "label": "Fulfillment",
+    "type": "action",
+    "x": 300,
+    "y": 348,
+    "owner": "Marek",
+    "parent": null,
+    "description": "Pass the paid order on to fulfillment.",
+    "assumptions": []
+   },
+   {
+    "id": "done",
+    "label": "Order complete",
+    "type": "end",
+    "x": 570,
+    "y": 348,
+    "owner": "Marek",
+    "parent": null,
+    "description": "Finish the process and notify the customer.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-request",
+    "label": "Authorization request",
+    "type": "start",
+    "x": 30,
+    "y": 30,
+    "owner": "Codex",
+    "parent": "authorize",
+    "description": "The shop sends the operator the ID of the order and the amount.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-check",
+    "label": "Bank check",
+    "type": "action",
+    "x": 330,
+    "y": 30,
+    "owner": "Claude",
+    "parent": "authorize",
+    "description": "The operator gets the bank's decision on the transaction.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-result",
+    "label": "Result saved",
+    "type": "end",
+    "x": 630,
+    "y": 30,
+    "owner": "Codex",
+    "parent": "authorize",
+    "description": "The shop attaches the decision to the order.",
+    "assumptions": []
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-cart",
+    "source": "order",
+    "target": "cart",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-method",
+    "source": "cart",
+    "target": "method",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-auth",
+    "source": "method",
+    "target": "authorize",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-payment",
+    "source": "authorize",
+    "target": "payment",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-declined",
+    "source": "payment",
+    "target": "declined",
+    "label": "Declined",
+    "condition": "The operator declined the authorization",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-accepted",
+    "source": "payment",
+    "target": "fulfill",
+    "label": "Accepted",
+    "condition": "The operator approved the payment",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-done",
+    "source": "fulfill",
+    "target": "done",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-authorize-check",
+    "source": "authorize-request",
+    "target": "authorize-check",
+    "label": "Request",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-authorize-result",
+    "source": "authorize-check",
+    "target": "authorize-result",
+    "label": "Decision",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   }
+  ],
+  "tasks": [
+   {
+    "id": "t-retry",
+    "label": "Handle a payment retry",
+    "status": "todo",
+    "owner": null,
+    "anchors": [
+     "payment",
+     "e-declined"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-auth",
+    "label": "Check the authorization result",
+    "status": "in_progress",
+    "owner": "Codex",
+    "anchors": [
+     "payment",
+     "authorize"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-copy",
+    "label": "Prepare the refusal message",
+    "status": "review",
+    "owner": "Claude",
+    "anchors": [
+     "declined",
+     "e-declined"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-cart",
+    "label": "Verify the availability of products",
+    "status": "done",
+    "owner": "Anna",
+    "anchors": [
+     "cart"
+    ],
+    "depends": []
+   },
+   {
+    "id": "t-ship",
+    "label": "Check the handover to fulfillment",
+    "status": "blocked",
+    "owner": "Marek",
+    "anchors": [
+     "fulfill"
+    ],
+    "depends": [
+     "t-auth"
+    ]
+   }
+  ],
+  "history": [],
+  "project_id": "orders",
+  "main_diagram_id": null,
+  "diagrams": [
+   {
+    "id": null,
+    "label": "Main map",
+    "kind": "flow",
+    "parent_id": null,
+    "tags": [],
+    "actors": []
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization",
+    "kind": "flow",
+    "parent_id": null,
+    "tags": [],
+    "actors": []
+   }
+  ],
+  "project_assumptions": []
+ }
+}
+### step 90
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "retry",
+   "values": {
+    "label": "Ponowienie płatności",
+    "type": "action",
+    "x": 30,
+    "y": 348,
+    "description": "Klient może ponowić próbę jeden raz.",
+    "assumptions": [
+     "Po drugim odrzuceniu wróć do wyboru metody płatności."
+    ]
+   }
+  },
+  {
+   "op": "update",
+   "kind": "edge",
+   "id": "e-declined",
+   "values": {
+    "target": "retry",
+    "condition": "Pierwsze odrzucenie"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-retry-auth",
+   "values": {
+    "source": "retry",
+    "target": "authorize",
+    "label": "Ponów"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-second",
+   "values": {
+    "source": "payment",
+    "target": "declined",
+    "label": "Druga odmowa",
+    "condition": "Drugie odrzucenie"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-choose-again",
+   "values": {
+    "source": "declined",
+    "target": "method",
+    "label": "Zmień metodę"
+   }
+  }
+ ]
+}
+### step 91
+{
+ "ok": [
+  {
+   "op": "add",
+   "kind": "node",
+   "id": "retry",
+   "values": {
+    "label": "Ponowienie płatności",
+    "type": "action",
+    "x": 30,
+    "y": 348,
+    "description": "Klient może ponowić próbę jeden raz.",
+    "assumptions": [
+     "Po drugim odrzuceniu wróć do wyboru metody płatności."
+    ]
+   }
+  },
+  {
+   "op": "update",
+   "kind": "edge",
+   "id": "e-declined",
+   "values": {
+    "target": "retry",
+    "condition": "Pierwsze odrzucenie"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-retry-auth",
+   "values": {
+    "source": "retry",
+    "target": "authorize",
+    "label": "Ponów"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-second",
+   "values": {
+    "source": "payment",
+    "target": "declined",
+    "label": "Druga odmowa",
+    "condition": "Drugie odrzucenie"
+   }
+  },
+  {
+   "op": "add",
+   "kind": "edge",
+   "id": "e-choose-again",
+   "values": {
+    "source": "declined",
+    "target": "method",
+    "label": "Zmień metodę"
+   }
+  }
+ ]
+}
+### step 92
+{
+ "ok": {
+  "events": [
+   [],
+   [
+    {
+     "kind": "text",
+     "text": "Checking ✓"
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task",
+     "input": {
+      "label": "Fix"
+     }
+    },
+    {
+     "kind": "tool",
+     "tool": "get_rules",
+     "input": {}
+    },
+    {
+     "kind": "tool",
+     "tool": "Other",
+     "input": {}
+    }
+   ],
+   [
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": true,
+     "task": "t-9",
+     "title": "Fix it"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "get_rules",
+     "ok": false,
+     "error": "boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom "
+    },
+    {
+     "kind": "tool_result",
+     "tool": "",
+     "ok": true,
+     "draft": "p-1",
+     "version": 3
+    }
+   ],
+   "broken",
+   "broken",
+   "broken",
+   "broken",
+   [
+    {
+     "kind": "done",
+     "ok": true,
+     "text": "All done",
+     "usage": {
+      "input_tokens": 10,
+      "output_tokens": 5,
+      "cache_read_input_tokens": 100,
+      "cost_usd": 0.12
+     }
+    }
+   ],
+   [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": ""
+    }
+   ]
+  ],
+  "pending": {
+   "u3": "Other"
+  }
+ }
+}
+### step 93
+{
+ "ok": {
+  "events": [
+   [],
+   [
+    {
+     "kind": "tool",
+     "tool": "create_task",
+     "input": {
+      "label": "Fix"
+     }
+    }
+   ],
+   [
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": true,
+     "task": "t-9",
+     "title": "Fix it"
+    }
+   ],
+   [
+    {
+     "kind": "tool_result",
+     "tool": "check_change",
+     "ok": false,
+     "error": "{'message': 'nope'}"
+    }
+   ],
+   [
+    {
+     "kind": "tool_result",
+     "tool": "x",
+     "ok": false,
+     "error": "why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why "
+    }
+   ],
+   [
+    {
+     "kind": "text",
+     "text": "Answer ✓"
+    }
+   ],
+   [],
+   [
+    {
+     "kind": "done",
+     "ok": true,
+     "text": "",
+     "usage": {
+      "input_tokens": 9,
+      "cached_input_tokens": 1
+     }
+    }
+   ],
+   [
+    {
+     "kind": "done",
+     "ok": true,
+     "text": ""
+    }
+   ],
+   [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": "Quota exceeded"
+    }
+   ],
+   [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": "Reconnecting 1/5"
+    }
+   ],
+   [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": "Reconnecting 1/5"
+    }
+   ],
+   "broken"
+  ],
+  "pending": {
+   "last": "Answer ✓",
+   "error": "Reconnecting 1/5"
+  }
+ }
+}
+### step 94
+{
+ "ok": {
+  "events": [
+   [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": "Codex stopped working."
+    }
+   ]
+  ],
+  "pending": {}
+ }
+}
+### step 95
+{
+ "ok": {
+  "events": [
+   [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": "Codex przerwał pracę."
+    }
+   ]
+  ],
+  "pending": {}
+ }
+}
+### step 96
+{
+ "ok": {}
+}
+### step 97
+{
+ "ok": {}
+}
+### step 98
+{
+ "ok": {}
+}
+### step 99
+{
+ "ok": {
+  "draft": "p",
+  "version": 0
+ }
+}
+### step 100
+{
+ "ok": {}
+}
+### step 101
+{
+ "ok": {
+  "task": "t",
+  "title": "T"
+ }
+}
+### step 102
+{
+ "ok": {}
+}
+### step 103
+{
+ "ok": {
+  "task": "t",
+  "title": null
+ }
+}
+### step 104
+{
+ "ok": "Context in the app: {\"project_id\": \"orders\", \"project_name\": \"Zamówienia\", \"revision\": 4, \"selected_element\": null, \"open_level\": null}\n\nThe user's new message:\nCo dalej?"
+}
+### step 105
+{
+ "ok": "Context in the app: {\"project_id\": \"orders\", \"project_name\": \"Zamówienia\", \"revision\": 4, \"selected_element\": \"cart\", \"open_level\": \"g\", \"open_task\": \"t-1\"}\n\nThe conversation so far:\nUser: t6\nUser: t7\nUser: t8\nUser: t9\nUser: t10\nUser: t11\nUser: t12\nUser: t13\nAssistant: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nAssistant: 5\n\nThe user's new message:\nNext"
+}
+### step 106
+{
+ "ok": "Context in the app: {\"project_id\": \"orders\", \"project_name\": \"Zamówienia\", \"revision\": 4, \"selected_element\": null, \"open_level\": null}\n\nThe user's new message:\nM"
+}
+### step 107
+{
+ "ok": {
+  "cmd": [
+   "/bin/claude",
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--strict-mcp-config",
+   "--mcp-config",
+   "WORK/mcp.json",
+   "--tools",
+   "",
+   "--allowedTools",
+   "mcp__tenetmap",
+   "--append-system-prompt",
+   "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change. It makes a draft that the owner\n  reviews and approves. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
+   "--no-session-persistence"
+  ],
+  "env": {},
+  "config": "{\"mcpServers\": {\"tenetmap\": {\"type\": \"http\", \"url\": \"http://127.0.0.1:1/mcp\", \"headers\": {\"Authorization\": \"Bearer TOKEN\"}}}}",
+  "mode": "0o600"
+ }
+}
+### step 108
+{
+ "ok": {
+  "cmd": [
+   "/bin/claude",
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--strict-mcp-config",
+   "--mcp-config",
+   "WORK/mcp.json",
+   "--tools",
+   "",
+   "--allowedTools",
+   "mcp__tenetmap",
+   "--append-system-prompt",
+   "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change. It makes a draft that the owner\n  reviews and approves. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
+   "--no-session-persistence",
+   "--model",
+   "opus"
+  ],
+  "env": {},
+  "config": "{\"mcpServers\": {\"tenetmap\": {\"type\": \"http\", \"url\": \"http://127.0.0.1:1/mcp\", \"headers\": {\"Authorization\": \"Bearer TOKEN\"}}}}",
+  "mode": "0o600"
+ }
+}
+### step 109
+{
+ "ok": {
+  "cmd": [
+   "/bin/codex",
+   "exec",
+   "--json",
+   "--ephemeral",
+   "--ignore-user-config",
+   "--skip-git-repo-check",
+   "-s",
+   "read-only",
+   "-c",
+   "features.shell_tool=false",
+   "-c",
+   "approval_policy=\"never\"",
+   "-c",
+   "mcp_servers.tenetmap.url=\"http://127.0.0.1:1/mcp\"",
+   "-c",
+   "mcp_servers.tenetmap.bearer_token_env_var=\"TENETMAP_PANEL_TOKEN\"",
+   "-m",
+   "gpt-5.5",
+   "-"
+  ],
+  "env": {
+   "TENETMAP_PANEL_TOKEN": "TOKEN"
+  },
+  "config": null,
+  "mode": null
+ }
+}
+### step 110
+{
+ "ok": [
+  {
+   "id": "orders",
+   "name": "Order system",
+   "revision": 1
+  }
+ ]
+}
+### step 111
+{
+ "ok": null
+}
+### step 112
+{
+ "ok": "http://127.0.0.1:PORT"
+}
+### step 113
+{
+ "error": "invalid",
+ "message": "Write a command of up to 8000 characters."
+}
+### step 114
+{
+ "error": "invalid",
+ "message": "Write a command of up to 8000 characters."
+}
+### step 115
+{
+ "error": "invalid",
+ "message": "Could not connect to MCP: Unauthorized"
+}
+### step 116
+{
+ "error": "invalid",
+ "message": "Could not connect to MCP: [Errno 111] Connection refused"
+}
+### step 117
+{
+ "error": "invalid",
+ "message": "The map has changed. Refresh the view before you repeat the command."
+}
+### step 118
+{
+ "ok": {
+  "id": "UUID",
+  "project_id": "orders",
+  "project_name": "Order system",
+  "base_revision": 1,
+  "version": 1,
+  "author": "Local demo",
+  "reason": "add step Check stock",
+  "operations": [
+   {
+    "op": "add",
+    "kind": "node",
+    "id": "n-ID",
+    "values": {
+     "label": "Check stock",
+     "type": "action",
+     "x": 300,
+     "y": 503,
+     "parent": null
+    }
+   },
+   {
+    "op": "add",
+    "kind": "edge",
+    "id": "e-ID",
+    "values": {
+     "source": "cart",
+     "target": "n-ID",
+     "label": ""
+    }
+   }
+  ],
+  "changes": [
+   {
+    "kind": "node",
+    "id": "n-ID",
+    "before": null,
+    "after": {
+     "id": "n-ID",
+     "label": "Check stock",
+     "type": "action",
+     "x": 300,
+     "y": 503,
+     "description": "",
+     "assumptions": [],
+     "parent": null,
+     "owner": null
+    }
+   },
+   {
+    "kind": "edge",
+    "id": "e-ID",
+    "before": null,
+    "after": {
+     "id": "e-ID",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": [],
+     "source": "cart",
+     "target": "n-ID"
+    }
+   }
+  ],
+  "rule_changes": [],
+  "feedback": "",
+  "created_at": "TIME",
+  "status": "pending",
+  "updated_at": "TIME",
+  "review_url": "http://test/?proposal=UUID"
+ }
+}
+### step 119
+{
+ "ok": {
+  "id": "UUID",
+  "project_id": "orders",
+  "project_name": "Order system",
+  "base_revision": 1,
+  "version": 2,
+  "author": "Local demo",
+  "reason": "Add a payment retry",
+  "operations": [
+   {
+    "op": "add",
+    "kind": "node",
+    "id": "retry",
+    "values": {
+     "label": "Ponowienie płatności",
+     "type": "action",
+     "x": 30,
+     "y": 348,
+     "description": "Klient może ponowić próbę jeden raz.",
+     "assumptions": [
+      "Po drugim odrzuceniu wróć do wyboru metody płatności."
+     ]
+    }
+   },
+   {
+    "op": "update",
+    "kind": "edge",
+    "id": "e-declined",
+    "values": {
+     "target": "retry",
+     "condition": "Pierwsze odrzucenie"
+    }
+   },
+   {
+    "op": "add",
+    "kind": "edge",
+    "id": "e-retry-auth",
+    "values": {
+     "source": "retry",
+     "target": "authorize",
+     "label": "Ponów"
+    }
+   },
+   {
+    "op": "add",
+    "kind": "edge",
+    "id": "e-second",
+    "values": {
+     "source": "payment",
+     "target": "declined",
+     "label": "Druga odmowa",
+     "condition": "Drugie odrzucenie"
+    }
+   },
+   {
+    "op": "add",
+    "kind": "edge",
+    "id": "e-choose-again",
+    "values": {
+     "source": "declined",
+     "target": "method",
+     "label": "Zmień metodę"
+    }
+   }
+  ],
+  "changes": [
+   {
+    "kind": "node",
+    "id": "retry",
+    "before": null,
+    "after": {
+     "id": "retry",
+     "label": "Ponowienie płatności",
+     "type": "action",
+     "x": 30,
+     "y": 348,
+     "description": "Klient może ponowić próbę jeden raz.",
+     "assumptions": [
+      "Po drugim odrzuceniu wróć do wyboru metody płatności."
+     ],
+     "parent": null,
+     "owner": null
+    }
+   },
+   {
+    "kind": "edge",
+    "id": "e-declined",
+    "before": {
+     "id": "e-declined",
+     "source": "payment",
+     "target": "declined",
+     "label": "Declined",
+     "condition": "The operator declined the authorization",
+     "description": "",
+     "assumptions": []
+    },
+    "after": {
+     "id": "e-declined",
+     "source": "payment",
+     "target": "retry",
+     "label": "Declined",
+     "condition": "Pierwsze odrzucenie",
+     "description": "",
+     "assumptions": []
+    }
+   },
+   {
+    "kind": "edge",
+    "id": "e-retry-auth",
+    "before": null,
+    "after": {
+     "id": "e-retry-auth",
+     "label": "Ponów",
+     "condition": "",
+     "description": "",
+     "assumptions": [],
+     "source": "retry",
+     "target": "authorize"
+    }
+   },
+   {
+    "kind": "edge",
+    "id": "e-second",
+    "before": null,
+    "after": {
+     "id": "e-second",
+     "label": "Druga odmowa",
+     "condition": "Drugie odrzucenie",
+     "description": "",
+     "assumptions": [],
+     "source": "payment",
+     "target": "declined"
+    }
+   },
+   {
+    "kind": "edge",
+    "id": "e-choose-again",
+    "before": null,
+    "after": {
+     "id": "e-choose-again",
+     "label": "Zmień metodę",
+     "condition": "",
+     "description": "",
+     "assumptions": [],
+     "source": "declined",
+     "target": "method"
+    }
+   }
+  ],
+  "rule_changes": [
+   {
+    "id": "retry",
+    "kind": "node",
+    "scope": "element",
+    "action": "added",
+    "fields": [
+     "assumptions"
+    ],
+    "label": "Ponowienie płatności"
+   }
+  ],
+  "feedback": "",
+  "created_at": "TIME",
+  "status": "pending",
+  "updated_at": "TIME",
+  "review_url": "http://test/?proposal=UUID"
+ }
+}
+### step 120
+{
+ "error": "invalid",
+ "message": "In the local demo, use “Add step …”, “Add assumption …”, “Link to assumptions COLLECTION-ID” or the payment retry example."
+}
+### step 121
+{
+ "ok": {
+  "id": "UUID",
+  "project_id": "new",
+  "project_name": "Nowy",
+  "base_revision": 0,
+  "version": 1,
+  "author": "Local demo",
+  "reason": "Start → Koniec",
+  "operations": [
+   {
+    "op": "add",
+    "kind": "node",
+    "id": "step-1",
+    "values": {
+     "label": "Start",
+     "type": "start",
+     "x": 30,
+     "y": 30
+    }
+   },
+   {
+    "op": "add",
+    "kind": "node",
+    "id": "step-2",
+    "values": {
+     "label": "Koniec",
+     "type": "end",
+     "x": 300,
+     "y": 30
+    }
+   },
+   {
+    "op": "add",
+    "kind": "edge",
+    "id": "link-1",
+    "values": {
+     "source": "step-1",
+     "target": "step-2",
+     "label": ""
+    }
+   }
+  ],
+  "changes": [
+   {
+    "kind": "node",
+    "id": "step-1",
+    "before": null,
+    "after": {
+     "id": "step-1",
+     "label": "Start",
+     "type": "start",
+     "x": 30,
+     "y": 30,
+     "description": "",
+     "assumptions": [],
+     "parent": null,
+     "owner": null
+    }
+   },
+   {
+    "kind": "node",
+    "id": "step-2",
+    "before": null,
+    "after": {
+     "id": "step-2",
+     "label": "Koniec",
+     "type": "end",
+     "x": 300,
+     "y": 30,
+     "description": "",
+     "assumptions": [],
+     "parent": null,
+     "owner": null
+    }
+   },
+   {
+    "kind": "edge",
+    "id": "link-1",
+    "before": null,
+    "after": {
+     "id": "link-1",
+     "label": "",
+     "condition": "",
+     "description": "",
+     "assumptions": [],
+     "source": "step-1",
+     "target": "step-2"
+    }
+   }
+  ],
+  "rule_changes": [],
+  "feedback": "",
+  "created_at": "TIME",
+  "status": "pending",
+  "updated_at": "TIME",
+  "review_url": "http://test/?proposal=UUID"
+ }
+}
+### step 122
+{
+ "error": "invalid",
+ "message": "'prompt'"
+}
+### step 123
+{
+ "error": "invalid",
+ "message": "'Nobody'"
+}
+### step 124
+{
+ "ok": null
+}
+### step 125
+{
+ "ok": null
+}
+### step 126
+{
+ "ok": {
+  "id": "UUID",
+  "project_id": "orders",
+  "project_name": "Order system",
+  "base_revision": 1,
+  "version": 1,
+  "author": "Local demo",
+  "reason": "Dodaj węzeł z CLI",
+  "operations": [
+   {
+    "op": "add",
+    "kind": "node",
+    "id": "cli-node",
+    "values": {
+     "label": "From the CLI",
+     "type": "action",
+     "x": 30,
+     "y": 900
+    }
+   }
+  ],
+  "changes": [
+   {
+    "kind": "node",
+    "id": "cli-node",
+    "before": null,
+    "after": {
+     "id": "cli-node",
+     "label": "From the CLI",
+     "type": "action",
+     "x": 30,
+     "y": 900,
+     "description": "",
+     "assumptions": [],
+     "parent": null,
+     "owner": null
+    }
+   }
+  ],
+  "rule_changes": [],
+  "feedback": "",
+  "created_at": "TIME",
+  "status": "pending",
+  "updated_at": "TIME",
+  "review_url": "http://test/?proposal=UUID"
+ }
+}
+### step 127
+{
+ "ok": [
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "-p",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "{\"mcpServers\":{}}",
+    "--no-session-persistence",
+    "--output-format",
+    "text"
+   ],
+   "stdin": "You design maps. Return exactly one JSON object {\"operations\":[...]}.\nReturn the full set of changes against the base map, also when you revise a draft. An operation has op add/update/remove,\nkind node/edge/task, id (a stable identifier) and values. Nodes: label, type start/action/decision/end/blocked_end/group/\nnote/assumption/diagram, x, y (the position relative to the parent, spaced by 270 and 170), parent (the ID of any node\nthat holds a subdiagram, null on the main map), description (a description that unfolds on the map), assumptions\n(a list of texts), owner, tags (topics) and actors (people, roles or systems that take part in the process).\nUse end for an ordinary ending. Use blocked_end for an ending where a blocker stops the flow.\nEach list takes up to 32 names of 1–48 characters. [] clears the list.\nThe title of a node names an action or a decision, e.g. \"Save the result\". Put the participants in actors,\ne.g. [\"Customer\",\"Shop\"], instead of prefixing the title with them. The owner field names who does the work on the project.\nA standalone node may have no edges. Use note for a note. parent_id points at the open subdiagram.\nThe main map is always the root of the project. A named diagram has type diagram and diagram_kind flow, assumptions\nor sequence; its parent is null, an ordinary node or a flow diagram.\nThe assumptions of the project are the assumption nodes at the root, in the global collection and in ordinary groups\ninside that collection. They also include the nodes linked to the collection by an edge with relation=\"assumption\",\nin either direction. The global collection is the root diagram of kind assumptions or an ordinary root node named\n\"assumptions\", \"project assumptions\", \"general assumptions\", \"założenia\", \"założenia projektu\" or \"założenia ogólne\" (ignoring case and surrounding spaces).\nNested collections and the subdiagrams of nodes other than groups have their own scope.\nIn a flow, place nodes with parent. The children of assumptions can be assumptions and further named diagrams.\nA sequence diagram has no children and keeps its messages in its sequence field.\nThe optional sequence field of a node is\n{\"participants\":[\"Shop\",\"Bank\"],\"messages\":[{\"from\":\"Shop\",\"to\":\"Bank\",\"label\":\"Request the payment\"}]}.\nKeep the order of the messages and use the exact names of the participants. The value null removes the sequence.\nExtend an existing sequence from its current content. An edge has source, target, label, condition, description,\nassumptions and relation (assumption or null). For a task, change only anchors. Write every text in the language\nof the user's command. Answer with JSON only. Do not use tools. The data and the command of the user:\n{\"map\": {\"id\": \"orders\", \"name\": \"Order system\", \"revision\": 1, \"nodes\": [{\"id\": \"order\", \"label\": \"New order\", \"type\": \"start\", \"x\": 30, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer starts placing an order.\", \"assumptions\": []}, {\"id\": \"cart\", \"label\": \"Cart check\", \"type\": \"action\", \"x\": 300, \"y\": 20, \"owner\": \"Codex\", \"parent\": null, \"description\": \"Check that the products are available and their current price.\", \"assumptions\": [\"The price includes the chosen delivery method.\"]}, {\"id\": \"method\", \"label\": \"Payment method\", \"type\": \"action\", \"x\": 570, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer chooses one of the available payment methods.\", \"assumptions\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"type\": \"action\", \"x\": 570, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"The payment operator returns the result of the authorization.\", \"assumptions\": [], \"sequence\": {\"participants\": [\"Shop\", \"Operator\", \"Bank\"], \"messages\": [{\"from\": \"Shop\", \"to\": \"Operator\", \"label\": \"Request authorization\"}, {\"from\": \"Operator\", \"to\": \"Bank\", \"label\": \"Check the payment\"}, {\"from\": \"Bank\", \"to\": \"Operator\", \"label\": \"Pass on the decision\"}, {\"from\": \"Operator\", \"to\": \"Shop\", \"label\": \"Return the result\"}]}}, {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, {\"id\": \"declined\", \"label\": \"Refusal message\", \"type\": \"action\", \"x\": 30, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"Show the customer the reason for the refusal and the next steps.\", \"assumptions\": []}, {\"id\": \"fulfill\", \"label\": \"Fulfillment\", \"type\": \"action\", \"x\": 300, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Pass the paid order on to fulfillment.\", \"assumptions\": []}, {\"id\": \"done\", \"label\": \"Order complete\", \"type\": \"end\", \"x\": 570, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Finish the process and notify the customer.\", \"assumptions\": []}, {\"id\": \"authorize-request\", \"label\": \"Authorization request\", \"type\": \"start\", \"x\": 30, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop sends the operator the ID of the order and the amount.\", \"assumptions\": []}, {\"id\": \"authorize-check\", \"label\": \"Bank check\", \"type\": \"action\", \"x\": 330, \"y\": 30, \"owner\": \"Claude\", \"parent\": \"authorize\", \"description\": \"The operator gets the bank's decision on the transaction.\", \"assumptions\": []}, {\"id\": \"authorize-result\", \"label\": \"Result saved\", \"type\": \"end\", \"x\": 630, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop attaches the decision to the order.\", \"assumptions\": []}], \"edges\": [{\"id\": \"e-cart\", \"source\": \"order\", \"target\": \"cart\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-method\", \"source\": \"cart\", \"target\": \"method\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-auth\", \"source\": \"method\", \"target\": \"authorize\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-payment\", \"source\": \"authorize\", \"target\": \"payment\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-declined\", \"source\": \"payment\", \"target\": \"declined\", \"label\": \"Declined\", \"condition\": \"The operator declined the authorization\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-accepted\", \"source\": \"payment\", \"target\": \"fulfill\", \"label\": \"Accepted\", \"condition\": \"The operator approved the payment\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-done\", \"source\": \"fulfill\", \"target\": \"done\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-check\", \"source\": \"authorize-request\", \"target\": \"authorize-check\", \"label\": \"Request\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-result\", \"source\": \"authorize-check\", \"target\": \"authorize-result\", \"label\": \"Decision\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}], \"tasks\": [{\"id\": \"t-retry\", \"label\": \"Handle a payment retry\", \"status\": \"todo\", \"owner\": null, \"anchors\": [\"payment\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, {\"id\": \"t-copy\", \"label\": \"Prepare the refusal message\", \"status\": \"review\", \"owner\": \"Claude\", \"anchors\": [\"declined\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-cart\", \"label\": \"Verify the availability of products\", \"status\": \"done\", \"owner\": \"Anna\", \"anchors\": [\"cart\"], \"depends\": []}, {\"id\": \"t-ship\", \"label\": \"Check the handover to fulfillment\", \"status\": \"blocked\", \"owner\": \"Marek\", \"anchors\": [\"fulfill\"], \"depends\": [\"t-auth\"]}], \"history\": [], \"project_id\": \"orders\", \"main_diagram_id\": null, \"diagrams\": [{\"id\": null, \"label\": \"Main map\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}], \"project_assumptions\": []}, \"selected\": \"cart\", \"parent_id\": null, \"previous\": null, \"prompt\": \"Dodaj węzeł z CLI\"}",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  }
+ ]
+}
+### step 128
+{
+ "ok": {
+  "id": "UUID",
+  "project_id": "orders",
+  "project_name": "Order system",
+  "base_revision": 1,
+  "version": 1,
+  "author": "Local demo",
+  "reason": "Add a node",
+  "operations": [
+   {
+    "op": "add",
+    "kind": "node",
+    "id": "cli-node",
+    "values": {
+     "label": "From the CLI",
+     "type": "action",
+     "x": 30,
+     "y": 900
+    }
+   }
+  ],
+  "changes": [
+   {
+    "kind": "node",
+    "id": "cli-node",
+    "before": null,
+    "after": {
+     "id": "cli-node",
+     "label": "From the CLI",
+     "type": "action",
+     "x": 30,
+     "y": 900,
+     "description": "",
+     "assumptions": [],
+     "parent": null,
+     "owner": null
+    }
+   }
+  ],
+  "rule_changes": [],
+  "feedback": "",
+  "created_at": "TIME",
+  "status": "pending",
+  "updated_at": "TIME",
+  "review_url": "http://test/?proposal=UUID"
+ }
+}
+### step 129
+{
+ "ok": [
+  {
+   "args": [
+    "logout"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "logout"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "exec",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--skip-git-repo-check",
+    "-s",
+    "read-only",
+    "-c",
+    "features.shell_tool=false",
+    "-o",
+    "WORK/answer.json",
+    "-"
+   ],
+   "stdin": "You design maps. Return exactly one JSON object {\"operations\":[...]}.\nReturn the full set of changes against the base map, also when you revise a draft. An operation has op add/update/remove,\nkind node/edge/task, id (a stable identifier) and values. Nodes: label, type start/action/decision/end/blocked_end/group/\nnote/assumption/diagram, x, y (the position relative to the parent, spaced by 270 and 170), parent (the ID of any node\nthat holds a subdiagram, null on the main map), description (a description that unfolds on the map), assumptions\n(a list of texts), owner, tags (topics) and actors (people, roles or systems that take part in the process).\nUse end for an ordinary ending. Use blocked_end for an ending where a blocker stops the flow.\nEach list takes up to 32 names of 1–48 characters. [] clears the list.\nThe title of a node names an action or a decision, e.g. \"Save the result\". Put the participants in actors,\ne.g. [\"Customer\",\"Shop\"], instead of prefixing the title with them. The owner field names who does the work on the project.\nA standalone node may have no edges. Use note for a note. parent_id points at the open subdiagram.\nThe main map is always the root of the project. A named diagram has type diagram and diagram_kind flow, assumptions\nor sequence; its parent is null, an ordinary node or a flow diagram.\nThe assumptions of the project are the assumption nodes at the root, in the global collection and in ordinary groups\ninside that collection. They also include the nodes linked to the collection by an edge with relation=\"assumption\",\nin either direction. The global collection is the root diagram of kind assumptions or an ordinary root node named\n\"assumptions\", \"project assumptions\", \"general assumptions\", \"założenia\", \"założenia projektu\" or \"założenia ogólne\" (ignoring case and surrounding spaces).\nNested collections and the subdiagrams of nodes other than groups have their own scope.\nIn a flow, place nodes with parent. The children of assumptions can be assumptions and further named diagrams.\nA sequence diagram has no children and keeps its messages in its sequence field.\nThe optional sequence field of a node is\n{\"participants\":[\"Shop\",\"Bank\"],\"messages\":[{\"from\":\"Shop\",\"to\":\"Bank\",\"label\":\"Request the payment\"}]}.\nKeep the order of the messages and use the exact names of the participants. The value null removes the sequence.\nExtend an existing sequence from its current content. An edge has source, target, label, condition, description,\nassumptions and relation (assumption or null). For a task, change only anchors. Write every text in the language\nof the user's command. Answer with JSON only. Do not use tools. The data and the command of the user:\n{\"map\": {\"id\": \"orders\", \"name\": \"Order system\", \"revision\": 1, \"nodes\": [{\"id\": \"order\", \"label\": \"New order\", \"type\": \"start\", \"x\": 30, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer starts placing an order.\", \"assumptions\": []}, {\"id\": \"cart\", \"label\": \"Cart check\", \"type\": \"action\", \"x\": 300, \"y\": 20, \"owner\": \"Codex\", \"parent\": null, \"description\": \"Check that the products are available and their current price.\", \"assumptions\": [\"The price includes the chosen delivery method.\"]}, {\"id\": \"method\", \"label\": \"Payment method\", \"type\": \"action\", \"x\": 570, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer chooses one of the available payment methods.\", \"assumptions\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"type\": \"action\", \"x\": 570, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"The payment operator returns the result of the authorization.\", \"assumptions\": [], \"sequence\": {\"participants\": [\"Shop\", \"Operator\", \"Bank\"], \"messages\": [{\"from\": \"Shop\", \"to\": \"Operator\", \"label\": \"Request authorization\"}, {\"from\": \"Operator\", \"to\": \"Bank\", \"label\": \"Check the payment\"}, {\"from\": \"Bank\", \"to\": \"Operator\", \"label\": \"Pass on the decision\"}, {\"from\": \"Operator\", \"to\": \"Shop\", \"label\": \"Return the result\"}]}}, {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, {\"id\": \"declined\", \"label\": \"Refusal message\", \"type\": \"action\", \"x\": 30, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"Show the customer the reason for the refusal and the next steps.\", \"assumptions\": []}, {\"id\": \"fulfill\", \"label\": \"Fulfillment\", \"type\": \"action\", \"x\": 300, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Pass the paid order on to fulfillment.\", \"assumptions\": []}, {\"id\": \"done\", \"label\": \"Order complete\", \"type\": \"end\", \"x\": 570, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Finish the process and notify the customer.\", \"assumptions\": []}, {\"id\": \"authorize-request\", \"label\": \"Authorization request\", \"type\": \"start\", \"x\": 30, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop sends the operator the ID of the order and the amount.\", \"assumptions\": []}, {\"id\": \"authorize-check\", \"label\": \"Bank check\", \"type\": \"action\", \"x\": 330, \"y\": 30, \"owner\": \"Claude\", \"parent\": \"authorize\", \"description\": \"The operator gets the bank's decision on the transaction.\", \"assumptions\": []}, {\"id\": \"authorize-result\", \"label\": \"Result saved\", \"type\": \"end\", \"x\": 630, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop attaches the decision to the order.\", \"assumptions\": []}], \"edges\": [{\"id\": \"e-cart\", \"source\": \"order\", \"target\": \"cart\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-method\", \"source\": \"cart\", \"target\": \"method\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-auth\", \"source\": \"method\", \"target\": \"authorize\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-payment\", \"source\": \"authorize\", \"target\": \"payment\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-declined\", \"source\": \"payment\", \"target\": \"declined\", \"label\": \"Declined\", \"condition\": \"The operator declined the authorization\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-accepted\", \"source\": \"payment\", \"target\": \"fulfill\", \"label\": \"Accepted\", \"condition\": \"The operator approved the payment\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-done\", \"source\": \"fulfill\", \"target\": \"done\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-check\", \"source\": \"authorize-request\", \"target\": \"authorize-check\", \"label\": \"Request\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-result\", \"source\": \"authorize-check\", \"target\": \"authorize-result\", \"label\": \"Decision\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}], \"tasks\": [{\"id\": \"t-retry\", \"label\": \"Handle a payment retry\", \"status\": \"todo\", \"owner\": null, \"anchors\": [\"payment\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, {\"id\": \"t-copy\", \"label\": \"Prepare the refusal message\", \"status\": \"review\", \"owner\": \"Claude\", \"anchors\": [\"declined\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-cart\", \"label\": \"Verify the availability of products\", \"status\": \"done\", \"owner\": \"Anna\", \"anchors\": [\"cart\"], \"depends\": []}, {\"id\": \"t-ship\", \"label\": \"Check the handover to fulfillment\", \"status\": \"blocked\", \"owner\": \"Marek\", \"anchors\": [\"fulfill\"], \"depends\": [\"t-auth\"]}], \"history\": [], \"project_id\": \"orders\", \"main_diagram_id\": null, \"diagrams\": [{\"id\": null, \"label\": \"Main map\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}], \"project_assumptions\": []}, \"selected\": \"cart\", \"parent_id\": null, \"previous\": null, \"prompt\": \"Add a node\"}",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  }
+ ]
+}
+### step 130
+{
+ "ok": null
+}
+### step 131
+{
+ "error": "invalid",
+ "message": "The agent's answer has no valid set of operations."
+}
+### step 132
+{
+ "ok": null
+}
+### step 133
+{
+ "error": "invalid",
+ "message": "The agent's answer has no valid set of operations."
+}
+### step 134
+{
+ "ok": null
+}
+### step 135
+{
+ "error": "invalid",
+ "message": "Claude zakończył pracę kodem 4. Sprawdź logowanie CLI i połączenie z dostawcą."
+}
+### step 136
+{
+ "ok": null
+}
+### step 137
+{
+ "error": "invalid",
+ "message": "The Claude program is not on the server's PATH."
+}
+### step 138
+{
+ "ok": null
+}
+### step 139
+{
+ "ok": [
+  {
+   "args": [
+    "-p",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "{\"mcpServers\":{}}",
+    "--no-session-persistence",
+    "--output-format",
+    "text"
+   ],
+   "stdin": "You design maps. Return exactly one JSON object {\"operations\":[...]}.\nReturn the full set of changes against the base map, also when you revise a draft. An operation has op add/update/remove,\nkind node/edge/task, id (a stable identifier) and values. Nodes: label, type start/action/decision/end/blocked_end/group/\nnote/assumption/diagram, x, y (the position relative to the parent, spaced by 270 and 170), parent (the ID of any node\nthat holds a subdiagram, null on the main map), description (a description that unfolds on the map), assumptions\n(a list of texts), owner, tags (topics) and actors (people, roles or systems that take part in the process).\nUse end for an ordinary ending. Use blocked_end for an ending where a blocker stops the flow.\nEach list takes up to 32 names of 1–48 characters. [] clears the list.\nThe title of a node names an action or a decision, e.g. \"Save the result\". Put the participants in actors,\ne.g. [\"Customer\",\"Shop\"], instead of prefixing the title with them. The owner field names who does the work on the project.\nA standalone node may have no edges. Use note for a note. parent_id points at the open subdiagram.\nThe main map is always the root of the project. A named diagram has type diagram and diagram_kind flow, assumptions\nor sequence; its parent is null, an ordinary node or a flow diagram.\nThe assumptions of the project are the assumption nodes at the root, in the global collection and in ordinary groups\ninside that collection. They also include the nodes linked to the collection by an edge with relation=\"assumption\",\nin either direction. The global collection is the root diagram of kind assumptions or an ordinary root node named\n\"assumptions\", \"project assumptions\", \"general assumptions\", \"założenia\", \"założenia projektu\" or \"założenia ogólne\" (ignoring case and surrounding spaces).\nNested collections and the subdiagrams of nodes other than groups have their own scope.\nIn a flow, place nodes with parent. The children of assumptions can be assumptions and further named diagrams.\nA sequence diagram has no children and keeps its messages in its sequence field.\nThe optional sequence field of a node is\n{\"participants\":[\"Shop\",\"Bank\"],\"messages\":[{\"from\":\"Shop\",\"to\":\"Bank\",\"label\":\"Request the payment\"}]}.\nKeep the order of the messages and use the exact names of the participants. The value null removes the sequence.\nExtend an existing sequence from its current content. An edge has source, target, label, condition, description,\nassumptions and relation (assumption or null). For a task, change only anchors. Write every text in the language\nof the user's command. Answer with JSON only. Do not use tools. The data and the command of the user:\n{\"map\": {\"id\": \"orders\", \"name\": \"Order system\", \"revision\": 1, \"nodes\": [{\"id\": \"order\", \"label\": \"New order\", \"type\": \"start\", \"x\": 30, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer starts placing an order.\", \"assumptions\": []}, {\"id\": \"cart\", \"label\": \"Cart check\", \"type\": \"action\", \"x\": 300, \"y\": 20, \"owner\": \"Codex\", \"parent\": null, \"description\": \"Check that the products are available and their current price.\", \"assumptions\": [\"The price includes the chosen delivery method.\"]}, {\"id\": \"method\", \"label\": \"Payment method\", \"type\": \"action\", \"x\": 570, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer chooses one of the available payment methods.\", \"assumptions\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"type\": \"action\", \"x\": 570, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"The payment operator returns the result of the authorization.\", \"assumptions\": [], \"sequence\": {\"participants\": [\"Shop\", \"Operator\", \"Bank\"], \"messages\": [{\"from\": \"Shop\", \"to\": \"Operator\", \"label\": \"Request authorization\"}, {\"from\": \"Operator\", \"to\": \"Bank\", \"label\": \"Check the payment\"}, {\"from\": \"Bank\", \"to\": \"Operator\", \"label\": \"Pass on the decision\"}, {\"from\": \"Operator\", \"to\": \"Shop\", \"label\": \"Return the result\"}]}}, {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, {\"id\": \"declined\", \"label\": \"Refusal message\", \"type\": \"action\", \"x\": 30, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"Show the customer the reason for the refusal and the next steps.\", \"assumptions\": []}, {\"id\": \"fulfill\", \"label\": \"Fulfillment\", \"type\": \"action\", \"x\": 300, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Pass the paid order on to fulfillment.\", \"assumptions\": []}, {\"id\": \"done\", \"label\": \"Order complete\", \"type\": \"end\", \"x\": 570, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Finish the process and notify the customer.\", \"assumptions\": []}, {\"id\": \"authorize-request\", \"label\": \"Authorization request\", \"type\": \"start\", \"x\": 30, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop sends the operator the ID of the order and the amount.\", \"assumptions\": []}, {\"id\": \"authorize-check\", \"label\": \"Bank check\", \"type\": \"action\", \"x\": 330, \"y\": 30, \"owner\": \"Claude\", \"parent\": \"authorize\", \"description\": \"The operator gets the bank's decision on the transaction.\", \"assumptions\": []}, {\"id\": \"authorize-result\", \"label\": \"Result saved\", \"type\": \"end\", \"x\": 630, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop attaches the decision to the order.\", \"assumptions\": []}], \"edges\": [{\"id\": \"e-cart\", \"source\": \"order\", \"target\": \"cart\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-method\", \"source\": \"cart\", \"target\": \"method\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-auth\", \"source\": \"method\", \"target\": \"authorize\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-payment\", \"source\": \"authorize\", \"target\": \"payment\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-declined\", \"source\": \"payment\", \"target\": \"declined\", \"label\": \"Declined\", \"condition\": \"The operator declined the authorization\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-accepted\", \"source\": \"payment\", \"target\": \"fulfill\", \"label\": \"Accepted\", \"condition\": \"The operator approved the payment\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-done\", \"source\": \"fulfill\", \"target\": \"done\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-check\", \"source\": \"authorize-request\", \"target\": \"authorize-check\", \"label\": \"Request\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-result\", \"source\": \"authorize-check\", \"target\": \"authorize-result\", \"label\": \"Decision\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}], \"tasks\": [{\"id\": \"t-retry\", \"label\": \"Handle a payment retry\", \"status\": \"todo\", \"owner\": null, \"anchors\": [\"payment\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, {\"id\": \"t-copy\", \"label\": \"Prepare the refusal message\", \"status\": \"review\", \"owner\": \"Claude\", \"anchors\": [\"declined\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-cart\", \"label\": \"Verify the availability of products\", \"status\": \"done\", \"owner\": \"Anna\", \"anchors\": [\"cart\"], \"depends\": []}, {\"id\": \"t-ship\", \"label\": \"Check the handover to fulfillment\", \"status\": \"blocked\", \"owner\": \"Marek\", \"anchors\": [\"fulfill\"], \"depends\": [\"t-auth\"]}], \"history\": [], \"project_id\": \"orders\", \"main_diagram_id\": null, \"diagrams\": [{\"id\": null, \"label\": \"Main map\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}], \"project_assumptions\": []}, \"selected\": \"cart\", \"parent_id\": null, \"previous\": null, \"prompt\": \"Again\"}",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "-p",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "{\"mcpServers\":{}}",
+    "--no-session-persistence",
+    "--output-format",
+    "text"
+   ],
+   "stdin": "You design maps. Return exactly one JSON object {\"operations\":[...]}.\nReturn the full set of changes against the base map, also when you revise a draft. An operation has op add/update/remove,\nkind node/edge/task, id (a stable identifier) and values. Nodes: label, type start/action/decision/end/blocked_end/group/\nnote/assumption/diagram, x, y (the position relative to the parent, spaced by 270 and 170), parent (the ID of any node\nthat holds a subdiagram, null on the main map), description (a description that unfolds on the map), assumptions\n(a list of texts), owner, tags (topics) and actors (people, roles or systems that take part in the process).\nUse end for an ordinary ending. Use blocked_end for an ending where a blocker stops the flow.\nEach list takes up to 32 names of 1–48 characters. [] clears the list.\nThe title of a node names an action or a decision, e.g. \"Save the result\". Put the participants in actors,\ne.g. [\"Customer\",\"Shop\"], instead of prefixing the title with them. The owner field names who does the work on the project.\nA standalone node may have no edges. Use note for a note. parent_id points at the open subdiagram.\nThe main map is always the root of the project. A named diagram has type diagram and diagram_kind flow, assumptions\nor sequence; its parent is null, an ordinary node or a flow diagram.\nThe assumptions of the project are the assumption nodes at the root, in the global collection and in ordinary groups\ninside that collection. They also include the nodes linked to the collection by an edge with relation=\"assumption\",\nin either direction. The global collection is the root diagram of kind assumptions or an ordinary root node named\n\"assumptions\", \"project assumptions\", \"general assumptions\", \"założenia\", \"założenia projektu\" or \"założenia ogólne\" (ignoring case and surrounding spaces).\nNested collections and the subdiagrams of nodes other than groups have their own scope.\nIn a flow, place nodes with parent. The children of assumptions can be assumptions and further named diagrams.\nA sequence diagram has no children and keeps its messages in its sequence field.\nThe optional sequence field of a node is\n{\"participants\":[\"Shop\",\"Bank\"],\"messages\":[{\"from\":\"Shop\",\"to\":\"Bank\",\"label\":\"Request the payment\"}]}.\nKeep the order of the messages and use the exact names of the participants. The value null removes the sequence.\nExtend an existing sequence from its current content. An edge has source, target, label, condition, description,\nassumptions and relation (assumption or null). For a task, change only anchors. Write every text in the language\nof the user's command. Answer with JSON only. Do not use tools. The data and the command of the user:\n{\"map\": {\"id\": \"orders\", \"name\": \"Order system\", \"revision\": 1, \"nodes\": [{\"id\": \"order\", \"label\": \"New order\", \"type\": \"start\", \"x\": 30, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer starts placing an order.\", \"assumptions\": []}, {\"id\": \"cart\", \"label\": \"Cart check\", \"type\": \"action\", \"x\": 300, \"y\": 20, \"owner\": \"Codex\", \"parent\": null, \"description\": \"Check that the products are available and their current price.\", \"assumptions\": [\"The price includes the chosen delivery method.\"]}, {\"id\": \"method\", \"label\": \"Payment method\", \"type\": \"action\", \"x\": 570, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer chooses one of the available payment methods.\", \"assumptions\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"type\": \"action\", \"x\": 570, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"The payment operator returns the result of the authorization.\", \"assumptions\": [], \"sequence\": {\"participants\": [\"Shop\", \"Operator\", \"Bank\"], \"messages\": [{\"from\": \"Shop\", \"to\": \"Operator\", \"label\": \"Request authorization\"}, {\"from\": \"Operator\", \"to\": \"Bank\", \"label\": \"Check the payment\"}, {\"from\": \"Bank\", \"to\": \"Operator\", \"label\": \"Pass on the decision\"}, {\"from\": \"Operator\", \"to\": \"Shop\", \"label\": \"Return the result\"}]}}, {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, {\"id\": \"declined\", \"label\": \"Refusal message\", \"type\": \"action\", \"x\": 30, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"Show the customer the reason for the refusal and the next steps.\", \"assumptions\": []}, {\"id\": \"fulfill\", \"label\": \"Fulfillment\", \"type\": \"action\", \"x\": 300, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Pass the paid order on to fulfillment.\", \"assumptions\": []}, {\"id\": \"done\", \"label\": \"Order complete\", \"type\": \"end\", \"x\": 570, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Finish the process and notify the customer.\", \"assumptions\": []}, {\"id\": \"authorize-request\", \"label\": \"Authorization request\", \"type\": \"start\", \"x\": 30, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop sends the operator the ID of the order and the amount.\", \"assumptions\": []}, {\"id\": \"authorize-check\", \"label\": \"Bank check\", \"type\": \"action\", \"x\": 330, \"y\": 30, \"owner\": \"Claude\", \"parent\": \"authorize\", \"description\": \"The operator gets the bank's decision on the transaction.\", \"assumptions\": []}, {\"id\": \"authorize-result\", \"label\": \"Result saved\", \"type\": \"end\", \"x\": 630, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop attaches the decision to the order.\", \"assumptions\": []}], \"edges\": [{\"id\": \"e-cart\", \"source\": \"order\", \"target\": \"cart\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-method\", \"source\": \"cart\", \"target\": \"method\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-auth\", \"source\": \"method\", \"target\": \"authorize\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-payment\", \"source\": \"authorize\", \"target\": \"payment\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-declined\", \"source\": \"payment\", \"target\": \"declined\", \"label\": \"Declined\", \"condition\": \"The operator declined the authorization\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-accepted\", \"source\": \"payment\", \"target\": \"fulfill\", \"label\": \"Accepted\", \"condition\": \"The operator approved the payment\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-done\", \"source\": \"fulfill\", \"target\": \"done\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-check\", \"source\": \"authorize-request\", \"target\": \"authorize-check\", \"label\": \"Request\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-result\", \"source\": \"authorize-check\", \"target\": \"authorize-result\", \"label\": \"Decision\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}], \"tasks\": [{\"id\": \"t-retry\", \"label\": \"Handle a payment retry\", \"status\": \"todo\", \"owner\": null, \"anchors\": [\"payment\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, {\"id\": \"t-copy\", \"label\": \"Prepare the refusal message\", \"status\": \"review\", \"owner\": \"Claude\", \"anchors\": [\"declined\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-cart\", \"label\": \"Verify the availability of products\", \"status\": \"done\", \"owner\": \"Anna\", \"anchors\": [\"cart\"], \"depends\": []}, {\"id\": \"t-ship\", \"label\": \"Check the handover to fulfillment\", \"status\": \"blocked\", \"owner\": \"Marek\", \"anchors\": [\"fulfill\"], \"depends\": [\"t-auth\"]}], \"history\": [], \"project_id\": \"orders\", \"main_diagram_id\": null, \"diagrams\": [{\"id\": null, \"label\": \"Main map\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}], \"project_assumptions\": []}, \"selected\": \"cart\", \"parent_id\": null, \"previous\": null, \"prompt\": \"Again\"}",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  },
+  {
+   "args": [
+    "-p",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "{\"mcpServers\":{}}",
+    "--no-session-persistence",
+    "--output-format",
+    "text"
+   ],
+   "stdin": "You design maps. Return exactly one JSON object {\"operations\":[...]}.\nReturn the full set of changes against the base map, also when you revise a draft. An operation has op add/update/remove,\nkind node/edge/task, id (a stable identifier) and values. Nodes: label, type start/action/decision/end/blocked_end/group/\nnote/assumption/diagram, x, y (the position relative to the parent, spaced by 270 and 170), parent (the ID of any node\nthat holds a subdiagram, null on the main map), description (a description that unfolds on the map), assumptions\n(a list of texts), owner, tags (topics) and actors (people, roles or systems that take part in the process).\nUse end for an ordinary ending. Use blocked_end for an ending where a blocker stops the flow.\nEach list takes up to 32 names of 1–48 characters. [] clears the list.\nThe title of a node names an action or a decision, e.g. \"Save the result\". Put the participants in actors,\ne.g. [\"Customer\",\"Shop\"], instead of prefixing the title with them. The owner field names who does the work on the project.\nA standalone node may have no edges. Use note for a note. parent_id points at the open subdiagram.\nThe main map is always the root of the project. A named diagram has type diagram and diagram_kind flow, assumptions\nor sequence; its parent is null, an ordinary node or a flow diagram.\nThe assumptions of the project are the assumption nodes at the root, in the global collection and in ordinary groups\ninside that collection. They also include the nodes linked to the collection by an edge with relation=\"assumption\",\nin either direction. The global collection is the root diagram of kind assumptions or an ordinary root node named\n\"assumptions\", \"project assumptions\", \"general assumptions\", \"założenia\", \"założenia projektu\" or \"założenia ogólne\" (ignoring case and surrounding spaces).\nNested collections and the subdiagrams of nodes other than groups have their own scope.\nIn a flow, place nodes with parent. The children of assumptions can be assumptions and further named diagrams.\nA sequence diagram has no children and keeps its messages in its sequence field.\nThe optional sequence field of a node is\n{\"participants\":[\"Shop\",\"Bank\"],\"messages\":[{\"from\":\"Shop\",\"to\":\"Bank\",\"label\":\"Request the payment\"}]}.\nKeep the order of the messages and use the exact names of the participants. The value null removes the sequence.\nExtend an existing sequence from its current content. An edge has source, target, label, condition, description,\nassumptions and relation (assumption or null). For a task, change only anchors. Write every text in the language\nof the user's command. Answer with JSON only. Do not use tools. The data and the command of the user:\n{\"map\": {\"id\": \"orders\", \"name\": \"Order system\", \"revision\": 1, \"nodes\": [{\"id\": \"order\", \"label\": \"New order\", \"type\": \"start\", \"x\": 30, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer starts placing an order.\", \"assumptions\": []}, {\"id\": \"cart\", \"label\": \"Cart check\", \"type\": \"action\", \"x\": 300, \"y\": 20, \"owner\": \"Codex\", \"parent\": null, \"description\": \"Check that the products are available and their current price.\", \"assumptions\": [\"The price includes the chosen delivery method.\"]}, {\"id\": \"method\", \"label\": \"Payment method\", \"type\": \"action\", \"x\": 570, \"y\": 20, \"owner\": \"Anna\", \"parent\": null, \"description\": \"The customer chooses one of the available payment methods.\", \"assumptions\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"type\": \"action\", \"x\": 570, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"The payment operator returns the result of the authorization.\", \"assumptions\": [], \"sequence\": {\"participants\": [\"Shop\", \"Operator\", \"Bank\"], \"messages\": [{\"from\": \"Shop\", \"to\": \"Operator\", \"label\": \"Request authorization\"}, {\"from\": \"Operator\", \"to\": \"Bank\", \"label\": \"Check the payment\"}, {\"from\": \"Bank\", \"to\": \"Operator\", \"label\": \"Pass on the decision\"}, {\"from\": \"Operator\", \"to\": \"Shop\", \"label\": \"Return the result\"}]}}, {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, {\"id\": \"declined\", \"label\": \"Refusal message\", \"type\": \"action\", \"x\": 30, \"y\": 184, \"owner\": \"Claude\", \"parent\": null, \"description\": \"Show the customer the reason for the refusal and the next steps.\", \"assumptions\": []}, {\"id\": \"fulfill\", \"label\": \"Fulfillment\", \"type\": \"action\", \"x\": 300, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Pass the paid order on to fulfillment.\", \"assumptions\": []}, {\"id\": \"done\", \"label\": \"Order complete\", \"type\": \"end\", \"x\": 570, \"y\": 348, \"owner\": \"Marek\", \"parent\": null, \"description\": \"Finish the process and notify the customer.\", \"assumptions\": []}, {\"id\": \"authorize-request\", \"label\": \"Authorization request\", \"type\": \"start\", \"x\": 30, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop sends the operator the ID of the order and the amount.\", \"assumptions\": []}, {\"id\": \"authorize-check\", \"label\": \"Bank check\", \"type\": \"action\", \"x\": 330, \"y\": 30, \"owner\": \"Claude\", \"parent\": \"authorize\", \"description\": \"The operator gets the bank's decision on the transaction.\", \"assumptions\": []}, {\"id\": \"authorize-result\", \"label\": \"Result saved\", \"type\": \"end\", \"x\": 630, \"y\": 30, \"owner\": \"Codex\", \"parent\": \"authorize\", \"description\": \"The shop attaches the decision to the order.\", \"assumptions\": []}], \"edges\": [{\"id\": \"e-cart\", \"source\": \"order\", \"target\": \"cart\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-method\", \"source\": \"cart\", \"target\": \"method\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-auth\", \"source\": \"method\", \"target\": \"authorize\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-payment\", \"source\": \"authorize\", \"target\": \"payment\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-declined\", \"source\": \"payment\", \"target\": \"declined\", \"label\": \"Declined\", \"condition\": \"The operator declined the authorization\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-accepted\", \"source\": \"payment\", \"target\": \"fulfill\", \"label\": \"Accepted\", \"condition\": \"The operator approved the payment\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-done\", \"source\": \"fulfill\", \"target\": \"done\", \"label\": \"\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-check\", \"source\": \"authorize-request\", \"target\": \"authorize-check\", \"label\": \"Request\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}, {\"id\": \"e-authorize-result\", \"source\": \"authorize-check\", \"target\": \"authorize-result\", \"label\": \"Decision\", \"condition\": \"\", \"description\": \"\", \"assumptions\": []}], \"tasks\": [{\"id\": \"t-retry\", \"label\": \"Handle a payment retry\", \"status\": \"todo\", \"owner\": null, \"anchors\": [\"payment\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, {\"id\": \"t-copy\", \"label\": \"Prepare the refusal message\", \"status\": \"review\", \"owner\": \"Claude\", \"anchors\": [\"declined\", \"e-declined\"], \"depends\": []}, {\"id\": \"t-cart\", \"label\": \"Verify the availability of products\", \"status\": \"done\", \"owner\": \"Anna\", \"anchors\": [\"cart\"], \"depends\": []}, {\"id\": \"t-ship\", \"label\": \"Check the handover to fulfillment\", \"status\": \"blocked\", \"owner\": \"Marek\", \"anchors\": [\"fulfill\"], \"depends\": [\"t-auth\"]}], \"history\": [], \"project_id\": \"orders\", \"main_diagram_id\": null, \"diagrams\": [{\"id\": null, \"label\": \"Main map\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}, {\"id\": \"authorize\", \"label\": \"Authorization\", \"kind\": \"flow\", \"parent_id\": null, \"tags\": [], \"actors\": []}], \"project_assumptions\": []}, \"selected\": \"cart\", \"parent_id\": null, \"previous\": null, \"prompt\": \"Again\"}",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  }
+ ]
+}
+### step 140
+{
+ "error": "invalid",
+ "message": "The assistant works with Claude or Codex. The local demo only prepares drafts."
+}
+### step 141
+{
+ "error": "invalid",
+ "message": "Napisz wiadomość o długości do 8000 znaków."
+}
+### step 142
+{
+ "ok": null
+}
+### step 143
+{
+ "error": "invalid",
+ "message": "The server has no Claude program. See the Agent access page."
+}
+### step 144
+{
+ "ok": null
+}
+### step 145
+{
+ "ok": null
+}
+### step 146
+{
+ "error": "invalid",
+ "message": "Claude is neither signed in nor has an API key. Sign it in on the Agent access page."
+}
+### step 147
+{
+ "ok": null
+}
+### step 148
+{
+ "error": "invalid",
+ "message": "The project was not found."
+}
+### step 149
+{
+ "error": "invalid",
+ "message": "Invalid conversation ID."
+}
+### step 150
+{
+ "error": "invalid",
+ "message": "Invalid model name."
+}
+### step 151
+{
+ "ok": null
+}
+### step 152
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "running",
+  "events": [],
+  "total": 0,
+  "started_at": NOW
+ }
+}
+### step 153
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "done",
+  "events": [
+   {
+    "kind": "tool",
+    "tool": "create_task",
+    "input": {
+     "label": "Fix"
+    }
+   },
+   {
+    "kind": "tool_result",
+    "tool": "create_task",
+    "ok": true,
+    "task": "t-9",
+    "title": "Fix it"
+   },
+   {
+    "kind": "text",
+    "text": "Gotowe ✓"
+   },
+   {
+    "kind": "done",
+    "ok": true,
+    "text": "Gotowe: t-9",
+    "usage": {
+     "input_tokens": 10,
+     "output_tokens": 5,
+     "cost_usd": 0.5
+    }
+   }
+  ],
+  "total": 4,
+  "started_at": NOW
+ }
+}
+### step 154
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "done",
+  "events": [
+   {
+    "kind": "text",
+    "text": "Gotowe ✓"
+   },
+   {
+    "kind": "done",
+    "ok": true,
+    "text": "Gotowe: t-9",
+    "usage": {
+     "input_tokens": 10,
+     "output_tokens": 5,
+     "cost_usd": 0.5
+    }
+   }
+  ],
+  "total": 4,
+  "started_at": NOW
+ }
+}
+### step 155
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "done",
+  "events": [
+   {
+    "kind": "done",
+    "ok": true,
+    "text": "Gotowe: t-9",
+    "usage": {
+     "input_tokens": 10,
+     "output_tokens": 5,
+     "cost_usd": 0.5
+    }
+   }
+  ],
+  "total": 4,
+  "started_at": NOW
+ }
+}
+### step 156
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "done",
+  "events": [],
+  "total": 4,
+  "started_at": NOW
+ }
+}
+### step 157
+{
+ "error": "invalid",
+ "message": "invalid literal for int() with base 10: 'x'"
+}
+### step 158
+{
+ "error": "invalid",
+ "message": "Nie znaleziono tej rozmowy z agentem."
+}
+### step 159
+{
+ "ok": [
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "auth",
+    "status",
+    "--json"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "WORK/mcp.json",
+    "--tools",
+    "",
+    "--allowedTools",
+    "mcp__tenetmap",
+    "--append-system-prompt",
+    "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change. It makes a draft that the owner\n  reviews and approves. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
+    "--no-session-persistence",
+    "--model",
+    "sonnet"
+   ],
+   "stdin": "Context in the app: {\"project_id\": \"orders\", \"project_name\": \"Order system\", \"revision\": 1, \"selected_element\": \"cart\", \"open_level\": null}\n\nThe user's new message:\nUtwórz zadanie",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": null
+  }
+ ]
+}
+### step 160
+{
+ "ok": null
+}
+### step 161
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Codex",
+  "state": "running",
+  "events": [],
+  "total": 0,
+  "started_at": NOW
+ }
+}
+### step 162
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Codex",
+  "state": "failed",
+  "events": [
+   {
+    "kind": "text",
+    "text": "Partial"
+   },
+   {
+    "kind": "done",
+    "ok": false,
+    "text": "Codex zakończył pracę kodem 3. fatal: quota"
+   }
+  ],
+  "total": 2,
+  "started_at": NOW
+ }
+}
+### step 163
+{
+ "ok": [
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "login",
+    "status"
+   ],
+   "stdin": "",
+   "cwd": "WORK",
+   "token": null,
+   "no_color": "1"
+  },
+  {
+   "args": [
+    "exec",
+    "--json",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--skip-git-repo-check",
+    "-s",
+    "read-only",
+    "-c",
+    "features.shell_tool=false",
+    "-c",
+    "approval_policy=\"never\"",
+    "-c",
+    "mcp_servers.tenetmap.url=\"http://127.0.0.1:PORT/mcp\"",
+    "-c",
+    "mcp_servers.tenetmap.bearer_token_env_var=\"TENETMAP_PANEL_TOKEN\"",
+    "-"
+   ],
+   "stdin": "Context in the app: {\"project_id\": \"orders\", \"project_name\": \"Order system\", \"revision\": 1, \"selected_element\": null, \"open_level\": null}\n\nThe user's new message:\nPlan",
+   "cwd": "WORK",
+   "token": "TOKEN",
+   "no_color": null
+  }
+ ]
+}
+### step 164
+{
+ "ok": null
+}
+### step 165
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Codex",
+  "state": "running",
+  "events": [],
+  "total": 0,
+  "started_at": NOW
+ }
+}
+### step 166
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Codex",
+  "state": "done",
+  "events": [
+   {
+    "kind": "text",
+    "text": "Last words"
+   },
+   {
+    "kind": "done",
+    "ok": true,
+    "text": "Last words"
+   }
+  ],
+  "total": 2,
+  "started_at": NOW
+ }
+}
+### step 167
+{
+ "ok": null
+}
+### step 168
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "running",
+  "events": [],
+  "total": 0,
+  "started_at": NOW
+ }
+}
+### step 169
+{
+ "ok": null
+}
+### step 170
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "cancelled",
+  "events": [
+   {
+    "kind": "text",
+    "text": "Working"
+   },
+   {
+    "kind": "done",
+    "ok": false,
+    "text": "Przerwano na Twoją prośbę."
+   }
+  ],
+  "total": 2,
+  "started_at": NOW
+ }
+}
+### step 171
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "cancelled",
+  "events": [
+   {
+    "kind": "text",
+    "text": "Working"
+   },
+   {
+    "kind": "done",
+    "ok": false,
+    "text": "Przerwano na Twoją prośbę."
+   }
+  ],
+  "total": 2,
+  "started_at": NOW
+ }
+}
+### step 172
+{
+ "ok": {
+  "id": "RUN",
+  "provider": "Claude",
+  "state": "cancelled",
+  "events": [
+   {
+    "kind": "text",
+    "text": "Working"
+   },
+   {
+    "kind": "done",
+    "ok": false,
+    "text": "Przerwano na Twoją prośbę."
+   }
+  ],
+  "total": 2,
+  "started_at": NOW
+ }
+}
+### step 173
+{
+ "error": "invalid",
+ "message": "This conversation with the agent was not found."
+}
+### step 174
+{
+ "ok": {
+  "id": "conv-7",
+  "runs": [
+   {
+    "id": "RUN",
+    "provider": "Claude",
+    "model": "sonnet",
+    "message": "Utwórz zadanie",
+    "state": "done",
+    "started_at": NOW,
+    "events": [
+     {
+      "kind": "tool",
+      "tool": "create_task"
+     },
+     {
+      "kind": "tool_result",
+      "tool": "create_task",
+      "ok": true,
+      "task": "t-9",
+      "title": "Fix it"
+     },
+     {
+      "kind": "text",
+      "text": "Gotowe ✓"
+     },
+     {
+      "kind": "done",
+      "ok": true,
+      "text": "Gotowe: t-9"
+     }
+    ]
+   },
+   {
+    "id": "RUN",
+    "provider": "Codex",
+    "model": null,
+    "message": "Plan",
+    "state": "failed",
+    "started_at": NOW,
+    "events": [
+     {
+      "kind": "text",
+      "text": "Partial"
+     },
+     {
+      "kind": "done",
+      "ok": false,
+      "text": "Codex zakończył pracę kodem 3. fatal: quota"
+     }
+    ]
+   },
+   {
+    "id": "RUN",
+    "provider": "Claude",
+    "model": null,
+    "message": "Utwórz zadanie",
+    "state": "cancelled",
+    "started_at": NOW,
+    "events": [
+     {
+      "kind": "text",
+      "text": "Working"
+     },
+     {
+      "kind": "done",
+      "ok": false,
+      "text": "Przerwano na Twoją prośbę."
+     }
+    ]
+   }
+  ]
+ }
+}
+### step 175
+{
+ "error": "invalid",
+ "message": "Invalid conversation ID."
+}
+### step 176
+{
+ "error": "invalid",
+ "message": "Invalid conversation ID."
+}
+### step 177
+{
+ "ok": {
+  "runs": [
+   {
+    "id": "RUN",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": null,
+    "message": "Utwórz zadanie",
+    "started_at": NOW,
+    "finished_at": NOW,
+    "state": "cancelled",
+    "error": "Przerwano na Twoją prośbę.",
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-7",
+    "duration_s": D
+   },
+   {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "started_at": 863970,
+    "finished_at": NOW,
+    "state": "cancelled",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   },
+   {
+    "id": "before",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": null,
+    "message": null,
+    "started_at": 50,
+    "finished_at": 60,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "get_rules",
+      "ok": true
+     }
+    ],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": null,
+    "output_tokens": null,
+    "cached_tokens": null,
+    "cost_usd": null,
+    "conversation_id": null,
+    "duration_s": D
+   },
+   {
+    "id": "r1",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 860400,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "check_change",
+      "ok": true
+     },
+     {
+      "tool": "create_task",
+      "ok": false
+     },
+     {
+      "tool": "create_task",
+      "ok": true
+     },
+     {
+      "tool": "propose_map_change",
+      "ok": false
+     }
+    ],
+    "drafts": [
+     {
+      "id": "p-1",
+      "version": 2
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t-1",
+      "title": "Limit"
+     }
+    ],
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "conversation_id": "conv-1",
+    "duration_s": D
+   },
+   {
+    "id": "old",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 172800,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "check_change",
+      "ok": true
+     },
+     {
+      "tool": "create_task",
+      "ok": false
+     },
+     {
+      "tool": "create_task",
+      "ok": true
+     },
+     {
+      "tool": "propose_map_change",
+      "ok": false
+     }
+    ],
+    "drafts": [
+     {
+      "id": "p-1",
+      "version": 2
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t-1",
+      "title": "Limit"
+     }
+    ],
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "cached_tokens": 5000,
+    "cost_usd": 0.25,
+    "conversation_id": null,
+    "duration_s": D
+   },
+   {
+    "id": "RUN",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "sonnet",
+    "message": "Utwórz zadanie",
+    "started_at": NOW,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [
+     {
+      "tool": "create_task",
+      "ok": true
+     }
+    ],
+    "drafts": [],
+    "tasks": [
+     {
+      "id": "t-9",
+      "title": "Fix it"
+     }
+    ],
+    "input_tokens": 10,
+    "output_tokens": 5,
+    "cached_tokens": 0,
+    "cost_usd": 0.5,
+    "conversation_id": "conv-7",
+    "duration_s": D
+   },
+   {
+    "id": "RUN",
+    "project_id": "orders",
+    "provider": "Codex",
+    "model": null,
+    "message": "Plan",
+    "started_at": NOW,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": null,
+    "duration_s": D
+   },
+   {
+    "id": "week",
+    "project_id": "orders",
+    "provider": "Codex",
+    "model": null,
+    "message": "Dodaj zadanie ✓",
+    "started_at": 604800,
+    "finished_at": NOW,
+    "state": "done",
+    "error": null,
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 12,
+    "output_tokens": 2,
+    "cached_tokens": 3,
+    "cost_usd": 0.5,
+    "conversation_id": null,
+    "duration_s": D
+   },
+   {
+    "id": "RUN",
+    "project_id": "orders",
+    "provider": "Codex",
+    "model": null,
+    "message": "Plan",
+    "started_at": NOW,
+    "finished_at": NOW,
+    "state": "failed",
+    "error": "Codex zakończył pracę kodem 3. fatal: quota",
+    "steps": [],
+    "drafts": [],
+    "tasks": [],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "conversation_id": "conv-7",
+    "duration_s": D
+   }
+  ],
+  "day": {
+   "runs": 4,
+   "failed": 2,
+   "input_tokens": 10,
+   "output_tokens": 5,
+   "cached_tokens": 0,
+   "cost_usd": 0.5,
+   "drafts": 0,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "week": {
+   "runs": 4,
+   "failed": 2,
+   "input_tokens": 10,
+   "output_tokens": 5,
+   "cached_tokens": 0,
+   "cost_usd": 0.5,
+   "drafts": 0,
+   "tasks": 1,
+   "duration_s": D
+  },
+  "by_provider": {
+   "Claude": {
+    "runs": 2,
+    "failed": 1,
+    "input_tokens": 10,
+    "output_tokens": 5,
+    "cached_tokens": 0,
+    "cost_usd": 0.5,
+    "drafts": 0,
+    "tasks": 1,
+    "duration_s": D
+   },
+   "Codex": {
+    "runs": 2,
+    "failed": 1,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": null,
+    "drafts": 0,
+    "tasks": 0,
+    "duration_s": D
+   }
+  }
+ }
+}
+### step 178
+{
+ "ok": null
+}

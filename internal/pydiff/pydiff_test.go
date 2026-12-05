@@ -3,6 +3,7 @@ package pydiff
 import (
 	"encoding/json"
 	"math/rand"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -11,10 +12,6 @@ import (
 // The diff must match Python's difflib.unified_diff on random line edits, including long files that switch
 // on autojunk. Skipped without python3.
 func TestMatchesPythonDifflib(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is not installed")
-	}
 	rng := rand.New(rand.NewSource(1))
 	words := []string{"{\n", "}\n", "  \"a\": 1,\n", "x\n", "y\n", "\n", "  ]\n", "z", " w\r\n", "q\r"}
 	type pair struct{ A, B string }
@@ -53,12 +50,7 @@ for c in json.load(sys.stdin):
                 a.splitlines(keepends=True)])
 json.dump(out, sys.stdout)
 `
-	cmd := exec.Command(python, "-c", script)
-	cmd.Stdin = strings.NewReader(string(input))
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := recorded(t, "testdata/python.json", script, input)
 	var want [][2]json.RawMessage
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
@@ -75,4 +67,26 @@ json.dump(out, sys.stdout)
 			t.Fatalf("case %d: diff\n%s\nwant\n%s", i, got, diff)
 		}
 	}
+}
+
+// recorded is what Python answered for the script, from file; PARITY_RECORD=1 runs python3 and saves it there.
+func recorded(t *testing.T, file, script string, input []byte) []byte {
+	t.Helper()
+	if os.Getenv("PARITY_RECORD") == "" {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	cmd := exec.Command("python3", "-c", script)
+	cmd.Stdin = strings.NewReader(string(input))
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }

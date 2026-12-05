@@ -1,0 +1,27 @@
+[
+ {
+  "Stdout": "{\"Authorization\": \"Bearer tok-local\"}\n",
+  "Stderr": "",
+  "Code": 0
+ },
+ {
+  "Stdout": "{\"Authorization\": \"Bearer tok-env\"}\n",
+  "Stderr": "",
+  "Code": 0
+ },
+ {
+  "Stdout": "",
+  "Stderr": "The Tenetmap key empty is empty.\n",
+  "Code": 1
+ },
+ {
+  "Stdout": "",
+  "Stderr": "Invalid key name.\n",
+  "Code": 1
+ },
+ {
+  "Stdout": "{\"Authorization\": \"Bearer za\\u017c\\u00f3\\u0142\\u0107\\\"x\"}\n",
+  "Stderr": "",
+  "Code": 0
+ }
+]

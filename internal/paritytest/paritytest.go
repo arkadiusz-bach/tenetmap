@@ -150,29 +150,44 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 	if opts.Normalize == nil {
 		opts.Normalize = func(s string) string { return s }
 	}
-	var setupEnv []string
-	if opts.Setup != nil {
-		setupEnv = opts.Setup(t)
-	}
-	root := Root(t)
-	dir := t.TempDir()
+	golden := filepath.Join(filepath.Dir(stepsFile), "expected.txt")
 	stepsText, err := os.ReadFile(stepsFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	python := exec.Command(Python(t), runner, root)
-	python.Env = append(append(os.Environ(), setupEnv...), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
-	python.Stdin = strings.NewReader(string(stepsText))
-	python.Stderr = os.Stderr
-	pyOut, err := python.Output()
-	if err != nil {
-		t.Fatal(err)
+	var expected []any
+	recording := os.Getenv("PARITY_RECORD") != ""
+	if recording {
+		var setupEnv []string
+		if opts.Setup != nil {
+			setupEnv = opts.Setup(t)
+		}
+		root := Root(t)
+		dir := t.TempDir()
+		python := exec.Command(Python(t), runner, root)
+		python.Env = append(append(os.Environ(), setupEnv...), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
+		python.Stdin = strings.NewReader(string(stepsText))
+		python.Stderr = os.Stderr
+		pyOut, err := python.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		pyValue, err := ojson.LoadsPy(pyOut)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected, _ = pyValue.([]any)
 	}
-	pyValue, err := ojson.LoadsPy(pyOut)
-	if err != nil {
-		t.Fatal(err)
+	var wants []string
+	if recording {
+		for _, e := range expected {
+			wants = append(wants, opts.Normalize(normalize(ojson.Dumps(e, 1))))
+		}
+		WriteGolden(t, golden, wants)
+	} else {
+		wants = ReadGolden(t, golden)
 	}
-	expected, _ := pyValue.([]any)
+	dir := t.TempDir()
 
 	if opts.Setup != nil {
 		for _, kv := range opts.Setup(t) {
@@ -216,7 +231,10 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 			result = py.NewDict("ok", value)
 		}
 		results = append(results, result)
-		want := opts.Normalize(normalize(ojson.Dumps(expected[i], 1)))
+		want := ""
+		if i < len(wants) {
+			want = wants[i]
+		}
 		got := opts.Normalize(normalize(ojson.Dumps(result, 1)))
 		if want != got {
 			if dump := os.Getenv("PARITY_DUMP"); dump != "" { // a directory for the two answers of a step that differs
@@ -226,6 +244,35 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 			t.Errorf("step %d %s %s:\n%s", i, fn, ojson.DumpsCompact(step.Value("args")), lineDiff(want, got))
 		}
 	}
+}
+
+var goldenStep = regexp.MustCompile(`(?m)^### step \d+\n`)
+
+// WriteGolden saves the expected answers, one per step, in a file the test compares with from then on.
+func WriteGolden(t *testing.T, path string, wants []string) {
+	t.Helper()
+	var b strings.Builder
+	for i, w := range wants {
+		fmt.Fprintf(&b, "### step %d\n%s\n", i, w)
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ReadGolden reads the expected answers WriteGolden saved.
+func ReadGolden(t *testing.T, path string) []string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := goldenStep.Split(string(data), -1)
+	wants := make([]string, 0, len(parts))
+	for _, p := range parts[1:] {
+		wants = append(wants, strings.TrimSuffix(p, "\n"))
+	}
+	return wants
 }
 
 // lineDiff shows the first lines where two texts differ.

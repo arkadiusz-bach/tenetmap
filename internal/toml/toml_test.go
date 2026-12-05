@@ -2,6 +2,7 @@ package toml
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -10,10 +11,6 @@ import (
 // Documents must parse, or fail, as with Python's tomllib, and give the same strings for the keys the
 // command line reads.
 func TestMatchesTomllib(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is not installed")
-	}
 	docs := []string{
 		"", "# only a comment\n", "a = 1\nb = 'x'\n", "a = = 1\n", "[mcp_servers.tenetmap]\nurl = \"http://x/mcp\"\n",
 		"[mcp_servers.\"tenetmap\"]\nurl = 'lit\\x'\nhttp_headers_helper = \"sh -c 'cat \\\"${XDG}\\\"'\"\n",
@@ -39,12 +36,7 @@ for d in json.load(sys.stdin):
         out.append({"ok": False})
 json.dump(out, sys.stdout)
 `
-	cmd := exec.Command(python, "-c", script)
-	cmd.Stdin = strings.NewReader(string(input))
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := recorded(t, "testdata/python.json", script, input)
 	var want []struct {
 		OK     bool    `json:"ok"`
 		URL    *string `json:"url"`
@@ -79,4 +71,26 @@ json.dump(out, sys.stdout)
 			t.Errorf("%q: s = %q, want %q", d, doc["s"], ws)
 		}
 	}
+}
+
+// recorded is what Python answered for the script, from file; PARITY_RECORD=1 runs python3 and saves it there.
+func recorded(t *testing.T, file, script string, input []byte) []byte {
+	t.Helper()
+	if os.Getenv("PARITY_RECORD") == "" {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	cmd := exec.Command("python3", "-c", script)
+	cmd.Stdin = strings.NewReader(string(input))
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }

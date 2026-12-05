@@ -2,25 +2,21 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // The Go helper prints the same headers and errors as scripts/mcp_headers.py for a token from the
 // environment and from .local/ of a checkout.
 func TestParityWithPython(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is not installed")
-	}
+	recording := os.Getenv("PARITY_RECORD") != ""
 	wd, _ := os.Getwd()
 	repo := filepath.Clean(filepath.Join(wd, "..", ".."))
 	script := filepath.Join(repo, "scripts", "mcp_headers.py")
-	if _, err := os.Stat(script); err != nil {
-		t.Skip("scripts/mcp_headers.py is gone")
-	}
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "mcp-headers")
 	if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
@@ -30,8 +26,10 @@ func TestParityWithPython(t *testing.T) {
 	root := filepath.Join(dir, "root")
 	_ = os.MkdirAll(filepath.Join(root, "scripts"), 0o755)
 	_ = os.MkdirAll(filepath.Join(root, ".local"), 0o700)
-	data, _ := os.ReadFile(script)
-	_ = os.WriteFile(filepath.Join(root, "scripts", "mcp_headers.py"), data, 0o644)
+	if recording {
+		data, _ := os.ReadFile(script)
+		_ = os.WriteFile(filepath.Join(root, "scripts", "mcp_headers.py"), data, 0o644)
+	}
 	_ = os.WriteFile(filepath.Join(root, ".local", "agent-b.token"), []byte("  tok-local\n"), 0o600)
 	_ = os.WriteFile(filepath.Join(root, ".local", "empty.token"), []byte("\n"), 0o600)
 	cases := []struct {
@@ -54,13 +52,37 @@ func TestParityWithPython(t *testing.T) {
 		if e, ok := err.(*exec.ExitError); ok {
 			code = e.ExitCode()
 		}
-		return out.String(), errb.String(), code
+		clean := func(s string) string { return strings.ReplaceAll(s, root, "{root}") }
+		return clean(out.String()), clean(errb.String()), code
 	}
-	for _, c := range cases {
-		po, pe, pc := run(append([]string{python, filepath.Join(root, "scripts", "mcp_headers.py")}, c.args...), c.env)
+	// testdata/expected.json holds what scripts/mcp_headers.py, the Python helper this one replaced, answered.
+	type answer struct {
+		Stdout, Stderr string
+		Code           int
+	}
+	var want []answer
+	if recording {
+		for _, c := range cases {
+			o, e, code := run(append([]string{"python3", filepath.Join(root, "scripts", "mcp_headers.py")}, c.args...), c.env)
+			want = append(want, answer{o, e, code})
+		}
+		data, _ := json.MarshalIndent(want, "", " ")
+		if err := os.WriteFile("testdata/expected.json", append(data, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		data, err := os.ReadFile("testdata/expected.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &want); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, c := range cases {
 		gout, ge, gc := run(append([]string{binary}, c.args...), c.env)
-		if po != gout || pe != ge || pc != gc {
-			t.Errorf("%v %v:\npython %q %q %d\n    go %q %q %d", c.args, c.env, po, pe, pc, gout, ge, gc)
+		if w := want[i]; w.Stdout != gout || w.Stderr != ge || w.Code != gc {
+			t.Errorf("%v %v:\nwant %q %q %d\n got %q %q %d", c.args, c.env, w.Stdout, w.Stderr, w.Code, gout, ge, gc)
 		}
 	}
 }

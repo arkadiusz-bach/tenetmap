@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -156,6 +157,8 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	return nil, fmt.Errorf("unknown call %s", fn)
 }
 
+var clock = regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d`)
+
 func TestRepoExportParity(t *testing.T) {
 	defer store.Close()
 	paritytest.RunWith(t, "testdata/run_export.py", "testdata/steps.json", call, paritytest.Options{
@@ -168,7 +171,7 @@ func TestRepoExportParity(t *testing.T) {
 			for _, d := range testDirs {
 				s = strings.ReplaceAll(s, d, "TMP")
 			}
-			return s
+			return clock.ReplaceAllString(s, "DAY HH:MM") // the minute of the change, which moves between runs
 		},
 	})
 }

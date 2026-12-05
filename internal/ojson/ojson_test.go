@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -12,10 +13,6 @@ import (
 
 // Loads followed by Dumps must give what Python's json.loads followed by json.dumps gives.
 func TestMatchesPythonJSON(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is not installed")
-	}
 	rng := rand.New(rand.NewSource(2))
 	docs := []string{
 		`{"b": 1, "a": [1.0, 1e5, -2e-05, 0.1, 1e16, 1.5e300, 123456789012345678, -0, -0.0, 5E-324, 1e-4, 12345.678e3]}`,
@@ -38,12 +35,7 @@ for d in json.load(sys.stdin):
     out.append([json.dumps(v, indent=2, ensure_ascii=False), json.dumps(v, ensure_ascii=False, indent=1), json.dumps(v)])
 json.dump(out, sys.stdout)
 `
-	cmd := exec.Command(python, "-c", script)
-	cmd.Stdin = strings.NewReader(string(input))
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := recorded(t, "testdata/python.json", script, input)
 	var want [][3]string
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
@@ -71,4 +63,26 @@ func TestObjectKeepsOrder(t *testing.T) {
 	if Dumps(o, -1) != `{"a": 2}` {
 		t.Fatal(Dumps(o, -1))
 	}
+}
+
+// recorded is what Python answered for the script, from file; PARITY_RECORD=1 runs python3 and saves it there.
+func recorded(t *testing.T, file, script string, input []byte) []byte {
+	t.Helper()
+	if os.Getenv("PARITY_RECORD") == "" {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	cmd := exec.Command("python3", "-c", script)
+	cmd.Stdin = strings.NewReader(string(input))
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }

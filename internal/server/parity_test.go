@@ -217,26 +217,32 @@ func TestServerParity(t *testing.T) {
 	env := []string{"TENETMAP_GITHUB=off", "PATH=/usr/bin:/bin", "TENETMAP_REPOS=" + repos,
 		"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}
 
-	python := side{freePort(t), t.TempDir()}
-	cmd := exec.Command(paritytest.Python(t), "server.py", "--port", fmt.Sprint(python.port))
-	cmd.Dir = root
-	var inherited []string
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "MAP_DB=") {
-			inherited = append(inherited, kv)
+	var expected []string
+	if os.Getenv("PARITY_RECORD") != "" {
+		python := side{freePort(t), t.TempDir()}
+		cmd := exec.Command(paritytest.Python(t), "server.py", "--port", fmt.Sprint(python.port))
+		cmd.Dir = root
+		var inherited []string
+		for _, kv := range os.Environ() {
+			if !strings.HasPrefix(kv, "MAP_DB=") {
+				inherited = append(inherited, kv)
+			}
 		}
+		cmd.Env = append(append(inherited, env...), "MAP_STATE_DIR="+python.state, "PYTHONDONTWRITEBYTECODE=1")
+		var log bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &log, &log
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer cmd.Process.Kill()
+		if !healthy(python.port) {
+			t.Fatalf("server.py did not start:\n%s", log.String())
+		}
+		expected = run(t, python, script)
+		paritytest.WriteGolden(t, "testdata/expected.txt", expected)
+	} else {
+		expected = paritytest.ReadGolden(t, "testdata/expected.txt")
 	}
-	cmd.Env = append(append(inherited, env...), "MAP_STATE_DIR="+python.state, "PYTHONDONTWRITEBYTECODE=1")
-	var log bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &log, &log
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer cmd.Process.Kill()
-	if !healthy(python.port) {
-		t.Fatalf("server.py did not start:\n%s", log.String())
-	}
-	expected := run(t, python, script)
 
 	for _, kv := range env {
 		k, v, _ := strings.Cut(kv, "=")
@@ -280,8 +286,5 @@ func TestServerParity(t *testing.T) {
 				break
 			}
 		}
-	}
-	if t.Failed() {
-		t.Logf("python server log:\n%s", log.String())
 	}
 }

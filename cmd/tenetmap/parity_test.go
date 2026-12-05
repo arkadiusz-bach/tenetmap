@@ -7,6 +7,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,6 +22,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 )
 
 var goBinary string
@@ -254,7 +256,9 @@ func runOne(t *testing.T, sc scenario, base string, program []string) outcome {
 	f.mu.Lock()
 	requests := append([]string{}, f.log...)
 	f.mu.Unlock()
-	clean := func(s string) string { return strings.ReplaceAll(s, url, "{server}") }
+	clean := func(s string) string {
+		return strings.ReplaceAll(strings.ReplaceAll(s, url, "{server}"), d.work, "{work}")
+	}
 	for i := range requests {
 		requests[i] = clean(requests[i])
 	}
@@ -551,30 +555,77 @@ func writeZip(t *testing.T, path string, files map[string]string) {
 	write(t, path, buf.String())
 }
 
+// expectedFile holds what scripts/tenetmap.py, the Python command line this program replaced, did in each scenario.
+const expectedFile = "testdata/expected.json"
+
+type recorded struct {
+	Code     int      `json:"code"`
+	Stdout   string   `json:"stdout"`
+	Stderr   string   `json:"stderr"`
+	Requests []string `json:"requests"`
+	Files    []string `json:"files"`
+}
+
+func record(sc scenario, o outcome) recorded {
+	stderr := o.stderr
+	if sc.detail != "" {
+		stderr = withoutDetail(stderr, sc.detail)
+	}
+	files := make([]string, len(o.files))
+	for i, f := range o.files {
+		if utf8.ValidString(f) {
+			files[i] = f
+		} else { // a zip the scenario wrote: JSON keeps text only, so the file is kept as its hash
+			name, _, _ := strings.Cut(f, "\n")
+			files[i] = fmt.Sprintf("%s\nsha256 %x", name, sha256.Sum256([]byte(f)))
+		}
+	}
+	return recorded{o.code, o.stdout, choices(stderr), o.requests, files}
+}
+
 func TestParityWithPython(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is not installed")
-	}
-	script := filepath.Join(repoRootDir(t), "scripts", "tenetmap.py")
-	if _, err := os.Stat(script); err != nil {
-		t.Skip("scripts/tenetmap.py is gone")
-	}
 	base := t.TempDir()
+	want := map[string]recorded{}
+	recording := os.Getenv("PARITY_RECORD") != ""
+	if !recording {
+		data, err := os.ReadFile(expectedFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &want); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, sc := range scenarios() {
 		t.Run(sc.name, func(t *testing.T) {
 			work := filepath.Join(base, "w")
-			py := runOne(t, sc, work, []string{python, script})
-			gov := runOne(t, sc, work, []string{goBinary})
-			compare(t, "exit code", fmt.Sprint(py.code), fmt.Sprint(gov.code))
-			compare(t, "stdout", py.stdout, gov.stdout)
-			if sc.detail != "" {
-				py.stderr, gov.stderr = withoutDetail(py.stderr, sc.detail), withoutDetail(gov.stderr, sc.detail)
+			if recording {
+				python, err := exec.LookPath("python3")
+				if err != nil {
+					t.Fatal(err)
+				}
+				want[sc.name] = record(sc, runOne(t, sc, work, []string{python, filepath.Join(repoRootDir(t), "scripts", "tenetmap.py")}))
 			}
-			compare(t, "stderr", choices(py.stderr), choices(gov.stderr))
-			compare(t, "requests", strings.Join(py.requests, "\n"), strings.Join(gov.requests, "\n"))
-			compare(t, "files", strings.Join(py.files, "\n---\n"), strings.Join(gov.files, "\n---\n"))
+			py, ok := want[sc.name]
+			if !ok {
+				t.Fatalf("no expected outcome for %q in %s", sc.name, expectedFile)
+			}
+			gov := record(sc, runOne(t, sc, work, []string{goBinary}))
+			compare(t, "exit code", fmt.Sprint(py.Code), fmt.Sprint(gov.Code))
+			compare(t, "stdout", py.Stdout, gov.Stdout)
+			compare(t, "stderr", py.Stderr, gov.Stderr)
+			compare(t, "requests", strings.Join(py.Requests, "\n"), strings.Join(gov.Requests, "\n"))
+			compare(t, "files", strings.Join(py.Files, "\n---\n"), strings.Join(gov.Files, "\n---\n"))
 		})
+	}
+	if recording {
+		data, err := json.MarshalIndent(want, "", " ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(expectedFile, append(data, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

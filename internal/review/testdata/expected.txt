@@ -1,0 +1,1800 @@
+### step 0
+{
+ "ok": {
+  "id": "owner",
+  "name": "Anna",
+  "kind": "human",
+  "guardian": null,
+  "environment": null,
+  "project_id": null,
+  "created": "TIME",
+  "revoked": null,
+  "last_seen": null,
+  "builtin": false,
+  "internal": false,
+  "has_token": false
+ }
+}
+### step 1
+{
+ "ok": [
+  {
+   "id": "codex",
+   "name": "Codex",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "TOKEN"
+ ]
+}
+### step 2
+{
+ "ok": [
+  {
+   "id": "claude",
+   "name": "Claude",
+   "kind": "agent",
+   "guardian": null,
+   "environment": null,
+   "project_id": null,
+   "created": "TIME",
+   "revoked": null,
+   "last_seen": null,
+   "builtin": false,
+   "internal": false,
+   "has_token": true
+  },
+  "TOKEN"
+ ]
+}
+### step 3
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "plan",
+    "status": "todo",
+    "owner": null,
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 4
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "plan",
+    "status": "todo",
+    "owner": null,
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 5
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "plan",
+    "status": "todo",
+    "owner": null,
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 6
+{
+ "ok": {
+  "items": [],
+  "how": "No task waits for a review."
+ }
+}
+### step 7
+{
+ "error": "invalid",
+ "message": "A review stage is plan or result."
+}
+### step 8
+{
+ "error": "invalid",
+ "message": "Etap recenzji to plan albo wynik (plan, result)."
+}
+### step 9
+{
+ "ok": {
+  "id": "T-1",
+  "label": "By Codex",
+  "status": "todo",
+  "owner": "Claude",
+  "depends": [],
+  "anchors": [
+   "cart"
+  ],
+  "created_by": "Codex",
+  "updated_at": "TIME",
+  "rank": 2
+ }
+}
+### step 10
+{
+ "error": "invalid",
+ "message": "There is no active member named “Reviewer”. Names are in the Members view."
+}
+### step 11
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Handle a payment retry",
+  "status": "in_progress",
+  "owner": "Claude",
+  "anchors": [
+   "payment",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 1,
+  "updated_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   }
+  }
+ }
+}
+### step 12
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Handle a payment retry",
+  "status": "review",
+  "owner": "Claude",
+  "anchors": [
+   "payment",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 1,
+  "updated_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   }
+  },
+  "result": "Done",
+  "rules_revision": 1,
+  "result_request_id": "r1",
+  "code": {
+   "commits": [
+    "abc1234 Fix"
+   ],
+   "summary": "Retries"
+  }
+ }
+}
+### step 13
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "T-1",
+    "label": "By Codex",
+    "stage": "plan",
+    "status": "todo",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 14
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 15
+{
+ "ok": {
+  "items": [],
+  "how": "No task waits for a review."
+ }
+}
+### step 16
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 17
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "T-1",
+    "label": "By Codex",
+    "stage": "plan",
+    "status": "todo",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 18
+{
+ "ok": {
+  "stage": "result",
+  "instructions": "You review a task of a project whose map is the source of truth for its assumptions (Tenetmap). You\nadvise; a person decides. Do not change the task, do not claim it and do not change the map. Read before you judge:\nget_task (description, criteria, anchors, history, result, code), get_rules for the project, get_element_context for\neach anchor, and check_change with the task's description to find the assumptions it may touch. Write your verdict\nin the language the task is written in. Be concrete and short: name the assumption ids, files, tests or sentences\nyour findings are about, and say what to change. Findings are a list of separate points, most important first.\nVerdict: ok (nothing important to fix), concerns (worth fixing, does not stop the work) or blocking (it would be wrong\nto go on, e.g. it breaks a binding assumption, or the result does not do what the criterion asks).\nSubmit with submit_review(project_id, task_id, stage, verdict, summary, findings).\n\nStage: result, before the person accepts it. The task is in To review. Check:\n1. The result does what the description and the acceptance criterion ask; go through the criterion point by point.\n2. It keeps the binding assumptions of the map, including ones changed since the work started (rules_drift).\n3. Code: the task's code field lists the commits, the pull request and a summary of the changes. If you can read the\n   repository, read the diff of those commits and run the tests that cover it; say which tests you ran and how they\n   ended. If you cannot, say so and judge from what the assignee reported. A result without any description of what\n   changed in the code, for a task that needed code, is concerns.\n4. The checklist of the task is ticked, and open questions or mentions on it are answered.\n5. What a person must still check by hand before accepting (UI, data, a deployment).",
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-retry",
+   "label": "Handle a payment retry",
+   "status": "review",
+   "owner": "Claude",
+   "anchors": [
+    "payment",
+    "e-declined"
+   ],
+   "depends": [],
+   "rank": 1,
+   "updated_at": "TIME",
+   "claimed_revision": 1,
+   "claimed_assumptions": {
+    "payment": {
+     "revision": 1,
+     "values": [
+      "An order goes to fulfillment only after the payment is confirmed.",
+      "A declined payment keeps the contents of the cart."
+     ]
+    },
+    "e-declined": {
+     "revision": 1,
+     "values": []
+    }
+   },
+   "result": "Done",
+   "rules_revision": 1,
+   "result_request_id": "r1",
+   "code": {
+    "commits": [
+     "abc1234 Fix"
+    ],
+    "summary": "Retries"
+   }
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "e-declined",
+    "label": "Declined"
+   }
+  ],
+  "history": [
+   {
+    "event": "task_claimed",
+    "actor": "Claude",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry"
+   },
+   {
+    "event": "task_result",
+    "actor": "Claude",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "result": "Done",
+    "request_id": "r1",
+    "code": {
+     "commits": [
+      "abc1234 Fix"
+     ],
+     "summary": "Retries"
+    }
+   }
+  ]
+ }
+}
+### step 19
+{
+ "ok": {
+  "stage": "plan",
+  "instructions": "You review a task of a project whose map is the source of truth for its assumptions (Tenetmap). You\nadvise; a person decides. Do not change the task, do not claim it and do not change the map. Read before you judge:\nget_task (description, criteria, anchors, history, result, code), get_rules for the project, get_element_context for\neach anchor, and check_change with the task's description to find the assumptions it may touch. Write your verdict\nin the language the task is written in. Be concrete and short: name the assumption ids, files, tests or sentences\nyour findings are about, and say what to change. Findings are a list of separate points, most important first.\nVerdict: ok (nothing important to fix), concerns (worth fixing, does not stop the work) or blocking (it would be wrong\nto go on, e.g. it breaks a binding assumption, or the result does not do what the criterion asks).\nSubmit with submit_review(project_id, task_id, stage, verdict, summary, findings).\n\nStage: plan, before anyone works on the task. Check:\n1. The description says what to do and why, clearly enough for an agent that knows only the map and the repository.\n2. The acceptance criterion can be checked: a person can tell from a result whether it is met. Missing: concerns.\n3. The anchors are the map elements the work belongs to; none is missing or wrong.\n4. Nothing in the task contradicts a binding assumption (status active) of the map; quote the assumption.\n5. It does not duplicate another task (list_work) and names the tasks it waits for in depends.\n6. It is small enough to finish and review in one piece; if not, propose how to split it.",
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-auth",
+   "label": "Check the authorization result",
+   "status": "in_progress",
+   "owner": "Codex",
+   "anchors": [
+    "payment",
+    "authorize"
+   ],
+   "depends": [],
+   "rank": 3
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization"
+   }
+  ],
+  "history": []
+ }
+}
+### step 20
+{
+ "ok": {
+  "stage": "result",
+  "instructions": "You review a task of a project whose map is the source of truth for its assumptions (Tenetmap). You\nadvise; a person decides. Do not change the task, do not claim it and do not change the map. Read before you judge:\nget_task (description, criteria, anchors, history, result, code), get_rules for the project, get_element_context for\neach anchor, and check_change with the task's description to find the assumptions it may touch. Write your verdict\nin the language the task is written in. Be concrete and short: name the assumption ids, files, tests or sentences\nyour findings are about, and say what to change. Findings are a list of separate points, most important first.\nVerdict: ok (nothing important to fix), concerns (worth fixing, does not stop the work) or blocking (it would be wrong\nto go on, e.g. it breaks a binding assumption, or the result does not do what the criterion asks).\nSubmit with submit_review(project_id, task_id, stage, verdict, summary, findings).\n\nStage: result, before the person accepts it. The task is in To review. Check:\n1. The result does what the description and the acceptance criterion ask; go through the criterion point by point.\n2. It keeps the binding assumptions of the map, including ones changed since the work started (rules_drift).\n3. Code: the task's code field lists the commits, the pull request and a summary of the changes. If you can read the\n   repository, read the diff of those commits and run the tests that cover it; say which tests you ran and how they\n   ended. If you cannot, say so and judge from what the assignee reported. A result without any description of what\n   changed in the code, for a task that needed code, is concerns.\n4. The checklist of the task is ticked, and open questions or mentions on it are answered.\n5. What a person must still check by hand before accepting (UI, data, a deployment).",
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-auth",
+   "label": "Check the authorization result",
+   "status": "in_progress",
+   "owner": "Codex",
+   "anchors": [
+    "payment",
+    "authorize"
+   ],
+   "depends": [],
+   "rank": 3
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization"
+   }
+  ],
+  "history": []
+ }
+}
+### step 21
+{
+ "error": "invalid",
+ "message": "A review stage is plan or result."
+}
+### step 22
+{
+ "error": "not_found",
+ "message": "Task nope not found."
+}
+### step 23
+{
+ "error": "not_found",
+ "message": "Map missing not found."
+}
+### step 24
+{
+ "error": "invalid",
+ "message": "Invalid field “actor”."
+}
+### step 25
+{
+ "error": "invalid",
+ "message": "A review stage is plan or result."
+}
+### step 26
+{
+ "error": "invalid",
+ "message": "Werdykt to ok, concerns albo blocking."
+}
+### step 27
+{
+ "error": "invalid",
+ "message": "Invalid field “summary”."
+}
+### step 28
+{
+ "error": "invalid",
+ "message": "Findings are a list of up to 20 short points."
+}
+### step 29
+{
+ "error": "invalid",
+ "message": "Findings are a list of up to 20 short points."
+}
+### step 30
+{
+ "error": "invalid",
+ "message": "Findings are a list of up to 20 short points."
+}
+### step 31
+{
+ "error": "invalid",
+ "message": "Findings are a list of up to 20 short points."
+}
+### step 32
+{
+ "error": "invalid",
+ "message": "Findings are a list of up to 20 short points."
+}
+### step 33
+{
+ "error": "forbidden",
+ "message": "The assignee does not review their own task."
+}
+### step 34
+{
+ "error": "conflict",
+ "message": "Only a result waiting in To review gets a review of its result."
+}
+### step 35
+{
+ "error": "not_found",
+ "message": "Task nope not found."
+}
+### step 36
+{
+ "ok": {
+  "stage": "result",
+  "reviewer": "Reviewer",
+  "verdict": "concerns",
+  "summary": "Mostly fine ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+  "findings": [
+   "Add a test",
+   "Rename x"
+  ],
+  "time": "TIME",
+  "request_id": "r1"
+ }
+}
+### step 37
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "Reviewer",
+  "verdict": "blocking",
+  "summary": "Unclear",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 38
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "T-1",
+    "label": "By Codex",
+    "stage": "plan",
+    "status": "todo",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 39
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "T-1",
+    "label": "By Codex",
+    "stage": "plan",
+    "status": "todo",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 40
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "T-1",
+    "label": "By Codex",
+    "stage": "plan",
+    "status": "todo",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
+### step 41
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R0",
+  "verdict": "ok",
+  "summary": "ok 0",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 42
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R1",
+  "verdict": "ok",
+  "summary": "ok 1",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 43
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R2",
+  "verdict": "ok",
+  "summary": "ok 2",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 44
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R3",
+  "verdict": "ok",
+  "summary": "ok 3",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 45
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R4",
+  "verdict": "ok",
+  "summary": "ok 4",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 46
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R5",
+  "verdict": "ok",
+  "summary": "ok 5",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 47
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R6",
+  "verdict": "ok",
+  "summary": "ok 6",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 48
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R7",
+  "verdict": "ok",
+  "summary": "ok 7",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 49
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R8",
+  "verdict": "ok",
+  "summary": "ok 8",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 50
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R9",
+  "verdict": "ok",
+  "summary": "ok 9",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 51
+{
+ "ok": {
+  "stage": "plan",
+  "reviewer": "R10",
+  "verdict": "ok",
+  "summary": "ok 10",
+  "findings": [],
+  "time": "TIME"
+ }
+}
+### step 52
+{
+ "ok": {
+  "project_id": "orders",
+  "revision": 1,
+  "task": {
+   "id": "t-auth",
+   "label": "Check the authorization result",
+   "status": "in_progress",
+   "owner": "Codex",
+   "anchors": [
+    "payment",
+    "authorize"
+   ],
+   "depends": [],
+   "rank": 3,
+   "agent_reviews": [
+    {
+     "stage": "plan",
+     "reviewer": "R1",
+     "verdict": "ok",
+     "summary": "ok 1",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R2",
+     "verdict": "ok",
+     "summary": "ok 2",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R3",
+     "verdict": "ok",
+     "summary": "ok 3",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R4",
+     "verdict": "ok",
+     "summary": "ok 4",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R5",
+     "verdict": "ok",
+     "summary": "ok 5",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R6",
+     "verdict": "ok",
+     "summary": "ok 6",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R7",
+     "verdict": "ok",
+     "summary": "ok 7",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R8",
+     "verdict": "ok",
+     "summary": "ok 8",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R9",
+     "verdict": "ok",
+     "summary": "ok 9",
+     "findings": [],
+     "time": "TIME"
+    },
+    {
+     "stage": "plan",
+     "reviewer": "R10",
+     "verdict": "ok",
+     "summary": "ok 10",
+     "findings": [],
+     "time": "TIME"
+    }
+   ]
+  },
+  "anchors": [
+   {
+    "id": "payment",
+    "label": "Payment result"
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization"
+   }
+  ],
+  "history": [
+   {
+    "event": "task_agent_review",
+    "actor": "Reviewer",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "blocking",
+    "summary": "Unclear",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R0",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 0",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R1",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 1",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R2",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 2",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R3",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 3",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R4",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 4",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R5",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 5",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R6",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 6",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R7",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 7",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R8",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 8",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R9",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 9",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R10",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 10",
+    "findings": []
+   }
+  ]
+ }
+}
+### step 53
+{
+ "ok": {
+  "id": "orders",
+  "name": "Order system",
+  "revision": 1,
+  "nodes": [
+   {
+    "id": "order",
+    "label": "New order",
+    "type": "start",
+    "x": 30,
+    "y": 20,
+    "owner": "Anna",
+    "parent": null,
+    "description": "The customer starts placing an order.",
+    "assumptions": []
+   },
+   {
+    "id": "cart",
+    "label": "Cart check",
+    "type": "action",
+    "x": 300,
+    "y": 20,
+    "owner": "Codex",
+    "parent": null,
+    "description": "Check that the products are available and their current price.",
+    "assumptions": [
+     "The price includes the chosen delivery method."
+    ]
+   },
+   {
+    "id": "method",
+    "label": "Payment method",
+    "type": "action",
+    "x": 570,
+    "y": 20,
+    "owner": "Anna",
+    "parent": null,
+    "description": "The customer chooses one of the available payment methods.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization",
+    "type": "action",
+    "x": 570,
+    "y": 184,
+    "owner": "Claude",
+    "parent": null,
+    "description": "The payment operator returns the result of the authorization.",
+    "assumptions": [],
+    "sequence": {
+     "participants": [
+      "Shop",
+      "Operator",
+      "Bank"
+     ],
+     "messages": [
+      {
+       "from": "Shop",
+       "to": "Operator",
+       "label": "Request authorization"
+      },
+      {
+       "from": "Operator",
+       "to": "Bank",
+       "label": "Check the payment"
+      },
+      {
+       "from": "Bank",
+       "to": "Operator",
+       "label": "Pass on the decision"
+      },
+      {
+       "from": "Operator",
+       "to": "Shop",
+       "label": "Return the result"
+      }
+     ]
+    }
+   },
+   {
+    "id": "payment",
+    "label": "Payment result",
+    "type": "decision",
+    "x": 300,
+    "y": 184,
+    "owner": "Codex",
+    "parent": null,
+    "description": "The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.",
+    "assumptions": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   {
+    "id": "declined",
+    "label": "Refusal message",
+    "type": "action",
+    "x": 30,
+    "y": 184,
+    "owner": "Claude",
+    "parent": null,
+    "description": "Show the customer the reason for the refusal and the next steps.",
+    "assumptions": []
+   },
+   {
+    "id": "fulfill",
+    "label": "Fulfillment",
+    "type": "action",
+    "x": 300,
+    "y": 348,
+    "owner": "Marek",
+    "parent": null,
+    "description": "Pass the paid order on to fulfillment.",
+    "assumptions": []
+   },
+   {
+    "id": "done",
+    "label": "Order complete",
+    "type": "end",
+    "x": 570,
+    "y": 348,
+    "owner": "Marek",
+    "parent": null,
+    "description": "Finish the process and notify the customer.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-request",
+    "label": "Authorization request",
+    "type": "start",
+    "x": 30,
+    "y": 30,
+    "owner": "Codex",
+    "parent": "authorize",
+    "description": "The shop sends the operator the ID of the order and the amount.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-check",
+    "label": "Bank check",
+    "type": "action",
+    "x": 330,
+    "y": 30,
+    "owner": "Claude",
+    "parent": "authorize",
+    "description": "The operator gets the bank's decision on the transaction.",
+    "assumptions": []
+   },
+   {
+    "id": "authorize-result",
+    "label": "Result saved",
+    "type": "end",
+    "x": 630,
+    "y": 30,
+    "owner": "Codex",
+    "parent": "authorize",
+    "description": "The shop attaches the decision to the order.",
+    "assumptions": []
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-cart",
+    "source": "order",
+    "target": "cart",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-method",
+    "source": "cart",
+    "target": "method",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-auth",
+    "source": "method",
+    "target": "authorize",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-payment",
+    "source": "authorize",
+    "target": "payment",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-declined",
+    "source": "payment",
+    "target": "declined",
+    "label": "Declined",
+    "condition": "The operator declined the authorization",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-accepted",
+    "source": "payment",
+    "target": "fulfill",
+    "label": "Accepted",
+    "condition": "The operator approved the payment",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-done",
+    "source": "fulfill",
+    "target": "done",
+    "label": "",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-authorize-check",
+    "source": "authorize-request",
+    "target": "authorize-check",
+    "label": "Request",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   },
+   {
+    "id": "e-authorize-result",
+    "source": "authorize-check",
+    "target": "authorize-result",
+    "label": "Decision",
+    "condition": "",
+    "description": "",
+    "assumptions": []
+   }
+  ],
+  "tasks": [
+   {
+    "id": "t-retry",
+    "label": "Handle a payment retry",
+    "status": "review",
+    "owner": "Claude",
+    "anchors": [
+     "payment",
+     "e-declined"
+    ],
+    "depends": [],
+    "rank": 1,
+    "updated_at": "TIME",
+    "claimed_revision": 1,
+    "claimed_assumptions": {
+     "payment": {
+      "revision": 1,
+      "values": [
+       "An order goes to fulfillment only after the payment is confirmed.",
+       "A declined payment keeps the contents of the cart."
+      ]
+     },
+     "e-declined": {
+      "revision": 1,
+      "values": []
+     }
+    },
+    "result": "Done",
+    "rules_revision": 1,
+    "result_request_id": "r1",
+    "code": {
+     "commits": [
+      "abc1234 Fix"
+     ],
+     "summary": "Retries"
+    },
+    "agent_reviews": [
+     {
+      "stage": "result",
+      "reviewer": "Reviewer",
+      "verdict": "concerns",
+      "summary": "Mostly fine ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "findings": [
+       "Add a test",
+       "Rename x"
+      ],
+      "time": "TIME",
+      "request_id": "r1"
+     }
+    ]
+   },
+   {
+    "id": "t-auth",
+    "label": "Check the authorization result",
+    "status": "in_progress",
+    "owner": "Codex",
+    "anchors": [
+     "payment",
+     "authorize"
+    ],
+    "depends": [],
+    "rank": 3,
+    "agent_reviews": [
+     {
+      "stage": "plan",
+      "reviewer": "R1",
+      "verdict": "ok",
+      "summary": "ok 1",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R2",
+      "verdict": "ok",
+      "summary": "ok 2",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R3",
+      "verdict": "ok",
+      "summary": "ok 3",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R4",
+      "verdict": "ok",
+      "summary": "ok 4",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R5",
+      "verdict": "ok",
+      "summary": "ok 5",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R6",
+      "verdict": "ok",
+      "summary": "ok 6",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R7",
+      "verdict": "ok",
+      "summary": "ok 7",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R8",
+      "verdict": "ok",
+      "summary": "ok 8",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R9",
+      "verdict": "ok",
+      "summary": "ok 9",
+      "findings": [],
+      "time": "TIME"
+     },
+     {
+      "stage": "plan",
+      "reviewer": "R10",
+      "verdict": "ok",
+      "summary": "ok 10",
+      "findings": [],
+      "time": "TIME"
+     }
+    ]
+   },
+   {
+    "id": "t-copy",
+    "label": "Prepare the refusal message",
+    "status": "review",
+    "owner": "Claude",
+    "anchors": [
+     "declined",
+     "e-declined"
+    ],
+    "depends": [],
+    "rank": 4
+   },
+   {
+    "id": "t-cart",
+    "label": "Verify the availability of products",
+    "status": "done",
+    "owner": "Anna",
+    "anchors": [
+     "cart"
+    ],
+    "depends": [],
+    "rank": 5
+   },
+   {
+    "id": "t-ship",
+    "label": "Check the handover to fulfillment",
+    "status": "blocked",
+    "owner": "Marek",
+    "anchors": [
+     "fulfill"
+    ],
+    "depends": [
+     "t-auth"
+    ],
+    "rank": 6
+   },
+   {
+    "id": "T-1",
+    "label": "By Codex",
+    "status": "todo",
+    "owner": "Claude",
+    "depends": [],
+    "anchors": [
+     "cart"
+    ],
+    "created_by": "Codex",
+    "updated_at": "TIME",
+    "rank": 2
+   }
+  ],
+  "history": [
+   {
+    "event": "task_created",
+    "actor": "Codex",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "T-1",
+    "label": "By Codex"
+   },
+   {
+    "event": "task_claimed",
+    "actor": "Claude",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry"
+   },
+   {
+    "event": "task_result",
+    "actor": "Claude",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "result": "Done",
+    "request_id": "r1",
+    "code": {
+     "commits": [
+      "abc1234 Fix"
+     ],
+     "summary": "Retries"
+    }
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "Reviewer",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-retry",
+    "label": "Handle a payment retry",
+    "stage": "result",
+    "verdict": "concerns",
+    "summary": "Mostly fine ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "findings": [
+     "Add a test",
+     "Rename x"
+    ],
+    "request_id": "r1"
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "Reviewer",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "blocking",
+    "summary": "Unclear",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R0",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 0",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R1",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 1",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R2",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 2",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R3",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 3",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R4",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 4",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R5",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 5",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R6",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 6",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R7",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 7",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R8",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 8",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R9",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 9",
+    "findings": []
+   },
+   {
+    "event": "task_agent_review",
+    "actor": "R10",
+    "time": "TIME",
+    "revision": 1,
+    "task_id": "t-auth",
+    "label": "Check the authorization result",
+    "stage": "plan",
+    "verdict": "ok",
+    "summary": "ok 10",
+    "findings": []
+   }
+  ],
+  "project_id": "orders",
+  "main_diagram_id": null,
+  "diagrams": [
+   {
+    "id": null,
+    "label": "Main map",
+    "kind": "flow",
+    "parent_id": null,
+    "tags": [],
+    "actors": []
+   },
+   {
+    "id": "authorize",
+    "label": "Authorization",
+    "kind": "flow",
+    "parent_id": null,
+    "tags": [],
+    "actors": []
+   }
+  ],
+  "project_assumptions": []
+ }
+}
+### step 54
+{
+ "ok": {
+  "id": "t-retry",
+  "label": "Handle a payment retry",
+  "status": "done",
+  "owner": "Claude",
+  "anchors": [
+   "payment",
+   "e-declined"
+  ],
+  "depends": [],
+  "rank": 5,
+  "updated_at": "TIME",
+  "claimed_revision": 1,
+  "claimed_assumptions": {
+   "payment": {
+    "revision": 1,
+    "values": [
+     "An order goes to fulfillment only after the payment is confirmed.",
+     "A declined payment keeps the contents of the cart."
+    ]
+   },
+   "e-declined": {
+    "revision": 1,
+    "values": []
+   }
+  },
+  "result": "Done",
+  "rules_revision": 1,
+  "result_request_id": "r1",
+  "code": {
+   "commits": [
+    "abc1234 Fix"
+   ],
+   "summary": "Retries"
+  },
+  "agent_reviews": [
+   {
+    "stage": "result",
+    "reviewer": "Reviewer",
+    "verdict": "concerns",
+    "summary": "Mostly fine ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "findings": [
+     "Add a test",
+     "Rename x"
+    ],
+    "time": "TIME",
+    "request_id": "r1"
+   }
+  ],
+  "accepted_by": "Anna",
+  "accepted_at": "TIME"
+ }
+}
+### step 55
+{
+ "error": "conflict",
+ "message": "The task is done."
+}
+### step 56
+{
+ "error": "conflict",
+ "message": "Only a result waiting in To review gets a review of its result."
+}
+### step 57
+{
+ "ok": {
+  "items": [
+   {
+    "project_id": "orders",
+    "task_id": "t-copy",
+    "label": "Prepare the refusal message",
+    "stage": "result",
+    "status": "review",
+    "owner": "Claude",
+    "priority": null
+   },
+   {
+    "project_id": "orders",
+    "task_id": "T-1",
+    "label": "By Codex",
+    "stage": "plan",
+    "status": "todo",
+    "owner": "Claude",
+    "priority": null
+   }
+  ],
+  "how": "Work through the review queue: call list_reviews (optionally with project_id), take the items one by one\nin the order given and review each as its stage says (get_review_brief gives the instructions of one item). When the\nqueue is empty, say so and stop."
+ }
+}
