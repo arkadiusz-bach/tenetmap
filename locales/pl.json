@@ -623,6 +623,7 @@
   "Note of the assignee": "Notatka wykonawcy",
   "Nothing on this level of the map": "Nic na tym poziomie mapy",
   "Nothing waits for you": "Nic na Ciebie nie czeka",
+  "Nothing waits for you in this project": "W tym projekcie nic na Ciebie nie czeka",
   "Nothing waits for your decision": "Nic nie czeka na Twoją decyzję",
   "Nothing waits for your decision.": "Nic nie czeka na Twoją decyzję.",
   "Nothing was saved.": "Niczego nie zapisano.",
@@ -1403,6 +1404,16 @@
     "few": "{count} rzeczy czekają na Ciebie",
     "many": "{count} rzeczy czeka na Ciebie",
     "one": "{count} rzecz czeka na Ciebie"
+  },
+  "{count} thing waits for you in this project": {
+    "few": "W tym projekcie czekają na Ciebie {count} rzeczy",
+    "many": "W tym projekcie czeka na Ciebie {count} rzeczy",
+    "one": "W tym projekcie czeka na Ciebie {count} rzecz"
+  },
+  "{count} thing waits in other projects.": {
+    "few": "W innych projektach czekają {count} rzeczy.",
+    "many": "W innych projektach czeka {count} rzeczy.",
+    "one": "W innych projektach czeka {count} rzecz."
   },
   "{days} days ago": "{days} dni temu",
   "{duration} by the work log": "{duration} wg dziennika",

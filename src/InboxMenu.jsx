@@ -18,7 +18,26 @@ export default function InboxMenu({ inbox, current, onOpen }) {
   const [place, setPlace] = useState(null);
   const root = useRef(null);
   const list = useRef(null);
-  const total = inbox?.total || 0;
+  // The bell counts the current project; the list can widen to every project, and remembers the choice.
+  const [everywhere, setEverywhereState] = useState(() => {
+    try {
+      return localStorage.getItem('inbox.scope') === 'all';
+    } catch {
+      return false;
+    }
+  });
+  const setEverywhere = (value) => {
+    setEverywhereState(value);
+    try {
+      localStorage.setItem('inbox.scope', value ? 'all' : 'project');
+    } catch {
+      // Without storage the choice lasts until the page reloads.
+    }
+  };
+  const here = inbox?.counts?.[current] || 0;
+  const all = inbox?.total || 0;
+  const total = everywhere ? all : here;
+  const elsewhere = all - here;
   useEffect(() => {
     if (!open) return undefined;
     const outside = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
@@ -35,15 +54,17 @@ export default function InboxMenu({ inbox, current, onOpen }) {
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
-  const items = inbox?.items || [];
+  const items = (inbox?.items || []).filter((item) => everywhere || item.project_id === current);
   // The current project first, then the others in the order of their newest item.
   const projects = [...new Set([current, ...items.map((item) => item.project_id)])].filter((id) =>
     items.some((item) => item.project_id === id));
   const label = tn('{count} thing waits for you', '{count} things wait for you', total);
+  const bellLabel = here ? tn('{count} thing waits for you in this project', '{count} things wait for you in this project', here)
+    : t('Nothing waits for you in this project');
   return (
     <div className="inbox-menu" ref={root}>
       <button type="button" className={'inbox-trigger' + (total ? ' has-items' : '')} aria-haspopup="menu"
-        aria-expanded={open} title={total ? label : t('Nothing waits for you')} aria-label={total ? label : t('Nothing waits for you')}
+        aria-expanded={open} title={bellLabel} aria-label={bellLabel}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const side = window.innerWidth > 900;
@@ -51,15 +72,26 @@ export default function InboxMenu({ inbox, current, onOpen }) {
           setOpen((v) => !v);
         }}>
         <Bell size={18} aria-hidden="true" />
-        {total > 0 && <b className="inbox-count">{total > 99 ? '99+' : total}</b>}
+        {here > 0 && <b className="inbox-count">{here > 99 ? '99+' : here}</b>}
       </button>
       {open && (
         <div className="inbox-list" role="menu" ref={list} aria-label={t('Waiting for you')} style={place || undefined}>
           <div className="inbox-head">
             <strong>{t('Waiting for you')}</strong>
             <small>{total ? label : t('Nothing waits for you')}</small>
+            <div className="inbox-scope" role="group" aria-label={t('Which projects')}>
+              <button type="button" aria-pressed={!everywhere} onClick={() => setEverywhere(false)}>
+                {t('This project')} <b>{here}</b>
+              </button>
+              <button type="button" aria-pressed={everywhere} onClick={() => setEverywhere(true)}>
+                {t('All projects')} <b>{all}</b>
+              </button>
+            </div>
           </div>
-          {total === 0 && <p className="inbox-empty">{t('Drafts, results, proposed changes of tasks and questions from agents show up here.')}</p>}
+          {total === 0 && !everywhere && elsewhere > 0 && (
+            <p className="inbox-empty">{tn('{count} thing waits in other projects.', '{count} things wait in other projects.', elsewhere)}</p>
+          )}
+          {total === 0 && (everywhere || !elsewhere) && <p className="inbox-empty">{t('Drafts, results, proposed changes of tasks and questions from agents show up here.')}</p>}
           <div className="inbox-scroll">
             {projects.map((pid) => {
               const own = items.filter((item) => item.project_id === pid);
@@ -67,7 +99,7 @@ export default function InboxMenu({ inbox, current, onOpen }) {
                 <section key={pid}>
                   <h3>
                     {own[0].project_name}
-                    {pid === current && <em>{t('current')}</em>}
+                    {pid === current && everywhere && <em>{t('current')}</em>}
                     <b>{inbox.counts[pid]}</b>
                   </h3>
                   {own.map((item) => {

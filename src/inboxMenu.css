@@ -187,3 +187,29 @@
     background: transparent;
   }
 }
+.inbox-scope {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.inbox-scope button {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.inbox-scope button + button {
+  border-left: 1px solid var(--line);
+}
+.inbox-scope button b {
+  font-weight: 600;
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-scope button[aria-pressed='true'] {
+  background: var(--accentbg);
+  color: var(--accent);
+}
