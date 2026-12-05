@@ -187,6 +187,21 @@ python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
 python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) doctor
 ```
 
+#### Co czeka na agenta, dociera do niego samo
+
+Hooki instalowane przez `tenetmap connect` wysyłają własny token agenta, więc agent sam dowiaduje się, co na niego czeka: poprawek, o które prosisz, gdy nie przyjmujesz wyniku, wzmianek do odpowiedzi i zadań do niego przypisanych.
+
+- Na starcie sesji dostaje wszystko, co czeka, a przed każdym promptem to, co przyszło od ostatniego razu.
+- Gdy kończy turę, a w jej trakcie coś przyszło, na przykład kliknąłeś **Poproś o poprawki**, hook Stop każe mu się tym zająć. Raz na nowość, więc agent się nie zapętla.
+- Nic nie musi zostać otwarte: dziennik, wynik, zmiany w kodzie i twoje uwagi są przy zadaniu, więc każda nowa sesja podejmie pracę przez `get_task`. W Claude Code `/mcp__tenetmap__work_queue` przechodzi przez wszystko, co czeka; każdy agent może wywołać `get_inbox`.
+- Dla repozytorium, w którym nie ma otwartej sesji, `tenetmap watch` jest agentem na dyżurze. Co minutę, a także zaraz po ponownym uruchomieniu komputera, sprawdza, co czeka. Powiadamia cię albo z `--run claude` lub `--run codex` uruchamia agenta w repozytorium: przy poprawkach wznawia sesję, która wykonała pracę, jeśli się da, a w przeciwnym razie zaczyna nową.
+
+```sh
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) watch --run claude -- --permission-mode acceptEdits
+```
+
+Repozytorium połączone wcześniej działa jak dotąd; uruchom `tenetmap connect` jeszcze raz, żeby dostać osobistą skrzynkę i hook Stop.
+
 `tenetmap` pisze po angielsku, a po polsku w powłoce z polskimi ustawieniami regionalnymi, np. `LANG=pl_PL.UTF-8`, albo ze zmienną `LANGUAGE=pl`. Pliki, które zapisuje w repozytorium, są po angielsku dla wszystkich.
 
 Dwie kolejne sekcje opisują ręczne podłączenie samego serwera MCP, bez hooków.

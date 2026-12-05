@@ -187,6 +187,21 @@ python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
 python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) doctor
 ```
 
+#### What waits for the agent reaches it by itself
+
+The hooks `tenetmap connect` installs send the agent's own token, so the agent learns what waits for it without anyone telling it: changes you request when you do not accept a result, mentions to answer and tasks assigned to it.
+
+- At the start of a session it gets everything waiting, and before each prompt what came since.
+- When it is about to stop and something came during its turn, for example you clicked **Request changes**, the Stop hook makes it go on with that. Once per novelty, so it never loops.
+- Nothing has to stay open: the work log, the result, the code changes and your feedback live on the task, so any new session picks the work up with `get_task`. In Claude Code, `/mcp__tenetmap__work_queue` goes through everything waiting; any agent can call `get_inbox`.
+- For a repository where no session is open, `tenetmap watch` is the agent on duty. Every minute, and right after the computer starts again, it checks what waits. It tells you, or with `--run claude` or `--run codex` starts the agent in the repository: for requested changes it resumes the session that did the work when it can, and starts a new one otherwise.
+
+```sh
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) watch --run claude -- --permission-mode acceptEdits
+```
+
+A repository connected before this works as before; run `tenetmap connect` again to get the personal inbox and the Stop hook.
+
 `tenetmap` speaks English, and Polish in a shell with Polish locale settings, e.g. `LANG=pl_PL.UTF-8`, or with `LANGUAGE=pl`. The files it writes in the repository are in English for everyone.
 
 The next two sections connect the MCP server alone by hand, without hooks.

@@ -117,6 +117,10 @@ Jak uruchomić recenzenta:
 - **Claude Code** pokazuje prompty MCP serwera jako polecenia: `/mcp__tenetmap__review_queue` przechodzi przez kolejkę, a `/mcp__tenetmap__review_task` recenzuje jedno zadanie. W repozytorium z kodem recenzent może też przeczytać diff i uruchomić testy.
 - **Codex, Claude Desktop** i inni agenci podłączeni do mapy: poproś „zrecenzuj zadania czekające w Tenetmap”. Instrukcje serwera kierują agenta do `list_reviews`, a `get_review_brief` podaje mu instrukcje.
 
+## Co czeka na agenta
+
+`tenetmap connect` daje każdemu repozytorium własne połączenie agenta, a hooki sesji wysyłają jego token. Hooki wkładają wtedy do sesji skrzynkę agenta (`get_inbox`: poprawki zlecone przy jego wynikach, wzmianki, zadania przypisane mu w Do zrobienia): wszystko na starcie, przed każdym promptem to, co przyszło od ostatniego razu, a przez hook Stop to, co przyszło w trakcie tury, raz na nowość. Hooki zapisują też sesję agenta przy jego zadaniach w toku (`agent_session`), więc `tenetmap watch --run claude|codex` może wznowić tę sesję przy poprawkach albo zacząć nową. Stan pracy jest przy zadaniu, więc zamknięty laptop niczego nie gubi. Prompt MCP `work_queue` ma kolejne kroki.
+
 ## Pytania do właściciela
 
 Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.

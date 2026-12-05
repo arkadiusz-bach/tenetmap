@@ -10,6 +10,7 @@ import json
 import re
 from urllib.parse import urlencode
 
+import agent_inbox
 import agent_review
 from i18n import _
 import store
@@ -216,6 +217,10 @@ TOOLS = [
              "start": {"type": ["string", "null"]}, "due": {"type": ["string", "null"]}}),
              "description": "Only the fields to change, with their proposed values."},
           "reason": STRING}, ["project_id", "task_id", "values"]),
+    tool("get_inbox", "What waits for you in a project, most urgent first: changes a person requested on your "
+         "results (with review_feedback), mentions to answer, tasks assigned to you in To do. Check it when you "
+         "start and before you stop; the prompt work_queue gives the steps.",
+         PROJECT, PROJECT, read_only=True),
     tool("list_reviews", "The review queue: tasks whose plan (in To do) or result (in To review) no agent has "
          "reviewed yet, results first. You never get your own tasks. Review an item with get_review_brief, then "
          "submit_review. Without project_id it covers every project you can read.",
@@ -366,6 +371,8 @@ def call_tool(name, arguments, actor, base_url, scope=None):
         return team.ack_mention(actor=actor, **arguments)
     if name == "check_item":
         return team.check_item(actor=actor, **arguments)
+    if name == "get_inbox":
+        return {"items": agent_inbox.inbox(arguments["project_id"], actor), "instructions": agent_inbox.WORK_QUEUE}
     if name == "propose_task_change":
         return team.propose_task_change(actor=actor, **arguments)
     if name == "list_reviews":
@@ -402,6 +409,9 @@ PROMPTS = [
      "description": "Review the tasks waiting for an agent's review, one by one.",
      "arguments": [{"name": "project_id", "description": "Only this project (all projects if left out).",
                     "required": False}]},
+    {"name": "work_queue", "title": "Work through my queue",
+     "description": "Handle what waits for you: requested changes, mentions, then tasks assigned to you.",
+     "arguments": [{"name": "project_id", "required": True}]},
     {"name": "review_task", "title": "Review one task",
      "description": "Review the plan or the result of one task.",
      "arguments": [{"name": "project_id", "required": True}, {"name": "task_id", "required": True},
@@ -416,6 +426,10 @@ def get_prompt(name, arguments):
         where = f" in project {arguments['project_id']}" if arguments.get("project_id") else ""
         text = (agent_review.QUEUE + f"\n\nStart now{where}. For each item, use the instructions that "
                 "get_review_brief returns for it.")
+    elif name == "work_queue":
+        if not arguments.get("project_id"):
+            raise ValueError("work_queue needs project_id")
+        text = agent_inbox.WORK_QUEUE + f"\n\nProject: {arguments['project_id']}. Start with get_inbox."
     elif name == "review_task":
         if not arguments.get("project_id") or not arguments.get("task_id"):
             raise ValueError("review_task needs project_id and task_id")

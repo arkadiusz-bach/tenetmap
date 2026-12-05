@@ -21,6 +21,9 @@ the index. That bookkeeping is not a change of the map, so it does not wake the 
 import re
 
 from i18n import N_, _
+import json
+
+import agent_inbox
 import store
 import team
 
@@ -116,17 +119,29 @@ def _remember(project_id, session, client, revision, started=False):
                        (f"-{KEEP_DAYS} days",))
 
 
-def session_start(project_id, payload, client, base_url=None):
-    """The rules index for a new session (also after /clear or compaction)."""
+def _waiting(project_id, member, since=None):
+    """What waits: the agent's own inbox when the hook sent its token, else the open mentions of all agents."""
+    if member is None:
+        return mentions_markdown(project_id, since)
+    if member.get("project_id") not in (None, project_id):
+        return ""
+    items = [item for item in agent_inbox.inbox(project_id, member["name"]) if not since or item["time"] > since]
+    return agent_inbox.markdown(items, member["name"])
+
+
+def session_start(project_id, payload, client, base_url=None, member=None):
+    """The rules index for a new session (also after /clear or compaction), and what waits for the agent."""
     client = _client(client)
     data = store.project_rules(project_id)
     _remember(project_id, _session(payload), client, data["revision"], started=True)
-    mentions = mentions_markdown(project_id)
+    if member:
+        agent_inbox.remember_session(project_id, member["name"], client, _session(payload))
+    mentions = _waiting(project_id, member)
     rules = store.rules_markdown(data, base_url, INDEX_CHARS - (len(mentions) + 2 if mentions else 0))
     return rules + ("\n\n" + mentions if mentions else "")
 
 
-def prompt(project_id, payload, client, base_url=None, relevant=None):
+def prompt(project_id, payload, client, base_url=None, relevant=None, member=None):
     """What the agent should know before this prompt: rule changes, then rules matching the prompt.
 
     relevant caps the rules matching the prompt (0 turns them off); the hook passes it as ?relevant=N.
@@ -139,7 +154,9 @@ def prompt(project_id, payload, client, base_url=None, relevant=None):
     seen = _seen(project_id, session)
     since = _seen_at(project_id, session)
     # Mentions written since this session's last prompt (all open ones after a late start); they come last.
-    mentions = mentions_markdown(project_id, since if seen is not None else None)
+    mentions = _waiting(project_id, member, since if seen is not None else None)
+    if member:
+        agent_inbox.remember_session(project_id, member["name"], client, session)
     room = INDEX_CHARS - (len(mentions) + 1 if mentions else 0)
     output = []
     if seen is None:
@@ -164,6 +181,26 @@ def prompt(project_id, payload, client, base_url=None, relevant=None):
     if mentions:
         output.append(mentions)
     return "\n".join(output)
+
+
+def stop(project_id, payload, client, member=None):
+    """When the agent is about to stop: if something came for it during its turn, a Stop decision that makes it go
+    on with that. Once per novelty: a continuation the hook caused (stop_hook_active) never blocks again, and what
+    the agent was told is remembered as seen. Without the agent's token, or with nothing new, it stays quiet."""
+    client = _client(client)
+    if member is None or (isinstance(payload, dict) and payload.get("stop_hook_active")):
+        return ""
+    session = _session(payload)
+    seen = _seen(project_id, session)
+    if seen is None:
+        return ""  # The session never got its start context; its next prompt brings everything.
+    waiting = _waiting(project_id, member, _seen_at(project_id, session))
+    _remember(project_id, session, client, seen)
+    if not waiting:
+        return ""
+    return json.dumps({"decision": "block", "reason": waiting + "\n\nIf the user asked you to stop or this "
+                       "conflicts with what they asked, finish your answer instead and tell them it waits."},
+                      ensure_ascii=False)
 
 
 def sessions(project_id, limit=20):

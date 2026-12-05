@@ -17,7 +17,7 @@ WORKDIR /app
 RUN groupadd --system --gid 10001 tenetmap \
     && useradd --system --uid 10001 --gid tenetmap --home-dir /home/tenetmap tenetmap \
     && install -d -m 0700 -o tenetmap -g tenetmap /data /home/tenetmap
-COPY server.py mcp_transport.py store.py team.py seed.py agent_access.py agent_hooks.py agent_review.py agent_panel.py agent_usage.py transfer.py i18n.py project_settings.py inbox.py ./
+COPY server.py mcp_transport.py store.py team.py seed.py agent_access.py agent_hooks.py agent_inbox.py agent_review.py agent_panel.py agent_usage.py transfer.py i18n.py project_settings.py inbox.py ./
 COPY locales/ locales/
 COPY scripts/ scripts/
 COPY tests/ tests/

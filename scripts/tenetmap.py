@@ -6,6 +6,9 @@
                                   change first and writes only after you agree.
   tenetmap doctor [--project ID]  Checks the server, the connections, the hooks and whether agents got
                                   the binding rules at the start of their sessions.
+  tenetmap watch [--run claude]   Agent on duty: checks what waits for the repository's agent (requested
+                                  changes, mentions, assigned tasks) every minute, also after a restart,
+                                  and tells you or starts the agent for it.
   tenetmap export --project ID    Saves the project with its drafts and history to a JSON file.
   tenetmap import FILE [--as ID]  Adds a project from such a file, or a copy of it under another ID.
 
@@ -27,6 +30,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
@@ -195,6 +199,11 @@ def headers_file(project, client):
     return config_dir() / "headers" / f"{project}--{client}.json"
 
 
+def header_line_file(project, client):
+    """The same token as a curl header line, which the session hooks send so the server knows the agent."""
+    return config_dir() / "headers" / f"{project}--{client}.header"
+
+
 def helper_command(project, client):
     # Claude Code runs the helper in a shell, Codex may run it as a plain command: `sh -c` works in both,
     # and $HOME expands on each person's machine, so the repository files are the same for everyone.
@@ -204,8 +213,13 @@ def helper_command(project, client):
 
 def hook_command(server, project, client, event):
     url = f"{server.url}/api/hook/{event}?project={quote(project)}&client={client}"
-    curl = (f"curl -fsS --noproxy '*' --max-time {10 if event == 'session-start' else 8} "
-            f"-H 'Content-Type: application/json' -H 'Origin: {server.origin}' --data-binary @- '{url}' 2>/dev/null")
+    # The agent's token goes along when its header file exists on this machine, so the reply says what waits
+    # for this agent. Without it the hook still works, as for anyone who cloned the repository.
+    token = (f'h="${{XDG_CONFIG_HOME:-$HOME/.config}}/tenetmap/headers/{project}--{client}.header"; '
+             'set --; [ -r "$h" ] && set -- -H "@$h"; ')
+    curl = (f"{token}curl -fsS --noproxy '*' --max-time {10 if event == 'session-start' else 8} "
+            f"-H 'Content-Type: application/json' -H 'Origin: {server.origin}' \"$@\" --data-binary @- '{url}' "
+            "2>/dev/null")
     if event == "session-start":
         return f"{curl} || echo '{UNAVAILABLE.format(server=server.url)}'; exit 0"
     return f"{curl}; exit 0"  # between prompts stay quiet; a hook must never block the user's prompt
@@ -214,12 +228,14 @@ def hook_command(server, project, client, event):
 def hook_groups(server, project, client):
     start = {"type": "command", "command": hook_command(server, project, client, "session-start"), "timeout": 15}
     prompt = {"type": "command", "command": hook_command(server, project, client, "prompt"), "timeout": 10}
+    # When the agent is about to stop and something came for it during its turn, it goes on with that.
+    stop = {"type": "command", "command": hook_command(server, project, client, "stop"), "timeout": 10}
     if client == "codex":
         # Codex passes about 2500 tokens of hook context by default; the rules index needs more.
         start.update(statusMessage="Loading the binding rules of the project from Tenetmap",
                      additionalContextLimit=12000)
         prompt.update(additionalContextLimit=12000)
-    return {"SessionStart": {"hooks": [start]}, "UserPromptSubmit": {"hooks": [prompt]}}
+    return {"SessionStart": {"hooks": [start]}, "UserPromptSubmit": {"hooks": [prompt]}, "Stop": {"hooks": [stop]}}
 
 
 def ours(hook):
@@ -456,6 +472,9 @@ def connect(args):
                   and m["name"] == state.get("me")), None)
     for step in steps:
         if step["action"] == "keep":
+            token = (saved_headers(args.project, step["client"]) or {}).get("Authorization", "")
+            if token and not header_line_file(args.project, step["client"]).exists():
+                write_private(header_line_file(args.project, step["client"]), "Authorization: " + token + "\n")
             continue
         if step["action"] == "add":
             reply = server.post("/api/members", {"action": "add", "kind": "agent", "name": step["name"],
@@ -465,6 +484,7 @@ def connect(args):
             reply = server.post("/api/members", {"action": "token", "id": step["id"]})
         write_private(headers_file(args.project, step["client"]),
                       json.dumps({"Authorization": "Bearer " + reply["token"]}) + "\n")
+        write_private(header_line_file(args.project, step["client"]), "Authorization: Bearer " + reply["token"] + "\n")
     for path, _old, new in files:
         write_file(path, new)
     print("\n" + _("Done. The project {project} is at revision {revision}. Next:", project=args.project,
@@ -478,6 +498,91 @@ def connect(args):
     print("  - " + _("Check the connection after the first agent session: tenetmap doctor"))
     print(_("The repository files hold no tokens, so you can commit them to git."))
     return 0
+
+
+# --- watch ----------------------------------------------------------------------------------------
+
+def kind_name(kind):
+    return {"changes": _("Changes requested"), "mention": _("Mention"), "assigned": _("Assigned to you")}.get(kind, kind)
+
+
+def inbox_key(item):
+    return f"{item['kind']}:{item['task_id']}:{item.get('comment_id') or ''}"
+
+
+def describe_item(item):
+    kind = kind_name(item["kind"])
+    text = item.get("feedback") or item.get("comment") or ""
+    text = " ".join(str(text).split())
+    return f"{kind}: {item['task_id']} „{item.get('label') or ''}”" + (f" — {text[:160]}" if text else "")
+
+
+def agent_commands(program, prompt, item, extra):
+    """The commands to try in order: resume the session that worked on a task with requested changes, then a new one."""
+    session = (item or {}).get("session") or {}
+    tries = []
+    if session.get("client") == program and session.get("id"):
+        tries.append(["claude", "-p", "--resume", session["id"], *extra, prompt] if program == "claude"
+                     else ["codex", "exec", *extra, "resume", session["id"], prompt])
+    tries.append(["claude", "-p", *extra, prompt] if program == "claude" else ["codex", "exec", *extra, prompt])
+    return tries
+
+
+def run_agent(program, project, items, instructions, root, extra):
+    lines = "\n".join("- " + describe_item(item) for item in items)
+    prompt = f"{instructions}\n\nProject: {project}. New since the last check:\n{lines}\nStart with get_inbox."
+    changes = next((item for item in items if item["kind"] == "changes"), None)
+    for command in agent_commands(program, prompt, changes, extra):
+        print("  " + _("starting: {command}", command=" ".join(command[:-1]) + " <prompt>"), flush=True)
+        try:
+            code = subprocess.run(command, cwd=root).returncode
+        except FileNotFoundError:
+            raise Failure(_("{program} is not installed or not on PATH.", program=program))
+        if code == 0:
+            return
+        print("  " + _("{program} ended with code {code}.", program=program, code=code), flush=True)
+
+
+def watch(args):
+    server = Server(args.server)
+    root = repo_root(args.dir)
+    project = args.project or configured_project(root)
+    if not project:
+        raise Failure(_("This repository is not connected. Run: tenetmap connect --project ID"))
+    clients = [args.client] if args.client else [c for c in CLIENTS if saved_headers(project, c)]
+    headers = saved_headers(project, clients[0]) if clients else None
+    if not headers:
+        raise Failure(_("No agent connection is saved on this machine for {project}. Run: tenetmap connect "
+                        "--project {project}", project=project))
+    extra = [arg for arg in args.extra if arg != "--"]
+    print(_("Watching what waits for the agent of {project} at {server} every {seconds} s. Ctrl+C stops.",
+            project=project, server=server.url, seconds=args.interval), flush=True)
+    seen = {}
+    while True:
+        try:
+            status, data = server.request(f"/api/hook/inbox?project={quote(project)}",
+                                          headers={"Authorization": headers["Authorization"]})
+        except (URLError, OSError) as error:
+            status, data = 0, {"error": str(error)}
+        if status in (401, 403):
+            raise Failure(_("The server refused the agent token: {detail}", detail=data.get("error")))
+        if status == 200:
+            items = data["items"]
+            new = [item for item in items if seen.get(inbox_key(item)) != item["time"]]
+            seen = {inbox_key(item): item["time"] for item in items}
+            if new:
+                stamp = datetime.now().strftime("%H:%M")
+                print(f"[{stamp}] " + _("Waiting for {name}:", name=data["member"]), flush=True)
+                for item in new:
+                    print("  - " + describe_item(item), flush=True)
+                if args.run:
+                    run_agent(args.run, project, new, data["instructions"], root, extra)
+        else:
+            print(_("The map does not answer ({detail}); trying again.", detail=data.get("error") if isinstance(
+                data, dict) else data), flush=True)
+        if args.once:
+            return 0
+        time.sleep(args.interval)
 
 
 # --- export and import ----------------------------------------------------------------------------
@@ -730,6 +835,16 @@ def main(argv=None):
             sub.add_argument("--clients", default="claude,codex", help=_("claude, codex or both (the default)"))
             sub.add_argument("--yes", action="store_true", help=_("save without asking"))
             sub.add_argument("--dry-run", action="store_true", help=_("show the changes and save nothing"))
+    sub = commands.add_parser("watch", help=_("check what waits for the repository's agent and start it for it"))
+    sub.add_argument("--project", help=project_help)
+    sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)
+    sub.add_argument("--dir", default=".", help=_("the repository directory (default: the current one)"))
+    sub.add_argument("--client", choices=list(CLIENTS), help=_("whose connection to watch (default: the saved one)"))
+    sub.add_argument("--run", choices=list(CLIENTS), help=_("start this agent in the repository when work waits"))
+    sub.add_argument("--interval", type=int, default=60, help=_("seconds between checks (default: %(default)s)"))
+    sub.add_argument("--once", action="store_true", help=_("check once and stop"))
+    sub.add_argument("extra", nargs=argparse.REMAINDER, help=_("after --: more options for the agent, e.g. "
+                                                                 "--permission-mode acceptEdits"))
     sub = commands.add_parser("export", help=_("save a project with its drafts and history to a JSON file"))
     sub.add_argument("--project", required=True, help=project_help)
     sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)
@@ -742,12 +857,14 @@ def main(argv=None):
     sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)
     sub.add_argument("--dry-run", action="store_true", help=_("check the file and save nothing"))
     args = parser.parse_args(argv)
-    run = {"connect": connect, "doctor": doctor, "export": export, "import": import_file}[args.command]
+    run = {"connect": connect, "doctor": doctor, "watch": watch, "export": export, "import": import_file}[args.command]
     try:
         return run(args)
     except Failure as error:
         print(f"tenetmap {args.command}: {error}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        return 130
     except (URLError, OSError) as error:
         print(_("tenetmap {command}: the connection to {server} failed: {error}", command=args.command,
                 server=args.server, error=error), file=sys.stderr)

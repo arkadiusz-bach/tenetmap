@@ -12,6 +12,7 @@ from urllib.parse import urlsplit, parse_qs
 
 import agent_access
 import agent_hooks
+import agent_inbox
 import agent_panel
 import agent_usage
 import project_settings
@@ -158,6 +159,17 @@ class Handler(BaseHTTPRequestHandler):
             if not post:
                 if path == "/healthz":
                     return self.send_data(200, {"status": "ok"})
+                if path == "/api/hook/inbox":
+                    # What waits for the agent whose token comes along, for `tenetmap watch`.
+                    member = self.hook_member()
+                    if not member:
+                        return self.send_data(401, {"error": _("An agent token is required.")})
+                    if member.get("project_id") not in (None, q["project"]):
+                        return self.send_data(403, {"error": _("This connection has access only to the project "
+                                                               "{project}.", project=member["project_id"])})
+                    return self.send_data(200, {"project_id": q["project"], "member": member["name"],
+                                                "items": agent_inbox.inbox(q["project"], member["name"]),
+                                                "instructions": agent_inbox.WORK_QUEUE})
                 if path == "/api/hook/status":
                     sessions = agent_hooks.sessions(q["project"])
                     return self.send_data(200, {"project_id": q["project"], "sessions": sessions})
@@ -249,6 +261,22 @@ class Handler(BaseHTTPRequestHandler):
             data = self.body(transfer.MAX_BYTES) if path == "/api/project/import" else self.body()
             if not isinstance(data, dict):
                 raise ValueError(_("Expected a JSON object."))
+            if path in ("/api/hook/session-start", "/api/hook/prompt", "/api/hook/stop"):
+                # Session hooks of Claude Code and Codex: the body is the hook's own JSON, the reply its context.
+                # With the agent's token (tenetmap connect sends it) the reply also says what waits for that agent,
+                # so they come before the check below, which refuses a token; they only read and note sessions.
+                member = self.hook_member()
+                if self.headers.get("Origin") != "http://" + self.headers["Host"] or (
+                        self.headers.get("Authorization") and not member):
+                    raise Denied(_("This operation is available from the local map interface."))
+                if path.endswith("session-start"):
+                    text = agent_hooks.session_start(q["project"], data, q.get("client"), self.server.origin, member)
+                elif path.endswith("stop"):
+                    text = agent_hooks.stop(q["project"], data, q.get("client"), member)
+                else:
+                    text = agent_hooks.prompt(q["project"], data, q.get("client"), self.server.origin,
+                                              q.get("relevant"), member)
+                return self.send_data(200, text.encode(), "text/plain; charset=utf-8")
             # The loopback UI belongs to the local user. Browser writes must
             # originate from that UI. MCP credentials authorize only /mcp.
             if (
@@ -290,14 +318,6 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/import":
                 # The body is a document from /api/project/export. ?as=ID imports a copy, ?dry_run=1 only checks it.
                 res = transfer.import_project(data, q.get("as") or None, q.get("name") or None, q.get("dry_run") == "1")
-            elif path in ("/api/hook/session-start", "/api/hook/prompt"):
-                # Session hooks of Claude Code and Codex: the body is the hook's own JSON, the reply its context.
-                if path.endswith("session-start"):
-                    text = agent_hooks.session_start(q["project"], data, q.get("client"), self.server.origin)
-                else:
-                    text = agent_hooks.prompt(q["project"], data, q.get("client"), self.server.origin,
-                                              q.get("relevant"))
-                return self.send_data(200, text.encode(), "text/plain; charset=utf-8")
             elif path == "/api/task":
                 res = self.task(data)
             elif path == "/api/members":
@@ -400,6 +420,11 @@ class Handler(BaseHTTPRequestHandler):
         if action == "draft_rule":
             return team.draft_rule(data["project_id"], data["question_id"], team.owner_name(), data["text"])
         raise ValueError(_("Unknown operation on a question."))
+
+    def hook_member(self):
+        """The agent connection of the hook's token, or None: hooks work without one too."""
+        auth = self.headers.get("Authorization", "")
+        return team.authenticate(auth[7:]) if auth.startswith("Bearer ") else None
 
     def members(self, data):
         """People and agent connections. A new token appears once, in this response only."""

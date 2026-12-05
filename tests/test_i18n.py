@@ -35,6 +35,7 @@ TRANSLATED = {
     "i18n.py": set(),
     "agent_hooks.py": set(),
     "agent_review.py": set(),
+    "agent_inbox.py": set(),
     "team.py": {"ł", "Ł"},  # IDs from names transliterate the Polish ł
     "transfer.py": set(),
     "scripts/tenetmap.py": set(),
