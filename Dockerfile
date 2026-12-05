@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS frontend
+FROM node:26-bookworm-slim AS frontend
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -46,7 +46,7 @@ EXPOSE 8765
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s CMD ["tenetmap-server", "health"]
 CMD ["tenetmap-server", "--host", "0.0.0.0", "--port", "8765", "--root", "/app"]
 
-FROM node:22-bookworm-slim AS providers
+FROM node:26-bookworm-slim AS providers
 RUN npm install --global --prefix /opt/providers --no-fund --no-audit \
     @openai/codex@0.174.0 @anthropic-ai/claude-code@2.1.336
 
