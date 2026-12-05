@@ -25,7 +25,9 @@ function port(rect, side, offset) {
   };
 }
 
-function ports(edges, rectangles) {
+// `spacing` scales every distance the router keeps: the stubs at the ends, the gaps between the ends on
+// one side, the room around a card and between parallel lines. A map read from far away asks for more.
+function ports(edges, rectangles, spacing) {
   const bySide = new Map();
   function add(id, side, key, other, ends, name) {
     const group = id + '\0' + side;
@@ -60,11 +62,11 @@ function ports(edges, rectangles) {
     const rect = rectangles.get(id);
     const axis = sideways(side) ? 'y' : 'x';
     list.sort((a, b) => a.other[axis] - b.other[axis] || cmp(a.key, b.key));
-    const space = (sideways(side) ? rect.height : rect.width) - 22;
-    const step = Math.min(20, space / Math.max(1, list.length - 1));
+    const space = (sideways(side) ? rect.height : rect.width) - 22 * spacing;
+    const step = Math.min(20 * spacing, Math.max(0, space) / Math.max(1, list.length - 1));
     list.forEach(({ ends, name }, i) => {
       ends[name] = port(rect, side, (i - (list.length - 1) / 2) * step);
-      ends[name + 'Stub'] = list.length > 1 ? 9 + (i % 6) * 7 : 18;
+      ends[name + 'Stub'] = (list.length > 1 ? 9 + (i % 6) * 7 : 18) * spacing;
     });
   }
   return routed;
@@ -100,9 +102,9 @@ function obstruction(line, rect) {
     : overlap(line.top, line.bottom, rect.top, rect.bottom);
 }
 
-function interference(a, b) {
-  if (a.horizontal !== b.horizontal) return intersects(a, b) ? 18 : 0;
-  const gap = Math.abs(a.horizontal ? a.top - b.top : a.left - b.left);
+function interference(a, b, spacing) {
+  if (a.horizontal !== b.horizontal) return intersects(a, b) ? 18 * spacing : 0;
+  const gap = Math.abs(a.horizontal ? a.top - b.top : a.left - b.left) / spacing;
   if (gap >= 10) return 0;
   const shared = a.horizontal
     ? overlap(a.left, a.right, b.left, b.right)
@@ -110,7 +112,7 @@ function interference(a, b) {
   return shared * (10 - gap);
 }
 
-function choosePath(edge, cards, previous, loopIndex) {
+function choosePath(edge, cards, previous, loopIndex, spacing) {
   const { start, finish, side, end } = edge;
   // Keep the stubs short enough for closely spaced cards.
   function stub(point, direction, preferred) {
@@ -121,21 +123,21 @@ function choosePath(edge, cards, previous, loopIndex) {
   const p = stub(start, side, edge.startStub),
     q = stub(finish, end, edge.finishStub);
   const area = box(p.x, p.y, q.x, q.y);
-  const nearby = cards.filter((r) => intersects(area, r, 180));
-  const lines = previous.filter((line) => intersects(area, line, 180));
+  const nearby = cards.filter((r) => intersects(area, r, 180 * spacing));
+  const lines = previous.filter((line) => intersects(area, line, 180 * spacing));
   let best = null,
     bestScore = Infinity;
   function tryPath(via) {
     const points = simplify([start, p, ...via, q, finish]);
     if (!points) return;
-    let score = (points.length - 2) * 13;
+    let score = (points.length - 2) * 13 * spacing;
     for (const line of segments(points)) {
       score += line.right - line.left + line.bottom - line.top;
       for (const card of nearby) {
         const depth = obstruction(line, card);
         if (depth) score += 1e5 + depth * 100;
       }
-      for (const other of lines) score += interference(line, other);
+      for (const other of lines) score += interference(line, other, spacing);
       if (score >= bestScore) return;
     }
     best = points;
@@ -143,7 +145,7 @@ function choosePath(edge, cards, previous, loopIndex) {
   }
   if (edge.source === edge.target) {
     for (let lane = 0; lane < 4; lane++) {
-      const room = 17 + 17 * (lane + loopIndex);
+      const room = (17 + 17 * (lane + loopIndex)) * spacing;
       const x = p.x + room,
         y = q.y - room;
       tryPath([
@@ -162,10 +164,10 @@ function choosePath(edge, cards, previous, loopIndex) {
   tryPath([{ x: q.x, y: p.y }]);
   const midX = (p.x + q.x) / 2,
     midY = (p.y + q.y) / 2;
-  const xs = new Set([midX, midX - 14, midX + 14]);
-  const ys = new Set([midY, midY - 14, midY + 14]);
+  const xs = new Set([midX, midX - 14 * spacing, midX + 14 * spacing]);
+  const ys = new Set([midY, midY - 14 * spacing, midY + 14 * spacing]);
   for (const r of nearby) {
-    for (const margin of [14, 30]) {
+    for (const margin of [14 * spacing, 30 * spacing]) {
       xs.add(r.left - margin);
       xs.add(r.right + margin);
       ys.add(r.top - margin);
@@ -252,7 +254,7 @@ function placeLabel(text, points, cards, previous, nearbyTracks) {
   return best;
 }
 
-export function roundedPath(points) {
+export function roundedPath(points, corner = 7) {
   let path = 'M ' + points[0].x + ' ' + points[0].y;
   for (let i = 1; i < points.length - 1; i++) {
     const a = points[i - 1],
@@ -260,7 +262,7 @@ export function roundedPath(points) {
       c = points[i + 1];
     const d1 = distance(a, b),
       d2 = distance(b, c);
-    const radius = Math.min(7, d1 / 2, d2 / 2);
+    const radius = Math.min(corner, d1 / 2, d2 / 2);
     const x = b.x + ((a.x - b.x) * radius) / d1,
       y = b.y + ((a.y - b.y) * radius) / d1;
     const tx = b.x + ((c.x - b.x) * radius) / d2,
@@ -271,22 +273,22 @@ export function roundedPath(points) {
   return path + ' L ' + last.x + ' ' + last.y;
 }
 
-export function routeEdges(edges, rectangles) {
+export function routeEdges(edges, rectangles, spacing = 1) {
   const cards = Array.from(rectangles.values(), (r) => box(r.x, r.y, r.x + r.width, r.y + r.height));
   const result = new Map(),
     tracks = [],
     labels = [],
     loops = new Map();
-  const ordered = ports(edges, rectangles).sort(
+  const ordered = ports(edges, rectangles, spacing).sort(
     (a, b) => distance(a.start, a.finish) - distance(b.start, b.finish) || cmp(a.key, b.key),
   );
   for (const e of ordered) {
     const loopIndex = loops.get(e.source) || 0;
     if (e.source === e.target) loops.set(e.source, loopIndex + 1);
-    const points = choosePath(e, cards, tracks, loopIndex);
+    const points = choosePath(e, cards, tracks, loopIndex, spacing);
     const lines = segments(points).map((line) => ({ ...line, key: e.key }));
     tracks.push(...lines);
-    result.set(e.key, { ...e, points, path: roundedPath(points) });
+    result.set(e.key, { ...e, points, path: roundedPath(points, 7 * spacing) });
   }
   for (const r of result.values()) {
     const range = box(

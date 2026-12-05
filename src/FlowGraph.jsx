@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useState } from 'react';
+import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ReactFlow,
@@ -23,6 +23,8 @@ import { inProgress, mergeWork, midpoint, workText } from './workMarks.mjs';
 import { isAssumptionHub, nodeAppearanceKey } from './assumptions.mjs';
 import { layoutCards, compareCardPositions, MEMBERSHIP_ROW_HEIGHT } from './cardLayout.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
+import { areaWires, bundleWires } from './edgeBundles.mjs';
+import { estimateWidth, fitType } from './typeFit.mjs';
 import { progressText, taskProgress } from './taskProgress.mjs';
 import { routeEdges } from './edgeRouting.mjs';
 import { highlightedGroupNodes, positionOnlyChange } from './submaps.mjs';
@@ -38,6 +40,24 @@ const geometryCache = new WeakMap();
 const geometryKeys = ['nodes', 'groupIndex', 'nodeParents', 'edges', 'changes', 'style', 'collapsed',
   'compactGroups', 'compactAssumptions', 'submapCounts', 'beforeLayout'];
 const center = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+// Which line of several arrows shows its list. One list is open at a time.
+const BundleLists = createContext({ open: null, toggle() {} });
+// Names are fitted to their boxes by the real widths of the bold face of this page, measured once a text.
+const nameWidths = new Map();
+let ruler;
+function nameWidth(text) {
+  if (typeof document === 'undefined') return estimateWidth(text);
+  let width = nameWidths.get(text);
+  if (width === undefined) {
+    if (!ruler) {
+      ruler = document.createElement('canvas').getContext('2d');
+      ruler.font = '700 100px ' + getComputedStyle(document.body).fontFamily;
+    }
+    width = ruler.measureText(text).width / 100;
+    nameWidths.set(text, width);
+  }
+  return width;
+}
 
 function bounds(rects) {
   let left = Infinity,
@@ -153,6 +173,8 @@ const Card = memo(function Card({ id, data }) {
     onInspectGroup,
     expandedGroup,
     frame,
+    landmark,
+    inArea,
     collapsed,
     owner,
     state,
@@ -191,6 +213,30 @@ const Card = memo(function Card({ id, data }) {
       }}
     >
       <Fold size={13} aria-hidden="true" /> {!workflow && !expandedGroup && foldLabel}
+    </button>
+  );
+  // From a distance the small buttons of a card are gone. A card that stands for a part of the map keeps
+  // one control for going inside: it opens the group, or the diagram of the card.
+  const Enter = footer.fold ? Fold : ArrowUpRight;
+  const enterLabel = footer.fold
+    ? foldLabel + ' · ' + item.label
+    : item.type === 'diagram'
+      ? t('Open the diagram · {label}', { label: item.label })
+      : t('Open the subdiagram · {label}', { label: item.label });
+  const enter = landmark && (
+    <button
+      type="button"
+      className="sf-enter nodrag nopan"
+      title={enterLabel}
+      aria-label={enterLabel}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (footer.fold) onCollapse(id);
+        else onOpenSubmap(id);
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      <Enter size={15} aria-hidden="true" />
     </button>
   );
   const compactActions = workflow || expandedGroup || (footer.tags && footer.sequence && footer.submap);
@@ -261,6 +307,10 @@ const Card = memo(function Card({ id, data }) {
         '--sf-selection-ink': selectedGroup ? `var(--sf-group-${selectedGroup.tone})` : undefined,
         '--sf-member-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + 'px',
         '--sf-frame-room': frame ? frame.room + 'px' : undefined,
+        '--sf-fit': landmark?.far,
+        '--sf-fit-mid': landmark?.mid,
+        '--sf-spread-w': landmark?.spread ? landmark.spread.width + 'px' : undefined,
+        '--sf-spread-h': landmark?.spread ? landmark.spread.height + 'px' : undefined,
       }}
       className={[
         'sf-card',
@@ -272,6 +322,9 @@ const Card = memo(function Card({ id, data }) {
         workflow && !footer.caption ? 'title-only' : '',
         footer.visible ? 'with-actions' : '',
         membershipTrail.length ? 'has-membership' : '',
+        landmark ? 'sf-landmark' : '',
+        landmark?.spread ? 'sf-spread' : '',
+        inArea ? 'sf-in-area' : '',
         state,
       ].join(' ')}
       title={item.label}
@@ -282,7 +335,7 @@ const Card = memo(function Card({ id, data }) {
       {groupMark && !expandedGroup && <span className="sf-group-stripe" aria-hidden="true" />}
       {expandedGroup ? (
         // The title of an open group sits on the outline of its frame and sums up everything inside.
-        <div className="sf-frame-title" data-nested={frame?.depth > 0 || undefined}>
+        <div className="sf-frame-title" data-nested={frame?.depth > 0 || undefined} data-leaf={frame?.leaf || undefined}>
           {toggle}
           {typeIcon}
           <strong className="sf-name">{item.label}</strong>
@@ -303,6 +356,7 @@ const Card = memo(function Card({ id, data }) {
       ) : workflow ? (
         <>
           {typeIcon}
+          {enter}
           <div className="sf-workflow-title">
             <strong className="sf-name">{item.label}</strong>
             {metadata}
@@ -395,12 +449,96 @@ const Card = memo(function Card({ id, data }) {
         </div>
       )}
       {tasks && !expandedGroup && <ProgressBar value={tasks} />}
+      {landmark?.spread && (
+        // On a map of areas a collapsed group is an area too: its name with its tasks and work, as the
+        // name of an open area has them.
+        <div className="sf-far-name">
+          <AreaName label={item.label} progress={progress} work={work} control={enter} />
+        </div>
+      )}
       {state === 'moved'
         ? <span className="sf-move-dot" role="img" aria-label={t('Position changed')} title={t('Position changed')} />
         : state && !expandedGroup && <span className="sf-change">{SYMBOL[state]}</span>}
     </div>
   );
 });
+
+// The name of an area as it is read from far away, above a row with the control that goes inside, the
+// count of done tasks and the marks of work.
+function AreaName({ label, progress, work, control }) {
+  return (
+    <>
+      <strong>{label}</strong>
+      <span className="sf-area-meta">
+        {control}
+        {progress?.total > 0 && (
+          <b>
+            {progress.done}/{progress.total}
+          </b>
+        )}
+        <WorkMarks entry={work} />
+      </span>
+    </>
+  );
+}
+
+// One line stands for several arrows whose ends a collapsed group hides. Its count opens the list of them,
+// and choosing an arrow there opens the groups around it and shows it.
+function BundleLabel({ id, data, x, y }) {
+  const lists = useContext(BundleLists);
+  const open = lists.open === id;
+  const { edges, title } = data.bundle;
+  return (
+    <div
+      className={'sf-bundle nodrag nopan' + (open ? ' is-open' : '') + (data.dim ? ' sf-dim' : '')}
+      style={{ left: x, top: y }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return;
+        e.stopPropagation();
+        lists.toggle(id);
+      }}
+    >
+      <button
+        type="button"
+        data-id={id}
+        className={'sf-bundle-count ' + data.state + (data.active ? ' sf-active-label' : '')}
+        style={{ color: data.state || data.active ? data.color : undefined }}
+        title={title}
+        aria-label={title}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          lists.toggle(id);
+        }}
+      >
+        {edges.length}
+        <WorkMarks entry={data.work} />
+      </button>
+      {open && (
+        <ul className="sf-bundle-list" aria-label={title}>
+          {edges.map((edge) => (
+            <li key={edge.id}>
+              <button
+                type="button"
+                title={t('Show this arrow on the map')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  lists.toggle(id);
+                  data.reveal(edge.id);
+                }}
+              >
+                {edge.label && <b>{edge.label}</b>}
+                <span>
+                  {edge.source} → {edge.target}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 const Wire = memo(function Wire(props) {
   const {
@@ -411,6 +549,7 @@ const Wire = memo(function Wire(props) {
     targetY: ty,
     sourcePosition,
     targetPosition,
+    markerStart,
     markerEnd,
   } = props;
   const r = data.route;
@@ -435,10 +574,10 @@ const Wire = memo(function Wire(props) {
       borderRadius: 7,
     });
   }
-  const reference = data.item.relation === 'assumption';
-  const label = data.item.label || (reference ? t('Assumption') : data.item.condition) || '';
+  const { bundle, reference } = data;
+  const label = bundle ? '' : data.item.label || (reference ? t('Assumption') : data.item.condition) || '';
   // Marks of an arrow without a label sit halfway along its route.
-  const spot = data.work && !(label || data.state) && (moving ? { x, y } : midpoint(r.points));
+  const spot = data.work && !(bundle || label || data.state) && (moving ? { x, y } : midpoint(r.points));
   return (
     <>
       <path d={path} className="sf-wire-underlay" fill="none" pointerEvents="none" aria-hidden="true" />
@@ -448,11 +587,12 @@ const Wire = memo(function Wire(props) {
       <BaseEdge
         id={props.id}
         path={path}
+        markerStart={markerStart}
         markerEnd={markerEnd}
         interactionWidth={20}
         style={{
           stroke: data.color,
-          strokeWidth: data.active ? 2.6 : 1.75,
+          strokeWidth: data.active ? 2.6 : bundle ? 2.3 : 1.75,
           strokeDasharray: data.state === 'removed' ? '5 4' : undefined,
         }}
       />
@@ -478,7 +618,12 @@ const Wire = memo(function Wire(props) {
           pointerEvents="none"
         />
       )}
-      {(label || data.state) && (
+      {bundle && (
+        <EdgeLabelRenderer>
+          <BundleLabel id={props.id} data={data} x={x} y={y} />
+        </EdgeLabelRenderer>
+      )}
+      {!bundle && (label || data.state) && (
         <EdgeLabelRenderer>
           <button
             type="button"
@@ -526,6 +671,81 @@ const Wire = memo(function Wire(props) {
 });
 const nodeTypes = { card: Card },
   edgeTypes = { wire: Wire };
+
+// From far away the outermost boxes of a level stand for everything inside them: the frame of an open
+// group with its title, or a card that is in no frame. Arrows are then drawn between those boxes.
+const FAR_SPACING = 3;
+const NO_FAR = { lines: NO_CHANGE, spreads: new Map() };
+// A collapsed group or a diagram is an area too, so from far away it is a block larger than its card.
+// The block takes free room only: below the card first, then beside it when its name asks for more.
+const SPREAD_HEIGHT = 190,
+  SPREAD_GAP = 30,
+  // The size of type, in map units, that a block tries to give its name.
+  SPREAD_TYPE = 44;
+
+// The largest type for the name of an area, above the row with its tasks and work.
+function areaFit(label, box) {
+  return fitType(label, box.width - 28, (box.height - 24) * 0.7, 3, nameWidth);
+}
+
+function spreadBox(rect, others, width, height) {
+  let bottom = rect.y + Math.max(rect.height, height);
+  for (const other of others) {
+    if (other.y < rect.y + rect.height || other.x >= rect.x + rect.width + SPREAD_GAP ||
+      other.x + other.width <= rect.x - SPREAD_GAP) continue;
+    bottom = Math.min(bottom, other.y - SPREAD_GAP);
+  }
+  bottom = Math.max(bottom, rect.y + rect.height);
+  let right = rect.x + Math.max(rect.width, width);
+  for (const other of others) {
+    if (other.x < rect.x + rect.width || other.y >= bottom + SPREAD_GAP ||
+      other.y + other.height <= rect.y - SPREAD_GAP) continue;
+    right = Math.min(right, other.x - SPREAD_GAP);
+  }
+  right = Math.max(right, rect.x + rect.width);
+  return { x: rect.x, y: rect.y, width: right - rect.x, height: bottom - rect.y };
+}
+
+function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
+  if (!frames.size) return NO_FAR;
+  function areaOf(id) {
+    let key = visible.get(id);
+    if (!rectangles.has(key)) return null;
+    const seen = new Set();
+    for (;;) {
+      const node = nodes.get(key);
+      if (!node || node.externalReference || !frames.has(node.parent) || seen.has(key)) return key;
+      seen.add(key);
+      key = node.parent;
+    }
+  }
+  const boxes = new Map();
+  for (const [id, rect] of rectangles) {
+    if (areaOf(id) !== id) continue;
+    const frame = frames.get(id);
+    boxes.set(id, frame ? bounds([rect, frame.box]) : rect);
+  }
+  const spreads = new Map();
+  const blocks = [...boxes.keys()]
+    .filter((id) => !frames.has(id) && !nodes.get(id).externalReference && isLandmark(id))
+    .sort((a, b) => boxes.get(a).y - boxes.get(b).y || boxes.get(a).x - boxes.get(b).x || (a < b ? -1 : 1));
+  for (const id of blocks) {
+    const rect = boxes.get(id);
+    const others = [];
+    for (const [key, box] of boxes) if (key !== id) others.push(box);
+    let box = spreadBox(rect, others, rect.width, SPREAD_HEIGHT);
+    if (areaFit(nodes.get(id).label, box) < SPREAD_TYPE) box = spreadBox(rect, others, rect.width * 2, SPREAD_HEIGHT);
+    boxes.set(id, box);
+    spreads.set(id, box);
+  }
+  const wires = areaWires(edges.values(), areaOf);
+  // These lines are read at a third of the size or less, so they keep three times the distances.
+  const routes = routeEdges(wires, boxes, FAR_SPACING);
+  return {
+    lines: wires.map((wire) => ({ ...wire, points: routes.get(wire.key).points, path: routes.get(wire.key).path })),
+    spreads,
+  };
+}
 
 function makeModel(data, callbacks) {
   const changes = data.changes || NO_CHANGE;
@@ -607,6 +827,22 @@ function makeModel(data, callbacks) {
   const regionInput = { nodes, rectangles, expandedGroups };
   const regions = sameGeometry ? cached.regions : buildGroupFrames(regionInput);
   const frames = new Map(regions.map((region) => [region.id, region]));
+  // A frame that holds other frames keeps its title on its top edge at any distance. A frame of cards
+  // carries its name in its middle when it is seen from far away.
+  const outerFrames = new Set();
+  for (const region of regions) {
+    const parent = nodes.get(region.id)?.parent;
+    if (frames.has(parent)) outerFrames.add(parent);
+  }
+  const submapCountOf = (item) =>
+    item.type === 'group' ? children.get(item.id)?.length || 0 : data.submapCounts?.[item.id] || 0;
+  // A card that stands for a whole part of the map: a collapsed group, a diagram, a card with a subdiagram.
+  function isLandmark(id) {
+    if (expandedGroups.has(id)) return false;
+    const details = cardDetails(nodes.get(id), submapCountOf(nodes.get(id)));
+    return Boolean(details.fold || details.submap);
+  }
+  const far = sameGeometry ? cached.far : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark });
   const multipleMoves = Boolean(data.beforeLayout && !data.beforeLayout.singleMoveId);
   const graphNodes = [...rectangles].map(([id, r]) => {
     const item = nodes.get(id),
@@ -626,6 +862,8 @@ function makeModel(data, callbacks) {
     // A frame names the group of the cards inside it. A card shown outside its group names it itself.
     const showOwner = groupOwner && item.externalReference;
     const frame = frames.get(id);
+    const submapCount = submapCountOf(item);
+    const spread = far.spreads.get(id);
     return {
       id,
       type: 'card',
@@ -653,10 +891,26 @@ function makeModel(data, callbacks) {
         onInspectGroup: callbacks.onInspect,
         expandedGroup,
         // How far the title may reach along the top edge of the frame.
-        frame: frame && { depth: frame.depth, room: frame.box.x + frame.box.width - r.x },
+        frame: frame && {
+          depth: frame.depth,
+          room: frame.box.x + frame.box.width - r.x,
+          leaf: !outerFrames.has(id),
+        },
+        // A card that stands for a whole part of the map keeps its whole name from a distance. The name takes
+        // the largest type its room has: beside the control that goes inside halfway; from far away the
+        // whole card, or the block the card grows into on a map of areas.
+        landmark: isLandmark(id) ? {
+          mid: fitType(item.label, r.width - 72, r.height - 12, 2, nameWidth),
+          far: spread
+            ? areaFit(item.label, spread)
+            : fitType(item.label, r.width - (data.style === 'scheme' ? 30 : 24), r.height - 12, 2, nameWidth),
+          spread,
+        } : undefined,
+        // From far away the name of an area sums up the cards in its frame.
+        inArea: !item.externalReference && frames.has(item.parent) && !outerFrames.has(item.parent),
         onInspect: callbacks.onInspect,
         onOpenSubmap: callbacks.onOpenSubmap,
-        submapCount: item.type === 'group' ? children.get(id)?.length || 0 : data.submapCounts?.[id] || 0,
+        submapCount,
         style: data.style,
         state,
         owner: item.owner || linked.find((task) => task.owner)?.owner,
@@ -694,22 +948,36 @@ function makeModel(data, callbacks) {
       addWire(c.before, true);
     addWire(e, false);
   }
+  // Arrows to what a collapsed group hides end at the card of that group. Those between the same two
+  // cards are one line.
+  const wires = bundleWires(visibleWires);
   // Selection and search change presentation without moving any tracks.
-  const routes = sameGeometry ? cached.routes : routeEdges(visibleWires, rectangles);
+  const routes = sameGeometry ? cached.routes : routeEdges(wires, rectangles);
   const positionChanges = sameGeometry ? cached.positionChanges
     : data.beforeLayout ? compareCardPositions(data.beforeLayout, data, geometry, cardDetails) : NO_CHANGE;
   const activeMoveId = data.selected ?? data.beforeLayout?.singleMoveId;
   const activeMove = positionChanges.find((move) => move.id === activeMoveId);
-  geometryCache.set(callbacks, { data, routes, regions, positionChanges });
-  const graphEdges = visibleWires.map(({ key, source, target, item, former, state }) => {
+  geometryCache.set(callbacks, { data, routes, regions, far, positionChanges });
+  const graphEdges = wires.map(({ key, source, target, item, bundle, both, former, state }) => {
     const r = routes.get(key);
-    const work = former ? null : data.work?.get(item.id);
+    const items = bundle ? bundle.map((wire) => wire.item) : [item];
+    const work = former ? null : items.reduce((sum, e) => mergeWork(sum, data.work?.get(e.id)), undefined);
     const workLabel = workText(work);
-    const selected = data.selected === item.id,
-      dim = filtering && !matches.has(item.id);
+    const selected = items.some((e) => e.id === data.selected),
+      dim = filtering && !items.some((e) => matches.has(e.id));
     const active = selected || source === data.selected || target === data.selected;
     const color = 'var(--sf-' + (state || (active ? 'focus' : 'wire')) + ')';
-    const reference = item.relation === 'assumption';
+    const reference = items.every((e) => e.relation === 'assumption');
+    const arrow = reference ? undefined : { type: MarkerType.ArrowClosed, color, width: 14, height: 14 };
+    const title = bundle
+      ? t('Arrows between “{source}” and “{target}”: {count}. The list shows each of them.', {
+          source: nodes.get(source).label,
+          target: nodes.get(target).label,
+          count: items.length,
+        })
+      : reference
+        ? t('Link to an assumption · {label}', { label: item.label || item.id })
+        : t('Transition · {label}', { label: item.label || item.id });
     return {
       id: key,
       type: 'wire',
@@ -719,15 +987,23 @@ function makeModel(data, callbacks) {
       targetHandle: 'target-' + r.end,
       zIndex: active ? 2 : 1,
       selected,
-      ariaLabel:
-        (reference
-          ? t('Link to an assumption · {label}', { label: item.label || item.id })
-          : t('Transition · {label}', { label: item.label || item.id })) +
-        (workLabel ? ' · ' + t('Work: {label}', { label: workLabel }) : ''),
+      ariaLabel: title + (workLabel ? ' · ' + t('Work: {label}', { label: workLabel }) : ''),
       className: (dim ? 'sf-dim ' : '') + (reference ? 'sf-reference ' : '') + (former ? 'sf-former' : ''),
-      markerEnd: reference ? undefined : { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+      markerStart: both ? arrow : undefined,
+      markerEnd: arrow,
       data: {
         item,
+        // What the line stands for: every arrow with its label and the names of its real ends.
+        bundle: bundle && {
+          title,
+          edges: items.map((e) => ({
+            id: e.id,
+            label: e.label || e.condition || '',
+            source: nodes.get(e.source)?.label ?? e.source,
+            target: nodes.get(e.target)?.label ?? e.target,
+          })),
+        },
+        reference,
         former,
         state,
         color,
@@ -735,11 +1011,30 @@ function makeModel(data, callbacks) {
         dim,
         route: r,
         work,
-        motion: !reference && !former && state !== 'removed' && (active || (routes.size <= 35 && !dim)),
+        motion: !reference && !former && !both && state !== 'removed' && (active || (routes.size <= 35 && !dim)),
         select: callbacks.onSelect,
+        reveal: callbacks.onReveal,
       },
     };
   });
+  // The name of an area in the middle of its frame, with the tasks and the work of everything inside.
+  const areaLabels = regions
+    .filter((region) => !outerFrames.has(region.id))
+    .map(({ id, depth, box }) => {
+      const item = nodes.get(id),
+        sum = rollups.get(id);
+      const progress = taskProgress(sum ? sum.tasks.values() : NO_CHANGE);
+      return {
+        id,
+        depth,
+        box,
+        label: item.label,
+        tone: groupIndex.get(id).tone,
+        progress,
+        work: sum?.work,
+        fit: areaFit(item.label, box),
+      };
+    });
   return {
     nodes,
     edges,
@@ -756,6 +1051,8 @@ function makeModel(data, callbacks) {
     groupIndex,
     regionInput,
     regions,
+    areaLines: far.lines,
+    areaLabels,
     selectedGroup: selectedGroup?.id,
     collectionAxes,
     collapsed,
@@ -765,8 +1062,25 @@ function makeModel(data, callbacks) {
   };
 }
 
+// The head of a line between two areas. It keeps its size on the screen, as the line keeps its width.
+function AreaHead({ from, to }) {
+  const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+  return (
+    <path
+      className="sf-area-head"
+      d="M 0 0 L -9 -4.6 L -9 4.6 Z"
+      style={{ transform: `translate(${to.x}px, ${to.y}px) rotate(${angle}deg) scale(var(--sf-head))` }}
+    />
+  );
+}
+
 function Canvas({ model, controller, moveReplay }) {
   const [positions, setPositions] = useState(null);
+  const [openList, setOpenList] = useState(null);
+  const lists = useMemo(
+    () => ({ open: openList, toggle: (id) => setOpenList((current) => (current === id ? null : id)) }),
+    [openList],
+  );
   const callbacks = controller.callbacks;
   useEffect(() => {
     if (!model.editable) {
@@ -847,8 +1161,12 @@ function Canvas({ model, controller, moveReplay }) {
       regions = buildGroupFrames({ ...model.regionInput, rectangles });
     }
   }
+  // While cards are dragged, the lines between areas would point at where the areas were.
+  const far = regions === model.regions;
   return (
+    <BundleLists.Provider value={lists}>
     <ReactFlow
+      className={model.regions.length ? 'sf-has-areas' : undefined}
       nodes={nodes}
       edges={model.graphEdges}
       nodeTypes={nodeTypes}
@@ -874,7 +1192,10 @@ function Canvas({ model, controller, moveReplay }) {
         if (e) controller.fitPending = false;
       }}
       onMove={(e, v) => controller.trackZoom(v.zoom)}
-      onNodeClick={(e, n) => callbacks.onSelect?.(n.id)}
+      onNodeClick={(e, n) => {
+        setOpenList(null);
+        callbacks.onSelect?.(n.id);
+      }}
       onNodeDoubleClick={(e, n) => {
         // A double click goes inside: it opens or closes a group, or opens the subdiagram of a card.
         // It works from any distance, where the small buttons of a card are gone.
@@ -884,8 +1205,15 @@ function Canvas({ model, controller, moveReplay }) {
         if (details?.fold) callbacks.onCollapse?.(n.id);
         else if (details?.submap) callbacks.onOpenSubmap?.(n.id);
       }}
-      onEdgeClick={(e, edge) => callbacks.onSelect?.(edge.data.item.id)}
-      onPaneClick={() => callbacks.onSelect?.(null)}
+      onEdgeClick={(e, edge) => {
+        // A line of several arrows lists them. A single arrow is selected.
+        if (edge.data.bundle) lists.toggle(edge.id);
+        else callbacks.onSelect?.(edge.data.item.id);
+      }}
+      onPaneClick={() => {
+        setOpenList(null);
+        callbacks.onSelect?.(null);
+      }}
       onNodesChange={handleChanges}
       onNodeDragStart={() => {
         controller.dragging = true;
@@ -908,8 +1236,73 @@ function Canvas({ model, controller, moveReplay }) {
                 style={{ color: 'var(--sf-group-' + model.groupIndex.get(id).tone + ')' }}
                 x={box.x} y={box.y} width={box.width} height={box.height} rx={14} />
             ))}
+            {far && (
+              <g className="sf-area-wires">
+                {model.areaLines.map(({ key, path, points, both, count, reference }) => (
+                  <g key={key} data-count={Math.min(count, 4)} data-reference={reference || undefined}>
+                    <path d={path} />
+                    {!reference && <AreaHead from={points.at(-2)} to={points.at(-1)} />}
+                    {!reference && both && <AreaHead from={points[1]} to={points[0]} />}
+                  </g>
+                ))}
+              </g>
+            )}
           </svg>
         </ViewportPortal>
+      )}
+      {far && model.areaLabels.length > 0 && (
+        <EdgeLabelRenderer>
+          {model.areaLabels.map(({ id, depth, box, label, tone, progress, work, fit }) => (
+            <div
+              key={id}
+              className="sf-area-label"
+              data-depth={depth}
+              style={{
+                left: box.x,
+                top: box.y,
+                width: box.width,
+                height: box.height,
+                color: 'var(--sf-group-' + tone + ')',
+                '--sf-area-fit': fit,
+              }}
+            >
+              <div
+                className="sf-area-name nodrag nopan"
+                title={[label, progressText(progress)].filter(Boolean).join(' · ')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callbacks.onSelect?.(id);
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  callbacks.onCollapse?.(id);
+                }}
+              >
+                <AreaName
+                  label={label}
+                  progress={progress}
+                  work={work}
+                  control={
+                    <button
+                      type="button"
+                      className="sf-enter nodrag nopan"
+                      tabIndex={-1}
+                      title={t('Collapse the group') + ' · ' + label}
+                      aria-label={t('Collapse the group') + ' · ' + label}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        callbacks.onCollapse?.(id);
+                      }}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                    >
+                      <ChevronDown size={15} aria-hidden="true" />
+                    </button>
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </EdgeLabelRenderer>
       )}
       {model.activeMove && (
         <ViewportPortal>
@@ -917,6 +1310,7 @@ function Canvas({ model, controller, moveReplay }) {
         </ViewportPortal>
       )}
     </ReactFlow>
+    </BundleLists.Provider>
   );
 }
 
@@ -951,6 +1345,12 @@ export class Graph {
         e.preventDefault();
         e.stopPropagation();
         const key = item.getAttribute('data-id');
+        const bundle = this.model?.graphEdges.find((edge) => edge.id === key && edge.data.bundle);
+        if (bundle && item.classList.contains('react-flow__edge')) {
+          // A line of several arrows opens its list, as a click on it does.
+          this.host.querySelector('.sf-bundle-count[data-id="' + CSS.escape(key) + '"]')?.click();
+          return;
+        }
         callbacks.onSelect?.(
           item.classList.contains('react-flow__node') ? key : key?.replace(/^before\//, ''),
         );
@@ -1096,9 +1496,16 @@ export class Graph {
 
   // The part of this level that the reviewed draft adds, edits, removes or moves.
   changedBox() {
-    const { graphNodes, graphEdges, rectangles, positionChanges } = this.model;
+    const { graphNodes, graphEdges, rectangles, positionChanges, nodes, regions } = this.model;
+    const frames = new Map(regions.map((region) => [region.id, region.box]));
     const boxes = positionChanges.flatMap((move) => [move.before, move.after]);
-    for (const node of graphNodes) if (node.data.state) boxes.push(rectangles.get(node.id));
+    for (const node of graphNodes) {
+      if (!node.data.state) continue;
+      boxes.push(rectangles.get(node.id));
+      // A changed card is shown with the whole group around it.
+      const around = frames.get(nodes.get(node.id)?.parent);
+      if (around) boxes.push(around);
+    }
     for (const edge of graphEdges) if (edge.data.state) boxes.push(edge.data.route.box);
     const box = bounds(boxes);
     const margin = 180;
@@ -1127,6 +1534,9 @@ export class Graph {
     this.host.style.setProperty('--sf-zoom', zoom.toFixed(3));
     const detail = zoom < 0.42 ? 'far' : zoom < 0.72 ? 'mid' : 'near';
     if (this.host.dataset.detail !== detail) this.host.dataset.detail = detail;
+    // The captions of arrows go before the titles of cards do: they are set in smaller type.
+    const captions = zoom < 0.56 ? 'off' : 'on';
+    if (this.host.dataset.captions !== captions) this.host.dataset.captions = captions;
     const percent = Math.round(zoom * 100);
     if (this.percent !== percent) {
       this.percent = percent;

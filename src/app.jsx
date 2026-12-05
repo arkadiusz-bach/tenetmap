@@ -505,10 +505,33 @@ function App() {
       ? [...values.values()].filter((n) => n.type === 'group').map((n) => n.id)
       : EMPTY_LIST;
   }, [project.nodes, changes]);
-  const collapsed = useMemo(
-    () => folds.get(viewKey) ?? folds.get(pid) ?? initialGroups,
-    [folds, viewKey, pid, initialGroups],
-  );
+  // A draft under review opens the groups around what it changes, so every change is in view at once.
+  // The other groups stay as the reader left them on the map itself.
+  const changedGroups = useMemo(() => {
+    const open = new Set();
+    if (!changes.length) return open;
+    const byId = new Map(modelNodes.map((n) => [n.id, n]));
+    function reveal(id) {
+      for (let n = byId.get(byId.get(id)?.parent); n && !open.has(n.id); n = byId.get(n.parent)) open.add(n.id);
+    }
+    for (const change of changes) {
+      const item = change.after || change.before;
+      if (change.kind === 'node') reveal(change.id);
+      else if (change.kind === 'edge' && item) {
+        reveal(item.source);
+        reveal(item.target);
+      }
+    }
+    return open;
+  }, [modelNodes, changes]);
+  const mapKey = review ? JSON.stringify([pid, null, inside]) : viewKey;
+  const collapsed = useMemo(() => {
+    const own = folds.get(viewKey);
+    if (own) return own;
+    const base = folds.get(mapKey) ?? folds.get(pid) ?? initialGroups;
+    const closed = changedGroups.size ? base.filter((id) => !changedGroups.has(id)) : base;
+    return closed.length === base.length ? base : closed;
+  }, [folds, viewKey, mapKey, pid, initialGroups, changedGroups]);
   const legendTypes = useMemo(() => visibleNodeTypes(level, collapsed), [level, collapsed]);
   // The groups of this map that have something inside, however deep they are nested.
   const foldable = useMemo(
@@ -1187,6 +1210,8 @@ function App() {
     onSelect: (id) => select(id, true),
     onOpenSubmap: openSubmap,
     onInspect: (id) => showMapSelection(id, 'details'),
+    // An arrow chosen from a line of several: the groups around it open and the panel shows it.
+    onReveal: (id) => focus(id, { openDetails: true }),
     onCollapse: toggleGroup,
     onMove: (id, x, y) => {
       submitOps([{ op: 'update', kind: 'node', id, values: { x, y } }], t('Move the element'));

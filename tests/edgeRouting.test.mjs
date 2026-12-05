@@ -88,3 +88,29 @@ test('a long label fits outside a narrow gap without covering neighbouring cards
       false,
     );
 });
+
+test('a map read from far away keeps every distance of its lines a few times larger', () => {
+  const big = (x, y) => ({ x, y, width: 500, height: 400 });
+  const areas = new Map([
+    ['a', big(0, 0)],
+    ['wall', big(700, 0)],
+    ['b', big(1400, 0)],
+  ]);
+  const wires = [wire('ab', 'a', 'b'), wire('ba', 'b', 'a')];
+  const near = routeEdges(wires, areas),
+    far = routeEdges(wires, areas, 3);
+  // How far the lines pass from the area that stands in their way.
+  const clearance = (routes) =>
+    Math.min(
+      ...[...routes.values()].flatMap((r) =>
+        r.points.filter((p) => p.x > 700 && p.x < 1200).map((p) => Math.min(Math.abs(p.y), Math.abs(p.y - 400))),
+      ),
+    );
+  for (const r of far.values()) assertClear(r, areas);
+  assert.ok(clearance(near) >= 14);
+  assert.ok(clearance(far) >= 42);
+  // The ends on one side of an area and the parallel lines stand further apart too.
+  const gap = (routes) => Math.abs(routes.get('ab').start.y - routes.get('ba').finish.y);
+  assert.equal(gap(near), 20);
+  assert.equal(gap(far), 60);
+});
