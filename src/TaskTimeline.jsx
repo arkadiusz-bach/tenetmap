@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { TASK_EVENTS } from './team.mjs';
 import Markdown from './Markdown.jsx';
+import MarkdownEditor from './MarkdownEditor.jsx';
 import { safeUrl } from './GitHubSync.jsx';
 import { language, t } from './i18n.mjs';
 import './taskTimeline.css';
@@ -57,16 +58,44 @@ export function timelineEvents(history, taskIds) {
   return (history || []).filter((e) => e.task_id && ids.has(e.task_id) && (e.event.startsWith('task_') || e.event.startsWith('question_')));
 }
 
-function Entry({ e, taskLabel, onTask }) {
+const FIELD_NAMES = {
+  label: t('title'),
+  description: t('description'),
+  criteria: t('acceptance criterion'),
+  owner: t('assignee'),
+  reviewer: t('reviewer'),
+  anchors: t('map elements'),
+  depends: t('prerequisites'),
+  priority: t('priority'),
+  labels: t('labels'),
+  checklist: t('checklist'),
+};
+
+function entryText(e) {
+  if (e.event === 'task_checked') return (e.done ? '☑ ' : '☐ ') + e.text;
+  if (e.event === 'task_edited') return (e.fields || []).map((f) => FIELD_NAMES[f] || f).join(', ');
+  return e.comment || e.note || e.feedback || (e.event === 'task_result' ? e.result : '') || e.question || e.answer;
+}
+
+// One entry. Comments with an ID can be answered, and their author (me) can correct or delete them.
+function Entry({ e, taskLabel, onTask, me, actions, replies = [] }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const after = e.after || AFTER[e.event];
   const comment = e.event === 'task_comment';
-  const text = e.comment || e.note || e.feedback || (e.event === 'task_result' ? e.result : '') || e.question || e.answer;
+  const text = entryText(e);
+  const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at;
+  async function save() {
+    const value = draft.trim();
+    if (!value) return;
+    if (await actions.edit(e, value)) setEditing(false);
+  }
   return (
-    <li className={'tl-entry ' + (comment ? 'comment ' + (e.kind || 'progress') : 'status-change')}>
+    <li className={'tl-entry ' + (comment ? 'comment ' + (e.kind || 'progress') : 'status-change') + (e.reply_to ? ' reply' : '')}>
       <i className={'tl-dot ' + (after || '')} aria-hidden="true" />
       <div>
         <div className="tl-head">
-          <b>{comment ? COMMENT_KINDS[e.kind] || t('Comment') : TASK_EVENTS[e.event] || e.event}</b>
+          <b>{comment ? (e.reply_to ? t('Reply') : COMMENT_KINDS[e.kind] || t('Comment')) : TASK_EVENTS[e.event] || e.event}</b>
           {!comment && e.before && after && e.before !== after && (
             <span className="tl-change">{STATUS[e.before] || e.before} → {STATUS[after] || after}</span>
           )}
@@ -77,9 +106,22 @@ function Entry({ e, taskLabel, onTask }) {
         {taskLabel && (
           <button type="button" className="tl-task" onClick={() => onTask?.(e.task_id)}>{taskLabel(e.task_id)}</button>
         )}
-        {text && <Markdown className="tl-text">{text}</Markdown>}
+        {e.deleted_at ? (
+          <p className="tl-text tl-deleted">{t('Comment deleted')}</p>
+        ) : editing ? (
+          <div className="tl-edit">
+            <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} />
+            <div className="tl-actions">
+              <button type="button" className="btn small primary" disabled={!draft.trim()} onClick={save}>{t('Save')}</button>
+              <button type="button" className="btn small" onClick={() => setEditing(false)}>{t('Cancel')}</button>
+            </div>
+          </div>
+        ) : (
+          text && <Markdown className="tl-text">{text}</Markdown>
+        )}
         <small>
           {e.actor} · {when(e.time)}
+          {e.edited_at && !e.deleted_at ? ' · ' + t('edited') : ''}
           {e.minutes ? ' · ' + t('{duration} of work', { duration: duration(e.minutes) }) : ''}
           {e.origin?.service === 'github' && (
             <>
@@ -92,7 +134,21 @@ function Entry({ e, taskLabel, onTask }) {
               )}
             </>
           )}
+          {comment && actions && e.comment_id && !e.reply_to && !e.deleted_at && (
+            <button type="button" className="tl-act" onClick={() => actions.reply(e)}>{t('Reply')}</button>
+          )}
+          {own && !editing && (
+            <>
+              <button type="button" className="tl-act" onClick={() => { setDraft(e.comment); setEditing(true); }}>{t('Edit')}</button>
+              <button type="button" className="tl-act danger" onClick={() => actions.remove(e)}>{t('Delete')}</button>
+            </>
+          )}
         </small>
+        {replies.length > 0 && (
+          <ol className="task-timeline tl-replies">
+            {replies.map((r, i) => <Entry key={r.comment_id || i} e={r} me={me} actions={actions} />)}
+          </ol>
+        )}
       </div>
     </li>
   );
@@ -100,15 +156,28 @@ function Entry({ e, taskLabel, onTask }) {
 
 // The work log: changes of state and comments of agents, the newest on top.
 // taskLabel shows which task an entry belongs to (the view of a map element with many tasks).
-export default function TaskTimeline({ events, taskLabel, onTask, limit = 20 }) {
+// me and actions ({reply, edit, remove}) turn on replies and corrections of one's own comments; replies show
+// under the comment they answer, oldest first.
+export default function TaskTimeline({ events, taskLabel, onTask, limit = 20, me = null, actions = null }) {
   const [all, setAll] = useState(false);
   if (!events.length) return <p className="muted">{t('No entries.')}</p>;
-  const ordered = [...events].reverse();
+  const ids = new Set(events.map((e) => e.comment_id).filter(Boolean));
+  const replies = new Map();
+  for (const e of events) {
+    if (e.reply_to && ids.has(e.reply_to)) {
+      if (!replies.has(e.reply_to)) replies.set(e.reply_to, []);
+      replies.get(e.reply_to).push(e);
+    }
+  }
+  const ordered = events.filter((e) => !(e.reply_to && ids.has(e.reply_to))).reverse();
   const shown = all ? ordered : ordered.slice(0, limit);
   return (
     <>
       <ol className="task-timeline">
-        {shown.map((e, i) => <Entry key={i} e={e} taskLabel={taskLabel} onTask={onTask} />)}
+        {shown.map((e, i) => (
+          <Entry key={e.comment_id || i} e={e} taskLabel={taskLabel} onTask={onTask} me={me} actions={actions}
+            replies={replies.get(e.comment_id) || []} />
+        ))}
       </ol>
       {ordered.length > shown.length && (
         <button type="button" className="textbtn tl-more" onClick={() => setAll(true)}>

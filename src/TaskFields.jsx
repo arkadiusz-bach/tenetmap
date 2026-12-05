@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { Bot, ChevronDown, ChevronUp, ChevronsUp, Equal, Minus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bot, ChevronDown, ChevronUp, ChevronsUp, Equal, Minus, X } from 'lucide-react';
 import { LABEL_COLORS, PRIORITIES, PRIORITY_NAMES, labelColor } from './taskBoard.mjs';
 import { elementName, initials, memberByName } from './team.mjs';
 import { language, t } from './i18n.mjs';
@@ -206,4 +206,54 @@ export function elementOptions(nodes, edges) {
     ...nodes.map((n) => ({ id: n.id, label: n.label || n.id, hint: path(n) })),
     ...edges.map((e) => ({ id: e.id, label: elementName(e, labelOf), hint: t('arrow') })),
   ];
+}
+
+// The owner's list of steps: rename, reorder, remove, add; ticks stay with their items.
+export function ChecklistEditor({ value = [], onChange, disabled }) {
+  const [text, setText] = useState('');
+  const update = (index, change) => onChange(value.map((item, i) => (i === index ? { ...item, ...change } : item)));
+  const move = (index, by) => {
+    const next = [...value];
+    const [item] = next.splice(index, 1);
+    next.splice(index + by, 0, item);
+    onChange(next);
+  };
+  const add = () => {
+    const name = text.trim();
+    if (!name) return;
+    onChange([...value, { text: name.slice(0, 300), done: false }]);
+    setText('');
+  };
+  return (
+    <div className="tchecklist-edit">
+      {value.map((item, index) => (
+        <div key={item.id || 'new' + index} className="tchecklist-row">
+          <input type="checkbox" checked={!!item.done} disabled={disabled} aria-label={t('Done')}
+            onChange={(e) => update(index, { done: e.target.checked })} />
+          <input value={item.text} disabled={disabled} maxLength={300} aria-label={t('Checklist item')}
+            onChange={(e) => update(index, { text: e.target.value })} />
+          <button type="button" aria-label={t('Up')} disabled={disabled || index === 0} onClick={() => move(index, -1)}>
+            <ArrowUp size={13} />
+          </button>
+          <button type="button" aria-label={t('Down')} disabled={disabled || index === value.length - 1}
+            onClick={() => move(index, 1)}>
+            <ArrowDown size={13} />
+          </button>
+          <button type="button" aria-label={t('Remove {name}', { name: item.text })} disabled={disabled}
+            onClick={() => onChange(value.filter((_, i) => i !== index))}>
+            <X size={13} />
+          </button>
+        </div>
+      ))}
+      <input value={text} disabled={disabled} maxLength={300} aria-label={t('Add a step')} placeholder={t('Add a step')}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add();
+          }
+        }}
+        onBlur={add} />
+    </div>
+  );
 }

@@ -98,3 +98,30 @@
 .taskcomment .btn {
   justify-self: end;
 }
+.tl-replies {
+  margin: 8px 0 0;
+  padding-left: 4px;
+  border-left: 2px solid var(--line);
+}
+.tl-act {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 11px;
+}
+.tl-act.danger {
+  color: var(--danger, #b4232c);
+}
+.tl-deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+.tl-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+}
+.tl-actions {
+  display: flex;
+  gap: 6px;
+}

@@ -359,7 +359,18 @@ class Handler(BaseHTTPRequestHandler):
                 data.get("expected_updated_at"),
             )
         if data.get("action") == "comment":
-            return store.comment_task(data["project_id"], data["task_id"], team.owner_name(), data["comment"], "comment")
+            return team.add_comment(data["project_id"], data["task_id"], team.owner_name(), data["comment"], "comment",
+                                    reply_to=data.get("reply_to"))
+        if data.get("action") == "edit_comment":
+            return team.edit_comment(data["project_id"], data["task_id"], data["comment_id"], team.owner_name(),
+                                     data["comment"])
+        if data.get("action") == "delete_comment":
+            return team.delete_comment(data["project_id"], data["task_id"], data["comment_id"], team.owner_name())
+        if data.get("action") == "check":
+            return team.check_item(data["project_id"], data["task_id"], team.owner_name(), data["item_id"],
+                                   data.get("done"), owner=True)
+        if data.get("action") == "restore":
+            return team.restore_task(data["project_id"], data["task_id"], team.owner_name())
         # The owner's board: add, edit, move (to a column or a place in the order) and delete tasks.
         if data.get("action") == "create":
             values = {key: data[key] for key in team.TASK_EDIT_FIELDS if key in data and key not in ("label", "anchors")}

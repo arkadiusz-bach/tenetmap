@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Bot, Check, Pencil, Trash2, Undo2, UserRound } from 'lucide-react';
+import { ArrowUpRight, Bot, Check, ListChecks, Pencil, Trash2, Undo2, UserRound } from 'lucide-react';
 import { WarnIcon } from './RuleStatus.jsx';
 import { QuestionList } from './Questions.jsx';
 import Markdown from './Markdown.jsx';
@@ -7,8 +7,10 @@ import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import { safeUrl } from './GitHubSync.jsx';
 import {
+  ChecklistEditor,
   LabelChip,
   LabelsInput,
+  activeMembers,
   MemberSelect,
   PriorityIcon,
   PrioritySelect,
@@ -210,7 +212,10 @@ export function TaskModal({ task, project, members, me, busy, issue, request, on
       onReview={(decision, feedback) =>
         request({ action: 'review', task_id: live.id, decision, feedback, expected_updated_at: live.updated_at })
       }
-      onComment={(comment) => request({ action: 'comment', task_id: live.id, comment })}
+      onComment={(comment, replyTo) =>
+        request({ action: 'comment', task_id: live.id, comment, ...(replyTo ? { reply_to: replyTo } : {}) })
+      }
+      request={request}
       onQuestion={onQuestion}
       onFocusElement={onFocusElement}
       onProposal={onProposal}
@@ -218,7 +223,8 @@ export function TaskModal({ task, project, members, me, busy, issue, request, on
   );
 }
 
-function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview, onComment, onQuestion, onFocusElement, onProposal }) {
+function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview, onComment, request, onQuestion, onFocusElement, onProposal }) {
+  const [replyTo, setReplyTo] = useState(null);
   const [feedback, setFeedback] = useState('');
   const [comment, setComment] = useState('');
   const elements = useMemo(
@@ -235,9 +241,24 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
     e?.preventDefault();
     const text = comment.trim();
     if (!text || busy) return;
-    const saved = await onComment(text);
-    if (saved) setComment('');
+    const saved = await onComment(text, replyTo?.comment_id);
+    if (saved) {
+      setComment('');
+      setReplyTo(null);
+    }
   }
+  const commentActions = request && {
+    reply(e) {
+      setReplyTo(e);
+      document.querySelector('.taskcomment .ProseMirror')?.focus();
+    },
+    edit: (e, text) => request({ action: 'edit_comment', task_id: task.id, comment_id: e.comment_id, comment: text }),
+    remove(e) {
+      if (window.confirm(t('Delete this comment? Replies to it stay.')))
+        request({ action: 'delete_comment', task_id: task.id, comment_id: e.comment_id });
+    },
+  };
+  const mentionable = activeMembers(members).filter((m) => m.name !== me);
   return (
     <div className="taskdetail">
       <div className="taskhead">
@@ -356,6 +377,10 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
           <Markdown className="tasktext">{task.criteria}</Markdown>
         </>
       )}
+      {task.checklist?.length > 0 && (
+        <Checklist items={task.checklist} busy={busy}
+          onCheck={request && ((item, done) => request({ action: 'check', task_id: task.id, item_id: item.id, done }))} />
+      )}
       <h4>{t('Map elements')}</h4>
       {task.anchors?.length ? (
         <div className="taskanchors">
@@ -442,11 +467,29 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
       )}
       <h4>{t('History and work log')}</h4>
       <form className="taskcomment" onSubmit={sendComment}>
+        {replyTo && (
+          <div className="taskreplyto">
+            {t('Reply to {name}', { name: replyTo.actor })}
+            <button type="button" className="textbtn" onClick={() => setReplyTo(null)}>{t('Cancel')}</button>
+          </div>
+        )}
         <MarkdownEditor label={t('Comment on the task')} value={comment} onChange={setComment} onSubmit={sendComment}
           disabled={busy} placeholder={t('Add a comment. It goes to the history of the task, and agents see it.')} />
-        <button type="submit" className="btn small" disabled={busy || !comment.trim()}>{t('Add a comment')}</button>
+        <div className="taskcomment-row">
+          <button type="submit" className="btn small" disabled={busy || !comment.trim()}>
+            {replyTo ? t('Reply') : t('Add a comment')}
+          </button>
+          {mentionable.length > 0 && (
+            <select className="taskmention" aria-label={t('Mention someone')} value="" disabled={busy}
+              onChange={(e) => e.target.value && setComment((c) => (c && !/\s$/.test(c) ? c + ' ' : c) + '@' + e.target.value + ' ')}>
+              <option value="">{t('@ Mention…')}</option>
+              {mentionable.map((m) => <option key={m.name} value={m.name}>{m.name}{m.kind === 'agent' ? ' · ' + t('agent') : ''}</option>)}
+            </select>
+          )}
+          <small className="muted">{t('A mentioned agent finds the comment with list_mentions.')}</small>
+        </div>
       </form>
-      <TaskTimeline events={history} />
+      <TaskTimeline events={history} me={me} actions={commentActions} />
     </div>
   );
 }
@@ -463,6 +506,7 @@ function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }
     labels: task.labels || [],
     anchors: task.anchors || [],
     depends: task.depends || [],
+    checklist: task.checklist || [],
   };
   const [form, setForm] = useState(initial);
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
@@ -518,6 +562,10 @@ function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }
           placeholder={t('When the result is good enough to accept.')} />
       </div>
       <div className="field">
+        {t('Checklist')}
+        <ChecklistEditor value={form.checklist} onChange={set('checklist')} />
+      </div>
+      <div className="field">
         {t('Map elements')}
         <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('Map elements')}
           placeholder={t('Find a step or an arrow')} />
@@ -540,5 +588,30 @@ function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }
         </button>
       </div>
     </form>
+  );
+}
+
+// Steps of the work. The owner ticks them here, the assignee over MCP (check_item).
+function Checklist({ items, busy, onCheck }) {
+  const done = items.filter((item) => item.done).length;
+  return (
+    <>
+      <h4 className="taskchecklist-head">
+        <ListChecks size={15} aria-hidden="true" /> {t('Checklist')}
+        <span className="muted">{done}/{items.length}</span>
+      </h4>
+      <div className="taskprogress" aria-hidden="true"><i style={{ width: (100 * done) / items.length + '%' }} /></div>
+      <ul className="taskchecklist">
+        {items.map((item) => (
+          <li key={item.id} className={item.done ? 'done' : ''}>
+            <label>
+              <input type="checkbox" checked={item.done} disabled={busy || !onCheck}
+                onChange={(e) => onCheck(item, e.target.checked)} />
+              <span>{item.text}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

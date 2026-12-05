@@ -828,3 +828,60 @@
 .taskeditor .field {
   margin-bottom: 0;
 }
+.taskreplyto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.taskcomment-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.taskmention {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.taskchecklist-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.taskprogress {
+  height: 4px;
+  margin: 0 0 6px;
+  border-radius: 2px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.taskprogress i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.taskchecklist {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.taskchecklist label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+}
+.taskchecklist li.done span {
+  color: var(--muted);
+  text-decoration: line-through;
+}

@@ -34,6 +34,7 @@ TASK_COMMENT_KINDS = {"comment", "progress", "summary", "finding", "decision"}
 # Priority of a task, most pressing first. A task without one has none.
 TASK_PRIORITIES = ("urgent", "high", "medium", "low")
 MAX_TASK_LABELS, MAX_TASK_LABEL = 12, 40
+MAX_CHECKLIST, MAX_CHECKLIST_TEXT = 50, 300
 FINAL_STATES = {"approved", "rejected"}
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}")
 NODE_FIELDS = {"label", "type", "x", "y", "description", "assumptions", "parent", "owner", "sequence", "diagram_kind", "tags", "actors",
@@ -1432,7 +1433,7 @@ def _task(data, task_id):
 
 
 def create_task(project_id, task_id, label, author, depends=None, *, anchors=None, description=None,
-                criteria=None, owner=None, reviewer=None, priority=None, labels=None):
+                criteria=None, owner=None, reviewer=None, priority=None, labels=None, checklist=None):
     """Create a task over MCP. anchors pin it to at least one map element (node or edge), so every task
     belongs to a visible part of the project. owner assigns it to a member, who claims it to start; criteria tell
     the reviewer when to accept the result. Repeating the same call returns the same task."""
@@ -1452,6 +1453,8 @@ def create_task(project_id, task_id, label, author, depends=None, *, anchors=Non
         details["priority"] = _task_priority(priority)
     if labels:
         details["labels"] = _task_labels(labels)
+    if checklist:
+        details["checklist"] = _task_checklist(checklist)
     with _transaction(True) as db:
         data = _project(db, project_id)
         tasks = _index(data["tasks"])
@@ -1555,7 +1558,8 @@ def update_task(project_id, task_id, actor, status=None, note=None):
         return task
 
 
-def comment_task(project_id, task_id, actor, comment, kind="progress", minutes=None, *, origin=None):
+def comment_task(project_id, task_id, actor, comment, kind="progress", minutes=None, *, origin=None, reply_to=None,
+                 mentions=None):
     """Add an entry to a task's work log: what the agent did, found or decided while working.
     minutes is the time spent on the step being described. Any project member, the owner too,
     may comment; the log stays in the task history next to status changes. origin names the
@@ -1569,14 +1573,50 @@ def comment_task(project_id, task_id, actor, comment, kind="progress", minutes=N
     extra = {"minutes": minutes} if minutes else {}
     if origin:
         extra["origin"] = origin
+    if mentions:
+        extra["mentions"] = list(mentions)
     with _transaction(True) as db:
         data = _project(db, project_id)
         task = _task(data, task_id)
+        if reply_to is not None:
+            # A reply answers a comment of the same task; a reply to a reply joins the same thread.
+            parent = task_comment(data, task["id"], reply_to)
+            extra["reply_to"] = parent.get("reply_to") or parent["comment_id"]
         task["updated_at"] = _now()
         _history(data, "task_comment", actor, task_id=task["id"], comment=comment.strip(), kind=kind,
-                 status=task["status"], **extra)
+                 status=task["status"], comment_id="c-" + uuid.uuid4().hex[:12], **extra)
         _save(db, data)
         return task
+
+
+def task_comment(data, task_id, comment_id):
+    """A comment of a task by its ID. Comments written before comments had IDs cannot be addressed."""
+    _id(comment_id)
+    for event in data["history"]:
+        if event.get("event") == "task_comment" and event.get("task_id") == task_id and event.get("comment_id") == comment_id:
+            return event
+    raise NotFound(_("Comment {id} not found.", id=comment_id))
+
+
+def _task_checklist(items):
+    """Items of a task's checklist: {id, text, done}. A new item without an ID gets one."""
+    if not isinstance(items, list) or len(items) > MAX_CHECKLIST:
+        raise ValueError(_("A checklist has at most {count} items.", count=MAX_CHECKLIST))
+    result, seen = [], set()
+    for item in items:
+        if isinstance(item, str):
+            item = {"text": item}
+        if not isinstance(item, dict) or set(item) - {"id", "text", "done"}:
+            raise ValueError(_("A checklist item is a text, or an object with id, text and done."))
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip() or len(text.strip()) > MAX_CHECKLIST_TEXT:
+            raise ValueError(_("A checklist item has 1 to {count} characters.", count=MAX_CHECKLIST_TEXT))
+        key = _id(item["id"]) if item.get("id") else "i-" + uuid.uuid4().hex[:10]
+        if key in seen:
+            raise ValueError(_("Repeated IDs."))
+        seen.add(key)
+        result.append({"id": key, "text": " ".join(text.split()), "done": item.get("done") is True})
+    return result
 
 
 def record_result(project_id, task_id, actor, result, request_id, rules_revision=None):

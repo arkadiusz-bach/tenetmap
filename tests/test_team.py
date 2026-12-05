@@ -317,6 +317,71 @@ class BoardTests(Database):
         self.assertEqual(team.add_task("orders", "Alex", "Second", ["cart"])["id"], "T-2")
 
 
+class CommentAndChecklistTests(Database):
+    """Replies, @mentions, the author's corrections, checklists and the trash."""
+
+    def test_replies_mentions_and_corrections(self):
+        team.add_member("agent", "Codex")
+        team.add_member("agent", "Codex Two")
+        store.claim_task("orders", "t-retry", "Codex")
+        team.add_comment("orders", "t-retry", "Alex", "@codex two and @Codex, check the limit. Mail: a@codex.dev", "comment")
+        asked = team.get_task("orders", "t-retry")["history"][-1]
+        self.assertEqual(asked["mentions"], ["Codex Two", "Codex"])
+        self.assertEqual([m["comment_id"] for m in team.list_mentions("orders", "Codex")], [asked["comment_id"]])
+        reply = team.add_comment("orders", "t-retry", "Codex", "Done.", reply_to=asked["comment_id"])
+        events = team.get_task("orders", "t-retry")["history"]
+        self.assertEqual(events[-1]["reply_to"], asked["comment_id"])
+        # Answering on the task closes the mention for that agent only.
+        self.assertEqual(team.list_mentions("orders", "Codex"), [])
+        self.assertTrue(team.list_mentions("orders", "Codex", open_only=False)[0]["answered"])
+        self.assertEqual(len(team.list_mentions("orders", "Codex Two")), 1)
+        nested = team.add_comment("orders", "t-retry", "Alex", "Thanks", reply_to=events[-1]["comment_id"])
+        self.assertEqual(team.get_task("orders", "t-retry")["history"][-1]["reply_to"], asked["comment_id"])
+        with self.assertRaises(PermissionError):
+            team.edit_comment("orders", "t-retry", asked["comment_id"], "Codex", "Mine now")
+        edited = team.edit_comment("orders", "t-retry", asked["comment_id"], "Alex", "Only the limit.")
+        self.assertIn("edited_at", edited)
+        self.assertNotIn("mentions", edited)
+        deleted = team.delete_comment("orders", "t-retry", asked["comment_id"], "Alex")
+        self.assertEqual(deleted["comment"], "")
+        with self.assertRaises(store.Conflict):
+            team.edit_comment("orders", "t-retry", asked["comment_id"], "Alex", "Back")
+        with self.assertRaises(store.NotFound):
+            team.add_comment("orders", "t-auth", "Alex", "Wrong task", reply_to=asked["comment_id"])
+        self.assertTrue(reply and nested)
+
+    def test_checklist_is_ticked_by_the_assignee_and_the_owner(self):
+        task = store.create_task("orders", "t-list", "Steps", "Codex", anchors=["cart"],
+                                 checklist=["Read the rules", "Write the code"])
+        first, second = (item["id"] for item in task["checklist"])
+        with self.assertRaises(PermissionError):
+            team.check_item("orders", "t-list", "Codex", first, True)  # Not claimed yet.
+        store.claim_task("orders", "t-list", "Codex")
+        ticked = team.check_item("orders", "t-list", "Codex", first, True)
+        self.assertEqual([item["done"] for item in ticked["checklist"]], [True, False])
+        team.check_item("orders", "t-list", "Alex", second, True, owner=True)
+        with self.assertRaises(store.NotFound):
+            team.check_item("orders", "t-list", "Codex", "i-nothing", True)
+        edited = team.edit_task("orders", "t-list", "Alex", {"checklist": [
+            {"id": first, "text": "Read the rules", "done": True}, {"text": "Test it"}]})
+        self.assertEqual([item["text"] for item in edited["checklist"]], ["Read the rules", "Test it"])
+        self.assertEqual(self.events("t-list")[-3:], ["task_checked", "task_checked", "task_edited"])
+        with self.assertRaises(ValueError):
+            team.edit_task("orders", "t-list", "Alex", {"checklist": [{"text": " "}]})
+
+    def test_a_deleted_task_waits_in_the_trash(self):
+        team.delete_task("orders", "t-ship", "Alex")
+        self.assertEqual([item["id"] for item in store.map_data("orders")["trash"]], ["t-ship"])
+        with self.assertRaises(store.NotFound):
+            team.restore_task("orders", "t-gone", "Alex")
+        team.delete_task("orders", "t-auth", "Alex")  # t-ship no longer requires it.
+        restored = team.restore_task("orders", "t-ship", "Alex")
+        self.assertEqual((restored["status"], restored["depends"]), ("blocked", []))
+        self.assertNotIn("deleted_at", restored)
+        self.assertEqual([item["id"] for item in store.map_data("orders")["trash"]], ["t-auth"])
+        self.assertEqual(self.events("t-ship")[-2:], ["task_deleted", "task_restored"])
+
+
 class McpTests(Database):
     def call(self, name, arguments, actor="Codex", scope=None):
         status, body = mcp_transport.handle(

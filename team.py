@@ -13,7 +13,7 @@ Questions live next to the tasks. When the map does not settle a decision, an ag
 (ask_owner) instead of guessing, and reads the answer later over MCP.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import re
 import secrets
@@ -284,7 +284,9 @@ def review_task(project_id, task_id, actor, decision, feedback="", expected_upda
 # The owner's board: tasks added, edited, moved between columns and reordered by a person in the app.
 # A person still closes a task only by accepting its result, and only an assignee submits a result.
 
-TASK_EDIT_FIELDS = ("label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority", "labels")
+TASK_EDIT_FIELDS = ("label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority", "labels",
+                    "checklist")
+TRASH_DAYS = 30
 CHANGED_ELSEWHERE = N_("Someone changed this task in the meantime. Look at it again and repeat the change.")
 
 
@@ -339,6 +341,8 @@ def _task_values(values):
             result[field] = store._task_priority(value) if value else None
         elif field == "labels":
             result[field] = store._task_labels(value or []) or None
+        elif field == "checklist":
+            result[field] = store._task_checklist(value or []) or None
     return result
 
 
@@ -477,9 +481,154 @@ def delete_task(project_id, task_id, actor, expected_updated_at=None):
             raise store.Conflict(_("These tasks require this one: {tasks}. Remove it from their prerequisites first.",
                                    tasks=", ".join(dependents)))
         data["tasks"] = [item for item in data["tasks"] if item is not task]
+        # The trash keeps a deleted task for TRASH_DAYS days, so the owner can restore it.
+        now = store._now()
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=TRASH_DAYS)).isoformat(timespec="milliseconds")
+        trash = [item for item in data.get("trash", []) if item.get("deleted_at", "") >= cutoff]
+        trash.append({**task, "deleted_at": now, "deleted_by": actor})
+        data["trash"] = trash
         store._history(data, "task_deleted", actor, task_id=task["id"], label=task["label"], status=task["status"])
         store._save(db, data)
         return {"deleted": task["id"]}
+
+
+def restore_task(project_id, task_id, actor):
+    """Bring a deleted task back from the trash. Map elements and prerequisites that are gone meanwhile are left out;
+    a task with no element left on the map cannot come back."""
+    store._text(actor, "actor")
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        trash = data.get("trash", [])
+        found = [item for item in trash if item["id"] == task_id]
+        if not found:
+            raise store.NotFound(_("Task {id} is not in the trash.", id=task_id))
+        task = dict(found[-1])
+        if task_id in {item["id"] for item in data["tasks"] + data["nodes"] + data["edges"]}:
+            raise store.Conflict(_("Another task or map element has this ID now."))
+        elements = store._index(data["nodes"] + data["edges"])
+        tasks = store._index(data["tasks"])
+        task["anchors"] = [key for key in task.get("anchors", []) if key in elements]
+        if not task["anchors"]:
+            raise store.Conflict(_("The map elements of this task are gone, so it cannot come back."))
+        task["depends"] = [key for key in task.get("depends", []) if key in tasks]
+        for field in ("deleted_at", "deleted_by", "rank"):
+            task.pop(field, None)
+        task["updated_at"] = store._now()
+        data["trash"] = [item for item in trash if item["id"] != task_id]
+        data["tasks"].append(task)
+        _place(data, task)
+        store._history(data, "task_restored", actor, task_id=task["id"], label=task["label"], status=task["status"])
+        store._save(db, data)
+        return task
+
+
+# Comments: replies, @mentions of members, and the author's own corrections.
+
+def mentions_in(text):
+    """Names of active members mentioned as @Name in a text, in the order of the member list."""
+    found = []
+    lowered = text.casefold()
+    with store._transaction() as db:
+        names = [row["name"] for row in db.execute("SELECT name FROM members WHERE revoked IS NULL AND internal=0")]
+    for name in sorted(names, key=len, reverse=True):
+        for match in re.finditer(re.escape("@" + name.casefold()), lowered):
+            end, start = match.end(), match.start()
+            if start and (lowered[start - 1].isalnum() or lowered[start - 1] in "._-"):
+                continue  # Part of an e-mail address, not a mention.
+            if (end == len(lowered) or not (lowered[end].isalnum() or lowered[end] == "_")) and name not in found:
+                found.append(name)
+    return found
+
+
+def add_comment(project_id, task_id, actor, comment, kind="progress", minutes=None, reply_to=None):
+    """A comment in a task's log, as a reply to another comment when reply_to names it. @Name mentions members."""
+    store._text(comment, "comment")
+    return store.comment_task(project_id, task_id, actor, comment, kind, minutes, reply_to=reply_to,
+                              mentions=mentions_in(comment))
+
+
+def _own_comment(data, task_id, comment_id, actor):
+    store._task(data, task_id)
+    event = store.task_comment(data, task_id, comment_id)
+    if event.get("actor") != actor:
+        raise PermissionError(_("Only the author of a comment can change it."))
+    if event.get("deleted_at"):
+        raise store.Conflict(_("This comment was deleted."))
+    return event
+
+
+def edit_comment(project_id, task_id, comment_id, actor, comment):
+    store._text(actor, "actor")
+    store._text(comment, "comment")
+    mentions = mentions_in(comment)
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        event = _own_comment(data, task_id, comment_id, actor)
+        event.update(comment=comment.strip(), edited_at=store._now())
+        if mentions:
+            event["mentions"] = mentions
+        else:
+            event.pop("mentions", None)
+        store._save(db, data)
+        return event
+
+
+def delete_comment(project_id, task_id, comment_id, actor):
+    """The text goes; the entry stays as “deleted”, so replies keep their place."""
+    store._text(actor, "actor")
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        event = _own_comment(data, task_id, comment_id, actor)
+        event.update(comment="", deleted_at=store._now())
+        event.pop("mentions", None)
+        store._save(db, data)
+        return event
+
+
+def list_mentions(project_id, name, open_only=True):
+    """Comments that mention a member, newest first. open_only leaves out those the member answered since:
+    a later comment of theirs on the same task."""
+    data = store.map_data(project_id)
+    tasks = store._index(data["tasks"])
+    result = []
+    for index, event in enumerate(data["history"]):
+        if event.get("event") != "task_comment" or name not in event.get("mentions", ()) or event.get("deleted_at"):
+            continue
+        answered = any(later.get("event") == "task_comment" and later.get("task_id") == event["task_id"]
+                       and later.get("actor") == name for later in data["history"][index + 1:])
+        if open_only and answered:
+            continue
+        task = tasks.get(event["task_id"])
+        result.append(dict(task_id=event["task_id"], task_label=task["label"] if task else None,
+                           task_status=task["status"] if task else "deleted", comment_id=event.get("comment_id"),
+                           actor=event["actor"], time=event["time"], comment=event["comment"], answered=answered))
+    result.reverse()
+    return result
+
+
+def check_item(project_id, task_id, actor, item_id, done, owner=False):
+    """Tick or untick one item of a task's checklist: the owner, or the task's assignee."""
+    store._text(actor, "actor")
+    if not isinstance(done, bool):
+        raise ValueError(_("done is true or false."))
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        if not owner and task.get("owner") != actor:
+            raise PermissionError(_("Only the assignee can update this task."))
+        if task["status"] == "done" and not owner:
+            raise store.Conflict(_("A person has already accepted the result of this task."))
+        items = [item for item in task.get("checklist", []) if item["id"] == item_id]
+        if not items:
+            raise store.NotFound(_("Checklist item {id} not found.", id=item_id))
+        item = items[0]
+        if item["done"] == done:
+            return task
+        item["done"] = done
+        task["updated_at"] = store._now()
+        store._history(data, "task_checked", actor, task_id=task["id"], item_id=item_id, text=item["text"], done=done)
+        store._save(db, data)
+        return task
 
 
 def get_task(project_id, task_id):

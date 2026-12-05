@@ -152,7 +152,9 @@ TOOLS = [
          "update with anchors in propose_map_change.",
          {**TASK, "label": STRING, "anchors": TEXT_LIST, "depends": TEXT_LIST, "description": STRING,
           "criteria": STRING, "owner": STRING, "reviewer": STRING,
-          "priority": {"type": "string", "enum": list(store.TASK_PRIORITIES)}, "labels": TEXT_LIST},
+          "priority": {"type": "string", "enum": list(store.TASK_PRIORITIES)}, "labels": TEXT_LIST,
+          "checklist": {**TEXT_LIST, "description": "Steps of the work as a checklist; the assignee ticks them with "
+                        "check_item."}},
          ["project_id", "task_id", "label", "anchors"]),
     tool("claim_task", "Atomically claim available work as the authenticated agent. Wait for success before starting work. "
          "If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. "
@@ -171,8 +173,18 @@ TOOLS = [
          "The log appears in the task history and on the map elements the task is pinned to.",
          {**TASK, "comment": STRING,
           "kind": {"type": "string", "enum": ["progress", "finding", "decision", "summary"]},
-          "minutes": {"type": "integer", "minimum": 1, "maximum": 1440}},
+          "minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+          "reply_to": {"type": "string", "description": "comment_id of the comment you answer, e.g. one that "
+                       "mentions you (list_mentions)."}},
          ["project_id", "task_id", "comment"]),
+    tool("list_mentions", "List comments that mention you as @YourName, newest first, so you see where a person or "
+         "another agent waits for you. By default only those you have not answered yet: answer with comment_task "
+         "and reply_to set to the comment_id.",
+         {**PROJECT, "all": {"type": "boolean", "description": "true also lists mentions you already answered."}},
+         PROJECT, read_only=True),
+    tool("check_item", "Tick (done true) or untick an item of the checklist of a task you are assigned to, as you "
+         "finish each step. get_task shows the checklist with item ids.",
+         {**TASK, "item_id": STRING, "done": {"type": "boolean"}}, ["project_id", "task_id", "item_id", "done"]),
     tool("record_result", "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. "
          "If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them: "
          "read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. "
@@ -312,7 +324,11 @@ def call_tool(name, arguments, actor, base_url, scope=None):
     if name == "update_task":
         return store.update_task(actor=actor, **arguments)
     if name == "comment_task":
-        return store.comment_task(actor=actor, **arguments)
+        return team.add_comment(actor=actor, **arguments)
+    if name == "list_mentions":
+        return team.list_mentions(arguments["project_id"], actor, open_only=not arguments.get("all"))
+    if name == "check_item":
+        return team.check_item(actor=actor, **arguments)
     if name == "record_result":
         return store.record_result(actor=actor, **arguments)
     if name == "ask_owner":
@@ -368,7 +384,8 @@ def handle(message, actor, base_url, scope=None):
                 "propose_map_change and human review in the browser. Choose tools according to the user's request. "
                 "Use list_work for questions about tasks. When asked to take on existing work, claim the matching task "
                 "with claim_task before starting, keep its status current with update_task, log each meaningful step "
-                "with comment_task, then submit the result with record_result. A new task must be pinned to map "
+                "with comment_task, tick its checklist with check_item, then submit the result with record_result. "
+                "list_mentions shows comments that wait for your answer. A new task must be pinned to map "
                 "elements (anchors)."
             ),
         }

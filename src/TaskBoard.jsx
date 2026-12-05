@@ -4,6 +4,8 @@ import {
   Columns3,
   Ellipsis,
   GitBranch,
+  Keyboard,
+  ListChecks,
   List,
   MapPin,
   MessageCircleQuestion,
@@ -43,7 +45,7 @@ import {
   projectLabels,
   sortList,
 } from './taskBoard.mjs';
-import { t, tn } from './i18n.mjs';
+import { language, t, tn } from './i18n.mjs';
 import './taskBoard.css';
 
 // The owner's board of the project's tasks. Cards move between columns and within a column by dragging, or with
@@ -51,6 +53,174 @@ import './taskBoard.css';
 // in To review is accepted by moving it to Done and goes back with feedback to In progress; only an assignee
 // submits a result, so no card moves into To review, and a task is closed only by accepting its result.
 const DONE_LIMIT = 30;
+const EMPTY = [];
+
+// The values a change replaces, for its Undo: an absent field comes back as cleared.
+function previous(task, values) {
+  return Object.fromEntries(Object.keys(values).map((key) => [key, task[key] ?? null]));
+}
+
+// What happened on a task since this browser last opened it: comments and changes by others. The first visit
+// starts the count, so an old project does not show everything as new.
+function useSeen(projectId, tasks) {
+  const key = 'board.seen.' + (projectId || '');
+  const [state, setState] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || 'null');
+      if (stored?.since) return stored;
+    } catch {
+      /* Storage may be off; the counts then start now. */
+    }
+    return { since: new Date().toISOString(), tasks: {} };
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {
+      /* As above. */
+    }
+  }, [key, state]);
+  const mark = (id) => setState((s) => ({ ...s, tasks: { ...s.tasks, [id]: new Date().toISOString() } }));
+  return [state, mark];
+}
+
+export function newsCount(history, task, seen, me) {
+  const since = seen.tasks[task.id] || seen.since;
+  let count = 0;
+  for (const e of history) if (e.task_id === task.id && e.actor !== me && String(e.time || '') > since) count += 1;
+  return count;
+}
+
+function News({ task, ctx }) {
+  const count = newsCount(ctx.history, task, ctx.seen, ctx.me);
+  if (!count) return null;
+  return (
+    <span className="board-chip news" title={t('Changes and comments by others since you last opened the task')}>
+      {tn('{count} new', '{count} new', count)}
+    </span>
+  );
+}
+
+function Trash({ items, busy, request, onClose }) {
+  return (
+    <section className="board-trash" aria-label={t('Trash')}>
+      <header>
+        <strong>{t('Trash')}</strong>
+        <span className="muted">{t('Deleted tasks wait here for 30 days')}</span>
+        <button type="button" className="textbtn" onClick={onClose}>{t('Close')}</button>
+      </header>
+      {items.length ? (
+        <ul>
+          {[...items].reverse().map((task) => (
+            <li key={task.id + task.deleted_at}>
+              <code>{task.id}</code> <span>{task.label}</span>
+              <small className="muted">
+                {task.deleted_by} · {new Date(task.deleted_at).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}
+              </small>
+              <button type="button" className="btn small" disabled={busy}
+                onClick={() => request({ action: 'restore', task_id: task.id })}>
+                <Undo2 size={14} aria-hidden="true" /> {t('Restore')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">{t('The trash is empty.')}</p>
+      )}
+    </section>
+  );
+}
+
+const SHORTCUTS = [
+  ['n', t('New task in To do')],
+  ['/', t('Search')],
+  ['j / k', t('Next or previous card')],
+  ['h / l', t('Card in the column to the left or right')],
+  ['Enter', t('Open the focused card')],
+  ['Shift + ←/→', t('Move the focused card to the next column')],
+  ['Shift + ↑/↓', t('Move the focused card up or down')],
+  ['.', t('Menu of the focused card')],
+  ['v', t('Switch between the board and the list')],
+  ['?', t('This help')],
+];
+
+function ShortcutHelp({ onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.showModal();
+    return () => ref.current?.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="board-decision" aria-label={t('Keyboard shortcuts')}
+      onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
+      <h3>{t('Keyboard shortcuts')}</h3>
+      <table className="board-keys">
+        <tbody>
+          {SHORTCUTS.map(([key, what]) => (
+            <tr key={key}><td><kbd>{key}</kbd></td><td>{what}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="form-actions">
+        <button type="button" className="btn" onClick={onClose}>{t('Close')}</button>
+      </div>
+    </dialog>
+  );
+}
+
+const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
+// Keys of the board while no field has the focus and no window is open.
+function useBoardKeys({ view, setView, setHelp, setAdding, tasks, move, ctx }) {
+  const latest = useRef(null);
+  latest.current = { view, tasks, move, ctx };
+  useEffect(() => {
+    function cards() {
+      return [...document.querySelectorAll('.task-board .board-card-open')];
+    }
+    function focusCard(button) {
+      button?.focus();
+      button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    function onKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
+      const { view: shownView, tasks: byId, move: moveTask } = latest.current;
+      const current = document.activeElement?.closest?.('.task-board li[data-id]');
+      const task = current && byId.get(current.dataset.id);
+      const list = cards();
+      const index = current ? list.indexOf(current.querySelector('.board-card-open')) : -1;
+      const key = e.key;
+      let handled = true;
+      if (key === 'n') {
+        setView('board');
+        setAdding(true);
+      } else if (key === '/') document.querySelector('[data-board-search]')?.focus();
+      else if (key === '?') setHelp(true);
+      else if (key === 'v') setView(shownView === 'board' ? 'list' : 'board');
+      else if ((key === 'j' || key === 'k') && list.length) focusCard(list[index < 0 ? 0 : index + (key === 'j' ? 1 : -1)] || list[index]);
+      else if ((key === 'h' || key === 'l') && current) {
+        const column = current.closest('.board-column');
+        const columns = [...current.closest('.board-columns').querySelectorAll(':scope > .board-column')];
+        const target = columns[columns.indexOf(column) + (key === 'l' ? 1 : -1)];
+        const row = [...column.querySelectorAll('.board-card-open')].indexOf(current.querySelector('.board-card-open'));
+        const there = target ? [...target.querySelectorAll('.board-card-open')] : [];
+        focusCard(there[Math.min(row, there.length - 1)]);
+      } else if (key === '.' && task) current.querySelector('.board-card-menu')?.click();
+      else if (e.shiftKey && task && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+        const next = COLUMNS[COLUMNS.indexOf(task.status) + (key === 'ArrowRight' ? 1 : -1)];
+        if (next) moveTask(task, next, null);
+      } else if (e.shiftKey && task && (key === 'ArrowUp' || key === 'ArrowDown') && task.status !== 'done') {
+        const column = columnsOf([...byId.values()])[task.status];
+        const at = column.indexOf(task);
+        if (key === 'ArrowUp' && at > 0) moveTask(task, task.status, column[at - 1].id);
+        if (key === 'ArrowDown' && at < column.length - 1) moveTask(task, task.status, column[at + 2]?.id ?? null);
+      } else handled = false;
+      if (handled) e.preventDefault();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+}
 
 function remember(key, fallback) {
   try {
@@ -198,6 +368,13 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
           {waiting && <span className="board-chip you">{t('Waits for you')}</span>}
           {task.status === 'in_progress' && task.review_feedback && <span className="board-chip fix">{t('Changes')}</span>}
           {task.rules_drift?.length > 0 && <span className="board-chip drift">{t('To check')}</span>}
+          {task.checklist?.length > 0 && (
+            <span className={'board-chip check' + (task.checklist.every((item) => item.done) ? ' full' : '')}
+              title={t('Checklist')}>
+              <ListChecks size={11} aria-hidden="true" /> {task.checklist.filter((item) => item.done).length}/{task.checklist.length}
+            </span>
+          )}
+          <News task={task} ctx={ctx} />
           {asked > 0 && (
             <span className="board-chip ask" title={tn('{count} open question', '{count} open questions', asked)}>
               <MessageCircleQuestion size={11} aria-hidden="true" /> {asked}
@@ -284,7 +461,8 @@ function ColumnHead({ status, count, onAdd }) {
 function Column({ status, lane, list, ctx, compact = false }) {
   const { drag, over, setOver } = ctx;
   const [all, setAll] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const adding = ctx.adding && status === 'todo';
+  const setAdding = ctx.setAdding;
   const limited = status === 'done' && !all && list.length > DONE_LIMIT;
   const visible = limited ? list.slice(0, DONE_LIMIT) : list;
   const here = over && over.status === status && over.lane === lane;
@@ -434,6 +612,7 @@ function ListView({ tasks, ctx, selected, setSelected }) {
                 <td><code>{task.id}</code></td>
                 <td>
                   <button type="button" className="textbtn" onClick={() => ctx.onOpen(task)}>{task.label || task.id}</button>
+                  <News task={task} ctx={ctx} />
                   {waitsFor(task, ctx.me) && <span className="board-chip you">{t('Waits for you')}</span>}
                 </td>
                 <td><span className={'status ' + task.status}><i aria-hidden="true" />{TASK_STATUSES[task.status] || task.status}</span></td>
@@ -532,7 +711,11 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
   const [over, setOver] = useState(null);
   const [menu, setMenu] = useState(null);
   const [decision, setDecision] = useState(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(null);
+  const notify = (text, undo = null) => setNotice({ text, undo });
+  const [showTrash, setShowTrash] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [seen, markSeen] = useSeen(project?.id, tasks);
   const [selected, setSelected] = useState(() => new Set());
   const [lastAnchor, setLastAnchor] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -552,7 +735,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
   const waiting = useMemo(() => tasks.filter((task) => waitsFor(task, me)).length, [tasks, me]);
   useEffect(() => {
     if (!notice) return undefined;
-    const timer = setTimeout(() => setNotice(''), 6000);
+    const timer = setTimeout(() => setNotice(null), notice.undo ? 10000 : 6000);
     return () => clearTimeout(timer);
   }, [notice]);
   useEffect(() => {
@@ -565,7 +748,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
   async function move(task, status, before, lane = null) {
     const action = dropAction(task, status);
     if (action.kind === 'refuse') {
-      setNotice(action.reason);
+      notify(action.reason);
       return;
     }
     if (action.kind === 'accept' || action.kind === 'changes') {
@@ -574,14 +757,38 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     }
     const change = lane === null ? null : laneChange(task, groupBy, lane);
     const sameSpot = status === task.status && (status === 'done' || before === nextInColumn(tasks, task));
+    const undo = [];
     if (!sameSpot) {
       const body = { action: 'move', task_id: task.id, expected_updated_at: task.updated_at };
       if (status !== task.status) body.status = status;
       if (before) body.before = before;
+      const back = { action: 'move', task_id: task.id };
+      if (status !== task.status) back.status = task.status;
+      const next = nextInColumn(tasks, task);
+      if (next) back.before = next;
       const moved = await send(body);
       if (!moved) return;
+      undo.push(back);
     }
-    if (change) await send({ action: 'edit', task_id: task.id, values: change });
+    if (change) {
+      const edited = await send({ action: 'edit', task_id: task.id, values: change });
+      if (edited) undo.push({ action: 'edit', task_id: task.id, values: previous(task, change) });
+    }
+    if (undo.length) notify(t('{id} moved.', { id: task.id }), undo.reverse());
+  }
+  async function edit(task, values) {
+    const saved = await send({ action: 'edit', task_id: task.id, values });
+    if (saved) notify(t('{id} changed.', { id: task.id }), [{ action: 'edit', task_id: task.id, values: previous(task, values) }]);
+    return saved;
+  }
+  async function undo() {
+    const steps = notice?.undo;
+    setNotice(null);
+    if (steps?.length) await requestAll(steps);
+  }
+  function open(task) {
+    markSeen(task.id);
+    onOpen(task);
   }
   const ctx = {
     tasks,
@@ -601,12 +808,16 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     setOver,
     lastAnchor,
     setLastAnchor,
-    onOpen,
+    onOpen: open,
     request: send,
     requestAll,
-    notify: setNotice,
+    notify,
     move,
-    edit: (task, values) => send({ action: 'edit', task_id: task.id, values }),
+    edit,
+    adding,
+    setAdding,
+    seen,
+    history: project?.history || EMPTY,
     remove: (task) => setDecision({ kind: 'delete', task }),
     dragStart(e, task) {
       e.dataTransfer.effectAllowed = 'move';
@@ -633,8 +844,12 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
         ? { action: 'delete', task_id: task.id, expected_updated_at: task.updated_at }
         : { action: 'move', task_id: task.id, status, feedback, expected_updated_at: task.updated_at };
     const saved = await send(body);
-    if (saved) setDecision(null);
+    if (!saved) return;
+    setDecision(null);
+    if (kind === 'delete')
+      notify(t('{id} is in the trash.', { id: task.id }), [{ action: 'restore', task_id: task.id }]);
   }
+  useBoardKeys({ view, setView, setHelp, setAdding, tasks: byId, move, open, ctx });
 
   if (!tasks.length) {
     return (
@@ -654,7 +869,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
       <div className="board-tools">
         <label className="board-search">
           <Search size={14} aria-hidden="true" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search for a task')}
+          <input data-board-search value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search for a task')}
             aria-label={t('Search for a task')} />
           {query && (
             <button type="button" aria-label={t('Clear the search')} onClick={() => setQuery('')}>
@@ -703,9 +918,30 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
             <List size={15} aria-hidden="true" />
           </button>
         </div>
+        {project?.trash?.length > 0 && (
+          <button type="button" className={'board-trash-btn' + (showTrash ? ' sel' : '')} aria-pressed={showTrash}
+            onClick={() => setShowTrash((v) => !v)} title={t('Deleted tasks wait here for 30 days')}>
+            <Trash2 size={14} aria-hidden="true" /> {t('Trash ({count})', { count: project.trash.length })}
+          </button>
+        )}
+        <button type="button" className="board-help-btn" onClick={() => setHelp(true)} title={t('Keyboard shortcuts')}
+          aria-label={t('Keyboard shortcuts')}>
+          <Keyboard size={15} aria-hidden="true" />
+        </button>
         <GitHubBadge summary={github} taskCount={tasks.length} onOpen={onGitHub} />
       </div>
-      {notice && <p className="board-notice" role="status">{notice}</p>}
+      {notice && (
+        <p className="board-notice" role="status">
+          {notice.text}
+          {notice.undo && (
+            <button type="button" className="textbtn" disabled={busy} onClick={undo}>
+              <Undo2 size={13} aria-hidden="true" /> {t('Undo')}
+            </button>
+          )}
+        </p>
+      )}
+      {showTrash && <Trash items={project?.trash || []} busy={busy} request={send} onClose={() => setShowTrash(false)} />}
+      {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       <datalist id="board-label-list">{labels.map((name) => <option key={name} value={name} />)}</datalist>
       {view === 'list' ? (
         <>
