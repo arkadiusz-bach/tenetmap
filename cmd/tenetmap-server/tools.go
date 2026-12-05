@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -149,8 +148,8 @@ func snapshot(path string) ([]byte, error) {
 func header(name string, info os.FileInfo, kind byte, size int64) *tar.Header {
 	h := &tar.Header{Name: name, Typeflag: kind, Mode: int64(info.Mode().Perm()), Size: size, ModTime: info.ModTime(),
 		Format: tar.FormatPAX}
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		h.Uid, h.Gid = int(st.Uid), int(st.Gid)
+	if uid, gid, ok := owner(info); ok {
+		h.Uid, h.Gid = uid, gid
 		if u, err := user.LookupId(strconv.Itoa(h.Uid)); err == nil {
 			h.Uname = u.Username
 		}
