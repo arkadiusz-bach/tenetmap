@@ -81,6 +81,14 @@ class FilesTest(TransferCase):
         for task in data["tasks"]:
             self.assertIn(f"`{task['id']}`", files["tasks.md"])
         self.assertIn("## Drafts", files["history.md"])
+        readme = files["README.md"]
+        for rule in ("**Tenetmap first.**", "**This export when Tenetmap is out of reach.**",
+                     "**The copy can be out of date.**", "**Changes go back to Tenetmap.**"):
+            self.assertIn(rule, readme)
+        with self.at(self.source):
+            last = max(event["time"] for event in store.map_data("orders")["history"])
+        self.assertIn(f"with the last recorded change from {repo_export._date(last)}", readme)
+        self.assertIn("keep `docs/export/` in `.gitignore`", readme)
 
     def test_assumptions_show_status_rationale_and_successor(self):
         with self.at(self.source):
@@ -232,6 +240,17 @@ class RoutesTest(unittest.TestCase):
         code, out, err = self.command("import", str(directory), "--as", "orders-copy")
         self.assertEqual(code, 0, err)
         self.assertEqual(store.map_data("orders-copy")["nodes"], store.map_data("orders")["nodes"])
+        archive = self.root / "tenetmap-export.zip"
+        archive.write_bytes(self.request("/api/project/export/zip?project=orders")[2])
+        code, out, err = self.command("import", str(archive), "--as", "orders-zip")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(store.map_data("orders-zip")["tasks"], store.map_data("orders")["tasks"])
+        empty = self.root / "empty.zip"
+        with zipfile.ZipFile(empty, "w") as handle:
+            handle.writestr("docs/export/README.md", "no data")
+        code, _, err = self.command("import", str(empty))
+        self.assertEqual(code, 2)
+        self.assertIn("holds no project.json", err)
         own = self.root / "own"
         own.mkdir()
         (own / "notes.md").write_text("mine")

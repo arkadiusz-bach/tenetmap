@@ -153,3 +153,13 @@ In the assumption form, the same fields are **Assumption status**, **Decision da
 - `check_change` compares words, not meaning. A synonym without a common stem, e.g. “refund” and “money back”, is not matched. The result may also point at an assumption that is similar only in its words.
 - The Codex documentation does not say how Codex runs `http_headers_helper`. `tenetmap connect` writes this command as `sh -c '…'`, which works both in a shell and after splitting into words. If Codex still does not connect to MCP, `tenetmap doctor` shows it.
 - Tenetmap does not check code yet. An agent can change the behavior of the product against an assumption without changing the map. The next step is references to assumption IDs in pull requests and a check in CI.
+
+## Without access to Tenetmap
+
+Tenetmap is the first source: an agent reads the assumptions and tasks over MCP, and without MCP over the `tenetmap` command or the HTTP API. An export of the project (`tenetmap export --md docs/export` or **Export** in the project menu) is handed over outside git, as a zip that unpacks into `docs/export`, which stays in `.gitignore`. When that directory is there and the agent cannot reach Tenetmap, for example on a colleague's machine without the database, the agent:
+
+1. Reads the export as a read-only copy: `docs/export/README.md`, then `assumptions.md` (assumptions with the status *accepted* bind the work), `tasks.md` and the file of the task it works on in `tasks/`.
+2. Keeps in mind that the copy can be out of date. Its README gives the map revision and the time of the last recorded change. With an old copy it asks the owner before relying on it.
+3. Does not edit the export. It writes its progress, decisions and proposed changes of assumptions or tasks in the commit message or the pull request. A person or an agent with access enters them into Tenetmap.
+
+Anyone can restore the whole project from the copy with `tenetmap import docs/export` or `tenetmap import` of the zip.

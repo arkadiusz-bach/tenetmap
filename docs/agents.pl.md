@@ -153,3 +153,13 @@ W formularzu założenia te same pola to **Status założenia**, **Data decyzji*
 - `check_change` porównuje słowa, nie znaczenie. Synonim bez wspólnego rdzenia, np. „zwrot” i „oddanie pieniędzy”, nie zostanie dopasowany. Wynik może też wskazać założenie podobne tylko słownie.
 - Dokumentacja Codex nie mówi, jak uruchamia `http_headers_helper`. `tenetmap connect` zapisuje to polecenie jako `sh -c '…'`, które działa zarówno w powłoce, jak i po podziale na słowa. Gdy Codex mimo to nie połączy się z MCP, `tenetmap doctor` to wykaże.
 - Tenetmap nie sprawdza jeszcze kodu. Agent może zmienić zachowanie aplikacji wbrew założeniu bez zmiany mapy. Następny krok to odwołania do ID założeń w PR i kontrola w CI.
+
+## Bez dostępu do Tenetmap
+
+Pierwszym źródłem jest Tenetmap: agent czyta założenia i zadania przez MCP, a bez MCP przez polecenie `tenetmap` albo API HTTP. Eksport projektu (`tenetmap export --md docs/export` albo **Eksport** w menu projektu) przekazuje się poza gitem, jako zip, który rozpakowuje się do `docs/export`, a ten katalog zostaje w `.gitignore`. Gdy ten katalog jest na miejscu, a agent nie ma dostępu do Tenetmap, np. na komputerze kolegi bez bazy, agent:
+
+1. Czyta eksport jako kopię tylko do odczytu: `docs/export/README.md`, potem `assumptions.md` (wiążą założenia ze statusem *accepted*), `tasks.md` i plik swojego zadania w `tasks/`.
+2. Pamięta, że kopia może być nieaktualna. Jej README podaje rewizję mapy i czas ostatniej zapisanej zmiany. Przy starej kopii pyta właściciela, zanim się na niej oprze.
+3. Nie edytuje eksportu. Postęp, decyzje i proponowane zmiany założeń albo zadań zapisuje w opisie commita albo pull requestu. Osoba albo agent z dostępem wpisuje je do Tenetmap.
+
+Cały projekt da się odtworzyć z kopii poleceniem `tenetmap import docs/export` albo `tenetmap import` z plikiem zip.

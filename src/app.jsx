@@ -565,7 +565,7 @@ function App() {
     try {
       const res = await api('/api/project/export/repository', { project_id: id });
       if (res.saved) {
-        msg(t('Exported to {directory}: {changed} of {count} files changed. Commit them in the repository.',
+        msg(t('Exported to {directory}: {changed} of {count} files changed. Keep the directory out of git and hand it over as files.',
           { directory: res.directory, changed: res.changed.length, count: res.files }));
         return;
       }

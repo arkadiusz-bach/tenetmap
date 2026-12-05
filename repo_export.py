@@ -96,13 +96,16 @@ def _readme(data, tasks):
     nodes = project["nodes"]
     assumptions = [node for node in nodes if node["type"] == "assumption"]
     counts = {status: sum(task.get("status") == status for task in tasks) for status in TASK_ORDER}
+    last = max((event.get("time") or "" for event in project.get("history", [])), default="")
     lines = [
         f"# {project['name']}: project export",
         "",
-        f"An export of the Tenetmap project `{project['id']}` at map revision {project['revision']}. "
+        f"An export of the Tenetmap project `{project['id']}` at map revision {project['revision']}"
+        + (f", with the last recorded change from {_date(last)}" if last else "") + ". "
         "The map in Tenetmap is the source of truth: change the project there and export it again "
-        f"with `tenetmap export --project {project['id']} --md {DIRECTORY}` or the **Export** button on the map. "
-        "Do not edit these files by hand.",
+        f"with `tenetmap export --project {project['id']} --md {DIRECTORY}` or **Export** in the project menu. "
+        "Do not edit these files by hand. The export is handed over as a zip or a directory outside git: "
+        f"keep `{DIRECTORY}/` in `.gitignore`, so the project's data does not enter the repository's history.",
         "",
         "| File | What it holds |",
         "|---|---|",
@@ -118,21 +121,29 @@ def _readme(data, tasks):
         "## Import the project into your own Tenetmap",
         "",
         "1. Start Tenetmap, e.g. `docker compose up -d` in a checkout of Tenetmap, and open http://127.0.0.1:8765.",
-        f"2. In this repository, run `python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import {DIRECTORY}`, "
-        f"or `python3 path/to/tenetmap/scripts/tenetmap.py import {DIRECTORY}`. Add `--dry-run` to only check "
-        "the file, and `--as ID` to import a copy under another project ID.",
+        f"2. Unpack the zip you got at the root of the project's repository, so the files land in `{DIRECTORY}`, "
+        f"and run `python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import {DIRECTORY}`. `tenetmap import` "
+        "also takes the zip itself. Add `--dry-run` to only check the file, and `--as ID` to import a copy under "
+        "another project ID.",
         f"3. Open http://127.0.0.1:8765/?project={project['id']}. Drafts that waited for review still wait.",
         "",
-        "The file holds no tokens, agent connections or project settings. Connect agents of your own with "
-        f"`tenetmap connect --project {project['id']}` in this repository.",
+        "The files hold no tokens, agent connections or project settings. Connect agents of your own with "
+        f"`tenetmap connect --project {project['id']}` in the project's repository.",
         "",
-        "## Where a fresh agent starts",
+        "## Where an agent reads the project",
         "",
-        "- With Tenetmap running and the repository connected, the agent gets the binding assumptions at the start "
-        "of each session and reads tasks over MCP (`list_work`, `get_task`). The files here are then only a copy.",
-        "- Without Tenetmap, read [assumptions.md](assumptions.md) first: assumptions with the status "
-        "*accepted* bind the work. Then [tasks.md](tasks.md) for what is in progress and what waits, and "
-        "the file of a task for its context and log.",
+        "- **Tenetmap first.** An agent reads the assumptions and tasks from Tenetmap: over MCP (`get_rules`, "
+        "`list_work`, `get_task`), and without MCP over the `tenetmap` command or the HTTP API. With the repository "
+        "connected (`tenetmap connect`) it gets the binding assumptions at the start of each session.",
+        f"- **This export when Tenetmap is out of reach.** If `{DIRECTORY}` is there, the agent reads it as a "
+        "read-only copy: [assumptions.md](assumptions.md) first (assumptions with the status *accepted* bind the "
+        "work), then [tasks.md](tasks.md) for what is in progress and what waits, and the file of a task for its "
+        "context and log.",
+        "- **The copy can be out of date.** The first line of this file gives the map revision and the time of the "
+        "last recorded change. Check with the owner before relying on an old copy.",
+        "- **Changes go back to Tenetmap.** The agent does not edit these files. It writes its progress, decisions and "
+        "proposed changes of assumptions or tasks in the commit message or the pull request, so a person or an agent "
+        "with access enters them into Tenetmap.",
         "",
     ]
     return "\n".join(lines)

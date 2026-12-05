@@ -28,6 +28,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import zipfile
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
@@ -578,8 +579,16 @@ def import_file(args):
     if source.is_dir():  # a directory written by tenetmap export --md
         source = source / "project.json"
     try:
-        document = json.loads(source.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
+        if source.suffix.lower() == ".zip":  # the zip of the Export button
+            with zipfile.ZipFile(source) as archive:
+                names = sorted(name for name in archive.namelist() if name.rsplit("/", 1)[-1] == "project.json")
+                if not names:
+                    raise Failure(_("The zip {file} holds no project.json.", file=args.file))
+                text = archive.read(min(names, key=len)).decode("utf-8")
+        else:
+            text = source.read_text(encoding="utf-8")
+        document = json.loads(text)
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
         raise Failure(_("Cannot read the file {file}: {error}", file=args.file, error=error))
     query = {"as": args.as_id, "name": args.name, "dry_run": "1" if args.dry_run else None}
     path = "/api/project/import"
@@ -794,10 +803,11 @@ def main(argv=None):
     sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)
     sub.add_argument("--output", "-o", help=_("the output file (default: ID-rREVISION.json; '-' prints it)"))
     sub.add_argument("--force", action="store_true", help=_("overwrite an existing file"))
-    sub.add_argument("--md", metavar="DIR", help=_("write readable Markdown and project.json to a directory of a "
-                                                   "repository, e.g. docs/export, instead of one JSON file"))
+    sub.add_argument("--md", metavar="DIR", help=_("write readable Markdown and project.json to a directory, e.g. "
+                                                   "docs/export (keep it out of git), instead of one JSON file"))
     sub = commands.add_parser("import", help=_("add a project from a file saved by tenetmap export"))
-    sub.add_argument("file", help=_("a JSON file from tenetmap export, or a directory from tenetmap export --md"))
+    sub.add_argument("file", help=_("a JSON file from tenetmap export, or a directory or zip from tenetmap export "
+                                    "--md or the Export button"))
     sub.add_argument("--as", dest="as_id", metavar="ID", help=_("import a copy under another project ID"))
     sub.add_argument("--name", help=_("a new name for the imported project"))
     sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)
