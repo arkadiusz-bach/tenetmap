@@ -22,6 +22,11 @@
 !inbox.py
 !github_pulls.py
 !seed.py
+!go.mod
+!go.sum
+!assets.go
+!cmd/
+!internal/
 !scripts/
 !tests/
 web/app.js

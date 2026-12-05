@@ -14,7 +14,7 @@ Tenetmap 0.x runs locally for one person, in Docker or from the sources.
 
 ## Run it in Docker
 
-From the project directory, start the app with Docker Compose v2. The first build pulls the Node.js and Python images and the frontend libraries. The container runs the Python server, SQLite, the React Flow interface and the MCP endpoint. The local demo works offline.
+From the project directory, start the app with Docker Compose v2. The first build pulls the Node.js, Go and Debian images, the Go modules and the frontend libraries. The container runs the Go server, SQLite, the React Flow interface and the MCP endpoint. The local demo works offline.
 
 ```sh
 docker compose up --build -d --wait

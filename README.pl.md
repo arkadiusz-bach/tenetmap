@@ -14,7 +14,7 @@ Aktualny zakres i decyzje dotyczące interfejsu opisuje [docs/decisions.pl.md](d
 
 ## Uruchomienie w Dockerze
 
-Z katalogu projektu uruchom aplikację za pomocą Docker Compose v2. Pierwsze budowanie pobierze obrazy Node.js i Pythona oraz biblioteki frontendu. Gotowy kontener uruchamia serwer Python, SQLite, interfejs React Flow i testowy endpoint MCP. Lokalny tryb demonstracyjny działa offline.
+Z katalogu projektu uruchom aplikację za pomocą Docker Compose v2. Pierwsze budowanie pobierze obrazy Node.js, Go i Debiana, moduły Go oraz biblioteki frontendu. Gotowy kontener uruchamia serwer w Go, SQLite, interfejs React Flow i testowy endpoint MCP. Lokalny tryb demonstracyjny działa offline.
 
 ```sh
 docker compose up --build -d --wait

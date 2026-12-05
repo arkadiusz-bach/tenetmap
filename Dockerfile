@@ -8,25 +8,34 @@ COPY web/ web/
 COPY tests/*.test.mjs tests/
 RUN node --test tests/*.test.mjs && npm run build
 
-FROM python:3.12-slim-bookworm AS runtime
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    HOME=/home/tenetmap \
+FROM golang:1.26-bookworm AS server
+WORKDIR /build
+COPY go.mod go.sum ./
+RUN go mod download
+COPY assets.go ./
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY locales/ locales/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/tenetmap-server ./cmd/tenetmap-server
+
+# Debian rather than an empty image: the agents in the panel need a shell, and restoring a backup needs sh and tar.
+FROM debian:bookworm-slim AS runtime
+ENV HOME=/home/tenetmap \
     MAP_STATE_DIR=/data
 WORKDIR /app
-RUN groupadd --system --gid 10001 tenetmap \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 tenetmap \
     && useradd --system --uid 10001 --gid tenetmap --home-dir /home/tenetmap tenetmap \
     && install -d -m 0700 -o tenetmap -g tenetmap /data /home/tenetmap
-COPY server.py mcp_transport.py store.py team.py seed.py agent_access.py agent_hooks.py agent_inbox.py agent_review.py agent_panel.py agent_usage.py transfer.py repo_export.py i18n.py project_settings.py inbox.py github_pulls.py ./
-COPY locales/ locales/
-COPY scripts/ scripts/
-COPY tests/ tests/
+COPY --from=server /out/tenetmap-server /usr/local/bin/tenetmap-server
+COPY scripts/tenetmap.py scripts/
 COPY --from=frontend /build/web/ web/
 USER tenetmap:tenetmap
 EXPOSE 8765
-HEALTHCHECK --interval=10s --timeout=3s --start-period=5s \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz',timeout=2).close()"]
-CMD ["python", "server.py", "--host", "0.0.0.0", "--port", "8765"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s CMD ["tenetmap-server", "health"]
+CMD ["tenetmap-server", "--host", "0.0.0.0", "--port", "8765", "--root", "/app"]
 
 FROM node:22-bookworm-slim AS providers
 RUN npm install --global --prefix /opt/providers --no-fund --no-audit \

@@ -1,6 +1,8 @@
 // Command tenetmap-server is Tenetmap's local server: the map interface, its API and the MCP endpoint for agents.
 //
 //	tenetmap-server [--port 8765] [--host 127.0.0.1|0.0.0.0] [--root DIR]
+//	tenetmap-server health [PORT]     exit code 0 when the server on this machine answers /healthz
+//	tenetmap-server backup [DIR]      the state folder (MAP_STATE_DIR) as a tar.gz on stdout, databases consistent
 //
 // --root is the folder with web/ and scripts/ (the repository, or /app in the image); the current folder by
 // default. MAP_STATE_DIR names the folder of the tokens and the database (ROOT/.local by default), MAP_DB the
@@ -25,6 +27,26 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "health":
+			port := "8765"
+			if len(os.Args) > 2 {
+				port = os.Args[2]
+			}
+			os.Exit(health(port))
+		case "backup":
+			dir := os.Getenv("MAP_STATE_DIR")
+			if len(os.Args) > 2 {
+				dir = os.Args[2]
+			}
+			if dir == "" {
+				fmt.Fprintln(os.Stderr, "tenetmap-server backup: name the folder or set MAP_STATE_DIR")
+				os.Exit(2)
+			}
+			os.Exit(backup(dir))
+		}
+	}
 	port := flag.Int("port", 8765, "port")
 	host := flag.String("host", "127.0.0.1", "address to listen on: 127.0.0.1 or 0.0.0.0")
 	root := flag.String("root", ".", "folder with web/ and scripts/")
