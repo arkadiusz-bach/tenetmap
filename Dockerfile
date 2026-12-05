@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS frontend
+FROM node:26-bookworm-slim AS frontend
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -28,7 +28,7 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=5s \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz',timeout=2).close()"]
 CMD ["python", "server.py", "--host", "0.0.0.0", "--port", "8765"]
 
-FROM node:22-bookworm-slim AS providers
+FROM node:26-bookworm-slim AS providers
 RUN npm install --global --prefix /opt/providers --no-fund --no-audit \
     @openai/codex@0.174.0 @anthropic-ai/claude-code@2.1.336
 
