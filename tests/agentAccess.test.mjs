@@ -18,7 +18,7 @@ const base = {
   api_key: { set: false, env: 'ANTHROPIC_API_KEY', source: null },
 };
 const withKey = { ...base, api_key: { ...base.api_key, set: true } };
-const signedIn = { ...withKey, subscription: { signed_in: true, source: '~/.claude/.credentials.json' } };
+const signedIn = { ...withKey, subscription: { signed_in: true, source: 'claude auth status', plan: 'max' } };
 const noCli = { ...signedIn, cli: { ...base.cli, installed: false } };
 
 test('subscription wins over the API key, the key is the fallback', () => {

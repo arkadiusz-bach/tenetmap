@@ -42,32 +42,66 @@ class Status(unittest.TestCase):
             self.assertFalse(p["subscription"]["signed_in"])
             self.assertFalse(p["api_key"]["set"])
 
-    def test_detects_logins_and_keys_without_returning_them(self):
-        (self.home / ".claude").mkdir()
-        (self.home / ".claude" / ".credentials.json").write_text(
-            json.dumps({"claudeAiOauth": {"accessToken": SECRET}}))
+    def fake_clis(self):
+        """Fake claude and codex that answer their status commands from files in HOME."""
+        for name, script in (("claude", FAKE_CLAUDE_STATUS), ("codex", FAKE_CODEX_STATUS)):
+            path = self.home / name
+            path.write_text(script)
+            path.chmod(0o755)
+        return lambda name: str(self.home / name) if name in ("claude", "codex") else None
+
+    def test_logins_come_from_the_clis_not_their_credential_files(self):
+        which = self.fake_clis()
+        (self.home / "claude-status.json").write_text(json.dumps(
+            {"loggedIn": True, "authMethod": "claude.ai", "subscriptionType": "max", "email": "x@example.com"}))
+        (self.home / "codex-status").write_text("Logged in using ChatGPT")
+        # Credential files with tokens are ignored: the app never opens them.
         (self.home / ".codex").mkdir()
-        (self.home / ".codex" / "auth.json").write_text(json.dumps({"OPENAI_API_KEY": SECRET, "tokens": None}))
+        (self.home / ".codex" / "auth.json").write_text(json.dumps({"OPENAI_API_KEY": SECRET}))
         os.environ["ANTHROPIC_API_KEY"] = SECRET
-        data = self.by_id()
-        self.assertTrue(data["claude"]["subscription"]["signed_in"])
+        data = self.by_id(which)
+        self.assertEqual(data["claude"]["subscription"], {"signed_in": True, "source": "claude auth status", "plan": "max"})
         self.assertEqual(data["claude"]["api_key"]["source"], "ANTHROPIC_API_KEY")
-        self.assertFalse(data["openai"]["subscription"]["signed_in"])
-        self.assertEqual(data["openai"]["api_key"]["source"], "~/.codex/auth.json")
-        self.assertNotIn(SECRET, json.dumps(data))
-
-    def test_codex_chatgpt_login_and_oauth_token_env(self):
-        (self.home / ".codex").mkdir()
-        (self.home / ".codex" / "auth.json").write_text(json.dumps({"tokens": {"id_token": SECRET}}))
-        os.environ["CLAUDE_CODE_OAUTH_TOKEN"] = SECRET
-        data = self.by_id()
         self.assertTrue(data["openai"]["subscription"]["signed_in"])
-        self.assertEqual(data["claude"]["subscription"]["source"], "CLAUDE_CODE_OAUTH_TOKEN")
+        self.assertFalse(data["openai"]["api_key"]["set"])
+        self.assertNotIn(SECRET, json.dumps(data))
+        self.assertNotIn("x@example.com", json.dumps(data))
 
-    def test_broken_credentials_file_counts_as_signed_out(self):
-        (self.home / ".claude").mkdir()
-        (self.home / ".claude" / ".credentials.json").write_text("{nie json")
-        self.assertFalse(self.by_id()["claude"]["subscription"]["signed_in"])
+    def test_api_key_logins_and_oauth_token_env(self):
+        which = self.fake_clis()
+        (self.home / "claude-status.json").write_text(json.dumps({"loggedIn": True, "authMethod": "console"}))
+        (self.home / "codex-status").write_text("Logged in using an API key - sk-***abc")
+        data = self.by_id(which)
+        self.assertFalse(data["claude"]["subscription"]["signed_in"])
+        self.assertEqual(data["claude"]["api_key"]["source"], "claude auth status")
+        self.assertEqual(data["openai"]["api_key"]["source"], "codex login status")
+        self.assertNotIn("sk-", json.dumps(data))
+        os.environ["CLAUDE_CODE_OAUTH_TOKEN"] = SECRET
+        self.assertEqual(self.by_id(which)["claude"]["subscription"]["source"], "CLAUDE_CODE_OAUTH_TOKEN")
+
+    def test_signed_out_or_broken_answers(self):
+        which = self.fake_clis()
+        (self.home / "claude-status.json").write_text("{nie json")
+        data = self.by_id(which)  # codex-status is missing: the fake exits 1 with "Not logged in"
+        self.assertFalse(data["claude"]["subscription"]["signed_in"])
+        self.assertFalse(data["openai"]["subscription"]["signed_in"])
+        (self.home / "claude-status.json").write_text(json.dumps({"loggedIn": False}))
+        self.assertFalse(self.by_id(which)["claude"]["subscription"]["signed_in"])
+
+
+FAKE_CLAUDE_STATUS = """#!/bin/sh
+if [ "$1" = auth ] && [ "$2" = status ]; then cat "$HOME/claude-status.json" 2>/dev/null; exit 0; fi
+echo 2.0-test
+"""
+
+FAKE_CODEX_STATUS = """#!/bin/sh
+if [ "$1" = login ] && [ "$2" = status ]; then
+  if [ -f "$HOME/codex-status" ]; then cat "$HOME/codex-status" >&2; exit 0; fi
+  echo "Not logged in" >&2; exit 1
+fi
+if [ "$1" = debug ]; then echo '{"models":[]}'; exit 0; fi
+echo codex-cli 0.0-test
+"""
 
 
 class Endpoint(unittest.TestCase):
@@ -115,6 +149,7 @@ if [ "$1" = debug ]; then
   exit 0
 fi
 if [ "$1" = logout ]; then rm -f "$HOME/signed"; exit 0; fi
+if [ "$1" = login ] && [ "$2" = status ]; then [ -f "$HOME/signed" ] && echo "Logged in using ChatGPT" && exit 0; exit 1; fi
 printf 'Welcome to Codex\\n\\n1. Open this link\\n   \\033[94mhttps://auth.openai.com/codex/device\\033[0m\\n'
 printf '2. Enter this one-time code \\033[90m(expires in 15 minutes)\\033[0m\\n   \\033[94mJ5R5-3Z642\\033[0m\\n'
 while [ ! -f "$HOME/approve" ] && [ ! -f "$HOME/deny" ]; do sleep 0.05; done

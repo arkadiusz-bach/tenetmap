@@ -90,6 +90,11 @@ function Method({ index, title, hint, on, active, status, actions }) {
   );
 }
 
+// Claude Code reports the plan in lower case (max, pro).
+function planName(plan) {
+  return plan.charAt(0).toUpperCase() + plan.slice(1);
+}
+
 function DeviceLogin({ login, busy, onCancel }) {
   return (
     <section className="access-login" aria-live="polite" aria-label={t('Codex sign-in')}>
@@ -118,6 +123,9 @@ function DeviceLogin({ login, busy, onCancel }) {
         </button>
       </footer>
       <small>{t('Enter the code only if you started the sign-in yourself on this page.')}</small>
+      <small>
+        {t('OpenAI accepts the code only when device code sign-in is turned on in ChatGPT: Settings → Security.')}
+      </small>
     </section>
   );
 }
@@ -213,7 +221,7 @@ function ProviderCard({ provider, login, busy, onLogin, onCancel, onLogout, onRe
         <div>
           <h3>{provider.name}</h3>
           <small>
-            {provider.vendor} · {t('in the panel as “{name}”', { name: provider.panel })}
+            {provider.vendor} · {t('in the Assistant as “{name}”', { name: provider.panel })}
           </small>
         </div>
         <StatePill state={state} />
@@ -234,7 +242,9 @@ function ProviderCard({ provider, login, busy, onLogin, onCancel, onLogout, onRe
             action === 'pending'
               ? t('Signing in…')
               : subscription.signed_in
-                ? t('Signed in · {source}', { source: subscription.source })
+                ? subscription.plan
+                  ? t('Signed in · {plan} plan', { plan: planName(subscription.plan) })
+                  : t('Signed in')
                 : t('Signed out')
           }
           actions={subscriptionAction}
@@ -254,7 +264,13 @@ function ProviderCard({ provider, login, busy, onLogin, onCancel, onLogout, onRe
         />
       </ol>
       {action === 'pending' && mine.url && <DeviceLogin login={mine} busy={busy} onCancel={onCancel} />}
-      {mine && ['failed', 'cancelled'].includes(mine.state) && <p className="access-login-note">{mine.message}</p>}
+      {mine && ['failed', 'cancelled'].includes(mine.state) && (
+        <p className="access-login-note">
+          {mine.message}
+          {mine.state === 'failed' &&
+            ' ' + t('If OpenAI rejected the code, turn on device code sign-in in ChatGPT: Settings → Security.')}
+        </p>
+      )}
       {action === 'guide' && guide && provider.commands && (
         <ClaudeGuide
           command={signedIn ? provider.commands.logout : provider.commands.login}
@@ -350,7 +366,10 @@ export default function AgentAccessPage() {
               : t('Checking the access…')}
           </h2>
           <p>
-            {t('The assistant uses the subscription first and the API key when there is none.')}
+            {t('These sign-ins serve the Assistant in the app: on your request it adds tasks and prepares map changes for your review. It uses the subscription first and the API key when there is none.')}
+          </p>
+          <p>
+            {t('Agents that work on tasks do not use these sign-ins: they connect over MCP with their own login, see the Members page.')}
           </p>
         </div>
         <div className="access-summary-actions">

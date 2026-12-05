@@ -1,9 +1,10 @@
 """Read-only status of the agent providers the panel can use.
 
 Nothing here signs in or stores secrets. It only reports whether a provider's CLI is
-installed in the server image, whether that CLI already holds a subscription login,
-and whether a fallback API key is set in the environment. Secret values never leave
-this module: only their presence and where they came from.
+installed in the server image, whether that CLI already holds a subscription login
+(asked from the CLI itself, never read from its credential files), and whether a
+fallback API key is set in the environment. Secret values never reach this module:
+only their presence and where they came from.
 """
 
 import json
@@ -14,7 +15,6 @@ import socket
 import subprocess
 import threading
 import time
-from pathlib import Path
 
 from i18n import N_, _
 
@@ -86,35 +86,50 @@ def _version(binary):
     return version
 
 
-def _home():
-    return Path(os.environ.get("HOME") or "~").expanduser()
-
-
-def _claude_login():
-    if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
-        return "CLAUDE_CODE_OAUTH_TOKEN"
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or _home() / ".claude")
+def _ask(cmd):
+    """Run a provider CLI's own status command; None when it cannot be asked."""
     try:
-        data = json.loads((config / ".credentials.json").read_text())
-    except (OSError, ValueError):
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
+                              env={**os.environ, "NO_COLOR": "1"})
+    except (OSError, subprocess.TimeoutExpired):
         return None
-    if isinstance(data, dict) and data.get("claudeAiOauth"):
-        return "~/.claude/.credentials.json"
-    return None
 
 
-def _codex_auth():
-    """Return (subscription source, api key source) from Codex's own auth file."""
-    home = Path(os.environ.get("CODEX_HOME") or _home() / ".codex")
+# Login detection asks each CLI (`claude auth status`, `codex login status`) and never opens
+# the files where the CLIs keep their tokens: the app stays out of the credentials entirely.
+
+def _claude_login(binary):
+    """Return (subscription, api key source) as Claude Code reports them."""
+    if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        return dict(source="CLAUDE_CODE_OAUTH_TOKEN", plan=None), None
+    if not binary:
+        return None, None
+    r = _ask([binary, "auth", "status", "--json"])
     try:
-        data = json.loads((home / "auth.json").read_text())
-    except (OSError, ValueError):
+        data = json.loads(r.stdout) if r else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not data.get("loggedIn"):
         return None, None
-    if not isinstance(data, dict):
+    if data.get("authMethod") == "claude.ai":
+        plan = data.get("subscriptionType")
+        return dict(source="claude auth status", plan=plan if isinstance(plan, str) else None), None
+    return None, "claude auth status"
+
+
+def _codex_login(binary):
+    """Return (subscription, api key source) as `codex login status` reports them."""
+    if not binary:
         return None, None
-    subscription = "~/.codex/auth.json" if data.get("tokens") else None
-    api_key = "~/.codex/auth.json" if data.get("OPENAI_API_KEY") else None
-    return subscription, api_key
+    r = _ask([binary, "login", "status"])
+    if not r or r.returncode != 0:
+        return None, None
+    said = (r.stdout or "") + (r.stderr or "")
+    if "ChatGPT" in said:
+        return dict(source="codex login status", plan=None), None
+    if "API key" in said:
+        return None, "codex login status"
+    return None, None
 
 
 def _in_container():
@@ -132,9 +147,9 @@ def status():
     for spec in PROVIDERS:
         binary = shutil.which(spec["command"])
         if spec["id"] == "claude":
-            login, stored_key = _claude_login(), None
+            login, stored_key = _claude_login(binary)
         else:
-            login, stored_key = _codex_auth()
+            login, stored_key = _codex_login(binary)
         key_source = spec["api_env"] if os.environ.get(spec["api_env"]) else stored_key
         plan = spec["plan"]
         providers.append(
@@ -149,7 +164,8 @@ def status():
                     installed=bool(binary),
                     version=_version(binary) if binary else None,
                 ),
-                subscription=dict(signed_in=bool(login), source=login),
+                subscription=dict(signed_in=bool(login), source=login and login["source"],
+                                  plan=login and login["plan"]),
                 api_key=dict(set=bool(key_source), env=spec["api_env"], source=key_source),
                 models=models(spec["id"], binary),
                 commands=claude_commands() if spec["id"] == "claude" else None,
