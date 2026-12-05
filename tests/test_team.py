@@ -311,6 +311,10 @@ class BoardTests(Database):
         self.assertNotIn("t-ship", self.order())
         event = store.map_data("orders")["history"][-1]
         self.assertEqual((event["event"], event["task_id"], event["label"]), ("task_deleted", "t-ship", "Check the handover to fulfillment"))
+        created = team.add_task("orders", "Alex", "First", ["cart"])
+        team.delete_task("orders", created["id"], "Alex")
+        # A deleted task's ID is never given again, so a new task never shows the old one's history.
+        self.assertEqual(team.add_task("orders", "Alex", "Second", ["cart"])["id"], "T-2")
 
 
 class McpTests(Database):

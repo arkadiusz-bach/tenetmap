@@ -343,7 +343,9 @@ def _task_values(values):
 
 
 def _new_task_id(data):
+    # IDs of deleted tasks stay taken: the history still names them, and a new task must not inherit their events.
     taken = {item["id"] for item in data["tasks"] + data["nodes"] + data["edges"]}
+    taken |= {event["task_id"] for event in data["history"] if isinstance(event.get("task_id"), str)}
     numbers = [int(match[1]) for key in taken if (match := re.fullmatch(r"T-(\d+)", key))]
     number = max(numbers, default=0) + 1
     while f"T-{number}" in taken:
