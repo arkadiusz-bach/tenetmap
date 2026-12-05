@@ -32,9 +32,9 @@ export function stateDetail(provider) {
       command: provider.cli.command,
       name: provider.name,
     });
-  if (state === 'ready') return t('The panel uses the {plan} subscription.', { plan: provider.plan });
+  if (state === 'ready') return t('The Assistant uses the {plan} subscription.', { plan: provider.plan });
   if (state === 'fallback')
-    return t('No subscription sign-in. The panel uses the {variable} key.', { variable: provider.api_key.env });
+    return t('No subscription sign-in. The Assistant uses the {variable} key.', { variable: provider.api_key.env });
   return t('The program is installed but has neither a sign-in nor an API key.');
 }
 
