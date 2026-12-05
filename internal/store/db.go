@@ -251,6 +251,39 @@ func (t *Tx) Exec(query string, args ...any) (sql.Result, error) {
 // Transaction runs fn in a transaction: a write one takes the write lock at once (BEGIN IMMEDIATE). The
 // transaction commits when fn returns nil and rolls back otherwise.
 func Transaction(ctx context.Context, write bool, fn func(*Tx) error) error {
+	return transaction(ctx, write, true, fn)
+}
+
+// Quiet is a transaction that leaves the generation alone whatever it changes: bookkeeping that people do not see,
+// such as the copy of GitHub, must not make every open browser reload.
+func Quiet(ctx context.Context, write bool, fn func(*Tx) error) error {
+	return transaction(ctx, write, false, fn)
+}
+
+// Notify moves the generation, so the open views reload.
+func Notify(ctx context.Context) error {
+	return Quiet(ctx, true, func(tx *Tx) error {
+		_, err := tx.Exec("UPDATE generation SET value=value+1 WHERE id=1")
+		return err
+	})
+}
+
+// Checkpoint cuts the write-ahead log, where removed data could stay for a while. SQLite does it by itself once
+// nobody reads the database; a failure leaves it to the next checkpoint.
+func Checkpoint() {
+	h, err := open(Path())
+	if err != nil {
+		return
+	}
+	rows, err := h.write.Query("PRAGMA wal_checkpoint(TRUNCATE)")
+	if err == nil {
+		for rows.Next() {
+		}
+		rows.Close()
+	}
+}
+
+func transaction(ctx context.Context, write, bump bool, fn func(*Tx) error) error {
 	h, err := open(Path())
 	if err != nil {
 		return err
@@ -275,7 +308,7 @@ func Transaction(ctx context.Context, write bool, fn func(*Tx) error) error {
 	if err := fn(tx); err != nil {
 		return err
 	}
-	if write && tx.changes > 0 {
+	if write && bump && tx.changes > 0 {
 		if _, err := sqlTx.Exec("UPDATE generation SET value=value+1 WHERE id=1"); err != nil {
 			return err
 		}

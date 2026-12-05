@@ -121,6 +121,28 @@ func normalize(text string) string {
 // Run runs the steps file with the Python runner (python3 runner root < steps) and with call, and compares them.
 func Run(t *testing.T, runner, stepsFile string, call Call) {
 	t.Helper()
+	RunWith(t, runner, stepsFile, call, Options{})
+}
+
+// Options adapt a run to a module with outside state.
+type Options struct {
+	// Setup runs before each side (first Python, then Go) and returns the environment variables (KEY=VALUE) of that
+	// side, e.g. the address of a new stand-in for a service.
+	Setup func(t *testing.T) []string
+	// Normalize replaces further values that differ between two runs.
+	Normalize func(string) string
+}
+
+// RunWith is Run with options.
+func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
+	t.Helper()
+	if opts.Normalize == nil {
+		opts.Normalize = func(s string) string { return s }
+	}
+	var setupEnv []string
+	if opts.Setup != nil {
+		setupEnv = opts.Setup(t)
+	}
 	root := Root(t)
 	dir := t.TempDir()
 	stepsText, err := os.ReadFile(stepsFile)
@@ -128,7 +150,7 @@ func Run(t *testing.T, runner, stepsFile string, call Call) {
 		t.Fatal(err)
 	}
 	python := exec.Command("python3", runner, root)
-	python.Env = append(os.Environ(), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
+	python.Env = append(append(os.Environ(), setupEnv...), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
 	python.Stdin = strings.NewReader(string(stepsText))
 	python.Stderr = os.Stderr
 	pyOut, err := python.Output()
@@ -141,6 +163,12 @@ func Run(t *testing.T, runner, stepsFile string, call Call) {
 	}
 	expected, _ := pyValue.([]any)
 
+	if opts.Setup != nil {
+		for _, kv := range opts.Setup(t) {
+			k, v, _ := strings.Cut(kv, "=")
+			t.Setenv(k, v)
+		}
+	}
 	t.Setenv("MAP_DB", filepath.Join(dir, "go.sqlite3"))
 	stepsValue, err := ojson.LoadsPy(stepsText)
 	if err != nil {
@@ -177,8 +205,8 @@ func Run(t *testing.T, runner, stepsFile string, call Call) {
 			result = py.NewDict("ok", value)
 		}
 		results = append(results, result)
-		want := normalize(ojson.Dumps(expected[i], 1))
-		got := normalize(ojson.Dumps(result, 1))
+		want := opts.Normalize(normalize(ojson.Dumps(expected[i], 1)))
+		got := opts.Normalize(normalize(ojson.Dumps(result, 1)))
 		if want != got {
 			t.Errorf("step %d %s %s:\n%s", i, fn, ojson.DumpsCompact(step.Value("args")), lineDiff(want, got))
 		}

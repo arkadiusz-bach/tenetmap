@@ -1,0 +1,1740 @@
+[
+ {
+  "fn": "team.set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "token",
+   "token": "token_anna_0123456789",
+   "login": "anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "token",
+   "token": "token_fine_0123456789",
+   "login": "anna",
+   "kind": "fine",
+   "scopes": [],
+   "repos": [
+    "anna/vault"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "repo",
+   "repo": "anna/shop"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "open_pull",
+   "repo": "anna/shop",
+   "title": "t-retry Retry a declined payment",
+   "branch": "anna/t-retry",
+   "body": "Retries up to three times.\n\n> Task: t-auth, T-COPY\nZadania:   nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "push",
+   "repo": "anna/shop",
+   "number": 1,
+   "message": "Limit the retries\n\nto three attempts"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     11
+    ]
+   },
+   "name": "tests"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     11
+    ]
+   },
+   "name": "lint",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     11
+    ]
+   },
+   "name": "Build",
+   "conclusion": "skipped"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "status",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     11
+    ]
+   },
+   "context": "deploy/preview",
+   "state": "success"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "review",
+   "repo": "anna/shop",
+   "number": 1,
+   "login": "bartek",
+   "state": "APPROVED"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "review",
+   "repo": "anna/shop",
+   "number": 1,
+   "login": "eve",
+   "state": "CHANGES_REQUESTED",
+   "association": "NONE"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "review",
+   "repo": "anna/shop",
+   "number": 1,
+   "login": "bot",
+   "state": "CHANGES_REQUESTED",
+   "bot": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "request_review",
+   "repo": "anna/shop",
+   "number": 1,
+   "logins": [
+    "ola"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "open_pull",
+   "repo": "anna/shop",
+   "title": "Cart with a discount",
+   "branch": "anna/cart",
+   "draft": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "open_pull",
+   "repo": "anna/shop",
+   "title": "t-retry Free money",
+   "branch": "mallory/free",
+   "author": "mallory",
+   "association": "NONE"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "open_pull",
+   "repo": "anna/shop",
+   "title": "Refusal text (t-copy)",
+   "branch": "anna/refusal"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "merge",
+   "repo": "anna/shop",
+   "number": 4
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "open_pull",
+   "repo": "anna/shop",
+   "title": "Renovate",
+   "branch": "renovate/x",
+   "author": "renovate",
+   "bot": true,
+   "association": "CONTRIBUTOR"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "anna/shop"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     26
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     32
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.task_pulls",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.task_pulls",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.task_pulls",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "orders",
+   "token": "short"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "orders",
+   "token": "short"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "orders",
+   "token": "token_unknown_000000000"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "missing",
+   "token": "token_anna_0123456789"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "bad id",
+   "token": "token_anna_0123456789"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "orders",
+   "token": "  token_anna_0123456789 "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     48
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     54
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Claude",
+   "pull_request": "anna/shop#2"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Claude",
+   "pull_request": "https://github.com/other/repo/pull/5"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Claude",
+   "pull_request": "anna/shop#99"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.look",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     65
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "head",
+   "repo": "anna/shop",
+   "number": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Codex",
+   "result": "Done",
+   "request_id": "r1",
+   "code": {
+    "commits": [
+     {
+      "$ref": [
+       71
+      ]
+     },
+     "nothing"
+    ],
+    "pull_request": "https://github.com/anna/shop/pull/5"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     73
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "push",
+   "repo": "anna/shop",
+   "number": 1,
+   "message": "Count the attempts"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     79
+    ]
+   },
+   "name": "tests",
+   "conclusion": "failure"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     79
+    ]
+   },
+   "name": "e2e",
+   "status": "queued"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "review",
+   "repo": "anna/shop",
+   "number": 1,
+   "login": "ola",
+   "state": "COMMENTED"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     83
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/shop",
+   "sha": {
+    "$ref": [
+     79
+    ]
+   },
+   "name": "e2e",
+   "conclusion": "timed_out"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "edit",
+   "repo": "anna/shop",
+   "number": 3,
+   "title": "Plain title"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     91
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "close",
+   "repo": "anna/shop",
+   "number": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     98
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "repo",
+   "repo": "anna/vault",
+   "private": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "open_pull",
+   "repo": "anna/vault",
+   "title": "t-retry Rotate the keys",
+   "branch": "anna/keys"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "head",
+   "repo": "anna/vault",
+   "number": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "check",
+   "repo": "anna/vault",
+   "sha": {
+    "$ref": [
+     106
+    ]
+   },
+   "name": "tests"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "anna/shop"
+     },
+     {
+      "repo": "Anna/Vault"
+     },
+     {
+      "repo": "anna/nothing"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     109
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "orders",
+   "token": "token_fine_0123456789"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     116
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     122
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.refresh",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     129
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "set",
+   "field": "broken",
+   "value": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     136
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     142
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "set",
+   "field": "retry_after",
+   "value": 120
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     149
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.look",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "github_pulls.set_token",
+  "args": {
+   "project_id": "orders",
+   "token": "token_anna_0123456789"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "rename",
+   "repo": "anna/shop",
+   "new": "anna/store"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     159
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "rename",
+   "repo": "anna/store",
+   "new": "anna/elsewhere",
+   "elsewhere": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     166
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.configure",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "action": "nope"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.configure",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "action": "refresh"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.configure",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "action": "token",
+    "token": ""
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     175
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "anna/vault"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     182
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": []
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "count"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.sync_project",
+  "args": {
+   "project_id": "orders",
+   "force": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.control",
+  "args": {
+   "op": "requests",
+   "start": {
+    "$ref": [
+     189
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "github_pulls.forget",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.copy",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fakectl.summary",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ }
+]

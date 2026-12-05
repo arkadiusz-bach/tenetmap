@@ -22,6 +22,7 @@ Go cannot import the Python modules, so the move happens behind tests that see b
    - **Inboxes and project settings** (`internal/inbox` from `inbox.py` and `agent_inbox.py`, `internal/settings` from `project_settings.py`): done, tested together with one script; `internal/paritytest/run.py` runs any module function of the Python server for such scripts.
    - **Session hooks** (`internal/hooks`, from `agent_hooks.py`): done; the script covers the start of a session, prompts with changed and matching rules, mentions and the agent's inbox, the Stop decision and an index long enough to be shortened.
    - **Agent reviews** (`internal/review`, from `agent_review.py`): done; the script covers the queue of one or every project, the brief of each stage, every refusal of a review and the cut to the last ten reviews.
+   - **GitHub pull requests** (`internal/pulls`, from `github_pulls.py`): done; both versions run against their own stand-in for GitHub (`tests/github_fake.py`), and the test compares the answers, the stored copy and every request sent: linking by title, branch, description, pin, result and commit, checks and statuses, reviews, a private repository with a fine-grained token, a server error, a limit, a moved repository, disconnecting and pruning.
 4. **Switching the Docker image** after a check on a copy of the live data, with a way back to the Python image. Then the Python code and its tests go.
 
 Steps 3 and 4 wait for the owner's go-ahead; switching the image and deploying on 8765 only after the owner agrees.
