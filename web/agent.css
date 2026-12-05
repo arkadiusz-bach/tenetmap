@@ -232,6 +232,27 @@
   border-radius: 8px;
   background: var(--accentbg);
 }
+.agentrail-ctx {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  min-width: 0;
+}
+.agentrail-ctx-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.agentrail-focus.all .agentrail-ctx-label {
+  color: var(--muted);
+}
+.agentrail-ctx-kind {
+  font-size: 11px;
+  color: var(--muted);
+}
 .agentrail-focus .iconbtn {
   border: 0;
   background: none;
@@ -528,4 +549,9 @@ dialog.docked {
 .iconbtn.ask-agent[aria-pressed='true'] {
   background: var(--accentbg);
   color: var(--accent);
+}
+.agentrail-focus.all {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }

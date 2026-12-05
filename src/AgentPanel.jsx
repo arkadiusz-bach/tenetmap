@@ -270,18 +270,28 @@ export default function AgentPanel({
       </header>
       <form className="agentform agentrail-form" onSubmit={submit} aria-busy={pending}>
         <div className="agentrail-scroll">
-          {task && (
-            <div className="agentrail-focus">
-              <span>
-                {t('Task:')} <strong>{task.label || task.title || task.id}</strong>
-              </span>
-            </div>
-          )}
-          {!task && item && scope === 'selected' && (
-            <div className="agentrail-focus">
-              <span>
-                {t('Applies to:')} <strong>{item.label || item.id}</strong>
-              </span>
+          {/* What the agent will work on, in one line: the open task, the element chosen on the map, or the whole project. */}
+          <div className={'agentrail-focus' + (task || (item && scope === 'selected') ? '' : ' all')}>
+            <span className="agentrail-ctx">
+              <span className="agentrail-ctx-label">{t('Context')}</span>
+              {task ? (
+                <>
+                  <span className="agentrail-ctx-kind">{t('Task')}</span>
+                  <strong>{task.label || task.title || task.id}</strong>
+                </>
+              ) : item && scope === 'selected' ? (
+                <>
+                  <span className="agentrail-ctx-kind">{t('Map element')}</span>
+                  <strong>{item.label || item.id}</strong>
+                </>
+              ) : (
+                <>
+                  <span className="agentrail-ctx-kind">{t('Whole project')}</span>
+                  <strong>{project.name}</strong>
+                </>
+              )}
+            </span>
+            {!task && item && scope === 'selected' && (
               <button
                 type="button"
                 className="iconbtn"
@@ -292,8 +302,8 @@ export default function AgentPanel({
               >
                 <X size={14} />
               </button>
-            </div>
-          )}
+            )}
+          </div>
           {hasManualDraft && <small className="agentrail-help">{t('The agent uses the last approved version of the map.')}</small>}
 
           {review && (
