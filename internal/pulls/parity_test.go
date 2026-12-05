@@ -160,7 +160,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 // startFake starts a new stand-in for GitHub for one side of the test.
 func startFake(t *testing.T) []string {
 	root := paritytest.Root(t)
-	cmd := exec.Command("python3", "testdata/fake_server.py", root)
+	cmd := exec.Command(paritytest.Python(t), "testdata/fake_server.py", root)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

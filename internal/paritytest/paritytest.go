@@ -28,6 +28,17 @@ import (
 type Call func(ctx context.Context, fn string, args py.Dict) (any, error)
 
 // Root is the root of the repository, with the Python sources; the test is skipped without them or python3.
+// Python is python3 by its full path. Python finds its standard library from argv[0], so a bare "python3" run with a
+// narrower PATH could start one interpreter with the library of another (setup-python in CI and /usr/bin/python3).
+func Python(t *testing.T) string {
+	t.Helper()
+	path, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 not found")
+	}
+	return path
+}
+
 func Root(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../..")
@@ -149,7 +160,7 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	python := exec.Command("python3", runner, root)
+	python := exec.Command(Python(t), runner, root)
 	python.Env = append(append(os.Environ(), setupEnv...), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
 	python.Stdin = strings.NewReader(string(stepsText))
 	python.Stderr = os.Stderr

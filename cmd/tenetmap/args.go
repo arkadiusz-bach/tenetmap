@@ -198,7 +198,7 @@ func parseArgs(commands []*command, argv []string, description string) *args {
 		}
 		names := make([]string, len(commands))
 		for i, c := range commands {
-			names[i] = "'" + c.name + "'"
+			names[i] = c.name // as argparse of Python 3.12.8 and later writes them, without quotes
 		}
 		argError(mainUsage(commands), "tenetmap",
 			fmt.Sprintf("argument command: invalid choice: '%s' (choose from %s)", first, strings.Join(names, ", ")))

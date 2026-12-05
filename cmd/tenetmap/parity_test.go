@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -570,12 +571,19 @@ func TestParityWithPython(t *testing.T) {
 			if sc.detail != "" {
 				py.stderr, gov.stderr = withoutDetail(py.stderr, sc.detail), withoutDetail(gov.stderr, sc.detail)
 			}
-			compare(t, "stderr", py.stderr, gov.stderr)
+			compare(t, "stderr", choices(py.stderr), choices(gov.stderr))
 			compare(t, "requests", strings.Join(py.requests, "\n"), strings.Join(gov.requests, "\n"))
 			compare(t, "files", strings.Join(py.files, "\n---\n"), strings.Join(gov.files, "\n---\n"))
 		})
 	}
 }
+
+// choices drops the quotes around the names in argparse's "(choose from ...)", which Python 3.12.8 stopped writing.
+func choices(text string) string {
+	return choicesList.ReplaceAllStringFunc(text, func(s string) string { return strings.ReplaceAll(s, "'", "") })
+}
+
+var choicesList = regexp.MustCompile(`\(choose from [^)]*\)`)
 
 func withoutDetail(text, marker string) string {
 	i := strings.Index(text, marker)

@@ -218,7 +218,7 @@ func TestServerParity(t *testing.T) {
 		"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}
 
 	python := side{freePort(t), t.TempDir()}
-	cmd := exec.Command("python3", "server.py", "--port", fmt.Sprint(python.port))
+	cmd := exec.Command(paritytest.Python(t), "server.py", "--port", fmt.Sprint(python.port))
 	cmd.Dir = root
 	var inherited []string
 	for _, kv := range os.Environ() {
