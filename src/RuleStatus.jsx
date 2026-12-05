@@ -3,7 +3,7 @@ import { language, t, tn } from './i18n.mjs';
 import './ruleStatus.css';
 
 // An assumption binds agents while accepted. Proposed and superseded ones stay on the map, but agents get
-// them only with that label (see AGENTS.md).
+// them only with that label (see docs/agents.md).
 export const RULE_STATUS_LABELS = { accepted: t('Binding'), proposed: t('Proposal'), superseded: t('Superseded') };
 
 export function ruleStatus(node) {

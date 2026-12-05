@@ -4,6 +4,10 @@
 
 Tenetmap to wspólna mapa projektu, której trzymają się ludzie i agenci programistyczni. Mapa zbiera plan, wiążące założenia i decyzje. Agenci czytają z niej zasady przez MCP i hooki sesji, a zmiany proponują jako szkice. Człowiek ogląda różnice i zatwierdza wybraną wersję. Pierwsze uruchomienie tworzy przykładowy proces zamówienia z zadaniami przypiętymi do węzłów i przejść.
 
+![Główna mapa przykładowego procesu zamówienia](docs/images/map-overview.webp)
+
+*Przykładowy projekt. Każdy krok ma aktorów i właściciela, a małe znaczniki pokazują pracę ludzi i agentów. Zrzuty ekranu pokazują angielską wersję interfejsu.*
+
 Tenetmap 0.x działa lokalnie dla jednej osoby, w Dockerze albo ze źródeł.
 
 Aktualny zakres i decyzje dotyczące interfejsu opisuje [docs/decisions.pl.md](docs/decisions.pl.md). Jak agenci dostają założenia z mapy i jak Tenetmap chroni je przed cichą zmianą, opisuje [docs/agents.pl.md](docs/agents.pl.md). Czego jeszcze brakuje, opisuje [plan rozwoju](docs/roadmap.pl.md).
@@ -28,6 +32,10 @@ Port 8765 jest dostępny na pętli zwrotnej hosta. Pod adresem [/healthz](http:/
 3. Zatwierdź wyświetloną wersję, odrzuć ją albo podaj autorowi uwagi. Po zatwierdzeniu druga karta odświeży się w ciągu kilku sekund. W historii projektu pojawią się autor, recenzent, czas i zestaw zmian.
 4. Wybierz **Nowy projekt**, wpisz nazwę i kroki, np. „Przyjęcie → Weryfikacja → Zakończenie”. Po przyjęciu szkicu projekt pojawi się w nawigacji.
 
+![Szkic w recenzji](docs/images/draft-review.webp)
+
+*Szkic, który Claude przysłał przez MCP. Nowy krok i przejścia są zielone, a zmieniona karta jest pomarańczowa. Szkic zmienia założenia kroku, więc jego zatwierdzenie wymaga potwierdzenia.*
+
 Aby usunąć projekt, otwórz go i kliknij **⋯** obok nazwy projektu nad mapą. Wybierz **Usuń projekt…**, wpisz dokładną nazwę projektu w oknie potwierdzenia i kliknij **Usuń projekt**. Po usunięciu ostatniego projektu możesz utworzyć kolejny przyciskiem **Nowy projekt**.
 
 ## Ręczna edycja w jednym szkicu
@@ -48,6 +56,10 @@ Przez MCP agent może przesłać samą operację `add` typu `node`. Dla notatki 
 
 Założenie ma status **Obowiązuje**, **Propozycja** albo **Nieaktualne**. Agentów wiążą tylko obowiązujące. Propozycja ma na mapie przerywaną ramkę, a nieaktualne założenie jest wyblakłe i przekreślone. Zamiast usuwać nieaktualne założenie, wskaż w formularzu następcę, uzasadnienie i datę decyzji. Szczegóły opisuje [docs/agents.pl.md](docs/agents.pl.md#status-założenia).
 
+![Mapa założeń projektu](docs/images/assumptions.webp)
+
+*Mapa założeń przykładowego projektu: obowiązujące zasady, nieaktualna zasada zachowana jako historia decyzji i propozycja w przerywanej ramce.*
+
 ## Szczegóły węzła i zagnieżdżone mapy
 
 Domyślnie karty z jednego katalogu otacza cienki szary obrys dopasowany do ich rozmieszczenia. Najedź na puste miejsce między podgrupami, żeby zobaczyć obrys ich wspólnego katalogu. Wewnątrz podgrupy wyróżnia się najgłębsza grupa pod kursorem. Kliknij etykietę katalogu, aby utrzymać podświetlenie grupy i jej kart podczas czytania opisu. Kliknięcie pustego tła usuwa zaznaczenie.
@@ -58,6 +70,10 @@ W lewym menu rozwiń **Mapa projektu**. Strzałka przy gałęzi pokazuje jej gru
 
 Zadania całego projektu pokazuje **Tablica zadań** w lewym menu: kolumny według stanu, wyszukiwarka i filtr wykonawcy. Aby sprawdzić zadania przypięte do konkretnej karty, kliknij licznik przy jej nazwie w drzewie, a potem wybierz zadanie, żeby otworzyć jego szczegóły. Zadanie przypięte do kilku kart pojawia się przy każdej z nich oraz raz na tablicy.
 
+![Tablica zadań](docs/images/task-board.webp)
+
+*Tablica zadań z zadaniami ludzi i agentów. Zadanie może czekać na inne: zwroty pieniędzy czekają tu na listę kontrolną oględzin.*
+
 W menu **Wybierz widok katalogów** możesz też włączyć **Grupę na żądanie** lub **Pokaż zwijane katalogi**. W pierwszym widoku wskazanie nazwy pokazuje zasięg jednego katalogu. W drugim strzałka przy nagłówku rozwija albo zwija grupę.
 
 Dolna legenda objaśnia ikony widoczne na diagramie. Kwadrat oznacza czynność, romb decyzję, a czerwony ośmiokąt z krzyżykiem zakończenie z blokadą. W formularzu można wybrać **Koniec z blokadą**, a w MCP zapisać ten typ jako `blocked_end`.
@@ -65,6 +81,10 @@ Dolna legenda objaśnia ikony widoczne na diagramie. Kwadrat oznacza czynność,
 Kliknij węzeł lub strzałkę, aby otworzyć inspektor. Na komputerze pojawia się obok diagramu. Możesz powiększyć go lub przenieść na dół. Na telefonie otwiera się od dołu. Dokumentację można przewijać przy zachowaniu położenia kart, strzałek i kamery. W przykładowym projekcie wybierz **Authorization**, aby zobaczyć wymianę komunikatów. Klawisz Escape zamyka panel.
 
 Projekt ma jedną główną mapę. Wybierz **Dodaj poddiagram**, aby utworzyć np. „Założenia” jako mapę założeń oraz „Płatność” jako diagram przepływu. Na mapie głównej wybierz **Połącz**, wskaż te dwa węzły i nazwij przejście. W „Płatności” możesz umieścić kolejne kroki albo diagram sekwencji. Poddiagramy otwierają się w zakładkach. Powrót do zakładki odtwarza jej położenie, powiększenie i zaznaczenie.
+
+![Poddiagram Returns w ciemnym motywie](docs/images/returns-dark.webp)
+
+*Poddiagram przepływu „Returns” (zwroty) w ciemnym motywie. Decyzja prowadzi do zwrotu pieniędzy albo do końca z blokadą.*
 
 W polu **Etykiety** możesz podać kilka wartości oddzielonych przecinkiem, np. `płatność, logika`. Na mapie głównej **Filtruj według etykiet** pokazuje wybrane gałęzie i połączenia pomiędzy nimi. Założenia mają również automatyczną etykietę „Założenia”. **Aktywność projektu** pokazuje zadania w toku, blokady i zadania do recenzji wraz z wykonawcami i powiązanymi diagramami.
 
@@ -109,6 +129,10 @@ Widok **Praca zespołu** grupuje zadania według wykonawców. Filtr **Czeka na m
 Okno zadania pokazuje **Historię i dziennik pracy**: zmiany stanu, wpisy agentów z `comment_task` (postęp, ustalenie, decyzja, podsumowanie), Twoje komentarze i czas pracy. Komentarz piszesz w edytorze z paskiem formatowania, a treść zapisuje się jako Markdown, który czytają też agenci. Tę samą oś czasu dla wszystkich zadań elementu pokazuje zakładka **Zadania** w inspektorze.
 
 Gdy mapa nie rozstrzyga decyzji, agent pyta właściciela przez `ask_owner`, zamiast zgadywać. Pytanie jest przypięte do elementu mapy albo zadania. Widać je w sekcji **Pytania do Ciebie** w widoku **Praca zespołu**, w zakładce **Zadania** inspektora i w oknie zadania. Odpowiedź wybierasz spośród propozycji agenta albo wpisujesz własną, a agent odczytuje ją przez `get_question`. **Zapisz jako założenie** przygotowuje z odpowiedzi szkic, który dopisuje założenie do elementu. Agentów wiąże ono dopiero po zatwierdzeniu szkicu.
+
+![Pytanie agenta w widoku Praca zespołu](docs/images/team-work.webp)
+
+*Agent pyta właściciela, zamiast zgadywać, a odpowiedź odczytuje przez MCP. Niżej zadania pogrupowane według wykonawców.*
 
 Karty mapy pokazują pracę małymi znacznikami: zadanie w toku agenta albo człowieka, wynik do odbioru, blokadę, pytanie do Ciebie i szkic agenta czekający na recenzję. Nowego kroku ani strzałki ze szkicu nie ma jeszcze na mapie, więc znacznik szkicu stoi przy kroku, do którego się podłączają. Karty i strzałki z zadaniem w toku pulsują, więc łatwo je znaleźć na dużej mapie. Gdy system ma włączone ograniczanie animacji, zostaje nieruchoma poświata. Znaczniki strzałki stoją przy jej etykiecie albo w połowie przebiegu. Nagłówek zwiniętej grupy sumuje pracę wszystkich jej elementów, a zadanie przypięte do dwóch kart grupy liczy się raz. Przyciski **Czeka na mnie**, **Moja praca** i **Agenci** nad mapą podświetlają elementy z taką pracą razem z ich grupami i przygaszają resztę. Ponowne kliknięcie przycisku przywraca całą mapę.
 

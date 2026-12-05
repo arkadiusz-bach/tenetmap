@@ -215,6 +215,21 @@ class CatalogTest(unittest.TestCase):
                       if isinstance(node, ast.Name) and node.id == "_" and isinstance(node.ctx, ast.Store)]
             self.assertEqual(hidden, [], name)
 
+    def test_styles_hold_no_texts(self):
+        # A text in a CSS content property escapes the catalog, as the badge of a superseded assumption once did.
+        # The interface passes its translated text in an attribute instead: content: attr(data-rule-label).
+        if not INTERFACE.is_dir():
+            self.skipTest("the image carries only the built interface")
+        texts = []
+        for path in sorted([*INTERFACE.rglob("*.css"), *(ROOT / "web").glob("*.css")]):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for value in re.findall(r"(?<![\w-])content:\s*([^;}]*)", line):
+                    strings = [a or b for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", value)]
+                    # A CSS escape such as '\25B8' is a symbol, not a text.
+                    if any(re.search(r"[^\W\d_]", re.sub(r"\\[0-9a-fA-F]{1,6} ?", "", text)) for text in strings):
+                        texts.append(f"{path.relative_to(ROOT).as_posix()}:{number} {value.strip()}")
+        self.assertEqual(texts, [])
+
     def test_extraction_reads_both_languages_of_calls(self):
         source = "t('It\\'s {name}'); tn(\n  \"{count} \\\"x\\\"\", '{count} xs', n); t(label); split('a');"
         with patch.object(Path, "is_dir", return_value=True), \

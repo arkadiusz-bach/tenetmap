@@ -4,6 +4,10 @@ English · [Polski](README.pl.md)
 
 Tenetmap is a shared map of a project that people and coding agents both stick to. The map holds the plan, the binding assumptions and the decisions. Agents read the rules from it over MCP and session hooks and propose changes as drafts. A person reviews the differences and approves a chosen version. The first start creates a sample order process with tasks pinned to its nodes and arrows.
 
+![The main map of the sample order process](docs/images/map-overview.webp)
+
+*The sample project. Each step has its actors and its owner, and small marks show the work of people and agents.*
+
 Tenetmap 0.x runs locally for one person, in Docker or from the sources.
 
 [docs/decisions.md](docs/decisions.md) describes the current scope and the decisions about the interface. [docs/agents.md](docs/agents.md) explains how agents get the assumptions from the map and how Tenetmap protects them from silent changes. The [roadmap](docs/roadmap.md) lists what is still missing.
@@ -28,6 +32,10 @@ Port 8765 is published only on the host's loopback interface. [/healthz](http://
 3. Approve the version shown, reject it or send feedback to its author. After the approval the second tab refreshes within a few seconds. The history of the project records the author, the reviewer, the time and the set of changes.
 4. Choose **New project**, type a name and the steps, e.g. “Intake → Verification → Completion”. Once you accept the draft, the project appears in the navigation.
 
+![A draft in review](docs/images/draft-review.webp)
+
+*A draft that Claude sent over MCP. The new step and arrows are green, and the changed card is orange. The draft changes the assumptions of a step, so its approval needs a confirmation.*
+
 To delete a project, open it and click **⋯** next to its name above the map. Choose **Delete the project…**, type the exact name of the project in the confirmation and click **Delete the project**. After you delete the last project, **New project** creates another one.
 
 ## Editing by hand in one draft
@@ -48,6 +56,10 @@ Over MCP, an agent can send a single `add` operation of kind `node`. For a note 
 
 An assumption is **Binding**, a **Proposal** or **Superseded**. Only binding ones bind agents. A proposal has a dashed frame on the map, and a superseded assumption is faded and struck through. Instead of deleting a superseded assumption, give its successor, the rationale and the date of the decision in the form. [docs/agents.md](docs/agents.md#assumption-status) has the details.
 
+![The map of the project's assumptions](docs/images/assumptions.webp)
+
+*The map of assumptions in the sample project: binding rules, a superseded rule kept as the history of a decision, and a proposal with a dashed frame.*
+
 ## Node details and nested maps
 
 By default, a thin grey outline that follows their layout surrounds the cards of one folder. Point at the empty space between subgroups to see the outline of their common folder. Inside a subgroup, the deepest group under the pointer stands out. Click the label of a folder to keep its group and cards highlighted while you read the description. Clicking the empty background clears the selection.
@@ -58,6 +70,10 @@ In the left menu, expand **Project map**. The arrow at a branch shows its groups
 
 The **Task board** in the left menu shows the tasks of the whole project: columns by state, a search box and an assignee filter. To see the tasks pinned to one card, click the counter at its name in the tree, then choose a task to open its details. A task pinned to several cards appears at each of them and once on the board.
 
+![The task board](docs/images/task-board.webp)
+
+*The task board with the tasks of people and agents. A task can wait for another one: here the refunds wait for the inspection checklist.*
+
 The menu **Choose the view of folders** also turns on **Group on demand** or **Show collapsible folders**. In the first view, pointing at a name shows the extent of one folder. In the second, the arrow in the header expands or collapses the group.
 
 The legend at the bottom explains the icons on the diagram. A square is an action, a diamond a decision, and a red octagon with a cross an end with a blockage. In the form, choose **Blocked end**. Over MCP, write this type as `blocked_end`.
@@ -65,6 +81,10 @@ The legend at the bottom explains the icons on the diagram. A square is an actio
 Click a node or an arrow to open the inspector. On a computer it opens next to the diagram, and you can enlarge it or move it to the bottom. On a phone it opens from the bottom. You can scroll the documentation while the cards, arrows and camera stay where they are. In the sample project, choose **Authorization** to see an exchange of messages. Escape closes the panel.
 
 A project has one main map. Choose **Add a subdiagram** to create, e.g., “Assumptions” as a map of assumptions and “Payment” as a flow diagram. On the main map choose **Connect**, point at these two nodes and name the transition. In “Payment” you can add further steps or a sequence diagram. Subdiagrams open in tabs. Going back to a tab restores its position, zoom and selection.
+
+![The subdiagram Returns in the dark theme](docs/images/returns-dark.webp)
+
+*The flow subdiagram “Returns” in the dark theme. A decision leads to a refund or to an end with a blockage.*
 
 In the **Tags** field you can give several values separated by commas, e.g. `payment, logic`. On the main map, **Filter by tags** shows the chosen branches and the connections between them. Assumptions also get the automatic tag “Assumptions”. **Activity of the project** shows the tasks in progress, blockages and tasks to review with their assignees and diagrams.
 
@@ -109,6 +129,10 @@ The **Team work** view groups tasks by assignee. The filter **Waiting for me** g
 The task window shows the **History and work log**: state changes, agents' entries from `comment_task` (progress, finding, decision, summary), your comments and the time spent. You write a comment in an editor with a formatting bar, and the text is saved as Markdown, which agents read too. The **Tasks** tab in the inspector shows the same timeline for all tasks of an element.
 
 When the map does not settle a decision, an agent asks the owner with `ask_owner` instead of guessing. The question is pinned to an element of the map or to a task. It shows in the section **Questions for you** of the **Team work** view, in the **Tasks** tab of the inspector and in the task window. You choose one of the agent's suggested answers or write your own, and the agent reads it with `get_question`. **Save as an assumption** prepares a draft from the answer that adds the assumption to the element. It binds agents only after the draft is approved.
+
+![A question from an agent in the Team work view](docs/images/team-work.webp)
+
+*An agent asks the owner instead of guessing and reads the answer over MCP. Below, the tasks are grouped by assignee.*
 
 Map cards show work with small marks: a task in progress by an agent or a person, a result to accept, a blockage, a question for you and an agent's draft waiting for review. A new step or arrow from a draft is not on the map yet, so the draft's mark stands at the step it connects to. Cards and arrows with a task in progress pulse, so they are easy to find on a large map. With reduced motion turned on, a still glow remains. The marks of an arrow stand at its label or halfway along it. The header of a collapsed group adds up the work of all its elements, and a task pinned to two cards of the group counts once. The buttons **Waiting for me**, **My work** and **Agents** above the map highlight the elements with such work together with their groups and dim the rest. Clicking the button again brings back the whole map.
 

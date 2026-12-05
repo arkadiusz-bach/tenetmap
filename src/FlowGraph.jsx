@@ -25,6 +25,7 @@ import { layoutCards, compareCardPositions, MEMBERSHIP_ROW_HEIGHT } from './card
 import { buildGroupRegions, trailContours, trailMembers } from './groupRegions.mjs';
 import { routeEdges } from './edgeRouting.mjs';
 import { highlightedGroupNodes, positionOnlyChange } from './submaps.mjs';
+import { RULE_STATUS_LABELS } from './RuleStatus.jsx';
 
 import { nodeAppearances } from './nodeTypes.js';
 import { t, tn } from './i18n.mjs';
@@ -167,6 +168,9 @@ const Card = memo(function Card({ id, data }) {
   const groupPress = React.useRef(null);
   const stopGraphEvent = (event) => event.stopPropagation();
   const hub = footer.appearanceKey === 'assumption_hub';
+  // The badge of a proposed or superseded assumption, in the language of the interface (see ruleStatus.css).
+  const ruleBadge =
+    item.type === 'assumption' && item.status !== 'accepted' ? RULE_STATUS_LABELS[item.status] : undefined;
   const workflow = style !== 'scheme' && !expandedGroup;
   const Fold = collapsed ? ChevronRight : ChevronDown;
   const foldLabel = collapsed ? t('Expand the group') : t('Collapse the group');
@@ -290,7 +294,9 @@ const Card = memo(function Card({ id, data }) {
           {footer.caption && (
             <div className="sf-actions sf-workflow-caption">
               {footer.showType && (
-                <span className="sf-type">{named && !hub ? 'Diagram' : footer.appearance.label}</span>
+                <span className="sf-type" data-rule-label={ruleBadge}>
+                  {named && !hub ? 'Diagram' : footer.appearance.label}
+                </span>
               )}
               <NodeTags item={item} limit={footer.submap || footer.sequence || toggle ? 1 : 2} />
               {toggle}
@@ -304,7 +310,7 @@ const Card = memo(function Card({ id, data }) {
           <div className="sf-card-header">
             {toggle && hub && typeIcon}
             {toggle || (
-              <div className="sf-type">
+              <div className="sf-type" data-rule-label={ruleBadge}>
                 {typeIcon}
                 {footer.showType && footer.appearance.label}
               </div>
@@ -492,7 +498,7 @@ const Wire = memo(function Wire(props) {
             style={{
               left: x,
               top: y,
-              width: r.label?.width,
+              minWidth: r.label?.width,
               color: data.state || data.active ? data.color : 'var(--sf-muted)',
             }}
             onClick={(e) => {
