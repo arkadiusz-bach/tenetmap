@@ -161,7 +161,7 @@
  },
  {
   "method": "GET",
-  "path": "/tenetmap.py",
+  "path": "/install.sh",
   "headers": {},
   "body": null,
   "binary": false
@@ -1921,6 +1921,20 @@
  {
   "method": "GET",
   "path": "/api/inbox",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/download/tenetmap-linux-amd64",
+  "headers": {},
+  "body": null,
+  "binary": false
+ },
+ {
+  "method": "GET",
+  "path": "/download/tenetmap-windows-amd64",
   "headers": {},
   "body": null,
   "binary": false

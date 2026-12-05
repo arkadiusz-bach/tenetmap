@@ -1,0 +1,344 @@
+// Package mcpclient is a small, independent MCP client of the Tenetmap server, for trying the server by hand
+// (cmd/mcp-client) and for the end-to-end check (tests/e2e). It speaks MCP 2026-07-28, stateless, and 2025-11-25,
+// which starts with initialize.
+package mcpclient
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+)
+
+const (
+	Legacy = "2025-11-25" // starts with initialize
+	Modern = "2026-07-28" // stateless: version, capabilities and method travel with every request
+	meta   = "io.modelcontextprotocol/"
+)
+
+func clientInfo() py.Dict { return py.NewDict("name", "tenetmap-demo-client", "version", "0.1.0") }
+
+var plainHeader = regexp.MustCompile(`^[A-Za-z0-9_.:/-]+$`)
+
+// headerValue is a plain header value, or the =?base64?...?= form MCP 2026-07-28 uses for anything else.
+func headerValue(text string) string {
+	if plainHeader.MatchString(text) {
+		return text
+	}
+	return "=?base64?" + base64.StdEncoding.EncodeToString([]byte(text)) + "?="
+}
+
+// Client talks to one server with one agent token.
+type Client struct {
+	url, token, protocol string
+	sequence             int64
+	version, session     string
+	http                 *http.Client
+}
+
+// New is a client of the server at url (with or without /mcp at the end).
+func New(url, token, protocol string) *Client {
+	url = strings.TrimRight(url, "/")
+	if !strings.HasSuffix(url, "/mcp") {
+		url += "/mcp"
+	}
+	return &Client{url: url, token: token, protocol: protocol, http: &http.Client{Timeout: 15 * time.Second,
+		Transport:     &http.Transport{Proxy: nil},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+}
+
+// Send sends one JSON-RPC request (or a notification) and returns its result.
+func (c *Client) Send(method string, params py.Dict, notify bool) (py.Dict, error) {
+	if params == nil {
+		params = ojson.NewObject()
+	}
+	headers := map[string]string{"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+		"Authorization": "Bearer " + c.token}
+	if c.protocol == Modern {
+		m, _ := params.Value("_meta").(py.Dict)
+		withMeta := ojson.NewObject()
+		if m != nil {
+			for _, k := range m.Keys() {
+				withMeta.Set(k, m.Value(k))
+			}
+		}
+		withMeta.Set(meta+"protocolVersion", Modern).Set(meta+"clientCapabilities", ojson.NewObject()).
+			Set(meta+"clientInfo", clientInfo())
+		copied := ojson.NewObject()
+		for _, k := range params.Keys() {
+			copied.Set(k, params.Value(k))
+		}
+		params = copied.Set("_meta", withMeta)
+		headers["MCP-Protocol-Version"] = Modern
+		headers["Mcp-Method"] = method
+		if method == "tools/call" {
+			headers["Mcp-Name"] = headerValue(py.Str(params.Value("name")))
+		}
+	} else if c.version != "" {
+		headers["MCP-Protocol-Version"] = c.version
+	}
+	if c.session != "" {
+		headers["Mcp-Session-Id"] = c.session
+	}
+	message := py.NewDict("jsonrpc", "2.0", "method", method, "params", params)
+	if !notify {
+		c.sequence++
+		message.Set("id", c.sequence)
+	}
+	req, err := http.NewRequest(http.MethodPost, c.url, bytes.NewReader([]byte(ojson.DumpsCompact(message))))
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, fmt.Errorf("HTTP %d %s", resp.StatusCode, strings.ToValidUTF8(string(detail), "�"))
+	}
+	if method == "initialize" {
+		c.session = resp.Header.Get("Mcp-Session-Id")
+	}
+	if notify {
+		if resp.StatusCode != http.StatusAccepted {
+			return nil, fmt.Errorf("%s: expected HTTP 202, received %d", method, resp.StatusCode)
+		}
+		return nil, nil
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	value, err := ojson.LoadsPy(body)
+	if err != nil {
+		return nil, err
+	}
+	reply, _ := value.(py.Dict)
+	if reply == nil || !py.Equal(reply.Value("id"), c.sequence) || reply.Value("jsonrpc") != "2.0" {
+		return nil, errors.New("invalid MCP response id or JSON-RPC version")
+	}
+	if e, ok := reply.Value("error").(py.Dict); ok {
+		return nil, errors.New(py.Str(e.Value("message")))
+	}
+	result, _ := reply.Value("result").(py.Dict)
+	return result, nil
+}
+
+// Connect starts the conversation: server/discover for MCP 2026-07-28, initialize for the older version.
+func (c *Client) Connect() error {
+	if c.protocol == Modern {
+		info, err := c.Send("server/discover", nil, false)
+		if err != nil {
+			return err
+		}
+		versions, _ := info.Value("supportedVersions").([]any)
+		if !slices.Contains(versions, any(Modern)) {
+			return fmt.Errorf("the server does not support MCP %s: %v", Modern, versions)
+		}
+		c.version = Modern
+		return nil
+	}
+	info, err := c.Send("initialize", py.NewDict("protocolVersion", Legacy, "capabilities", ojson.NewObject(),
+		"clientInfo", clientInfo()), false)
+	if err != nil {
+		return err
+	}
+	version := py.Str(info.Value("protocolVersion"))
+	if !slices.Contains([]string{"2025-11-25", "2025-06-18", "2025-03-26"}, version) {
+		return fmt.Errorf("unsupported protocol version %s", version)
+	}
+	c.version = version
+	_, err = c.Send("notifications/initialized", nil, true)
+	return err
+}
+
+// Call calls a tool and returns the JSON it answered.
+func (c *Client) Call(name string, arguments py.Dict) (any, error) {
+	if arguments == nil {
+		arguments = ojson.NewObject()
+	}
+	result, err := c.Send("tools/call", py.NewDict("name", name, "arguments", arguments), false)
+	if err != nil {
+		return nil, err
+	}
+	content, _ := result.Value("content").([]any)
+	if len(content) == 0 {
+		return nil, fmt.Errorf("%s: no content", name)
+	}
+	text := py.Str(content[0].(py.Dict).Value("text"))
+	if py.Truthy(result.Value("isError")) {
+		return nil, fmt.Errorf("%s: %s", name, text)
+	}
+	return ojson.LoadsPy([]byte(text))
+}
+
+// Tools lists the tools of the server.
+func (c *Client) Tools() ([]any, error) {
+	result, err := c.Send("tools/list", nil, false)
+	if err != nil {
+		return nil, err
+	}
+	tools, _ := result.Value("tools").([]any)
+	return tools, nil
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func addNode(id, label, kind string, x int64) py.Dict {
+	return py.NewDict("op", "add", "kind", "node", "id", id,
+		"values", py.NewDict("label", label, "type", kind, "x", x, "y", int64(120)))
+}
+
+func addEdge(id, source, target, label string) py.Dict {
+	return py.NewDict("op", "add", "kind", "edge", "id", id,
+		"values", py.NewDict("source", source, "target", target, "label", label))
+}
+
+func dict(v any) py.Dict {
+	d, _ := v.(py.Dict)
+	if d == nil {
+		return ojson.NewObject()
+	}
+	return d
+}
+
+// Condition is what Demo adds to the condition of the arrow e-declined of the map orders.
+const Condition = " The operator gave the reason for the refusal."
+
+// Demo creates and revises a draft of a new diagram and proposes a change to the payment of the map orders. It
+// returns the lines it would print.
+func (c *Client) Demo() ([]string, error) {
+	suffix := randomHex(4)
+	projectID := "requests-" + suffix
+	tools, err := c.Tools()
+	if err != nil {
+		return nil, err
+	}
+	lines := []string{fmt.Sprintf("Connected over MCP. Tools available: %d.", len(tools))}
+	operations := []any{addNode("start", "New request", "start", 60), addNode("finish", "Closed", "end", 660),
+		addEdge("handle", "start", "finish", "Finish handling")}
+	firstValue, err := c.Call("propose_map_change", py.NewDict("project_id", projectID,
+		"project_name", "Request handling · "+suffix, "base_revision", int64(0),
+		"reason", "Create a diagram of request handling.", "operations", operations))
+	if err != nil {
+		return nil, err
+	}
+	first := dict(firstValue)
+	revised := []any{operations[0], addNode("handling", "Review", "action", 360), operations[1],
+		addEdge("handle", "start", "handling", "Accept"), addEdge("close", "handling", "finish", "Finish handling")}
+	secondValue, err := c.Call("propose_map_change", py.NewDict("project_id", projectID,
+		"project_name", first.Value("project_name"), "base_revision", int64(0),
+		"reason", "Show the review as a step before closing.", "proposal_id", first.Value("id"),
+		"expected_version", first.Value("version"), "operations", revised))
+	if err != nil {
+		return nil, err
+	}
+	second := dict(secondValue)
+	lines = append(lines, fmt.Sprintf("New diagram, draft v%s → v%s: %s", py.Str(first.Value("version")),
+		py.Str(second.Value("version")), py.Str(second.Value("review_url"))))
+
+	acceptedValue, err := c.Call("get_project_map", py.NewDict("project_id", "orders"))
+	if err != nil {
+		return nil, err
+	}
+	accepted := dict(acceptedValue)
+	context, err := c.Call("get_element_context", py.NewDict("project_id", "orders", "element_id", "e-declined"))
+	if err != nil {
+		return nil, err
+	}
+	var edge py.Dict
+	for _, e := range accepted.List("edges") {
+		if dict(e).Value("id") == "e-declined" {
+			edge = dict(e)
+		}
+	}
+	if edge == nil {
+		return nil, errors.New("the map orders has no arrow e-declined")
+	}
+	condition := ""
+	if v, ok := edge.Get("condition"); ok && v != nil {
+		condition = py.Str(v)
+	}
+	changeValue, err := c.Call("propose_map_change", py.NewDict("project_id", "orders",
+		"base_revision", accepted.Value("revision"), "reason", "Make the condition for a declined payment precise.",
+		"operations", []any{py.NewDict("op", "update", "kind", "edge", "id", edge.Value("id"),
+			"values", py.NewDict("condition", condition+Condition))}))
+	if err != nil {
+		return nil, err
+	}
+	readbackValue, err := c.Call("get_change_proposal", py.NewDict("proposal_id", dict(changeValue).Value("id")))
+	if err != nil {
+		return nil, err
+	}
+	readback := dict(readbackValue)
+	if !py.Truthy(context) || readback.Value("status") != "pending" {
+		return nil, errors.New("unexpected result of the MCP check")
+	}
+	lines = append(lines, fmt.Sprintf("Change to the map %s: %s", py.Str(accepted.Value("name")),
+		py.Str(readback.Value("review_url"))))
+	return lines, nil
+}
+
+// DemoWork claims a task and records its result twice with one request ID, which the server keeps once.
+func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
+	tools, err := c.Tools()
+	if err != nil {
+		return nil, err
+	}
+	listValue, err := c.Call("list_work", py.NewDict("project_id", projectID))
+	if err != nil {
+		return nil, err
+	}
+	list, _ := listValue.([]any)
+	var target py.Dict
+	for _, task := range list {
+		if dict(task).Value("id") == taskID {
+			target = dict(task)
+		}
+	}
+	if target == nil {
+		return nil, fmt.Errorf("no task %s", taskID)
+	}
+	contexts := 0
+	for _, anchor := range target.List("anchors") {
+		if _, err := c.Call("get_element_context", py.NewDict("project_id", projectID, "element_id", anchor)); err != nil {
+			return nil, err
+		}
+		contexts++
+	}
+	claimed, err := c.Call("claim_task", py.NewDict("project_id", projectID, "task_id", taskID))
+	if err != nil {
+		return nil, err
+	}
+	payload := py.NewDict("project_id", projectID, "task_id", taskID,
+		"result", "The test client read the context of the task and checked its anchors.", "request_id", randomHex(16))
+	result, err := c.Call("record_result", payload)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := c.Call("record_result", payload); err != nil {
+		return nil, err
+	}
+	return py.NewDict("tools", int64(len(tools)), "context_count", int64(contexts),
+		"owner", dict(claimed).Value("owner"), "result", result), nil
+}

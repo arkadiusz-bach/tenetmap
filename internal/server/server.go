@@ -524,7 +524,6 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		return data(200, member), nil
 	}
 	if strings.HasPrefix(path, "/locales/") && strings.HasSuffix(path, ".json") {
-		// The catalog for `tenetmap` started from /tenetmap.py, which has no repository next to it.
 		if text, ok := i18n.Raw[path[len("/locales/"):len(path)-len(".json")]]; ok && path != "/locales/en.json" {
 			catalog, err := ojson.LoadsPy(text)
 			if err != nil {
@@ -533,14 +532,12 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			return data(200, catalog), nil
 		}
 	}
+	if m := download.FindStringSubmatch(path); m != nil {
+		return s.program(ctx, m[1])
+	}
 	switch path {
-	case "/tenetmap.py":
-		// `tenetmap connect` and `tenetmap doctor` for machines without this repository.
-		script, err := os.ReadFile(filepath.Join(s.Root, "scripts", "tenetmap.py"))
-		if err != nil {
-			return nil, err
-		}
-		return raw(200, script, "text/x-python; charset=utf-8"), nil
+	case "/install.sh":
+		return s.install(), nil
 	case "/api/state":
 		return s.state(ctx, r, q)
 	case "/api/rules":

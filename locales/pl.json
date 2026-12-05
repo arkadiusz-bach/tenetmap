@@ -1579,5 +1579,6 @@
   "“{id}” is neither an assumption of the project nor a group of assumptions.": "„{id}” nie jest założeniem projektu ani grupą założeń.",
   "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.": "„{repo}” nie jest repozytorium GitHub. Podaj właściciel/nazwa albo adres z przeglądarki.",
   "“{value}” is not a pull request. Give its address on GitHub or owner/name#number.": "„{value}” nie jest pull requestem. Podaj jego adres na GitHubie albo właściciel/nazwa#numer.",
-  "… and {count} more (list_mentions).": "… i jeszcze {count} (list_mentions)."
+  "… and {count} more (list_mentions).": "… i jeszcze {count} (list_mentions).",
+  "This server has no build of {name}.": "Ten serwer nie ma wersji {name}."
 }

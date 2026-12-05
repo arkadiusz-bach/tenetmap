@@ -265,6 +265,13 @@ func TestServerParity(t *testing.T) {
 	defer httpServer.Close()
 	got := run(t, goSide, script)
 
+	if os.Getenv("PARITY_UPDATE") != "" { // the answers of this server become the expected ones; review the diff
+		paritytest.WriteGolden(t, "testdata/expected.txt", got)
+		expected = got
+	}
+	if len(expected) != len(got) {
+		t.Errorf("%d expected answers for %d requests", len(expected), len(got))
+	}
 	if os.Getenv("SERVER_PARITY_SHOW") != "" {
 		for i, record := range expected {
 			first := strings.SplitN(record, "\n", 3)
@@ -273,7 +280,7 @@ func TestServerParity(t *testing.T) {
 		}
 	}
 	failures := 0
-	for i := range expected {
+	for i := range min(len(expected), len(got)) {
 		if expected[i] != got[i] {
 			step := script[i].(py.Dict)
 			if dump := os.Getenv("PARITY_DUMP"); dump != "" {
