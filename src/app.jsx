@@ -81,7 +81,7 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
-import { EDGE_CHOICES, edgeChoices, mapVariant } from './mapVariants.mjs';
+import { EDGE_CHOICES, edgeChoices, mapVariant, openFocused } from './mapVariants.mjs';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
@@ -94,12 +94,12 @@ const EMPTY_LIST = [];
 const EDGE_CHOICE_TEXT = {
   reroute: [
     t('Fewer crossings'),
-    t('Crossing another arrow costs a longer way, and every arrow is routed again once all of them are there'),
+    t('Crossing another arrow or touching it costs a longer way, arrows may run side by side instead, and every arrow is routed again once all of them are there'),
   ],
   walls: [t('Around frames'), t('Arrows go around the frames of open groups that hold neither of their ends')],
   merge: [
     t('Shared lines'),
-    t('Arrows that leave or reach an element on the same side run as one line until they part'),
+    t('Arrows that leave an element on the same side run as one line until they part'),
   ],
   jumps: [t('Jumps'), t('Where two arrows cross, one jumps over the other')],
   tones: [t('Area colours'), t('An arrow has the colour of the area it starts in')],
@@ -393,6 +393,11 @@ function App() {
   useEffect(() => {
     saveView('edgeOptions', edgeOptions);
   }, [edgeOptions]);
+  // And with groups: on A + C, opening a group can collapse the others, so one area is open at a time.
+  const [focusGroups, setFocusGroups] = useState(() => readView('focusGroups', true) !== false);
+  useEffect(() => {
+    saveView('focusGroups', focusGroups);
+  }, [focusGroups]);
   const [tab, setTab] = useState('desc'),
     [provider, setProvider] = useState(DEMO_AGENTS[0]),
     [prompt, setPrompt] = useState(''),
@@ -571,13 +576,22 @@ function App() {
   const canCollapseAll = foldable.some((id) => !collapsed.includes(id));
   const canExpandAll = foldable.some((id) => collapsed.includes(id));
   function toggleGroup(id) {
+    const focused = variant === 'mix' && focusGroups && collapsed.includes(id);
     setFolds((previous) => {
       const current = previous.get(viewKey) ?? collapsed;
-      return new Map(previous).set(viewKey, current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+      const opened = focused ? openFocused(modelNodes, foldable, current, id) : current.filter((x) => x !== id);
+      return new Map(previous).set(viewKey, current.includes(id) ? opened : [...current, id]);
     });
     if (!collapsed.includes(id) && selected !== id && pathTo(modelNodes, selected).some((n) => n.id === id)) {
       setSelected(id);
       url(pid, id, review?.id, inside);
+    }
+    // An element chosen in an area that collapses as another one opens: its group stays chosen.
+    const after = focused && openFocused(modelNodes, foldable, collapsed, id);
+    const hidden = after && pathTo(modelNodes, selected).find((n) => n.id !== selected && after.includes(n.id));
+    if (hidden && !collapsed.includes(hidden.id)) {
+      setSelected(hidden.id);
+      url(pid, hidden.id, review?.id, inside);
     }
   }
   // Collapsing everything gives the overview of the areas, expanding everything the whole map.
@@ -1893,10 +1907,9 @@ function App() {
                                     <option value="gates">{t('B · Cables')}</option>
                                     <option value="flow">{t('C · Flow')}</option>
                                     <option value="mix">{t('A + C · Ports and flow')}</option>
-                                    <option value="edges">{t('A + C · Edges')}</option>
                                   </select>
                                 </label>
-                                {variant === 'edges' && (
+                                {variant === 'mix' && (
                                   <div className="map-edge-options" role="group" aria-label={t('Ways of drawing the arrows')}>
                                     {EDGE_CHOICES.map((choice) => {
                                       const on = edgeChoices(edgeOptions).has(choice);
@@ -1918,6 +1931,15 @@ function App() {
                                         </button>
                                       );
                                     })}
+                                    <button
+                                      type="button"
+                                      className="map-focus"
+                                      aria-pressed={focusGroups}
+                                      title={t('Opening a group collapses the other groups of the map, except those it lies in')}
+                                      onClick={() => setFocusGroups(!focusGroups)}
+                                    >
+                                      {t('One area at a time')}
+                                    </button>
                                   </div>
                                 )}
                               </div>

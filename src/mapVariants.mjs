@@ -5,27 +5,43 @@
 //   gates  B: the frame of an area is a wall. The arrows between two areas are one cable that leaves each
 //             area through a gate, runs in the corridors between the areas and lists the arrows it holds.
 //   flow   C: the areas and the elements inside them are laid out by the direction of their arrows.
-//   mix    A + C: the layout of C with the rows of A on collapsed groups.
-//   edges  A + C with other ways of drawing the arrows, each of which can be turned off (EDGE_CHOICES).
+//   mix    A + C: the layout of C with the rows of A on collapsed groups, its arrows drawn in the ways of
+//          EDGE_CHOICES, each of which can be turned off, and groups that open one at a time (openFocused).
 import { opensInPlace } from './containers.mjs';
 import { isAssumptionHub } from './assumptions.mjs';
 import { PORT_PADDING, PORT_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
+import { pathTo } from './submaps.mjs';
 
-export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow', 'mix', 'edges'];
-export const mapVariant = (value) => (MAP_VARIANTS.includes(value) ? value : 'classic');
+export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow', 'mix'];
+// The arrows were first tried on a copy of A + C, which old links still name.
+export const mapVariant = (value) => (value === 'edges' ? 'mix' : MAP_VARIANTS.includes(value) ? value : 'classic');
 
-// The ways of drawing the arrows in the experiment, all on at first:
-//   reroute  crossing another line costs more, and every line is routed again once all of them are there
+// The ways A + C draws its arrows, all on at first; with all of them off, it draws them as the other variants:
+//   reroute  crossing another line, meeting it in a joint or running on it costs more, a line may run beside
+//            another one instead, and every line is routed again once all of them are there
 //   walls    the frame of an open group is a wall for the lines that have no end inside it
-//   merge    lines that leave or reach a row or a card on the same side run as one line until they part
-//   jumps    where two lines cross, the level one jumps over the upright one
+//   merge    lines that leave a row or a card on the same side run as one line until they part
+//   jumps    where two lines cross, one jumps over the other (the level one, unless it has no room)
 //   tones    a line has the colour of the area it starts in
 //   hover    pointing at a line, a card or a row lights up its lines and dims the rest
 export const EDGE_CHOICES = ['reroute', 'walls', 'merge', 'jumps', 'tones', 'hover'];
 export function edgeChoices(value) {
   if (typeof value !== 'string') return new Set(EDGE_CHOICES);
   return new Set(value.split(',').filter((choice) => EDGE_CHOICES.includes(choice)));
+}
+
+// Focus: opening a group collapses the other groups of the map, so one area is open at a time. The groups it
+// lies in stay open and the groups inside it keep their state. `closed` lists the collapsed groups before, the
+// result lists them after `id` opens; `foldable` are the groups of the map that can collapse.
+export function openFocused(nodes, foldable, closed, id) {
+  const index = nodes instanceof Map ? nodes : new Map(nodes.map((node) => [node.id, node]));
+  const around = new Set(pathTo(index, id).map((node) => node.id));
+  const kept = closed.filter((group) => group !== id);
+  const others = foldable.filter(
+    (group) => !around.has(group) && !kept.includes(group) && !pathTo(index, group).some((node) => node.id === id),
+  );
+  return others.length ? [...kept, ...others] : kept;
 }
 
 const byStoredPlace = (a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

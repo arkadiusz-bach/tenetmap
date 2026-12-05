@@ -788,7 +788,11 @@
   letter-spacing: -0.01em;
   overflow-wrap: break-word;
 }
-/* Small captions of arrows go first. Marks of work on an arrow and the edits of a draft stay. */
+/* Small captions of arrows go first. Marks of work on an arrow and the edits of a draft stay. A leader goes
+   with its caption. */
+.tenetmap-flow[data-captions='off'] .sf-wire-leader:not(.is-kept) {
+  display: none;
+}
 .tenetmap-flow[data-captions='off'] .sf-wire-label:not(.sf-active-label, .added, .edited, .removed):not(:has(.sf-work)) {
   display: none;
 }
@@ -838,6 +842,14 @@
   inset: 3px 10px;
   box-shadow: none;
   text-align: center;
+}
+/* The rows of a collapsed group are gone from far away, so its bar goes back to the bottom edge, and a name
+   that fills its card keeps clear of the bar. */
+.tenetmap-flow[data-detail='far'] .sf-card.has-ports > .sf-progress-bar {
+  bottom: calc(2px + var(--sf-trail-space, 0px));
+}
+.tenetmap-flow[data-detail='far'] .sf-card.sf-landmark:not(.sf-in-area, .sf-spread):has(> .sf-progress-bar) .sf-name {
+  bottom: calc(5px + var(--sf-trail-space, 0px) + clamp(3px, calc(2.2px / var(--sf-zoom)), 8px));
 }
 /* On a map of areas a collapsed group or a diagram is an area too. Its card grows into the free room below
    and beside it, and carries its name the way an open area does: with the control that goes inside, the

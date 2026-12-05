@@ -324,6 +324,7 @@ const Card = memo(function Card({ id, data }) {
         '--sf-group-ink': groupMark ? `var(--sf-group-${groupMark.tone})` : undefined,
         '--sf-selection-ink': selectedGroup ? `var(--sf-group-${selectedGroup.tone})` : undefined,
         '--sf-member-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + portSpace(ports?.length || 0) + 'px',
+        '--sf-trail-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + 'px',
         '--sf-frame-room': frame ? frame.room + 'px' : undefined,
         '--sf-title-most': frame?.most,
         '--sf-fit': landmark?.far,
@@ -663,6 +664,7 @@ const Wire = memo(function Wire(props) {
       )}
       {r.label?.leader && !moving && (
         <line
+          className={'sf-wire-leader' + (data.active || data.state || data.work ? ' is-kept' : '')}
           x1={r.label.anchor.x}
           y1={r.label.anchor.y}
           x2={x}
@@ -848,7 +850,8 @@ function spreadBox(rect, others, width, height) {
   return { x: rect.x, y: rect.y, width: right - rect.x, height: bottom - rect.y };
 }
 
-function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
+// With `jumps`, the lines between areas jump where they cross, as the arrows do.
+function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark, jumps }) {
   if (!frames.size) return NO_FAR;
   function areaOf(id) {
     let key = visible.get(id);
@@ -914,6 +917,7 @@ function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
   const wires = areaWires(edges.values(), areaOf);
   // These lines are read at a third of the size or less, so they keep three times the distances.
   const routes = routeEdges(wires, boxes, FAR_SPACING);
+  if (jumps) withJumps(routes, 7 * FAR_SPACING, 4.5 * FAR_SPACING);
   return {
     lines: wires.map((wire) => ({ ...wire, points: routes.get(wire.key).points, path: routes.get(wire.key).path })),
     spreads,
@@ -943,8 +947,8 @@ function rootOf(nodes) {
 // A + C is the layout of C with the rows of A; the experiment with arrows draws on the same layout.
 function variantLayout(variant, stored, edges, data) {
   if (variant === 'classic') return { geometry: layoutCards(stored, data, cardDetails) };
-  const byFlow = variant === 'flow' || variant === 'mix' || variant === 'edges';
-  const ports = ['ports', 'mix', 'edges'].includes(variant) ? portRows(stored, edges.values(), new Set(data.collapsed)) : undefined;
+  const byFlow = variant === 'flow' || variant === 'mix';
+  const ports = ['ports', 'mix'].includes(variant) ? portRows(stored, edges.values(), new Set(data.collapsed)) : undefined;
   if (ports) data = { ...data, portRows: ports.rows };
   const laid = byFlow ? withFlowRows(stored, edges.values()) : stored;
   const roots = [...laid.values()]
@@ -987,7 +991,7 @@ function cableListSize(entries) {
 function makeModel(data, callbacks) {
   const variant = mapVariant(data.variant);
   // The experiment with arrows: which of its ways of drawing them are on.
-  const choices = variant === 'edges' ? edgeChoices(data.edgeOptions) : null;
+  const choices = variant === 'mix' ? edgeChoices(data.edgeOptions) : null;
   const changes = data.changes || NO_CHANGE;
   const changed = new Map(changes.map((c) => [c.id, c]));
   const stored = indexChanges(data.nodes, changes, 'node'),
@@ -1102,7 +1106,9 @@ function makeModel(data, callbacks) {
     const details = cardDetails(nodes.get(id), submapCountOf(nodes.get(id)));
     return Boolean(details.fold || details.submap);
   }
-  const far = sameGeometry ? cached.far : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark });
+  const far = sameGeometry
+    ? cached.far
+    : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark, jumps: choices?.has('jumps') });
   const multipleMoves = Boolean(data.beforeLayout && !data.beforeLayout.singleMoveId);
   const graphNodes = [...rectangles].map(([id, r]) => {
     const item = nodes.get(id),
@@ -1127,6 +1133,9 @@ function makeModel(data, callbacks) {
     const rowsOfPorts = portList(id);
     // The name of a card with rows of ports keeps to the part above them.
     const base = r.height - portSpace(rowsOfPorts?.length || 0);
+    // From far away the rows are gone and the bar of a card lies on its bottom edge, above the row of its
+    // group; the name keeps clear of the bar at its thickest.
+    const barRoom = progress?.total > 0 && !expandedGroup ? (showOwner ? MEMBERSHIP_ROW_HEIGHT : 0) + 8 : 0;
     return {
       id,
       type: 'card',
@@ -1169,7 +1178,7 @@ function makeModel(data, callbacks) {
           mid: fitType(item.label, r.width - 72, base - 12, 2, nameWidth),
           far: spread
             ? areaFit(item.label, spread)
-            : fitType(item.label, r.width - (data.style === 'scheme' ? 30 : 24), r.height - 12, 2, nameWidth),
+            : fitType(item.label, r.width - (data.style === 'scheme' ? 30 : 24), r.height - 12 - barRoom, 2, nameWidth),
           spread,
         } : undefined,
         // From far away the name of an area sums up the cards in its frame.

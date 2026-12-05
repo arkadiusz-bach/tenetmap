@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   arrangeAreas,
   flowRows,
+  mapVariant,
+  openFocused,
   orderPortRows,
   placeTable,
   portRect,
@@ -244,4 +246,23 @@ test('an arrow between the rows of two cards one above the other runs on the out
   const m = routeEdges([{ ...edge, sourceRect: portRect(mirrored.get('top'), 0, 2), targetRect: portRect(mirrored.get('bottom'), 1, 2) }], mirrored).get('e');
   assert.equal(m.side, 'right');
   assert.equal(m.end, 'right');
+});
+
+test('A + C draws the arrows of the former edges variant, which old links still open', () => {
+  assert.equal(mapVariant('edges'), 'mix');
+  assert.equal(mapVariant('mix'), 'mix');
+  assert.equal(mapVariant('nonsense'), 'classic');
+});
+
+test('opening a group collapses the other groups, keeps the ones around it open and the ones inside it as they were', () => {
+  const foldable = ['agents', 'changes', 'deep'];
+  // "changes" opens and "agents" collapses; "deep" inside it stays open.
+  assert.deepEqual(openFocused(nodes, foldable, ['changes'], 'changes'), ['agents']);
+  // A group inside another: its parent stays open, the other area collapses.
+  assert.deepEqual(openFocused(nodes, foldable, ['deep'], 'deep'), ['agents']);
+  // The groups inside the one that opens keep their state, open or collapsed.
+  assert.deepEqual(openFocused(nodes, foldable, ['changes', 'deep'], 'changes'), ['deep', 'agents']);
+  assert.deepEqual(openFocused(nodes, foldable, ['agents', 'changes'], 'changes'), ['agents']);
+  // Nothing else to collapse: the same list without the opened group.
+  assert.deepEqual(openFocused(nodes, foldable, ['agents', 'changes', 'deep'], 'agents'), ['changes', 'deep']);
 });

@@ -123,13 +123,69 @@ test('with a price for joints, a line keeps off the end of another one', () => {
   assert.equal(priced.crossings, 0);
 });
 
-test('no jump right next to an arrowhead', () => {
+test('every crossing gets a jump, by the upright line when the level one has no room', () => {
   const routes = (x) =>
     new Map([
       ['level', { key: 'level', points: [{ x: 0, y: 100 }, { x: 300, y: 100 }] }],
       ['upright', { key: 'upright', points: [{ x, y: 0 }, { x, y: 300 }] }],
     ]);
-  // The level arrow ends at x 300: a crossing 15 before that stays plain, one 30 before it jumps.
-  assert.equal(withJumps(routes(285)).get('level').jumps, 0);
+  // The level arrow ends at x 300: 15 before its head the upright line jumps, 30 before it the level one.
+  const close = withJumps(routes(285));
+  assert.equal(close.get('level').jumps, 0);
+  assert.equal(close.get('upright').jumps, 1);
+  assert.match(close.get('upright').path, / A 4\.5 4\.5 0 0 1 285 104\.5/);
   assert.equal(withJumps(routes(270)).get('level').jumps, 1);
+  assert.equal(routeStats(close, new Map()).unbridged, 0);
+  // 8 before a bend the jump still fits: the bend gets sharper.
+  const bend = new Map([
+    ['level', { key: 'level', points: [{ x: 0, y: 100 }, { x: 200, y: 100 }, { x: 200, y: 300 }] }],
+    ['upright', { key: 'upright', points: [{ x: 192, y: 0 }, { x: 192, y: 400 }] }],
+  ]);
+  const path = withJumps(bend).get('level').path;
+  assert.match(path, / A 4\.5 4\.5 0 0 1 196\.5 100 L 197 100 Q 200 100 200 103 /);
+  assert.equal(routeStats(bend, new Map()).unbridged, 0);
+});
+
+test('two lines round the same side of two cards nest, the outer one with the outer point at both ends', () => {
+  const rectangles = new Map([
+    ['upper', { x: 100, y: 0, width: 200, height: 120 }],
+    ['lower', { x: 100, y: 400, width: 200, height: 120 }],
+  ]);
+  const row = (y) => ({ x: 100, y, width: 200, height: 27 });
+  const line = (key, from, y) => ({
+    key,
+    source: 'upper',
+    target: 'lower',
+    sourceRect: row(y),
+    targetRect: row(440),
+    sourceKey: 'upper:' + from,
+    targetKey: 'lower:p',
+    sourceSide: 'left',
+    targetSide: 'left',
+    text: '',
+  });
+  const edges = [line('top', 'a', 40), line('next', 'b', 67)];
+  const routes = routeEdges(edges, rectangles, 1, { crossing: 90, touch: 120, passes: 2, merge: true });
+  assert.equal(routeStats(routes, rectangles).crossings, 0);
+  for (const r of routes.values()) assert.equal(r.points.length, 4);
+  // The line from the upper row runs outside and reaches the lower point of the row it ends at.
+  assert.ok(routes.get('top').points[1].x < routes.get('next').points[1].x);
+  assert.ok(routes.get('top').points.at(-1).y > routes.get('next').points.at(-1).y);
+});
+
+test('with a price for joints, lines both ways between two cards neither cross nor run on each other', () => {
+  const rectangles = new Map([
+    ['low', { x: 0, y: 200, width: 200, height: 60 }],
+    ['high', { x: 420, y: 0, width: 200, height: 60 }],
+    ['above', { x: 0, y: 0, width: 200, height: 60 }],
+  ]);
+  const edges = [
+    { key: 'up', source: 'low', target: 'high', text: '' },
+    { key: 'down', source: 'high', target: 'low', text: '' },
+    { key: 'work', source: 'above', target: 'low', text: '' },
+  ];
+  const routes = routeEdges(edges, rectangles, 1, { crossing: 90, touch: 120, passes: 2, merge: true });
+  const stats = routeStats(routes, rectangles);
+  assert.equal(stats.crossings, 0);
+  assert.equal(stats.overlap, 0);
 });

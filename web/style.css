@@ -1943,6 +1943,18 @@ dialog::backdrop {
   font-weight: 600;
   cursor: pointer;
 }
+.map-edge-options .map-focus {
+  margin-left: 5px;
+  position: relative;
+}
+.map-edge-options .map-focus::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: -5px;
+  border-left: 1px solid var(--line);
+}
 .map-edge-options button[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--accent, #2563df) 35%, transparent);
   background: color-mix(in srgb, var(--accent, #2563df) 11%, transparent);
