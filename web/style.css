@@ -1898,3 +1898,26 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 12px;
 }
+/* The experiment with other ways of drawing the map. */
+.map-variant {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #14253c09;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.map-variant select {
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--soft, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}

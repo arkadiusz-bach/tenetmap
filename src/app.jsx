@@ -81,6 +81,7 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
+import { mapVariant } from './mapVariants.mjs';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
@@ -366,6 +367,11 @@ function App() {
     [zoom, setZoom] = useState(100);
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system'),
     [style, setStyle] = useState(localStorage.getItem('style') || 'cards');
+  // An experiment: other ways of drawing the map, side by side with the current one (see mapVariants.mjs).
+  const [variant, setVariant] = useState(() => mapVariant(query.get('variant') || readView('variant', 'classic')));
+  useEffect(() => {
+    saveView('variant', variant);
+  }, [variant]);
   const [tab, setTab] = useState('desc'),
     [provider, setProvider] = useState(DEMO_AGENTS[0]),
     [prompt, setPrompt] = useState(''),
@@ -1252,6 +1258,7 @@ function App() {
       collapsed,
       compactGroups: project.nodes.length > 100,
       style,
+      variant,
       query: search || owner,
       matchingIds,
       work,
@@ -1297,6 +1304,7 @@ function App() {
     moveReplay,
     collapsed,
     style,
+    variant,
     search,
     matchingIds,
     owner,
@@ -1847,6 +1855,22 @@ function App() {
                                     </>
                                   )}
                                 </div>
+                                <label className="map-variant" title={t('An experiment: other ways of drawing the map')}>
+                                  <span>{t('Variant')}</span>
+                                  <select
+                                    value={variant}
+                                    aria-label={t('Variant of the map')}
+                                    onChange={(e) => {
+                                      setVariant(mapVariant(e.target.value));
+                                      fitAfterFold.current = true;
+                                    }}
+                                  >
+                                    <option value="classic">{t('Current')}</option>
+                                    <option value="ports">{t('A · Ports')}</option>
+                                    <option value="gates">{t('B · Cables')}</option>
+                                    <option value="flow">{t('C · Flow')}</option>
+                                  </select>
+                                </label>
                               </div>
                               {!drawer && (
                                 <Btn

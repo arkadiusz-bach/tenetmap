@@ -27,43 +27,54 @@ function port(rect, side, offset) {
 
 // `spacing` scales every distance the router keeps: the stubs at the ends, the gaps between the ends on
 // one side, the room around a card and between parallel lines. A map read from far away asks for more.
+// An end can be narrower than its card: `sourceRect` and `targetRect` are a row of a collapsed group, or
+// the point of a gate, and `sourceSide` and `targetSide` fix the side a line takes there.
+function sideToward(rect, dx, dy, sidewaysOnly) {
+  if (sidewaysOnly) return dx >= 0 ? 'right' : 'left';
+  return Math.abs(dx) / rect.width >= Math.abs(dy) / rect.height
+    ? dx >= 0
+      ? 'right'
+      : 'left'
+    : dy >= 0
+      ? 'bottom'
+      : 'top';
+}
+
 function ports(edges, rectangles, spacing) {
   const bySide = new Map();
-  function add(id, side, key, other, ends, name) {
+  function add(id, rect, tight, side, key, other, ends, name) {
     const group = id + '\0' + side;
     if (!bySide.has(group)) bySide.set(group, []);
-    bySide.get(group).push({ id, side, key, other, ends, name });
+    bySide.get(group).push({ rect, tight, side, key, other, ends, name });
   }
   const routed = edges.map((edge) => {
-    const a = rectangles.get(edge.source),
-      b = rectangles.get(edge.target);
+    const cardA = rectangles.get(edge.source) || edge.sourceRect,
+      cardB = rectangles.get(edge.target) || edge.targetRect;
+    const a = edge.sourceRect || cardA,
+      b = edge.targetRect || cardB;
     const p = middle(a),
       q = middle(b);
     const dx = q.x - p.x,
       dy = q.y - p.y;
-    const loop = edge.source === edge.target;
-    const side = loop
-      ? 'right'
-      : Math.abs(dx) / a.width >= Math.abs(dy) / a.height
-        ? dx >= 0
-          ? 'right'
-          : 'left'
-        : dy >= 0
-          ? 'bottom'
-          : 'top';
-    const end = loop ? 'top' : opposite[side];
-    const result = { ...edge, side, end, sourceCenter: port(a, side, 0), targetCenter: port(b, end, 0) };
-    add(edge.source, side, edge.key, q, result, 'start');
-    add(edge.target, end, edge.key, p, result, 'finish');
+    const loop = edge.source === edge.target && !edge.sourceRect && !edge.targetRect;
+    const custom = Boolean(edge.sourceRect || edge.targetRect || edge.sourceSide || edge.targetSide);
+    const side = loop ? 'right' : edge.sourceSide || sideToward(a, dx, dy, Boolean(edge.sourceRect));
+    const end = loop
+      ? 'top'
+      : edge.targetSide || (custom ? sideToward(b, -dx, -dy, Boolean(edge.targetRect)) : opposite[side]);
+    const result = { ...edge, side, end, sourceCenter: port(cardA, side, 0), targetCenter: port(cardB, end, 0) };
+    add(edge.sourceKey || edge.source, a, Boolean(edge.sourceRect), side, edge.key, q, result, 'start');
+    add(edge.targetKey || edge.target, b, Boolean(edge.targetRect), end, edge.key, p, result, 'finish');
     return result;
   });
   for (const list of bySide.values()) {
-    const { id, side } = list[0];
-    const rect = rectangles.get(id);
+    const { rect, side, tight } = list[0];
     const axis = sideways(side) ? 'y' : 'x';
     list.sort((a, b) => a.other[axis] - b.other[axis] || cmp(a.key, b.key));
-    const space = (sideways(side) ? rect.height : rect.width) - 22 * spacing;
-    const step = Math.min(20 * spacing, Math.max(0, space) / Math.max(1, list.length - 1));
+    const length = sideways(side) ? rect.height : rect.width;
+    // The ends on a row stay within its height.
+    const space = tight ? length - 6 : length - 22 * spacing;
+    const step = Math.min((tight ? 8 : 20) * spacing, Math.max(0, space) / Math.max(1, list.length - 1));
     list.forEach(({ ends, name }, i) => {
       ends[name] = port(rect, side, (i - (list.length - 1) / 2) * step);
       ends[name + 'Stub'] = (list.length > 1 ? 9 + (i % 6) * 7 : 18) * spacing;
@@ -192,9 +203,10 @@ function choosePath(edge, cards, previous, loopIndex, spacing) {
   return best;
 }
 
-function placeLabel(text, points, cards, previous, nearbyTracks) {
-  const width = Math.min(146, Math.max(22, text.length * 6.4 + 12));
-  const height = text.length * 6.4 + 12 > width ? 34 : 21;
+// `soft` are boxes a label may cover when nothing better is near, such as the inside of an open frame.
+function placeLabel(text, points, cards, previous, nearbyTracks, size, soft = []) {
+  const width = size?.width ?? Math.min(146, Math.max(22, text.length * 6.4 + 12));
+  const height = size?.height ?? (text.length * 6.4 + 12 > width ? 34 : 21);
   const lines = segments(points);
   let best,
     bestScore = Infinity;
@@ -219,7 +231,7 @@ function placeLabel(text, points, cards, previous, nearbyTracks) {
         anchor.x + width / 2,
         anchor.y + height / 2,
       );
-      for (const rect of [...cards, ...previous]) {
+      for (const rect of [...cards, ...previous, ...soft]) {
         if (!intersects(candidate, rect, 7)) continue;
         spots.push(
           { x: anchor.x, y: rect.top - height / 2 - 7 },
@@ -236,6 +248,7 @@ function placeLabel(text, points, cards, previous, nearbyTracks) {
         score += Math.max(0, (line.horizontal ? width : height) + 10 - length);
         for (const r of cards) if (intersects(bounds, r, 2)) score += 1e4;
         for (const r of previous) if (intersects(bounds, r, 4)) score += 1e4;
+        for (const r of soft) if (intersects(bounds, r, 4)) score += 1500;
         for (const track of nearbyTracks) score += obstruction(track, bounds) * 2;
         if (score < bestScore) {
           bestScore = score;
@@ -273,49 +286,235 @@ export function roundedPath(points, corner = 7) {
   return path + ' L ' + last.x + ' ' + last.y;
 }
 
-export function routeEdges(edges, rectangles, spacing = 1) {
-  const cards = Array.from(rectangles.values(), (r) => box(r.x, r.y, r.x + r.width, r.y + r.height));
-  const result = new Map(),
-    tracks = [],
-    labels = [],
-    loops = new Map();
+// The routes of ordinary arrows, shortest first, so the short ones take the direct tracks.
+function routeAll(edges, rectangles, cards, tracks, spacing, result) {
+  const loops = new Map();
   const ordered = ports(edges, rectangles, spacing).sort(
     (a, b) => distance(a.start, a.finish) - distance(b.start, b.finish) || cmp(a.key, b.key),
   );
   for (const e of ordered) {
     const loopIndex = loops.get(e.source) || 0;
     if (e.source === e.target) loops.set(e.source, loopIndex + 1);
-    const points = choosePath(e, cards, tracks, loopIndex, spacing);
+    const points = choosePath(e, cards, tracks, loopIndex, spacing) || [e.start, e.finish];
     const lines = segments(points).map((line) => ({ ...line, key: e.key }));
     tracks.push(...lines);
     result.set(e.key, { ...e, points, path: roundedPath(points, 7 * spacing) });
   }
-  for (const r of result.values()) {
-    const range = box(
-      Math.min(...r.points.map((p) => p.x)),
-      Math.min(...r.points.map((p) => p.y)),
-      Math.max(...r.points.map((p) => p.x)),
-      Math.max(...r.points.map((p) => p.y)),
+}
+
+function extent(points) {
+  return box(
+    Math.min(...points.map((p) => p.x)),
+    Math.min(...points.map((p) => p.y)),
+    Math.max(...points.map((p) => p.x)),
+    Math.max(...points.map((p) => p.y)),
+  );
+}
+
+function labelRoute(r, points, cards, labels, tracks, soft = []) {
+  const range = extent(points);
+  if (r.text) {
+    r.label = placeLabel(
+      r.text,
+      r.points,
+      cards.filter((c) => intersects(range, c, 200)),
+      labels.filter((c) => intersects(range, c, 200)),
+      tracks.filter((t) => t.key !== r.key && intersects(range, t, 200)),
+      r.labelSize,
+      soft.filter((c) => intersects(range, c, 200)),
     );
-    if (r.text) {
-      r.label = placeLabel(
-        r.text,
-        r.points,
-        cards.filter((c) => intersects(range, c, 200)),
-        labels.filter((c) => intersects(range, c, 200)),
-        tracks.filter((t) => t.key !== r.key && intersects(range, t, 200)),
-      );
-      labels.push(r.label.bounds);
+    labels.push(r.label.bounds);
+  }
+  const labelBounds = r.label?.bounds ?? range;
+  const x = Math.min(range.left, labelBounds.left),
+    y = Math.min(range.top, labelBounds.top);
+  r.box = {
+    x,
+    y,
+    width: Math.max(range.right, labelBounds.right) - x,
+    height: Math.max(range.bottom, labelBounds.bottom) - y,
+  };
+}
+
+export function routeEdges(edges, rectangles, spacing = 1) {
+  const cards = Array.from(rectangles.values(), (r) => box(r.x, r.y, r.x + r.width, r.y + r.height));
+  const result = new Map(),
+    tracks = [],
+    labels = [];
+  routeAll(edges, rectangles, cards, tracks, spacing, result);
+  for (const r of result.values()) labelRoute(r, r.points, cards, labels, tracks);
+  return result;
+}
+
+// The side of box `a` that faces box `b`. Boxes side by side face each other sideways, boxes above one
+// another vertically, and boxes apart on both axes sideways too: their lines then run down the corridor
+// between the columns.
+function facing(a, b) {
+  const besideY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0;
+  const besideX = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0;
+  if (besideX && !besideY) return b.top + b.bottom >= a.top + a.bottom ? 'bottom' : 'top';
+  return b.left + b.right >= a.left + a.right ? 'right' : 'left';
+}
+
+function gatePoint(wall, side, at) {
+  return side === 'left' ? { x: wall.left, y: at }
+    : side === 'right' ? { x: wall.right, y: at }
+      : side === 'top' ? { x: at, y: wall.top } : { x: at, y: wall.bottom };
+}
+
+// The gates of one side of an area. In an open area each gate stands across from the cards its cable
+// reaches, so the lines inside stay short. On a card they share the side, in the order of their partners.
+function placeGates(list, spacing) {
+  const { side, wall, open, title } = list[0];
+  const along = sideways(side) ? 'y' : 'x';
+  const [low, high] = along === 'y' ? [wall.top, wall.bottom] : [wall.left, wall.right];
+  const margin = (open ? 30 : 10) * spacing;
+  let lo = low + margin;
+  const hi = high - margin;
+  // The title of an open group sits on its top outline. Gates stay clear of it.
+  if (open && side === 'top' && title) lo = Math.max(lo, title.right + 16 * spacing);
+  const partner = (e) => (along === 'y' ? (e.other.top + e.other.bottom) / 2 : (e.other.left + e.other.right) / 2);
+  for (const e of list) {
+    const wanted = e.reached.length
+      ? e.reached.reduce((sum, p) => sum + p[along], 0) / e.reached.length
+      : (lo + hi) / 2;
+    e.want = Math.min(hi, Math.max(lo, wanted));
+  }
+  if (!open) {
+    list.sort((a, b) => partner(a) - partner(b) || cmp(a.key, b.key));
+    const step = Math.min(18 * spacing, Math.max(0, hi - lo) / Math.max(1, list.length - 1));
+    list.forEach((e, i) => (e.at = (lo + hi) / 2 + (i - (list.length - 1) / 2) * step));
+    return;
+  }
+  list.sort((a, b) => a.want - b.want || partner(a) - partner(b) || cmp(a.key, b.key));
+  const gap = 30 * spacing;
+  let previous = -Infinity;
+  for (const e of list) previous = e.at = Math.max(e.want, previous + gap);
+  const over = list.at(-1).at - hi;
+  if (over > 0) for (const e of list) e.at = Math.max(lo, e.at - over);
+}
+
+// Variant B. The frame of an area is a wall. Arrows inside one area are routed as routeEdges routes them.
+// The arrows between two areas are one cable: it leaves each area through a gate in its outline, runs in
+// the corridors between the areas, and inside an open area it branches to each card it joins.
+//   cables: [{ key, a, b, text, labelSize, branches: [{ key, card, area, toCard }] }]
+//   areas: Map of area id → { box, open, title }, where title is the rectangle of an open group's title.
+export function routeAreas(wires, cables, rectangles, areas, spacing = 1) {
+  const cards = Array.from(rectangles.values(), (r) => box(r.x, r.y, r.x + r.width, r.y + r.height));
+  const walls = new Map(Array.from(areas, ([id, area]) => {
+    const r = area.box;
+    return [id, box(r.x, r.y, r.x + r.width, r.y + r.height)];
+  }));
+  // The title of an open group stands half outside its frame, so it is a wall too.
+  const wallList = [...walls.values()];
+  for (const area of areas.values())
+    if (area.title) wallList.push(box(area.title.x, area.title.y, area.title.x + area.title.width, area.title.y + area.title.height));
+  const result = new Map(),
+    tracks = [],
+    labels = [];
+  const sides = new Map();
+  const plans = cables.map((cable) => {
+    const plan = { cable, gates: [] };
+    for (const [i, id, other] of [[0, cable.a, cable.b], [1, cable.b, cable.a]]) {
+      const wall = walls.get(id),
+        side = facing(wall, walls.get(other));
+      const key = id + '\0' + side;
+      if (!sides.has(key)) sides.set(key, []);
+      const entry = {
+        key: cable.key,
+        plan,
+        i,
+        side,
+        wall,
+        other: walls.get(other),
+        open: areas.get(id).open,
+        title: areas.get(id).title && box(
+          areas.get(id).title.x, areas.get(id).title.y,
+          areas.get(id).title.x + areas.get(id).title.width, areas.get(id).title.y + areas.get(id).title.height,
+        ),
+        reached: cable.branches.filter((b) => b.area === id).map((b) => middle(rectangles.get(b.card))),
+      };
+      sides.get(key).push(entry);
+      plan.gates[i] = entry;
     }
-    const labelBounds = r.label?.bounds ?? range;
-    const x = Math.min(range.left, labelBounds.left),
-      y = Math.min(range.top, labelBounds.top);
-    r.box = {
+    return plan;
+  });
+  for (const list of sides.values()) placeGates(list, spacing);
+  for (const plan of plans)
+    for (const gate of plan.gates) Object.assign(gate, gatePoint(gate.wall, gate.side, gate.at));
+  // Inside the areas: the arrows of one area and the branches of the cables, around the cards.
+  const branches = [];
+  for (const plan of plans)
+    for (const branch of plan.cable.branches) {
+      const gate = plan.gates[branch.area === plan.cable.a ? 0 : 1];
+      const gateKey = 'gate/' + plan.cable.key + '/' + branch.area;
+      branches.push({
+        key: plan.cable.key + '/' + branch.key,
+        source: branch.card,
+        target: gateKey,
+        targetRect: { x: gate.x, y: gate.y, width: 0, height: 0 },
+        targetSide: opposite[gate.side],
+        targetKey: gateKey,
+        branch,
+        plan,
+      });
+    }
+  const inner = new Map();
+  routeAll([...wires, ...branches], rectangles, cards, tracks, spacing, inner);
+  // Between the areas: each cable from gate to gate, around the walls of the other areas.
+  const ordered = [...plans].sort((p, q) =>
+    distance(p.gates[0], p.gates[1]) - distance(q.gates[0], q.gates[1]) || cmp(p.cable.key, q.cable.key));
+  for (const plan of ordered) {
+    const [g, h] = plan.gates;
+    const trunk = {
+      key: plan.cable.key,
+      source: plan.cable.a,
+      target: plan.cable.b,
+      start: { x: g.x, y: g.y },
+      finish: { x: h.x, y: h.y },
+      side: g.side,
+      end: h.side,
+      startStub: 22 * spacing,
+      finishStub: 22 * spacing,
+    };
+    const points = choosePath(trunk, wallList, tracks, 0, spacing) ||
+      [trunk.start, trunk.finish];
+    tracks.push(...segments(points).map((line) => ({ ...line, key: plan.cable.key })));
+    plan.points = points;
+  }
+  for (const [key, r] of inner) if (!r.branch) result.set(key, r);
+  for (const r of result.values()) labelRoute(r, r.points, cards, labels, tracks);
+  for (const plan of plans) {
+    const { cable, gates, points } = plan;
+    const route = {
+      key: cable.key,
+      text: cable.text,
+      labelSize: cable.labelSize,
+      points,
+      path: roundedPath(points, 9 * spacing),
+      gates: gates.map(({ x, y, side, open }) => ({ x, y, side, open })),
+      branches: [],
+    };
+    for (const branch of cable.branches) {
+      const r = inner.get(cable.key + '/' + branch.key);
+      // A branch runs from the gate to a card an arrow of the cable ends at, else from the card to the gate.
+      const way = branch.toCard ? [...r.points].reverse() : r.points;
+      route.branches.push({ key: branch.key, card: branch.card, toCard: branch.toCard, points: way,
+        path: roundedPath(way, 7 * spacing) });
+    }
+    // The list of a cable keeps to the corridors where it can.
+    labelRoute(route, points, cards, labels, tracks, [...walls.values()]);
+    const all = [points, ...route.branches.map((b) => b.points)].flat();
+    const range = extent(all);
+    const x = Math.min(range.left, route.box.x),
+      y = Math.min(range.top, route.box.y);
+    route.box = {
       x,
       y,
-      width: Math.max(range.right, labelBounds.right) - x,
-      height: Math.max(range.bottom, labelBounds.bottom) - y,
+      width: Math.max(range.right, route.box.x + route.box.width) - x,
+      height: Math.max(range.bottom, route.box.y + route.box.height) - y,
     };
+    result.set(cable.key, route);
   }
   return result;
 }

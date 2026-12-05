@@ -1339,3 +1339,153 @@
     animation: none;
   }
 }
+
+/* Experiment, variant A: a collapsed group lists the elements inside it that arrows reach. Each arrow ends
+   at the row of its element, and a dot on the outline marks the side it takes. */
+.sf-ports {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-auto-rows: 22px;
+  align-content: start;
+  padding: 5px 0;
+  box-sizing: border-box;
+  border-top: 1px dashed color-mix(in srgb, var(--tint) 30%, var(--sf-paper));
+}
+.sf-port {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 12px 0 14px;
+  border: 0;
+  background: none;
+  color: var(--sf-ink);
+  font: 600 10.5px/1.1 Inter, 'Segoe UI', system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.sf-port > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sf-port::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  flex: none;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--tint) 55%, var(--sf-paper));
+}
+.sf-port-dot {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sf-paper);
+  border: 1.6px solid var(--sf-wire);
+  box-sizing: border-box;
+  transform: translateY(-50%);
+}
+.sf-port-dot.is-left {
+  left: -4.6px;
+}
+.sf-port-dot.is-right {
+  right: -4.6px;
+}
+.sf-port:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--tint) 10%, var(--sf-paper));
+  outline: 0;
+}
+.sf-port.is-selected {
+  color: var(--sf-focus);
+}
+/* Halfway out the rows fill their height, as the names of the cards grow. */
+.tenetmap-flow[data-detail='mid'] .sf-port {
+  font-size: 14px;
+  padding-left: 10px;
+}
+.tenetmap-flow[data-detail='mid'] .sf-port::before {
+  display: none;
+}
+.sf-port.is-selected::before {
+  background: var(--sf-focus);
+}
+
+/* Variant C: an arrow whose end a collapsed group hides names both of its ends above its caption. */
+.sf-wire-label.sf-lifted-label {
+  max-width: 210px;
+  text-align: center;
+}
+.sf-wire-label.sf-lifted-label > small {
+  display: block;
+  font-size: 9px;
+  font-weight: 520;
+  line-height: 1.2;
+  color: var(--sf-muted);
+}
+.sf-wire-label.sf-lifted-label > span {
+  color: var(--sf-ink);
+}
+
+/* Variant B: the arrows between two areas are one cable with the list of what it holds. */
+.sf-cable-gate {
+  fill: var(--sf-canvas);
+  stroke-width: 1.7;
+}
+.sf-cable-list {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  padding: 3px 4px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  pointer-events: all;
+  background: var(--sf-canvas);
+  border: 1px solid color-mix(in srgb, var(--sf-wire) 45%, var(--sf-canvas));
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgb(22 37 63 / 8%);
+}
+.sf-cable-list.is-active {
+  border-color: var(--sf-focus);
+}
+.sf-cable-list > button {
+  display: grid;
+  gap: 0;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--sf-ink);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font: 10px/1.2 Inter, 'Segoe UI', system-ui, sans-serif;
+}
+.sf-cable-list > button + button {
+  border-top: 1px solid color-mix(in srgb, var(--sf-wire) 22%, var(--sf-canvas));
+  border-radius: 0;
+  padding-top: 3px;
+}
+.sf-cable-list b {
+  font-weight: 650;
+}
+.sf-cable-list span {
+  font-size: 9.2px;
+  color: var(--sf-muted);
+}
+.sf-cable-list > button:is(:hover, :focus-visible, .is-selected) {
+  background: color-mix(in srgb, var(--sf-focus) 10%, var(--sf-canvas));
+  outline: 0;
+}
+.tenetmap-flow[data-captions='off'] .sf-cable-list:not(.is-active) {
+  display: none;
+}
+.tenetmap-flow[data-detail='far'] .sf-has-areas .sf-cable-list {
+  display: none;
+}
