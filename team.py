@@ -285,7 +285,10 @@ def review_task(project_id, task_id, actor, decision, feedback="", expected_upda
 # A person still closes a task only by accepting its result, and only an assignee submits a result.
 
 TASK_EDIT_FIELDS = ("label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority", "labels",
-                    "checklist")
+                    "checklist", "start", "due")
+# Fields whose old and new values a task_edited event keeps in before_after ("changes" is taken: the diff of a map
+# proposal, which the board does not get). Long texts and lists of steps only name the field.
+SHORT_FIELDS = ("label", "owner", "reviewer", "priority", "labels", "start", "due", "anchors", "depends")
 TRASH_DAYS = 30
 CHANGED_ELSEWHERE = N_("Someone changed this task in the meantime. Look at it again and repeat the change.")
 
@@ -343,6 +346,8 @@ def _task_values(values):
             result[field] = store._task_labels(value or []) or None
         elif field == "checklist":
             result[field] = store._task_checklist(value or []) or None
+        elif field in ("start", "due"):
+            result[field] = store._task_date(value, field) if value else None
     return result
 
 
@@ -371,6 +376,23 @@ def _place(data, task, before=None):
     order.insert(index, task)
     for rank, item in enumerate(order, 1):
         item["rank"] = rank
+
+
+def set_board(project_id, actor, wip=None, wip_per_owner=None):
+    """The owner's work-in-progress limits. wip maps a column to its limit, which the board shows; wip_per_owner
+    caps the tasks one assignee has in progress, and claim_task refuses one more."""
+    store._text(actor, "actor")
+    wip = wip or {}
+    if not isinstance(wip, dict) or set(wip) - store.TASK_STATES:
+        raise ValueError(_("Unknown task status."))
+    for value in [*wip.values(), wip_per_owner]:
+        if value is not None and (type(value) is not int or not 1 <= value <= 99):
+            raise ValueError(_("A limit is a whole number from 1 to 99."))
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        data["board"] = {"wip": {key: value for key, value in wip.items() if value}, "wip_per_owner": wip_per_owner}
+        store._save(db, data)
+        return store.board_settings(data)
 
 
 def add_task(project_id, actor, label, anchors, before=None, **values):
@@ -408,9 +430,13 @@ def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
             _check_depends(data, task["id"], values["depends"])
         if "owner" in values and not values["owner"] and task["status"] in ("in_progress", "review"):
             raise store.Conflict(_("A task in progress needs an assignee. Move it back to To do first."))
+        merged = {**{key: task.get(key) for key in ("start", "due")}, **values}
+        if merged.get("start") and merged.get("due") and merged["start"] > merged["due"]:
+            raise ValueError(_("The start cannot come after the due date."))
         changed = [field for field in TASK_EDIT_FIELDS if field in values and values[field] != task.get(field)]
         if not changed:
             return task
+        before_after = {field: [task.get(field), values[field]] for field in changed if field in SHORT_FIELDS}
         for field in changed:
             if field == "owner" or values[field] is not None:
                 task[field] = values[field] if field != "depends" else values[field] or []
@@ -418,7 +444,8 @@ def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
                 task.pop(field, None)
         task["updated_at"] = store._now()
         extra = {"owner": task.get("owner")} if "owner" in changed else {}
-        store._history(data, "task_edited", actor, task_id=task["id"], label=task["label"], fields=changed, **extra)
+        store._history(data, "task_edited", actor, task_id=task["id"], label=task["label"], fields=changed,
+                       before_after=before_after, **extra)
         store._save(db, data)
         return task
 
@@ -554,6 +581,10 @@ def _own_comment(data, task_id, comment_id, actor):
         raise PermissionError(_("Only the author of a comment can change it."))
     if event.get("deleted_at"):
         raise store.Conflict(_("This comment was deleted."))
+    if event.get("origin"):
+        # The text lives where it was written; a change here would leave the original as it was.
+        raise store.Conflict(_("This comment came from {service}. Change it there.",
+                               service=event["origin"].get("service") or "?"))
     return event
 
 

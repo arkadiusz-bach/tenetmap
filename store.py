@@ -1403,6 +1403,23 @@ def _task_priority(value):
     return value
 
 
+def _task_date(value, field):
+    """A day of a task (start, due) as YYYY-MM-DD."""
+    try:
+        if isinstance(value, str) and len(value) == 10:
+            date.fromisoformat(value)
+            return value
+    except ValueError:
+        pass
+    raise ValueError(_("The date “{field}” has the format YYYY-MM-DD.", field=field))
+
+
+def board_settings(data):
+    """Work-in-progress limits the owner set: per column, and per assignee for tasks in progress."""
+    board = data.get("board") or {}
+    return {"wip": dict(board.get("wip") or {}), "wip_per_owner": board.get("wip_per_owner")}
+
+
 def _task_labels(values):
     """Labels of a task: short names, repeated ones (in any letter case) given once."""
     if not isinstance(values, list) or len(values) > MAX_TASK_LABELS:
@@ -1433,7 +1450,8 @@ def _task(data, task_id):
 
 
 def create_task(project_id, task_id, label, author, depends=None, *, anchors=None, description=None,
-                criteria=None, owner=None, reviewer=None, priority=None, labels=None, checklist=None):
+                criteria=None, owner=None, reviewer=None, priority=None, labels=None, checklist=None, start=None,
+                due=None):
     """Create a task over MCP. anchors pin it to at least one map element (node or edge), so every task
     belongs to a visible part of the project. owner assigns it to a member, who claims it to start; criteria tell
     the reviewer when to accept the result. Repeating the same call returns the same task."""
@@ -1455,6 +1473,9 @@ def create_task(project_id, task_id, label, author, depends=None, *, anchors=Non
         details["labels"] = _task_labels(labels)
     if checklist:
         details["checklist"] = _task_checklist(checklist)
+    for field, value in (("start", start), ("due", due)):
+        if value:
+            details[field] = _task_date(value, field)
     with _transaction(True) as db:
         data = _project(db, project_id)
         tasks = _index(data["tasks"])
@@ -1507,6 +1528,12 @@ def claim_task(project_id, task_id, actor):
         if task["status"] != "todo":
             raise Conflict(_("The task is not available to claim."))
         _prerequisites(data, task)
+        limit = board_settings(data)["wip_per_owner"]
+        if limit:
+            busy = [item["id"] for item in data["tasks"] if item.get("owner") == actor and item["status"] == "in_progress"]
+            if len(busy) >= limit:
+                raise Conflict(_("The owner set a limit of tasks in progress per assignee: {limit}. Yours: {tasks}. "
+                                 "Finish or hand back one of them first.", limit=limit, tasks=", ".join(busy)))
         elements = _index(data["nodes"] + data["edges"])
         rules = {key: _assumptions(data, key, elements[key]) for key in task["anchors"]}
         task.update(owner=actor, status="in_progress", updated_at=_now(),

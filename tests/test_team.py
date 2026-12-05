@@ -317,6 +317,38 @@ class BoardTests(Database):
         self.assertEqual(team.add_task("orders", "Alex", "Second", ["cart"])["id"], "T-2")
 
 
+class DatesAndLimitsTests(Database):
+    """Start and due days, the history of edits with old and new values, and work-in-progress limits."""
+
+    def test_dates_are_days_and_the_start_comes_first(self):
+        task = store.create_task("orders", "t-dated", "Dated", "Codex", anchors=["cart"], start="2026-12-01",
+                                 due="2026-12-10")
+        self.assertEqual((task["start"], task["due"]), ("2026-12-01", "2026-12-10"))
+        for bad in ({"due": "10.12.2026"}, {"due": "2026-02-30"}, {"start": "2026-12-11"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                team.edit_task("orders", "t-dated", "Alex", bad)
+        edited = team.edit_task("orders", "t-dated", "Alex", {"due": "2026-12-12", "description": "Longer text"})
+        self.assertEqual(edited["due"], "2026-12-12")
+        event = team.get_task("orders", "t-dated")["history"][-1]
+        self.assertEqual(event["before_after"], {"due": ["2026-12-10", "2026-12-12"]})
+        self.assertIn("description", event["fields"])
+        self.assertNotIn("start", team.edit_task("orders", "t-dated", "Alex", {"start": None}))
+
+    def test_an_assignee_takes_no_more_than_the_owner_allows(self):
+        board = team.set_board("orders", "Alex", {"in_progress": 3, "review": None}, 2)  # Codex works on t-auth.
+        self.assertEqual(board, {"wip": {"in_progress": 3}, "wip_per_owner": 2})
+        store.create_task("orders", "t-one", "One", "Alex", anchors=["cart"])
+        store.create_task("orders", "t-two", "Two", "Alex", anchors=["cart"])
+        store.claim_task("orders", "t-one", "Codex")
+        with self.assertRaises(store.Conflict):
+            store.claim_task("orders", "t-two", "Codex")
+        team.set_board("orders", "Alex", {}, None)
+        self.assertEqual(store.claim_task("orders", "t-two", "Codex")["status"], "in_progress")
+        for bad in ({"wip": {"later": 2}}, {"wip": {"todo": 0}}, {"wip_per_owner": 100}, {"wip_per_owner": "2"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                team.set_board("orders", "Alex", **bad)
+
+
 class CommentAndChecklistTests(Database):
     """Replies, @mentions, the author's corrections, checklists and the trash."""
 
@@ -339,6 +371,12 @@ class CommentAndChecklistTests(Database):
         self.assertEqual(team.get_task("orders", "t-retry")["history"][-1]["reply_to"], asked["comment_id"])
         with self.assertRaises(PermissionError):
             team.edit_comment("orders", "t-retry", asked["comment_id"], "Codex", "Mine now")
+        store.comment_task("orders", "t-retry", "Alex", "From GitHub", origin={"service": "github"})
+        mirrored = team.get_task("orders", "t-retry")["history"][-1]
+        for change in (lambda: team.edit_comment("orders", "t-retry", mirrored["comment_id"], "Alex", "Here"),
+                       lambda: team.delete_comment("orders", "t-retry", mirrored["comment_id"], "Alex")):
+            with self.assertRaises(store.Conflict):  # The original stays on GitHub; it is changed there.
+                change()
         edited = team.edit_comment("orders", "t-retry", asked["comment_id"], "Alex", "Only the limit.")
         self.assertIn("edited_at", edited)
         self.assertNotIn("mentions", edited)

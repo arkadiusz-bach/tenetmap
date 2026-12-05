@@ -7,6 +7,8 @@ import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import { safeUrl } from './GitHubSync.jsx';
 import {
+  DateInput,
+  DueChip,
   ChecklistEditor,
   LabelChip,
   LabelsInput,
@@ -278,8 +280,10 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
         )}
       </div>
       <h3>{task.label}</h3>
-      {(task.priority || task.labels?.length > 0) && (
+      {(task.priority || task.labels?.length > 0 || task.due || task.start) && (
         <div className="taskmarks">
+          {task.start && <span className="taskprio">{t('Starts {date}', { date: task.start })}</span>}
+          <DueChip task={task} />
           {task.priority && (
             <span className="taskprio">
               <PriorityIcon value={task.priority} /> {PRIORITY_NAMES[task.priority] || task.priority}
@@ -507,6 +511,8 @@ function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }
     anchors: task.anchors || [],
     depends: task.depends || [],
     checklist: task.checklist || [],
+    start: task.start || null,
+    due: task.due || null,
   };
   const [form, setForm] = useState(initial);
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
@@ -545,6 +551,14 @@ function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }
         <label className="field">
           {t('Priority')}
           <PrioritySelect value={form.priority} onChange={set('priority')} />
+        </label>
+        <label className="field">
+          {t('Start')}
+          <DateInput value={form.start} max={form.due} onChange={set('start')} label={t('Start')} />
+        </label>
+        <label className="field">
+          {t('Due')}
+          <DateInput value={form.due} min={form.start} onChange={set('due')} label={t('Due')} />
         </label>
       </div>
       <div className="field">

@@ -892,3 +892,77 @@
   outline-offset: -2px;
   border-radius: 8px;
 }
+
+/* Due days, limits, compact cards and saved views. */
+.board-chip.due.today,
+.board-chip.due.soon {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.board-chip.due.overdue {
+  background: color-mix(in srgb, #e0443a 16%, transparent);
+  color: #d0392f;
+  font-weight: 600;
+}
+.board-column .count.over {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #e0443a 16%, transparent);
+  color: #d0392f;
+  font-weight: 600;
+}
+.board-card.slim .board-card-open {
+  gap: 3px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.board-card.slim .board-card-id {
+  display: none;
+}
+.board-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.board-icon-btn.sel {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.board-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.board-limits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.board-limits p {
+  margin: 0;
+}
+.board-limits-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.board-limits-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.board-limits-grid input {
+  width: 90px;
+}

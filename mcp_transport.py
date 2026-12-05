@@ -154,7 +154,9 @@ TOOLS = [
           "criteria": STRING, "owner": STRING, "reviewer": STRING,
           "priority": {"type": "string", "enum": list(store.TASK_PRIORITIES)}, "labels": TEXT_LIST,
           "checklist": {**TEXT_LIST, "description": "Steps of the work as a checklist; the assignee ticks them with "
-                        "check_item."}},
+                        "check_item."},
+          "start": {"type": "string", "description": "First day of the work, YYYY-MM-DD."},
+          "due": {"type": "string", "description": "Due date, YYYY-MM-DD."}},
          ["project_id", "task_id", "label", "anchors"]),
     tool("claim_task", "Atomically claim available work as the authenticated agent. Wait for success before starting work. "
          "If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. "

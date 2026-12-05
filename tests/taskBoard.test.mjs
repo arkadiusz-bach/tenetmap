@@ -9,7 +9,10 @@ import {
   labelColor,
   laneChange,
   lanesOf,
+  addDays,
+  dueState,
   nextInColumn,
+  parseQuick,
   projectLabels,
   queueOrder,
   sortList,
@@ -96,4 +99,26 @@ test('the list sorts by a column and keeps the queue order in ties', () => {
   assert.deepEqual(sortList(tasks, 'priority').map((task) => task.id), ['c', 'a', 'b', 'd', 'e', 'f']);
   assert.deepEqual(sortList(tasks, 'status').map((task) => task.id), ['c', 'a', 'b', 'f', 'd', 'e']);
   assert.deepEqual(sortList(tasks, 'label', true).map((task) => task.id)[0], 'e');
+});
+
+test('due days: overdue, today, this week', () => {
+  const day = '2026-12-05';
+  assert.equal(addDays('2026-12-30', 7), '2027-01-06');
+  assert.equal(dueState({ status: 'todo', due: '2026-12-04' }, day), 'overdue');
+  assert.equal(dueState({ status: 'todo', due: day }, day), 'today');
+  assert.equal(dueState({ status: 'review', due: '2026-12-12' }, day), 'soon');
+  assert.equal(dueState({ status: 'todo', due: '2026-12-13' }, day), '');
+  assert.equal(dueState({ status: 'done', due: '2026-12-01' }, day), '');
+  const dated = [{ id: 'x', status: 'todo', due: '2026-12-01' }, { id: 'y', status: 'todo', due: '2026-12-08' }, { id: 'z', status: 'todo' }];
+  const ids = (quick) => filterBoard(dated, { quick, day }).map((task) => task.id);
+  assert.deepEqual(ids('overdue'), ['x']);
+  assert.deepEqual(ids('week'), ['x', 'y']);
+  assert.deepEqual(sortList(dated, 'due').map((task) => task.id), ['x', 'y', 'z']);
+});
+
+test('the quick-add line takes labels, a person and a priority', () => {
+  assert.deepEqual(parseQuick('Fix #ui login @codex !high #UI', members),
+    { labels: ['ui'], owner: 'Codex', priority: 'high', label: 'Fix login' });
+  assert.deepEqual(parseQuick('Mail @nobody !soon', members), { labels: [], owner: null, priority: null, label: 'Mail @nobody !soon' });
+  assert.equal(parseQuick('x !1', members).priority, 'urgent');
 });

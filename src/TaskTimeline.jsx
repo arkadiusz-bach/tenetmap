@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TASK_EVENTS } from './team.mjs';
+import { PRIORITY_NAMES } from './taskBoard.mjs';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import { safeUrl } from './GitHubSync.jsx';
@@ -69,11 +70,27 @@ const FIELD_NAMES = {
   priority: t('priority'),
   labels: t('labels'),
   checklist: t('checklist'),
+  start: t('start'),
+  due: t('due date'),
 };
+
+// An old or a new value of a field in the history of edits.
+function shown(field, value) {
+  if (value == null || value === '' || (Array.isArray(value) && !value.length)) return '—';
+  if (field === 'priority') return PRIORITY_NAMES[value] || value;
+  return Array.isArray(value) ? value.join(', ') : String(value);
+}
 
 function entryText(e) {
   if (e.event === 'task_checked') return (e.done ? '☑ ' : '☐ ') + e.text;
-  if (e.event === 'task_edited') return (e.fields || []).map((f) => FIELD_NAMES[f] || f).join(', ');
+  if (e.event === 'task_edited')
+    return (e.fields || [])
+      .map((f) => {
+        const change = e.before_after?.[f];
+        const name = FIELD_NAMES[f] || f;
+        return change ? name + ': ' + shown(f, change[0]) + ' → ' + shown(f, change[1]) : name;
+      })
+      .join('; ');
   return e.comment || e.note || e.feedback || (e.event === 'task_result' ? e.result : '') || e.question || e.answer;
 }
 
@@ -84,7 +101,7 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [] }) {
   const after = e.after || AFTER[e.event];
   const comment = e.event === 'task_comment';
   const text = entryText(e);
-  const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at;
+  const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at && !e.origin;
   async function save() {
     const value = draft.trim();
     if (!value) return;
@@ -128,7 +145,7 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [] }) {
               {' · '}
               {safeUrl(e.origin.url) ? (
                 <a className="tl-origin" href={safeUrl(e.origin.url)} target="_blank" rel="noreferrer"
-                  title={t('A comment written on GitHub')}>{t('from GitHub')}</a>
+                  title={t('A comment written on GitHub. Change it there.')}>{t('from GitHub')}</a>
               ) : (
                 <span className="tl-origin">{t('from GitHub')}</span>
               )}

@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Bot, ChevronDown, ChevronUp, ChevronsUp, Equal, Minus, X } from 'lucide-react';
-import { LABEL_COLORS, PRIORITIES, PRIORITY_NAMES, labelColor } from './taskBoard.mjs';
+import { ArrowDown, ArrowUp, Bot, CalendarDays, ChevronDown, ChevronUp, ChevronsUp, Equal, Minus, X } from 'lucide-react';
+import { LABEL_COLORS, PRIORITIES, PRIORITY_NAMES, dueState, labelColor, today } from './taskBoard.mjs';
 import { elementName, initials, memberByName } from './team.mjs';
 import { language, t } from './i18n.mjs';
 import './taskBoard.css';
@@ -18,6 +18,22 @@ export function PriorityIcon({ value, size = 13 }) {
     <span className={'prio prio-' + value} title={t('Priority: {name}', { name: PRIORITY_NAMES[value] || value })}>
       <Icon size={size} aria-hidden="true" />
       <span className="sr-only">{PRIORITY_NAMES[value] || value}</span>
+    </span>
+  );
+}
+
+const DUE_NAMES = { overdue: t('Overdue'), today: t('Due today'), soon: t('Due soon') };
+
+// The due day of a task, red when it has passed and the task is not done.
+export function DueChip({ task, day = today() }) {
+  if (!task.due) return null;
+  const state = dueState(task, day);
+  const date = new Date(task.due + 'T12:00:00');
+  const text = date.toLocaleDateString(language, { day: 'numeric', month: 'short' });
+  return (
+    <span className={'board-chip due' + (state ? ' ' + state : '')}
+      title={(DUE_NAMES[state] ? DUE_NAMES[state] + ' · ' : '') + t('Due {date}', { date: task.due })}>
+      <CalendarDays size={11} aria-hidden="true" /> {text}
     </span>
   );
 }
@@ -255,5 +271,13 @@ export function ChecklistEditor({ value = [], onChange, disabled }) {
         }}
         onBlur={add} />
     </div>
+  );
+}
+
+// A day of a task as a date field; an empty field clears it.
+export function DateInput({ value, onChange, label, min, max, disabled }) {
+  return (
+    <input type="date" aria-label={label} value={value || ''} min={min || undefined} max={max || undefined}
+      disabled={disabled} onChange={(e) => onChange(e.target.value || null)} />
   );
 }

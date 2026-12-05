@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bookmark,
   Check,
   Columns3,
+  Gauge,
+  Rows3,
   Ellipsis,
   GitBranch,
   Keyboard,
@@ -21,6 +24,7 @@ import { GitHubBadge } from './GitHubSync.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import {
   Avatar,
+  DueChip,
   LabelChip,
   MemberSelect,
   PriorityIcon,
@@ -41,9 +45,13 @@ import {
   filterBoard,
   laneChange,
   lanesOf,
+  dueState,
   nextInColumn,
+  overLimit,
+  parseQuick,
   projectLabels,
   sortList,
+  today,
 } from './taskBoard.mjs';
 import { language, t, tn } from './i18n.mjs';
 import './taskBoard.css';
@@ -330,7 +338,7 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
     <li
       data-id={task.id}
       className={'board-card' + (waiting ? ' waiting' : '') + (dragging ? ' dragging' : '') +
-        (task.priority ? ' p-' + task.priority : '')}
+        (task.priority ? ' p-' + task.priority : '') + (ctx.compact ? ' slim' : '')}
       draggable={menu !== task.id}
       onDragStart={(e) => onDragStart(e, task)}
       onDragEnd={onDragEnd}
@@ -343,12 +351,12 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
           {issue && <span className="board-chip issue" title={t('Issue #{number} on GitHub', { number: issue.number })}>#{issue.number}</span>}
         </span>
         <strong>{task.label || task.id}</strong>
-        {task.labels?.length > 0 && (
+        {task.labels?.length > 0 && !ctx.compact && (
           <span className="board-card-labels">
             {task.labels.map((name) => <LabelChip key={name} name={name} />)}
           </span>
         )}
-        {anchor && (
+        {anchor && !ctx.compact && (
           <span className="board-card-anchor" title={t('Pinned to the map element')}>
             <MapPin size={11} aria-hidden="true" />
             <span>{anchor.label || anchor.id}</span>
@@ -365,6 +373,7 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
               <GitBranch size={11} aria-hidden="true" /> {t('waits for {count}', { count: unmet.length })}
             </span>
           )}
+          <DueChip task={task} day={ctx.day} />
           {waiting && <span className="board-chip you">{t('Waits for you')}</span>}
           {task.status === 'in_progress' && task.review_feedback && <span className="board-chip fix">{t('Changes')}</span>}
           {task.rules_drift?.length > 0 && <span className="board-chip drift">{t('To check')}</span>}
@@ -380,7 +389,7 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
               <MessageCircleQuestion size={11} aria-hidden="true" /> {asked}
             </span>
           )}
-          {task.updated_at && <span className="board-card-age">{sinceText(task.updated_at)}</span>}
+          {task.updated_at && !ctx.compact && <span className="board-card-age">{sinceText(task.updated_at)}</span>}
         </span>
       </button>
       <button type="button" className="board-card-menu" aria-haspopup="menu" aria-expanded={menu === task.id}
@@ -410,9 +419,12 @@ function QuickAdd({ ctx, lane, onDone }) {
   async function submit(e) {
     e.preventDefault();
     if (!ready || ctx.busy) return;
-    const body = { action: 'create', label: label.trim(), anchors: [anchor] };
-    if (owner) body.owner = owner;
-    if (priority) body.priority = priority;
+    const typed = parseQuick(label, activeMembers(ctx.members));
+    if (!typed.label) return;
+    const body = { action: 'create', label: typed.label, anchors: [anchor] };
+    if (typed.owner || owner) body.owner = typed.owner || owner;
+    if (typed.priority || priority) body.priority = typed.priority || priority;
+    if (typed.labels.length) body.labels = typed.labels;
     const created = await ctx.request(body);
     if (created) {
       ctx.setLastAnchor(anchor);
@@ -422,7 +434,8 @@ function QuickAdd({ ctx, lane, onDone }) {
   return (
     <form className="board-add" onSubmit={submit} onKeyDown={(e) => e.key === 'Escape' && onDone()}>
       <input autoFocus value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t('Title of the task')}
-        placeholder={t('What needs to be done?')} maxLength={300} />
+        placeholder={t('What needs to be done?')} maxLength={300}
+        title={t('Words like #label, @person and !high set the labels, the assignee and the priority.')} />
       <SearchPicker single options={ctx.elementChoices} value={anchor} onChange={setAnchor}
         label={t('Map element')} placeholder={t('Map element (required)')} />
       <div className="board-add-row">
@@ -440,12 +453,16 @@ function QuickAdd({ ctx, lane, onDone }) {
   );
 }
 
-function ColumnHead({ status, count, onAdd }) {
+function ColumnHead({ status, count, limit, onAdd }) {
+  const over = overLimit(count, limit);
   return (
     <h3>
       <span className={'status ' + status}><i aria-hidden="true" />{TASK_STATUSES[status] || status}</span>
       <span className="board-column-tools">
-        <span className="count">{count}</span>
+        <span className={'count' + (over ? ' over' : '')}
+          title={limit ? (over ? t('More than the limit of {limit}', { limit }) : t('Limit: {limit}', { limit })) : ''}>
+          {limit ? count + ' / ' + limit : count}
+        </span>
         {status === 'todo' && (
           <button type="button" className="board-add-btn" aria-label={t('Add a task')} title={t('Add a task')}
             onClick={onAdd}>
@@ -488,7 +505,7 @@ function Column({ status, lane, list, ctx, compact = false }) {
   return (
     <section className={'board-column ' + status + (compact ? ' compact' : '') + (here ? ' over' + (action?.kind === 'refuse' ? ' refuse' : '') : '')}
       aria-label={TASK_STATUSES[status] || status}>
-      {!compact && <ColumnHead status={status} count={list.length} onAdd={() => setAdding((v) => !v)} />}
+      {!compact && <ColumnHead status={status} count={list.length} limit={ctx.wip[status]} onAdd={() => setAdding((v) => !v)} />}
       {adding && !compact && <QuickAdd ctx={ctx} lane={lane} onDone={() => setAdding(false)} />}
       {here && action?.kind === 'refuse' && <p className="board-drop-note" role="status">{action.reason}</p>}
       {here && action?.kind === 'accept' && <p className="board-drop-note ok">{t('Drop to accept the result')}</p>}
@@ -595,6 +612,7 @@ function ListView({ tasks, ctx, selected, setSelected }) {
             {header('status', t('State'))}
             {header('priority', t('Priority'))}
             {header('owner', t('Assignee'))}
+            {header('due', t('Due'))}
             <th>{t('Labels')}</th>
             <th>{t('Map element')}</th>
             {header('updated', t('Changed'))}
@@ -623,6 +641,7 @@ function ListView({ tasks, ctx, selected, setSelected }) {
                     <span className={task.owner ? '' : 'none'}>{task.owner || t('Unassigned')}</span>
                   </span>
                 </td>
+                <td>{task.due ? <DueChip task={task} day={ctx.day} /> : <span className="muted">—</span>}</td>
                 <td><span className="board-card-labels">{(task.labels || []).map((name) => <LabelChip key={name} name={name} />)}</span></td>
                 <td className="muted">{anchor ? anchor.label || anchor.id : '—'}</td>
                 <td className="muted">{task.updated_at ? sinceText(task.updated_at) : '—'}</td>
@@ -697,6 +716,76 @@ function BulkBar({ tasks, ctx, selected, setSelected }) {
 }
 
 // github is the state of the project's mirror on GitHub with the issue of each task, or null without a connection.
+// Filters, rows and the view saved under a name, in this browser only.
+function SavedViews({ views, setViews, current, onApply }) {
+  const save = () => {
+    const name = window.prompt(t('Name of the view'))?.trim();
+    if (!name) return;
+    setViews([...views.filter((v) => v.name !== name), { ...current, name: name.slice(0, 40) }]);
+  };
+  return (
+    <span className="board-views">
+      <Bookmark size={14} aria-hidden="true" />
+      <select aria-label={t('Saved views')} value="" onChange={(e) => {
+        const value = e.target.value;
+        if (value === '+') save();
+        else if (value.startsWith('-')) setViews(views.filter((v) => v.name !== value.slice(1)));
+        else if (value) onApply(views.find((v) => v.name === value));
+      }}>
+        <option value="">{t('Views')}</option>
+        {views.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
+        <option value="+">{t('Save this view…')}</option>
+        {views.length > 0 && (
+          <optgroup label={t('Delete a view')}>
+            {views.map((v) => <option key={'-' + v.name} value={'-' + v.name}>{t('Delete {name}', { name: v.name })}</option>)}
+          </optgroup>
+        )}
+      </select>
+    </span>
+  );
+}
+
+// The owner's work-in-progress limits: a column over its limit turns red, and an agent with as many tasks in
+// progress as the limit per assignee cannot take another one.
+function Limits({ board, busy, request, onClose, notify }) {
+  const [wip, setWip] = useState(() => ({ ...(board?.wip || {}) }));
+  const [perOwner, setPerOwner] = useState(board?.wip_per_owner || '');
+  const number = (value) => (value === '' || value == null ? null : Math.max(1, Math.min(99, Number(value) || 1)));
+  async function save(e) {
+    e.preventDefault();
+    const limits = Object.fromEntries(COLUMNS.filter((c) => c !== 'done').map((c) => [c, number(wip[c])]));
+    const saved = await request({ action: 'board', wip: limits, wip_per_owner: number(perOwner) });
+    if (saved) {
+      notify(t('Limits saved.'));
+      onClose();
+    }
+  }
+  return (
+    <form className="board-limits" onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <strong>{t('Work-in-progress limits')}</strong>
+      <p className="muted">{t('A column over its limit turns red. An assignee at the limit cannot take one more task.')}</p>
+      <div className="board-limits-grid">
+        {COLUMNS.filter((c) => c !== 'done').map((status) => (
+          <label key={status}>
+            <span>{TASK_STATUSES[status]}</span>
+            <input type="number" min="1" max="99" value={wip[status] ?? ''} placeholder={t('none')}
+              onChange={(e) => setWip({ ...wip, [status]: e.target.value })} />
+          </label>
+        ))}
+        <label>
+          <span>{t('In progress per assignee')}</span>
+          <input type="number" min="1" max="99" value={perOwner} placeholder={t('none')}
+            onChange={(e) => setPerOwner(e.target.value)} />
+        </label>
+      </div>
+      <div className="board-add-row">
+        <button type="submit" className="btn small primary" disabled={busy}>{t('Save')}</button>
+        <button type="button" className="btn small" onClick={onClose}>{t('Close')}</button>
+      </div>
+    </form>
+  );
+}
+
 // request sends one change of a task and resolves to the answer (undefined after an error, which the app shows);
 // requestAll sends several in order and resolves to true when all were saved.
 export default function TaskBoard({ tasks, project, members, me, busy, github = null, onGitHub, onOpen, request, requestAll }) {
@@ -719,6 +808,11 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
   const [selected, setSelected] = useState(() => new Set());
   const [lastAnchor, setLastAnchor] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [compact, setCompact] = useStored('compact', false);
+  const [views, setViews] = useStored('views', []);
+  const [showLimits, setShowLimits] = useState(false);
+  const day = today();
+  const wip = project?.board?.wip || {};
   const nodes = project?.nodes || [];
   const edges = project?.edges || [];
   const elements = useMemo(() => new Map([...nodes, ...edges].map((e) => [e.id, e])), [nodes, edges]);
@@ -728,8 +822,8 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
   const owners = useMemo(() => [...new Set(tasks.map((task) => task.owner).filter(Boolean))].sort(), [tasks]);
   const labels = useMemo(() => projectLabels(tasks), [tasks]);
   const shown = useMemo(
-    () => filterBoard(tasks, { query, owner, priority, label, quick, me, members }),
-    [tasks, query, owner, priority, label, quick, me, members],
+    () => filterBoard(tasks, { query, owner, priority, label, quick, me, members, day }),
+    [tasks, query, owner, priority, label, quick, me, members, day],
   );
   const lanes = useMemo(() => lanesOf(shown, groupBy, { me, elements }), [shown, groupBy, me, elements]);
   const waiting = useMemo(() => tasks.filter((task) => waitsFor(task, me)).length, [tasks, me]);
@@ -816,6 +910,9 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     edit,
     adding,
     setAdding,
+    compact,
+    day,
+    wip,
     seen,
     history: project?.history || EMPTY,
     remove: (task) => setDecision({ kind: 'delete', task }),
@@ -864,6 +961,16 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     );
   }
   const filtered = query || owner || priority || label || quick !== 'all';
+  const current = { query, owner, priority, label, quick, groupBy, view };
+  const applyView = (saved) => {
+    setQuery(saved.query || '');
+    setOwner(saved.owner || '');
+    setPriority(saved.priority || '');
+    setLabel(saved.label || '');
+    setQuick(saved.quick || 'all');
+    setGroupBy(saved.groupBy || '');
+    setView(saved.view || 'board');
+  };
   return (
     <div className="task-board">
       <div className="board-tools">
@@ -907,6 +1014,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
             {GROUPS.map(([key, name]) => <option key={key} value={key}>{key ? t('Rows: {name}', { name }) : name}</option>)}
           </select>
         )}
+        <SavedViews views={views} setViews={setViews} current={current} onApply={applyView} />
         <span className="muted">{filtered ? t('{shown} of {count}', { shown: shown.length, count: tasks.length }) : ''}</span>
         <div className="board-view" role="group" aria-label={t('View')}>
           <button type="button" aria-pressed={view === 'board'} className={view === 'board' ? 'sel' : ''}
@@ -918,6 +1026,16 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
             <List size={15} aria-hidden="true" />
           </button>
         </div>
+        {view === 'board' && (
+          <button type="button" className={'board-icon-btn' + (compact ? ' sel' : '')} aria-pressed={compact}
+            onClick={() => setCompact(!compact)} title={t('Compact cards')} aria-label={t('Compact cards')}>
+            <Rows3 size={15} aria-hidden="true" />
+          </button>
+        )}
+        <button type="button" className={'board-icon-btn' + (showLimits ? ' sel' : '')} aria-pressed={showLimits}
+          onClick={() => setShowLimits((v) => !v)} title={t('Work-in-progress limits')} aria-label={t('Work-in-progress limits')}>
+          <Gauge size={15} aria-hidden="true" />
+        </button>
         {project?.trash?.length > 0 && (
           <button type="button" className={'board-trash-btn' + (showTrash ? ' sel' : '')} aria-pressed={showTrash}
             onClick={() => setShowTrash((v) => !v)} title={t('Deleted tasks wait here for 30 days')}>
@@ -940,6 +1058,9 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
           )}
         </p>
       )}
+      {showLimits && (
+        <Limits board={project?.board} busy={busy} request={send} onClose={() => setShowLimits(false)} notify={notify} />
+      )}
       {showTrash && <Trash items={project?.trash || []} busy={busy} request={send} onClose={() => setShowTrash(false)} />}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       <datalist id="board-label-list">{labels.map((name) => <option key={name} value={name} />)}</datalist>
@@ -955,7 +1076,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
               {COLUMNS.map((status) => (
                 <section key={status} className={'board-column ' + status} aria-label={TASK_STATUSES[status]}>
                   <ColumnHead status={status} count={shown.filter((task) => task.status === status).length}
-                    onAdd={() => setAdding((v) => !v)} />
+                    limit={wip[status]} onAdd={() => setAdding((v) => !v)} />
                   {status === 'todo' && adding && <QuickAdd ctx={ctx} lane="" onDone={() => setAdding(false)} />}
                 </section>
               ))}

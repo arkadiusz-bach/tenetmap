@@ -19,6 +19,8 @@ export const QUICK_FILTERS = [
   ['mine', t('Mine')],
   ['agents', t('Agents')],
   ['unassigned', t('Unassigned')],
+  ['overdue', t('Overdue')],
+  ['week', t('Due this week')],
 ];
 export const GROUPS = [
   ['', t('No rows')],
@@ -103,7 +105,29 @@ export function areaOf(task, elements) {
   return element ? { id: element.id, label: element.label || element.id } : null;
 }
 
-export function matchesQuick(task, quick, { me, members }) {
+// Today as YYYY-MM-DD in the viewer's own time zone, the form of the start and due days of a task.
+export function today(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+}
+
+// A day moved by a number of days, both as YYYY-MM-DD.
+export function addDays(day, count) {
+  const [y, m, d] = day.split('-').map(Number);
+  return today(new Date(y, m - 1, d + count));
+}
+
+// How pressing the due day of an open task is: 'overdue' after it, 'today', 'soon' within a week, else ''.
+export function dueState(task, day = today()) {
+  if (!task.due || task.status === 'done') return '';
+  if (task.due < day) return 'overdue';
+  if (task.due === day) return 'today';
+  return task.due <= addDays(day, 7) ? 'soon' : '';
+}
+
+export function matchesQuick(task, quick, { me, members, day }) {
+  if (quick === 'overdue') return dueState(task, day) === 'overdue';
+  if (quick === 'week') return Boolean(dueState(task, day));
   if (quick === 'waiting') return waitsFor(task, me);
   if (quick === 'mine') return task.owner === me && task.status !== 'done';
   if (quick === 'agents') return memberByName(members, task.owner)?.kind === 'agent' && task.status !== 'done';
@@ -112,7 +136,7 @@ export function matchesQuick(task, quick, { me, members }) {
 }
 
 // The tasks a set of filters leaves on the board.
-export function filterBoard(tasks, { query = '', owner = '', priority = '', label = '', quick = 'all', me, members } = {}) {
+export function filterBoard(tasks, { query = '', owner = '', priority = '', label = '', quick = 'all', me, members, day } = {}) {
   const q = query.trim().toLocaleLowerCase(language);
   const wanted = label.toLocaleLowerCase(language);
   return tasks.filter(
@@ -120,7 +144,7 @@ export function filterBoard(tasks, { query = '', owner = '', priority = '', labe
       (!owner || (owner === '-' ? !task.owner : task.owner === owner)) &&
       (!priority || (priority === '-' ? !task.priority : task.priority === priority)) &&
       (!label || (task.labels || []).some((name) => name.toLocaleLowerCase(language) === wanted)) &&
-      matchesQuick(task, quick, { me, members }) &&
+      matchesQuick(task, quick, { me, members, day: day || today() }) &&
       (!q ||
         [task.id, task.label, task.owner, task.description, ...(task.labels || [])].some((v) =>
           String(v || '').toLocaleLowerCase(language).includes(q),
@@ -173,6 +197,7 @@ export function sortList(tasks, key, descending = false) {
     owner: (task) => (task.owner || '￿').toLocaleLowerCase(language),
     label: (task) => (task.label || '').toLocaleLowerCase(language),
     updated: (task) => String(task.updated_at || ''),
+    due: (task) => task.due || '9999',
   }[key];
   const ordered = queueOrder(tasks);
   if (!value) return ordered;
@@ -185,4 +210,33 @@ export function sortList(tasks, key, descending = false) {
       return (x < y ? -1 : x > y ? 1 : 0) * sign || i - j;
     })
     .map(([task]) => task);
+}
+
+// The quick-add line: a title with #label, @person and !priority among its words, as on many boards.
+// A person or a priority that does not exist stays part of the title.
+export function parseQuick(text, members = []) {
+  const result = { labels: [], owner: null, priority: null };
+  const names = new Map(members.map((m) => [m.name.toLocaleLowerCase(language), m.name]));
+  const priorities = new Map([
+    ...PRIORITIES.map((p) => [p, p]),
+    ...PRIORITIES.map((p) => [PRIORITY_NAMES[p].toLocaleLowerCase(language), p]),
+    ['1', 'urgent'], ['2', 'high'], ['3', 'medium'], ['4', 'low'],
+  ]);
+  const words = [];
+  for (const word of text.trim().split(/\s+/)) {
+    const rest = word.slice(1);
+    const key = rest.toLocaleLowerCase(language);
+    if (word[0] === '#' && rest) {
+      if (!result.labels.some((name) => name.toLocaleLowerCase(language) === key)) result.labels.push(rest.slice(0, 40));
+    } else if (word[0] === '@' && names.has(key)) result.owner = names.get(key);
+    else if (word[0] === '!' && priorities.has(key)) result.priority = priorities.get(key);
+    else words.push(word);
+  }
+  result.label = words.join(' ');
+  return result;
+}
+
+// Number of cards in a column against the owner's limit for it.
+export function overLimit(count, limit) {
+  return Boolean(limit) && count > limit;
 }

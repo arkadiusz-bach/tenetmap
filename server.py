@@ -369,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("action") == "check":
             return team.check_item(data["project_id"], data["task_id"], team.owner_name(), data["item_id"],
                                    data.get("done"), owner=True)
+        if data.get("action") == "board":
+            return team.set_board(data["project_id"], team.owner_name(), data.get("wip"), data.get("wip_per_owner"))
         if data.get("action") == "restore":
             return team.restore_task(data["project_id"], data["task_id"], team.owner_name())
         # The owner's board: add, edit, move (to a column or a place in the order) and delete tasks.
