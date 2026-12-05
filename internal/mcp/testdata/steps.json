@@ -1,0 +1,3366 @@
+[
+ {
+  "fn": "team.set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "human",
+   "name": "Ola"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": null,
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": [
+    1
+   ],
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "1.0",
+    "id": 1,
+    "method": "ping"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": true,
+    "method": "ping"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 1.5,
+    "method": "ping"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": 5
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": "a",
+    "method": "ping",
+    "params": []
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": "a",
+    "method": "ping",
+    "params": null
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {}
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "1999-01-01"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "method": "ping"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "tools/list"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "method": "prompts/list"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "nope"
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "method": "prompts/get",
+    "params": {
+     "name": "nope"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_queue"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_queue",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_queue",
+     "arguments": {
+      "project_id": ""
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "method": "prompts/get",
+    "params": {
+     "name": "work_queue"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 13,
+    "method": "prompts/get",
+    "params": {
+     "name": "work_queue",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_task",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-1",
+      "stage": "x"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": 7,
+      "stage": "plan"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "method": "prompts/get",
+    "params": {
+     "name": "review_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-1",
+      "stage": null
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "method": "tools/call",
+    "params": {
+     "name": "nope"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 19,
+    "method": "tools/call",
+    "params": {
+     "name": 5
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": null
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects"
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": 5
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": -1
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": 1.0
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": true
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "extra": 1
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "method": "tools/call",
+    "params": {
+     "name": "list_work",
+     "arguments": {
+      "project_id": "orders",
+      "status": "nope"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 29,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_task_change",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-retry",
+      "values": {
+       "labels": [
+        1,
+        2
+       ],
+       "priority": "nope"
+      }
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 30,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_task_change",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-retry",
+      "values": {
+       "anchors": [
+        1
+       ]
+      }
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 31,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_map_change",
+     "arguments": {
+      "project_id": "orders",
+      "base_revision": 1,
+      "reason": "x",
+      "operations": [
+       {
+        "op": "add",
+        "kind": "node"
+       }
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 32,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_map_change",
+     "arguments": {
+      "project_id": "orders",
+      "base_revision": 1,
+      "reason": "x",
+      "operations": [
+       {
+        "op": "add",
+        "kind": "node",
+        "id": "n",
+        "values": {
+         "relation": "x",
+         "x": 1,
+         "y": 2.5
+        }
+       }
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 33,
+    "method": "tools/call",
+    "params": {
+     "name": "check_change",
+     "arguments": {
+      "project_id": "orders",
+      "description": "x",
+      "limit": -3
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 34,
+    "method": "tools/call",
+    "params": {
+     "name": "comment_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-auth",
+      "comment": "x",
+      "minutes": 0
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 35,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 36,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 37,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 38,
+    "method": "tools/call",
+    "params": {
+     "name": "list_project_diagrams",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 39,
+    "method": "tools/call",
+    "params": {
+     "name": "list_project_diagrams",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 40,
+    "method": "tools/call",
+    "params": {
+     "name": "list_project_diagrams",
+     "arguments": {
+      "project_id": "missing"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 41,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 42,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": 0
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 43,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": 1
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 44,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": 2
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 45,
+    "method": "tools/call",
+    "params": {
+     "name": "get_project_map",
+     "arguments": {
+      "project_id": "orders",
+      "max_depth": 5
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 46,
+    "method": "tools/call",
+    "params": {
+     "name": "get_submap",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 47,
+    "method": "tools/call",
+    "params": {
+     "name": "get_submap",
+     "arguments": {
+      "project_id": "orders",
+      "parent_id": "payment"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 48,
+    "method": "tools/call",
+    "params": {
+     "name": "get_submap",
+     "arguments": {
+      "project_id": "orders",
+      "parent_id": null
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 49,
+    "method": "tools/call",
+    "params": {
+     "name": "get_rules",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 50,
+    "method": "tools/call",
+    "params": {
+     "name": "get_rules",
+     "arguments": {
+      "project_id": "orders",
+      "full": true
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 51,
+    "method": "tools/call",
+    "params": {
+     "name": "get_rules",
+     "arguments": {
+      "project_id": "orders",
+      "query": "payment"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 52,
+    "method": "tools/call",
+    "params": {
+     "name": "get_rules",
+     "arguments": {
+      "project_id": "orders",
+      "ids": [
+       "nope"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 53,
+    "method": "tools/call",
+    "params": {
+     "name": "get_rules",
+     "arguments": {
+      "project_id": "orders",
+      "since_revision": 0
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 54,
+    "method": "tools/call",
+    "params": {
+     "name": "check_change",
+     "arguments": {
+      "project_id": "orders",
+      "description": "Retry a declined card payment three times"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 55,
+    "method": "tools/call",
+    "params": {
+     "name": "check_change",
+     "arguments": {
+      "project_id": "orders",
+      "description": "Retry a declined card payment",
+      "element_ids": [
+       "payment"
+      ],
+      "limit": 2
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 56,
+    "method": "tools/call",
+    "params": {
+     "name": "get_element_context",
+     "arguments": {
+      "project_id": "orders",
+      "element_id": "payment"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 57,
+    "method": "tools/call",
+    "params": {
+     "name": "get_element_context",
+     "arguments": {
+      "project_id": "orders",
+      "element_id": "nope"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 58,
+    "method": "tools/call",
+    "params": {
+     "name": "list_work",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 59,
+    "method": "tools/call",
+    "params": {
+     "name": "list_work",
+     "arguments": {
+      "project_id": "orders",
+      "status": "review"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 60,
+    "method": "tools/call",
+    "params": {
+     "name": "list_work",
+     "arguments": {
+      "project_id": "orders",
+      "mine": true
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 61,
+    "method": "tools/call",
+    "params": {
+     "name": "list_work",
+     "arguments": {
+      "project_id": "orders",
+      "owner": "Claude",
+      "mine": false
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 62,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-auth"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 63,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "nope"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 64,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "label": "New work",
+      "anchors": [
+       "payment"
+      ],
+      "owner": "claude",
+      "reviewer": "ola",
+      "priority": "high",
+      "labels": [
+       "x"
+      ],
+      "checklist": [
+       "one",
+       "two"
+      ],
+      "start": "2026-12-01",
+      "due": "2026-12-24",
+      "description": "What",
+      "criteria": "How"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 65,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-5",
+      "label": "Later",
+      "anchors": [
+       "payment"
+      ],
+      "depends": [
+       "t-auth"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 66,
+    "method": "tools/call",
+    "params": {
+     "name": "claim_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-5"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 67,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-2",
+      "label": "Bad owner",
+      "anchors": [
+       "payment"
+      ],
+      "owner": "Nobody"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 68,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-3",
+      "label": "Agent reviewer",
+      "anchors": [
+       "payment"
+      ],
+      "reviewer": "Codex"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 69,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-4",
+      "label": "No anchors",
+      "anchors": []
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 70,
+    "method": "tools/call",
+    "params": {
+     "name": "claim_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 71,
+    "method": "tools/call",
+    "params": {
+     "name": "claim_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 72,
+    "method": "tools/call",
+    "params": {
+     "name": "update_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 73,
+    "method": "tools/call",
+    "params": {
+     "name": "update_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "status": "blocked",
+      "note": "Waiting"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 74,
+    "method": "tools/call",
+    "params": {
+     "name": "update_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "status": "in_progress"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 75,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 76,
+    "method": "tools/call",
+    "params": {
+     "name": "check_item",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "item_id": "i-nope",
+      "done": true
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 77,
+    "method": "tools/call",
+    "params": {
+     "name": "comment_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "comment": "Started, @Codex please look",
+      "kind": "finding",
+      "minutes": 5
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 78,
+    "method": "tools/call",
+    "params": {
+     "name": "comment_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "comment": "x",
+      "kind": "nope"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 79,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mentions",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 80,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mentions",
+     "arguments": {
+      "project_id": "orders",
+      "all": true
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 81,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mentions",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 82,
+    "method": "tools/call",
+    "params": {
+     "name": "ack_mention",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "comment_id": "c-000000000000",
+      "state": "seen"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 83,
+    "method": "tools/call",
+    "params": {
+     "name": "link_pull_request",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "pull_request": "anna/shop#3"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 84,
+    "method": "tools/call",
+    "params": {
+     "name": "link_pull_request",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "pull_request": "nope"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 85,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 86,
+    "method": "tools/call",
+    "params": {
+     "name": "get_inbox",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 87,
+    "method": "tools/call",
+    "params": {
+     "name": "get_inbox",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 88,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_task_change",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "values": {
+       "label": "Better"
+      },
+      "reason": "Clearer"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 89,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_task_change",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "values": {
+       "priority": null,
+       "pulls": [
+        "anna/shop#4"
+       ]
+      }
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 90,
+    "method": "tools/call",
+    "params": {
+     "name": "list_reviews",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 91,
+    "method": "tools/call",
+    "params": {
+     "name": "list_reviews",
+     "arguments": {
+      "project_id": "orders",
+      "stage": "plan"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 92,
+    "method": "tools/call",
+    "params": {
+     "name": "list_reviews",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 93,
+    "method": "tools/call",
+    "params": {
+     "name": "get_review_brief",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-copy"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 94,
+    "method": "tools/call",
+    "params": {
+     "name": "submit_review",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-copy",
+      "stage": "result",
+      "verdict": "ok",
+      "summary": "Fine",
+      "findings": [
+       "One"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 95,
+    "method": "tools/call",
+    "params": {
+     "name": "submit_review",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "t-copy",
+      "stage": "result",
+      "verdict": "nope",
+      "summary": "Fine"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 96,
+    "method": "tools/call",
+    "params": {
+     "name": "record_result",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "result": "Done",
+      "request_id": "r1",
+      "code": {
+       "commits": [
+        "abc1234 Fix"
+       ],
+       "pull_request": "https://github.com/anna/shop/pull/3",
+       "summary": "Tests"
+      }
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 97,
+    "method": "tools/call",
+    "params": {
+     "name": "record_result",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-1",
+      "result": "Done",
+      "request_id": "r1",
+      "code": {
+       "other": 1
+      }
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 98,
+    "method": "tools/call",
+    "params": {
+     "name": "ask_owner",
+     "arguments": {
+      "project_id": "orders",
+      "question": "Which bank?",
+      "request_id": "q1",
+      "element_id": "payment",
+      "options": [
+       "A",
+       "B"
+      ],
+      "context": "Both work"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 99,
+    "method": "tools/call",
+    "params": {
+     "name": "ask_owner",
+     "arguments": {
+      "project_id": "orders",
+      "question": "Which?",
+      "request_id": "q2"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 100,
+    "method": "tools/call",
+    "params": {
+     "name": "get_question",
+     "arguments": {
+      "project_id": "orders",
+      "question_id": "q-00000000"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 101,
+    "method": "tools/call",
+    "params": {
+     "name": "list_questions",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 102,
+    "method": "tools/call",
+    "params": {
+     "name": "list_questions",
+     "arguments": {
+      "project_id": "orders",
+      "mine": true
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Codex",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 103,
+    "method": "tools/call",
+    "params": {
+     "name": "list_questions",
+     "arguments": {
+      "project_id": "orders",
+      "status": "open",
+      "mine": false
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 104,
+    "method": "tools/call",
+    "params": {
+     "name": "list_questions",
+     "arguments": {
+      "project_id": "orders",
+      "status": "nope"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 105,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_map_change",
+     "arguments": {
+      "project_id": "orders",
+      "base_revision": {
+       "$ref": [
+        117,
+        "revision"
+       ]
+      },
+      "reason": "Rename",
+      "operations": [
+       {
+        "op": "update",
+        "kind": "node",
+        "id": "payment",
+        "values": {
+         "label": "Card payment"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 106,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_map_change",
+     "arguments": {
+      "project_id": "fresh",
+      "project_name": "Fresh",
+      "base_revision": 0,
+      "reason": "New",
+      "operations": [
+       {
+        "op": "add",
+        "kind": "node",
+        "id": "a",
+        "values": {
+         "label": "A",
+         "type": "process",
+         "x": 0,
+         "y": 0
+        }
+       }
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 107,
+    "method": "tools/call",
+    "params": {
+     "name": "propose_map_change",
+     "arguments": {
+      "project_id": "orders",
+      "base_revision": 0,
+      "reason": "Old",
+      "operations": []
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 108,
+    "method": "tools/call",
+    "params": {
+     "name": "list_change_proposals",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 109,
+    "method": "tools/call",
+    "params": {
+     "name": "list_change_proposals",
+     "arguments": {
+      "project_id": "orders"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 110,
+    "method": "tools/call",
+    "params": {
+     "name": "list_change_proposals",
+     "arguments": {}
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 111,
+    "method": "tools/call",
+    "params": {
+     "name": "list_change_proposals",
+     "arguments": {
+      "project_id": "fresh"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 112,
+    "method": "tools/call",
+    "params": {
+     "name": "list_project_diagrams",
+     "arguments": {
+      "project_id": "fresh"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 113,
+    "method": "server/discover",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "server/discover"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 114,
+    "method": "tools/list",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/list"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 115,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 116,
+    "method": "prompts/list",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "prompts/list"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 117,
+    "method": "prompts/get",
+    "params": {
+     "name": "work_queue",
+     "arguments": {
+      "project_id": "orders"
+     },
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "prompts/get",
+    "Mcp-Name": "work_queue"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 118,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {},
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "list_projects"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 119,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {},
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "=?base64?bGlzdF9wcm9qZWN0cw==?="
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 120,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {},
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "=?base64?bGlzd?="
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 121,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {},
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "=?base64?/w==?="
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 122,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "arguments": {},
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "get_task"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 123,
+    "method": "tools/call",
+    "params": {
+     "name": "list_projects",
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 124,
+    "method": "tools/call",
+    "params": {
+     "name": "nope",
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "nope"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 125,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {},
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": "get_task"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 126,
+    "method": "nope",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "nope"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 127,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "tools/list"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 128,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 129,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 130,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2025-06-18",
+      "io.modelcontextprotocol/clientCapabilities": {}
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 131,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+     }
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 132,
+    "method": "ping",
+    "params": {
+     "_meta": {}
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 133,
+    "method": "ping",
+    "params": {
+     "_meta": []
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "ping"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2030-01-01"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": true,
+    "method": "ping"
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2030-01-01"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": [],
+   "headers": {
+    "MCP-Protocol-Version": "2030-01-01"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": [],
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "1.0",
+    "id": 1,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-03-26"
+    }
+   },
+   "headers": {
+    "MCP-Protocol-Version": "2026-07-28"
+   },
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 1.5,
+    "method": "ping",
+    "params": {
+     "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ }
+]
