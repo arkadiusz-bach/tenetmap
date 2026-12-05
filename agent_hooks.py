@@ -8,6 +8,8 @@ session-start  The binding rules index (fits the hook output caps). Remembers th
                the session.
 prompt         The rules that changed on the map since the revision this session last saw, with
                their full text, and the rules that clearly match the prompt's words (check_change).
+Both also list comments that call agents by @name and wait for an answer: all open ones at the
+start, then the ones written since the session's previous prompt.
                Empty otherwise. A session that never got the index (the map was down when it
                started, or the repository was connected later) gets it with its first prompt.
 
@@ -20,6 +22,7 @@ import re
 
 from i18n import N_, _
 import store
+import team
 
 INDEX_CHARS = 9000  # Claude Code keeps only the first 10 000 characters of a hook's output.
 RELEVANT_RULES = 4
@@ -35,6 +38,13 @@ CHANGED = N_(
     "Check your plan and changes so far against them before you go on. "
     "If something conflicts with them, tell the human."
 )
+MENTIONS = N_(
+    "Comments on the map's tasks call agents by @name and wait for an answer. If one of them is you (the name of "
+    "your MCP connection), handle it: read the task with get_task and answer in the thread with comment_task "
+    "reply_to=<comment_id>, or mark it with ack_mention. list_mentions shows your whole inbox."
+)
+MENTION_LIMIT = 5
+MENTION_CHARS = 1500
 LATE = N_(
     "This session did not get the index of the project's binding rules from the map at its start, so it gets it now. "
     "Check your plan and changes so far against them before you go on."
@@ -68,6 +78,29 @@ def _seen(project_id, session):
     return None if row is None else row["revision"]
 
 
+def _seen_at(project_id, session):
+    with store._transaction() as db:
+        row = db.execute("SELECT seen_at FROM hook_sessions WHERE project_id=? AND session_id=?",
+                         (project_id, session)).fetchone()
+    return None if row is None else row["seen_at"]
+
+
+def mentions_markdown(project_id, since=None):
+    """Open mentions of agents, newest first; with since only those written after it. Empty when there are none."""
+    found = [m for m in team.open_agent_mentions(project_id) if not since or m["time"] > since]
+    if not found:
+        return ""
+    lines = [_(MENTIONS), ""]
+    for item in found[:MENTION_LIMIT]:
+        text = " ".join(item["comment"].split())
+        text = text if len(text) <= 160 else text[:159] + "…"
+        lines.append(f"- @{item['member']} · {item['task_id']} „{item['task_label'] or ''}” · comment_id "
+                     f"{item['comment_id']} · {item['actor']}: {text}")
+    if len(found) > MENTION_LIMIT:
+        lines.append(_("… and {count} more (list_mentions).", count=len(found) - MENTION_LIMIT))
+    return "\n".join(lines)[:MENTION_CHARS]
+
+
 def _remember(project_id, session, client, revision, started=False):
     now = store._now()
     # A plain transaction: the write is not a map change, so the generation that wakes the UI stays.
@@ -88,7 +121,9 @@ def session_start(project_id, payload, client, base_url=None):
     client = _client(client)
     data = store.project_rules(project_id)
     _remember(project_id, _session(payload), client, data["revision"], started=True)
-    return store.rules_markdown(data, base_url, INDEX_CHARS)
+    mentions = mentions_markdown(project_id)
+    rules = store.rules_markdown(data, base_url, INDEX_CHARS - (len(mentions) + 2 if mentions else 0))
+    return rules + ("\n\n" + mentions if mentions else "")
 
 
 def prompt(project_id, payload, client, base_url=None, relevant=None):
@@ -102,26 +137,32 @@ def prompt(project_id, payload, client, base_url=None, relevant=None):
         raise ValueError(_("relevant takes a number from 0 to 30."))
     session = _session(payload)
     seen = _seen(project_id, session)
+    since = _seen_at(project_id, session)
+    # Mentions written since this session's last prompt (all open ones after a late start); they come last.
+    mentions = mentions_markdown(project_id, since if seen is not None else None)
+    room = INDEX_CHARS - (len(mentions) + 1 if mentions else 0)
     output = []
     if seen is None:
         # The start hook failed (the map was down) or the session predates the connection.
         data = store.project_rules(project_id)
         intro = _(LATE) + "\n\n"
-        output.append(intro + store.rules_markdown(data, base_url, INDEX_CHARS - len(intro)))
+        output.append(intro + store.rules_markdown(data, base_url, room - len(intro)))
         _remember(project_id, session, client, data["revision"], started=True)
     else:
         data = store.project_rules(project_id, since_revision=seen, full=True)
         if data["count"] or data.get("removed"):
             intro = _(CHANGED) + "\n\n"
-            output.append(intro + store.rules_markdown(data, base_url, INDEX_CHARS - len(intro)))
+            output.append(intro + store.rules_markdown(data, base_url, room - len(intro)))
         _remember(project_id, session, client, data["revision"])
     text = payload.get("prompt") if isinstance(payload, dict) else None
-    budget = min(RELEVANT_CHARS, INDEX_CHARS - sum(len(part) + 1 for part in output) - 100)
+    budget = min(RELEVANT_CHARS, room - sum(len(part) + 1 for part in output) - 100)
     if relevant and isinstance(text, str) and text.strip() and budget >= 600:
         found = store.check_change(project_id, text[:PROMPT_CHARS], limit=relevant,
                                    min_score=RELEVANT_MIN_SCORE, min_terms=RELEVANT_MIN_TERMS)
         if found["rules"] or found["element_assumptions"]:
             output.append(store.check_markdown(found, base_url, budget))
+    if mentions:
+        output.append(mentions)
     return "\n".join(output)
 
 

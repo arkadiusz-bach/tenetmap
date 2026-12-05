@@ -8,6 +8,8 @@ import {
   groupByOwner,
   initials,
   isLocalReviewer,
+  mentionStates,
+  openAgentMentions,
   openQuestions,
   proposalForRevision,
   questionsFor,
@@ -116,4 +118,19 @@ test('an arrow without a label is named by the steps it joins', () => {
   assert.equal(elementName({ id: 'e-ok', label: 'Accepted', source: 'fulfill', target: 'sms' }, labelOf), 'Accepted');
   assert.equal(elementName({ id: 'fulfill', label: 'Fulfillment' }), 'Fulfillment');
   assert.equal(elementName({ id: 'gone' }), 'gone');
+});
+
+test('a mention is answered only by a reply in its thread', () => {
+  const events = [
+    { event: 'task_comment', task_id: 'a', comment_id: 'c1', actor: 'Alex', mentions: ['Codex', 'Claude'],
+      mention_states: { Claude: { state: 'seen' } } },
+    { event: 'task_comment', task_id: 'a', comment_id: 'c2', actor: 'Codex', comment: 'log' },
+    { event: 'task_comment', task_id: 'b', comment_id: 'c3', actor: 'Alex', mentions: ['Codex'] },
+    { event: 'task_comment', task_id: 'b', comment_id: 'c4', actor: 'Codex', reply_to: 'c3' },
+  ];
+  const states = mentionStates(events);
+  assert.deepEqual(states.get('c1'), [['Codex', 'open'], ['Claude', 'seen']]);
+  assert.deepEqual(states.get('c3'), [['Codex', 'answered']]);
+  const members = [{ name: 'Codex', kind: 'agent' }, { name: 'Claude', kind: 'agent' }];
+  assert.deepEqual([...openAgentMentions(events, members)], [['a', ['Codex', 'Claude']]]);
 });

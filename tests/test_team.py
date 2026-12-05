@@ -349,6 +349,40 @@ class DatesAndLimitsTests(Database):
                 team.set_board("orders", "Alex", **bad)
 
 
+class MentionInboxTests(Database):
+    """Agents find comments that call them by @name, mark them and answer in their thread; hooks remind them."""
+
+    def test_a_mention_is_open_seen_answered_or_done(self):
+        import agent_hooks
+        team.add_member("agent", "Codex")
+        team.add_comment("orders", "t-retry", "Alex", "@Codex can the limit be 3?", "comment")
+        asked = team.get_task("orders", "t-retry")["history"][-1]
+        self.assertIn("@Codex", agent_hooks.session_start("orders", {"session_id": "s1"}, "claude"))
+        inbox = team.list_mentions(None, "Codex")
+        self.assertEqual([(m["project_id"], m["comment_id"], m["state"]) for m in inbox],
+                         [("orders", asked["comment_id"], "open")])
+        # A log entry on the same task is not an answer; only a reply in the thread is.
+        team.add_comment("orders", "t-retry", "Codex", "Working on retries.")
+        team.ack_mention("orders", "t-retry", asked["comment_id"], "Codex", "seen")
+        self.assertEqual(team.list_mentions("orders", "Codex")[0]["state"], "seen")
+        team.add_comment("orders", "t-retry", "Codex", "Yes, 3.", reply_to=asked["comment_id"])
+        self.assertEqual(team.list_mentions("orders", "Codex"), [])
+        self.assertEqual(team.list_mentions("orders", "Codex", open_only=False)[0]["state"], "answered")
+        team.add_comment("orders", "t-retry", "Alex", "@Codex thanks!", "comment")
+        thanks = team.get_task("orders", "t-retry")["history"][-1]
+        # The session already saw the first mention; its next prompt brings only the new one.
+        reminder = agent_hooks.prompt("orders", {"session_id": "s1", "prompt": "go on"}, "claude", relevant=0)
+        self.assertIn(thanks["comment_id"], reminder)
+        self.assertNotIn(asked["comment_id"], reminder)
+        self.assertEqual(agent_hooks.prompt("orders", {"session_id": "s1", "prompt": "next"}, "claude", relevant=0), "")
+        team.ack_mention("orders", "t-retry", thanks["comment_id"], "Codex", "done")
+        self.assertEqual(team.list_mentions(None, "Codex"), [])
+        with self.assertRaises(PermissionError):
+            team.ack_mention("orders", "t-retry", thanks["comment_id"], "Alex", "done")
+        with self.assertRaises(ValueError):
+            team.ack_mention("orders", "t-retry", thanks["comment_id"], "Codex", "read")
+
+
 class CommentAndChecklistTests(Database):
     """Replies, @mentions, the author's corrections, checklists and the trash."""
 

@@ -125,3 +125,30 @@
   display: flex;
   gap: 6px;
 }
+
+/* Where each @mention of a comment stands. */
+.tl-mentions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 3px;
+}
+.tl-mention {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.tl-mention.open {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.tl-mention.seen {
+  background: var(--accentbg);
+  color: var(--accent);
+}
+.tl-mention.answered,
+.tl-mention.done {
+  color: var(--green);
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TASK_EVENTS } from './team.mjs';
+import { TASK_EVENTS, mentionStates } from './team.mjs';
 import { PRIORITY_NAMES } from './taskBoard.mjs';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
@@ -95,7 +95,20 @@ function entryText(e) {
 }
 
 // One entry. Comments with an ID can be answered, and their author (me) can correct or delete them.
-function Entry({ e, taskLabel, onTask, me, actions, replies = [] }) {
+const MENTION_NAMES = {
+  open: t('waiting'),
+  seen: t('seen'),
+  answered: t('answered'),
+  done: t('done'),
+};
+const MENTION_HINTS = {
+  open: (name) => t('{name} has not seen this yet.', { name }),
+  seen: (name) => t('{name} saw it and is on it.', { name }),
+  answered: (name) => t('{name} answered in this thread.', { name }),
+  done: (name) => t('{name} handled it without a reply.', { name }),
+};
+
+function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const after = e.after || AFTER[e.event];
@@ -136,6 +149,15 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [] }) {
         ) : (
           text && <Markdown className="tl-text">{text}</Markdown>
         )}
+        {mentions?.get(e.comment_id)?.length > 0 && (
+          <span className="tl-mentions">
+            {mentions.get(e.comment_id).map(([name, state]) => (
+              <span key={name} className={'tl-mention ' + state} title={MENTION_HINTS[state]?.(name)}>
+                @{name} · {MENTION_NAMES[state] || state}
+              </span>
+            ))}
+          </span>
+        )}
         <small>
           {e.actor} · {when(e.time)}
           {e.edited_at && !e.deleted_at ? ' · ' + t('edited') : ''}
@@ -163,7 +185,7 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [] }) {
         </small>
         {replies.length > 0 && (
           <ol className="task-timeline tl-replies">
-            {replies.map((r, i) => <Entry key={r.comment_id || i} e={r} me={me} actions={actions} />)}
+            {replies.map((r, i) => <Entry key={r.comment_id || i} e={r} me={me} actions={actions} mentions={mentions} />)}
           </ol>
         )}
       </div>
@@ -187,13 +209,14 @@ export default function TaskTimeline({ events, taskLabel, onTask, limit = 20, me
     }
   }
   const ordered = events.filter((e) => !(e.reply_to && ids.has(e.reply_to))).reverse();
+  const mentions = mentionStates(events);
   const shown = all ? ordered : ordered.slice(0, limit);
   return (
     <>
       <ol className="task-timeline">
         {shown.map((e, i) => (
           <Entry key={e.comment_id || i} e={e} taskLabel={taskLabel} onTask={onTask} me={me} actions={actions}
-            replies={replies.get(e.comment_id) || []} />
+            replies={replies.get(e.comment_id) || []} mentions={mentions} />
         ))}
       </ol>
       {ordered.length > shown.length && (

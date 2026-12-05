@@ -19,6 +19,41 @@ export function waitsFor(task, me) {
   return task.status === 'review' && (!task.reviewer || task.reviewer === me);
 }
 
+// Where each mention of a comment stands, as team.mention_state on the server: comment_id -> [[name, state]].
+// answered: the member replied in the comment's thread; seen or done: they marked it; otherwise open.
+export function mentionStates(events) {
+  const result = new Map();
+  (events || []).forEach((event, index) => {
+    if (event.event !== 'task_comment' || !event.mentions?.length || !event.comment_id || event.deleted_at) return;
+    const root = event.reply_to || event.comment_id;
+    const later = events.slice(index + 1);
+    result.set(
+      event.comment_id,
+      event.mentions.map((name) => {
+        const replied = later.some((e) => e.event === 'task_comment' && e.actor === name && !e.deleted_at &&
+          e.task_id === event.task_id && e.reply_to === root);
+        return [name, replied ? 'answered' : event.mention_states?.[name]?.state || 'open'];
+      }),
+    );
+  });
+  return result;
+}
+
+// Tasks with mentions of agents still waiting for them: task_id -> names.
+export function openAgentMentions(events, members) {
+  const agents = new Set((members || []).filter((m) => m.kind === 'agent' && !m.revoked).map((m) => m.name));
+  const byTask = new Map();
+  const states = mentionStates(events);
+  for (const event of events || []) {
+    for (const [name, state] of states.get(event.comment_id) || []) {
+      if (!agents.has(name) || !['open', 'seen'].includes(state)) continue;
+      if (!byTask.has(event.task_id)) byTask.set(event.task_id, []);
+      byTask.get(event.task_id).push(name);
+    }
+  }
+  return byTask;
+}
+
 export function waitingCount(tasks, me) {
   return (tasks || []).filter((task) => waitsFor(task, me)).length;
 }

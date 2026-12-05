@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AtSign,
   Bookmark,
   Check,
   Columns3,
@@ -19,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { TASK_STATUSES } from './TaskPanel.jsx';
-import { openQuestions, sinceText, waitsFor } from './team.mjs';
+import { openAgentMentions, openQuestions, sinceText, waitsFor } from './team.mjs';
 import { GitHubBadge } from './GitHubSync.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import {
@@ -384,6 +385,11 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
             </span>
           )}
           <News task={task} ctx={ctx} />
+          {ctx.mentioned.get(task.id)?.length > 0 && (
+            <span className="board-chip ask" title={t('Waits for an answer from {names}', { names: [...new Set(ctx.mentioned.get(task.id))].join(', ') })}>
+              <AtSign size={11} aria-hidden="true" /> {ctx.mentioned.get(task.id).length}
+            </span>
+          )}
           {asked > 0 && (
             <span className="board-chip ask" title={tn('{count} open question', '{count} open questions', asked)}>
               <MessageCircleQuestion size={11} aria-hidden="true" /> {asked}
@@ -827,6 +833,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
   );
   const lanes = useMemo(() => lanesOf(shown, groupBy, { me, elements }), [shown, groupBy, me, elements]);
   const waiting = useMemo(() => tasks.filter((task) => waitsFor(task, me)).length, [tasks, me]);
+  const mentioned = useMemo(() => openAgentMentions(project?.history, members), [project?.history, members]);
   useEffect(() => {
     if (!notice) return undefined;
     const timer = setTimeout(() => setNotice(null), notice.undo ? 10000 : 6000);
@@ -911,6 +918,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     adding,
     setAdding,
     compact,
+    mentioned,
     day,
     wip,
     seen,

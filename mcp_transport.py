@@ -179,11 +179,19 @@ TOOLS = [
           "reply_to": {"type": "string", "description": "comment_id of the comment you answer, e.g. one that "
                        "mentions you (list_mentions)."}},
          ["project_id", "task_id", "comment"]),
-    tool("list_mentions", "List comments that mention you as @YourName, newest first, so you see where a person or "
-         "another agent waits for you. By default only those you have not answered yet: answer with comment_task "
-         "and reply_to set to the comment_id.",
-         {**PROJECT, "all": {"type": "boolean", "description": "true also lists mentions you already answered."}},
-         PROJECT, read_only=True),
+    tool("list_mentions", "Your inbox: comments that mention you as @YourName, newest first, so you see where a "
+         "person or another agent waits for you. Check it when you start, between steps of your work and before "
+         "you stop. Without project_id it covers every project you can read. By default only open mentions (state "
+         "open, or seen when you marked it). Handle each one: answer with comment_task and reply_to set to its "
+         "comment_id (it becomes answered), or do what it asks and reply what you did. Use ack_mention seen when "
+         "you take it on but answer later, and ack_mention done for one that needs no reply.",
+         {"project_id": STRING,
+          "all": {"type": "boolean", "description": "true also lists mentions you answered or closed."}},
+         [], read_only=True),
+    tool("ack_mention", "Mark a mention of you: seen (you read it and are on it, so the person sees it is not "
+         "lost) or done (handled, no reply needed). A reply with comment_task reply_to marks it answered by itself.",
+         {**TASK, "comment_id": STRING, "state": {"type": "string", "enum": ["seen", "done"]}},
+         ["project_id", "task_id", "comment_id", "state"]),
     tool("check_item", "Tick (done true) or untick an item of the checklist of a task you are assigned to, as you "
          "finish each step. get_task shows the checklist with item ids.",
          {**TASK, "item_id": STRING, "done": {"type": "boolean"}}, ["project_id", "task_id", "item_id", "done"]),
@@ -328,7 +336,9 @@ def call_tool(name, arguments, actor, base_url, scope=None):
     if name == "comment_task":
         return team.add_comment(actor=actor, **arguments)
     if name == "list_mentions":
-        return team.list_mentions(arguments["project_id"], actor, open_only=not arguments.get("all"))
+        return team.list_mentions(arguments.get("project_id"), actor, open_only=not arguments.get("all"), scope=scope)
+    if name == "ack_mention":
+        return team.ack_mention(actor=actor, **arguments)
     if name == "check_item":
         return team.check_item(actor=actor, **arguments)
     if name == "record_result":
@@ -387,7 +397,9 @@ def handle(message, actor, base_url, scope=None):
                 "Use list_work for questions about tasks. When asked to take on existing work, claim the matching task "
                 "with claim_task before starting, keep its status current with update_task, log each meaningful step "
                 "with comment_task, tick its checklist with check_item, then submit the result with record_result. "
-                "list_mentions shows comments that wait for your answer. A new task must be pinned to map "
+                "People and other agents call you with @YourName in task comments: check list_mentions when you "
+                "start, between steps and before you stop, and answer each mention in its thread (comment_task with "
+                "reply_to) or mark it with ack_mention. A new task must be pinned to map "
                 "elements (anchors)."
             ),
         }

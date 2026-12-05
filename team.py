@@ -616,25 +616,76 @@ def delete_comment(project_id, task_id, comment_id, actor):
         return event
 
 
-def list_mentions(project_id, name, open_only=True):
-    """Comments that mention a member, newest first. open_only leaves out those the member answered since:
-    a later comment of theirs on the same task."""
-    data = store.map_data(project_id)
+# Where a mention stands for one member: open, seen (they read it), answered (they replied in its thread) or done
+# (they closed it without a reply). Agents check their mentions with list_mentions and mark them with ack_mention.
+MENTION_STATES = ("seen", "done")
+
+
+def mention_state(history, index, name):
+    event = history[index]
+    root = event.get("reply_to") or event.get("comment_id")
+    for later in history[index + 1:]:
+        if (later.get("event") == "task_comment" and later.get("actor") == name and not later.get("deleted_at")
+                and later.get("task_id") == event["task_id"] and root and later.get("reply_to") == root):
+            return "answered"
+    return ((event.get("mention_states") or {}).get(name) or {}).get("state") or "open"
+
+
+def _mentions(data, names, open_only):
     tasks = store._index(data["tasks"])
+    history = data["history"]
+    for index, event in enumerate(history):
+        if event.get("event") != "task_comment" or event.get("deleted_at"):
+            continue
+        for name in event.get("mentions", ()):
+            if name not in names:
+                continue
+            state = mention_state(history, index, name)
+            if open_only and state not in ("open", "seen"):
+                continue
+            task = tasks.get(event["task_id"])
+            yield dict(project_id=data["id"], task_id=event["task_id"], task_label=task["label"] if task else None,
+                       task_status=task["status"] if task else "deleted", task_owner=task.get("owner") if task else None,
+                       comment_id=event.get("comment_id"), reply_to=event.get("reply_to"), actor=event["actor"],
+                       time=event["time"], comment=event["comment"], member=name, state=state,
+                       answered=state == "answered")
+
+
+def list_mentions(project_id, name, open_only=True, scope=None):
+    """Comments that mention a member, newest first, in one project or (project_id None) in every project the
+    connection may read. open_only keeps those still open or only seen: not answered in their thread, not done."""
+    ids = [project_id] if project_id else [item["id"] for item in store.projects() if scope in (None, item["id"])]
     result = []
-    for index, event in enumerate(data["history"]):
-        if event.get("event") != "task_comment" or name not in event.get("mentions", ()) or event.get("deleted_at"):
-            continue
-        answered = any(later.get("event") == "task_comment" and later.get("task_id") == event["task_id"]
-                       and later.get("actor") == name for later in data["history"][index + 1:])
-        if open_only and answered:
-            continue
-        task = tasks.get(event["task_id"])
-        result.append(dict(task_id=event["task_id"], task_label=task["label"] if task else None,
-                           task_status=task["status"] if task else "deleted", comment_id=event.get("comment_id"),
-                           actor=event["actor"], time=event["time"], comment=event["comment"], answered=answered))
-    result.reverse()
+    for pid in ids:
+        result.extend(_mentions(store.map_data(pid), {name}, open_only))
+    result.sort(key=lambda item: item["time"], reverse=True)
     return result
+
+
+def open_agent_mentions(project_id):
+    """Open mentions of agent connections in a project, newest first, for the session hooks."""
+    with store._transaction() as db:
+        agents = {row["name"] for row in db.execute(
+            "SELECT name FROM members WHERE revoked IS NULL AND internal=0 AND kind='agent'")}
+    found = list(_mentions(store.map_data(project_id), agents, True))
+    found.sort(key=lambda item: item["time"], reverse=True)
+    return found
+
+
+def ack_mention(project_id, task_id, comment_id, actor, state="seen"):
+    """The mentioned member marks a mention as seen (they are on it) or done (handled without a reply)."""
+    store._text(actor, "actor")
+    if state not in MENTION_STATES:
+        raise ValueError(_("A mention is marked as seen or done."))
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        store._task(data, task_id)
+        event = store.task_comment(data, task_id, comment_id)
+        if actor not in event.get("mentions", ()):
+            raise PermissionError(_("This comment does not mention you."))
+        event.setdefault("mention_states", {})[actor] = {"state": state, "time": store._now()}
+        store._save(db, data)
+        return dict(comment_id=comment_id, member=actor, state=state)
 
 
 def check_item(project_id, task_id, actor, item_id, done, owner=False):
