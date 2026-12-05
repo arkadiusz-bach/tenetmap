@@ -718,7 +718,7 @@
    "POST /api/project/import origin={server} body={\"format\": \"tenetmap-project\", \"version\": 1, \"project\": {\"id\": \"orders\", \"name\": \"Zam\\u00f3wienia \\u2028 \u003cb\u003e\u0026\", \"revision\": 7, \"nodes\": [{\"id\": \"n1\", \"x\": 1.5, \"y\": -2e-05, \"label\": \"P\\u0142atno\\u015b\\u0107\\u0001\"}], \"edges\": [], \"tasks\": [{\"id\": \"t\"}], \"history\": [1, 2], \"empty\": {}, \"list\": []}, \"drafts\": [{\"id\": \"d1\", \"status\": \"pending\"}, {\"id\": \"d2\", \"status\": \"accepted\"}], \"results\": [{\"z\": 1, \"a\": 2}]}"
   ],
   "files": [
-   "e.ZIP 644\nsha256 650532e7eddb42809abc25b822939cee027b8b3d2e2edf63bf258f14cb0a04a5",
+   "e.ZIP 644\nsha256 38d1c914f9c42af61983b2b0ce2f57bfa46cd636323a7d896971d83b6950767e",
    "shop/ 755"
   ]
  },
@@ -728,7 +728,7 @@
   "stderr": "tenetmap import: The zip e.zip holds no project.json.\n",
   "requests": [],
   "files": [
-   "e.zip 644\nsha256 1d551542212b262ac368adde99d6dbe26c9a4467b1cf16ab9b7456b96f7d4142",
+   "e.zip 644\nsha256 74f9daac68dc9beb977331b690611c2e63975512fb0565c827a2edc0399eaf81",
    "shop/ 755"
   ]
  },

@@ -68,9 +68,10 @@ func calls(name string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	here, _ := os.Getwd() // the package folder, where a program starts without its own folder
 	for _, c := range found.([]any) {
 		call := c.(py.Dict)
-		if cwd := py.Str(call.Value("cwd")); strings.HasPrefix(cwd, os.TempDir()) {
+		if cwd := py.Str(call.Value("cwd")); strings.HasPrefix(cwd, os.TempDir()) || cwd == here {
 			args := []any{}
 			for _, a := range call.List("args") {
 				args = append(args, strings.ReplaceAll(a.(string), cwd, "WORK"))

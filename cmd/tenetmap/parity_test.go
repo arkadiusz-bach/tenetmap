@@ -548,7 +548,8 @@ func writeZip(t *testing.T, path string, files map[string]string) {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		w, _ := z.Create(n)
+		// Stored, not deflated: the bytes of the file, which the record hashes, must not depend on Go's compressor.
+		w, _ := z.CreateHeader(&zip.FileHeader{Name: n, Method: zip.Store})
 		_, _ = io.WriteString(w, files[n])
 	}
 	_ = z.Close()
