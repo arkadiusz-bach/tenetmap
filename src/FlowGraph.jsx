@@ -1,4 +1,4 @@
-import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ReactFlow,
@@ -22,12 +22,13 @@ import { WorkMarks } from './WorkMarks.jsx';
 import { inProgress, mergeWork, midpoint, workText } from './workMarks.mjs';
 import { isAssumptionHub, nodeAppearanceKey } from './assumptions.mjs';
 import { opensInPlace } from './containers.mjs';
-import { layoutCards, compareCardPositions, MEMBERSHIP_ROW_HEIGHT } from './cardLayout.mjs';
+import { compareCardPositions, MEMBERSHIP_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
 import { buildGroupFrames, FRAME_PAD } from './groupRegions.mjs';
-import { areaWires, bundleWires } from './edgeBundles.mjs';
+import { areaWires } from './edgeBundles.mjs';
 import { estimateWidth, fitType } from './typeFit.mjs';
 import { progressText, taskProgress } from './taskProgress.mjs';
-import { routeEdges } from './edgeRouting.mjs';
+import { routeEdges, routeStats, wallOf, withJumps } from './edgeRouting.mjs';
+import { layoutMap, orderPortRows, portRect, portRowOf, rootOf } from './mapLayout.mjs';
 import { highlightedGroupNodes, positionOnlyChange } from './submaps.mjs';
 import { RULE_STATUS_LABELS } from './RuleStatus.jsx';
 
@@ -41,8 +42,6 @@ const geometryCache = new WeakMap();
 const geometryKeys = ['nodes', 'groupIndex', 'nodeParents', 'edges', 'changes', 'style', 'collapsed',
   'compactGroups', 'compactAssumptions', 'submapCounts', 'beforeLayout'];
 const center = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-// Which line of several arrows shows its list. One list is open at a time.
-const BundleLists = createContext({ open: null, toggle() {} });
 // Names are fitted to their boxes by the real widths of the bold face of this page, measured once a text.
 const nameWidths = new Map();
 let ruler;
@@ -186,6 +185,9 @@ const Card = memo(function Card({ id, data }) {
     onInspect,
     submapCount,
     onOpenSubmap,
+    ports,
+    onSelectElement,
+    onHoverElement,
   } = data;
   const Owner = /agent|codex|claude|bot/i.test(owner || '') ? Bot : UserRound;
   const footer = cardDetails(item, submapCount);
@@ -306,7 +308,8 @@ const Card = memo(function Card({ id, data }) {
       style={{
         '--sf-group-ink': groupMark ? `var(--sf-group-${groupMark.tone})` : undefined,
         '--sf-selection-ink': selectedGroup ? `var(--sf-group-${selectedGroup.tone})` : undefined,
-        '--sf-member-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + 'px',
+        '--sf-member-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + portSpace(ports?.length || 0) + 'px',
+        '--sf-trail-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + 'px',
         '--sf-frame-room': frame ? frame.room + 'px' : undefined,
         '--sf-title-most': frame?.most,
         '--sf-fit': landmark?.far,
@@ -328,6 +331,7 @@ const Card = memo(function Card({ id, data }) {
         landmark?.spread ? 'sf-spread' : '',
         landmark?.spread?.nested ? 'sf-spread-nested' : '',
         inArea ? 'sf-in-area' : '',
+        ports ? 'has-ports' : '',
         state,
       ].join(' ')}
       title={item.label}
@@ -451,6 +455,37 @@ const Card = memo(function Card({ id, data }) {
           ))}
         </div>
       )}
+      {ports && (
+        // The elements inside the collapsed group that arrows reach. Each arrow ends at the row of its own.
+        <div
+          className="sf-ports nodrag nopan"
+          role="list"
+          aria-label={t('Elements with arrows outside the group')}
+          style={{ height: portSpace(ports.length), bottom: membershipTrail.length * MEMBERSHIP_ROW_HEIGHT }}
+        >
+          {ports.map((row) => (
+            <button
+              type="button"
+              role="listitem"
+              key={row.id}
+              className={'sf-port' + (row.selected ? ' is-selected' : '')}
+              data-el={row.more ? row.more.join(' ') : row.id}
+              onMouseEnter={onHoverElement && (() => onHoverElement({ ends: (row.more || [row.id]).map((id) => 'n:' + id), rows: row.more || [row.id] }))}
+              onMouseLeave={onHoverElement && (() => onHoverElement(null))}
+              title={row.more ? row.names.join(' · ') : t('Show the element · {label}', { label: row.label })}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectElement?.(row.more ? row.more[0] : row.id);
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              {row.sides?.includes('left') && <i className="sf-port-dot is-left" aria-hidden="true" />}
+              <span>{row.more ? t('{count} more', { count: row.more.length }) : row.label}</span>
+              {row.sides?.includes('right') && <i className="sf-port-dot is-right" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
       {tasks && !expandedGroup && <ProgressBar value={tasks} />}
       {landmark?.spread && (
         // On a map of areas a collapsed group is an area too: its name with its tasks and work, as the
@@ -482,64 +517,6 @@ function AreaName({ label, progress, work, control }) {
         <WorkMarks entry={work} />
       </span>
     </>
-  );
-}
-
-// One line stands for several arrows whose ends a collapsed group hides. Its count opens the list of them,
-// and choosing an arrow there opens the groups around it and shows it.
-function BundleLabel({ id, data, x, y }) {
-  const lists = useContext(BundleLists);
-  const open = lists.open === id;
-  const { edges, title } = data.bundle;
-  return (
-    <div
-      className={'sf-bundle nodrag nopan' + (open ? ' is-open' : '') + (data.dim ? ' sf-dim' : '')}
-      style={{ left: x, top: y }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !open) return;
-        e.stopPropagation();
-        lists.toggle(id);
-      }}
-    >
-      <button
-        type="button"
-        data-id={id}
-        className={'sf-bundle-count ' + data.state + (data.active ? ' sf-active-label' : '')}
-        style={{ color: data.state || data.active ? data.color : undefined }}
-        title={title}
-        aria-label={title}
-        aria-expanded={open}
-        onClick={(e) => {
-          e.stopPropagation();
-          lists.toggle(id);
-        }}
-      >
-        {edges.length}
-        <WorkMarks entry={data.work} />
-      </button>
-      {open && (
-        <ul className="sf-bundle-list" aria-label={title}>
-          {edges.map((edge) => (
-            <li key={edge.id}>
-              <button
-                type="button"
-                title={t('Show this arrow on the map')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  lists.toggle(id);
-                  data.reveal(edge.id);
-                }}
-              >
-                {edge.label && <b>{edge.label}</b>}
-                <span>
-                  {edge.source} → {edge.target}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -577,12 +554,14 @@ const Wire = memo(function Wire(props) {
       borderRadius: 7,
     });
   }
-  const { bundle, reference } = data;
-  const label = bundle ? '' : data.item.label || (reference ? t('Assumption') : data.item.condition) || '';
+  const { reference } = data;
+  const label = data.item.label || (reference ? t('Assumption') : data.item.condition) || '';
   // Marks of an arrow without a label sit halfway along its route.
-  const spot = data.work && !(bundle || label || data.state) && (moving ? { x, y } : midpoint(r.points));
+  const spot = data.work && !(label || data.state) && (moving ? { x, y } : midpoint(r.points));
+  const Lines = data.ends ? 'g' : React.Fragment;
   return (
     <>
+      <Lines {...(data.ends ? { className: 'sf-wire-group', 'data-ends': data.ends } : {})}>
       <path d={path} className="sf-wire-underlay" fill="none" pointerEvents="none" aria-hidden="true" />
       {!data.dim && inProgress(data.work) && (
         <path d={path} className="sf-wire-pulse" fill="none" pointerEvents="none" aria-hidden="true" />
@@ -595,7 +574,7 @@ const Wire = memo(function Wire(props) {
         interactionWidth={20}
         style={{
           stroke: data.color,
-          strokeWidth: data.active ? 2.6 : bundle ? 2.3 : 1.75,
+          strokeWidth: data.active ? 2.6 : 1.75,
           strokeDasharray: data.state === 'removed' ? '5 4' : undefined,
         }}
       />
@@ -611,6 +590,7 @@ const Wire = memo(function Wire(props) {
       )}
       {r.label?.leader && !moving && (
         <line
+          className={'sf-wire-leader' + (data.active || data.state || data.work ? ' is-kept' : '')}
           x1={r.label.anchor.x}
           y1={r.label.anchor.y}
           x2={x}
@@ -621,16 +601,13 @@ const Wire = memo(function Wire(props) {
           pointerEvents="none"
         />
       )}
-      {bundle && (
-        <EdgeLabelRenderer>
-          <BundleLabel id={props.id} data={data} x={x} y={y} />
-        </EdgeLabelRenderer>
-      )}
-      {!bundle && (label || data.state) && (
+      </Lines>
+      {(label || data.state) && (
         <EdgeLabelRenderer>
           <button
             type="button"
             data-id={data.item.id}
+            data-ends={data.ends}
             className={
               'sf-wire-label nodrag nopan ' +
               data.state +
@@ -652,7 +629,7 @@ const Wire = memo(function Wire(props) {
               left: x,
               top: y,
               minWidth: r.label?.width,
-              color: data.state || data.active ? data.color : 'var(--sf-muted)',
+              color: data.state || data.active || data.toned ? data.color : 'var(--sf-muted)',
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -709,6 +686,7 @@ function spreadBox(rect, others, width, height) {
   return { x: rect.x, y: rect.y, width: right - rect.x, height: bottom - rect.y };
 }
 
+// The lines between areas jump where they cross, as the arrows do.
 function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
   if (!frames.size) return NO_FAR;
   function areaOf(id) {
@@ -775,6 +753,7 @@ function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
   const wires = areaWires(edges.values(), areaOf);
   // These lines are read at a third of the size or less, so they keep three times the distances.
   const routes = routeEdges(wires, boxes, FAR_SPACING);
+  withJumps(routes, 7 * FAR_SPACING, 4.5 * FAR_SPACING);
   return {
     lines: wires.map((wire) => ({ ...wire, points: routes.get(wire.key).points, path: routes.get(wire.key).path })),
     spreads,
@@ -784,7 +763,7 @@ function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
 function makeModel(data, callbacks) {
   const changes = data.changes || NO_CHANGE;
   const changed = new Map(changes.map((c) => [c.id, c]));
-  const nodes = indexChanges(data.nodes, changes, 'node'),
+  const stored = indexChanges(data.nodes, changes, 'node'),
     edges = indexChanges(data.edges, changes, 'edge');
   const tasks = indexChanges(data.tasks || [], changes, 'task'),
     links = new Map();
@@ -793,8 +772,26 @@ function makeModel(data, callbacks) {
       if (!links.has(key)) links.set(key, []);
       links.get(key).push(task);
     }
-  const geometry = layoutCards(nodes, data, cardDetails);
+  const { geometry, ports, computed } = layoutMap(stored, edges.values(), data, cardDetails);
+  const nodes = geometry.nodes;
   const { children, collapsed, groupIndex, ownerGroup, expandedGroups, rectangles, visible, collectionAxes } = geometry;
+  orderPortRows(ports, edges.values(), rectangles);
+  // What each row of a collapsed group shows. The sides its arrows take are known once they are routed.
+  const portViews = new Map();
+  const portList = (id) => {
+    const rows = ports?.rows.get(id);
+    if (!rows) return undefined;
+    return rows.map((row) => {
+      const view = {
+        ...row,
+        names: row.more ? row.more.map((x) => nodes.get(x)?.label ?? x) : undefined,
+        selected: row.id === data.selected || Boolean(row.more?.includes(data.selected)),
+        sides: [],
+      };
+      portViews.set('port/' + id + '/' + row.id, view);
+      return view;
+    });
+  };
 
   const query = (data.query || '').trim().toLocaleLowerCase('pl'),
     matches = new Set();
@@ -878,7 +875,9 @@ function makeModel(data, callbacks) {
     const details = cardDetails(nodes.get(id), submapCountOf(nodes.get(id)));
     return Boolean(details.fold || details.submap);
   }
-  const far = sameGeometry ? cached.far : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark });
+  const far = sameGeometry
+    ? cached.far
+    : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark });
   const multipleMoves = Boolean(data.beforeLayout && !data.beforeLayout.singleMoveId);
   const graphNodes = [...rectangles].map(([id, r]) => {
     const item = nodes.get(id),
@@ -900,6 +899,12 @@ function makeModel(data, callbacks) {
     const frame = frames.get(id);
     const submapCount = submapCountOf(item);
     const spread = far.spreads.get(id);
+    const rowsOfPorts = portList(id);
+    // The name of a card with rows of ports keeps to the part above them.
+    const base = r.height - portSpace(rowsOfPorts?.length || 0);
+    // From far away the rows are gone and the bar of a card lies on its bottom edge, above the row of its
+    // group; the name keeps clear of the bar at its thickest.
+    const barRoom = progress?.total > 0 && !expandedGroup ? (showOwner ? MEMBERSHIP_ROW_HEIGHT : 0) + 8 : 0;
     return {
       id,
       type: 'card',
@@ -908,7 +913,8 @@ function makeModel(data, callbacks) {
       height: r.height,
       selected: isSelected,
       zIndex: 2,
-      draggable: data.editable && !item.externalReference,
+      // A card whose place the layout sets keeps it.
+      draggable: data.editable && !item.externalReference && !computed.has(id),
       selectable: true,
       connectable: false,
       ariaLabel:
@@ -938,10 +944,10 @@ function makeModel(data, callbacks) {
         // the largest type its room has: beside the control that goes inside halfway; from far away the
         // whole card, or the block the card grows into on a map of areas.
         landmark: isLandmark(id) ? {
-          mid: fitType(item.label, r.width - 72, r.height - 12, 2, nameWidth),
+          mid: fitType(item.label, r.width - 72, base - 12, 2, nameWidth),
           far: spread
             ? areaFit(item.label, spread)
-            : fitType(item.label, r.width - (data.style === 'scheme' ? 30 : 24), r.height - 12, 2, nameWidth),
+            : fitType(item.label, r.width - (data.style === 'scheme' ? 30 : 24), r.height - 12 - barRoom, 2, nameWidth),
           spread,
         } : undefined,
         // From far away the name of an area sums up the cards in its frame.
@@ -956,6 +962,9 @@ function makeModel(data, callbacks) {
         collapsed: collapsed.has(id),
         work,
         onCollapse: callbacks.onCollapse,
+        ports: rowsOfPorts,
+        onSelectElement: callbacks.onSelect,
+        onHoverElement: callbacks.onHover,
       },
     };
   });
@@ -986,36 +995,66 @@ function makeModel(data, callbacks) {
       addWire(c.before, true);
     addWire(e, false);
   }
-  // Arrows to what a collapsed group hides end at the card of that group. Those between the same two
-  // cards are one line.
-  const wires = bundleWires(visibleWires);
+  // An arrow to what a collapsed group hides ends at the row of its element on the card of the group.
+  if (ports)
+    for (const wire of visibleWires) {
+      if (wire.former) continue;
+      for (const end of ['source', 'target']) {
+        const card = wire[end],
+          real = wire.item[end];
+        if (card === real) continue;
+        const rows = ports.rows.get(card),
+          index = portRowOf(rows, real);
+        if (index < 0) continue;
+        const holder = nodes.get(card);
+        const below = holder.externalReference && ownerGroup(holder) ? MEMBERSHIP_ROW_HEIGHT : 0;
+        wire[end + 'Rect'] = portRect(rectangles.get(card), index, rows.length, below);
+        wire[end + 'Key'] = 'port/' + card + '/' + rows[index].id;
+      }
+    }
+  // Arrows to what a collapsed group hides end at the row of that element on the card of the group.
+  const wires = visibleWires;
   // Selection and search change presentation without moving any tracks.
-  const routes = sameGeometry ? cached.routes : routeEdges(wires, rectangles);
+  // Crossing another line costs a longer way, and so do meeting it like a joint and running on it, while
+  // running beside it costs little; every line is routed again once all the others are there. The frames of
+  // open groups are walls for the lines that do not end inside them, the lines that leave one side of a card
+  // together run as one until they part, and where two lines cross, one jumps over the other.
+  const walls = regions.map((region) => wallOf(region.box));
+  let routes = sameGeometry ? cached.routes : null;
+  if (!routes) {
+    routes = routeEdges(wires, rectangles, 1, { crossing: 90, touch: 120, passes: 2, walls, merge: true });
+    withJumps(routes);
+  }
+  const areaOfEnd = rootOf(nodes);
+  for (const r of routes.values()) {
+    if (portViews.has(r.sourceKey)) portViews.get(r.sourceKey).sides.push(r.side);
+    if (portViews.has(r.targetKey)) portViews.get(r.targetKey).sides.push(r.end);
+  }
   const positionChanges = sameGeometry ? cached.positionChanges
-    : data.beforeLayout ? compareCardPositions(data.beforeLayout, data, geometry, cardDetails) : NO_CHANGE;
+    : data.beforeLayout
+      ? compareCardPositions(data.beforeLayout, data, geometry, cardDetails,
+        (before, view) => layoutMap(before, data.edges || [], view, cardDetails).geometry)
+      : NO_CHANGE;
   const activeMoveId = data.selected ?? data.beforeLayout?.singleMoveId;
   const activeMove = positionChanges.find((move) => move.id === activeMoveId);
   geometryCache.set(callbacks, { data, routes, regions, far, positionChanges });
-  const graphEdges = wires.map(({ key, source, target, item, bundle, both, former, state }) => {
+  const graphEdges = wires.map(({ key, source, target, item, both, former, state }) => {
     const r = routes.get(key);
-    const items = bundle ? bundle.map((wire) => wire.item) : [item];
-    const work = former ? null : items.reduce((sum, e) => mergeWork(sum, data.work?.get(e.id)), undefined);
+    const work = former ? null : mergeWork(undefined, data.work?.get(item.id));
     const workLabel = workText(work);
-    const selected = items.some((e) => e.id === data.selected),
-      dim = filtering && !items.some((e) => matches.has(e.id));
-    const active = selected || source === data.selected || target === data.selected;
-    const color = 'var(--sf-' + (state || (active ? 'focus' : 'wire')) + ')';
-    const reference = items.every((e) => e.relation === 'assumption');
+    const selected = item.id === data.selected,
+      dim = filtering && !matches.has(item.id);
+    // An arrow also lights up for the element at its real end, hidden in a collapsed group or not.
+    const active = selected || source === data.selected || target === data.selected ||
+      item.source === data.selected || item.target === data.selected;
+    // An arrow takes the colour of the area it starts in.
+    const tone = !state && !active ? 'var(--sf-wire-tone-' + toneOf(areaOfEnd(item.source) ?? item.source) + ')' : null;
+    const color = tone || 'var(--sf-' + (state || (active ? 'focus' : 'wire')) + ')';
+    const reference = item.relation === 'assumption';
     const arrow = reference ? undefined : { type: MarkerType.ArrowClosed, color, width: 14, height: 14 };
-    const title = bundle
-      ? t('Arrows between “{source}” and “{target}”: {count}. The list shows each of them.', {
-          source: nodes.get(source).label,
-          target: nodes.get(target).label,
-          count: items.length,
-        })
-      : reference
-        ? t('Link to an assumption · {label}', { label: item.label || item.id })
-        : t('Transition · {label}', { label: item.label || item.id });
+    const title = reference
+      ? t('Link to an assumption · {label}', { label: item.label || item.id })
+      : t('Transition · {label}', { label: item.label || item.id });
     return {
       id: key,
       type: 'wire',
@@ -1031,27 +1070,20 @@ function makeModel(data, callbacks) {
       markerEnd: arrow,
       data: {
         item,
-        // What the line stands for: every arrow with its label and the names of its real ends.
-        bundle: bundle && {
-          title,
-          edges: items.map((e) => ({
-            id: e.id,
-            label: e.label || e.condition || '',
-            source: nodes.get(e.source)?.label ?? e.source,
-            target: nodes.get(e.target)?.label ?? e.target,
-          })),
-        },
         reference,
         former,
         state,
         color,
+        // A caption in the colour of its line.
+        toned: Boolean(tone),
         active,
         dim,
+        // What pointing at a card, a row or an arrow lights up.
+        ends: ['n:' + source, 'n:' + target, 'n:' + item.source, 'n:' + item.target, 'e:' + item.id].join(' '),
         route: r,
         work,
         motion: !reference && !former && !both && state !== 'removed' && (active || (routes.size <= 35 && !dim)),
         select: callbacks.onSelect,
-        reveal: callbacks.onReveal,
       },
     };
   });
@@ -1091,6 +1123,8 @@ function makeModel(data, callbacks) {
     regionInput,
     regions,
     areaLines: far.lines,
+    // How tangled the arrows are: crossings, joints, lines on each other or through frames (see routeStats).
+    routeStats: (detail) => routeStats(routes, rectangles, walls, detail),
     areaLabels,
     selectedGroup: selectedGroup?.id,
     collectionAxes,
@@ -1115,11 +1149,6 @@ function AreaHead({ from, to }) {
 
 function Canvas({ model, controller, moveReplay }) {
   const [positions, setPositions] = useState(null);
-  const [openList, setOpenList] = useState(null);
-  const lists = useMemo(
-    () => ({ open: openList, toggle: (id) => setOpenList((current) => (current === id ? null : id)) }),
-    [openList],
-  );
   const callbacks = controller.callbacks;
   useEffect(() => {
     if (!model.editable) {
@@ -1203,7 +1232,6 @@ function Canvas({ model, controller, moveReplay }) {
   // While cards are dragged, the lines between areas would point at where the areas were.
   const far = regions === model.regions;
   return (
-    <BundleLists.Provider value={lists}>
     <ReactFlow
       className={model.regions.length ? 'sf-has-areas' : undefined}
       nodes={nodes}
@@ -1231,10 +1259,7 @@ function Canvas({ model, controller, moveReplay }) {
         if (e) controller.fitPending = false;
       }}
       onMove={(e, v) => controller.trackZoom(v.zoom)}
-      onNodeClick={(e, n) => {
-        setOpenList(null);
-        callbacks.onSelect?.(n.id);
-      }}
+      onNodeClick={(e, n) => callbacks.onSelect?.(n.id)}
       onNodeDoubleClick={(e, n) => {
         // A double click goes inside: it opens or closes a group, or opens the subdiagram of a card.
         // It works from any distance, where the small buttons of a card are gone.
@@ -1244,15 +1269,16 @@ function Canvas({ model, controller, moveReplay }) {
         if (details?.fold) callbacks.onCollapse?.(n.id);
         else if (details?.submap) callbacks.onOpenSubmap?.(n.id);
       }}
-      onEdgeClick={(e, edge) => {
-        // A line of several arrows lists them. A single arrow is selected.
-        if (edge.data.bundle) lists.toggle(edge.id);
-        else callbacks.onSelect?.(edge.data.item.id);
-      }}
-      onPaneClick={() => {
-        setOpenList(null);
-        callbacks.onSelect?.(null);
-      }}
+      onEdgeMouseEnter={(e, edge) => edge.data?.ends && callbacks.onHover?.({
+        ends: ['e:' + edge.data.item.id],
+        rows: [edge.data.item.source, edge.data.item.target],
+        cards: [edge.source, edge.target],
+      })}
+      onEdgeMouseLeave={() => callbacks.onHover?.(null)}
+      onNodeMouseEnter={(e, n) => callbacks.onHover?.({ ends: ['n:' + n.id] })}
+      onNodeMouseLeave={() => callbacks.onHover?.(null)}
+      onEdgeClick={(e, edge) => callbacks.onSelect?.(edge.data.item.id)}
+      onPaneClick={() => callbacks.onSelect?.(null)}
       onNodesChange={handleChanges}
       onNodeDragStart={() => {
         controller.dragging = true;
@@ -1267,6 +1293,7 @@ function Canvas({ model, controller, moveReplay }) {
       aria-label={t('Interactive map of the project')}
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--sf-dot)" />
+      <style ref={(el) => (controller.hoverStyle = el)} />
       {regions.length > 0 && (
         <ViewportPortal>
           <svg className="sf-group-regions" aria-hidden="true">
@@ -1349,14 +1376,31 @@ function Canvas({ model, controller, moveReplay }) {
         </ViewportPortal>
       )}
     </ReactFlow>
-    </BundleLists.Provider>
   );
+}
+
+// Pointing at an arrow, a card or a row of a collapsed group dims every other arrow and caption, and an
+// arrow lights up the rows and cards at its two ends.
+const quoted = (value) => '"' + String(value).replace(/["\\]/g, '\\$&') + '"';
+function hoverRules({ ends = [], rows = [], cards = [] }) {
+  const others = ends.map((end) => ':not([data-ends~=' + quoted(end) + '])').join('');
+  let css = '.tenetmap-flow .sf-wire-group' + others + ', .tenetmap-flow .sf-wire-label[data-ends]' + others +
+    ' { opacity: .14; }';
+  for (const end of ends)
+    css += '.tenetmap-flow .sf-wire-group[data-ends~=' + quoted(end) + '] .react-flow__edge-path { stroke-width: 2.8px; }';
+  for (const id of rows) css += '.tenetmap-flow .sf-port[data-el~=' + quoted(id) + '] { background: var(--sf-hover-row); }';
+  for (const id of cards)
+    css += '.tenetmap-flow .react-flow__node[data-id=' + quoted(id) + '] { outline: 2px solid var(--sf-focus); outline-offset: 3px; border-radius: 10px; }';
+  return css;
 }
 
 export class Graph {
   constructor(container, callbacks = {}) {
     this.callbacks = {
       ...callbacks,
+      onHover: (spec) => {
+        if (this.hoverStyle) this.hoverStyle.textContent = spec ? hoverRules(spec) : '';
+      },
       onCollapse: (id) => {
         this.fitPending = false;
         const r = this.model?.rectangles.get(id);
@@ -1384,12 +1428,6 @@ export class Graph {
         e.preventDefault();
         e.stopPropagation();
         const key = item.getAttribute('data-id');
-        const bundle = this.model?.graphEdges.find((edge) => edge.id === key && edge.data.bundle);
-        if (bundle && item.classList.contains('react-flow__edge')) {
-          // A line of several arrows opens its list, as a click on it does.
-          this.host.querySelector('.sf-bundle-count[data-id="' + CSS.escape(key) + '"]')?.click();
-          return;
-        }
         callbacks.onSelect?.(
           item.classList.contains('react-flow__node') ? key : key?.replace(/^before\//, ''),
         );
@@ -1441,6 +1479,8 @@ export class Graph {
     this.data = data;
     const previous = this.model;
     if (!sameModel) this.model = makeModel(data, this.callbacks);
+    // How tangled the arrows of the map on screen are, read from the browser console.
+    window.__tenetmapRouteStats = (detail) => this.model?.routeStats?.(detail);
     if (
       this.foldAnchor &&
       previous?.collapsed.has(this.foldAnchor.id) !== this.model.collapsed.has(this.foldAnchor.id)

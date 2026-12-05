@@ -1211,8 +1211,6 @@ function App() {
     onSelect: (id) => select(id, true),
     onOpenSubmap: openSubmap,
     onInspect: (id) => showMapSelection(id, 'details'),
-    // An arrow chosen from a line of several: the groups around it open and the panel shows it.
-    onReveal: (id) => focus(id, { openDetails: true }),
     onCollapse: toggleGroup,
     onMove: (id, x, y) => {
       submitOps([{ op: 'update', kind: 'node', id, values: { x, y } }], t('Move the element'));

@@ -29,6 +29,19 @@
   --sf-todo: #c3cad5;
   /* The scale of the camera, set while it moves. Titles of groups size themselves against it. */
   --sf-zoom: 1;
+  /* A line in the colour of the area it starts in, softened towards the usual
+     grey of a line, and the row of a collapsed group at the end of the line the pointer is on. */
+  --sf-wire-tone-0: color-mix(in srgb, var(--sf-group-0) 78%, var(--sf-wire));
+  --sf-wire-tone-1: color-mix(in srgb, var(--sf-group-1) 78%, var(--sf-wire));
+  --sf-wire-tone-2: color-mix(in srgb, var(--sf-group-2) 78%, var(--sf-wire));
+  --sf-wire-tone-3: color-mix(in srgb, var(--sf-group-3) 78%, var(--sf-wire));
+  --sf-wire-tone-4: color-mix(in srgb, var(--sf-group-4) 78%, var(--sf-wire));
+  --sf-wire-tone-5: color-mix(in srgb, var(--sf-group-5) 78%, var(--sf-wire));
+  --sf-wire-tone-6: color-mix(in srgb, var(--sf-group-6) 78%, var(--sf-wire));
+  --sf-wire-tone-7: color-mix(in srgb, var(--sf-group-7) 78%, var(--sf-wire));
+  --sf-wire-tone-8: color-mix(in srgb, var(--sf-group-8) 78%, var(--sf-wire));
+  --sf-wire-tone-9: color-mix(in srgb, var(--sf-group-9) 78%, var(--sf-wire));
+  --sf-hover-row: color-mix(in srgb, var(--sf-focus) 16%, transparent);
   background: var(--sf-canvas);
   font-family: Inter, 'Segoe UI', system-ui, sans-serif;
 }
@@ -775,7 +788,11 @@
   letter-spacing: -0.01em;
   overflow-wrap: break-word;
 }
-/* Small captions of arrows go first. Marks of work on an arrow and the edits of a draft stay. */
+/* Small captions of arrows go first. Marks of work on an arrow and the edits of a draft stay. A leader goes
+   with its caption. */
+.tenetmap-flow[data-captions='off'] .sf-wire-leader:not(.is-kept) {
+  display: none;
+}
 .tenetmap-flow[data-captions='off'] .sf-wire-label:not(.sf-active-label, .added, .edited, .removed):not(:has(.sf-work)) {
   display: none;
 }
@@ -825,6 +842,14 @@
   inset: 3px 10px;
   box-shadow: none;
   text-align: center;
+}
+/* The rows of a collapsed group are gone from far away, so its bar goes back to the bottom edge, and a name
+   that fills its card keeps clear of the bar. */
+.tenetmap-flow[data-detail='far'] .sf-card.has-ports > .sf-progress-bar {
+  bottom: calc(2px + var(--sf-trail-space, 0px));
+}
+.tenetmap-flow[data-detail='far'] .sf-card.sf-landmark:not(.sf-in-area, .sf-spread):has(> .sf-progress-bar) .sf-name {
+  bottom: calc(5px + var(--sf-trail-space, 0px) + clamp(3px, calc(2.2px / var(--sf-zoom)), 8px));
 }
 /* On a map of areas a collapsed group or a diagram is an area too. Its card grows into the free room below
    and beside it, and carries its name the way an open area does: with the control that goes inside, the
@@ -996,103 +1021,6 @@
 }
 .tenetmap-flow[data-detail='far'] .sf-has-areas :is(.react-flow__edges, .sf-wire-label, .sf-wire-work) {
   display: none;
-}
-/* One line for several arrows whose ends a collapsed group hides. Its count keeps a readable size on the
-   screen while the cards around it leave it room, and opens the list of what the line stands for. From far
-   away the thicker line alone says that it stands for several. */
-.sf-bundle {
-  position: absolute;
-  z-index: 3;
-  pointer-events: all;
-  transform: translate(-50%, -50%) scale(clamp(1, calc(0.82 / var(--sf-zoom)), 1.7));
-}
-.tenetmap-flow[data-detail='far'] .sf-bundle {
-  display: none;
-}
-.sf-bundle.is-open {
-  z-index: 6;
-}
-.sf-bundle-count {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 5px;
-  border: 1.4px solid var(--sf-wire);
-  border-radius: 999px;
-  color: var(--sf-muted);
-  background: var(--sf-paper);
-  cursor: pointer;
-  font:
-    700 10.5px/1 Inter,
-    'Segoe UI',
-    system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.sf-bundle-count:is(.added, .edited, .removed, .sf-active-label) {
-  border-color: currentColor;
-}
-.sf-bundle-count:hover,
-.sf-bundle.is-open > .sf-bundle-count {
-  border-color: var(--sf-focus);
-  color: var(--sf-focus);
-}
-.sf-bundle-count:focus-visible {
-  outline: 2px solid var(--sf-focus);
-  outline-offset: 1px;
-}
-.sf-bundle-count .sf-work {
-  top: -15px;
-  right: -12px;
-}
-.sf-bundle-list {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 50%;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: 290px;
-  max-height: 232px;
-  margin: 0;
-  padding: 4px;
-  overflow: auto;
-  list-style: none;
-  border: 1px solid color-mix(in srgb, var(--sf-wire) 45%, var(--sf-paper));
-  border-radius: 8px;
-  background: var(--sf-paper);
-  box-shadow: 0 8px 22px rgb(22 37 63 / 18%);
-  transform: translateX(-50%);
-}
-.sf-bundle-list button {
-  display: grid;
-  gap: 1px;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 5px;
-  color: var(--sf-ink);
-  background: none;
-  cursor: pointer;
-  font:
-    500 11px/1.25 Inter,
-    'Segoe UI',
-    system-ui,
-    sans-serif;
-  text-align: left;
-}
-.sf-bundle-list button:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sf-focus) 12%, transparent);
-  outline: 0;
-}
-.sf-bundle-list b {
-  font-weight: 680;
-}
-.sf-bundle-list span {
-  color: var(--sf-muted);
 }
 .sf-group-stripe {
   position: absolute;
@@ -1338,4 +1266,80 @@
     display: none;
     animation: none;
   }
+}
+
+/* A collapsed group lists the elements inside it that arrows reach. Each arrow ends
+   at the row of its element, and a dot on the outline marks the side it takes. */
+.sf-ports {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-auto-rows: 22px;
+  align-content: start;
+  padding: 5px 0;
+  box-sizing: border-box;
+  border-top: 1px dashed color-mix(in srgb, var(--tint) 30%, var(--sf-paper));
+}
+.sf-port {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 12px 0 14px;
+  border: 0;
+  background: none;
+  color: var(--sf-ink);
+  font: 600 10.5px/1.1 Inter, 'Segoe UI', system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.sf-port > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sf-port::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  flex: none;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--tint) 55%, var(--sf-paper));
+}
+.sf-port-dot {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sf-paper);
+  border: 1.6px solid var(--sf-wire);
+  box-sizing: border-box;
+  transform: translateY(-50%);
+}
+.sf-port-dot.is-left {
+  left: -4.6px;
+}
+.sf-port-dot.is-right {
+  right: -4.6px;
+}
+.sf-port:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--tint) 10%, var(--sf-paper));
+  outline: 0;
+}
+.sf-port.is-selected {
+  color: var(--sf-focus);
+}
+/* Halfway out the rows fill their height, as the names of the cards grow. */
+.tenetmap-flow[data-detail='mid'] .sf-port {
+  font-size: 14px;
+  padding-left: 10px;
+}
+.tenetmap-flow[data-detail='mid'] .sf-port::before {
+  display: none;
+}
+.sf-port.is-selected::before {
+  background: var(--sf-focus);
 }

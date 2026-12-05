@@ -4,6 +4,12 @@ import { makeGroupIndex } from './groupMembership.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
 
 export const MEMBERSHIP_ROW_HEIGHT = 18;
+// A collapsed group lists the elements inside it that arrows reach, one row each.
+export const PORT_ROW_HEIGHT = 22;
+export const PORT_PADDING = 10;
+export function portSpace(rows) {
+  return rows ? PORT_PADDING + rows * PORT_ROW_HEIGHT : 0;
+}
 
 export function layoutCards(nodes, data, cardDetails) {
   const children = new Map();
@@ -41,7 +47,8 @@ export function layoutCards(nodes, data, cardDetails) {
             : 48;
       // A frame names the group of its cards. Only a card shown outside its group has a row for that name.
       const named = item.externalReference && ownerGroup(item);
-      return { width: scheme ? 184 : 212, height: height + (named ? MEMBERSHIP_ROW_HEIGHT : 0) };
+      const ports = expanded ? 0 : portSpace(data.portRows?.get(item.id)?.length || 0);
+      return { width: scheme ? 184 : 212, height: height + ports + (named ? MEMBERSHIP_ROW_HEIGHT : 0) };
     },
   );
 
@@ -65,8 +72,10 @@ function moveRectangles(ids, layout) {
   return result;
 }
 
-export function compareCardPositions(base, data, displayed, cardDetails) {
-  const before = layoutCards(base.nodes, {
+// `layout` places the cards before the draft as the map places them now, `layoutCards` unless the map has
+// a layout of its own.
+export function compareCardPositions(base, data, displayed, cardDetails, layout = layoutCards) {
+  const before = layout(base.nodes, {
     ...data, ...base, groupIndex: undefined,
     compactGroups: base.projectNodes.size > 100,
   }, cardDetails);

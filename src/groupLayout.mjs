@@ -98,7 +98,9 @@ function makeRoom(items, axes, boundsOf, isOpenDiagram) {
   };
 }
 
-export function groupLayout(nodes, children, collapsed, { compactGroups, compactAssumptions, compactFoldedLayout }, sizeOf) {
+// `fixedRoot` keeps the coordinates of the outermost level as they are given: a layout that placed its
+// areas itself (see mapLayout.mjs) needs no packing of their gaps.
+export function groupLayout(nodes, children, collapsed, { compactGroups, compactAssumptions, compactFoldedLayout, fixedRoot }, sizeOf) {
   const largeMap = compactGroups || nodes.size > 100;
   const expandedGroups = new Set();
   const rectangles = new Map();
@@ -172,7 +174,8 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
     // A collapsed group leaves the room of its content unused. Its level closes those gaps on any map,
     // around whatever stands beside the groups. A large map of open groups packs a single column too.
     const closed = items.some((n) => collapsed.has(n.id));
-    const flowGroups = !assumptions && items.length > 1 &&
+    const placed = fixedRoot && parent === null;
+    const flowGroups = !assumptions && !placed && items.length > 1 &&
       (closed || (largeMap && items.every(opensInPlace)));
     const packed = folded || closed;
     if (assumptions && items.length > 1) {
@@ -180,7 +183,7 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
     } else if (flowGroups) {
       axes = flowAxes(items, (id) => bounds.get(id), packed);
     }
-    if (!assumptions) axes = makeRoom(items, axes, (key) => bounds.get(key), isOpenDiagram);
+    if (!assumptions && !placed) axes = makeRoom(items, axes, (key) => bounds.get(key), isOpenDiagram);
     const level = { items, axes, flowGroups, packed, assumptions, parent };
     for (const item of items) {
       levels.set(item.id, level);
