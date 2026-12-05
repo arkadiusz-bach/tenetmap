@@ -27,7 +27,7 @@ Tenetmap is one project map that people and agents keep to. On a large project, 
 - **The assistant panel.** The local demo prepares drafts. With the `agents` image, Claude or Codex work in a conversation with only the Tenetmap MCP tools. The panel shows their progress live and can stop them, and their map changes wait for approval. The **Agent access** page signs the programs in.
 - **Connecting a repository.** `tenetmap connect` prepares the hooks and the MCP server for Claude Code and Codex, and `tenetmap doctor` checks the connection.
 - **A copy of a project.** `tenetmap export` and `tenetmap import` move a project in a JSON file, without tokens.
-- **Running.** Docker Compose, SQLite with numbered schema migrations, Python and JS tests, CI on GitHub Actions, and a large map generator with measurements in the README.
+- **Running.** Docker Compose, SQLite with numbered schema migrations, Go and JS tests, CI on GitHub Actions, and a large map generator with measurements in the README.
 
 ## 3. What is missing
 
@@ -46,11 +46,11 @@ Tenetmap is one project map that people and agents keep to. On a large project, 
 - Each stage ends with tests and its acceptance list checked in a browser.
 - A change of the data schema comes with a migration and a test on a copy of an older database.
 - Tenetmap does not change the repositories of projects without their owner's consent. It prepares the files and shows the difference.
-- The prototype uses React, Python and SQLite. The target database is PostgreSQL in a separate Docker Compose container with its own persistent volume.
+- The prototype uses React, Go and SQLite, and runs in Linux containers (no Windows support). The target database is PostgreSQL in a separate Docker Compose container with its own persistent volume.
 
 ## 5. Stage A: work visible on the map
 
-Done. Members with separate tokens, tasks over MCP pinned to the map, results accepted by a person, the revision of the assumptions at a task, progress on the map, work filters, task dependencies and questions to the owner work. The acceptance list was checked in a browser with two MCP clients with separate tokens, in `tests/test_team.py` and `tests/workMarks.test.mjs`, and in a test of two processes sharing one SQLite database.
+Done. Members with separate tokens, tasks over MCP pinned to the map, results accepted by a person, the revision of the assumptions at a task, progress on the map, work filters, task dependencies and questions to the owner work. The acceptance list was checked in a browser with two MCP clients with separate tokens, in `internal/team` and `tests/workMarks.test.mjs`, and in a test of two processes sharing one SQLite database.
 
 ## 6. Stage B: one model of assumptions and decisions
 
@@ -72,7 +72,7 @@ Done. Members with separate tokens, tasks over MCP pinned to the map, results ac
 1. **The panel on a large map.** The conversation with Claude or Codex already reads the map over MCP, shows progress live and can be stopped. Revising a draft of Claude or Codex still sends the whole map in one request. It should go through the same conversation, with the chosen scope, the neighboring elements and the assumptions from `check_change`. The user sees which assumptions reached the agent.
 2. **Codex and Claude without searching the documentation.** Done. When a provider is unavailable, the panel leads to the **Agent access** page, which explains the `agents` image, the sign-in and the command.
 3. **Connecting a repository with one command.** Done. `tenetmap connect --project ID`, run in a repository, creates or completes `.claude/settings.json`, `.codex/hooks.json`, `.mcp.json` and `.codex/config.toml`. It first shows the difference and writes the files only after consent. Claude Code and Codex get separate agent connections with tokens kept outside the repository. The hooks send a request to the server, so they do not depend on where Tenetmap is installed. `tenetmap doctor` checks the server, the hooks, the MCP server and the token, and whether the agent connected to MCP and whether its session got the summary of assumptions. Details: [agents.md](agents.md#connecting-a-project-repository).
-4. **The current MCP protocol.** Done. The server supports version 2026-07-28 (stateless requests without `initialize`, `server/discover`, the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` checked against the body of the request, and the hints `ttlMs` and `cacheScope`) next to version 2025-11-25 with `initialize`. `scripts/mcp_client.py` speaks both versions (`--protocol`). Claude Code 2.1.334 connects in version 2026-07-28. A trial with Codex is still to be done.
+4. **The current MCP protocol.** Done. The server supports version 2026-07-28 (stateless requests without `initialize`, `server/discover`, the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` checked against the body of the request, and the hints `ttlMs` and `cacheScope`) next to version 2025-11-25 with `initialize`. `mcp-client` speaks both versions (`--protocol`). Claude Code 2.1.334 connects in version 2026-07-28. A trial with Codex is still to be done.
 5. **Matching by meaning, optional.** `check_change` compares words, so it does not join synonyms such as “refund” and “money back”. An optional local embedding model would improve the matching. It stays off by default, so that Tenetmap works offline and without extra dependencies.
 
 ### Agents in a terminal and on a desktop
@@ -82,9 +82,9 @@ An external agent connects to the Tenetmap MCP server as a client. The entry poi
 **Acceptance of stage C**
 
 - [ ] In a terminal, I ask an agent to write down a task. In a desktop app, I ask a second agent to find and claim the task. After the result is reported, I can read it in both clients and in the task views of Tenetmap.
-- [ ] On a large map, e.g. one from `scripts/large_map.py`, the panel with Claude changes one step. I see the progress and can stop the work. The agent got only the scope and the matching assumptions.
+- [ ] On a large map, e.g. one from `mcp-client large-map`, the panel with Claude changes one step. I see the progress and can stop the work. The agent got only the scope and the matching assumptions.
 - [ ] In a new repository, I run `tenetmap connect`, approve the difference and start Claude Code and Codex. Both get the summary of assumptions at the start of a session. Claude Code 2.1.334 was checked in a test repository: it got the summary at the start, the hook before a command worked, and MCP accepted the token from `headersHelper`. Without accepted trust in the folder, Claude Code does not run `headersHelper`, which `tenetmap doctor` detects. The trial with Codex is still to be done.
-- [x] An MCP client in version 2025-11-25 and a client in version 2026-07-28 pass the same scenario with `scripts/mcp_client.py`. Checked in `tests/test_mcp_protocol.py` (`demo` and `demo-work` in both versions) and with Claude Code 2.1.334, which connected in version 2026-07-28 without `initialize`.
+- [x] An MCP client in version 2025-11-25 and a client in version 2026-07-28 pass the same scenario with `mcp-client`. Checked by the contract tests in `contract/` and in CI by `tests/e2e` in both versions and with Claude Code 2.1.334, which connected in version 2026-07-28 without `initialize`.
 
 ## 8. Stage D: code and GitHub
 
@@ -100,7 +100,7 @@ Deferred. The owner of the project chooses when.
 
 **Acceptance of stage D**
 
-- [ ] **Pull request.** I link an existing PR. I see its state, the authors of the reviews, when changes were requested, the later revision and whether it was merged or closed. Checked with a stand-in for GitHub in `tests/test_github_pulls.py`; the trial on a real repository with reviews is still to be done. In the team mode with webhooks: two identical deliveries give one event, and a late delivery does not roll back the current state.
+- [ ] **Pull request.** I link an existing PR. I see its state, the authors of the reviews, when changes were requested, the later revision and whether it was merged or closed. Checked with a stand-in for GitHub in `internal/pulls`; the trial on a real repository with reviews is still to be done. In the team mode with webhooks: two identical deliveries give one event, and a late delivery does not roll back the current state.
 - [ ] **Code impact.** I change one file of a sample policy. I see the direct hits, a report linked indirectly and an agent working on another affected branch. I also check a renamed file, a file without a rule and a new revision of the PR. For an equivalent diff and the same version of the rules, the CLI, MCP and the interface agree on the hits.
 
 ## 9. Stage E: an open source release
@@ -108,23 +108,23 @@ Deferred. The owner of the project chooses when.
 Done:
 
 - **License.** MIT in `LICENSE` and in the `license` field of `package.json`. The dependencies are compatible: the JS packages use the MIT, ISC and BSD-3-Clause licenses, and the server uses only the Python standard library. The license notices of the frontend libraries are in `app.js.LEGAL.txt`.
-- **Language.** The code is written in English, and the Polish translation is in `locales/pl.json`, shared by the server, `tenetmap` and the interface (`i18n.py`, `src/i18n.mjs`). The server answers in the language of the request: from the language switch, and without it in the language of the browser. `tenetmap` speaks the language of the shell. `tests/test_i18n.py` checks that the catalog translates exactly the marked texts and keeps their fields. The documentation is in English with a Polish version next to each file.
-- **Data and migrations.** SQLite has numbered schema migrations. `tests/test_migrations.py` opens dumps of databases written by the code of schemas 1–3 (`tests/fixtures/schema-N.sql`) and checks that maps, drafts, history, results of tasks and agent connections survive the update unchanged. A dump of the current schema is made before each new migration (`tests/fixtures/make_schema_fixture.py`). `tenetmap export` and `tenetmap import` move a project in a JSON file, without tokens. An import never replaces an existing project, and with `--as` it creates a copy with new IDs of the drafts.
-- **CI.** `.github/workflows/ci.yml` runs the Python and JS tests on GitHub Actions and builds the frontend and the image. On a fresh container it runs the MCP scenario from `scripts/mcp_client.py` in both protocol versions, an export and an import of a project, and the approval of an agent's draft in a browser (`tests/e2e_scenario.py`). Dependabot watches the JS dependencies, the base images and the actions.
+- **Language.** The code is written in English, and the Polish translation is in `locales/pl.json`, shared by the server, `tenetmap` and the interface (`internal/i18n`, `src/i18n.mjs`). The server answers in the language of the request: from the language switch, and without it in the language of the browser. `tenetmap` speaks the language of the shell. `internal/i18n/catalog_test.go` checks that the catalog translates exactly the marked texts and keeps their fields. The documentation is in English with a Polish version next to each file.
+- **Data and migrations.** SQLite has numbered schema migrations. `internal/upgrade` opens dumps of databases written by the code of schemas 1–5 (`internal/upgrade/testdata/schema-N.sql`) and checks that maps, drafts, history, results of tasks and agent connections survive the update unchanged. A dump of the current schema is made before each new migration (`UPGRADE_FIXTURE=… go test ./internal/upgrade -run Fixture`). `tenetmap export` and `tenetmap import` move a project in a JSON file, without tokens. An import never replaces an existing project, and with `--as` it creates a copy with new IDs of the drafts.
+- **CI.** `.github/workflows/ci.yml` runs the Go and JS tests on GitHub Actions and builds the programs, the frontend and the image. On a fresh container it runs the MCP scenario in both protocol versions and an export and an import of a project (`go run ./tests/e2e`), and the approval of an agent's draft in a browser (`tests/e2e/browser.mjs`). Dependabot watches the JS dependencies, the base images and the actions.
 - **Security.** [SECURITY.md](../SECURITY.md) describes the threat model: who has which access, the safeguards (the loopback interface, the `Host` and `Origin` headers, MCP tokens stored as hashes, decisions only for a person) and their limits. The interface has no sign-in, so it must not be exposed on a network. An agent with a shell on the same computer can set these headers and pose as the owner, so agents' commands should run in a sandbox without network access. A team mode needs sign-in and TLS.
 
 To do:
 
 1. **Releases.** A Docker image in the GitHub Container Registry for amd64 and arm64, versions by semver, `CHANGELOG.md` and release notes. A start with one command, `docker compose up -d`, with a persistent data volume. The tools `tenetmap connect`, `tenetmap doctor` and `tenetmap impact` as a package installed with `pipx`.
 2. **Documentation for newcomers.** The README explains what Tenetmap is for and shows a screenshot, a start in three commands and the connection of Claude Code and Codex. Separate documents describe the architecture, the data model and the MCP contract. Next to them, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue templates and this roadmap.
-3. **The demo.** The fictional order process with a declined payment from `seed.py` already has tasks in every state. It gets binding assumptions, members and a pending draft. A second example can be Tenetmap's own map with its assumptions and this roadmap. The generator `scripts/large_map.py` is for performance trials.
+3. **The demo.** The fictional order process with a declined payment from `internal/store/demo.json` already has tasks in every state. It gets binding assumptions, members and a pending draft. A second example can be Tenetmap's own map with its assumptions and this roadmap. The generator `mcp-client large-map` is for performance trials.
 
 **Acceptance of stage E**
 
 - [ ] A person who does not know Polish runs Tenetmap on a clean computer with one command from the README, opens the demo and connects Claude Code or Codex to their own repository.
 - [ ] The repository and the image contain no tokens, private maps or data from `.local/`.
 - [ ] CI passes on a fresh fork. The CI steps already pass locally on an image built from the repository.
-- [ ] An update from version 0.1.0 to the next one keeps maps, drafts and history. The databases of schemas 1–3 are already checked this way (`tests/test_migrations.py`). A dump of the 0.1.0 database comes with the release.
+- [ ] An update from version 0.1.0 to the next one keeps maps, drafts and history. The databases of schemas 1–5 are already checked this way (`internal/upgrade`). A dump of the 0.1.0 database comes with the release.
 
 ## 10. Order and size
 

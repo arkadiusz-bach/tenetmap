@@ -57,10 +57,11 @@ Repozytorium projektu podłącza jego właściciel jednym poleceniem w katalogu 
 
 ```sh
 cd ścieżka/do/repozytorium
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+curl -fsS http://127.0.0.1:8765/install.sh | sh   # tenetmap i mcp-headers w ~/.local/bin
+tenetmap connect --project orders
 ```
 
-Serwer udostępnia ten sam plik co `scripts/tenetmap.py`, więc w kopii źródeł wystarczy `python3 ścieżka/do/tenetmap/scripts/tenetmap.py connect …`. Skrypt potrzebuje Pythona 3.8 lub nowszego, a hooki programu `curl`.
+`install.sh` pobiera wersje dla Linuksa albo macOS (amd64 lub arm64), które obraz udostępnia pod `/download/`. W kopii źródeł te same programy buduje `go build -o ~/.local/bin/ ./cmd/tenetmap ./cmd/mcp-headers`. Hooki potrzebują programu `curl`.
 
 `tenetmap connect` pokazuje różnice w plikach i połączenia, które utworzy na serwerze, a zapisuje je dopiero po potwierdzeniu. `--dry-run` tylko pokazuje zmiany, `--yes` zapisuje bez pytania, a `--clients claude` albo `--clients codex` podłącza jeden program. Ponowne uruchomienie niczego nie zmienia, chyba że czegoś brakuje.
 

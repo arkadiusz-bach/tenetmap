@@ -16,7 +16,16 @@ COPY assets.go ./
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY locales/ locales/
-RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/tenetmap-server ./cmd/tenetmap-server
+ENV CGO_ENABLED=0
+RUN go build -trimpath -ldflags=-s -o /out/bin/ ./cmd/tenetmap-server ./cmd/mcp-client ./cmd/mcp-headers ./cmd/tenetmap
+# The command line and the headers helper for the machines of the people and agents that use the server: it serves
+# them at /download/NAME-OS-ARCH, and /install.sh installs the right ones.
+RUN for target in linux/amd64 linux/arm64 darwin/arm64; do \
+        os=${target%/*}; arch=${target#*/}; \
+        for name in tenetmap mcp-headers; do \
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags=-s -o /out/dist/$name-$os-$arch ./cmd/$name || exit 1; \
+        done; \
+    done
 
 # Debian rather than an empty image: the agents in the panel need a shell, and restoring a backup needs sh and tar.
 FROM debian:bookworm-slim AS runtime
@@ -29,8 +38,8 @@ RUN apt-get update \
     && groupadd --system --gid 10001 tenetmap \
     && useradd --system --uid 10001 --gid tenetmap --home-dir /home/tenetmap tenetmap \
     && install -d -m 0700 -o tenetmap -g tenetmap /data /home/tenetmap
-COPY --from=server /out/tenetmap-server /usr/local/bin/tenetmap-server
-COPY scripts/tenetmap.py scripts/
+COPY --from=server /out/bin/ /usr/local/bin/
+COPY --from=server /out/dist/ dist/
 COPY --from=frontend /build/web/ web/
 USER tenetmap:tenetmap
 EXPOSE 8765

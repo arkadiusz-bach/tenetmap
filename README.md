@@ -187,16 +187,16 @@ The interface's local API gives full rights to the people using this machine. Fo
 In the first terminal, list the tools and read the context of an existing arrow. `demo` prepares a draft of a new diagram, revises it to version 2 and submits a separate draft change of the orders map. The printed links lead to the review of each proposal. The client uses MCP 2026-07-28 by default, and with `--protocol 2025-11-25` it starts with `initialize`.
 
 ```sh
-docker compose exec -T tenetmap python scripts/mcp_client.py list
-docker compose exec -T tenetmap python scripts/mcp_client.py call get_element_context '{"project_id":"orders","element_id":"e-declined"}'
-docker compose exec -T tenetmap python scripts/mcp_client.py demo
+docker compose exec -T tenetmap mcp-client list
+docker compose exec -T tenetmap mcp-client call get_element_context '{"project_id":"orders","element_id":"e-declined"}'
+docker compose exec -T tenetmap mcp-client demo
 ```
 
 In the second terminal, act as a second agent. On the initial data, `demo-work` claims the task `t-retry` and submits a result for review. This is a lasting change of the task's status. Resending the same result from the same process with the same `request_id` is handled once.
 
 ```sh
-docker compose exec -T tenetmap python scripts/mcp_client.py --token-file /data/agent-b.token call list_work '{"project_id":"orders","status":"todo"}'
-docker compose exec -T tenetmap python scripts/mcp_client.py --token-file /data/agent-b.token demo-work
+docker compose exec -T tenetmap mcp-client --token-file /data/agent-b.token call list_work '{"project_id":"orders","status":"todo"}'
+docker compose exec -T tenetmap mcp-client --token-file /data/agent-b.token demo-work
 ```
 
 ### A project repository: `tenetmap connect`
@@ -205,8 +205,9 @@ You connect a project repository with one command in its directory. `tenetmap co
 
 ```sh
 cd path/to/your/repository
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) doctor
+curl -fsS http://127.0.0.1:8765/install.sh | sh   # tenetmap and mcp-headers in ~/.local/bin
+tenetmap connect --project orders
+tenetmap doctor
 ```
 
 #### What waits for the agent reaches it by itself
@@ -250,7 +251,7 @@ claude
 
 In further terminals, set `TENETMAP_CLAUDE_TOKEN` again. The syntax was checked with `claude mcp add --help`. [MCP configuration in the Claude Code documentation](https://code.claude.com/docs/en/mcp#environment-variable-expansion-in-mcp-json)
 
-Instead of the variable, `.mcp.json` can read the token with a `headersHelper` command: `"headersHelper": "python3 /path/to/tenetmap/scripts/mcp_headers.py agent-b"`. The script takes the token from `TENETMAP_TOKEN`, from `.local/` of a server started from the sources, or from the running container.
+Instead of the variable, `.mcp.json` can read the token with a `headersHelper` command: `"headersHelper": "mcp-headers agent-b"` (installed by `install.sh` with `tenetmap`). It takes the token from `TENETMAP_TOKEN`, from `.local/` of a server started from the sources, or from the running container.
 
 ## Tool contract
 
@@ -272,8 +273,8 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 An example change of an existing arrow. First read the current revision with `list_projects`. In the example, the fresh map `orders` is at revision 1.
 
 ```sh
-docker compose exec -T tenetmap python scripts/mcp_client.py call list_projects
-docker compose exec -T tenetmap python scripts/mcp_client.py call propose_map_change - <<'JSON'
+docker compose exec -T tenetmap mcp-client call list_projects
+docker compose exec -T tenetmap mcp-client call propose_map_change - <<'JSON'
 {
   "project_id": "orders",
   "base_revision": 1,
@@ -292,7 +293,7 @@ The original author submits a revision by passing `proposal_id`, `expected_versi
 ### Reading a level and changing a sequence over MCP
 
 ```sh
-docker compose exec -T tenetmap python scripts/mcp_client.py call get_submap '{"project_id":"orders","parent_id":"authorize"}'
+docker compose exec -T tenetmap mcp-client call get_submap '{"project_id":"orders","parent_id":"authorize"}'
 ```
 
 In the response, `nodes` holds the direct children, and `child_counts` gives how many children each of them has. `breadcrumbs` gives the path from the main level. `edges` holds the transitions between the nodes of this level, and `boundary_edges` the connections that lead to other levels. To nest a map with `propose_map_change`, add nodes with `values.parent` set to the ID of the parent. The coordinates `x` and `y` are relative to that parent.
@@ -336,20 +337,20 @@ To go back to the first database, run `docker compose -p tenetmap-second down`, 
 `tenetmap export` saves one project in a JSON file: the map with its tasks, questions and history, every draft with all its versions and review decisions, and the submitted task results. The file holds no tokens or agent connections. By default it is named `ID-rREVISION.json` and lands in the current directory.
 
 ```sh
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) export --project orders
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import orders-r1.json --as orders-copy --name "Copy of orders"
+tenetmap export --project orders
+tenetmap import orders-r1.json --as orders-copy --name "Copy of orders"
 ```
 
 `tenetmap import` adds a project from such a file and never replaces an existing project. Without `--as` it restores the project under its own ID, e.g. on a new installation or after the project was deleted. With `--as` it creates a copy under another ID whose drafts get new IDs, so the copy and the original can live in one database. `--dry-run` only checks the file. The commands use `GET /api/project/export?project=ID` and `POST /api/project/import`, which accepts a file of up to 64 MB, only with the `Origin` header of the local app.
 
-Updating Tenetmap keeps the database. Schema migrations run at the first connection to the database. `tests/test_migrations.py` opens dumps of databases written by earlier versions (`tests/fixtures/schema-N.sql`) and checks that maps, drafts, history, task results and agent connections stay unchanged. Before adding a migration, save a dump of the current schema with `python3 tests/fixtures/make_schema_fixture.py`.
+Updating Tenetmap keeps the database. Schema migrations run at the first connection to the database. `internal/upgrade` opens dumps of databases written by earlier versions (`internal/upgrade/testdata/schema-N.sql`) and checks that maps, drafts, history, task results and agent connections stay unchanged. Before adding a migration, save a dump of the current schema with `UPGRADE_FIXTURE=internal/upgrade/testdata go test ./internal/upgrade -run Fixture`.
 
 ### Handing a project over: `tenetmap export --md`
 
 `tenetmap export --md docs/export` writes the project as readable files for someone without your Tenetmap: `README.md` with an index, `assumptions.md` (every assumption with its status, rationale, successor and the approved drafts that changed it), `map.md` (the elements as a tree, with arrows and pinned tasks), `tasks.md` with one file per task in `tasks/` (description, acceptance criterion, result, commits and the whole log with comments and decisions), `history.md` (history, drafts with review decisions, questions) and `project.json`, the same document as `tenetmap export` without the export time. The output depends only on the project's data, in a fixed order. It writes only into an empty directory or an earlier export, and removes the files of tasks that are gone.
 
 ```sh
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) export --project orders --md docs/export
+tenetmap export --project orders --md docs/export
 ```
 
 The export is handed over outside git, as a zip or a directory, so the project's data does not enter the repository's history. This repository keeps `docs/export/` in `.gitignore`; do the same in a project's repository before exporting into it.
@@ -360,8 +361,8 @@ A colleague who gets the zip unpacks it at the root of the project's repository 
 
 ```sh
 docker compose up -d   # in a checkout of Tenetmap
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import docs/export   # or import tenetmap-export.zip
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+tenetmap import docs/export   # or import tenetmap-export.zip
+tenetmap connect --project orders
 ```
 
 `tenetmap import` takes the directory or the zip and reads its `project.json`. The files hold no tokens, agent connections or project settings, so the colleague connects their own agents.
@@ -383,16 +384,13 @@ For the second agent, use `/data/agent-b.token`. After the rotation, load the cl
 ## Tests
 
 ```sh
-docker compose exec -T tenetmap python -m unittest discover -s tests -v
-```
-
-The Go code (the move from Python to Go, see [docs/go.md](docs/go.md)) has its own tests. They need Go 1.26 or newer, and python3 for the parity and contract tests:
-
-```sh
 go test ./...
+npm ci && node --test tests/*.test.mjs
 ```
 
-CI in `.github/workflows/ci.yml` runs the Python, Go and JS tests and builds the frontend and the image. On a fresh container it runs the MCP scenario in both protocol versions, the export and import of a project, and the approval of an agent's draft in a browser (`tests/e2e_scenario.py`). The commands that run this scenario locally are at the top of that file.
+The Go tests need Go 1.26 or newer and the JS tests Node.js 22. The parity tests compare the answers of the Go code with the ones in `testdata/` next to them, recorded from the earlier Python implementation (see [docs/go.md](docs/go.md)); `PARITY_UPDATE=1 go test ./...` records the current answers for a change on purpose, so review the diff. The contract tests in `contract/` build and start `tenetmap-server`.
+
+CI in `.github/workflows/ci.yml` runs the Go and JS tests, builds the programs for Linux and macOS, the frontend and the image. On a fresh container it runs the MCP scenario in both protocol versions, the export and import of a project (`go run ./tests/e2e`), and the approval of an agent's draft in a browser (`tests/e2e/browser.mjs`). The commands that run this scenario locally are at the top of `tests/e2e/main.go`.
 
 The store tests use separate temporary databases. They cover a stale map version, double acceptance, atomic operations, a concurrent claim of a task, draft revisions and keeping a task after its group is deleted.
 
@@ -401,7 +399,7 @@ An earlier version of the prototype was checked on a separate instance with the 
 ### A large map trial
 
 ```sh
-docker compose exec tenetmap python scripts/large_map.py
+docker compose exec tenetmap mcp-client large-map
 ```
 
 The generator submits over MCP a proposal of a diagram with 1000 nodes and 899 arrows. Open the printed link, accept the draft and search for, e.g., `step-900`. Clicking a result expands its groups.
@@ -419,15 +417,15 @@ The measurements were taken before embedded sequences and the single-subdiagram 
 
 The interface uses React and React Flow (`@xyflow/react`). After changing the code, run `docker compose up --build -d --wait` again. The build in the image runs `npm ci` and builds `web/app.js` and `web/app.css`.
 
-To work without a container, you need Node.js 22 with npm and Python 3.10+ with SQLite. Run it in the project directory with port 8765 free.
+To work without a container, you need Node.js 22 with npm and Go 1.26 or newer, on Linux (or macOS). Tenetmap runs in Linux containers; Windows is not supported. Run it in the project directory with port 8765 free.
 
 ```sh
 npm ci
 npm run build
-python3 server.py
+go run ./cmd/tenetmap-server --root .
 ```
 
-Open the [local map](http://127.0.0.1:8765/). The test client then runs as `python3 scripts/mcp_client.py`. The MCP agent tokens and the database are created in `.local/`. `MAP_STATE_DIR` sets the directory for data and tokens, and `MAP_DB` overrides the database path. The client's options `--url` and `--token-file` point it at another instance. To use the model options in the panel, start the server from a terminal with a signed-in `codex` or `claude` on `PATH`.
+Open the [local map](http://127.0.0.1:8765/). The test client then runs as `go run ./cmd/mcp-client`, and `go build -o ~/.local/bin/ ./cmd/tenetmap ./cmd/mcp-headers` installs the command line. The MCP agent tokens and the database are created in `.local/`. `MAP_STATE_DIR` sets the directory for data and tokens, and `MAP_DB` overrides the database path. The client's options `--url` and `--token-file` point it at another instance. To use the model options in the panel, start the server from a terminal with a signed-in `codex` or `claude` on `PATH`.
 
 ## License
 

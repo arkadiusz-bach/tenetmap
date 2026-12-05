@@ -57,10 +57,11 @@ The owner of a project repository connects it with one command in the repository
 
 ```sh
 cd path/to/your/repository
-python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+curl -fsS http://127.0.0.1:8765/install.sh | sh   # tenetmap and mcp-headers in ~/.local/bin
+tenetmap connect --project orders
 ```
 
-The server serves the same file as `scripts/tenetmap.py`, so in a checkout of the sources `python3 path/to/tenetmap/scripts/tenetmap.py connect …` works too. The script needs Python 3.8 or newer, and the hooks need `curl`.
+`install.sh` downloads the builds for Linux or macOS (amd64 or arm64) that the image serves at `/download/`. In a checkout of the sources, `go build -o ~/.local/bin/ ./cmd/tenetmap ./cmd/mcp-headers` builds the same programs. The hooks need `curl`.
 
 `tenetmap connect` shows the differences in the files and the connections it will create on the server, and writes them only after you confirm. `--dry-run` only shows the changes, `--yes` saves without asking, and `--clients claude` or `--clients codex` connects one program. Running it again changes nothing unless something is missing.
 
