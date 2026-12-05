@@ -1,49 +1,14 @@
-// Experimental ways of drawing the map, to compare with the current one on the same project. Each changes
-// one thing and keeps the groups, the diagrams opened in place and every arrow inside them:
-//   ports  A: a collapsed group lists the elements inside it that arrows reach, one row each, and every
-//             arrow ends at the row of its element, with its own caption and direction.
-//   gates  B: the frame of an area is a wall. The arrows between two areas are one cable that leaves each
-//             area through a gate, runs in the corridors between the areas and lists the arrows it holds.
-//   flow   C: the areas and the elements inside them are laid out by the direction of their arrows.
-//   mix    A + C: the layout of C with the rows of A on collapsed groups, its arrows drawn in the ways of
-//          EDGE_CHOICES, each of which can be turned off, and a switch for groups that open one at a time
-//          (openFocused), off at first.
+// The layout of a map, with the groups, the diagrams opened in place and every arrow inside them:
+//   a collapsed group lists the elements inside it that arrows reach, one row each, and every arrow ends at
+//   the row of its element, with its own caption and direction (portRows);
+//   the elements of a group of plain elements stand in rows along their arrows (flowRows, withFlowRows);
+//   the areas of a level are set in a table by their arrows, so that linked areas are neighbours and the
+//   arrows run right and down (arrangeAreas, placeTable).
+// layoutMap puts them together for a level of the map.
 import { opensInPlace } from './containers.mjs';
 import { isAssumptionHub } from './assumptions.mjs';
-import { PORT_PADDING, PORT_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
+import { PORT_PADDING, PORT_ROW_HEIGHT, layoutCards, portSpace } from './cardLayout.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
-import { pathTo } from './submaps.mjs';
-
-export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow', 'mix'];
-// The arrows were first tried on a copy of A + C, which old links still name.
-export const mapVariant = (value) => (value === 'edges' ? 'mix' : MAP_VARIANTS.includes(value) ? value : 'classic');
-
-// The ways A + C draws its arrows, all on at first; with all of them off, it draws them as the other variants:
-//   reroute  crossing another line, meeting it in a joint or running on it costs more, a line may run beside
-//            another one instead, and every line is routed again once all of them are there
-//   walls    the frame of an open group is a wall for the lines that have no end inside it
-//   merge    lines that leave a row or a card on the same side run as one line until they part
-//   jumps    where two lines cross, one jumps over the other (the level one, unless it has no room)
-//   tones    a line has the colour of the area it starts in
-//   hover    pointing at a line, a card or a row lights up its lines and dims the rest
-export const EDGE_CHOICES = ['reroute', 'walls', 'merge', 'jumps', 'tones', 'hover'];
-export function edgeChoices(value) {
-  if (typeof value !== 'string') return new Set(EDGE_CHOICES);
-  return new Set(value.split(',').filter((choice) => EDGE_CHOICES.includes(choice)));
-}
-
-// Focus: opening a group collapses the other groups of the map, so one area is open at a time. The groups it
-// lies in stay open and the groups inside it keep their state. `closed` lists the collapsed groups before, the
-// result lists them after `id` opens; `foldable` are the groups of the map that can collapse.
-export function openFocused(nodes, foldable, closed, id) {
-  const index = nodes instanceof Map ? nodes : new Map(nodes.map((node) => [node.id, node]));
-  const around = new Set(pathTo(index, id).map((node) => node.id));
-  const kept = closed.filter((group) => group !== id);
-  const others = foldable.filter(
-    (group) => !around.has(group) && !kept.includes(group) && !pathTo(index, group).some((node) => node.id === id),
-  );
-  return others.length ? [...kept, ...others] : kept;
-}
 
 const byStoredPlace = (a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -64,7 +29,7 @@ export function shownAs(nodes, collapsed) {
   };
 }
 
-// A. The rows of each collapsed group: the elements hidden in it that arrows join to something drawn
+// The rows of each collapsed group: the elements hidden in it that arrows join to something drawn
 // outside it. A card lists at most PORT_LIMIT rows; the elements beyond share the last one.
 export const PORT_LIMIT = 8;
 export function portRows(nodes, edges, collapsed) {
@@ -133,7 +98,7 @@ export function portRect(rect, index, count, below = 0) {
   return { x: rect.x, y: top + PORT_PADDING / 2 + index * PORT_ROW_HEIGHT, width: rect.width, height: PORT_ROW_HEIGHT };
 }
 
-// C. The elements of a group in rows by the direction of the arrows between them: each arrow leads down to
+// The elements of a group in rows by the direction of the arrows between them: each arrow leads down to
 // a later row, and an element stands below the elements that lead to it. Elements joined only to other
 // areas fill the free places of those rows. Elements without arrows wait below, after a wider gap.
 export const FLOW_COLUMN = 300,
@@ -260,7 +225,7 @@ export function flowRows(ids, items, edges) {
   return result;
 }
 
-// The groups whose own layout C replaces: groups of plain elements. Diagrams keep their canvas, and groups
+// The groups whose own layout the flow rows replace: groups of plain elements. Diagrams keep their canvas, and groups
 // of groups and collections of assumptions keep theirs.
 export function withFlowRows(nodes, edges) {
   const children = new Map();
@@ -280,7 +245,7 @@ export function withFlowRows(nodes, edges) {
   return result;
 }
 
-// C. The areas joined by arrows in a grid, so that areas with arrows between them are neighbours and the
+// The areas joined by arrows in a grid, so that areas with arrows between them are neighbours and the
 // arrows run right and down. Two arrows that run corner to corner across the same four cells, one each way,
 // cross, so that costs extra. Up to eight areas try every arrangement; more take the order of a walk along
 // the arrows. Areas without arrows to the others follow in a row of their own.
@@ -382,13 +347,6 @@ export function arrangeAreas(ids, links) {
   return result;
 }
 
-// B keeps the arrangement of the stored map: the n-th distinct column and row of the outermost elements.
-export function storedCells(items) {
-  const xs = [...new Set(items.map((n) => n.x ?? 0))].sort((a, b) => a - b);
-  const ys = [...new Set(items.map((n) => n.y ?? 0))].sort((a, b) => a - b);
-  return new Map(items.map((n) => [n.id, { col: xs.indexOf(n.x ?? 0), row: ys.indexOf(n.y ?? 0) }]));
-}
-
 // The box of each outermost element around its own origin: its card, and the frame of what it holds.
 export function rootExtents(ids, geometry) {
   const frames = new Map(buildGroupFrames(geometry).map((f) => [f.id, f.box]));
@@ -445,16 +403,52 @@ export function placeTable(cells, extents, gutter) {
   return result;
 }
 
-// The outermost box an element belongs to: the frame of the outermost open group around it, or its card.
-export function outermost(nodes, frames) {
-  return function areaOf(id) {
+// The corridors between the areas, for the arrows between them and their captions.
+const AREA_GUTTER = { x: 170, y: 140 };
+
+// The outermost element around an element, or nothing for one that is not among `nodes`.
+export function rootOf(nodes) {
+  return (id) => {
     let key = id;
     const seen = new Set();
-    for (;;) {
-      const node = nodes.get(key);
-      if (!node || node.externalReference || !frames.has(node.parent) || seen.has(key)) return key;
+    while (nodes.has(nodes.get(key)?.parent) && !seen.has(key)) {
       seen.add(key);
-      key = node.parent;
+      key = nodes.get(key).parent;
     }
+    return nodes.has(key) ? key : null;
   };
+}
+
+// The places of the cards. A collapsed group lists the elements inside it that arrows reach, one row each
+// (portRows). The elements of a group of plain elements stand in rows along their arrows (withFlowRows), and
+// when a level has groups, its areas are set in a table by their arrows (arrangeAreas). Everything else keeps
+// its stored place: the elements of a level without groups, and those inside diagrams and collections.
+// `computed` lists the cards whose place the layout sets, so they cannot be dragged. `cardDetails` tells
+// what a card shows, as layoutCards needs it.
+export function layoutMap(stored, edges, data, cardDetails) {
+  edges = [...edges];
+  const ports = portRows(stored, edges, new Set(data.collapsed));
+  data = { ...data, portRows: ports.rows };
+  const laid = withFlowRows(stored, edges);
+  const computed = new Set([...laid.keys()].filter((id) => laid.get(id) !== stored.get(id)));
+  const roots = [...laid.values()]
+    .filter((n) => !laid.has(n.parent))
+    .sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));
+  if (!roots.some(opensInPlace)) return { ports, computed, geometry: layoutCards(laid, data, cardDetails) };
+  const first = layoutCards(laid, data, cardDetails);
+  const ids = roots.map((n) => n.id);
+  const areaOf = rootOf(laid);
+  const links = [];
+  for (const e of edges) {
+    const from = areaOf(e.source),
+      to = areaOf(e.target);
+    if (from && to && from !== to) links.push({ from, to });
+  }
+  const places = placeTable(arrangeAreas(ids, links), rootExtents(ids, first), AREA_GUTTER);
+  const placed = new Map(laid);
+  for (const [id, p] of places) {
+    placed.set(id, { ...laid.get(id), ...p });
+    computed.add(id);
+  }
+  return { ports, computed, geometry: layoutCards(placed, { ...data, fixedRoot: true }, cardDetails) };
 }

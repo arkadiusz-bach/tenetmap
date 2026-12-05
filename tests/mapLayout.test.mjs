@@ -3,17 +3,15 @@ import assert from 'node:assert/strict';
 import {
   arrangeAreas,
   flowRows,
-  mapVariant,
-  openFocused,
+  layoutMap,
   orderPortRows,
   placeTable,
   portRect,
   portRowOf,
   portRows,
-  storedCells,
   withFlowRows,
-} from '../src/mapVariants.mjs';
-import { routeAreas, routeEdges } from '../src/edgeRouting.mjs';
+} from '../src/mapLayout.mjs';
+import { routeEdges } from '../src/edgeRouting.mjs';
 
 const node = (id, parent, x = 0, y = 0, type = 'action') => ({ id, label: id.toUpperCase(), parent, x, y, type });
 // Two groups side by side; "changes" holds a group of its own.
@@ -142,12 +140,12 @@ test('areas joined by arrows become neighbours, with the arrows going right and 
 });
 
 test('a table gives each column the width of its widest box and leaves corridors between them', () => {
-  const items = [
-    { id: 'a', x: 0, y: 0 },
-    { id: 'b', x: 620, y: 0 },
-    { id: 'c', x: 0, y: 760 },
-  ];
-  const cells = storedCells(items);
+  // Two boxes side by side and one below the first.
+  const cells = new Map([
+    ['a', { col: 0, row: 0 }],
+    ['b', { col: 1, row: 0 }],
+    ['c', { col: 0, row: 1 }],
+  ]);
   const extents = new Map([
     ['a', { left: -12, top: 0, right: 500, bottom: 700 }],
     ['b', { left: 0, top: 0, right: 212, bottom: 58 }],
@@ -157,46 +155,6 @@ test('a table gives each column the width of its widest box and leaves corridors
   assert.deepEqual(places.get('a'), { x: 12, y: 0 });
   assert.deepEqual(places.get('b'), { x: 512 + 100, y: 0 });
   assert.deepEqual(places.get('c'), { x: 0, y: 700 + 80 });
-});
-
-test('a cable between two areas runs around a third one and reaches the cards inside an open area through a gate', () => {
-  const rectangles = new Map([
-    ['left', { x: 0, y: 0, width: 212, height: 58 }],
-    ['middle', { x: 400, y: 0, width: 212, height: 58 }],
-    ['right', { x: 800, y: -100, width: 212, height: 38 }],
-    ['card', { x: 830, y: 0, width: 160, height: 58 }],
-  ]);
-  const areas = new Map([
-    ['left', { box: rectangles.get('left'), open: false }],
-    ['middle', { box: rectangles.get('middle'), open: false }],
-    ['right', { box: { x: 800, y: -81, width: 220, height: 200 }, open: true, title: rectangles.get('right') }],
-  ]);
-  const cable = {
-    key: 'cable/left/right',
-    a: 'left',
-    b: 'right',
-    text: 'call',
-    labelSize: { width: 120, height: 30 },
-    branches: [{ key: 'right/card', card: 'card', area: 'right', toCard: true }],
-  };
-  const routes = routeAreas([], [cable], rectangles, areas);
-  const r = routes.get(cable.key);
-  const middle = rectangles.get('middle');
-  for (let i = 1; i < r.points.length; i++) {
-    const a = r.points[i - 1],
-      b = r.points[i];
-    assert.ok(a.x === b.x || a.y === b.y, 'orthogonal');
-    const through = Math.max(a.x, b.x) > middle.x && Math.min(a.x, b.x) < middle.x + middle.width &&
-      Math.max(a.y, b.y) > middle.y && Math.min(a.y, b.y) < middle.y + middle.height;
-    assert.equal(through, false, 'the cable passes through the middle area');
-  }
-  const [gateA, gateB] = r.gates;
-  assert.equal(gateA.x, 212);
-  assert.equal(gateB.x, 800);
-  // The branch starts at the gate and ends at the card, where the arrow points.
-  const branch = r.branches[0];
-  assert.deepEqual(branch.points[0], { x: gateB.x, y: gateB.y });
-  assert.equal(branch.points.at(-1).x, 830);
 });
 
 test('arrows between areas do not cross corner to corner when another arrangement is as good', () => {
@@ -248,21 +206,24 @@ test('an arrow between the rows of two cards one above the other runs on the out
   assert.equal(m.end, 'right');
 });
 
-test('A + C draws the arrows of the former edges variant, which old links still open', () => {
-  assert.equal(mapVariant('edges'), 'mix');
-  assert.equal(mapVariant('mix'), 'mix');
-  assert.equal(mapVariant('nonsense'), 'classic');
-});
-
-test('opening a group collapses the other groups, keeps the ones around it open and the ones inside it as they were', () => {
-  const foldable = ['agents', 'changes', 'deep'];
-  // "changes" opens and "agents" collapses; "deep" inside it stays open.
-  assert.deepEqual(openFocused(nodes, foldable, ['changes'], 'changes'), ['agents']);
-  // A group inside another: its parent stays open, the other area collapses.
-  assert.deepEqual(openFocused(nodes, foldable, ['deep'], 'deep'), ['agents']);
-  // The groups inside the one that opens keep their state, open or collapsed.
-  assert.deepEqual(openFocused(nodes, foldable, ['changes', 'deep'], 'changes'), ['deep', 'agents']);
-  assert.deepEqual(openFocused(nodes, foldable, ['agents', 'changes'], 'changes'), ['agents']);
-  // Nothing else to collapse: the same list without the opened group.
-  assert.deepEqual(openFocused(nodes, foldable, ['agents', 'changes', 'deep'], 'agents'), ['changes', 'deep']);
+test('a level without groups keeps the places of its cards, and a level with groups lays out its areas', () => {
+  const details = () => ({ visible: false, caption: false });
+  const place = (layout, id) => {
+    const r = layout.geometry.rectangles.get(id);
+    return [r.x, r.y];
+  };
+  // A new project, or the inside of a diagram: every card stays where it was put, so all of them can be dragged.
+  const flat = new Map([node('a', null, 40, 60), node('b', null, 400, 60)].map((n) => [n.id, n]));
+  const plain = layoutMap(flat, [{ id: 'e', source: 'a', target: 'b' }], { collapsed: [] }, details);
+  assert.deepEqual([...plain.computed], []);
+  assert.deepEqual([place(plain, 'a'), place(plain, 'b')], [[40, 60], [400, 60]]);
+  // With groups, the layout places the areas and the elements of groups of plain elements. A diagram keeps
+  // its canvas, and a group of groups its own layout.
+  const items = new Map(nodes);
+  items.set('plan', node('plan', null, 0, 500, 'diagram'));
+  items.set('step', node('step', 'plan', 30, 30));
+  const laid = layoutMap(items, [...edges, { id: 'e5', source: 'idle', target: 'step' }], { collapsed: [] }, details);
+  assert.deepEqual([...laid.computed].sort(), ['agents', 'changes', 'idle', 'inner', 'mcp', 'panel', 'plan']);
+  assert.equal(place(laid, 'step')[0] - place(laid, 'plan')[0], 30);
+  assert.equal(place(laid, 'review')[0] - place(laid, 'changes')[0], 20);
 });

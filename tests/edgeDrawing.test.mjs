@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { routeEdges, routeStats, wallOf, withJumps } from '../src/edgeRouting.mjs';
-import { EDGE_CHOICES, edgeChoices } from '../src/mapVariants.mjs';
 
 // Whether a route runs through the inside of a box.
 function through(points, w) {
@@ -55,12 +54,6 @@ test('where two lines cross, the level one jumps over the upright one, and the c
   ]);
   withJumps(pair);
   assert.equal((pair.get('level').path.match(/ A /g) || []).length, 1);
-});
-
-test('every way of drawing arrows is on until it is turned off', () => {
-  assert.deepEqual([...edgeChoices(undefined)], EDGE_CHOICES);
-  assert.deepEqual([...edgeChoices('walls,jumps,unknown')], ['walls', 'jumps']);
-  assert.deepEqual([...edgeChoices('')], []);
 });
 
 test('arrows that leave a row on the same side share its point and run as one line until they part', () => {

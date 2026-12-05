@@ -99,7 +99,7 @@ function makeRoom(items, axes, boundsOf, isOpenDiagram) {
 }
 
 // `fixedRoot` keeps the coordinates of the outermost level as they are given: a layout that placed its
-// areas itself (see mapVariants.mjs) needs no packing of their gaps.
+// areas itself (see mapLayout.mjs) needs no packing of their gaps.
 export function groupLayout(nodes, children, collapsed, { compactGroups, compactAssumptions, compactFoldedLayout, fixedRoot }, sizeOf) {
   const largeMap = compactGroups || nodes.size > 100;
   const expandedGroups = new Set();

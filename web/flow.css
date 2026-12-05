@@ -29,7 +29,7 @@
   --sf-todo: #c3cad5;
   /* The scale of the camera, set while it moves. Titles of groups size themselves against it. */
   --sf-zoom: 1;
-  /* The experiment with arrows: a line in the colour of the area it starts in, softened towards the usual
+  /* A line in the colour of the area it starts in, softened towards the usual
      grey of a line, and the row of a collapsed group at the end of the line the pointer is on. */
   --sf-wire-tone-0: color-mix(in srgb, var(--sf-group-0) 78%, var(--sf-wire));
   --sf-wire-tone-1: color-mix(in srgb, var(--sf-group-1) 78%, var(--sf-wire));
@@ -1022,103 +1022,6 @@
 .tenetmap-flow[data-detail='far'] .sf-has-areas :is(.react-flow__edges, .sf-wire-label, .sf-wire-work) {
   display: none;
 }
-/* One line for several arrows whose ends a collapsed group hides. Its count keeps a readable size on the
-   screen while the cards around it leave it room, and opens the list of what the line stands for. From far
-   away the thicker line alone says that it stands for several. */
-.sf-bundle {
-  position: absolute;
-  z-index: 3;
-  pointer-events: all;
-  transform: translate(-50%, -50%) scale(clamp(1, calc(0.82 / var(--sf-zoom)), 1.7));
-}
-.tenetmap-flow[data-detail='far'] .sf-bundle {
-  display: none;
-}
-.sf-bundle.is-open {
-  z-index: 6;
-}
-.sf-bundle-count {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 5px;
-  border: 1.4px solid var(--sf-wire);
-  border-radius: 999px;
-  color: var(--sf-muted);
-  background: var(--sf-paper);
-  cursor: pointer;
-  font:
-    700 10.5px/1 Inter,
-    'Segoe UI',
-    system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.sf-bundle-count:is(.added, .edited, .removed, .sf-active-label) {
-  border-color: currentColor;
-}
-.sf-bundle-count:hover,
-.sf-bundle.is-open > .sf-bundle-count {
-  border-color: var(--sf-focus);
-  color: var(--sf-focus);
-}
-.sf-bundle-count:focus-visible {
-  outline: 2px solid var(--sf-focus);
-  outline-offset: 1px;
-}
-.sf-bundle-count .sf-work {
-  top: -15px;
-  right: -12px;
-}
-.sf-bundle-list {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 50%;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: 290px;
-  max-height: 232px;
-  margin: 0;
-  padding: 4px;
-  overflow: auto;
-  list-style: none;
-  border: 1px solid color-mix(in srgb, var(--sf-wire) 45%, var(--sf-paper));
-  border-radius: 8px;
-  background: var(--sf-paper);
-  box-shadow: 0 8px 22px rgb(22 37 63 / 18%);
-  transform: translateX(-50%);
-}
-.sf-bundle-list button {
-  display: grid;
-  gap: 1px;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 5px;
-  color: var(--sf-ink);
-  background: none;
-  cursor: pointer;
-  font:
-    500 11px/1.25 Inter,
-    'Segoe UI',
-    system-ui,
-    sans-serif;
-  text-align: left;
-}
-.sf-bundle-list button:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sf-focus) 12%, transparent);
-  outline: 0;
-}
-.sf-bundle-list b {
-  font-weight: 680;
-}
-.sf-bundle-list span {
-  color: var(--sf-muted);
-}
 .sf-group-stripe {
   position: absolute;
   top: 8px;
@@ -1365,7 +1268,7 @@
   }
 }
 
-/* Experiment, variant A: a collapsed group lists the elements inside it that arrows reach. Each arrow ends
+/* A collapsed group lists the elements inside it that arrows reach. Each arrow ends
    at the row of its element, and a dot on the outline marks the side it takes. */
 .sf-ports {
   position: absolute;
@@ -1439,78 +1342,4 @@
 }
 .sf-port.is-selected::before {
   background: var(--sf-focus);
-}
-
-/* Variant C: an arrow whose end a collapsed group hides names both of its ends above its caption. */
-.sf-wire-label.sf-lifted-label {
-  max-width: 210px;
-  text-align: center;
-}
-.sf-wire-label.sf-lifted-label > small {
-  display: block;
-  font-size: 9px;
-  font-weight: 520;
-  line-height: 1.2;
-  color: var(--sf-muted);
-}
-.sf-wire-label.sf-lifted-label > span {
-  color: var(--sf-ink);
-}
-
-/* Variant B: the arrows between two areas are one cable with the list of what it holds. */
-.sf-cable-gate {
-  fill: var(--sf-canvas);
-  stroke-width: 1.7;
-}
-.sf-cable-list {
-  position: absolute;
-  z-index: 3;
-  display: grid;
-  gap: 3px;
-  padding: 3px 4px;
-  box-sizing: border-box;
-  transform: translate(-50%, -50%);
-  pointer-events: all;
-  background: var(--sf-canvas);
-  border: 1px solid color-mix(in srgb, var(--sf-wire) 45%, var(--sf-canvas));
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgb(22 37 63 / 8%);
-}
-.sf-cable-list.is-active {
-  border-color: var(--sf-focus);
-}
-.sf-cable-list > button {
-  display: grid;
-  gap: 0;
-  padding: 1px 3px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--sf-ink);
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-  font: 10px/1.2 Inter, 'Segoe UI', system-ui, sans-serif;
-}
-.sf-cable-list > button + button {
-  border-top: 1px solid color-mix(in srgb, var(--sf-wire) 22%, var(--sf-canvas));
-  border-radius: 0;
-  padding-top: 3px;
-}
-.sf-cable-list b {
-  font-weight: 650;
-}
-.sf-cable-list span {
-  font-size: 9.2px;
-  color: var(--sf-muted);
-}
-.sf-cable-list > button:is(:hover, :focus-visible, .is-selected) {
-  background: color-mix(in srgb, var(--sf-focus) 10%, var(--sf-canvas));
-  outline: 0;
-}
-.tenetmap-flow[data-captions='off'] .sf-cable-list:not(.is-active) {
-  display: none;
-}
-.tenetmap-flow[data-detail='far'] .sf-has-areas .sf-cable-list {
-  display: none;
 }

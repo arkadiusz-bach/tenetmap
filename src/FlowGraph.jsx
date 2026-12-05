@@ -1,4 +1,4 @@
-import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ReactFlow,
@@ -22,26 +22,13 @@ import { WorkMarks } from './WorkMarks.jsx';
 import { inProgress, mergeWork, midpoint, workText } from './workMarks.mjs';
 import { isAssumptionHub, nodeAppearanceKey } from './assumptions.mjs';
 import { opensInPlace } from './containers.mjs';
-import { layoutCards, compareCardPositions, MEMBERSHIP_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
+import { compareCardPositions, MEMBERSHIP_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
 import { buildGroupFrames, FRAME_PAD } from './groupRegions.mjs';
-import { areaWires, bundleWires } from './edgeBundles.mjs';
+import { areaWires } from './edgeBundles.mjs';
 import { estimateWidth, fitType } from './typeFit.mjs';
 import { progressText, taskProgress } from './taskProgress.mjs';
-import { routeAreas, routeEdges, routeStats, wallOf, withJumps } from './edgeRouting.mjs';
-import {
-  arrangeAreas,
-  edgeChoices,
-  mapVariant,
-  orderPortRows,
-  outermost,
-  placeTable,
-  portRect,
-  portRowOf,
-  portRows,
-  rootExtents,
-  storedCells,
-  withFlowRows,
-} from './mapVariants.mjs';
+import { routeEdges, routeStats, wallOf, withJumps } from './edgeRouting.mjs';
+import { layoutMap, orderPortRows, portRect, portRowOf, rootOf } from './mapLayout.mjs';
 import { highlightedGroupNodes, positionOnlyChange } from './submaps.mjs';
 import { RULE_STATUS_LABELS } from './RuleStatus.jsx';
 
@@ -53,10 +40,8 @@ const NO_CHANGE = [];
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 const geometryCache = new WeakMap();
 const geometryKeys = ['nodes', 'groupIndex', 'nodeParents', 'edges', 'changes', 'style', 'collapsed',
-  'compactGroups', 'compactAssumptions', 'submapCounts', 'beforeLayout', 'variant', 'edgeOptions'];
+  'compactGroups', 'compactAssumptions', 'submapCounts', 'beforeLayout'];
 const center = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-// Which line of several arrows shows its list. One list is open at a time.
-const BundleLists = createContext({ open: null, toggle() {} });
 // Names are fitted to their boxes by the real widths of the bold face of this page, measured once a text.
 const nameWidths = new Map();
 let ruler;
@@ -471,7 +456,7 @@ const Card = memo(function Card({ id, data }) {
         </div>
       )}
       {ports && (
-        // A: the elements inside the collapsed group that arrows reach. Each arrow ends at the row of its own.
+        // The elements inside the collapsed group that arrows reach. Each arrow ends at the row of its own.
         <div
           className="sf-ports nodrag nopan"
           role="list"
@@ -535,64 +520,6 @@ function AreaName({ label, progress, work, control }) {
   );
 }
 
-// One line stands for several arrows whose ends a collapsed group hides. Its count opens the list of them,
-// and choosing an arrow there opens the groups around it and shows it.
-function BundleLabel({ id, data, x, y }) {
-  const lists = useContext(BundleLists);
-  const open = lists.open === id;
-  const { edges, title } = data.bundle;
-  return (
-    <div
-      className={'sf-bundle nodrag nopan' + (open ? ' is-open' : '') + (data.dim ? ' sf-dim' : '')}
-      style={{ left: x, top: y }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !open) return;
-        e.stopPropagation();
-        lists.toggle(id);
-      }}
-    >
-      <button
-        type="button"
-        data-id={id}
-        className={'sf-bundle-count ' + data.state + (data.active ? ' sf-active-label' : '')}
-        style={{ color: data.state || data.active ? data.color : undefined }}
-        title={title}
-        aria-label={title}
-        aria-expanded={open}
-        onClick={(e) => {
-          e.stopPropagation();
-          lists.toggle(id);
-        }}
-      >
-        {edges.length}
-        <WorkMarks entry={data.work} />
-      </button>
-      {open && (
-        <ul className="sf-bundle-list" aria-label={title}>
-          {edges.map((edge) => (
-            <li key={edge.id}>
-              <button
-                type="button"
-                title={t('Show this arrow on the map')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  lists.toggle(id);
-                  data.reveal(edge.id);
-                }}
-              >
-                {edge.label && <b>{edge.label}</b>}
-                <span>
-                  {edge.source} → {edge.target}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 const Wire = memo(function Wire(props) {
   const {
     data,
@@ -627,10 +554,10 @@ const Wire = memo(function Wire(props) {
       borderRadius: 7,
     });
   }
-  const { bundle, reference } = data;
-  const label = bundle ? '' : data.item.label || (reference ? t('Assumption') : data.item.condition) || '';
+  const { reference } = data;
+  const label = data.item.label || (reference ? t('Assumption') : data.item.condition) || '';
   // Marks of an arrow without a label sit halfway along its route.
-  const spot = data.work && !(bundle || label || data.state) && (moving ? { x, y } : midpoint(r.points));
+  const spot = data.work && !(label || data.state) && (moving ? { x, y } : midpoint(r.points));
   const Lines = data.ends ? 'g' : React.Fragment;
   return (
     <>
@@ -647,9 +574,8 @@ const Wire = memo(function Wire(props) {
         interactionWidth={20}
         style={{
           stroke: data.color,
-          strokeWidth: data.active ? 2.6 : bundle ? 2.3 : 1.75,
-          // C: an arrow whose end a collapsed group hides is dashed; its caption names both of its ends.
-          strokeDasharray: data.state === 'removed' ? '5 4' : data.lifted ? '7 5' : undefined,
+          strokeWidth: data.active ? 2.6 : 1.75,
+          strokeDasharray: data.state === 'removed' ? '5 4' : undefined,
         }}
       />
       {data.motion && (
@@ -676,12 +602,7 @@ const Wire = memo(function Wire(props) {
         />
       )}
       </Lines>
-      {bundle && (
-        <EdgeLabelRenderer>
-          <BundleLabel id={props.id} data={data} x={x} y={y} />
-        </EdgeLabelRenderer>
-      )}
-      {!bundle && (label || data.state || data.lifted) && (
+      {(label || data.state) && (
         <EdgeLabelRenderer>
           <button
             type="button"
@@ -689,7 +610,6 @@ const Wire = memo(function Wire(props) {
             data-ends={data.ends}
             className={
               'sf-wire-label nodrag nopan ' +
-              (data.lifted ? 'sf-lifted-label ' : '') +
               data.state +
               (reference ? ' sf-reference-label' : '') +
               (data.active ? ' sf-active-label' : '') +
@@ -716,12 +636,7 @@ const Wire = memo(function Wire(props) {
               data.select(data.item.id);
             }}
           >
-            {data.lifted && (
-              <small>
-                {data.lifted.source} → {data.lifted.target}
-              </small>
-            )}
-            {(!data.lifted || label) && <span>{data.lifted ? label : r.text}</span>}
+            <span>{r.text}</span>
             <WorkMarks entry={data.work} />
           </button>
         </EdgeLabelRenderer>
@@ -734,87 +649,8 @@ const Wire = memo(function Wire(props) {
     </>
   );
 });
-// B: all the arrows between two areas as one cable. It leaves an area through a gate in the outline, runs
-// between the areas, and inside an open area it branches to each card it joins. Its list names every arrow
-// it holds with both of its ends, so a collapsed group says what inside it the arrows reach.
-const Cable = memo(function Cable({ id, data, markerEnd }) {
-  const r = data.route;
-  const width = data.active ? 3 : 1.9 + Math.min(data.entries.length, 4) * 0.45;
-  return (
-    <>
-      <path d={r.path} className="sf-wire-underlay" fill="none" pointerEvents="none" aria-hidden="true" />
-      <BaseEdge
-        id={id}
-        path={r.path}
-        markerStart={data.arrowAtStart ? markerEnd : undefined}
-        markerEnd={data.arrowAtEnd ? markerEnd : undefined}
-        interactionWidth={18}
-        style={{ stroke: data.color, strokeWidth: width }}
-      />
-      {r.branches.map((b) => (
-        <g key={b.key}>
-          <path d={b.path} className="sf-wire-underlay" fill="none" pointerEvents="none" aria-hidden="true" />
-          <path
-            d={b.path}
-            fill="none"
-            className="sf-cable-branch"
-            stroke={data.color}
-            strokeWidth={data.active ? 2.2 : 1.6}
-            markerEnd={b.toCard ? markerEnd : undefined}
-            pointerEvents="none"
-          />
-        </g>
-      ))}
-      {r.gates.map((g, i) => (
-        <circle key={i} cx={g.x} cy={g.y} r={g.open ? 4.2 : 3.2} className="sf-cable-gate" style={{ stroke: data.color }} />
-      ))}
-      {r.label?.leader && (
-        <line
-          x1={r.label.anchor.x}
-          y1={r.label.anchor.y}
-          x2={r.label.x}
-          y2={r.label.y}
-          stroke={data.color}
-          strokeWidth={1}
-          strokeDasharray="2 2"
-          pointerEvents="none"
-        />
-      )}
-      {r.label && (
-        <EdgeLabelRenderer>
-          <div
-            className={'sf-cable-list nodrag nopan' + (data.active ? ' is-active' : '') + (data.dim ? ' sf-dim' : '')}
-            style={{ left: r.label.x, top: r.label.y, width: r.label.width }}
-            role="list"
-            aria-label={data.title}
-          >
-            {data.entries.map((entry) => (
-              <button
-                type="button"
-                role="listitem"
-                key={entry.id}
-                data-id={entry.id}
-                className={entry.selected ? 'is-selected' : undefined}
-                title={t('Show this arrow on the map')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  data.select(entry.id);
-                }}
-              >
-                {entry.label && <b>{entry.label}</b>}
-                <span>
-                  {entry.source} → {entry.target}
-                </span>
-              </button>
-            ))}
-          </div>
-        </EdgeLabelRenderer>
-      )}
-    </>
-  );
-});
 const nodeTypes = { card: Card },
-  edgeTypes = { wire: Wire, cable: Cable };
+  edgeTypes = { wire: Wire };
 
 // From far away the outermost boxes of a level stand for everything inside them: the frame of an open
 // group with its title, or a card that is in no frame. Arrows are then drawn between those boxes.
@@ -850,8 +686,8 @@ function spreadBox(rect, others, width, height) {
   return { x: rect.x, y: rect.y, width: right - rect.x, height: bottom - rect.y };
 }
 
-// With `jumps`, the lines between areas jump where they cross, as the arrows do.
-function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark, jumps }) {
+// The lines between areas jump where they cross, as the arrows do.
+function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark }) {
   if (!frames.size) return NO_FAR;
   function areaOf(id) {
     let key = visible.get(id);
@@ -917,81 +753,14 @@ function farLevel({ nodes, edges, rectangles, visible, frames, isLandmark, jumps
   const wires = areaWires(edges.values(), areaOf);
   // These lines are read at a third of the size or less, so they keep three times the distances.
   const routes = routeEdges(wires, boxes, FAR_SPACING);
-  if (jumps) withJumps(routes, 7 * FAR_SPACING, 4.5 * FAR_SPACING);
+  withJumps(routes, 7 * FAR_SPACING, 4.5 * FAR_SPACING);
   return {
     lines: wires.map((wire) => ({ ...wire, points: routes.get(wire.key).points, path: routes.get(wire.key).path })),
     spreads,
   };
 }
 
-// The corridors between the areas: in A for the captions of single arrows, in B wide enough for the lists
-// of the cables, and in C.
-const PORT_GUTTER = { x: 170, y: 120 },
-  CABLE_GUTTER = { x: 190, y: 150 },
-  FLOW_GUTTER = { x: 170, y: 140 };
-
-function rootOf(nodes) {
-  return (id) => {
-    let key = id;
-    const seen = new Set();
-    while (nodes.has(nodes.get(key)?.parent) && !seen.has(key)) {
-      seen.add(key);
-      key = nodes.get(key).parent;
-    }
-    return nodes.has(key) ? key : null;
-  };
-}
-
-// The places of the cards in each variant. The current map and A keep the stored layout; B sets the
-// areas in a table with corridors between them; C lays out the areas and the elements in them by their arrows.
-// A + C is the layout of C with the rows of A; the experiment with arrows draws on the same layout.
-function variantLayout(variant, stored, edges, data) {
-  if (variant === 'classic') return { geometry: layoutCards(stored, data, cardDetails) };
-  const byFlow = variant === 'flow' || variant === 'mix';
-  const ports = ['ports', 'mix'].includes(variant) ? portRows(stored, edges.values(), new Set(data.collapsed)) : undefined;
-  if (ports) data = { ...data, portRows: ports.rows };
-  const laid = byFlow ? withFlowRows(stored, edges.values()) : stored;
-  const roots = [...laid.values()]
-    .filter((n) => !laid.has(n.parent))
-    .sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));
-  if (!roots.some(opensInPlace)) return { ports, geometry: layoutCards(laid, data, cardDetails) };
-  const first = layoutCards(laid, data, cardDetails);
-  const ids = roots.map((n) => n.id);
-  let cells;
-  if (byFlow) {
-    const areaOf = rootOf(laid);
-    const links = [];
-    for (const e of edges.values()) {
-      const from = areaOf(e.source),
-        to = areaOf(e.target);
-      if (from && to && from !== to) links.push({ from, to });
-    }
-    cells = arrangeAreas(ids, links);
-  } else cells = storedCells(roots);
-  const gutter = byFlow ? FLOW_GUTTER : variant === 'gates' ? CABLE_GUTTER : PORT_GUTTER;
-  const places = placeTable(cells, rootExtents(ids, first), gutter);
-  const placed = new Map(laid);
-  for (const [id, p] of places) placed.set(id, { ...laid.get(id), ...p });
-  return { ports, areas: true, geometry: layoutCards(placed, { ...data, fixedRoot: true }, cardDetails) };
-}
-
-// The size of the list of a cable: a caption and the names of both ends for each arrow.
-function cableListSize(entries) {
-  const widest = Math.max(...entries.map((e) => Math.max(e.label.length * 6.1, (e.source.length + e.target.length + 3) * 5.4)));
-  const width = Math.min(236, Math.max(120, widest + 18));
-  let height = 8;
-  for (const e of entries) {
-    const label = e.label ? Math.ceil((e.label.length * 6.1) / (width - 14)) : 0;
-    const names = Math.ceil(((e.source.length + e.target.length + 3) * 5.4) / (width - 14));
-    height += label * 12.5 + names * 12 + 5;
-  }
-  return { width, height: Math.min(260, height) };
-}
-
 function makeModel(data, callbacks) {
-  const variant = mapVariant(data.variant);
-  // The experiment with arrows: which of its ways of drawing them are on.
-  const choices = variant === 'mix' ? edgeChoices(data.edgeOptions) : null;
   const changes = data.changes || NO_CHANGE;
   const changed = new Map(changes.map((c) => [c.id, c]));
   const stored = indexChanges(data.nodes, changes, 'node'),
@@ -1003,11 +772,11 @@ function makeModel(data, callbacks) {
       if (!links.has(key)) links.set(key, []);
       links.get(key).push(task);
     }
-  const { geometry, ports, areas: areaMap } = variantLayout(variant, stored, edges, data);
+  const { geometry, ports, computed } = layoutMap(stored, edges.values(), data, cardDetails);
   const nodes = geometry.nodes;
   const { children, collapsed, groupIndex, ownerGroup, expandedGroups, rectangles, visible, collectionAxes } = geometry;
-  if (ports) orderPortRows(ports, edges.values(), rectangles);
-  // A: what each row of a collapsed group shows. The sides its arrows take are known once they are routed.
+  orderPortRows(ports, edges.values(), rectangles);
+  // What each row of a collapsed group shows. The sides its arrows take are known once they are routed.
   const portViews = new Map();
   const portList = (id) => {
     const rows = ports?.rows.get(id);
@@ -1108,7 +877,7 @@ function makeModel(data, callbacks) {
   }
   const far = sameGeometry
     ? cached.far
-    : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark, jumps: choices?.has('jumps') });
+    : farLevel({ nodes, edges, rectangles, visible, frames, isLandmark });
   const multipleMoves = Boolean(data.beforeLayout && !data.beforeLayout.singleMoveId);
   const graphNodes = [...rectangles].map(([id, r]) => {
     const item = nodes.get(id),
@@ -1144,8 +913,8 @@ function makeModel(data, callbacks) {
       height: r.height,
       selected: isSelected,
       zIndex: 2,
-      // B and C place the cards themselves, so a card there keeps its place.
-      draggable: data.editable && !item.externalReference && (variant === 'classic' || variant === 'ports'),
+      // A card whose place the layout sets keeps it.
+      draggable: data.editable && !item.externalReference && !computed.has(id),
       selectable: true,
       connectable: false,
       ariaLabel:
@@ -1195,7 +964,7 @@ function makeModel(data, callbacks) {
         onCollapse: callbacks.onCollapse,
         ports: rowsOfPorts,
         onSelectElement: callbacks.onSelect,
-        onHoverElement: choices?.has('hover') ? callbacks.onHover : undefined,
+        onHoverElement: callbacks.onHover,
       },
     };
   });
@@ -1226,7 +995,7 @@ function makeModel(data, callbacks) {
       addWire(c.before, true);
     addWire(e, false);
   }
-  // A: an arrow to what a collapsed group hides ends at the row of its element on the card of the group.
+  // An arrow to what a collapsed group hides ends at the row of its element on the card of the group.
   if (ports)
     for (const wire of visibleWires) {
       if (wire.former) continue;
@@ -1243,140 +1012,49 @@ function makeModel(data, callbacks) {
         wire[end + 'Key'] = 'port/' + card + '/' + rows[index].id;
       }
     }
-  // C: an arrow to what a collapsed group hides names its two real ends.
-  if (variant === 'flow')
-    for (const wire of visibleWires) {
-      if (wire.source === wire.item.source && wire.target === wire.item.target) continue;
-      const source = nodes.get(wire.item.source)?.label ?? wire.item.source,
-        target = nodes.get(wire.item.target)?.label ?? wire.item.target;
-      wire.lifted = { source, target };
-      const names = (source.length + target.length + 3) * 5.4;
-      const width = Math.min(210, Math.max(names, wire.text.length * 6.1) + 14);
-      const lines = Math.ceil(names / (width - 10)) + (wire.text ? Math.ceil((wire.text.length * 6.1) / (width - 10)) : 0);
-      wire.labelSize = { width, height: Math.min(5, lines) * 12 + 8 };
-      if (!wire.text) wire.text = source + ' → ' + target;
-    }
-  // B: the arrows between two areas are one cable. The arrows inside an area are drawn as they are now.
-  let wires,
-    cables = NO_CHANGE,
-    areas = null;
-  if (variant === 'gates' && areaMap) {
-    const areaOf = outermost(nodes, frames);
-    areas = new Map();
-    for (const id of rectangles.keys()) {
-      if (areaOf(id) !== id) continue;
-      const frame = frames.get(id);
-      areas.set(id, frame ? { box: frame.box, open: true, title: rectangles.get(id) } : { box: rectangles.get(id), open: false });
-    }
-    const inner = [],
-      pairs = new Map();
-    for (const wire of visibleWires) {
-      const a = areaOf(wire.source),
-        b = areaOf(wire.target);
-      if (a === b || !areas.has(a) || !areas.has(b)) {
-        inner.push(wire);
-        continue;
-      }
-      const [first, second] = a < b ? [a, b] : [b, a];
-      const key = first + '\0' + second;
-      if (!pairs.has(key)) pairs.set(key, { first, second, members: [] });
-      pairs.get(key).members.push(wire);
-    }
-    wires = bundleWires(inner);
-    cables = [...pairs.values()].map(({ first, second, members }) => {
-      const forward = members.filter((w) => areaOf(w.source) === first).length;
-      const [a, b] = forward >= members.length - forward ? [first, second] : [second, first];
-      const branches = new Map();
-      for (const w of members)
-        for (const end of ['source', 'target']) {
-          const card = w[end],
-            area = areaOf(card);
-          if (!areas.get(area).open) continue;
-          const key = area + '/' + card;
-          const branch = branches.get(key) || { key, card, area, toCard: false };
-          if (end === 'target' && w.item.relation !== 'assumption') branch.toCard = true;
-          branches.set(key, branch);
-        }
-      const entries = members.map((w) => ({
-        id: w.item.id,
-        label: w.text,
-        source: nodes.get(w.item.source)?.label ?? w.item.source,
-        target: nodes.get(w.item.target)?.label ?? w.item.target,
-      }));
-      const enters = (area) =>
-        !areas.get(area).open && members.some((w) => areaOf(w.target) === area && w.item.relation !== 'assumption');
-      return {
-        key: 'cable/' + a + '/' + b,
-        a,
-        b,
-        members,
-        entries,
-        branches: [...branches.values()],
-        text: entries.map((e) => e.label).join(' ') || '·',
-        labelSize: cableListSize(entries),
-        arrowAtStart: enters(a),
-        arrowAtEnd: enters(b),
-      };
-    });
-  } else {
-    // Arrows to what a collapsed group hides end at the card of that group. On the current map those
-    // between the same two cards are one line.
-    wires = variant === 'classic' ? bundleWires(visibleWires) : visibleWires;
-  }
+  // Arrows to what a collapsed group hides end at the row of that element on the card of the group.
+  const wires = visibleWires;
   // Selection and search change presentation without moving any tracks.
-  // The experiment: crossings cost more and every line is routed again once all are there, the frames of
-  // open groups are walls for the lines that do not end inside them, and lines jump where they cross.
+  // Crossing another line costs a longer way, and so do meeting it like a joint and running on it, while
+  // running beside it costs little; every line is routed again once all the others are there. The frames of
+  // open groups are walls for the lines that do not end inside them, the lines that leave one side of a card
+  // together run as one until they part, and where two lines cross, one jumps over the other.
   const walls = regions.map((region) => wallOf(region.box));
-  const routeOptions = choices
-    ? {
-        crossing: choices.has('reroute') ? 90 : 18,
-        touch: choices.has('reroute') ? 120 : 0,
-        passes: choices.has('reroute') ? 2 : 0,
-        walls: choices.has('walls') ? walls : undefined,
-        merge: choices.has('merge'),
-      }
-    : undefined;
   let routes = sameGeometry ? cached.routes : null;
   if (!routes) {
-    routes = areas ? routeAreas(wires, cables, rectangles, areas) : routeEdges(wires, rectangles, 1, routeOptions);
-    if (choices?.has('jumps')) withJumps(routes);
+    routes = routeEdges(wires, rectangles, 1, { crossing: 90, touch: 120, passes: 2, walls, merge: true });
+    withJumps(routes);
   }
   const areaOfEnd = rootOf(nodes);
-  for (const r of ports ? routes.values() : NO_CHANGE) {
+  for (const r of routes.values()) {
     if (portViews.has(r.sourceKey)) portViews.get(r.sourceKey).sides.push(r.side);
     if (portViews.has(r.targetKey)) portViews.get(r.targetKey).sides.push(r.end);
   }
   const positionChanges = sameGeometry ? cached.positionChanges
-    : data.beforeLayout ? compareCardPositions(data.beforeLayout, data, geometry, cardDetails) : NO_CHANGE;
+    : data.beforeLayout
+      ? compareCardPositions(data.beforeLayout, data, geometry, cardDetails,
+        (before, view) => layoutMap(before, data.edges || [], view, cardDetails).geometry)
+      : NO_CHANGE;
   const activeMoveId = data.selected ?? data.beforeLayout?.singleMoveId;
   const activeMove = positionChanges.find((move) => move.id === activeMoveId);
   geometryCache.set(callbacks, { data, routes, regions, far, positionChanges });
-  const graphEdges = wires.map(({ key, source, target, item, bundle, both, former, state, lifted }) => {
+  const graphEdges = wires.map(({ key, source, target, item, both, former, state }) => {
     const r = routes.get(key);
-    const items = bundle ? bundle.map((wire) => wire.item) : [item];
-    const work = former ? null : items.reduce((sum, e) => mergeWork(sum, data.work?.get(e.id)), undefined);
+    const work = former ? null : mergeWork(undefined, data.work?.get(item.id));
     const workLabel = workText(work);
-    const selected = items.some((e) => e.id === data.selected),
-      dim = filtering && !items.some((e) => matches.has(e.id));
-    // In the variants an arrow also lights up for the element at its real end, hidden or not.
+    const selected = item.id === data.selected,
+      dim = filtering && !matches.has(item.id);
+    // An arrow also lights up for the element at its real end, hidden in a collapsed group or not.
     const active = selected || source === data.selected || target === data.selected ||
-      (variant !== 'classic' && !bundle && (item.source === data.selected || item.target === data.selected));
-    // The experiment: an arrow takes the colour of the area it starts in.
-    const tone = choices?.has('tones') && !state && !active
-      ? 'var(--sf-wire-tone-' + toneOf(areaOfEnd(item.source) ?? item.source) + ')'
-      : null;
+      item.source === data.selected || item.target === data.selected;
+    // An arrow takes the colour of the area it starts in.
+    const tone = !state && !active ? 'var(--sf-wire-tone-' + toneOf(areaOfEnd(item.source) ?? item.source) + ')' : null;
     const color = tone || 'var(--sf-' + (state || (active ? 'focus' : 'wire')) + ')';
-    const reference = items.every((e) => e.relation === 'assumption');
+    const reference = item.relation === 'assumption';
     const arrow = reference ? undefined : { type: MarkerType.ArrowClosed, color, width: 14, height: 14 };
-    const title = bundle
-      ? t('Arrows between “{source}” and “{target}”: {count}. The list shows each of them.', {
-          source: nodes.get(source).label,
-          target: nodes.get(target).label,
-          count: items.length,
-        })
-      : reference
-        ? t('Link to an assumption · {label}', { label: item.label || item.id })
-        : t('Transition · {label}', { label: item.label || item.id });
+    const title = reference
+      ? t('Link to an assumption · {label}', { label: item.label || item.id })
+      : t('Transition · {label}', { label: item.label || item.id });
     return {
       id: key,
       type: 'wire',
@@ -1392,77 +1070,23 @@ function makeModel(data, callbacks) {
       markerEnd: arrow,
       data: {
         item,
-        // What the line stands for: every arrow with its label and the names of its real ends.
-        bundle: bundle && {
-          title,
-          edges: items.map((e) => ({
-            id: e.id,
-            label: e.label || e.condition || '',
-            source: nodes.get(e.source)?.label ?? e.source,
-            target: nodes.get(e.target)?.label ?? e.target,
-          })),
-        },
         reference,
         former,
-        lifted,
         state,
         color,
-        // The experiment: a caption in the colour of its line.
+        // A caption in the colour of its line.
         toned: Boolean(tone),
         active,
         dim,
-        // The experiment: what pointing at a card, a row or an arrow lights up.
-        ends: choices?.has('hover')
-          ? ['n:' + source, 'n:' + target, 'n:' + item.source, 'n:' + item.target, 'e:' + item.id].join(' ')
-          : undefined,
+        // What pointing at a card, a row or an arrow lights up.
+        ends: ['n:' + source, 'n:' + target, 'n:' + item.source, 'n:' + item.target, 'e:' + item.id].join(' '),
         route: r,
         work,
         motion: !reference && !former && !both && state !== 'removed' && (active || (routes.size <= 35 && !dim)),
         select: callbacks.onSelect,
-        reveal: callbacks.onReveal,
       },
     };
   });
-  // B: a cable for each pair of areas with arrows between them, with the list of those arrows.
-  for (const cable of cables) {
-    const ids = cable.members.map((w) => w.item.id);
-    const selected = ids.includes(data.selected);
-    const active = selected || cable.a === data.selected || cable.b === data.selected ||
-      cable.members.some((w) => [w.source, w.target, w.item.source, w.item.target].includes(data.selected));
-    const dim = filtering && !ids.some((id) => matches.has(id));
-    const states = new Set(cable.members.map((w) => w.state || ''));
-    const state = states.size === 1 ? cable.members[0].state : 'edited';
-    const color = 'var(--sf-' + (state || (active ? 'focus' : 'wire')) + ')';
-    const title = t('Arrows between “{source}” and “{target}”: {count}. The list shows each of them.', {
-      source: nodes.get(cable.a).label,
-      target: nodes.get(cable.b).label,
-      count: ids.length,
-    });
-    graphEdges.push({
-      id: cable.key,
-      type: 'cable',
-      source: cable.a,
-      target: cable.b,
-      sourceHandle: 'source-right',
-      targetHandle: 'target-left',
-      zIndex: active ? 2 : 1,
-      selected,
-      ariaLabel: title,
-      className: dim ? 'sf-dim' : '',
-      markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
-      data: {
-        route: routes.get(cable.key),
-        entries: cable.entries.map((entry) => ({ ...entry, selected: entry.id === data.selected })),
-        title,
-        color,
-        active,
-        dim,
-        arrowAtStart: cable.arrowAtStart,
-        arrowAtEnd: cable.arrowAtEnd,
-        select: callbacks.onSelect,
-      },
-    });
-  }
   // The name of an area in the middle of its frame, with the tasks and the work of everything inside.
   const areaLabels = regions
     .filter((region) => !outerFrames.has(region.id))
@@ -1499,9 +1123,8 @@ function makeModel(data, callbacks) {
     regionInput,
     regions,
     areaLines: far.lines,
-    hover: Boolean(choices?.has('hover')),
-    // How tangled the arrows are: for comparing the variants, read from the browser console.
-    routeStats: areas ? null : (detail) => routeStats(routes, rectangles, walls, detail),
+    // How tangled the arrows are: crossings, joints, lines on each other or through frames (see routeStats).
+    routeStats: (detail) => routeStats(routes, rectangles, walls, detail),
     areaLabels,
     selectedGroup: selectedGroup?.id,
     collectionAxes,
@@ -1526,11 +1149,6 @@ function AreaHead({ from, to }) {
 
 function Canvas({ model, controller, moveReplay }) {
   const [positions, setPositions] = useState(null);
-  const [openList, setOpenList] = useState(null);
-  const lists = useMemo(
-    () => ({ open: openList, toggle: (id) => setOpenList((current) => (current === id ? null : id)) }),
-    [openList],
-  );
   const callbacks = controller.callbacks;
   useEffect(() => {
     if (!model.editable) {
@@ -1614,7 +1232,6 @@ function Canvas({ model, controller, moveReplay }) {
   // While cards are dragged, the lines between areas would point at where the areas were.
   const far = regions === model.regions;
   return (
-    <BundleLists.Provider value={lists}>
     <ReactFlow
       className={model.regions.length ? 'sf-has-areas' : undefined}
       nodes={nodes}
@@ -1642,10 +1259,7 @@ function Canvas({ model, controller, moveReplay }) {
         if (e) controller.fitPending = false;
       }}
       onMove={(e, v) => controller.trackZoom(v.zoom)}
-      onNodeClick={(e, n) => {
-        setOpenList(null);
-        callbacks.onSelect?.(n.id);
-      }}
+      onNodeClick={(e, n) => callbacks.onSelect?.(n.id)}
       onNodeDoubleClick={(e, n) => {
         // A double click goes inside: it opens or closes a group, or opens the subdiagram of a card.
         // It works from any distance, where the small buttons of a card are gone.
@@ -1655,24 +1269,16 @@ function Canvas({ model, controller, moveReplay }) {
         if (details?.fold) callbacks.onCollapse?.(n.id);
         else if (details?.submap) callbacks.onOpenSubmap?.(n.id);
       }}
-      onEdgeMouseEnter={model.hover ? (e, edge) => edge.data?.ends && callbacks.onHover?.({
+      onEdgeMouseEnter={(e, edge) => edge.data?.ends && callbacks.onHover?.({
         ends: ['e:' + edge.data.item.id],
         rows: [edge.data.item.source, edge.data.item.target],
         cards: [edge.source, edge.target],
-      }) : undefined}
-      onEdgeMouseLeave={model.hover ? () => callbacks.onHover?.(null) : undefined}
-      onNodeMouseEnter={model.hover ? (e, n) => callbacks.onHover?.({ ends: ['n:' + n.id] }) : undefined}
-      onNodeMouseLeave={model.hover ? () => callbacks.onHover?.(null) : undefined}
-      onEdgeClick={(e, edge) => {
-        // A line of several arrows lists them. A single arrow is selected.
-        if (edge.type === 'cable') callbacks.onSelect?.(edge.data.entries[0]?.id);
-        else if (edge.data.bundle) lists.toggle(edge.id);
-        else callbacks.onSelect?.(edge.data.item.id);
-      }}
-      onPaneClick={() => {
-        setOpenList(null);
-        callbacks.onSelect?.(null);
-      }}
+      })}
+      onEdgeMouseLeave={() => callbacks.onHover?.(null)}
+      onNodeMouseEnter={(e, n) => callbacks.onHover?.({ ends: ['n:' + n.id] })}
+      onNodeMouseLeave={() => callbacks.onHover?.(null)}
+      onEdgeClick={(e, edge) => callbacks.onSelect?.(edge.data.item.id)}
+      onPaneClick={() => callbacks.onSelect?.(null)}
       onNodesChange={handleChanges}
       onNodeDragStart={() => {
         controller.dragging = true;
@@ -1687,7 +1293,7 @@ function Canvas({ model, controller, moveReplay }) {
       aria-label={t('Interactive map of the project')}
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--sf-dot)" />
-      {model.hover && <style ref={(el) => (controller.hoverStyle = el)} />}
+      <style ref={(el) => (controller.hoverStyle = el)} />
       {regions.length > 0 && (
         <ViewportPortal>
           <svg className="sf-group-regions" aria-hidden="true">
@@ -1770,12 +1376,11 @@ function Canvas({ model, controller, moveReplay }) {
         </ViewportPortal>
       )}
     </ReactFlow>
-    </BundleLists.Provider>
   );
 }
 
-// The experiment with arrows: pointing at an arrow, a card or a row of a collapsed group dims every other
-// arrow and caption, and an arrow lights up the rows and cards at its two ends.
+// Pointing at an arrow, a card or a row of a collapsed group dims every other arrow and caption, and an
+// arrow lights up the rows and cards at its two ends.
 const quoted = (value) => '"' + String(value).replace(/["\\]/g, '\\$&') + '"';
 function hoverRules({ ends = [], rows = [], cards = [] }) {
   const others = ends.map((end) => ':not([data-ends~=' + quoted(end) + '])').join('');
@@ -1823,12 +1428,6 @@ export class Graph {
         e.preventDefault();
         e.stopPropagation();
         const key = item.getAttribute('data-id');
-        const bundle = this.model?.graphEdges.find((edge) => edge.id === key && edge.data.bundle);
-        if (bundle && item.classList.contains('react-flow__edge')) {
-          // A line of several arrows opens its list, as a click on it does.
-          this.host.querySelector('.sf-bundle-count[data-id="' + CSS.escape(key) + '"]')?.click();
-          return;
-        }
         callbacks.onSelect?.(
           item.classList.contains('react-flow__node') ? key : key?.replace(/^before\//, ''),
         );
@@ -1874,15 +1473,13 @@ export class Graph {
         'compactAssumptions',
         'submapCounts',
         'beforeLayout',
-        'variant',
-        'edgeOptions',
       ].every(same) &&
       (same('changes') || (!data.changes?.length && !this.data.changes?.length));
     if (sameModel && same('moveReplay')) return;
     this.data = data;
     const previous = this.model;
     if (!sameModel) this.model = makeModel(data, this.callbacks);
-    // For comparing the variants: how tangled the arrows of the map on screen are.
+    // How tangled the arrows of the map on screen are, read from the browser console.
     window.__tenetmapRouteStats = (detail) => this.model?.routeStats?.(detail);
     if (
       this.foldAnchor &&

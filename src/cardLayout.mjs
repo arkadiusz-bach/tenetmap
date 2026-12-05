@@ -4,7 +4,7 @@ import { makeGroupIndex } from './groupMembership.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
 
 export const MEMBERSHIP_ROW_HEIGHT = 18;
-// Variant A: a collapsed group lists the elements inside it that arrows reach, one row each.
+// A collapsed group lists the elements inside it that arrows reach, one row each.
 export const PORT_ROW_HEIGHT = 22;
 export const PORT_PADDING = 10;
 export function portSpace(rows) {
@@ -72,8 +72,10 @@ function moveRectangles(ids, layout) {
   return result;
 }
 
-export function compareCardPositions(base, data, displayed, cardDetails) {
-  const before = layoutCards(base.nodes, {
+// `layout` places the cards before the draft as the map places them now, `layoutCards` unless the map has
+// a layout of its own.
+export function compareCardPositions(base, data, displayed, cardDetails, layout = layoutCards) {
+  const before = layout(base.nodes, {
     ...data, ...base, groupIndex: undefined,
     compactGroups: base.projectNodes.size > 100,
   }, cardDetails);

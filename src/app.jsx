@@ -81,7 +81,6 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
-import { EDGE_CHOICES, edgeChoices, mapVariant, openFocused } from './mapVariants.mjs';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
@@ -90,22 +89,6 @@ const query = new URLSearchParams(location.search);
 const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions'];
 const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
 const EMPTY_LIST = [];
-// The names and hints of the ways of drawing arrows in the experiment, in the order of EDGE_CHOICES.
-const EDGE_CHOICE_TEXT = {
-  reroute: [
-    t('Fewer crossings'),
-    t('Crossing another arrow or touching it costs a longer way, arrows may run side by side instead, and every arrow is routed again once all of them are there'),
-  ],
-  walls: [t('Around frames'), t('Arrows go around the frames of open groups that hold neither of their ends')],
-  merge: [
-    t('Shared lines'),
-    t('Arrows that leave an element on the same side run as one line until they part'),
-  ],
-  jumps: [t('Jumps'), t('Where two arrows cross, one jumps over the other')],
-  tones: [t('Area colours'), t('An arrow has the colour of the area it starts in')],
-  hover: [t('Highlight'), t('Pointing at an arrow, a card or a row shows its arrows and dims the rest')],
-};
-
 function readView(key, fallback) {
   try {
     return JSON.parse(sessionStorage.getItem('tenetmap.view.' + key)) ?? fallback;
@@ -383,22 +366,6 @@ function App() {
     [zoom, setZoom] = useState(100);
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system'),
     [style, setStyle] = useState(localStorage.getItem('style') || 'cards');
-  // An experiment: other ways of drawing the map, side by side with the current one (see mapVariants.mjs).
-  const [variant, setVariant] = useState(() => mapVariant(query.get('variant') || readView('variant', 'classic')));
-  useEffect(() => {
-    saveView('variant', variant);
-  }, [variant]);
-  // The experiment with arrows: the ways of drawing them that are on, as a list of their names.
-  const [edgeOptions, setEdgeOptions] = useState(() => [...edgeChoices(readView('edgeOptions', null) ?? undefined)].join(','));
-  useEffect(() => {
-    saveView('edgeOptions', edgeOptions);
-  }, [edgeOptions]);
-  // And with groups: on A + C, opening a group can collapse the others, so one area is open at a time.
-  // Off at first: several groups open side by side is how a map is read.
-  const [focusGroups, setFocusGroups] = useState(() => readView('oneArea', false) === true);
-  useEffect(() => {
-    saveView('oneArea', focusGroups);
-  }, [focusGroups]);
   const [tab, setTab] = useState('desc'),
     [provider, setProvider] = useState(DEMO_AGENTS[0]),
     [prompt, setPrompt] = useState(''),
@@ -577,22 +544,13 @@ function App() {
   const canCollapseAll = foldable.some((id) => !collapsed.includes(id));
   const canExpandAll = foldable.some((id) => collapsed.includes(id));
   function toggleGroup(id) {
-    const focused = variant === 'mix' && focusGroups && collapsed.includes(id);
     setFolds((previous) => {
       const current = previous.get(viewKey) ?? collapsed;
-      const opened = focused ? openFocused(modelNodes, foldable, current, id) : current.filter((x) => x !== id);
-      return new Map(previous).set(viewKey, current.includes(id) ? opened : [...current, id]);
+      return new Map(previous).set(viewKey, current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
     });
     if (!collapsed.includes(id) && selected !== id && pathTo(modelNodes, selected).some((n) => n.id === id)) {
       setSelected(id);
       url(pid, id, review?.id, inside);
-    }
-    // An element chosen in an area that collapses as another one opens: its group stays chosen.
-    const after = focused && openFocused(modelNodes, foldable, collapsed, id);
-    const hidden = after && pathTo(modelNodes, selected).find((n) => n.id !== selected && after.includes(n.id));
-    if (hidden && !collapsed.includes(hidden.id)) {
-      setSelected(hidden.id);
-      url(pid, hidden.id, review?.id, inside);
     }
   }
   // Collapsing everything gives the overview of the areas, expanding everything the whole map.
@@ -1253,8 +1211,6 @@ function App() {
     onSelect: (id) => select(id, true),
     onOpenSubmap: openSubmap,
     onInspect: (id) => showMapSelection(id, 'details'),
-    // An arrow chosen from a line of several: the groups around it open and the panel shows it.
-    onReveal: (id) => focus(id, { openDetails: true }),
     onCollapse: toggleGroup,
     onMove: (id, x, y) => {
       submitOps([{ op: 'update', kind: 'node', id, values: { x, y } }], t('Move the element'));
@@ -1294,8 +1250,6 @@ function App() {
       collapsed,
       compactGroups: project.nodes.length > 100,
       style,
-      variant,
-      edgeOptions,
       query: search || owner,
       matchingIds,
       work,
@@ -1341,8 +1295,6 @@ function App() {
     moveReplay,
     collapsed,
     style,
-    variant,
-    edgeOptions,
     search,
     matchingIds,
     owner,
@@ -1893,56 +1845,6 @@ function App() {
                                     </>
                                   )}
                                 </div>
-                                <label className="map-variant" title={t('An experiment: other ways of drawing the map')}>
-                                  <span>{t('Variant')}</span>
-                                  <select
-                                    value={variant}
-                                    aria-label={t('Variant of the map')}
-                                    onChange={(e) => {
-                                      setVariant(mapVariant(e.target.value));
-                                      fitAfterFold.current = true;
-                                    }}
-                                  >
-                                    <option value="classic">{t('Current')}</option>
-                                    <option value="ports">{t('A · Ports')}</option>
-                                    <option value="gates">{t('B · Cables')}</option>
-                                    <option value="flow">{t('C · Flow')}</option>
-                                    <option value="mix">{t('A + C · Ports and flow')}</option>
-                                  </select>
-                                </label>
-                                {variant === 'mix' && (
-                                  <div className="map-edge-options" role="group" aria-label={t('Ways of drawing the arrows')}>
-                                    {EDGE_CHOICES.map((choice) => {
-                                      const on = edgeChoices(edgeOptions).has(choice);
-                                      const [name, hint] = EDGE_CHOICE_TEXT[choice];
-                                      return (
-                                        <button
-                                          key={choice}
-                                          type="button"
-                                          aria-pressed={on}
-                                          title={hint}
-                                          onClick={() => {
-                                            const next = edgeChoices(edgeOptions);
-                                            if (on) next.delete(choice);
-                                            else next.add(choice);
-                                            setEdgeOptions(EDGE_CHOICES.filter((c) => next.has(c)).join(','));
-                                          }}
-                                        >
-                                          {name}
-                                        </button>
-                                      );
-                                    })}
-                                    <button
-                                      type="button"
-                                      className="map-focus"
-                                      aria-pressed={focusGroups}
-                                      title={t('Opening a group collapses the other groups of the map, except those it lies in')}
-                                      onClick={() => setFocusGroups(!focusGroups)}
-                                    >
-                                      {t('One area at a time')}
-                                    </button>
-                                  </div>
-                                )}
                               </div>
                               {!drawer && (
                                 <Btn

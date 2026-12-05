@@ -27,8 +27,8 @@ function port(rect, side, offset) {
 
 // `spacing` scales every distance the router keeps: the stubs at the ends, the gaps between the ends on
 // one side, the room around a card and between parallel lines. A map read from far away asks for more.
-// An end can be narrower than its card: `sourceRect` and `targetRect` are a row of a collapsed group, or
-// the point of a gate, and `sourceSide` and `targetSide` fix the side a line takes there.
+// An end can be narrower than its card: `sourceRect` and `targetRect` are a row of a collapsed group, and
+// `sourceSide` and `targetSide` fix the side a line takes there.
 function sideToward(rect, dx, dy, sidewaysOnly) {
   if (sidewaysOnly) return dx >= 0 ? 'right' : 'left';
   return Math.abs(dx) / rect.width >= Math.abs(dy) / rect.height
@@ -483,7 +483,7 @@ function labelRoute(r, points, cards, labels, tracks, soft = [], apart = false) 
   };
 }
 
-// `options` (the experiment with arrows): `crossing`, `touch` and `passes` as in routeAll, `merge` as in ports, and
+// `options`: `crossing`, `touch` and `passes` as in routeAll, `merge` as in ports, and
 // `walls`, the frames of open groups as boxes; a line keeps out of those that hold neither of its ends, and
 // so does its caption.
 export function routeEdges(edges, rectangles, spacing = 1, options = {}) {
@@ -700,177 +700,4 @@ export function routeStats(routes, rectangles, walls = [], detail = false) {
   };
   if (bridging) stats.unbridged = unbridged;
   return detail ? { ...stats, where, open, routes: list.map(({ r }) => ({ key: r.key, points: r.points })) } : stats;
-}
-
-// The side of box `a` that faces box `b`. Boxes side by side face each other sideways, boxes above one
-// another vertically, and boxes apart on both axes sideways too: their lines then run down the corridor
-// between the columns.
-function facing(a, b) {
-  const besideY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0;
-  const besideX = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0;
-  if (besideX && !besideY) return b.top + b.bottom >= a.top + a.bottom ? 'bottom' : 'top';
-  return b.left + b.right >= a.left + a.right ? 'right' : 'left';
-}
-
-function gatePoint(wall, side, at) {
-  return side === 'left' ? { x: wall.left, y: at }
-    : side === 'right' ? { x: wall.right, y: at }
-      : side === 'top' ? { x: at, y: wall.top } : { x: at, y: wall.bottom };
-}
-
-// The gates of one side of an area. In an open area each gate stands across from the cards its cable
-// reaches, so the lines inside stay short. On a card they share the side, in the order of their partners.
-function placeGates(list, spacing) {
-  const { side, wall, open, title } = list[0];
-  const along = sideways(side) ? 'y' : 'x';
-  const [low, high] = along === 'y' ? [wall.top, wall.bottom] : [wall.left, wall.right];
-  const margin = (open ? 30 : 10) * spacing;
-  let lo = low + margin;
-  const hi = high - margin;
-  // The title of an open group sits on its top outline. Gates stay clear of it.
-  if (open && side === 'top' && title) lo = Math.max(lo, title.right + 16 * spacing);
-  const partner = (e) => (along === 'y' ? (e.other.top + e.other.bottom) / 2 : (e.other.left + e.other.right) / 2);
-  for (const e of list) {
-    const wanted = e.reached.length
-      ? e.reached.reduce((sum, p) => sum + p[along], 0) / e.reached.length
-      : (lo + hi) / 2;
-    e.want = Math.min(hi, Math.max(lo, wanted));
-  }
-  if (!open) {
-    list.sort((a, b) => partner(a) - partner(b) || cmp(a.key, b.key));
-    const step = Math.min(18 * spacing, Math.max(0, hi - lo) / Math.max(1, list.length - 1));
-    list.forEach((e, i) => (e.at = (lo + hi) / 2 + (i - (list.length - 1) / 2) * step));
-    return;
-  }
-  list.sort((a, b) => a.want - b.want || partner(a) - partner(b) || cmp(a.key, b.key));
-  const gap = 30 * spacing;
-  let previous = -Infinity;
-  for (const e of list) previous = e.at = Math.max(e.want, previous + gap);
-  const over = list.at(-1).at - hi;
-  if (over > 0) for (const e of list) e.at = Math.max(lo, e.at - over);
-}
-
-// Variant B. The frame of an area is a wall. Arrows inside one area are routed as routeEdges routes them.
-// The arrows between two areas are one cable: it leaves each area through a gate in its outline, runs in
-// the corridors between the areas, and inside an open area it branches to each card it joins.
-//   cables: [{ key, a, b, text, labelSize, branches: [{ key, card, area, toCard }] }]
-//   areas: Map of area id → { box, open, title }, where title is the rectangle of an open group's title.
-export function routeAreas(wires, cables, rectangles, areas, spacing = 1) {
-  const cards = Array.from(rectangles.values(), (r) => box(r.x, r.y, r.x + r.width, r.y + r.height));
-  const walls = new Map(Array.from(areas, ([id, area]) => {
-    const r = area.box;
-    return [id, box(r.x, r.y, r.x + r.width, r.y + r.height)];
-  }));
-  // The title of an open group stands half outside its frame, so it is a wall too.
-  const wallList = [...walls.values()];
-  for (const area of areas.values())
-    if (area.title) wallList.push(box(area.title.x, area.title.y, area.title.x + area.title.width, area.title.y + area.title.height));
-  const result = new Map(),
-    tracks = [],
-    labels = [];
-  const sides = new Map();
-  const plans = cables.map((cable) => {
-    const plan = { cable, gates: [] };
-    for (const [i, id, other] of [[0, cable.a, cable.b], [1, cable.b, cable.a]]) {
-      const wall = walls.get(id),
-        side = facing(wall, walls.get(other));
-      const key = id + '\0' + side;
-      if (!sides.has(key)) sides.set(key, []);
-      const entry = {
-        key: cable.key,
-        plan,
-        i,
-        side,
-        wall,
-        other: walls.get(other),
-        open: areas.get(id).open,
-        title: areas.get(id).title && box(
-          areas.get(id).title.x, areas.get(id).title.y,
-          areas.get(id).title.x + areas.get(id).title.width, areas.get(id).title.y + areas.get(id).title.height,
-        ),
-        reached: cable.branches.filter((b) => b.area === id).map((b) => middle(rectangles.get(b.card))),
-      };
-      sides.get(key).push(entry);
-      plan.gates[i] = entry;
-    }
-    return plan;
-  });
-  for (const list of sides.values()) placeGates(list, spacing);
-  for (const plan of plans)
-    for (const gate of plan.gates) Object.assign(gate, gatePoint(gate.wall, gate.side, gate.at));
-  // Inside the areas: the arrows of one area and the branches of the cables, around the cards.
-  const branches = [];
-  for (const plan of plans)
-    for (const branch of plan.cable.branches) {
-      const gate = plan.gates[branch.area === plan.cable.a ? 0 : 1];
-      const gateKey = 'gate/' + plan.cable.key + '/' + branch.area;
-      branches.push({
-        key: plan.cable.key + '/' + branch.key,
-        source: branch.card,
-        target: gateKey,
-        targetRect: { x: gate.x, y: gate.y, width: 0, height: 0 },
-        targetSide: opposite[gate.side],
-        targetKey: gateKey,
-        branch,
-        plan,
-      });
-    }
-  const inner = new Map();
-  routeAll([...wires, ...branches], rectangles, cards, tracks, spacing, inner);
-  // Between the areas: each cable from gate to gate, around the walls of the other areas.
-  const ordered = [...plans].sort((p, q) =>
-    distance(p.gates[0], p.gates[1]) - distance(q.gates[0], q.gates[1]) || cmp(p.cable.key, q.cable.key));
-  for (const plan of ordered) {
-    const [g, h] = plan.gates;
-    const trunk = {
-      key: plan.cable.key,
-      source: plan.cable.a,
-      target: plan.cable.b,
-      start: { x: g.x, y: g.y },
-      finish: { x: h.x, y: h.y },
-      side: g.side,
-      end: h.side,
-      startStub: 22 * spacing,
-      finishStub: 22 * spacing,
-    };
-    const points = choosePath(trunk, wallList, tracks, 0, spacing) ||
-      [trunk.start, trunk.finish];
-    tracks.push(...segments(points).map((line) => ({ ...line, key: plan.cable.key })));
-    plan.points = points;
-  }
-  for (const [key, r] of inner) if (!r.branch) result.set(key, r);
-  for (const r of result.values()) labelRoute(r, r.points, cards, labels, tracks);
-  for (const plan of plans) {
-    const { cable, gates, points } = plan;
-    const route = {
-      key: cable.key,
-      text: cable.text,
-      labelSize: cable.labelSize,
-      points,
-      path: roundedPath(points, 9 * spacing),
-      gates: gates.map(({ x, y, side, open }) => ({ x, y, side, open })),
-      branches: [],
-    };
-    for (const branch of cable.branches) {
-      const r = inner.get(cable.key + '/' + branch.key);
-      // A branch runs from the gate to a card an arrow of the cable ends at, else from the card to the gate.
-      const way = branch.toCard ? [...r.points].reverse() : r.points;
-      route.branches.push({ key: branch.key, card: branch.card, toCard: branch.toCard, points: way,
-        path: roundedPath(way, 7 * spacing) });
-    }
-    // The list of a cable keeps to the corridors where it can.
-    labelRoute(route, points, cards, labels, tracks, [...walls.values()]);
-    const all = [points, ...route.branches.map((b) => b.points)].flat();
-    const range = extent(all);
-    const x = Math.min(range.left, route.box.x),
-      y = Math.min(range.top, route.box.y);
-    route.box = {
-      x,
-      y,
-      width: Math.max(range.right, route.box.x + route.box.width) - x,
-      height: Math.max(range.bottom, route.box.y + route.box.height) - y,
-    };
-    result.set(cable.key, route);
-  }
-  return result;
 }
