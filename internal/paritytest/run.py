@@ -2,11 +2,12 @@
 
 Usage: run.py ROOT < steps.json. MAP_DB names the database. Each step is {"fn": "module.function", "args", "lang"};
 an argument {"$ref": [step, key or index...]} takes a value from the result of an earlier step. A tuple result
-becomes a list. Errors are printed with the kind the Go server gives them.
+becomes a list. The step "sleep" waits {"seconds"}. Errors are printed with the kind the Go server gives them.
 """
 import importlib
 import json
 import sys
+import time
 
 sys.path.insert(0, sys.argv[1])
 import i18n  # noqa: E402
@@ -46,6 +47,10 @@ def kind(error):
 results = []
 for step in json.load(sys.stdin):
     i18n.use(step.get("lang", "en"))
+    if step["fn"] == "sleep":  # steps that compare times need them to differ
+        time.sleep(step["args"]["seconds"])
+        results.append({"ok": None})
+        continue
     module, function = step["fn"].rsplit(".", 1)
     try:
         value = getattr(importlib.import_module(module), function)(**resolve(step.get("args", {}), results))

@@ -1,0 +1,2654 @@
+[
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1"
+   },
+   "client": "Bad Client!"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "missing",
+   "payload": {},
+   "client": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.sessions",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.sessions",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     5,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "rules",
+     "values": {
+      "label": "Założenia",
+      "type": "group",
+      "x": 900,
+      "y": 0
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-pay",
+     "values": {
+      "label": "Płatność kartą wymaga autoryzacji banku",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 0,
+      "y": 0,
+      "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie.",
+      "assumptions": [
+       "Bank odpowiada w 30 sekund"
+      ]
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-ship",
+     "values": {
+      "label": "Shipping waits for the payment",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 260,
+      "y": 0,
+      "description": "Fulfillment starts after the payment is accepted by the bank."
+     }
+    }
+   ],
+   "author": "Codex",
+   "reason": "Rules"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.decide",
+  "args": {
+   "id": {
+    "$ref": [
+     6,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Hello"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Hello"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Zmień autoryzację płatności kartą w banku i odpowiedź banku"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Zmień autoryzację płatności kartą w banku"
+   },
+   "client": "claude",
+   "relevant": 0
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Shipping waits for payment from the bank"
+   },
+   "client": "claude",
+   "relevant": "1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "x"
+   },
+   "client": "claude",
+   "relevant": "31"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "x"
+   },
+   "client": "claude",
+   "relevant": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "x"
+   },
+   "client": "claude",
+   "relevant": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "late",
+    "prompt": "Shipping and bank payment"
+   },
+   "client": "codex"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": "not a dict",
+   "client": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "prompt": "Shipping and bank payment"
+   },
+   "client": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude",
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.authenticate",
+  "args": {
+   "token": {
+    "$ref": [
+     20,
+     1
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.authenticate",
+  "args": {
+   "token": {
+    "$ref": [
+     21,
+     1
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "sleep",
+  "args": {
+   "seconds": 0.01
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Codex please check the retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "For Codex",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "sleep",
+  "args": {
+   "seconds": 0.01
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Hi"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "Hi"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2"
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s3"
+   },
+   "client": "claude",
+   "member": {
+    "id": "x",
+    "name": "Claude",
+    "project_id": "other"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.stop",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2"
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "sleep",
+  "args": {
+   "seconds": 0.01
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Codex another one"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "sleep",
+  "args": {
+   "seconds": 0.01
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.stop",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2",
+    "stop_hook_active": true
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.stop",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2"
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.stop",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2"
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.stop",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s9"
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.stop",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2"
+   },
+   "client": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s2",
+    "prompt": "next"
+   },
+   "client": "codex",
+   "member": {
+    "$ref": [
+     22
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.mentions_markdown",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.mentions_markdown",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude ping 0"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude ping 1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude ping 2"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude ping 3"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude ping 4"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude ping 5"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.mentions_markdown",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.mentions_markdown",
+  "args": {
+   "project_id": "orders",
+   "since": "9999"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     52,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-0",
+     "values": {
+      "label": "Rule number 0 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 0,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-1",
+     "values": {
+      "label": "Rule number 1 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 1,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-2",
+     "values": {
+      "label": "Rule number 2 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 2,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-3",
+     "values": {
+      "label": "Rule number 3 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 3,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-4",
+     "values": {
+      "label": "Rule number 4 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 4,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-5",
+     "values": {
+      "label": "Rule number 5 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 5,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-6",
+     "values": {
+      "label": "Rule number 6 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 6,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-7",
+     "values": {
+      "label": "Rule number 7 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 7,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-8",
+     "values": {
+      "label": "Rule number 8 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 8,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-9",
+     "values": {
+      "label": "Rule number 9 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 9,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-10",
+     "values": {
+      "label": "Rule number 10 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 10,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-11",
+     "values": {
+      "label": "Rule number 11 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 11,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-12",
+     "values": {
+      "label": "Rule number 12 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 12,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-13",
+     "values": {
+      "label": "Rule number 13 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 13,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-14",
+     "values": {
+      "label": "Rule number 14 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 14,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-15",
+     "values": {
+      "label": "Rule number 15 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 15,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-16",
+     "values": {
+      "label": "Rule number 16 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 16,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-17",
+     "values": {
+      "label": "Rule number 17 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 17,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-18",
+     "values": {
+      "label": "Rule number 18 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 18,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-19",
+     "values": {
+      "label": "Rule number 19 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 19,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-20",
+     "values": {
+      "label": "Rule number 20 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 20,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-21",
+     "values": {
+      "label": "Rule number 21 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 21,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-22",
+     "values": {
+      "label": "Rule number 22 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 22,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-23",
+     "values": {
+      "label": "Rule number 23 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 23,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-24",
+     "values": {
+      "label": "Rule number 24 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 24,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-25",
+     "values": {
+      "label": "Rule number 25 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 25,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-26",
+     "values": {
+      "label": "Rule number 26 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 26,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-27",
+     "values": {
+      "label": "Rule number 27 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 27,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-28",
+     "values": {
+      "label": "Rule number 28 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 28,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-29",
+     "values": {
+      "label": "Rule number 29 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 29,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-30",
+     "values": {
+      "label": "Rule number 30 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 30,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-31",
+     "values": {
+      "label": "Rule number 31 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 31,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-32",
+     "values": {
+      "label": "Rule number 32 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 32,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-33",
+     "values": {
+      "label": "Rule number 33 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 33,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-34",
+     "values": {
+      "label": "Rule number 34 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 34,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-35",
+     "values": {
+      "label": "Rule number 35 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 35,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-36",
+     "values": {
+      "label": "Rule number 36 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 36,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-37",
+     "values": {
+      "label": "Rule number 37 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 37,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-38",
+     "values": {
+      "label": "Rule number 38 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 38,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-39",
+     "values": {
+      "label": "Rule number 39 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 39,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-40",
+     "values": {
+      "label": "Rule number 40 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 40,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-41",
+     "values": {
+      "label": "Rule number 41 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 41,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-42",
+     "values": {
+      "label": "Rule number 42 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 42,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-43",
+     "values": {
+      "label": "Rule number 43 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 43,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-44",
+     "values": {
+      "label": "Rule number 44 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 44,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-45",
+     "values": {
+      "label": "Rule number 45 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 45,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-46",
+     "values": {
+      "label": "Rule number 46 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 46,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-47",
+     "values": {
+      "label": "Rule number 47 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 47,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-48",
+     "values": {
+      "label": "Rule number 48 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 48,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-49",
+     "values": {
+      "label": "Rule number 49 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 49,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-50",
+     "values": {
+      "label": "Rule number 50 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 50,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-51",
+     "values": {
+      "label": "Rule number 51 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 51,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-52",
+     "values": {
+      "label": "Rule number 52 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 52,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-53",
+     "values": {
+      "label": "Rule number 53 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 53,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-54",
+     "values": {
+      "label": "Rule number 54 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 54,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-55",
+     "values": {
+      "label": "Rule number 55 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 55,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-56",
+     "values": {
+      "label": "Rule number 56 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 56,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-57",
+     "values": {
+      "label": "Rule number 57 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 57,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-58",
+     "values": {
+      "label": "Rule number 58 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 58,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-59",
+     "values": {
+      "label": "Rule number 59 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 59,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-60",
+     "values": {
+      "label": "Rule number 60 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 60,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-61",
+     "values": {
+      "label": "Rule number 61 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 61,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-62",
+     "values": {
+      "label": "Rule number 62 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 62,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-63",
+     "values": {
+      "label": "Rule number 63 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 63,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-64",
+     "values": {
+      "label": "Rule number 64 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 64,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-65",
+     "values": {
+      "label": "Rule number 65 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 65,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-66",
+     "values": {
+      "label": "Rule number 66 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 66,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-67",
+     "values": {
+      "label": "Rule number 67 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 67,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-68",
+     "values": {
+      "label": "Rule number 68 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 68,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-69",
+     "values": {
+      "label": "Rule number 69 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 69,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-70",
+     "values": {
+      "label": "Rule number 70 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 70,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-71",
+     "values": {
+      "label": "Rule number 71 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 71,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-72",
+     "values": {
+      "label": "Rule number 72 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 72,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-73",
+     "values": {
+      "label": "Rule number 73 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 73,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-74",
+     "values": {
+      "label": "Rule number 74 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 74,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-75",
+     "values": {
+      "label": "Rule number 75 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 75,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-76",
+     "values": {
+      "label": "Rule number 76 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 76,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-77",
+     "values": {
+      "label": "Rule number 77 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 77,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-78",
+     "values": {
+      "label": "Rule number 78 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 78,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-79",
+     "values": {
+      "label": "Rule number 79 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 79,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-80",
+     "values": {
+      "label": "Rule number 80 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 80,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-81",
+     "values": {
+      "label": "Rule number 81 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 81,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-82",
+     "values": {
+      "label": "Rule number 82 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 82,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-83",
+     "values": {
+      "label": "Rule number 83 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 83,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-84",
+     "values": {
+      "label": "Rule number 84 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 84,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-85",
+     "values": {
+      "label": "Rule number 85 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 85,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-86",
+     "values": {
+      "label": "Rule number 86 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 86,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-87",
+     "values": {
+      "label": "Rule number 87 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 87,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-88",
+     "values": {
+      "label": "Rule number 88 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 88,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-89",
+     "values": {
+      "label": "Rule number 89 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 89,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-90",
+     "values": {
+      "label": "Rule number 90 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 90,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-91",
+     "values": {
+      "label": "Rule number 91 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 91,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-92",
+     "values": {
+      "label": "Rule number 92 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 92,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-93",
+     "values": {
+      "label": "Rule number 93 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 93,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-94",
+     "values": {
+      "label": "Rule number 94 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 94,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-95",
+     "values": {
+      "label": "Rule number 95 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 95,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-96",
+     "values": {
+      "label": "Rule number 96 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 96,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-97",
+     "values": {
+      "label": "Rule number 97 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 97,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-98",
+     "values": {
+      "label": "Rule number 98 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 98,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-99",
+     "values": {
+      "label": "Rule number 99 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 99,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-100",
+     "values": {
+      "label": "Rule number 100 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 100,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-101",
+     "values": {
+      "label": "Rule number 101 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 101,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-102",
+     "values": {
+      "label": "Rule number 102 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 102,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-103",
+     "values": {
+      "label": "Rule number 103 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 103,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-104",
+     "values": {
+      "label": "Rule number 104 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 104,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-105",
+     "values": {
+      "label": "Rule number 105 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 105,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-106",
+     "values": {
+      "label": "Rule number 106 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 106,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-107",
+     "values": {
+      "label": "Rule number 107 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 107,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-108",
+     "values": {
+      "label": "Rule number 108 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 108,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-109",
+     "values": {
+      "label": "Rule number 109 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 109,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-110",
+     "values": {
+      "label": "Rule number 110 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 110,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-111",
+     "values": {
+      "label": "Rule number 111 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 111,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-112",
+     "values": {
+      "label": "Rule number 112 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 112,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-113",
+     "values": {
+      "label": "Rule number 113 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 113,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-114",
+     "values": {
+      "label": "Rule number 114 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 114,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-115",
+     "values": {
+      "label": "Rule number 115 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 115,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-116",
+     "values": {
+      "label": "Rule number 116 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 116,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-117",
+     "values": {
+      "label": "Rule number 117 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 117,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-118",
+     "values": {
+      "label": "Rule number 118 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 118,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-119",
+     "values": {
+      "label": "Rule number 119 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 119,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-120",
+     "values": {
+      "label": "Rule number 120 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 120,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-121",
+     "values": {
+      "label": "Rule number 121 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 121,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-122",
+     "values": {
+      "label": "Rule number 122 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 122,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-123",
+     "values": {
+      "label": "Rule number 123 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 123,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-124",
+     "values": {
+      "label": "Rule number 124 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 124,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-125",
+     "values": {
+      "label": "Rule number 125 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 125,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-126",
+     "values": {
+      "label": "Rule number 126 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 126,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-127",
+     "values": {
+      "label": "Rule number 127 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 127,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-128",
+     "values": {
+      "label": "Rule number 128 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 128,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-129",
+     "values": {
+      "label": "Rule number 129 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 129,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-130",
+     "values": {
+      "label": "Rule number 130 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 130,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-131",
+     "values": {
+      "label": "Rule number 131 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 131,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-132",
+     "values": {
+      "label": "Rule number 132 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 132,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-133",
+     "values": {
+      "label": "Rule number 133 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 133,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-134",
+     "values": {
+      "label": "Rule number 134 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 134,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-135",
+     "values": {
+      "label": "Rule number 135 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 135,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-136",
+     "values": {
+      "label": "Rule number 136 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 136,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-137",
+     "values": {
+      "label": "Rule number 137 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 137,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-138",
+     "values": {
+      "label": "Rule number 138 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 138,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-139",
+     "values": {
+      "label": "Rule number 139 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 139,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-140",
+     "values": {
+      "label": "Rule number 140 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 140,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-141",
+     "values": {
+      "label": "Rule number 141 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 141,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-142",
+     "values": {
+      "label": "Rule number 142 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 142,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-143",
+     "values": {
+      "label": "Rule number 143 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 143,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-144",
+     "values": {
+      "label": "Rule number 144 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 144,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-145",
+     "values": {
+      "label": "Rule number 145 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 145,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-146",
+     "values": {
+      "label": "Rule number 146 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 146,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-147",
+     "values": {
+      "label": "Rule number 147 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 147,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-148",
+     "values": {
+      "label": "Rule number 148 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 148,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-149",
+     "values": {
+      "label": "Rule number 149 about the bank payment and the card authorization in the shop and in the warehouse of the company",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 149,
+      "y": 400,
+      "description": "Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. Long description of the rule. "
+     }
+    }
+   ],
+   "author": "Codex",
+   "reason": "Many rules"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.decide",
+  "args": {
+   "id": {
+    "$ref": [
+     53,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.prompt",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s1",
+    "prompt": "bank card authorization payment"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s4"
+   },
+   "client": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.session_start",
+  "args": {
+   "project_id": "orders",
+   "payload": {
+    "session_id": "s4"
+   },
+   "client": "claude",
+   "base_url": "http://h:9/"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_hooks.sessions",
+  "args": {
+   "project_id": "orders",
+   "limit": 3
+  },
+  "lang": "en"
+ }
+]

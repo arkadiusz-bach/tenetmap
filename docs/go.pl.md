@@ -20,6 +20,7 @@ Go nie zaimportuje modułów Pythona, więc przejście odbywa się za testami, k
    - **Magazyn** (`internal/store`, z `store.py`): gotowy. `internal/store/parity_test.go` wykonuje skrypt około 200 wywołań (szkice, decyzje, reguły i ich Markdown, `check_change`, zadania od utworzenia do wyniku, błędy po angielsku i po polsku) w `store.py` i w Go, każde na nowej bazie, i wymaga tego samego wyniku lub błędu w każdym kroku. Skrypt zapisuje `testdata/gen_steps.py`.
    - **Zespół** (`internal/team`, z `team.py`): gotowy, z takim samym testem (około 160 wywołań: uczestnicy i tokeny, tablica właściciela, propozycje zmian zadań, komentarze i wzmianki, pytania). Te testy uruchamia `internal/paritytest`.
    - **Skrzynki i ustawienia projektu** (`internal/inbox` z `inbox.py` i `agent_inbox.py`, `internal/settings` z `project_settings.py`): gotowe, sprawdzane razem jednym skryptem; `internal/paritytest/run.py` wywołuje w takich skryptach dowolną funkcję modułów serwera w Pythonie.
+   - **Hooki sesji** (`internal/hooks`, z `agent_hooks.py`): gotowe; skrypt obejmuje start sesji, prompty ze zmienionymi i pasującymi założeniami, wzmianki i skrzynkę agenta, decyzję Stop oraz spis na tyle długi, że trzeba go skrócić.
 4. **Przełączenie obrazu Dockera** po sprawdzeniu na kopii żywych danych, z możliwością powrotu do obrazu z Pythonem. Potem znikają kod w Pythonie i jego testy.
 
 Kroki 3 i 4 czekają na zgodę właściciela; przełączenie obrazu i wdrożenie na 8765 tylko po jego zgodzie.

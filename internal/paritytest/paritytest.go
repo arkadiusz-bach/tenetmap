@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -158,7 +159,14 @@ func Run(t *testing.T, runner, stepsFile string, call Call) {
 			args = ojson.NewObject()
 		}
 		fn, _ := step.Value("fn").(string)
-		value, err := call(ctx, fn, args)
+		var value any
+		err = nil
+		if fn == "sleep" { // steps that compare times need them to differ
+			seconds, _ := py.Number(args.Value("seconds"))
+			time.Sleep(time.Duration(seconds * float64(time.Second)))
+		} else {
+			value, err = call(ctx, fn, args)
+		}
 		var result py.Dict
 		if err != nil {
 			result = py.NewDict("error", kindName(err), "message", err.Error())
