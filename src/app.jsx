@@ -1349,9 +1349,11 @@ function App() {
           <img src="/mark.svg" alt="Tenetmap" />
           <span aria-hidden="true">Tenetmap</span>
         </div>
-        <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
-          onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
-        <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
+        <div className="sidebar-top">
+          <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
+            onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
+          <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
+        </div>
         <div className="navgroup">
           <section className="sidebar-explorer" aria-label={t('Menu of the project map')}>
             <div className="sidebar-map-heading">

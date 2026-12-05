@@ -10,7 +10,7 @@ const KINDS = {
   question: { icon: CircleHelp, text: () => t('Question from an agent') },
 };
 
-// "Waiting for you" at the top of the menu: everything that waits for the owner's decision in every project,
+// A bell beside the project choice: everything that waits for the owner's decision in every project,
 // with its number, so nobody has to look through the proposals and the task board to find it.
 // The list opens beside the menu; a click goes straight to the draft, the task or the question.
 export default function InboxMenu({ inbox, current, onOpen }) {
@@ -42,16 +42,15 @@ export default function InboxMenu({ inbox, current, onOpen }) {
   const label = tn('{count} thing waits for you', '{count} things wait for you', total);
   return (
     <div className="inbox-menu" ref={root}>
-      <button type="button" className={'nav inbox-trigger' + (total ? ' has-items' : '')} aria-haspopup="menu"
+      <button type="button" className={'inbox-trigger' + (total ? ' has-items' : '')} aria-haspopup="menu"
         aria-expanded={open} title={total ? label : t('Nothing waits for you')} aria-label={total ? label : t('Nothing waits for you')}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const side = window.innerWidth > 900;
-          setPlace(side ? { left: box.right + 8, top: Math.max(8, box.top - 6) } : { left: 8, top: box.bottom + 4, right: 8 });
+          setPlace(side ? { left: box.right + 8, top: Math.max(8, box.top) } : { left: 8, top: box.bottom + 4, right: 8 });
           setOpen((v) => !v);
         }}>
         <Bell size={18} aria-hidden="true" />
-        <span>{t('Waiting for you')}</span>
         {total > 0 && <b className="inbox-count">{total > 99 ? '99+' : total}</b>}
       </button>
       {open && (

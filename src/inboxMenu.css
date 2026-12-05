@@ -1,21 +1,47 @@
+.sidebar-top {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+.sidebar-top .project-switcher {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
 .inbox-menu {
-  margin: -8px 0 14px;
+  flex: none;
+  display: flex;
 }
 .inbox-trigger {
   position: relative;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #334058;
+  border-radius: 8px;
+  background: #1c2b43;
+  color: #c7d2e3;
 }
-.nav .inbox-count,
+.inbox-trigger:hover,
+.inbox-trigger[aria-expanded='true'] {
+  background: #23344c;
+  border-color: #475a77;
+}
 .inbox-count {
-  margin-left: auto;
-  min-width: 20px;
-  padding: 0 6px;
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  padding: 0 5px;
   border-radius: 999px;
   background: #d9820f;
   color: #fff;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 17px;
   text-align: center;
+  border: 2px solid #152238;
 }
 .inbox-trigger.has-items svg {
   color: #f2b45a;
@@ -145,16 +171,19 @@
   border: 2px solid #1c2b43;
 }
 @media (min-width: 901px) {
-  .rail-compact .inbox-menu {
-    margin: 0 0 8px;
+  .rail-compact .sidebar-top {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 10px;
   }
-  .rail-compact .nav .inbox-count {
-    position: absolute;
-    top: 1px;
-    right: 0;
-    min-width: 15px;
-    padding: 0 3px;
-    font-size: 9px;
-    line-height: 14px;
+  .rail-compact .sidebar-top .project-switcher {
+    width: 100%;
+  }
+  .rail-compact .inbox-trigger {
+    width: 36px;
+    height: 34px;
+    border-color: transparent;
+    background: transparent;
   }
 }
