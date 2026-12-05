@@ -945,6 +945,17 @@ function App() {
       return res;
     });
   }
+  // Several changes in order, as the board's bulk actions send them; the first refusal stops the rest.
+  function teamRequestAll(path, bodies) {
+    return run(async () => {
+      try {
+        for (const body of bodies) await api(path, body);
+        return true;
+      } finally {
+        await reload();
+      }
+    });
+  }
   // Agents' questions: the owner answers them here or turns an answer into a draft assumption.
   function showElement(id) {
     setPage('map');
@@ -2230,8 +2241,10 @@ function App() {
               )}
               {page === 'board' && (
                 <section className="listboard">
-                  <TaskBoard tasks={publishedProject.tasks} members={members} me={me} onOpen={(task) => openTask(task)}
-                    github={github} onGitHub={() => setOpenModal('github')} />
+                  <TaskBoard tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
+                    busy={busy} onOpen={(task) => openTask(task)} github={github} onGitHub={() => setOpenModal('github')}
+                    request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
+                    requestAll={(bodies) => teamRequestAll('/api/task', bodies.map((body) => ({ project_id: pid, ...body })))} />
                 </section>
               )}
               {(page === 'work' || page === 'deps') && (
@@ -2591,6 +2604,7 @@ function App() {
               issue={github?.issues?.[taskDetail.id]}
               request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
               onQuestion={questionProps.request}
+              onClose={() => setModal('')}
               onFocusElement={showTaskAnchor}
               onProposal={(id) => {
                 setModal('');

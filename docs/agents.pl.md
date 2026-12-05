@@ -86,7 +86,7 @@ Serwer udostępnia ten sam plik co `scripts/tenetmap.py`, więc w kopii źróde�
 
 ## Zadania i odbiór wyniku
 
-Zadania zapisują agenci przez MCP, zwykle na prośbę człowieka w terminalu albo aplikacji desktopowej. Człowiek śledzi pracę w widokach **Tablica zadań** i **Praca zespołu** oraz odbiera wyniki.
+Zadania zapisują agenci przez MCP, zwykle na prośbę człowieka w terminalu albo aplikacji desktopowej, a człowiek może je dodawać także na tablicy zadań. `list_work` zwraca zadania w kolejności ustawionej na tablicy, więc agent bierze pierwsze zadanie z **Do zrobienia**, które może podjąć. Człowiek śledzi pracę w widokach **Tablica zadań** i **Praca zespołu** oraz odbiera wyniki.
 
 1. `create_task` zapisuje zadanie ze stabilnym ID. `description` mówi, co zrobić, a `criteria`, kiedy człowiek przyjmie wynik. `owner` przypisuje zadanie uczestnikowi po nazwie z widoku **Uczestnicy**, np. innemu połączeniu agenta. `reviewer` wskazuje osobę, która odbiera wynik. Przypisane zadanie podejmie tylko jego wykonawca. `depends` wskazuje zadania, które już istnieją, więc zależności nie tworzą cyklu. Zadanie można podjąć dopiero po zakończeniu zadań, od których zależy.
 2. Każde zadanie jest przypięte do mapy. `create_task` wymaga `anchors`, czyli co najmniej jednego istniejącego węzła albo strzałki, których dotyczy praca. Gdy praca nie pasuje do żadnego elementu, agent nie tworzy zadania, tylko proponuje brakujący element przez `propose_map_change` albo pyta właściciela. Przypięcie zmienia się później przez szkic mapy, czyli operację `update` typu `task` z `values.anchors`. Szkic, który zostawiłby otwarte zadanie bez żadnego elementu, zostaje odrzucony.

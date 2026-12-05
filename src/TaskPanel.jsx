@@ -1,11 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Bot, Check, Undo2, UserRound } from 'lucide-react';
+import { ArrowUpRight, Bot, Check, Pencil, Trash2, Undo2, UserRound } from 'lucide-react';
 import { WarnIcon } from './RuleStatus.jsx';
 import { QuestionList } from './Questions.jsx';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import { safeUrl } from './GitHubSync.jsx';
+import {
+  LabelChip,
+  LabelsInput,
+  MemberSelect,
+  PriorityIcon,
+  PrioritySelect,
+  SearchPicker,
+  elementOptions,
+} from './TaskFields.jsx';
+import { PRIORITY_NAMES, projectLabels } from './taskBoard.mjs';
 import {
   WORK_FILTERS,
   elementName,
@@ -164,10 +174,33 @@ export function WorkBoard({ tasks, total, members, me, drafts = 0, inbox = null,
 
 // One task in a dialog, kept current by the polled project, with the owner's decision on a result.
 // issue is the task's issue on GitHub ({number, url}) when the project is mirrored there.
-export function TaskModal({ task, project, members, me, busy, issue, request, onQuestion, onFocusElement, onProposal }) {
-  const live = project.tasks.find((item) => item.id === task.id) || task;
+export function TaskModal({ task, project, members, me, busy, issue, request, onQuestion, onFocusElement, onProposal, onClose }) {
+  const live = project.tasks.find((item) => item.id === task.id);
+  const [editing, setEditing] = useState(false);
+  if (!live) return <p className="muted">{t('This task no longer exists.')}</p>;
+  if (editing)
+    return (
+      <TaskEditor
+        task={live}
+        project={project}
+        members={members}
+        busy={busy}
+        onCancel={() => setEditing(false)}
+        onSave={async (values) => {
+          const saved = await request({ action: 'edit', task_id: live.id, values, expected_updated_at: live.updated_at });
+          if (saved) setEditing(false);
+        }}
+        onDelete={async () => {
+          if (!window.confirm(t('Delete the task “{label}”? Its history stays in the project history.', { label: live.label })))
+            return;
+          const deleted = await request({ action: 'delete', task_id: live.id, expected_updated_at: live.updated_at });
+          if (deleted) onClose?.();
+        }}
+      />
+    );
   return (
     <TaskDetail
+      onEdit={() => setEditing(true)}
       task={live}
       issue={issue}
       project={project}
@@ -185,7 +218,7 @@ export function TaskModal({ task, project, members, me, busy, issue, request, on
   );
 }
 
-function TaskDetail({ task, project, members, me, busy, issue, onReview, onComment, onQuestion, onFocusElement, onProposal }) {
+function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview, onComment, onQuestion, onFocusElement, onProposal }) {
   const [feedback, setFeedback] = useState('');
   const [comment, setComment] = useState('');
   const elements = useMemo(
@@ -217,8 +250,23 @@ function TaskDetail({ task, project, members, me, busy, issue, onReview, onComme
             Issue #{issue.number} <ArrowUpRight size={12} aria-hidden="true" />
           </a>
         )}
+        {onEdit && (
+          <button type="button" className="btn small taskedit-btn" onClick={onEdit} disabled={busy}>
+            <Pencil size={14} aria-hidden="true" /> {t('Edit')}
+          </button>
+        )}
       </div>
       <h3>{task.label}</h3>
+      {(task.priority || task.labels?.length > 0) && (
+        <div className="taskmarks">
+          {task.priority && (
+            <span className="taskprio">
+              <PriorityIcon value={task.priority} /> {PRIORITY_NAMES[task.priority] || task.priority}
+            </span>
+          )}
+          {(task.labels || []).map((name) => <LabelChip key={name} name={name} />)}
+        </div>
+      )}
       <dl className="taskfacts">
         <dt>{t('Assignee')}</dt>
         <dd>
@@ -400,5 +448,97 @@ function TaskDetail({ task, project, members, me, busy, issue, onReview, onComme
       </form>
       <TaskTimeline events={history} />
     </div>
+  );
+}
+
+// The owner's form for what a task says and who works on it. Only the changed fields are sent.
+function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }) {
+  const initial = {
+    label: task.label || '',
+    description: task.description || '',
+    criteria: task.criteria || '',
+    owner: task.owner || null,
+    reviewer: task.reviewer || null,
+    priority: task.priority || null,
+    labels: task.labels || [],
+    anchors: task.anchors || [],
+    depends: task.depends || [],
+  };
+  const [form, setForm] = useState(initial);
+  const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
+  const elements = useMemo(() => elementOptions(project.nodes, project.edges), [project.nodes, project.edges]);
+  const others = useMemo(
+    () => project.tasks.filter((x) => x.id !== task.id).map((x) => ({ id: x.id, label: x.label || x.id, hint: x.id })),
+    [project.tasks, task.id],
+  );
+  const labels = useMemo(() => projectLabels(project.tasks), [project.tasks]);
+  const changed = Object.fromEntries(
+    Object.entries(form).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(initial[key])),
+  );
+  const valid = form.label.trim() && form.anchors.length > 0;
+  return (
+    <form
+      className="taskeditor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid && Object.keys(changed).length) onSave(changed);
+      }}
+    >
+      <label className="field">
+        {t('Title')}
+        <input value={form.label} onChange={(e) => set('label')(e.target.value)} maxLength={300} required autoFocus />
+      </label>
+      <div className="taskeditor-grid">
+        <label className="field">
+          {t('Assignee')}
+          <MemberSelect value={form.owner} members={members} onChange={set('owner')} label={t('Assignee')} />
+        </label>
+        <label className="field">
+          {t('Accepts the result')}
+          <MemberSelect value={form.reviewer} members={members} kind="human" onChange={set('reviewer')}
+            label={t('Accepts the result')} empty={t('The owner of the project')} />
+        </label>
+        <label className="field">
+          {t('Priority')}
+          <PrioritySelect value={form.priority} onChange={set('priority')} />
+        </label>
+      </div>
+      <div className="field">
+        {t('Labels')}
+        <LabelsInput value={form.labels} onChange={set('labels')} suggestions={labels} />
+      </div>
+      <div className="field">
+        {t('Description')}
+        <MarkdownEditor label={t('Description')} rows={5} value={form.description} onChange={set('description')}
+          placeholder={t('What to do. Agents read it before they start.')} />
+      </div>
+      <div className="field">
+        {t('Acceptance criterion')}
+        <MarkdownEditor label={t('Acceptance criterion')} rows={3} value={form.criteria} onChange={set('criteria')}
+          placeholder={t('When the result is good enough to accept.')} />
+      </div>
+      <div className="field">
+        {t('Map elements')}
+        <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('Map elements')}
+          placeholder={t('Find a step or an arrow')} />
+        {!form.anchors.length && <small className="muted">{t('A task needs at least one place on the map.')}</small>}
+      </div>
+      <div className="field">
+        {t('Requires the tasks')}
+        <SearchPicker options={others} value={form.depends} onChange={set('depends')} label={t('Requires the tasks')}
+          placeholder={t('Find a task')} />
+      </div>
+      <div className="form-actions taskeditor-actions">
+        <button type="submit" className="btn primary" disabled={busy || !valid || !Object.keys(changed).length}>
+          <Check size={16} /> {t('Save')}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {t('Cancel')}
+        </button>
+        <button type="button" className="btn danger" disabled={busy} onClick={onDelete}>
+          <Trash2 size={16} /> {t('Delete the task')}
+        </button>
+      </div>
+    </form>
   );
 }

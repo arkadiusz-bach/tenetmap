@@ -1,79 +1,654 @@
-import React, { useMemo, useState } from 'react';
-import { Bot, GitBranch, Search, UserRound, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Columns3,
+  Ellipsis,
+  GitBranch,
+  List,
+  MapPin,
+  MessageCircleQuestion,
+  Plus,
+  Search,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
 import { TASK_STATUSES } from './TaskPanel.jsx';
-import { memberByName, waitsFor } from './team.mjs';
+import { openQuestions, sinceText, waitsFor } from './team.mjs';
 import { GitHubBadge } from './GitHubSync.jsx';
-import { t } from './i18n.mjs';
+import MarkdownEditor from './MarkdownEditor.jsx';
+import {
+  Avatar,
+  LabelChip,
+  MemberSelect,
+  PriorityIcon,
+  PrioritySelect,
+  SearchPicker,
+  activeMembers,
+  elementOptions,
+} from './TaskFields.jsx';
+import {
+  COLUMNS,
+  GROUPS,
+  PRIORITIES,
+  PRIORITY_NAMES,
+  QUICK_FILTERS,
+  beforeOf,
+  columnsOf,
+  dropAction,
+  filterBoard,
+  laneChange,
+  lanesOf,
+  nextInColumn,
+  projectLabels,
+  sortList,
+} from './taskBoard.mjs';
+import { t, tn } from './i18n.mjs';
 import './taskBoard.css';
 
-// Columns in the order of the work. Agents change the status over MCP, and a person accepts the result
-// in the details of the task, so the board is for reading and its cards cannot be dragged.
-const COLUMNS = ['todo', 'in_progress', 'blocked', 'review', 'done'];
+// The owner's board of the project's tasks. Cards move between columns and within a column by dragging, or with
+// the card's menu on a keyboard or a touch screen. The order of To do is the queue agents take work from. A result
+// in To review is accepted by moving it to Done and goes back with feedback to In progress; only an assignee
+// submits a result, so no card moves into To review, and a task is closed only by accepting its result.
 const DONE_LIMIT = 30;
 
-const newest = (a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+function remember(key, fallback) {
+  try {
+    return localStorage.getItem('board.' + key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function keep(key, value) {
+  try {
+    localStorage.setItem('board.' + key, value);
+  } catch {
+    /* Private windows refuse storage; the board still works. */
+  }
+}
 
-function Owner({ name, members }) {
-  if (!name) return <span className="board-owner none">{t('Unassigned')}</span>;
-  const Icon = memberByName(members, name)?.kind === 'agent' ? Bot : UserRound;
+function useStored(key, fallback) {
+  const [value, setValue] = useState(() => remember(key, fallback));
+  return [value, (next) => { setValue(next); keep(key, next); }];
+}
+
+const MENU_WIDTH = 236;
+
+// The menu sits over the page, so a column's scrolling never cuts it; near the bottom it opens upwards.
+function menuPlace(rect) {
+  const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+  return rect.bottom + 320 > window.innerHeight
+    ? { left, bottom: window.innerHeight - rect.top + 4 }
+    : { left, top: rect.bottom + 4 };
+}
+
+function CardMenu({ task, tasks, members, me, place, onClose, onMove, onEdit, onOpen, onDelete }) {
+  const root = useRef(null);
+  useEffect(() => {
+    const outside = (e) => { if (!root.current?.contains(e.target)) onClose(); };
+    const escape = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    root.current?.querySelector('button, select')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  const column = useMemo(() => columnsOf(tasks)[task.status] || [], [tasks, task.status]);
+  const queued = task.status !== 'done';
   return (
-    <span className="board-owner" title={name}>
-      <Icon size={12} aria-hidden="true" />
-      <span>{name}</span>
-    </span>
+    <div className="card-menu" role="menu" ref={root} style={place} aria-label={t('Actions of the task {id}', { id: task.id })}>
+      <button type="button" role="menuitem" onClick={() => { onClose(); onOpen(task); }}>{t('Open the task')}</button>
+      <div className="card-menu-section">
+        <span>{t('Move to')}</span>
+        <div className="card-menu-chips">
+          {COLUMNS.map((status) => {
+            const action = dropAction(task, status);
+            return (
+              <button key={status} type="button" role="menuitem" className={'status-chip ' + status}
+                disabled={action.kind === 'refuse' || action.kind === 'order'} title={action.reason || ''}
+                onClick={() => { onClose(); onMove(task, status, null); }}>
+                <i aria-hidden="true" />{TASK_STATUSES[status]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {queued && column.length > 1 && (
+        <div className="card-menu-row">
+          <button type="button" role="menuitem" disabled={column[0]?.id === task.id}
+            onClick={() => { onClose(); onMove(task, task.status, column[0].id); }}>
+            {task.status === 'todo' ? t('First in the queue') : t('To the top')}
+          </button>
+          <button type="button" role="menuitem" disabled={column.at(-1)?.id === task.id}
+            onClick={() => { onClose(); onMove(task, task.status, null); }}>
+            {t('To the bottom')}
+          </button>
+        </div>
+      )}
+      <label className="card-menu-field">
+        <span>{t('Assignee')}</span>
+        <MemberSelect value={task.owner} members={members} label={t('Assignee')}
+          onChange={(owner) => { onClose(); onEdit(task, { owner }); }} />
+      </label>
+      {task.owner !== me && activeMembers(members).some((m) => m.name === me) && (
+        <button type="button" role="menuitem" onClick={() => { onClose(); onEdit(task, { owner: me }); }}>
+          {t('Assign to me')}
+        </button>
+      )}
+      <label className="card-menu-field">
+        <span>{t('Priority')}</span>
+        <PrioritySelect value={task.priority} onChange={(priority) => { onClose(); onEdit(task, { priority }); }} />
+      </label>
+      <button type="button" role="menuitem" className="danger-item" onClick={() => { onClose(); onDelete(task); }}>
+        <Trash2 size={14} aria-hidden="true" /> {t('Delete the task…')}
+      </button>
+    </div>
   );
 }
 
-function BoardCard({ task, byId, me, members, issue, onOpen }) {
+function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
+  const { byId, me, members, github, elements, questions, menu, setMenu } = ctx;
   const unmet = (task.depends || []).filter((id) => byId.get(id)?.status !== 'done');
+  const anchor = task.anchors?.length ? elements.get(task.anchors[0]) : null;
+  const asked = questions.filter((q) => q.task_id === task.id).length;
+  const issue = github?.issues?.[task.id];
+  const waiting = waitsFor(task, me);
+  const [place, setPlace] = useState(null);
   return (
-    <li>
-      <button type="button" className={'board-card' + (waitsFor(task, me) ? ' waiting' : '')} onClick={() => onOpen(task)}>
-        <span className="board-card-id">{task.id}</span>
+    <li
+      data-id={task.id}
+      className={'board-card' + (waiting ? ' waiting' : '') + (dragging ? ' dragging' : '') +
+        (task.priority ? ' p-' + task.priority : '')}
+      draggable={menu !== task.id}
+      onDragStart={(e) => onDragStart(e, task)}
+      onDragEnd={onDragEnd}
+    >
+      <button type="button" className="board-card-open" onClick={() => ctx.onOpen(task)}
+        aria-label={t('Open the task {id}: {label}', { id: task.id, label: task.label || task.id })}>
+        <span className="board-card-top">
+          <PriorityIcon value={task.priority} />
+          <span className="board-card-id">{task.id}</span>
+          {issue && <span className="board-chip issue" title={t('Issue #{number} on GitHub', { number: issue.number })}>#{issue.number}</span>}
+        </span>
         <strong>{task.label || task.id}</strong>
+        {task.labels?.length > 0 && (
+          <span className="board-card-labels">
+            {task.labels.map((name) => <LabelChip key={name} name={name} />)}
+          </span>
+        )}
+        {anchor && (
+          <span className="board-card-anchor" title={t('Pinned to the map element')}>
+            <MapPin size={11} aria-hidden="true" />
+            <span>{anchor.label || anchor.id}</span>
+            {task.anchors.length > 1 && <small>+{task.anchors.length - 1}</small>}
+          </span>
+        )}
         <span className="board-card-meta">
-          <Owner name={task.owner} members={members} />
+          <span className="board-owner">
+            <Avatar name={task.owner} members={members} size={18} />
+            <span className={task.owner ? '' : 'none'}>{task.owner || t('Unassigned')}</span>
+          </span>
           {unmet.length > 0 && task.status === 'todo' && (
             <span className="board-chip wait" title={t('Waits for: {tasks}', { tasks: unmet.join(', ') })}>
               <GitBranch size={11} aria-hidden="true" /> {t('waits for {count}', { count: unmet.length })}
             </span>
           )}
-          {waitsFor(task, me) && <span className="board-chip you">{t('Waits for you')}</span>}
+          {waiting && <span className="board-chip you">{t('Waits for you')}</span>}
+          {task.status === 'in_progress' && task.review_feedback && <span className="board-chip fix">{t('Changes')}</span>}
           {task.rules_drift?.length > 0 && <span className="board-chip drift">{t('To check')}</span>}
-          {issue && <span className="board-chip issue" title={t('Issue #{number} on GitHub', { number: issue.number })}>#{issue.number}</span>}
+          {asked > 0 && (
+            <span className="board-chip ask" title={tn('{count} open question', '{count} open questions', asked)}>
+              <MessageCircleQuestion size={11} aria-hidden="true" /> {asked}
+            </span>
+          )}
+          {task.updated_at && <span className="board-card-age">{sinceText(task.updated_at)}</span>}
         </span>
       </button>
+      <button type="button" className="board-card-menu" aria-haspopup="menu" aria-expanded={menu === task.id}
+        aria-label={t('Actions of the task {id}', { id: task.id })} title={t('Actions')}
+        onPointerDown={(e) => menu === task.id && e.stopPropagation()}
+        onClick={(e) => {
+          setPlace(menuPlace(e.currentTarget.getBoundingClientRect()));
+          setMenu(menu === task.id ? null : task.id);
+        }}>
+        <Ellipsis size={15} aria-hidden="true" />
+      </button>
+      {menu === task.id && (
+        <CardMenu task={task} tasks={ctx.tasks} members={members} me={me} place={place} onClose={() => setMenu(null)}
+          onMove={ctx.move} onEdit={ctx.edit} onOpen={ctx.onOpen} onDelete={ctx.remove} />
+      )}
     </li>
   );
 }
 
+// A short form at the top of To do: a title, the map element and the assignee are enough to start.
+function QuickAdd({ ctx, lane, onDone }) {
+  const [label, setLabel] = useState('');
+  const [anchor, setAnchor] = useState(ctx.lastAnchor);
+  const [owner, setOwner] = useState(ctx.groupBy === 'owner' ? lane || null : null);
+  const [priority, setPriority] = useState(ctx.groupBy === 'priority' ? lane || null : null);
+  const ready = label.trim() && anchor;
+  async function submit(e) {
+    e.preventDefault();
+    if (!ready || ctx.busy) return;
+    const body = { action: 'create', label: label.trim(), anchors: [anchor] };
+    if (owner) body.owner = owner;
+    if (priority) body.priority = priority;
+    const created = await ctx.request(body);
+    if (created) {
+      ctx.setLastAnchor(anchor);
+      setLabel('');
+    }
+  }
+  return (
+    <form className="board-add" onSubmit={submit} onKeyDown={(e) => e.key === 'Escape' && onDone()}>
+      <input autoFocus value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t('Title of the task')}
+        placeholder={t('What needs to be done?')} maxLength={300} />
+      <SearchPicker single options={ctx.elementChoices} value={anchor} onChange={setAnchor}
+        label={t('Map element')} placeholder={t('Map element (required)')} />
+      <div className="board-add-row">
+        <MemberSelect value={owner} members={ctx.members} onChange={setOwner} label={t('Assignee')} />
+        <PrioritySelect value={priority} onChange={setPriority} />
+      </div>
+      <div className="board-add-row">
+        <button type="submit" className="btn small primary" disabled={!ready || ctx.busy}
+          title={anchor ? '' : t('Choose the map element the task belongs to')}>
+          {t('Add')}
+        </button>
+        <button type="button" className="btn small" onClick={onDone}>{t('Close')}</button>
+      </div>
+    </form>
+  );
+}
+
+function ColumnHead({ status, count, onAdd }) {
+  return (
+    <h3>
+      <span className={'status ' + status}><i aria-hidden="true" />{TASK_STATUSES[status] || status}</span>
+      <span className="board-column-tools">
+        <span className="count">{count}</span>
+        {status === 'todo' && (
+          <button type="button" className="board-add-btn" aria-label={t('Add a task')} title={t('Add a task')}
+            onClick={onAdd}>
+            <Plus size={14} aria-hidden="true" />
+          </button>
+        )}
+      </span>
+    </h3>
+  );
+}
+
+// One column, or with rows one cell of a column: the column's heading is then shown once above the rows.
+function Column({ status, lane, list, ctx, compact = false }) {
+  const { drag, over, setOver } = ctx;
+  const [all, setAll] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const limited = status === 'done' && !all && list.length > DONE_LIMIT;
+  const visible = limited ? list.slice(0, DONE_LIMIT) : list;
+  const here = over && over.status === status && over.lane === lane;
+  const action = drag ? dropAction(drag, status) : null;
+  const ordered = status !== 'done';
+  function dragOver(e) {
+    if (!drag) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = action?.kind === 'refuse' ? 'none' : 'move';
+    let index = visible.filter((task) => task.id !== drag.id).length;
+    if (ordered) {
+      const cards = [...e.currentTarget.querySelectorAll(':scope > li[data-id]')].filter((li) => li.dataset.id !== drag.id);
+      const at = cards.findIndex((li) => {
+        const box = li.getBoundingClientRect();
+        return e.clientY < box.top + box.height / 2;
+      });
+      if (at >= 0) index = at;
+    }
+    const before = ordered ? beforeOf(visible, drag.id, index) : null;
+    if (!here || over.before !== before) setOver({ status, lane, before });
+  }
+  const marker = here && ordered && action?.kind !== 'refuse';
+  return (
+    <section className={'board-column ' + status + (compact ? ' compact' : '') + (here ? ' over' + (action?.kind === 'refuse' ? ' refuse' : '') : '')}
+      aria-label={TASK_STATUSES[status] || status}>
+      {!compact && <ColumnHead status={status} count={list.length} onAdd={() => setAdding((v) => !v)} />}
+      {adding && !compact && <QuickAdd ctx={ctx} lane={lane} onDone={() => setAdding(false)} />}
+      {here && action?.kind === 'refuse' && <p className="board-drop-note" role="status">{action.reason}</p>}
+      {here && action?.kind === 'accept' && <p className="board-drop-note ok">{t('Drop to accept the result')}</p>}
+      {here && action?.kind === 'changes' && <p className="board-drop-note">{t('Drop to ask for changes')}</p>}
+      <ul onDragOver={dragOver} onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && here && setOver(null)}
+        onDrop={(e) => {
+          e.preventDefault();
+          ctx.drop(status, lane, here ? over.before : null);
+        }}>
+        {visible.map((task) => (
+          <React.Fragment key={task.id}>
+            {marker && over.before === task.id && <li className="board-drop-line" aria-hidden="true" />}
+            <BoardCard task={task} ctx={ctx} dragging={drag?.id === task.id}
+              onDragStart={ctx.dragStart} onDragEnd={ctx.dragEnd} />
+          </React.Fragment>
+        ))}
+        {marker && over.before === null && <li className="board-drop-line" aria-hidden="true" />}
+        {!list.length && !here && !compact && <li className="board-column-empty">{t('No tasks')}</li>}
+      </ul>
+      {limited && (
+        <button type="button" className="board-more" onClick={() => setAll(true)}>
+          {t('Show all ({count})', { count: list.length })}
+        </button>
+      )}
+    </section>
+  );
+}
+
+// A decision the board asks before it acts: accepting a result, asking for changes, deleting a task.
+function Decision({ decision, busy, onClose, onDone, onOpen }) {
+  const [feedback, setFeedback] = useState('');
+  const { kind, task } = decision;
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.showModal();
+    return () => ref.current?.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="board-decision" aria-label={task.label}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <form method="dialog" onSubmit={(e) => {
+        e.preventDefault();
+        if (kind === 'changes' && !feedback.trim()) return;
+        onDone(feedback.trim());
+      }}>
+        <h3>
+          {kind === 'accept' && t('Accept the result?')}
+          {kind === 'changes' && t('Ask for changes')}
+          {kind === 'delete' && t('Delete the task?')}
+        </h3>
+        <p><code>{task.id}</code> {task.label}</p>
+        {kind === 'accept' && <p className="muted">{t('Accepting closes the task as done. Read the result first if you have not.')}</p>}
+        {kind === 'delete' && <p className="muted">{t('The task leaves the board and the map. Its history stays in the project history.')}</p>}
+        {kind === 'changes' && (
+          <MarkdownEditor label={t('What to change')} rows={3} value={feedback} onChange={setFeedback} disabled={busy}
+            placeholder={t('What to change? The assignee gets this comment.')} />
+        )}
+        <div className="form-actions">
+          <button type="submit" className={'btn ' + (kind === 'delete' ? 'danger' : 'primary')}
+            disabled={busy || (kind === 'changes' && !feedback.trim())}>
+            {kind === 'accept' && <><Check size={16} /> {t('Accept the result')}</>}
+            {kind === 'changes' && <><Undo2 size={16} /> {t('Request changes')}</>}
+            {kind === 'delete' && <><Trash2 size={16} /> {t('Delete')}</>}
+          </button>
+          {kind !== 'delete' && (
+            <button type="button" className="btn" onClick={() => { onClose(); onOpen(task); }}>{t('Open the task')}</button>
+          )}
+          <button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function ListView({ tasks, ctx, selected, setSelected }) {
+  const [sort, setSort] = useState(['', false]);
+  const rows = useMemo(() => sortList(tasks, sort[0], sort[1]), [tasks, sort]);
+  const all = rows.length > 0 && rows.every((task) => selected.has(task.id));
+  const header = (key, label) => (
+    <th aria-sort={sort[0] === key ? (sort[1] ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" onClick={() => setSort(([k, d]) => (k === key ? (d ? ['', false] : [key, true]) : [key, false]))}>
+        {label}{sort[0] === key ? (sort[1] ? ' ↓' : ' ↑') : ''}
+      </button>
+    </th>
+  );
+  const toggle = (id) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+  };
+  if (!rows.length) return <p className="muted board-empty">{t('No tasks in this view.')}</p>;
+  return (
+    <div className="board-list-wrap">
+      <table className="board-list">
+        <thead>
+          <tr>
+            <th className="pick">
+              <input type="checkbox" checked={all} aria-label={t('Select all')}
+                onChange={() => setSelected(all ? new Set() : new Set(rows.map((task) => task.id)))} />
+            </th>
+            <th>{t('ID')}</th>
+            {header('label', t('Title'))}
+            {header('status', t('State'))}
+            {header('priority', t('Priority'))}
+            {header('owner', t('Assignee'))}
+            <th>{t('Labels')}</th>
+            <th>{t('Map element')}</th>
+            {header('updated', t('Changed'))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((task) => {
+            const anchor = task.anchors?.length ? ctx.elements.get(task.anchors[0]) : null;
+            return (
+              <tr key={task.id} className={selected.has(task.id) ? 'sel' : ''}>
+                <td className="pick">
+                  <input type="checkbox" checked={selected.has(task.id)} onChange={() => toggle(task.id)}
+                    aria-label={t('Select {id}', { id: task.id })} />
+                </td>
+                <td><code>{task.id}</code></td>
+                <td>
+                  <button type="button" className="textbtn" onClick={() => ctx.onOpen(task)}>{task.label || task.id}</button>
+                  {waitsFor(task, ctx.me) && <span className="board-chip you">{t('Waits for you')}</span>}
+                </td>
+                <td><span className={'status ' + task.status}><i aria-hidden="true" />{TASK_STATUSES[task.status] || task.status}</span></td>
+                <td>{task.priority ? <><PriorityIcon value={task.priority} /> {PRIORITY_NAMES[task.priority]}</> : <span className="muted">—</span>}</td>
+                <td>
+                  <span className="board-owner">
+                    <Avatar name={task.owner} members={ctx.members} size={18} />
+                    <span className={task.owner ? '' : 'none'}>{task.owner || t('Unassigned')}</span>
+                  </span>
+                </td>
+                <td><span className="board-card-labels">{(task.labels || []).map((name) => <LabelChip key={name} name={name} />)}</span></td>
+                <td className="muted">{anchor ? anchor.label || anchor.id : '—'}</td>
+                <td className="muted">{task.updated_at ? sinceText(task.updated_at) : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Changes to many tasks at once in the list view. Each change goes through the same rules as a dragged card.
+function BulkBar({ tasks, ctx, selected, setSelected }) {
+  const chosen = tasks.filter((task) => selected.has(task.id));
+  const [label, setLabel] = useState('');
+  if (!chosen.length) return null;
+  async function apply(bodies, confirmText) {
+    if (!bodies.length) return;
+    if (confirmText && !window.confirm(confirmText)) return;
+    const ok = await ctx.requestAll(bodies);
+    if (ok) setSelected(new Set());
+  }
+  function moveAll(status) {
+    if (!status) return;
+    const allowed = chosen.filter((task) => ['move', 'accept'].includes(dropAction(task, status).kind));
+    const accepted = allowed.filter((task) => dropAction(task, status).kind === 'accept').length;
+    const skipped = chosen.length - allowed.length;
+    if (skipped) ctx.notify(tn('{count} task cannot move there and stays where it is.',
+      '{count} tasks cannot move there and stay where they are.', skipped));
+    apply(allowed.map((task) => ({ action: 'move', task_id: task.id, status, expected_updated_at: task.updated_at })),
+      accepted ? tn('Accept {count} result without reading it?', 'Accept {count} results without reading them?', accepted) : '');
+  }
+  const edit = (values) => apply(chosen.map((task) => ({ action: 'edit', task_id: task.id, values: values(task) })));
+  return (
+    <div className="board-bulk" role="toolbar" aria-label={t('Change the selected tasks')}>
+      <b>{tn('{count} selected', '{count} selected', chosen.length)}</b>
+      <select aria-label={t('Move to')} value="" onChange={(e) => moveAll(e.target.value)} disabled={ctx.busy}>
+        <option value="">{t('Move to…')}</option>
+        {COLUMNS.filter((s) => s !== 'review').map((s) => <option key={s} value={s}>{TASK_STATUSES[s]}</option>)}
+      </select>
+      <select aria-label={t('Assignee')} value="-" onChange={(e) => e.target.value !== '-' && edit(() => ({ owner: e.target.value || null }))}
+        disabled={ctx.busy}>
+        <option value="-">{t('Assign to…')}</option>
+        <option value="">{t('Unassigned')}</option>
+        {activeMembers(ctx.members).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+      </select>
+      <select aria-label={t('Priority')} value="-" onChange={(e) => e.target.value !== '-' && edit(() => ({ priority: e.target.value || null }))}
+        disabled={ctx.busy}>
+        <option value="-">{t('Priority…')}</option>
+        <option value="">{t('No priority')}</option>
+        {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_NAMES[p]}</option>)}
+      </select>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        const name = label.trim();
+        if (!name) return;
+        edit((task) => ({ labels: [...(task.labels || []).filter((l) => l.toLowerCase() !== name.toLowerCase()), name] }));
+        setLabel('');
+      }}>
+        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('Add a label')} aria-label={t('Add a label')}
+          list="board-label-list" maxLength={40} />
+      </form>
+      <button type="button" className="btn small danger" disabled={ctx.busy}
+        onClick={() => apply(chosen.map((task) => ({ action: 'delete', task_id: task.id, expected_updated_at: task.updated_at })),
+          tn('Delete {count} task?', 'Delete {count} tasks?', chosen.length))}>
+        <Trash2 size={14} aria-hidden="true" /> {t('Delete')}
+      </button>
+      <button type="button" className="btn small" onClick={() => setSelected(new Set())}>{t('Clear the selection')}</button>
+    </div>
+  );
+}
+
 // github is the state of the project's mirror on GitHub with the issue of each task, or null without a connection.
-export default function TaskBoard({ tasks, members, me, github = null, onGitHub, onOpen }) {
+// request sends one change of a task and resolves to the answer (undefined after an error, which the app shows);
+// requestAll sends several in order and resolves to true when all were saved.
+export default function TaskBoard({ tasks, project, members, me, busy, github = null, onGitHub, onOpen, request, requestAll }) {
   const [query, setQuery] = useState('');
   const [owner, setOwner] = useState('');
-  const [allDone, setAllDone] = useState(false);
+  const [priority, setPriority] = useState('');
+  const [label, setLabel] = useState('');
+  const [quick, setQuick] = useStored('quick', 'all');
+  const [groupBy, setGroupBy] = useStored('group', '');
+  const [view, setView] = useStored('view', 'board');
+  const [drag, setDrag] = useState(null);
+  const [over, setOver] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [decision, setDecision] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const [lastAnchor, setLastAnchor] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const nodes = project?.nodes || [];
+  const edges = project?.edges || [];
+  const elements = useMemo(() => new Map([...nodes, ...edges].map((e) => [e.id, e])), [nodes, edges]);
+  const elementChoices = useMemo(() => elementOptions(nodes, edges), [nodes, edges]);
+  const questions = useMemo(() => openQuestions(project?.questions), [project?.questions]);
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const owners = useMemo(() => [...new Set(tasks.map((task) => task.owner).filter(Boolean))].sort(), [tasks]);
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tasks.filter((task) =>
-      (!owner || (owner === '-' ? !task.owner : task.owner === owner)) &&
-      (!q || [task.id, task.label, task.owner, task.description].some((v) => String(v || '').toLowerCase().includes(q))));
-  }, [tasks, query, owner]);
-  const columns = useMemo(() => {
-    const groups = Object.fromEntries(COLUMNS.map((s) => [s, []]));
-    for (const task of shown) (groups[task.status] || (groups[task.status] = [])).push(task);
-    for (const list of Object.values(groups)) list.sort(newest);
-    return groups;
+  const labels = useMemo(() => projectLabels(tasks), [tasks]);
+  const shown = useMemo(
+    () => filterBoard(tasks, { query, owner, priority, label, quick, me, members }),
+    [tasks, query, owner, priority, label, quick, me, members],
+  );
+  const lanes = useMemo(() => lanesOf(shown, groupBy, { me, elements }), [shown, groupBy, me, elements]);
+  const waiting = useMemo(() => tasks.filter((task) => waitsFor(task, me)).length, [tasks, me]);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    // Selected tasks that were deleted or filtered out leave the selection.
+    const ids = new Set(shown.map((task) => task.id));
+    if ([...selected].some((id) => !ids.has(id))) setSelected(new Set([...selected].filter((id) => ids.has(id))));
   }, [shown]);
+
+  const send = (body) => request(body);
+  async function move(task, status, before, lane = null) {
+    const action = dropAction(task, status);
+    if (action.kind === 'refuse') {
+      setNotice(action.reason);
+      return;
+    }
+    if (action.kind === 'accept' || action.kind === 'changes') {
+      setDecision({ kind: action.kind, task, status });
+      return;
+    }
+    const change = lane === null ? null : laneChange(task, groupBy, lane);
+    const sameSpot = status === task.status && (status === 'done' || before === nextInColumn(tasks, task));
+    if (!sameSpot) {
+      const body = { action: 'move', task_id: task.id, expected_updated_at: task.updated_at };
+      if (status !== task.status) body.status = status;
+      if (before) body.before = before;
+      const moved = await send(body);
+      if (!moved) return;
+    }
+    if (change) await send({ action: 'edit', task_id: task.id, values: change });
+  }
+  const ctx = {
+    tasks,
+    byId,
+    me,
+    members,
+    github,
+    elements,
+    elementChoices,
+    questions,
+    busy,
+    groupBy,
+    menu,
+    setMenu,
+    drag,
+    over,
+    setOver,
+    lastAnchor,
+    setLastAnchor,
+    onOpen,
+    request: send,
+    requestAll,
+    notify: setNotice,
+    move,
+    edit: (task, values) => send({ action: 'edit', task_id: task.id, values }),
+    remove: (task) => setDecision({ kind: 'delete', task }),
+    dragStart(e, task) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', task.id);
+      setMenu(null);
+      // The browser takes the picture of the card first; hiding it right away would leave nothing to drag.
+      requestAnimationFrame(() => setDrag(task));
+    },
+    dragEnd() {
+      setDrag(null);
+      setOver(null);
+    },
+    drop(status, lane, before) {
+      const task = drag;
+      setDrag(null);
+      setOver(null);
+      if (task) move(task, status, before, groupBy ? lane : null);
+    },
+  };
+  async function decide(feedback) {
+    const { kind, task, status } = decision;
+    const body =
+      kind === 'delete'
+        ? { action: 'delete', task_id: task.id, expected_updated_at: task.updated_at }
+        : { action: 'move', task_id: task.id, status, feedback, expected_updated_at: task.updated_at };
+    const saved = await send(body);
+    if (saved) setDecision(null);
+  }
 
   if (!tasks.length) {
     return (
-      <p className="muted board-empty">
-        {t('This project has no tasks yet. Agents save tasks over MCP, and here you see them in columns by status.')}
-      </p>
+      <div className="task-board">
+        <p className="muted board-empty">
+          {t('This project has no tasks yet. Add the first one here, or ask an agent to plan the work over MCP.')}
+        </p>
+        <div className="board-columns">
+          <Column status="todo" lane="" list={[]} ctx={ctx} />
+        </div>
+      </div>
     );
   }
+  const filtered = query || owner || priority || label || quick !== 'all';
   return (
     <div className="task-board">
       <div className="board-tools">
@@ -87,40 +662,97 @@ export default function TaskBoard({ tasks, members, me, github = null, onGitHub,
             </button>
           )}
         </label>
+        <div className="board-quick" role="group" aria-label={t('Quick filters')}>
+          {QUICK_FILTERS.map(([key, name]) => (
+            <button key={key} type="button" className={'workchip' + (quick === key ? ' sel' : '')} aria-pressed={quick === key}
+              onClick={() => setQuick(key)}>
+              {name}
+              {key === 'waiting' && waiting > 0 && <b>{waiting}</b>}
+            </button>
+          ))}
+        </div>
         <select aria-label={t('Assignee')} value={owner} onChange={(e) => setOwner(e.target.value)}>
           <option value="">{t('All assignees')}</option>
           <option value="-">{t('Unassigned')}</option>
           {owners.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-        <span className="muted">{t('{shown} of {count}', { shown: shown.length, count: tasks.length })}</span>
+        <select aria-label={t('Priority')} value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <option value="">{t('All priorities')}</option>
+          {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_NAMES[p]}</option>)}
+          <option value="-">{t('No priority')}</option>
+        </select>
+        {labels.length > 0 && (
+          <select aria-label={t('Label')} value={label} onChange={(e) => setLabel(e.target.value)}>
+            <option value="">{t('All labels')}</option>
+            {labels.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        )}
+        {view === 'board' && (
+          <select aria-label={t('Rows')} value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
+            {GROUPS.map(([key, name]) => <option key={key} value={key}>{key ? t('Rows: {name}', { name }) : name}</option>)}
+          </select>
+        )}
+        <span className="muted">{filtered ? t('{shown} of {count}', { shown: shown.length, count: tasks.length }) : ''}</span>
+        <div className="board-view" role="group" aria-label={t('View')}>
+          <button type="button" aria-pressed={view === 'board'} className={view === 'board' ? 'sel' : ''}
+            onClick={() => setView('board')} title={t('Board')} aria-label={t('Board')}>
+            <Columns3 size={15} aria-hidden="true" />
+          </button>
+          <button type="button" aria-pressed={view === 'list'} className={view === 'list' ? 'sel' : ''}
+            onClick={() => setView('list')} title={t('List')} aria-label={t('List')}>
+            <List size={15} aria-hidden="true" />
+          </button>
+        </div>
         <GitHubBadge summary={github} taskCount={tasks.length} onOpen={onGitHub} />
       </div>
-      <div className="board-columns">
-        {Object.entries(columns).map(([status, list]) => {
-          const limited = status === 'done' && !allDone && list.length > DONE_LIMIT;
-          const visible = limited ? list.slice(0, DONE_LIMIT) : list;
-          return (
-            <section className={'board-column ' + status} key={status} aria-label={TASK_STATUSES[status] || status}>
-              <h3>
-                <span className={'status ' + status}><i aria-hidden="true" />{TASK_STATUSES[status] || status}</span>
-                <span className="count">{list.length}</span>
-              </h3>
-              <ul>
-                {visible.map((task) => (
-                  <BoardCard key={task.id} task={task} byId={byId} me={me} members={members} issue={github?.issues?.[task.id]}
-                    onOpen={onOpen} />
-                ))}
-              </ul>
-              {!list.length && <p className="board-column-empty">{t('No tasks')}</p>}
-              {limited && (
-                <button type="button" className="board-more" onClick={() => setAllDone(true)}>
-                  {t('Show all ({count})', { count: list.length })}
-                </button>
-              )}
-            </section>
-          );
-        })}
-      </div>
+      {notice && <p className="board-notice" role="status">{notice}</p>}
+      <datalist id="board-label-list">{labels.map((name) => <option key={name} value={name} />)}</datalist>
+      {view === 'list' ? (
+        <>
+          <BulkBar tasks={shown} ctx={ctx} selected={selected} setSelected={setSelected} />
+          <ListView tasks={shown} ctx={ctx} selected={selected} setSelected={setSelected} />
+        </>
+      ) : (
+        <div className={'board-lanes' + (groupBy ? ' grouped' : '')}>
+          {groupBy && (
+            <div className="board-columns board-heads">
+              {COLUMNS.map((status) => (
+                <section key={status} className={'board-column ' + status} aria-label={TASK_STATUSES[status]}>
+                  <ColumnHead status={status} count={shown.filter((task) => task.status === status).length}
+                    onAdd={() => setAdding((v) => !v)} />
+                  {status === 'todo' && adding && <QuickAdd ctx={ctx} lane="" onDone={() => setAdding(false)} />}
+                </section>
+              ))}
+            </div>
+          )}
+          {lanes.map(([key, title, list]) => {
+            const columns = columnsOf(list);
+            return (
+              <div className="board-lane" key={key || '-'}>
+                {groupBy && (
+                  <h4 className="board-lane-title">
+                    {groupBy === 'owner' && <Avatar name={key} members={members} size={18} />}
+                    {groupBy === 'priority' && <PriorityIcon value={key} />}
+                    <span>{title}</span>
+                    {groupBy === 'owner' && key === me && <small>{t('You')}</small>}
+                    <span className="count">{list.length}</span>
+                  </h4>
+                )}
+                <div className="board-columns">
+                  {COLUMNS.map((status) => (
+                    <Column key={status} status={status} lane={key} list={columns[status] || []} ctx={ctx}
+                      compact={Boolean(groupBy)} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          {!shown.length && <p className="muted board-empty">{t('No tasks in this view.')}</p>}
+        </div>
+      )}
+      {decision && (
+        <Decision decision={decision} busy={busy} onClose={() => setDecision(null)} onDone={decide} onOpen={onOpen} />
+      )}
     </div>
   );
 }

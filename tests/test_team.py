@@ -581,6 +581,26 @@ class OwnerHttpTests(unittest.TestCase):
                                             "text": "After a declined payment, we allow three attempts."})
         self.assertEqual((draft["author"], draft["source"], draft["status"]), ("Alex", "ui", "pending"))
 
+    def test_owner_plans_work_on_the_board_and_the_agent_takes_it_in_that_order(self):
+        self.post("/api/members", {"action": "owner", "name": "Alex"})
+        task = {"project_id": "orders"}
+        created = self.post("/api/task", {**task, "action": "create", "label": "Refunds", "anchors": ["payment"],
+                                          "priority": "high", "labels": ["backend"], "before": "t-retry"})
+        self.assertEqual((created["id"], created["created_by"], created["priority"]), ("T-1", "Alex", "high"))
+        agent = Client(self.origin + "/mcp", server.secret("agent-b"))
+        agent.initialize()
+        queue = agent.call("list_work", {"project_id": "orders", "status": "todo"})
+        self.assertEqual([item["id"] for item in queue], ["T-1", "t-retry"])
+        self.post("/api/task", {**task, "action": "move", "task_id": "T-1"})
+        edited = self.post("/api/task", {**task, "action": "edit", "task_id": "T-1", "values": {"labels": []}})
+        self.assertNotIn("labels", edited)
+        queue = agent.call("list_work", {"project_id": "orders", "status": "todo"})
+        self.assertEqual([item["id"] for item in queue], ["t-retry", "T-1"])
+        refused = self.request("/api/task", {**task, "action": "move", "task_id": "T-1", "status": "done"},
+                               {"Origin": self.origin})
+        self.assertEqual(refused[0], 409)
+        self.assertEqual(self.post("/api/task", {**task, "action": "delete", "task_id": "T-1"}), {"deleted": "T-1"})
+
     def test_map_review_is_recorded_under_the_owner_name(self):
         self.post("/api/members", {"action": "owner", "name": "Alex"})
         revision = self.request("/api/state")[1]["project"]["revision"]

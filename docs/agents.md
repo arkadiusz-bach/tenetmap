@@ -86,7 +86,7 @@ The server serves the same file as `scripts/tenetmap.py`, so in a checkout of th
 
 ## Tasks and accepting results
 
-Agents write tasks over MCP, usually at a person's request in a terminal or a desktop app. The person follows the work in the **Task board** and **Team work** views and accepts the results.
+Agents write tasks over MCP, usually at a person's request in a terminal or a desktop app, and a person can add them on the task board too. `list_work` returns tasks in the order the person set on the board, so an agent takes the first task in **To do** it may claim. The person follows the work in the **Task board** and **Team work** views and accepts the results.
 
 1. `create_task` saves a task with a stable ID. `description` says what to do, and `criteria` when the person will accept the result. `owner` assigns the task to a member by the name from the **Members** view, e.g. to another agent connection. `reviewer` names the person who accepts the result. Only its assignee can claim an assigned task. `depends` names tasks that already exist, so dependencies cannot form a cycle. A task can be claimed only after the tasks it depends on are done.
 2. Every task is pinned to the map. `create_task` requires `anchors`, at least one existing node or arrow that the work concerns. When the work fits no element, the agent does not create the task but proposes the missing element with `propose_map_change` or asks the owner. The pin changes later through a map draft, with an `update` operation of kind `task` and `values.anchors`. A draft that would leave an open task without any element is rejected.
