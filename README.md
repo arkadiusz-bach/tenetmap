@@ -6,7 +6,7 @@ Tenetmap is a shared map of a project that people and coding agents both stick t
 
 ![The main map of the sample order process](docs/images/map-overview.webp)
 
-*The sample project. Each step has its actors and its owner, and small marks show the work of people and agents.*
+*The sample order process after two agents worked on it over MCP. The steps are grouped into three areas, each step has its actors and its owner, and small marks show the work of people and agents.*
 
 Tenetmap 0.x runs locally for one person, in Docker or from the sources.
 
@@ -72,11 +72,15 @@ The **Task board** in the left menu shows the tasks of the whole project in colu
 
 ![The task board](docs/images/task-board.webp)
 
-*The task board with the tasks of people and agents. A task can wait for another one: here the refunds wait for the inspection checklist.*
+*The task board with the work of people and agents. Cards show the priority, labels, the map element and the assignee, and a task can wait for another one: here the refunds wait for the inspection checklist.*
 
 The menu **Choose the view of folders** also turns on **Group on demand** or **Show collapsible folders**. In the first view, pointing at a name shows the extent of one folder. In the second, the arrow in the header expands or collapses the group.
 
 The legend at the bottom explains the icons on the diagram. A square is an action, a diamond a decision, and a red octagon with a cross an end with a blockage. In the form, choose **Blocked end**. Over MCP, write this type as `blocked_end`.
+
+![A small project, Support desk](docs/images/support-desk.webp)
+
+*A small second project with every kind of step: a start, a decision, actions, an end and an end with a blockage.*
 
 Click a node or an arrow to open the inspector. On a computer it opens next to the diagram, and you can enlarge it or move it to the bottom. On a phone it opens from the bottom. You can scroll the documentation while the cards, arrows and camera stay where they are. In the sample project, choose **Authorization** to see an exchange of messages. Escape closes the panel.
 

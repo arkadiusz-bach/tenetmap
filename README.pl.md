@@ -6,7 +6,7 @@ Tenetmap to wspólna mapa projektu, której trzymają się ludzie i agenci progr
 
 ![Główna mapa przykładowego procesu zamówienia](docs/images/map-overview.webp)
 
-*Przykładowy projekt. Każdy krok ma aktorów i właściciela, a małe znaczniki pokazują pracę ludzi i agentów. Zrzuty ekranu pokazują angielską wersję interfejsu.*
+*Przykładowy proces zamówienia po pracy dwóch agentów przez MCP. Kroki są pogrupowane w trzy obszary, każdy krok ma aktorów i właściciela, a małe znaczniki pokazują pracę ludzi i agentów. Zrzuty ekranu pokazują angielską wersję interfejsu.*
 
 Tenetmap 0.x działa lokalnie dla jednej osoby, w Dockerze albo ze źródeł.
 
@@ -72,11 +72,15 @@ Zadania całego projektu pokazuje **Tablica zadań** w lewym menu, w kolumnach w
 
 ![Tablica zadań](docs/images/task-board.webp)
 
-*Tablica zadań z zadaniami ludzi i agentów. Zadanie może czekać na inne: zwroty pieniędzy czekają tu na listę kontrolną oględzin.*
+*Tablica zadań z pracą ludzi i agentów. Karty pokazują priorytet, etykiety, element mapy i wykonawcę, a zadanie może czekać na inne: zwroty pieniędzy czekają tu na listę kontrolną oględzin.*
 
 W menu **Wybierz widok katalogów** możesz też włączyć **Grupę na żądanie** lub **Pokaż zwijane katalogi**. W pierwszym widoku wskazanie nazwy pokazuje zasięg jednego katalogu. W drugim strzałka przy nagłówku rozwija albo zwija grupę.
 
 Dolna legenda objaśnia ikony widoczne na diagramie. Kwadrat oznacza czynność, romb decyzję, a czerwony ośmiokąt z krzyżykiem zakończenie z blokadą. W formularzu można wybrać **Koniec z blokadą**, a w MCP zapisać ten typ jako `blocked_end`.
+
+![Mały projekt Support desk](docs/images/support-desk.webp)
+
+*Mały, drugi projekt z każdym rodzajem kroku: start, decyzja, czynności, koniec i koniec z blokadą.*
 
 Kliknij węzeł lub strzałkę, aby otworzyć inspektor. Na komputerze pojawia się obok diagramu. Możesz powiększyć go lub przenieść na dół. Na telefonie otwiera się od dołu. Dokumentację można przewijać przy zachowaniu położenia kart, strzałek i kamery. W przykładowym projekcie wybierz **Authorization**, aby zobaczyć wymianę komunikatów. Klawisz Escape zamyka panel.
 

@@ -489,8 +489,9 @@
   top: 3px;
   right: 6px;
 }
+/* Above the caption of an arrow, so the marks do not cover its text. */
 .sf-wire-label .sf-work {
-  top: -12px;
+  top: -17px;
   right: -10px;
 }
 .sf-wire-work {
