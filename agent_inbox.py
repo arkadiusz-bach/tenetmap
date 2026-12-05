@@ -22,7 +22,12 @@ WORK_QUEUE = """Work through what waits for you in Tenetmap, in this order, and 
    comment_task, and submit a new result with record_result and a new request_id.
 2. Mentions: answer each in its comment's thread (comment_task with reply_to) or mark it with ack_mention.
 3. Tasks assigned to you in To do: claim the first one you may take (claim_task), in the order of get_inbox.
-get_inbox lists all of it. Follow the binding rules (get_rules, check_change) as always."""
+   A task of yours already In progress (list_work) comes before a new one: continue it from its last work log entry.
+get_inbox lists all of it. Follow the binding rules (get_rules, check_change) as always.
+Keep the whole state of the work in the app, never only in your session: the next session may be a fresh agent
+that knows nothing but the task. The description, criteria, work log, result and code changes must be enough to go
+on. Before you stop or pause, add a comment_task entry with where you stopped and what comes next, with the
+branch and commits."""
 
 
 def _last(history, task_id, events):
