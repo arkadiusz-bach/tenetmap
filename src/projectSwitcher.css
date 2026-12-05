@@ -139,3 +139,29 @@
 .sidefoot .collapse-nav:hover {
   color: #e6edf8;
 }
+.user-menu .identity {
+  width: 100%;
+}
+.user-menu-list {
+  position: fixed;
+}
+.crumb {
+  min-width: 0;
+}
+.crumb-project {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28vw;
+}
+.crumb .crumb-page {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.1px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

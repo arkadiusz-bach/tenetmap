@@ -1,0 +1,71 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronRight, Settings, UserRound } from 'lucide-react';
+import { t } from './i18n.mjs';
+
+// The person at the bottom of the menu. A click opens their own menu: personal settings (language, theme)
+// and their name with the agent connections, the way other apps keep these under the avatar.
+export default function UserMenu({ name, initials, role, onSettings, onProfile }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState(null);
+  const root = useRef(null);
+  const list = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
+    const escape = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      root.current?.querySelector('.identity')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    requestAnimationFrame(() => list.current?.querySelector('[role="menuitem"]')?.focus());
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  const choose = (action) => () => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <div className="user-menu" ref={root}>
+      <button
+        type="button"
+        className="identity"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t('You: {name}', { name })}
+        title={t('Your settings, name and agent connections')}
+        onClick={(e) => {
+          // Fixed to the window above the button, or beside it when the menu is collapsed, so the scrolling
+          // menu does not cut the list off.
+          const box = e.currentTarget.getBoundingClientRect();
+          const bottom = window.innerHeight - box.top + 6;
+          setPlace(box.width < 80 ? { left: box.right + 8, bottom: window.innerHeight - box.bottom } : { left: box.left, bottom, width: Math.max(box.width, 220) });
+          setOpen((v) => !v);
+        }}
+      >
+        <span className="avatar">{initials}</span>
+        <span>
+          {name}
+          <small>{role}</small>
+        </span>
+        <ChevronRight size={14} />
+      </button>
+      {open && (
+        <div className="project-switcher-list user-menu-list" role="menu" ref={list} aria-label={name} style={place || undefined}>
+          <button type="button" role="menuitem" onClick={choose(onSettings)}>
+            <Settings size={15} aria-hidden="true" />
+            {t('Your settings')}
+          </button>
+          <button type="button" role="menuitem" onClick={choose(onProfile)}>
+            <UserRound size={15} aria-hidden="true" />
+            {t('Your name and agent connections')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

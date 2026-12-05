@@ -54,6 +54,7 @@ import ProjectMenu from './ProjectMenu.jsx';
 import GitHubSync from './GitHubSync.jsx';
 import ProjectSwitcher from './ProjectSwitcher.jsx';
 import ProjectSettings from './ProjectSettings.jsx';
+import UserMenu from './UserMenu.jsx';
 import { useManualDraft } from './useManualDraft.js';
 import MapTabs from './MapTabs.jsx';
 import { searchMap } from './mapSearch.mjs';
@@ -1388,19 +1389,9 @@ function App() {
             <span>{t('MCP server')}</span>
             <ArrowUpRight size={14} />
           </button>
-          <button
-            className="identity"
-            aria-label={t('You: {name}', { name: me })}
-            title={t('Your name, people and agent connections')}
-            onClick={() => navigate('people')}
-          >
-            <span className="avatar">{initials(me)}</span>
-            <span>
-              {me}
-              <small>{isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}</small>
-            </span>
-            <ChevronRight size={14} />
-          </button>
+          <UserMenu name={me} initials={initials(me)}
+            role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}
+            onSettings={() => setOpenModal('user-settings')} onProfile={() => navigate('people')} />
         </div>
       </aside>
       {menu && <button className="mobile-shade" onClick={() => setMenu(false)} aria-label={t('Close the menu')} />}
@@ -1409,26 +1400,10 @@ function App() {
           <div className="topbar">
             <div className="breadcrumbbar">
               {toggleNav}
-              <span className="crumb">
-                <Layers size={15} /> {t('Workshop')} <ChevronRight size={13} /> <b>{project.name}</b>
-              </span>
-            </div>
-            <div className="boardtools">
-              {page === 'assumptions' && editButton}
-              <Btn
-                className="iconbtn"
-                icon={SlidersHorizontal}
-                onClick={() => setOpenModal('prefs')}
-                aria-label={t('View settings')}
-              />
-            </div>
-          </div>
-        )}
-        <main>
-          {page !== 'map' && (
-            <div className="heading">
-              <div>
-                <h1>
+              <nav className="crumb" aria-label={t('Where you are')}>
+                <Layers size={15} aria-hidden="true" /> {t('Workshop')} <ChevronRight size={13} aria-hidden="true" />
+                <span className="crumb-project">{project.name}</span> <ChevronRight size={13} aria-hidden="true" />
+                <h1 className="crumb-page">
                   {
                     {
                       work: t('Team work'),
@@ -1443,38 +1418,29 @@ function App() {
                     }[page]
                   }
                 </h1>
-                <p>
-                  {page === 'proposals'
-                    ? t('Map drafts that wait for a decision, and decided versions.')
-                    : page === 'history'
-                      ? t('Approved changes of the map and the activity of assignees.')
-                      : page === 'people'
-                        ? t('Your name, people and agents connected over MCP.')
-                        : page === 'agents'
-                          ? t('Subscriptions and API keys the assistant uses.')
-                          : page === 'settings'
-                            ? t('Repositories, the connection to GitHub and other settings of “{name}”.', { name: project.name })
-                            : project.name}
-                </p>
-              </div>
-              {page === 'assumptions' ? (
-                editing && (
-                  <Btn
-                    icon={Plus}
-                    className="primary"
-                    disabled={!publishedProject.revision || busy}
-                    onClick={() => openEditor(null, { parentId: null, initialType: 'assumption' })}
-                  >
-                    {t('Add an assumption')}
-                  </Btn>
-                )
-              ) : (
-                <Btn icon={Sparkles} className="primary agentbutton" onClick={openAgent}>
+              </nav>
+            </div>
+            <div className="boardtools">
+              {page === 'assumptions' && editButton}
+              {page === 'assumptions' && editing && (
+                <Btn
+                  icon={Plus}
+                  className="primary small"
+                  disabled={!publishedProject.revision || busy}
+                  onClick={() => openEditor(null, { parentId: null, initialType: 'assumption' })}
+                >
+                  {t('Add an assumption')}
+                </Btn>
+              )}
+              {page !== 'assumptions' && !agentOpen && (
+                <Btn icon={Sparkles} className="primary small agentbutton" onClick={openAgent}>
                   {t('Assistant')}
                 </Btn>
               )}
             </div>
-          )}
+          </div>
+        )}
+        <main>
           {error && (
             <div className="alert" role="alert">
               {error}
@@ -2463,6 +2429,7 @@ function App() {
           title={
             {
               prefs: t('View settings'),
+              'user-settings': t('Your settings'),
               editor: t('Map editor'),
               discard: t('Discard the local changes?'),
               task: t('Task'),
@@ -2542,7 +2509,7 @@ function App() {
               </div>
             </>
           )}
-          {modal === 'prefs' && (
+          {modal === 'user-settings' && (
             <>
               <label className="field">
                 {t('Language')}
@@ -2568,6 +2535,10 @@ function App() {
                   <option value="dark">{t('Dark')}</option>
                 </select>
               </label>
+            </>
+          )}
+          {modal === 'prefs' && (
+            <>
               <label className="field">
                 {t('Diagram style')}
                 <select value={style} onChange={(e) => setStyle(e.target.value)}>
