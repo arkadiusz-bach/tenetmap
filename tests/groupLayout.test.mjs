@@ -162,3 +162,29 @@ test('folded groups in a five-column gallery retain their grid while empty bands
   assert.ok(Math.abs(after.x - rects[6].x - delta.x) <= 0.51);
   assert.ok(Math.abs(after.y - rects[6].y - delta.y) <= 0.51);
 });
+
+test('a level with a collapsed group closes its gaps around other cards, on a small map too', () => {
+  const items = [
+    item('a', 0, 0, null, 'group'), item('b', 620, 0, null, 'group'), item('plan', 1240, 0, null, 'diagram'),
+    item('c', 0, 760, null, 'group'), item('a1', 20, 90, 'a'), item('a2', 280, 300, 'a'),
+    item('b1', 20, 90, 'b'), item('c1', 20, 90, 'c'),
+  ];
+  const open = layout(items).rectangles;
+  for (const { id, x, y } of items.slice(0, 4)) assert.deepEqual([open.get(id).x, open.get(id).y], [x, y]);
+  const { rectangles } = layout(items, ['a', 'b', 'c']);
+  // The grid keeps its order and its alignment, and only a gutter separates the cards.
+  assert.equal(rectangles.get('a').x, rectangles.get('c').x);
+  assert.equal(rectangles.get('a').y, rectangles.get('b').y);
+  assert.equal(rectangles.get('b').y, rectangles.get('plan').y);
+  for (const [left, right] of [['a', 'b'], ['b', 'plan']]) {
+    const gap = rectangles.get(right).x - rectangles.get(left).x - 212;
+    assert.ok(gap >= 99 && gap < 130, 'horizontal gap was ' + gap);
+  }
+  const gap = rectangles.get('c').y - rectangles.get('a').y - 58;
+  assert.ok(gap >= 63 && gap < 95, 'vertical gap was ' + gap);
+  // An open group keeps the whole room of its content.
+  const mixed = layout(items, ['b', 'c']).rectangles;
+  assert.ok(mixed.get('b').x - mixed.get('a2').x - 212 >= 63);
+  assert.ok(mixed.get('c').y - mixed.get('a2').y - 58 >= 51);
+  assert.equal(mixed.get('a1').x - mixed.get('a').x, 20);
+});

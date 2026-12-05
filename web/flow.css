@@ -24,6 +24,11 @@
   --sf-group-7: #53651b;
   --sf-group-8: #3c51a7;
   --sf-group-9: #775037;
+  --sf-done: #1f8a5b;
+  --sf-blocked: #c34551;
+  --sf-todo: #c3cad5;
+  /* The scale of the camera, set while it moves. Titles of groups size themselves against it. */
+  --sf-zoom: 1;
   background: var(--sf-canvas);
   font-family: Inter, 'Segoe UI', system-ui, sans-serif;
 }
@@ -49,6 +54,9 @@
   --sf-group-7: #c4d58c;
   --sf-group-8: #acbcff;
   --sf-group-9: #e6b797;
+  --sf-done: #67d3a6;
+  --sf-blocked: #ff8e9a;
+  --sf-todo: #4b5666;
 }
 .tenetmap-flow .react-flow {
   background: var(--sf-canvas);
@@ -73,13 +81,19 @@
   overflow: visible;
   pointer-events: none;
 }
-.sf-group-regions path {
+/* The frame of an open group, in the color of the group. Its line keeps its width on the screen. */
+.sf-group-regions rect {
   fill: currentColor;
-  fill-opacity: .12;
+  fill-opacity: .05;
   stroke: currentColor;
-  stroke-opacity: .65;
+  stroke-opacity: .5;
   stroke-width: 1.5;
-  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.sf-group-regions rect[data-selected='true'] {
+  fill-opacity: .1;
+  stroke-opacity: 1;
+  stroke-width: 2;
 }
 .sf-folder-preview-regions path {
   fill: none;
@@ -87,13 +101,6 @@
   stroke-opacity: .72;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
-}
-.sf-folder-preview-regions[data-mode='pencil'] [data-highlighted='true'] path {
-  fill: currentColor;
-  fill-opacity: .09;
-  stroke: currentColor;
-  stroke-opacity: .86;
-  stroke-width: 1.5;
 }
 .sf-folder-preview-regions[data-mode='focus'] path {
   fill: var(--sf-focus);
@@ -571,48 +578,208 @@
 .sf-workflow-caption button:hover {
   border-color: var(--tint);
 }
-.sf-card.expanded-group {
-  justify-content: center;
-  align-items: stretch;
-  gap: 1px;
-  padding: 3px 6px calc(3px + var(--sf-member-space, 0px)) 8px;
-  border-radius: 7px;
-  text-align: left;
-  background: color-mix(in srgb, var(--soft) 38%, var(--sf-paper));
+/* An open group has no card. Its title is a chip on the top edge of its frame, with the progress of the
+   tasks and the work marks of everything inside. Far from the map the chip grows, so it stays readable on
+   the screen; the title of a nested group grows less and leaves the room to its parent. */
+.sf-card.expanded-group,
+.sf-card.expanded-group:is(.added, .edited, .removed) {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
-.sf-group-title {
-  display: grid;
-  grid-template-columns: 19px minmax(0, 1fr) 24px;
+.sf-frame-title {
+  --sf-title-scale: clamp(1, calc(0.86 / var(--sf-zoom)), 4.4);
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  display: flex;
   align-items: center;
   gap: 5px;
+  box-sizing: border-box;
+  height: 26px;
+  max-width: calc((var(--sf-frame-room, 212px) - 22px) / var(--sf-title-scale));
+  padding: 0 8px 0 3px;
+  overflow: clip;
+  overflow-clip-margin: 5px;
+  border: 1.5px solid color-mix(in srgb, var(--sf-group-ink) 62%, var(--sf-paper));
+  border-radius: 8px;
+  color: var(--sf-group-ink);
+  background: color-mix(in srgb, var(--sf-group-ink) 9%, var(--sf-paper));
+  box-shadow: 0 1px 2px rgb(22 37 63 / 8%);
+  white-space: nowrap;
+  transform: scale(var(--sf-title-scale));
+  transform-origin: left center;
 }
-.sf-group-title [role="img"] {
+.sf-frame-title[data-nested] {
+  --sf-title-scale: clamp(1, calc(0.86 / var(--sf-zoom)), 1.7);
+}
+/* From a distance the title keeps what matters: the name, the count of done tasks and the work marks. */
+.tenetmap-flow:not([data-detail='near']) .sf-frame-title :is([role='img'], .sf-progress-bar, .node-tags) {
+  display: none;
+}
+.sf-card:is(.added, .edited, .removed) .sf-frame-title {
+  border-color: var(--diff);
+}
+.react-flow__node-card.selected > .sf-card.expanded-group,
+.react-flow__node-card:focus-visible > .sf-card.expanded-group {
+  outline: 0;
+  box-shadow: none;
+}
+.react-flow__node-card.selected .sf-frame-title,
+.react-flow__node-card:focus-visible .sf-frame-title {
+  outline: 2px solid var(--sf-focus);
+  outline-offset: 1px;
+}
+.sf-frame-title [role='img'] {
   display: grid;
+  flex: none;
   place-items: center;
-  color: var(--tint);
 }
-.sf-group-title .sf-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  font-size: 12px;
-  line-height: 13px;
+.sf-frame-title .sf-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.1px;
 }
-.sf-group-title .sf-toggle,
-.expanded-group .sf-actions button {
-  justify-content: center;
-  width: 24px;
-  min-height: 24px;
+.sf-frame-title :is(.sf-toggle, .sf-disclosure, .sf-submap) {
+  inline-size: 20px;
+  min-height: 20px;
   padding: 0;
+  justify-content: center;
+  border-color: transparent;
+  color: inherit;
   background: transparent;
 }
-.expanded-group .sf-actions {
-  padding-inline-start: 24px;
+.sf-frame-title :is(.sf-toggle, .sf-disclosure, .sf-submap):hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sf-group-ink) 15%, transparent);
 }
-.expanded-group .sf-actions button:first-of-type {
-  margin-left: auto;
+.sf-frame-title .sf-change {
+  position: static;
+  flex: none;
+}
+.sf-frame-progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.sf-frame-progress .sf-progress-bar {
+  width: 32px;
+}
+.sf-frame-title .sf-frame-work {
+  position: static;
+  flex: none;
+}
+/* Tasks of an element: done out of all as a number, and one thin bar of done, under way, blocked and waiting. */
+.sf-progress-count {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.sf-progress-bar {
+  display: flex;
+  gap: 1px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.sf-progress-bar > i {
+  min-width: 2px;
+  background: var(--sf-todo);
+}
+.sf-progress-bar > .is-done {
+  background: var(--sf-done);
+}
+.sf-progress-bar > .is-active {
+  background: var(--sf-focus);
+}
+.sf-progress-bar > .is-blocked {
+  background: var(--sf-blocked);
+}
+.sf-card > .sf-progress-bar {
+  position: absolute;
+  right: 9px;
+  bottom: calc(2px + var(--sf-member-space, 0px));
+  left: 9px;
+}
+.sf-card.scheme > .sf-progress-bar {
+  right: 24px;
+  bottom: calc(4px + var(--sf-member-space, 0px));
+  left: 24px;
+}
+.sf-card.scheme.kind-decision > .sf-progress-bar {
+  display: none;
+}
+.sf-owner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Levels of detail. Work marks and progress keep a visible size at any distance. Halfway a card shows its
+   title alone, larger. From far away a card is a block in the color of its type, the captions of arrows
+   go, and only the names of groups stay readable. */
+.sf-card > .sf-work {
+  transform: scale(clamp(1, calc(0.72 / var(--sf-zoom)), 2.6));
+  transform-origin: right bottom;
+}
+.sf-card > .sf-progress-bar {
+  height: clamp(3px, calc(2.2px / var(--sf-zoom)), 8px);
+}
+.tenetmap-flow[data-detail='mid'] .sf-card:not(.scheme, .expanded-group) :is(.sf-workflow-caption, .sf-owner, .sf-meta svg) {
+  display: none;
+}
+.tenetmap-flow[data-detail='mid'] .sf-card:not(.scheme, .expanded-group) .sf-name {
+  font-size: clamp(13px, calc(11.5px / var(--sf-zoom)), 19px);
+  line-height: 1.12;
+}
+.tenetmap-flow[data-detail='mid'] .sf-card:not(.scheme, .expanded-group) .sf-progress-count {
+  font-size: clamp(10.5px, calc(9px / var(--sf-zoom)), 15px);
+}
+.tenetmap-flow[data-detail='far'] .sf-card:not(.expanded-group, .scheme.kind-decision) {
+  border-color: color-mix(in srgb, var(--tint) 42%, var(--sf-paper));
+  background: color-mix(in srgb, var(--tint) 14%, var(--sf-paper));
+  box-shadow: none;
+}
+.tenetmap-flow[data-detail='far'] .sf-card:not(.expanded-group) > :not(.sf-work, .sf-pulse, .sf-progress-bar, .sf-change, .sf-move-dot, .tenetmap-port) {
+  visibility: hidden;
+}
+/* A collapsed group keeps its name from far away, as the title of an open group does. */
+.tenetmap-flow[data-detail='far'] .sf-card.kind-group.has-fold:not(.expanded-group) {
+  border-color: color-mix(in srgb, var(--sf-group-ink) 55%, var(--sf-paper));
+  background: color-mix(in srgb, var(--sf-group-ink) 16%, var(--sf-paper));
+}
+.tenetmap-flow[data-detail='far'] .sf-card.kind-group.has-fold:not(.expanded-group) .sf-name {
+  --sf-title-scale: clamp(1, calc(0.86 / var(--sf-zoom)), 4.4);
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: block;
+  max-width: calc(296px / var(--sf-title-scale));
+  overflow: hidden;
+  color: var(--sf-group-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  visibility: visible;
+  transform: translateY(-50%) scale(var(--sf-title-scale));
+  transform-origin: left center;
+}
+.tenetmap-flow[data-detail='far'] .sf-wire-label:not(:has(.sf-work)) {
+  display: none;
+}
+.tenetmap-flow[data-detail='far'] .sf-wire-label:has(.sf-work) {
+  background: none;
+}
+.tenetmap-flow[data-detail='far'] .sf-wire-label:has(.sf-work) > span {
+  display: none;
 }
 .sf-group-stripe {
   position: absolute;
@@ -624,7 +791,7 @@
   background-color: var(--sf-group-ink);
   pointer-events: none;
 }
-.sf-card.kind-group[data-group-mark] {
+.sf-card.kind-group[data-group-mark]:not(.expanded-group) {
   background-color: color-mix(in srgb, var(--sf-group-ink) 9%, var(--sf-paper));
 }
 .sf-card.kind-group[data-group-mark] .sf-group-stripe {

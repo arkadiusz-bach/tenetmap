@@ -22,13 +22,14 @@ import { WorkMarks } from './WorkMarks.jsx';
 import { inProgress, mergeWork, midpoint, workText } from './workMarks.mjs';
 import { isAssumptionHub, nodeAppearanceKey } from './assumptions.mjs';
 import { layoutCards, compareCardPositions, MEMBERSHIP_ROW_HEIGHT } from './cardLayout.mjs';
-import { buildGroupRegions, trailContours, trailMembers } from './groupRegions.mjs';
+import { buildGroupFrames, trailContours, trailMembers } from './groupRegions.mjs';
+import { progressText, taskProgress } from './taskProgress.mjs';
 import { routeEdges } from './edgeRouting.mjs';
 import { highlightedGroupNodes, positionOnlyChange } from './submaps.mjs';
 import { RULE_STATUS_LABELS } from './RuleStatus.jsx';
 
 import { nodeAppearances } from './nodeTypes.js';
-import { t, tn } from './i18n.mjs';
+import { t } from './i18n.mjs';
 
 const SYMBOL = { added: '+', edited: '±', removed: '−' };
 const NO_CHANGE = [];
@@ -136,22 +137,33 @@ function cardDetails(item, submapCount) {
   };
 }
 
+// Done, under way, blocked and waiting tasks as one thin bar.
+function ProgressBar({ value }) {
+  return (
+    <span className="sf-progress-bar" aria-hidden="true">
+      {['done', 'active', 'blocked', 'todo'].map(
+        (part) => value[part] > 0 && <i key={part} className={'is-' + part} style={{ flexGrow: value[part] }} />,
+      )}
+    </span>
+  );
+}
+
 const Card = memo(function Card({ id, data }) {
   const {
     item,
-    groupOwner,
-    groupSelf,
+    groupMark,
     membershipTrail = [],
     folderView,
     selectedGroup,
     onInspectGroup,
     onPointGroup,
     expandedGroup,
+    frame,
     collapsed,
     owner,
     state,
     style,
-    counts,
+    progress,
     work,
     onCollapse,
     onInspect,
@@ -161,8 +173,9 @@ const Card = memo(function Card({ id, data }) {
   const Owner = /agent|codex|claude|bot/i.test(owner || '') ? Bot : UserRound;
   const footer = cardDetails(item, submapCount);
   const Icon = footer.appearance.icon;
-  const groupMark = groupSelf || groupOwner;
-  const tree = folderView === 'tree' || folderView === 'pencil';
+  const tree = folderView === 'tree';
+  const tasks = progress?.total > 0 && progress;
+  const tasksLabel = progressText(progress);
   const treeStep = Math.min(7, 36 / Math.max(1, membershipTrail.length - 1));
   const pointGroup = folderView === 'focus' ? onPointGroup : null;
   const groupPress = React.useRef(null);
@@ -220,21 +233,20 @@ const Card = memo(function Card({ id, data }) {
       <ArrowUpRight size={13} aria-hidden="true" />
     </button>
   );
-  const meta =
-    style !== 'scheme' &&
-    (collapsed && counts ? (
-      counts
-    ) : owner ? (
-      <>
-        <Owner size={12} aria-hidden="true" />
-        {owner}
-      </>
-    ) : data.taskCount ? (
-      tn('{count} task', '{count} tasks', data.taskCount)
-    ) : null);
-  const metadata = meta && (
-    <div className="sf-meta" title={collapsed && counts ? counts : owner}>
-      {meta}
+  // Who answers for the element, and how many of its tasks are done. A group counts everything inside it.
+  const metadata = style !== 'scheme' && (owner || tasks) && (
+    <div className="sf-meta" title={[owner, tasksLabel].filter(Boolean).join(' · ')}>
+      {owner && (
+        <>
+          <Owner size={12} aria-hidden="true" />
+          <span className="sf-owner">{owner}</span>
+        </>
+      )}
+      {tasks && (
+        <b className="sf-progress-count">
+          {tasks.done}/{tasks.total}
+        </b>
+      )}
     </div>
   );
   const typeIcon = (
@@ -253,10 +265,12 @@ const Card = memo(function Card({ id, data }) {
       data-rule-status={item.type === 'assumption' ? item.status : undefined}
       data-group-mark={groupMark?.id}
       data-folder-view={folderView || undefined}
+      data-frame-depth={frame?.depth}
       style={{
-        '--sf-group-ink': groupMark && !folderView ? `var(--sf-group-${groupMark.tone})` : undefined,
+        '--sf-group-ink': groupMark ? `var(--sf-group-${groupMark.tone})` : undefined,
         '--sf-selection-ink': selectedGroup ? `var(--sf-group-${selectedGroup.tone})` : undefined,
         '--sf-member-space': membershipTrail.length * MEMBERSHIP_ROW_HEIGHT + 'px',
+        '--sf-frame-room': frame ? frame.room + 'px' : undefined,
       }}
       className={[
         'sf-card',
@@ -273,16 +287,28 @@ const Card = memo(function Card({ id, data }) {
       title={item.label}
     >
       <Handles />
-      <WorkMarks entry={work} />
+      {!expandedGroup && <WorkMarks entry={work} />}
       {!expandedGroup && inProgress(work) && <span className="sf-pulse" aria-hidden="true" />}
-      {groupMark && !folderView && <span className="sf-group-stripe" aria-hidden="true" />}
+      {groupMark && !expandedGroup && <span className="sf-group-stripe" aria-hidden="true" />}
       {expandedGroup ? (
-        <div className="sf-group-title">
-          {typeIcon}
-          <strong className="sf-name" title={item.label}>
-            {item.label}
-          </strong>
+        // The title of an open group sits on the outline of its frame and sums up everything inside.
+        <div className="sf-frame-title" data-nested={frame?.depth > 0 || undefined}>
           {toggle}
+          {typeIcon}
+          <strong className="sf-name">{item.label}</strong>
+          {tasks && (
+            <span className="sf-frame-progress" title={tasksLabel}>
+              <b className="sf-progress-count">
+                {tasks.done}/{tasks.total}
+              </b>
+              <ProgressBar value={tasks} />
+            </span>
+          )}
+          <WorkMarks entry={work} className="sf-frame-work" />
+          <NodeTags item={item} limit={1} />
+          {sequence}
+          {submap}
+          {state && state !== 'moved' && <span className="sf-change">{SYMBOL[state]}</span>}
         </div>
       ) : workflow ? (
         <>
@@ -320,7 +346,7 @@ const Card = memo(function Card({ id, data }) {
           <strong className="sf-name">{item.label}</strong>
         </>
       )}
-      {!workflow && footer.visible && (
+      {!workflow && !expandedGroup && footer.visible && (
         <div className="sf-actions">
           <NodeTags item={item} limit={footer.submap || footer.sequence ? 1 : 2} />
           {sequence}
@@ -390,9 +416,10 @@ const Card = memo(function Card({ id, data }) {
           ))}
         </div>
       )}
+      {tasks && !expandedGroup && <ProgressBar value={tasks} />}
       {state === 'moved'
         ? <span className="sf-move-dot" role="img" aria-label={t('Position changed')} title={t('Position changed')} />
-        : state && <span className="sf-change">{SYMBOL[state]}</span>}
+        : state && !expandedGroup && <span className="sf-change">{SYMBOL[state]}</span>}
     </div>
   );
 });
@@ -577,51 +604,54 @@ function makeModel(data, callbacks) {
       }
     }
   const filtering = Boolean(query || highlight);
-  // Aggregate work by stable ID across hidden children and internal transitions.
+  // Every group sums up the tasks and the work of everything inside it, however deep, open or collapsed.
+  // Items count once by their stable ID, so a task pinned to two cards of a group is one task there.
   const rollups = new Map();
-  function addToGroup(group, key) {
-    if (!collapsed.has(group)) return;
-    if (!rollups.has(group)) rollups.set(group, { tasks: new Set(), owners: new Set() });
-    const tally = rollups.get(group);
-    for (const task of links.get(key) || [])
-      if (task.status !== 'done') {
-        tally.tasks.add(task.id);
-        if (task.owner) tally.owners.add(task.owner);
-      }
-    tally.work = mergeWork(tally.work, data.work?.get(key));
+  function addToGroups(start, key) {
+    const seen = new Set();
+    for (let node = nodes.get(start); node && !seen.has(node.id); node = nodes.get(node.parent)) {
+      seen.add(node.id);
+      if (node.type !== 'group') continue;
+      if (!rollups.has(node.id)) rollups.set(node.id, { tasks: new Map() });
+      const tally = rollups.get(node.id);
+      for (const task of links.get(key) || []) tally.tasks.set(task.id, task);
+      tally.work = mergeWork(tally.work, data.work?.get(key));
+    }
   }
-  for (const [key, group] of visible) addToGroup(group, key);
+  for (const id of nodes.keys()) addToGroups(id, id);
   for (const e of edges.values()) {
-    addToGroup(visible.get(e.source), e.id);
-    addToGroup(visible.get(e.target), e.id);
+    addToGroups(e.source, e.id);
+    addToGroups(e.target, e.id);
   }
   const selectedGroup = groupIndex.get(data.selected);
   const relatedToGroup = hideFolders ? null : highlightedGroupNodes(nodes, children, collapsed, data.selected);
   const cached = geometryCache.get(callbacks);
   const sameGeometry = cached && geometryKeys.every((key) => cached.data[key] === data[key]);
-  const regionInput = { nodes, rectangles, expandedGroups, nodeParents: data.nodeParents, scopeGroupId: data.scopeGroupId };
+  const regionInput = { nodes, rectangles, expandedGroups };
   let regions = [];
-  if (data.showGroupOutlines !== false) {
-    const reuse = sameGeometry && cached.data.showGroupOutlines !== false && cached.data.scopeGroupId === data.scopeGroupId;
-    regions = reuse ? cached.regions : buildGroupRegions(regionInput);
-  }
-  const outlined = new Set(regions.map((group) => group.id));
+  if (!hideFolders) regions = sameGeometry ? cached.regions : buildGroupFrames(regionInput);
+  const frames = new Map(regions.map((region) => [region.id, region]));
   const multipleMoves = Boolean(data.beforeLayout && !data.beforeLayout.singleMoveId);
   const graphNodes = [...rectangles].map(([id, r]) => {
     const item = nodes.get(id),
       linked = links.get(id) || [],
       change = changed.get(id),
       state = multipleMoves && positionOnlyChange(change) ? 'moved' : changeType(change);
-    const work = collapsed.has(id) ? rollups.get(id)?.work : data.work?.get(id);
+    // The card or the title of a group stands for the whole group. With hidden folders it has neither.
+    const sum = hideFolders ? null : rollups.get(id);
+    const work = sum ? sum.work : data.work?.get(id);
     const workLabel = workText(work);
-    const sum = rollups.get(id),
-      expandedGroup = expandedGroups.has(id),
+    const progress = taskProgress(sum ? sum.tasks.values() : linked);
+    const progressLabel = progressText(progress);
+    const expandedGroup = expandedGroups.has(id),
       isSelected = data.selected === id;
     const dim = filtering && !matches.has(id);
     const trail = trailFor(item);
     const related = hideFolders ? selectedGroup && trail.some((group) => group.id === selectedGroup.id) : relatedToGroup.has(id);
     const groupOwner = hideFolders ? trail.at(-1) : ownerGroup(item);
-    const showOwner = groupOwner && (item.externalReference || !outlined.has(groupOwner.id));
+    // A frame names the group of the cards inside it. A card shown outside its group names it itself.
+    const showOwner = groupOwner && item.externalReference;
+    const frame = frames.get(id);
     return {
       id,
       type: 'card',
@@ -636,29 +666,28 @@ function makeModel(data, callbacks) {
       ariaLabel:
         (nodeAppearances[nodeAppearanceKey(item)] || nodeAppearances.action).label + ' · ' + item.label +
         (groupOwner ? ' · ' + t('Group: {label}', { label: groupOwner.pathLabel }) : '') +
+        (progressLabel ? ' · ' + progressLabel : '') +
         (workLabel ? ' · ' + t('Work: {label}', { label: workLabel }) : ''),
-      className: (dim ? 'sf-dim ' : '') + (related ? 'sf-group-related' : ''),
+      className: (dim ? 'sf-dim ' : '') + (related ? 'sf-group-related ' : '') + (expandedGroup ? 'sf-frame-node' : ''),
       data: {
         item,
-        groupSelf: groupIndex.get(id),
-        groupOwner,
+        // The color of a group marks its own card or title, and a card shown outside the frame of its group.
+        groupMark: hideFolders ? undefined : groupIndex.get(id) ?? (showOwner ? groupOwner : undefined),
         membershipTrail: hideFolders ? trail : showOwner ? [groupOwner] : NO_CHANGE,
         folderView: data.folderView,
         selectedGroup,
         onInspectGroup: callbacks.onInspect,
         expandedGroup,
+        // How far the title may reach along the top edge of the frame.
+        frame: frame && { depth: frame.depth, room: frame.box.x + frame.box.width - r.x },
         onInspect: callbacks.onInspect,
         onOpenSubmap: callbacks.onOpenSubmap,
         submapCount: item.type === 'group' ? children.get(id)?.length || 0 : data.submapCounts?.[id] || 0,
         style: data.style,
         state,
         owner: item.owner || linked.find((task) => task.owner)?.owner,
-        taskCount: linked.length,
+        progress,
         collapsed: collapsed.has(id),
-        counts: sum?.tasks.size
-          ? tn('{count} task', '{count} tasks', sum.tasks.size) + ' · ' +
-            tn('{count} assignee', '{count} assignees', sum.owners.size)
-          : '',
         work,
         onCollapse: callbacks.onCollapse,
       },
@@ -756,139 +785,13 @@ function makeModel(data, callbacks) {
     regions,
     folderView: data.folderView,
     selectedGroup: selectedGroup?.id,
-    trailMembers: data.folderView === 'pencil' || data.folderView === 'focus'
-      ? trailMembers(graphNodes, data.folderView === 'focus') : null,
+    trailMembers: data.folderView === 'focus' ? trailMembers(graphNodes, true) : null,
     collectionAxes,
     collapsed,
-    box: bounds([...rectangles.values(), ...Array.from(routes.values(), (r) => r.box),
+    box: bounds([...rectangles.values(), ...regions.map((region) => region.box),
+      ...Array.from(routes.values(), (r) => r.box),
       ...(activeMove ? [activeMove.before, activeMove.after] : [])]),
   };
-}
-
-function PencilRegions({ model, rectangles, controller }) {
-  const [active, setActive] = useState(null);
-  const lastPointer = React.useRef(null);
-  const geometry = useMemo(() => {
-    const direct = model.trailMembers;
-    const all = trailMembers(model.graphNodes, true);
-    const outlines = trailContours(direct, rectangles, direct.keys());
-    // At rest we draw the direct groups. Hit-testing also needs each ancestor's
-    // full footprint, including the space between its nested groups.
-    const ancestors = [...all.keys()].filter((id) => all.get(id).length !== direct.get(id)?.length);
-    const expanded = trailContours(all, rectangles, ancestors);
-    const shapes = new Map([...outlines, ...expanded].map((shape) => [shape.id, shape]));
-    const hits = [...shapes.values()].map(({ id, d, box }) => ({
-      id, path: new Path2D(d), box, depth: model.groupTrails.get(id)?.length ?? 0, area: box.width * box.height,
-    })).sort((a, b) => b.depth - a.depth || a.area - b.area || a.id.localeCompare(b.id));
-    return { outlines, shapes, hits };
-  }, [model.trailMembers, model.graphNodes, model.groupTrails, rectangles]);
-
-  useEffect(() => {
-    const host = controller.host;
-    const context = document.createElement('canvas').getContext('2d');
-    let current = null, frame = 0, pointer;
-    const highlight = (id) => {
-      if (current !== id) {
-        current = id;
-        setActive(id);
-      }
-    };
-    const groupAt = (target) => {
-      const label = target?.closest?.('[data-group-id]');
-      const node = target?.closest?.('.react-flow__node');
-      return label?.dataset.groupId ?? node?.querySelector('.sf-card')?.dataset.groupMark ?? null;
-    };
-    const cancelHit = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-    };
-    const pointAt = (target, position) => {
-      if (!host.contains(target)) {
-        cancelHit();
-        highlight(null);
-        return;
-      }
-      if (target.closest('.react-flow__node')) {
-        cancelHit();
-        highlight(groupAt(target));
-        return;
-      }
-      // The region SVG stays pointer-transparent, including inside its fill.
-      // Hit-test its cached paths without intercepting background clicks or pans.
-      pointer = position;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const point = controller.instance?.screenToFlowPosition(pointer, { snapToGrid: false });
-        if (!point || !context) {
-          highlight(null);
-          return;
-        }
-        const tolerance = 2 / controller.instance.getZoom();
-        context.lineWidth = 2 * tolerance;
-        const hit = geometry.hits.find((shape) => {
-          const box = shape.box;
-          if (point.x < box.x - tolerance || point.x > box.x + box.width + tolerance ||
-            point.y < box.y - tolerance || point.y > box.y + box.height + tolerance) return false;
-          return context.isPointInPath(shape.path, point.x, point.y) || context.isPointInStroke(shape.path, point.x, point.y);
-        });
-        highlight(hit?.id ?? null);
-      });
-    };
-    const onPointerMove = (event) => {
-      if (event.pointerType === 'touch' || event.buttons) {
-        lastPointer.current = null;
-        cancelHit();
-        highlight(null);
-        return;
-      }
-      lastPointer.current = { x: event.clientX, y: event.clientY };
-      pointAt(event.target, lastPointer.current);
-    };
-    const focus = (target) => {
-      cancelHit();
-      if (host.contains(target) && target?.matches(':focus-visible')) {
-        highlight(groupAt(target));
-      } else if (lastPointer.current) {
-        const { x, y } = lastPointer.current;
-        pointAt(document.elementFromPoint(x, y), lastPointer.current);
-      } else {
-        highlight(null);
-      }
-    };
-    const focusIn = (event) => focus(event.target);
-    const focusOut = (event) => focus(event.relatedTarget);
-    const leave = () => {
-      lastPointer.current = null;
-      focus(document.activeElement);
-    };
-    setActive(null);
-    focus(document.activeElement);
-    host.addEventListener('pointermove', onPointerMove, true);
-    host.addEventListener('pointerleave', leave);
-    host.addEventListener('focusin', focusIn);
-    host.addEventListener('focusout', focusOut);
-    return () => {
-      cancelHit();
-      host.removeEventListener('pointermove', onPointerMove, true);
-      host.removeEventListener('pointerleave', leave);
-      host.removeEventListener('focusin', focusIn);
-      host.removeEventListener('focusout', focusOut);
-    };
-  }, [controller, geometry]);
-
-  const selected = geometry.shapes.get(model.selectedGroup);
-  const hovered = geometry.shapes.get(active);
-  const visible = geometry.outlines.filter((shape) => shape.id !== selected?.id && shape.id !== hovered?.id);
-  if (selected && selected !== hovered) visible.push(selected);
-  if (hovered) visible.push(hovered);
-  return visible.map(({ id, d }) => (
-    <g key={id} data-region-id={id} data-highlighted={id === (hovered ?? selected)?.id || undefined}
-      data-selected={id === model.selectedGroup || undefined}
-      style={{ color: `var(--sf-group-${model.groupIndex.get(id).tone})` }}>
-      <path d={d} />
-    </g>
-  ));
 }
 
 function Canvas({ model, controller, moveReplay }) {
@@ -974,7 +877,7 @@ function Canvas({ model, controller, moveReplay }) {
     if (regions.length || model.trailMembers) {
       displayedRects = new Map(model.rectangles);
       for (const [id, position] of preview) displayedRects.set(id, { ...displayedRects.get(id), ...position });
-      if (regions.length) regions = buildGroupRegions({ ...model.regionInput, rectangles: displayedRects });
+      if (regions.length) regions = buildGroupFrames({ ...model.regionInput, rectangles: displayedRects });
     }
   }
   const focusGroup = model.trailMembers?.has(model.selectedGroup) ? model.selectedGroup : pointedGroup;
@@ -982,8 +885,6 @@ function Canvas({ model, controller, moveReplay }) {
     if (model.folderView !== 'focus' || !model.trailMembers) return NO_CHANGE;
     return trailContours(model.trailMembers, displayedRects, [focusGroup]);
   }, [model.trailMembers, model.folderView, displayedRects, focusGroup]);
-  const drawnRegions = model.folderView ? previewRegions : regions;
-  const pencil = model.folderView === 'pencil' && model.trailMembers?.size > 0;
   return (
     <ReactFlow
       nodes={nodes}
@@ -1004,19 +905,23 @@ function Canvas({ model, controller, moveReplay }) {
       zIndexMode="manual"
       onInit={(instance) => {
         controller.instance = instance;
+        controller.trackZoom(instance.getZoom());
         controller.scheduleView();
       }}
       onMoveStart={(e) => {
         if (e) controller.fitPending = false;
       }}
-      onMove={(e, v) => {
-        const z = Math.round(v.zoom * 100);
-        if (controller.percent !== z) {
-          controller.percent = z;
-          callbacks.onZoom?.(z);
-        }
-      }}
+      onMove={(e, v) => controller.trackZoom(v.zoom)}
       onNodeClick={(e, n) => callbacks.onSelect?.(n.id)}
+      onNodeDoubleClick={(e, n) => {
+        // A double click goes inside: it opens or closes a group, or opens the subdiagram of a card.
+        // It works from any distance, where the small buttons of a card are gone.
+        if (e.target.closest('button')) return;
+        const item = controller.model.nodes.get(n.id);
+        const details = item && cardDetails(item, n.data.submapCount);
+        if (details?.fold) callbacks.onCollapse?.(n.id);
+        else if (details?.submap) callbacks.onOpenSubmap?.(n.id);
+      }}
       onEdgeClick={(e, edge) => callbacks.onSelect?.(edge.data.item.id)}
       onPaneClick={() => callbacks.onSelect?.(null)}
       onNodesChange={handleChanges}
@@ -1033,15 +938,20 @@ function Canvas({ model, controller, moveReplay }) {
       aria-label={t('Interactive map of the project')}
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--sf-dot)" />
-      {(pencil || drawnRegions.length > 0) && (
+      {(regions.length > 0 || previewRegions.length > 0) && (
         <ViewportPortal>
           <svg className={model.folderView ? 'sf-group-regions sf-folder-preview-regions' : 'sf-group-regions'}
-            data-mode={model.folderView ?? 'contour'} aria-hidden="true">
-            {pencil ? <PencilRegions model={model} rectangles={displayedRects} controller={controller} /> : drawnRegions.map(({ id, d }) => (
+            data-mode={model.folderView ?? 'frames'} aria-hidden="true">
+            {previewRegions.map(({ id, d }) => (
               <g key={id} data-region-id={id} data-selected={id === model.selectedGroup || undefined}
                 style={{ color: 'var(--sf-group-' + model.groupIndex.get(id).tone + ')' }}>
                 <path d={d} />
               </g>
+            ))}
+            {regions.map(({ id, depth, box }) => (
+              <rect key={id} data-region-id={id} data-depth={depth} data-selected={id === model.selectedGroup || undefined}
+                style={{ color: 'var(--sf-group-' + model.groupIndex.get(id).tone + ')' }}
+                x={box.x} y={box.y} width={box.width} height={box.height} rx={14} />
             ))}
           </svg>
         </ViewportPortal>
@@ -1178,45 +1088,12 @@ export class Graph {
         return;
       }
       if (this.fitPending) {
-        const initial = this.fitPending === 'initial';
+        // A map opens on its overview: the titles of groups stay readable however far the camera is.
+        // A draft opens on what it changes, with some of the map around it.
+        const changes = this.fitPending === 'changes' && this.changedBox();
         this.fitPending = false;
-        const b = this.model.box,
-          w = this.host.clientWidth,
-          h = this.host.clientHeight;
-        const zoom = Math.max(
-          0.04,
-          Math.min(
-            1.45,
-            (w - Math.min(70, w * 0.1)) / Math.max(1, b.width),
-            (h - Math.min(72, h * 0.14)) / Math.max(1, b.height),
-          ),
-        );
-        if (initial && zoom < 0.85) {
-          // A full overview can shrink the labels beyond readability. Open on
-          // the start at normal scale, leaving Fit available for that overview.
-          const model = this.model;
-          const start = [...model.nodes.values()].find((n) => n.type === 'start');
-          const targets = new Set(model.graphEdges.map((edge) => edge.target));
-          const first = start?.id ?? model.graphEdges.find((edge) => !targets.has(edge.source))?.source;
-          let entry = model.rectangles.get(model.visible.get(first));
-          if (!entry) {
-            for (const rect of model.rectangles.values()) {
-              if (!entry || rect.x + rect.y < entry.x + entry.y) entry = rect;
-            }
-          }
-          const offset = (size, origin, length, focus) =>
-            length + 64 <= size
-              ? (size - length) / 2 - origin
-              : Math.min(32 - origin, Math.max(size - 32 - origin - length, size / 2 - focus));
-          this.instance.setViewport({
-            x: offset(w, b.x, b.width, entry.x + Math.min(entry.width / 2, w / 4)),
-            y: offset(h, b.y, b.height, entry.y + Math.min(entry.height / 2, h / 4)),
-            zoom: 1,
-          });
-        } else {
-          const c = center(b);
-          this.instance.setViewport({ x: w / 2 - c.x * zoom, y: h / 2 - c.y * zoom, zoom });
-        }
+        if (changes) this.showBox(changes, 1);
+        else this.showBox(this.model.box, 1.45);
       }
       if (this.savedViewport) {
         this.instance.setViewport(this.savedViewport);
@@ -1267,6 +1144,46 @@ export class Graph {
       (height - Math.min(40, height * 0.12)) / Math.max(1, box.height)));
     const c = center(box);
     this.instance.setViewport({ x: width / 2 - c.x * zoom, y: height / 2 - c.y * zoom, zoom });
+  }
+
+  // The part of this level that the reviewed draft adds, edits, removes or moves.
+  changedBox() {
+    const { graphNodes, graphEdges, rectangles, positionChanges } = this.model;
+    const boxes = positionChanges.flatMap((move) => [move.before, move.after]);
+    for (const node of graphNodes) if (node.data.state) boxes.push(rectangles.get(node.id));
+    for (const edge of graphEdges) if (edge.data.state) boxes.push(edge.data.route.box);
+    const box = bounds(boxes);
+    const margin = 180;
+    return box && { x: box.x - margin, y: box.y - margin, width: box.width + 2 * margin, height: box.height + 2 * margin };
+  }
+
+  // Fits a box into the part of the canvas that no panel covers, clear of the controls in its corners.
+  showBox(box, maxZoom) {
+    const { width, height } = visibleCanvasSize(this.host);
+    const top = Math.min(52, height * 0.1),
+      bottom = Math.min(64, height * 0.12),
+      side = Math.min(28, width * 0.05);
+    const zoom = Math.max(0.04, Math.min(maxZoom,
+      (width - 2 * side) / Math.max(1, box.width),
+      (height - top - bottom) / Math.max(1, box.height)));
+    const c = center(box);
+    this.instance.setViewport({
+      x: width / 2 - c.x * zoom,
+      y: top + (height - top - bottom) / 2 - c.y * zoom,
+      zoom,
+    });
+  }
+
+  // Titles of groups keep a readable size on the screen, and cards drop their details when they get small.
+  trackZoom(zoom) {
+    this.host.style.setProperty('--sf-zoom', zoom.toFixed(3));
+    const detail = zoom < 0.42 ? 'far' : zoom < 0.72 ? 'mid' : 'near';
+    if (this.host.dataset.detail !== detail) this.host.dataset.detail = detail;
+    const percent = Math.round(zoom * 100);
+    if (this.percent !== percent) {
+      this.percent = percent;
+      this.callbacks.onZoom?.(percent);
+    }
   }
 
   viewport() {

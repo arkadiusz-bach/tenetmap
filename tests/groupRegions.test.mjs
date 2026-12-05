@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildGroupRegions, trailContours, trailMembers } from '../src/groupRegions.mjs';
+import { FRAME_PAD, buildGroupFrames, trailContours, trailMembers } from '../src/groupRegions.mjs';
 
 function fixture(rows, expanded = ['g']) {
   const nodes = new Map(), rectangles = new Map();
@@ -56,49 +56,53 @@ function contains(path, x, y) {
   return winding !== 0;
 }
 
-test('one rounded outline follows the outer cards, preserving their world coordinates', () => {
+const inside = (outer, inner) => outer.x <= inner.x && outer.y <= inner.y &&
+  outer.x + outer.width >= inner.x + inner.width && outer.y + outer.height >= inner.y + inner.height;
+
+test('a frame surrounds the title of an open group and everything inside, however deep', () => {
   const layout = fixture([
-    ['g', null, 0, 0, 'group'], ['a', 'g', -220, -80], ['b', 'g', 116, 87], ['far', 'g', 650, 0],
-  ]);
-  const [{ id, d }] = buildGroupRegions(layout);
-  assert.equal(id, 'g');
-  assert.match(d, /^M[^M]+Z$/);
-  assert.ok(d.includes('Q'));
-  for (const { x, y, width, height } of layout.rectangles.values()) {
-    assert.ok(contains(d, x, y));
-    assert.ok(contains(d, x + width, y + height));
+    ['g', null, 0, 0, 'group'], ['a', 'g', 20, 90], ['sub', 'g', 300, 90, 'group'], ['deep', 'sub', 320, 400],
+    ['left', 'g', -220, 200], ['loose', null, 900, 0],
+  ], ['g', 'sub']);
+  const snapshot = structuredClone(layout);
+  const frames = buildGroupFrames(layout);
+  assert.deepEqual(layout, snapshot);
+  assert.deepEqual(frames.map(({ id, depth }) => [id, depth]), [['g', 0], ['sub', 1]]);
+  const [outer, nested] = frames.map((frame) => frame.box);
+  // The top edge runs through the middle of the title, so the title sits on the outline.
+  assert.equal(outer.y, 20);
+  assert.equal(nested.y, 110);
+  for (const id of ['a', 'left', 'deep']) {
+    const { x, y, width, height } = layout.rectangles.get(id);
+    assert.ok(inside(outer, { x: x - FRAME_PAD, y: y - FRAME_PAD, width: width + 2 * FRAME_PAD, height: height + 2 * FRAME_PAD }), id);
   }
-  assert.ok(contains(d, 350, 20));
-  assert.ok(!contains(d, 700, -75)); // inside the bounding box but outside the hull
+  assert.ok(inside(outer, { ...nested, x: nested.x - FRAME_PAD, width: nested.width + 2 * FRAME_PAD }));
+  // The whole title of the nested group lies inside the frame of its parent, and so does its frame.
+  assert.ok(inside(outer, layout.rectangles.get('sub')));
+  assert.ok(inside(nested, layout.rectangles.get('deep')));
+  assert.ok(!inside(nested, layout.rectangles.get('a')));
+  assert.ok(!inside(outer, layout.rectangles.get('loose')));
+  assert.equal(outer.x, -220 - FRAME_PAD);
+  assert.equal(outer.x + outer.width, 320 + 80 + 2 * FRAME_PAD);
 });
 
-test('only visible direct members contribute; tab roots appear when no child regions are open', () => {
+test('collapsed groups, references and hidden titles get no frame, and a cycle of parents ends', () => {
   const layout = fixture([
-    ['g', null, 0, 0, 'group'], ['child', 'g', 10, 90, 'group'], ['deep', 'child', 500, 300],
-    ['ref', 'g', -900, -900], ['loose', 'g', 50, 180],
-  ], ['g', 'child']);
+    ['g', null, 0, 0, 'group'], ['card', 'g', 20, 90], ['ref', 'g', -900, -900],
+    ['closed', null, 500, 0, 'group'], ['hidden', 'closed', 520, 90],
+  ], ['g']);
   layout.nodes.get('ref').externalReference = true;
-  const snapshot = structuredClone(layout);
-  const regions = buildGroupRegions(layout);
-  assert.equal(regions.length, 2);
-  const outer = regions.find((r) => r.id === 'g').d;
-  assert.ok(contains(outer, 50, 110));
-  assert.ok(!contains(outer, 540, 320));
-  assert.ok(!contains(outer, -860, -880));
-  assert.ok(contains(regions.find((r) => r.id === 'child').d, 540, 320));
-  assert.deepEqual(layout, snapshot);
-  const nodeParents = new Map([['child', 'g'], ['loose', 'g'], ['ref', 'unrelated']]);
+  const [frame, ...rest] = buildGroupFrames(layout);
+  assert.deepEqual(rest, []);
+  assert.equal(frame.id, 'g');
+  assert.ok(frame.box.x >= 0 && frame.box.y >= 0);
+  // A group alone still frames its title.
+  layout.rectangles.delete('card');
+  assert.deepEqual(buildGroupFrames(layout)[0].box, { x: 0, y: 20, width: 80, height: 20 + FRAME_PAD });
+  // Without its title on this level a group has no frame.
   layout.rectangles.delete('g');
-  const tab = { ...layout, scopeGroupId: 'g', nodeParents };
-  assert.deepEqual(buildGroupRegions(tab).map((r) => r.id), ['child']);
-  layout.rectangles.delete('deep');
-  layout.nodes.get('child').parent = null;
-  layout.nodes.get('loose').parent = null;
-  tab.expandedGroups = new Set();
-  const fallback = buildGroupRegions(tab);
-  assert.deepEqual(fallback.map((r) => r.id), ['g']);
-  assert.ok(contains(fallback[0].d, 90, 200));
-  assert.ok(!contains(fallback[0].d, -860, -880));
-  layout.rectangles.delete('loose');
-  assert.deepEqual(buildGroupRegions(tab), []);
+  assert.deepEqual(buildGroupFrames(layout), []);
+
+  const loop = fixture([['a', 'b', 0, 0, 'group'], ['b', 'a', 200, 0, 'group'], ['card', 'a', 20, 90]], ['a', 'b']);
+  assert.deepEqual(buildGroupFrames(loop).map((frame) => frame.id).sort(), ['a', 'b']);
 });

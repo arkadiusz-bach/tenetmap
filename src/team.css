@@ -750,8 +750,8 @@
   opacity: 0.14;
   animation: sf-pulse-glow 1.8s ease-in-out infinite;
 }
-/* An open group is a large region: only the mark of its own task pulses. */
-.sf-card.expanded-group > .sf-work .sf-workmark:is(.mark-agent, .mark-human) {
+/* An open group is a large region: only the marks of work under way pulse on its title. */
+.sf-frame-title .sf-workmark:is(.mark-agent, .mark-human) {
   animation: sf-pulse-mark 1.8s ease-out infinite;
 }
 @keyframes sf-pulse-mark {
@@ -791,7 +791,7 @@
     animation: none;
     opacity: 0.3;
   }
-  .sf-card.expanded-group > .sf-work .sf-workmark {
+  .sf-frame-title .sf-workmark {
     animation: none;
   }
 }

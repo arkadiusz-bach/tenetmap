@@ -47,9 +47,11 @@ function flowAxes(items, boundsOf, folded) {
   }
   // Aligned headers share axis projections, including a multi-column grid.
   // Reference material to the side must not reserve a whole lane of process Y.
+  // A single column reads from top to bottom and stays tight. A grid leaves room between its cards
+  // for the captions of the arrows that cross it.
   return {
-    x: folded ? footprintAxis(entries(items, 'x', 'left', 'right'), 16, 64) : identity,
-    y: footprintAxis(entries(hasColumn ? process : items, 'y', 'top', 'bottom'), 24, 52),
+    x: folded ? footprintAxis(entries(items, 'x', 'left', 'right'), 16, hasColumn ? 64 : 100) : identity,
+    y: footprintAxis(entries(hasColumn ? process : items, 'y', 'top', 'bottom'), 24, hasColumn ? 52 : 64),
   };
 }
 
@@ -123,13 +125,18 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
       counts.set(id, count);
     }
     let axes = plainAxes;
-    const flowGroups = largeMap && !assumptions && items.length > 1 && items.every((n) => n.type === 'group');
+    // A collapsed group leaves the room of its content unused. Its level closes those gaps on any map,
+    // around whatever stands beside the groups. A large map of open groups packs a single column too.
+    const closed = items.some((n) => collapsed.has(n.id));
+    const flowGroups = !assumptions && items.length > 1 &&
+      (closed || (largeMap && items.every((n) => n.type === 'group')));
+    const packed = folded || closed;
     if (assumptions && items.length > 1) {
       axes = assumptionAxes(items);
     } else if (flowGroups) {
-      axes = flowAxes(items, (id) => bounds.get(id), folded);
+      axes = flowAxes(items, (id) => bounds.get(id), packed);
     }
-    const level = { items, axes, flowGroups, assumptions, parent };
+    const level = { items, axes, flowGroups, packed, assumptions, parent };
     for (const item of items) {
       levels.set(item.id, level);
       offsets.set(item.id, { x: axes.x.forward(item.x), y: axes.y.forward(item.y) });
@@ -158,7 +165,7 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
       const items = current === id ? level.items.map((n) => (n.id === id ? moved : n)) : level.items;
       const boundsOf = (key) => (key === current && changedBox ? changedBox : bounds.get(key));
       let axes = level.axes;
-      if (level.flowGroups) axes = flowAxes(items, boundsOf, folded);
+      if (level.flowGroups) axes = flowAxes(items, boundsOf, level.packed);
       else if (current === id && level.assumptions && items.length > 1) axes = assumptionAxes(items);
       const header = current === id ? moved : nodes.get(current);
       worldX += axes.x.forward(header.x);
@@ -195,7 +202,7 @@ export function groupLayout(nodes, children, collapsed, { compactGroups, compact
         let nextAxes = axes;
         if (flowGroups && x !== item.x) {
           const moved = level.items.map((n) => (n.id === id ? { ...n, x: Math.round(x) } : n));
-          nextAxes = flowAxes(moved, (k) => bounds.get(k), folded);
+          nextAxes = flowAxes(moved, (k) => bounds.get(k), level.packed);
         }
         const y = nextAxes.y.unprojectMove(id, axes.y.forward(item.y) + delta.y);
         if (!projectedParent) return { x, y };

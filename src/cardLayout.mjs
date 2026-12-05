@@ -35,10 +35,9 @@ export function layoutCards(nodes, data, cardDetails) {
       const count =
         item.type === 'group' ? children.get(item.id)?.length || 0 : data.submapCounts?.[item.id] || 0;
       const details = cardDetails(item, count);
+      // The title of an open group is one row, on the outline of its frame.
       const height = expanded
-        ? details.visible
-          ? 58
-          : 38
+        ? 38
         : scheme
           ? details.visible
             ? 86
@@ -53,7 +52,8 @@ export function layoutCards(nodes, data, cardDetails) {
   for (const [id, rect] of layoutRects) {
     const item = nodes.get(id);
     if (hideFolders && isFolderHeader(item, children)) continue;
-    const spareRows = hideFolders ? 0 : reservedRows(item) - Number(!!ownerGroup(item));
+    // A frame names the group of its cards. Only a card shown outside its group keeps a row for that name.
+    const spareRows = hideFolders ? 0 : reservedRows(item) - Number(!!(item.externalReference && ownerGroup(item)));
     rectangles.set(id, spareRows ? { ...rect, height: rect.height - spareRows * MEMBERSHIP_ROW_HEIGHT } : rect);
   }
 

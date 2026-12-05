@@ -86,8 +86,11 @@ const query = new URLSearchParams(location.search);
 // Previously shared comparison links open the same groups with the chosen outline.
 const requestedGroupView = query.get('groups');
 const hasLinkedGroupView = ['contour', 'islands', 'ribbon', 'off'].includes(requestedGroupView);
-const folderViews = ['pencil', 'tree', 'focus', 'contour'];
-const entryFolderView = folderViews.find((view) => query.get('folders') === view);
+// An open group is a frame with a title. Links and choices saved for the two older outline views open it too.
+const folderViews = ['frames', 'tree', 'focus'];
+const folderViewOf = (name) =>
+  ['pencil', 'contour'].includes(name) ? 'frames' : folderViews.find((view) => view === name);
+const entryFolderView = folderViewOf(query.get('folders'));
 const EMPTY_LIST = [];
 function readView(key, fallback) {
   try {
@@ -102,13 +105,11 @@ function saveView(key, value) {
   } catch {}
 }
 function preferredFolderView() {
-  const saved = readView('folder-view', null);
-  if (folderViews.includes(saved)) return saved;
-  return readView('group-region-mode', null) === 'off' ? 'tree' : 'pencil';
+  return folderViewOf(readView('folder-view', null)) ?? (readView('group-region-mode', null) === 'off' ? 'tree' : 'frames');
 }
 function folderViewParams(view, linked) {
   if (!linked) return { folders: view };
-  return { folders: view, groups: view === 'contour' ? 'contour' : 'off' };
+  return { folders: view, groups: view === 'frames' ? 'contour' : 'off' };
 }
 const statuses = {
   todo: t('To do'),
@@ -373,7 +374,7 @@ function App() {
     [folds, setFolds] = useState(() => new Map(readView('groups', []))),
     [folderView, setFolderView] = useState(() => {
       if (entryFolderView) return entryFolderView;
-      if (hasLinkedGroupView) return requestedGroupView === 'off' ? 'tree' : 'contour';
+      if (hasLinkedGroupView) return requestedGroupView === 'off' ? 'tree' : 'frames';
       return preferredFolderView();
     }),
     [mapTabs, setMapTabs] = useState(() => readView('open-maps', {})),
@@ -529,9 +530,9 @@ function App() {
   }, [level, groupIndex, inside]);
   const hasGroups = directGroups.length > 0 ||
     [...level.nodeParents.values()].some((parent) => groupTrails.get(parent)?.length);
-  const showGroupHeaders = folderView === 'contour';
-  const outlinesVisible = showGroupHeaders || folderView === 'pencil';
-  const outlineAction = outlinesVisible ? t('Hide the outlines of folders') : t('Show thin outlines of folders');
+  const showGroupHeaders = folderView === 'frames';
+  const outlinesVisible = showGroupHeaders;
+  const outlineAction = outlinesVisible ? t('Hide the frames of groups') : t('Show the frames of groups');
   const collapsed = useMemo(() => {
     if (folds.has(foldKey)) return folds.get(foldKey);
     const saved = folds.get(viewKey) ?? folds.get(pid) ?? initialGroups;
@@ -688,7 +689,7 @@ function App() {
     history.replaceState(null, '', locationUrl);
   }
   function toggleGroupOutlines() {
-    chooseFolderView(outlinesVisible ? 'tree' : 'pencil');
+    chooseFolderView(outlinesVisible ? 'tree' : 'frames');
   }
   useEffect(() => {
     // Rehydrate the same deep link that also works in a fresh tab.
@@ -1186,7 +1187,7 @@ function App() {
       if (viewport && [viewport.x, viewport.y, viewport.zoom].every(Number.isFinite)) {
         g.restore(viewport);
         if (restoreReloadCamera.current && loadedLocation) initialFocus.current = null;
-      } else g.fit(linkedGroupView ? true : 'initial');
+      } else g.fit(review ? 'changes' : 'all');
       if (loadedLocation) restoreReloadCamera.current = false;
       fitNext.current = false;
     }

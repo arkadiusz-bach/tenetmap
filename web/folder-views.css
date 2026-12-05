@@ -55,7 +55,7 @@
   border-radius: 4px;
   color: var(--muted);
 }
-.fv-close:hover, .folder-view-reset:not(:disabled):hover { background: var(--soft); }
+.fv-close:hover { background: var(--soft); }
 .fv-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -123,18 +123,8 @@
   font-size: 11px;
   line-height: 1.3;
 }
-.folder-view-reset {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 5px;
-  border-radius: 4px;
-  color: var(--ink);
-  font-size: 11px;
-}
 @media (max-width: 650px) {
   .folder-view-trigger { min-height: 40px; }
   .fv-trigger-name { display: none; }
   .fv-trigger-short { display: inline; }
-  .folder-view-reset { min-height: 32px; }
 }

@@ -1,14 +1,14 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronUp, Columns2, FolderTree, X } from 'lucide-react';
+import { Check, ChevronUp, Columns2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import '../web/folder-views.css';
 
 const views = [
   {
-    id: 'pencil',
-    name: t('Thin outline'),
-    shortName: t('Outline'),
-    hint: t('A grey outline surrounds the cards of the folder. On hover it takes the color of its label. Click a name in the tree to open the description.'),
+    id: 'frames',
+    name: t('Frames with titles'),
+    shortName: t('Frames'),
+    hint: t('A frame surrounds everything inside a group. Its title shows the progress of the tasks and the work inside, and the arrow next to it collapses the group.'),
   },
   {
     id: 'tree',
@@ -35,14 +35,21 @@ function DiagramPreview({ view }) {
           <path className="fv-folder" d="M21 13h3l1 1h5v5h-9zM22 22h3l1 1h5v5h-9z" />
           <path className="fv-stroke" d="M33 16.5h11m-10 9h9" />
         </>
+      ) : view === 'frames' ? (
+        <>
+          <rect className="fv-outline" x="3" y="7" width="58" height="26" rx="4" />
+          <rect className="fv-folder" x="8" y="3" width="24" height="8" rx="2.5" />
+          <path className="fv-title" d="M12 7h14" />
+          <g className="fv-card">
+            <rect x="8" y="16" width="14" height="8" rx="1.5" />
+            <rect x="26" y="16" width="14" height="8" rx="1.5" />
+            <rect x="44" y="21" width="13" height="8" rx="1.5" />
+          </g>
+          <path className="fv-stroke" d="M11 21h8m10 0h8m10 5h7" />
+        </>
       ) : (
         <>
-          <path
-            className={view === 'focus' ? 'fv-focus-outline' : 'fv-outline'}
-            d={view === 'focus'
-              ? 'M6 4h31q4 0 4 4v8q0 4-4 4H6q-4 0-4-4V8q0-4 4-4z'
-              : 'M6 4h31q3 0 6 3l16 13q3 2 3 6v3q0 4-4 4H44q-3 0-6-2L5 20q-3-1-3-5V8q0-4 4-4z'}
-          />
+          <path className="fv-focus-outline" d="M6 4h31q4 0 4 4v8q0 4-4 4H6q-4 0-4-4V8q0-4 4-4z" />
           <path className="fv-stroke" d="M19 11h6m11 2 9 10" />
           <g className="fv-card">
             <rect x="6" y="8" width="13" height="8" rx="1.5" />
@@ -50,7 +57,7 @@ function DiagramPreview({ view }) {
             <rect x="43" y="21" width="14" height="8" rx="1.5" />
           </g>
           <path className="fv-stroke" d="M9 13h7m11 0h7m12 13h8" />
-          {view === 'focus' && <path className="fv-pointer" d="m23 15 1 11 3-3 3 5 2-1-3-5 5-1z" />}
+          <path className="fv-pointer" d="m23 15 1 11 3-3 3 5 2-1-3-5 5-1z" />
         </>
       )}
     </svg>
@@ -109,8 +116,8 @@ export default function FolderViewPicker({ mode, onChange }) {
         onClick={() => setOpen(!open)}
       >
         <Columns2 size={15} aria-hidden="true" />
-        <span className="fv-trigger-name">{active?.name ?? t('Collapsible folders')}</span>
-        <span className="fv-trigger-short">{active?.shortName ?? t('Folders')}</span>
+        <span className="fv-trigger-name">{active?.name}</span>
+        <span className="fv-trigger-short">{active?.shortName}</span>
         <ChevronUp size={12} aria-hidden="true" />
       </button>
       {open && (
@@ -144,19 +151,8 @@ export default function FolderViewPicker({ mode, onChange }) {
             ))}
           </div>
           <p className="fv-hint" aria-live="polite">
-            {active?.hint ?? t('The arrow at the heading of a folder collapses or expands its content.')}
+            {active?.hint}
           </p>
-          <button
-            type="button"
-            className="folder-view-reset"
-            disabled={mode === 'contour'}
-            onClick={() => {
-              onChange('contour');
-              close();
-            }}
-          >
-            <FolderTree size={13} aria-hidden="true" /> {t('Show collapsible folders')}
-          </button>
         </div>
       )}
     </div>
