@@ -8,7 +8,7 @@ COPY web/ web/
 COPY tests/*.test.mjs tests/
 RUN node --test tests/*.test.mjs && npm run build
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOME=/home/tenetmap \
