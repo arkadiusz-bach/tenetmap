@@ -28,35 +28,10 @@
   padding: 2px 0 2px 5px;
   border-inline-start: 1px solid #415470;
 }
-.sidebar-tasks-toggle {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 36px;
-  padding: 5px 8px;
-  gap: 8px;
-  margin-top: 4px;
-  color: #d7e2f1;
-  font-size: 13px;
-  font-weight: 500;
-  border-radius: 5px;
-}
-.sidebar-tasks-toggle small {
-  margin-inline-start: auto;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: #b7c8df;
-}
 .sidebar-explorer-panel {
   padding: 1px 2px 3px;
 }
-#sidebar-tasks-panel {
-  margin: 0 0 2px 16px;
-  padding-inline-start: 5px;
-  border-inline-start: 1px solid #415470;
-}
-.sidebar-map-tree ul,
-.sidebar-task-list {
+.sidebar-map-tree ul {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -68,7 +43,7 @@
 .sidebar-tree-row {
   padding-inline-start: var(--tree-indent, 0);
 }
-.sidebar-tree-name, .sidebar-task-row {
+.sidebar-tree-name {
   min-width: 0;
   border-radius: 4px;
   text-align: left;
@@ -96,7 +71,7 @@
   color: #a4b7d1;
   border-radius: 4px;
 }
-.sidebar-node-tasks-toggle {
+.sidebar-node-tasks {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -110,20 +85,7 @@
   font-variant-numeric: tabular-nums;
   border-radius: 4px;
 }
-.sidebar-node-tasks-toggle[aria-expanded='true'] {
-  color: white;
-  background: #293d5c;
-}
-.sidebar-node-tasks {
-  margin: 0 0 4px calc(var(--tree-indent, 0px) + 10px);
-  padding-inline-start: 5px;
-  border-inline-start: 1px solid #415470;
-}
-.sidebar-node-tasks .sidebar-task-row {
-  padding: 4px 6px;
-}
 .sidebar-explorer-panel button:hover,
-.sidebar-tasks-toggle:hover,
 .sidebar-map-toggle:hover {
   background: #293d5c;
 }
@@ -139,19 +101,7 @@
 .sidebar-explorer button:focus-visible {
   outline-offset: -2px;
 }
-.sidebar-task-row {
-  width: 100%;
-  display: grid;
-  gap: 3px;
-  padding: 7px 8px;
-  font-size: 12px;
-}
-.sidebar-task-label { overflow-wrap: anywhere; }
-.sidebar-task-row .status {
-  justify-self: start;
-  font-size: 10px;
-}
-.sidebar-tree-empty, .sidebar-tasks-empty {
+.sidebar-tree-empty {
   color: #b6c4d7;
   font-size: 12px;
   padding: 8px 4px;
@@ -163,9 +113,9 @@
 }
 @media (max-width: 900px) {
   .sidebar.mobile-open { width: min(288px, 88vw); }
-  .sidebar-tasks-toggle, .sidebar-node-tasks-toggle, .sidebar-tree-name, .sidebar-task-row,
+  .sidebar-node-tasks, .sidebar-tree-name,
   .sidebar-tree-toggle, .sidebar-open-group, .sidebar-map-heading button { min-height: 44px; }
   .sidebar-open-group, .sidebar-map-toggle { flex-basis: 40px; }
-  .sidebar-node-tasks-toggle { min-width: 40px; }
+  .sidebar-node-tasks { min-width: 40px; }
   .sidebar-tree-toggle, .sidebar-tree-toggle-space { flex-basis: 30px; }
 }

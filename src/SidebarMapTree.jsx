@@ -1,10 +1,9 @@
-import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronRight, ListChecks } from 'lucide-react';
 import { nodeAppearanceKey } from './assumptions.mjs';
 import { hierarchyOf, opensDiagram, tasksByNode, visibleBranches } from './mapHierarchy.mjs';
 import { nodeAppearances } from './nodeTypes.js';
 import { pathTo } from './submaps.mjs';
-import SidebarTasks from './SidebarTasks.jsx';
 import { t } from './i18n.mjs';
 
 function openChildGroups(branches, parentId, children) {
@@ -15,11 +14,11 @@ function openChildGroups(branches, parentId, children) {
   }
 }
 
-export default function SidebarMapTree({ nodes, tasks, inside, selected, active, visible, onOpen, onGroup, onNode, onOpenTask }) {
+// The tree names the places of the map. Tasks live on the map and on the board, so a row only counts
+// the tasks pinned to its element, and the counter leads to that element with its tasks open.
+export default function SidebarMapTree({ nodes, tasks, inside, selected, active, visible, onOpen, onGroup, onNode, onTasks }) {
   const { index, children } = useMemo(() => hierarchyOf(nodes), [nodes]);
   const nodeTasks = useMemo(() => tasksByNode(index, tasks), [index, tasks]);
-  const [openTaskLists, setOpenTaskLists] = useState(() => new Set());
-  const taskListPrefix = useId();
   const [expanded, setExpanded] = useState(() => new Map());
   const rows = useMemo(() => visibleBranches(children, expanded), [children, expanded]);
   const currentId = active ? (index.has(selected) ? selected : inside) : null;
@@ -79,15 +78,6 @@ export default function SidebarMapTree({ nodes, tasks, inside, selected, active,
     });
   }
 
-  function toggleTasks(id) {
-    setOpenTaskLists((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   return (
     <div className="sidebar-map-tree">
       <div id="sidebar-tree-panel" className="sidebar-explorer-panel">
@@ -100,10 +90,8 @@ export default function SidebarMapTree({ nodes, tasks, inside, selected, active,
               const Icon = appearance.icon;
               const isExpanded = Boolean(expanded.get(node.id));
               const onSelect = node.type === 'group' ? onGroup : isMap ? onOpen : onNode;
-              const linkedTasks = nodeTasks.get(node.id);
-              const tasksOpen = openTaskLists.has(node.id);
-              const tasksId = taskListPrefix + '-tasks-' + node.id;
-              const tasksLabel = t('Tasks pinned to “{label}”', { label: node.label });
+              const taskCount = nodeTasks.get(node.id)?.length;
+              const tasksLabel = t('Show the tasks pinned to “{label}” on the map', { label: node.label });
               return (
                 <li key={node.id} className="sidebar-tree-item" style={{ '--tree-indent': Math.min(depth, 6) * 9 + 'px' }}>
                   <div className="sidebar-tree-row" ref={currentId === node.id ? activeRow : undefined}>
@@ -128,19 +116,14 @@ export default function SidebarMapTree({ nodes, tasks, inside, selected, active,
                         <ArrowUpRight size={14} aria-hidden="true" />
                       </button>
                     )}
-                    {linkedTasks && (
-                      <button type="button" className="sidebar-node-tasks-toggle"
-                        aria-label={tasksLabel + ' (' + linkedTasks.length + ')'} title={tasksLabel}
-                        aria-expanded={tasksOpen} aria-controls={tasksId} onClick={() => toggleTasks(node.id)}>
-                        <ListChecks size={13} aria-hidden="true" />{linkedTasks.length}
+                    {taskCount > 0 && (
+                      <button type="button" className="sidebar-node-tasks"
+                        aria-label={tasksLabel + ' (' + taskCount + ')'} title={tasksLabel}
+                        onClick={() => onTasks(node.id)}>
+                        <ListChecks size={13} aria-hidden="true" />{taskCount}
                       </button>
                     )}
                   </div>
-                  {linkedTasks && (
-                    <div className="sidebar-node-tasks" id={tasksId} hidden={!tasksOpen}>
-                      {tasksOpen && <SidebarTasks tasks={linkedTasks} onTask={onOpenTask} label={tasksLabel} />}
-                    </div>
-                  )}
                 </li>
               );
             })}

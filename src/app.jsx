@@ -709,18 +709,18 @@ function App() {
   function rememberTab() {
     saveView('tab.' + viewKey, { selected, drawer, tab, search, owner, scope });
   }
-  function openSubmap(id, closedId, requestedSelection) {
+  function openSubmap(id, closedId, requestedSelection, requestedDrawer = drawer) {
     setPage('map');
     const explicitSelection = requestedSelection !== undefined;
     if (inside === id) {
-      if (explicitSelection) showMapSelection(requestedSelection, drawer);
+      if (explicitSelection) showMapSelection(requestedSelection, requestedDrawer);
       return;
     }
     rememberTab();
     markTabActive(id, closedId);
     const saved = readView('tab.' + JSON.stringify([pid, review?.id || null, id]), {});
     const selection = explicitSelection ? requestedSelection : (elementBy(saved.selected) ? saved.selected : null);
-    const nextDrawer = explicitSelection ? drawer : (saved.drawer ?? '');
+    const nextDrawer = explicitSelection ? requestedDrawer : (saved.drawer ?? '');
     initialFocus.current = null;
     setInsideId(id);
     setSelected(selection);
@@ -746,18 +746,27 @@ function App() {
     }
     setTreeCamera({ level, id });
   }
-  function chooseHierarchyGroup(id) {
+  function chooseHierarchyGroup(id, nextDrawer = drawer) {
     // The current tab can also display cards linked from another group, or a label
     // for an ancestor outside this tab. Select those groups in place.
     const inCurrentMap = level.nodeParents.has(id) || trail.some((node) => node.id === id) ||
       [...level.nodeParents.values()].some((parent) => groupTrails.get(parent)?.some((group) => group.id === id));
     const targetLevel = inCurrentMap ? inside : (searchNodes.get(id)?.parent ?? null);
-    if (inCurrentMap) showMapSelection(id, drawer);
+    if (inCurrentMap) showMapSelection(id, nextDrawer);
     else {
       if (!targetLevel && activeTags.length) setTags([]);
-      openSubmap(targetLevel, undefined, id);
+      openSubmap(targetLevel, undefined, id, nextDrawer);
     }
     positionTreeCamera(targetLevel, id);
+  }
+  // The counter of tasks in the tree leads to its element on the map: the groups around it open,
+  // the camera goes to it, and the panel beside the map lists the tasks pinned to it.
+  function showTreeTasks(id) {
+    if (searchNodes.get(id)?.type === 'group') {
+      navigate('map');
+      chooseHierarchyGroup(id, 'details');
+    } else focus(id, { fromHierarchy: true });
+    setTab('tasks');
   }
   function openTreeDiagram(id) {
     navigate('map');
@@ -1334,7 +1343,7 @@ function App() {
             </div>
             <div id="sidebar-map-children" hidden={!sidebarMapOpen}>
               <SidebarMapTree key={pid} nodes={modelNodes} inside={inside} selected={selected} active={page === 'map'}
-                tasks={publishedProject.tasks} onOpenTask={openTask}
+                tasks={publishedProject.tasks} onTasks={showTreeTasks}
                 visible={sidebarMapOpen && (!compact || menu)}
                 onOpen={openTreeDiagram}
                 onGroup={(id) => { navigate('map'); chooseHierarchyGroup(id); }}
