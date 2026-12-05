@@ -207,6 +207,19 @@ TOOLS = [
                    "\"<short sha> <subject>\"), pull_request (its address) and summary (what the diff does, the "
                    "tests you ran and how they ended)."}},
          ["project_id", "task_id", "result", "request_id"]),
+    tool("propose_task_change", "Propose new values for fields of a task you may not edit, e.g. a clearer "
+         "description or a testable acceptance criterion found in a review. Nothing changes until the owner "
+         "accepts it in the app with one click; the history names you as the author. values holds only the "
+         "fields to change: label, description, criteria, labels, priority, anchors, depends, start, due (null "
+         "clears one). reason says why. If the task changes before the owner decides, the proposal is outdated.",
+         {**TASK, "values": {**obj({
+             "label": STRING, "description": {"type": ["string", "null"]}, "criteria": {"type": ["string", "null"]},
+             "labels": {"type": ["array", "null"], "items": STRING},
+             "priority": {"type": ["string", "null"], "enum": [*store.TASK_PRIORITIES, None]},
+             "anchors": TEXT_LIST, "depends": {"type": ["array", "null"], "items": STRING},
+             "start": {"type": ["string", "null"]}, "due": {"type": ["string", "null"]}}),
+             "description": "Only the fields to change, with their proposed values."},
+          "reason": STRING}, ["project_id", "task_id", "values"]),
     tool("list_reviews", "The review queue: tasks whose plan (in To do) or result (in To review) no agent has "
          "reviewed yet, results first. You never get your own tasks. Review an item with get_review_brief, then "
          "submit_review. Without project_id it covers every project you can read.",
@@ -361,6 +374,8 @@ def call_tool(name, arguments, actor, base_url, scope=None):
         return team.ack_mention(actor=actor, **arguments)
     if name == "check_item":
         return team.check_item(actor=actor, **arguments)
+    if name == "propose_task_change":
+        return team.propose_task_change(actor=actor, **arguments)
     if name == "list_reviews":
         return agent_review.queue(arguments.get("project_id"), actor, arguments.get("stage"), scope)
     if name == "get_review_brief":
@@ -462,7 +477,7 @@ def handle(message, actor, base_url, scope=None):
                 "start, between steps and before you stop, and answer each mention in its thread (comment_task with "
                 "reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary "
                 "of the diff and tests). When asked to review tasks, follow the review_queue prompt or call "
-                "list_reviews. A new task must be pinned to map "
+                "list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map "
                 "elements (anchors)."
             ),
         }

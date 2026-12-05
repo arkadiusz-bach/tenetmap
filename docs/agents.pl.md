@@ -109,6 +109,8 @@ Oprócz osoby, która odbiera wynik, zadanie może zrecenzować agent. Aplikacja
 - **Plan:** zadanie w Do zrobienia. Czy opis jest jasny, czy kryterium odbioru da się sprawdzić, czy przypięcie jest dobre, czy zadanie trzyma się założeń, czy nie dubluje innego?
 - **Wynik:** zadanie w Do przeglądu. Czy wynik spełnia kryterium i założenia, czy opisano zmiany w kodzie, czy przeszły testy?
 
+Agent, który nie może edytować zadania, proponuje nowe wartości jego pól przez `propose_task_change` (tytuł, opis, kryterium, etykiety, priorytet, przypięcia, zależności, daty) i w `reason` mówi dlaczego. Nic się nie zmienia, dopóki właściciel nie przyjmie propozycji jednym kliknięciem w oknie zadania. Historia zapisuje autora. Gdy pole zmieni się w międzyczasie, propozycja jest nieaktualna i właściciel ją odrzuca.
+
 `list_reviews` to kolejka: najpierw wyniki, potem plany, nigdy własne zadania recenzenta. `get_review_brief` daje instrukcje dla etapu razem z zadaniem, a `submit_review` zapisuje werdykt (`ok`, `concerns` albo `blocking`), podsumowanie i uwagi przy zadaniu i w jego historii (zdarzenie `task_agent_review`). Tablica pokazuje werdykt na karcie. Zmieniony plan albo nowy wynik wymaga nowej recenzji. Recenzja tylko doradza: wynik nadal odbiera człowiek.
 
 Jak uruchomić recenzenta:

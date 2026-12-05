@@ -436,6 +436,37 @@ class AgentReviewTests(Database):
         self.assertEqual(body["error"]["code"], -32602)
 
 
+class TaskChangeProposalTests(Database):
+    """Members propose new values of a task's fields; the owner accepts or rejects them with one click."""
+
+    def test_the_owner_accepts_or_rejects_a_proposal_and_a_stale_one_cannot_be_accepted(self):
+        import mcp_transport
+        proposal = team.propose_task_change("orders", "t-retry", "Rita", {"criteria": "At most 3 tries",
+                                                                           "priority": "high"}, "Not testable now")
+        self.assertEqual(proposal["changes"]["priority"], [None, "high"])
+        self.assertEqual(store.map_data("orders")["tasks"][0].get("priority"), None)  # Nothing changed yet.
+        task = team.decide_task_change("orders", "t-retry", proposal["id"], "Alex", True)
+        self.assertEqual((task["criteria"], task["priority"]), ("At most 3 tries", "high"))
+        events = [e for e in team.get_task("orders", "t-retry")["history"]][-3:]
+        self.assertEqual([e["event"] for e in events], ["task_change_proposed", "task_edited", "task_change_accepted"])
+        self.assertEqual((events[1]["actor"], events[1]["proposed_by"]), ("Alex", "Rita"))
+        with self.assertRaises(store.Conflict):
+            team.decide_task_change("orders", "t-retry", proposal["id"], "Alex", True)
+        # A field changed after the proposal makes it outdated.
+        stale = team.propose_task_change("orders", "t-retry", "Rita", {"label": "Retry payments"})
+        team.edit_task("orders", "t-retry", "Alex", {"label": "Retry a payment"})
+        with self.assertRaises(store.Conflict):
+            team.decide_task_change("orders", "t-retry", stale["id"], "Alex", True)
+        rejected = team.decide_task_change("orders", "t-retry", stale["id"], "Alex", False, "Old")
+        self.assertEqual(rejected["proposals"][-1]["state"], "rejected")
+        for bad in ({}, {"owner": "Rita"}, {"label": "Retry a payment"}, {"anchors": ["nowhere"]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                team.propose_task_change("orders", "t-retry", "Rita", bad)
+        created = mcp_transport.call_tool("propose_task_change", {"project_id": "orders", "task_id": "t-retry",
+                                          "values": {"due": "2026-12-31"}}, "Codex", "")
+        self.assertEqual(created["author"], "Codex")
+
+
 class CommentAndChecklistTests(Database):
     """Replies, @mentions, the author's corrections, checklists and the trash."""
 

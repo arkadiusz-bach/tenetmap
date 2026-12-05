@@ -378,6 +378,9 @@ class Handler(BaseHTTPRequestHandler):
             values = {key: data[key] for key in team.TASK_EDIT_FIELDS if key in data and key not in ("label", "anchors")}
             return team.add_task(data["project_id"], team.owner_name(), data.get("label"), data.get("anchors"),
                                  before=data.get("before"), **values)
+        if data.get("action") in ("accept_change", "reject_change"):
+            return team.decide_task_change(data["project_id"], data["task_id"], data["proposal_id"], team.owner_name(),
+                                           data["action"] == "accept_change", data.get("note", ""))
         if data.get("action") == "edit":
             return team.edit_task(data["project_id"], data["task_id"], team.owner_name(), data.get("values"),
                                   data.get("expected_updated_at"))

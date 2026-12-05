@@ -5,6 +5,7 @@ import { QuestionList } from './Questions.jsx';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
+import TaskProposals from './TaskProposals.jsx';
 import { safeUrl } from './GitHubSync.jsx';
 import {
   DateInput,
@@ -372,6 +373,7 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
           </ul>
         </div>
       )}
+      <TaskProposals task={task} busy={busy} request={request} />
       {task.description && (
         <>
           <h4>{t('Description')}</h4>

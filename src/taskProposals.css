@@ -1,0 +1,69 @@
+.tp {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accentbg);
+  font-size: 13px;
+}
+.tp.stale {
+  border-color: var(--warnline);
+  background: var(--warnbg);
+}
+.tp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.tp-reason {
+  margin: 4px 0 0;
+}
+.tp-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.tp-fields dt {
+  color: var(--muted);
+}
+.tp-fields dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.tp-value.before,
+.tp-text.before {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tp-text {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+.tp-text.before {
+  text-decoration: none;
+  opacity: 0.75;
+}
+.tp-arrow {
+  color: var(--muted);
+}
+.tp-stale {
+  margin: 0 0 6px;
+  color: var(--warnink);
+}
+.tp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tp-actions input {
+  flex: 1 1 200px;
+}

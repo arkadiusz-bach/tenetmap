@@ -125,10 +125,15 @@ export function dueState(task, day = today()) {
   return task.due <= addDays(day, 7) ? 'soon' : '';
 }
 
+// Changes of the task's fields that members proposed and the owner has not decided yet.
+export function pendingProposals(task) {
+  return (task.proposals || []).filter((p) => p.state === 'pending').length;
+}
+
 export function matchesQuick(task, quick, { me, members, day }) {
   if (quick === 'overdue') return dueState(task, day) === 'overdue';
   if (quick === 'week') return Boolean(dueState(task, day));
-  if (quick === 'waiting') return waitsFor(task, me);
+  if (quick === 'waiting') return waitsFor(task, me) || pendingProposals(task) > 0;
   if (quick === 'mine') return task.owner === me && task.status !== 'done';
   if (quick === 'agents') return memberByName(members, task.owner)?.kind === 'agent' && task.status !== 'done';
   if (quick === 'unassigned') return !task.owner && task.status !== 'done';

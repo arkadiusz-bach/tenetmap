@@ -59,7 +59,7 @@ export function timelineEvents(history, taskIds) {
   return (history || []).filter((e) => e.task_id && ids.has(e.task_id) && (e.event.startsWith('task_') || e.event.startsWith('question_')));
 }
 
-const FIELD_NAMES = {
+export const FIELD_NAMES = {
   label: t('title'),
   description: t('description'),
   criteria: t('acceptance criterion'),
@@ -75,7 +75,7 @@ const FIELD_NAMES = {
 };
 
 // An old or a new value of a field in the history of edits.
-function shown(field, value) {
+export function shown(field, value) {
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) return '—';
   if (field === 'priority') return PRIORITY_NAMES[value] || value;
   return Array.isArray(value) ? value.join(', ') : String(value);
@@ -94,6 +94,10 @@ function entryText(e) {
         return change ? name + ': ' + shown(f, change[0]) + ' → ' + shown(f, change[1]) : name;
       })
       .join('; ');
+  if (e.event === 'task_change_proposed')
+    return [(e.fields || []).map((f) => FIELD_NAMES[f] || f).join(', '), e.reason].filter(Boolean).join(': ');
+  if (e.event === 'task_change_accepted' || e.event === 'task_change_rejected')
+    return [t('by {name}', { name: e.author }), e.note].filter(Boolean).join(': ');
   return e.comment || e.note || e.feedback || (e.event === 'task_result' ? e.result : '') || e.question || e.answer;
 }
 

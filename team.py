@@ -16,6 +16,7 @@ Questions live next to the tasks. When the map does not settle a decision, an ag
 from datetime import datetime, timedelta, timezone
 import hashlib
 import re
+import uuid
 import secrets
 import unicodedata
 
@@ -416,6 +417,36 @@ def add_task(project_id, actor, label, anchors, before=None, **values):
         return task
 
 
+def _apply_edit(data, task, actor, values, **extra):
+    """Checked values written to a task, with a task_edited event; the names of the changed fields."""
+    if "anchors" in values:
+        _check_anchors(data, values["anchors"])
+    if "depends" in values:
+        _check_depends(data, task["id"], values["depends"])
+    if "owner" in values and not values["owner"] and task["status"] in ("in_progress", "review"):
+        raise store.Conflict(_("A task in progress needs an assignee. Move it back to To do first."))
+    merged = {**{key: task.get(key) for key in ("start", "due")}, **values}
+    if merged.get("start") and merged.get("due") and merged["start"] > merged["due"]:
+        raise ValueError(_("The start cannot come after the due date."))
+    changed = [field for field in TASK_EDIT_FIELDS if field in values and values[field] != task.get(field)]
+    if not changed:
+        return changed
+    before_after = {field: [task.get(field), values[field]] for field in changed if field in SHORT_FIELDS}
+    for field in changed:
+        if field == "owner" or values[field] is not None:
+            task[field] = values[field] if field != "depends" else values[field] or []
+        else:
+            task.pop(field, None)
+    task["updated_at"] = store._now()
+    if set(changed) & {"label", "description", "criteria", "anchors", "depends"}:
+        task["planned_at"] = task["updated_at"]  # The plan changed: an agent's review of it is out of date.
+    if "owner" in changed:
+        extra["owner"] = task.get("owner")
+    store._history(data, "task_edited", actor, task_id=task["id"], label=task["label"], fields=changed,
+                   before_after=before_after, **extra)
+    return changed
+
+
 def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
     """The owner changes what a task says, who does and accepts it, where it sits on the map and what it waits for."""
     store._text(actor, "actor")
@@ -424,30 +455,85 @@ def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
         data = store._project(db, project_id)
         task = store._task(data, task_id)
         _expected(task, expected_updated_at, _(CHANGED_ELSEWHERE))
+        if _apply_edit(data, task, actor, values):
+            store._save(db, data)
+        return task
+
+
+# Fields another member may propose to change in a task; the owner accepts or rejects the proposal.
+PROPOSAL_FIELDS = ("label", "description", "criteria", "labels", "priority", "anchors", "depends", "start", "due")
+MAX_PENDING_PROPOSALS = 20
+
+
+def _proposal(task, proposal_id):
+    for item in task.get("proposals") or []:
+        if item["id"] == proposal_id:
+            return item
+    raise store.NotFound(_("Proposal {id} not found.", id=proposal_id))
+
+
+def propose_task_change(project_id, task_id, actor, values, reason=""):
+    """A member, usually an agent, proposes new values of a task's fields. Nothing changes until the owner
+    accepts; the proposal keeps the values it replaces, so a field changed in the meantime makes it outdated."""
+    store._text(actor, "actor")
+    reason = store._text(reason or "", "reason", False).strip()[:2000]
+    if not isinstance(values, dict) or not values or set(values) - set(PROPOSAL_FIELDS):
+        raise ValueError(_("A proposal changes some of these fields: {fields}.", fields=", ".join(PROPOSAL_FIELDS)))
+    values = _task_values(values)
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        if task["status"] == "done":
+            raise store.Conflict(_("The task is done."))
         if "anchors" in values:
             _check_anchors(data, values["anchors"])
         if "depends" in values:
             _check_depends(data, task["id"], values["depends"])
-        if "owner" in values and not values["owner"] and task["status"] in ("in_progress", "review"):
-            raise store.Conflict(_("A task in progress needs an assignee. Move it back to To do first."))
-        merged = {**{key: task.get(key) for key in ("start", "due")}, **values}
-        if merged.get("start") and merged.get("due") and merged["start"] > merged["due"]:
-            raise ValueError(_("The start cannot come after the due date."))
-        changed = [field for field in TASK_EDIT_FIELDS if field in values and values[field] != task.get(field)]
-        if not changed:
-            return task
-        before_after = {field: [task.get(field), values[field]] for field in changed if field in SHORT_FIELDS}
-        for field in changed:
-            if field == "owner" or values[field] is not None:
-                task[field] = values[field] if field != "depends" else values[field] or []
-            else:
-                task.pop(field, None)
-        task["updated_at"] = store._now()
-        if set(changed) & {"label", "description", "criteria", "anchors", "depends"}:
-            task["planned_at"] = task["updated_at"]  # The plan changed: an agent's review of it is out of date.
-        extra = {"owner": task.get("owner")} if "owner" in changed else {}
-        store._history(data, "task_edited", actor, task_id=task["id"], label=task["label"], fields=changed,
-                       before_after=before_after, **extra)
+        changes = {field: [task.get(field), value] for field, value in values.items() if value != task.get(field)}
+        if not changes:
+            raise ValueError(_("The proposal changes nothing: the task already says this."))
+        pending = [item for item in task.get("proposals") or [] if item["state"] == "pending"]
+        if len(pending) >= MAX_PENDING_PROPOSALS:
+            raise store.Conflict(_("This task already has {count} proposals waiting for the owner.", count=len(pending)))
+        proposal = dict(id="tp-" + uuid.uuid4().hex[:10], author=actor, time=store._now(), changes=changes,
+                        state="pending")
+        if reason:
+            proposal["reason"] = reason
+        task.setdefault("proposals", []).append(proposal)
+        store._history(data, "task_change_proposed", actor, task_id=task["id"], label=task["label"],
+                       proposal_id=proposal["id"], fields=list(changes), **({"reason": reason} if reason else {}))
+        store._save(db, data)
+        return proposal
+
+
+def _outdated(task, proposal):
+    return [field for field, (before, _after) in proposal["changes"].items() if task.get(field) != before]
+
+
+def decide_task_change(project_id, task_id, proposal_id, actor, accept, note=""):
+    """The owner accepts a proposal (its values are written as an edit by the owner, naming the author) or rejects
+    it with an optional note. A proposal whose fields changed since it was made cannot be accepted."""
+    store._text(actor, "actor")
+    note = store._text(note or "", "note", False).strip()[:2000]
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._task(data, task_id)
+        proposal = _proposal(task, proposal_id)
+        if proposal["state"] != "pending":
+            raise store.Conflict(_("This proposal was already decided."))
+        if accept:
+            stale = _outdated(task, proposal)
+            if stale:
+                raise store.Conflict(_("The task changed since the proposal was made ({fields}). Ask for a new one.",
+                                       fields=", ".join(stale)))
+            _apply_edit(data, task, actor, {field: after for field, (_before, after) in proposal["changes"].items()},
+                        proposed_by=proposal["author"], proposal_id=proposal_id)
+        proposal.update(state="accepted" if accept else "rejected", decided_by=actor, decided_at=store._now())
+        if note:
+            proposal["note"] = note
+        store._history(data, "task_change_accepted" if accept else "task_change_rejected", actor, task_id=task["id"],
+                       label=task["label"], proposal_id=proposal_id, author=proposal["author"],
+                       **({"note": note} if note else {}))
         store._save(db, data)
         return task
 

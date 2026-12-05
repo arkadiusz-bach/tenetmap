@@ -7,6 +7,7 @@ import {
   Gauge,
   Rows3,
   Ellipsis,
+  FilePen,
   GitBranch,
   Keyboard,
   ListChecks,
@@ -51,6 +52,7 @@ import {
   nextInColumn,
   overLimit,
   parseQuick,
+  pendingProposals,
   projectLabels,
   sortList,
   today,
@@ -383,6 +385,11 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
             </span>
           )}
           {waiting && <span className="board-chip you">{t('Waits for you')}</span>}
+          {pendingProposals(task) > 0 && (
+            <span className="board-chip you" title={t('Proposed changes')}>
+              <FilePen size={11} aria-hidden="true" /> {tn('{count} proposal', '{count} proposals', pendingProposals(task))}
+            </span>
+          )}
           {task.status === 'in_progress' && task.review_feedback && <span className="board-chip fix">{t('Changes')}</span>}
           {task.rules_drift?.length > 0 && <span className="board-chip drift">{t('To check')}</span>}
           {task.checklist?.length > 0 && (
@@ -839,7 +846,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     [tasks, query, owner, priority, label, quick, me, members, day],
   );
   const lanes = useMemo(() => lanesOf(shown, groupBy, { me, elements }), [shown, groupBy, me, elements]);
-  const waiting = useMemo(() => tasks.filter((task) => waitsFor(task, me)).length, [tasks, me]);
+  const waiting = useMemo(() => tasks.filter((task) => waitsFor(task, me) || pendingProposals(task) > 0).length, [tasks, me]);
   const mentioned = useMemo(() => openAgentMentions(project?.history, members), [project?.history, members]);
   useEffect(() => {
     if (!notice) return undefined;

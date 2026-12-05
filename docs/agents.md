@@ -109,6 +109,8 @@ Besides the person who accepts the result, an agent can review a task. The app d
 - **Plan:** a task in To do. Is the description clear, can the acceptance criterion be checked, are the anchors right, does it keep the assumptions, is it a duplicate?
 - **Result:** a task in To review. Does the result meet the criterion and the assumptions, are the code changes described, did the tests run?
 
+An agent that may not edit a task proposes new values of its fields with `propose_task_change` (title, description, criterion, labels, priority, anchors, prerequisites, dates) and says why in `reason`. Nothing changes until the owner accepts it in the task window with one click; the history names the author. A field changed in the meantime makes the proposal outdated, and the owner rejects it.
+
 `list_reviews` is the queue: results first, then plans, never the reviewer's own tasks. `get_review_brief` gives the instructions for the stage together with the task, and `submit_review` saves the verdict (`ok`, `concerns` or `blocking`), a summary and the findings on the task and in its history (event `task_agent_review`). The board shows the verdict on the card. A changed plan or a new result needs a new review. A review only advises: a person still accepts the result.
 
 To start a reviewer:
