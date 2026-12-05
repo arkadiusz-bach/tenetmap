@@ -1,0 +1,320 @@
+/* Pull requests of a task: the section in the task dialog and the mark on a board card. */
+.pulls,
+.board-chip.pull,
+.github-access {
+  --pull-open: var(--green);
+  --pull-merged: #8250df;
+  --pull-closed: #d0392f;
+  --pull-pending: #c98a12;
+}
+:root[data-theme='dark'] .pulls,
+:root[data-theme='dark'] .board-chip.pull,
+:root[data-theme='dark'] .github-access {
+  --pull-open: #4cc49a;
+  --pull-merged: #b392f0;
+  --pull-closed: #f0776c;
+  --pull-pending: #e6b455;
+}
+.pulls-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pulls-head .textbtn {
+  margin-left: auto;
+  padding: 0;
+  font-weight: 600;
+}
+.pulls-empty {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pulls-unread {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pulls-stale {
+  margin: 4px 0 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--warnbg);
+  color: var(--warnink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pull-list {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.pull-card {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--pull-open);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.pull-card.draft,
+.pull-card.unknown {
+  border-left-color: var(--dim);
+}
+.pull-card.merged {
+  border-left-color: var(--pull-merged);
+}
+.pull-card.closed {
+  border-left-color: var(--pull-closed);
+}
+.pull-card p {
+  margin: 0;
+}
+.pull-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.pull-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  color: var(--pull-open);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pull-state.draft {
+  color: var(--muted);
+}
+.pull-state.merged {
+  color: var(--pull-merged);
+}
+.pull-state.closed {
+  color: var(--pull-closed);
+}
+.pull-icon.open {
+  color: var(--pull-open);
+}
+.pull-icon.draft,
+.pull-icon.unknown {
+  color: var(--muted);
+}
+.pull-icon.merged {
+  color: var(--pull-merged);
+}
+.pull-icon.closed {
+  color: var(--pull-closed);
+}
+.pull-state .pull-icon {
+  color: inherit;
+}
+.pull-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pull-unpin {
+  margin-left: auto;
+  padding: 0;
+  color: var(--muted);
+}
+.pull-title {
+  overflow-wrap: anywhere;
+}
+.pull-facts {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pull-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+}
+.pull-line b {
+  font-weight: 600;
+}
+.pull-line .muted {
+  font-size: 12px;
+}
+/* The state of CI as a dot, in a pull request and on a board card. */
+.pull-ci,
+.pull-review {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.pull-ci.success,
+.pull-review.approved {
+  background: var(--pull-open);
+}
+.pull-ci.failure,
+.pull-review.changes_requested {
+  background: var(--pull-closed);
+}
+.pull-ci.pending,
+.pull-review.review_requested {
+  background: var(--pull-pending);
+}
+.pull-ci.skipped {
+  background: var(--dim);
+}
+.pull-checks,
+.pull-reviews,
+.pull-commits {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0 0 0 15px;
+  list-style: none;
+  font-size: 12px;
+}
+.pull-checks li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.pull-checks li > :last-child {
+  overflow-wrap: anywhere;
+}
+.pull-commits code {
+  color: var(--dim);
+}
+.pull-toggle {
+  justify-self: start;
+  padding: 0;
+}
+.pull-why {
+  font-size: 11px;
+}
+.pull-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pulls-pin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.pulls-pin input {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 13px;
+}
+.pulls-hint {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.board-chip.pull small {
+  font-size: inherit;
+  opacity: 0.8;
+}
+.board-chip.pull .pull-ci {
+  width: 7px;
+  height: 7px;
+  margin-left: 1px;
+}
+
+/* The GitHub connection in the project settings. */
+.github-access h3 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.github-repos {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.github-repos li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.github-repos li > span {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.github-problem {
+  color: var(--pull-closed);
+}
+.github-read .muted {
+  font-size: 12px;
+}
+.github-connected {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.github-token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.github-token .field {
+  flex: 1 1 280px;
+  margin-bottom: 0;
+}
+.github-access .settings-saved,
+.github-access .alert {
+  margin: 10px 0 0;
+}
+.github-help {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.github-help summary {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.github-help ol,
+.github-help ul {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+.github-help p {
+  margin: 6px 0 0;
+  max-width: 70ch;
+}
+.github-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+}

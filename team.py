@@ -286,10 +286,10 @@ def review_task(project_id, task_id, actor, decision, feedback="", expected_upda
 # A person still closes a task only by accepting its result, and only an assignee submits a result.
 
 TASK_EDIT_FIELDS = ("label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority", "labels",
-                    "checklist", "start", "due")
+                    "checklist", "start", "due", "pulls")
 # Fields whose old and new values a task_edited event keeps in before_after ("changes" is taken: the diff of a map
 # proposal, which the board does not get). Long texts and lists of steps only name the field.
-SHORT_FIELDS = ("label", "owner", "reviewer", "priority", "labels", "start", "due", "anchors", "depends")
+SHORT_FIELDS = ("label", "owner", "reviewer", "priority", "labels", "start", "due", "anchors", "depends", "pulls")
 TRASH_DAYS = 30
 CHANGED_ELSEWHERE = N_("Someone changed this task in the meantime. Look at it again and repeat the change.")
 
@@ -349,6 +349,8 @@ def _task_values(values):
             result[field] = store._task_checklist(value or []) or None
         elif field in ("start", "due"):
             result[field] = store._task_date(value, field) if value else None
+        elif field == "pulls":
+            result[field] = store._task_pulls(value or []) or None
     return result
 
 
@@ -461,8 +463,26 @@ def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
 
 
 # Fields another member may propose to change in a task; the owner accepts or rejects the proposal.
-PROPOSAL_FIELDS = ("label", "description", "criteria", "labels", "priority", "anchors", "depends", "start", "due")
+PROPOSAL_FIELDS = ("label", "description", "criteria", "labels", "priority", "anchors", "depends", "start", "due",
+                   "pulls")
 MAX_PENDING_PROPOSALS = 20
+
+
+def link_pull(project_id, task_id, actor, pull_request):
+    """The assignee pins a pull request to their task, so its state shows there while the work goes on.
+    The task history keeps it as an edit of the field pulls."""
+    if not store.pull_ref(pull_request):
+        raise ValueError(_("“{value}” is not a pull request. Give its address on GitHub or owner/name#number.",
+                           value=str(pull_request)[:120]))
+    with store._transaction(True) as db:
+        data = store._project(db, project_id)
+        task = store._owned_task(data, task_id, actor)
+        if task["status"] == "done":
+            raise store.Conflict(_("The task is done."))
+        pulls = store._task_pulls([*(task.get("pulls") or []), pull_request])
+        if _apply_edit(data, task, actor, {"pulls": pulls}):
+            store._save(db, data)
+        return task
 
 
 def _proposal(task, proposal_id):

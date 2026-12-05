@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, FolderGit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import GitHubAccess from './GitHubAccess.jsx';
 import { t, tn } from './i18n.mjs';
 import './projectSettings.css';
 
@@ -9,9 +10,9 @@ export const repoName = (value) =>
   String(value || '').trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//, '').replace(/(\.git)?\/*$/, '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The settings of one project: what it is, the GitHub repositories it works in, and deleting it.
-// More settings of a project come here as sections.
-export default function ProjectSettings({ project, api, busy: appBusy, onDelete }) {
+// The settings of one project: what it is, the GitHub repositories it works in, how their pull requests are
+// read, and deleting it. More settings of a project come here as sections. stamp changes when the project does.
+export default function ProjectSettings({ project, api, busy: appBusy, onDelete, stamp = null }) {
   const [saved, setSaved] = useState(null);
   const [repos, setRepos] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -156,6 +157,8 @@ export default function ProjectSettings({ project, api, busy: appBusy, onDelete 
           </form>
         )}
       </section>
+
+      {saved && <GitHubAccess projectId={project.id} api={api} disabled={disabled} repos={saved} stamp={stamp} />}
 
       {onDelete && (
         <section className="settings-section settings-danger" aria-labelledby="settings-delete">

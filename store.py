@@ -35,6 +35,11 @@ TASK_COMMENT_KINDS = {"comment", "progress", "summary", "finding", "decision"}
 TASK_PRIORITIES = ("urgent", "high", "medium", "low")
 MAX_TASK_LABELS, MAX_TASK_LABEL = 12, 40
 MAX_CHECKLIST, MAX_CHECKLIST_TEXT = 50, 300
+MAX_TASK_PULLS = 20
+# A pull request on GitHub: its address in the browser, or owner/name#number.
+_GITHUB_REPO = r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}"
+PULL_URL = re.compile(rf"https?://(?:www\.)?github\.com/({_GITHUB_REPO})/pull/([1-9]\d{{0,8}})(?:[/?#]\S*)?")
+PULL_REF = re.compile(rf"({_GITHUB_REPO})#([1-9]\d{{0,8}})")
 FINAL_STATES = {"approved", "rejected"}
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}")
 NODE_FIELDS = {"label", "type", "x", "y", "description", "assumptions", "parent", "owner", "sequence", "diagram_kind", "tags", "actors",
@@ -130,8 +135,22 @@ def _drop_github_mirror(db):
         db.execute(f"DROP TABLE IF EXISTS {table}")
 
 
+def _github_pulls_tables(db):
+    """Schema 5: pull requests at tasks, see github_pulls.py. github_access keeps the read-only token of a project.
+    The other two tables are a copy of what GitHub says about its repositories and can be read from it again."""
+    db.execute("""CREATE TABLE IF NOT EXISTS github_access(
+               project_id TEXT PRIMARY KEY,token TEXT NOT NULL,login TEXT NOT NULL DEFAULT '',
+               scopes TEXT,saved_at TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS github_repos(
+               project_id TEXT NOT NULL,repo TEXT NOT NULL,state TEXT NOT NULL DEFAULT '{}',
+               PRIMARY KEY(project_id,repo))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS github_pulls(
+               project_id TEXT NOT NULL,repo TEXT NOT NULL,number INTEGER NOT NULL,data TEXT NOT NULL,
+               PRIMARY KEY(project_id,repo,number))""")
+
+
 # MIGRATIONS[n] upgrades a database from schema n - 1 to n, inside the initialization transaction.
-MIGRATIONS = {2: _members_table, 3: _hook_sessions_table, 4: _drop_github_mirror}
+MIGRATIONS = {2: _members_table, 3: _hook_sessions_table, 4: _drop_github_mirror, 5: _github_pulls_tables}
 SCHEMA_VERSION = max(MIGRATIONS)
 
 
@@ -1438,6 +1457,30 @@ def _task_labels(values):
         if not isinstance(value, str) or not value.strip() or len(value.strip()) > MAX_TASK_LABEL:
             raise ValueError(_("A label has 1 to {count} characters.", count=MAX_TASK_LABEL))
         name = " ".join(value.split())
+        if name.casefold() not in {known.casefold() for known in result}:
+            result.append(name)
+    return result
+
+
+def pull_ref(value):
+    """(repository, number) of a pull request given by its address on GitHub or as owner/name#number, else None."""
+    if not isinstance(value, str):
+        return None
+    match = PULL_URL.fullmatch(value.strip()) or PULL_REF.fullmatch(value.strip())
+    return (match[1], int(match[2])) if match else None
+
+
+def _task_pulls(values):
+    """Pull requests pinned to a task by hand, each kept as owner/name#number; a repeated one is given once."""
+    if not isinstance(values, list) or len(values) > MAX_TASK_PULLS:
+        raise ValueError(_("A task has at most {count} pull requests.", count=MAX_TASK_PULLS))
+    result = []
+    for value in values:
+        ref = pull_ref(value)
+        if not ref:
+            raise ValueError(_("“{value}” is not a pull request. Give its address on GitHub or owner/name#number.",
+                               value=str(value)[:120]))
+        name = f"{ref[0]}#{ref[1]}"
         if name.casefold() not in {known.casefold() for known in result}:
             result.append(name)
     return result

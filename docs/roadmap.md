@@ -90,17 +90,17 @@ An external agent connects to the Tenetmap MCP server as a client. The entry poi
 
 Deferred. The owner of the project chooses when.
 
-**Tasks are not copied to GitHub.** A mirror of tasks as issues, with the map as files in a branch, was built ahead of the order and then removed: tasks live only in the app, so the work has one source of truth ([decisions.md](decisions.md)). GitHub joins through pull requests. That is point 3 below and the next step of this stage.
+**Tasks are not copied to GitHub.** A mirror of tasks as issues, with the map as files in a branch, was built ahead of the order and then removed: tasks live only in the app, so the work has one source of truth ([decisions.md](decisions.md)). GitHub joins through pull requests, which is point 3 below. Its first part is built.
 
 1. **Links between the code and the map.** A `.tenetmap/bindings.yml` file in the code repository assigns path patterns to the IDs of elements and assumptions. The file has a version, and the result of an analysis gives the rule that matched.
 2. **A local analysis.** `tenetmap impact --base main` points to the elements and assumptions touched by a diff. It takes renamed files into account and lists the files without a rule. The MCP tool `get_change_impact` and the filter **Impact of this change** use the same module.
-3. **GitHub.** A GitHub App that reads pull requests, the tool `link_pull_request`, and the state, reviews and merge of a PR in a **Code and PR** tab. Webhooks with a verified signature and deduplication by `X-GitHub-Delivery`. Locally, a **Sync now** button.
+3. **GitHub.** Built for the local app: Tenetmap reads the pull requests of a project's repositories and shows their state, CI, reviews and commits at the tasks, with the tool `link_pull_request` and a mark on the board card ([README](../README.md#pull-requests-from-github-at-tasks)). The local app has no public address, so it asks GitHub on a schedule with a read-only token instead of receiving webhooks. Still to come: entries in the task history when a pull request is linked, merged or gets a request for changes, the same news in the agent's inbox, and for the hosted team mode a GitHub App with webhooks, a verified signature and deduplication by `X-GitHub-Delivery`.
 4. **A check in CI.** A GitHub action adds a comment to a PR with the assumptions the change concerns. At first it only informs. Later it can require a reference to the ID of an assumption in the description of the PR.
 5. **Adapters.** A common interface for other platforms, e.g. GitLab, Jira and Azure DevOps.
 
 **Acceptance of stage D**
 
-- [ ] **Pull request.** I link an existing PR. I see its state, the authors of the reviews, when changes were requested, the later revision and whether it was merged or closed. Two identical webhook deliveries give one event. A late delivery does not roll back the current state.
+- [ ] **Pull request.** I link an existing PR. I see its state, the authors of the reviews, when changes were requested, the later revision and whether it was merged or closed. Checked with a stand-in for GitHub in `tests/test_github_pulls.py`; the trial on a real repository with reviews is still to be done. In the team mode with webhooks: two identical deliveries give one event, and a late delivery does not roll back the current state.
 - [ ] **Code impact.** I change one file of a sample policy. I see the direct hits, a report linked indirectly and an agent working on another affected branch. I also check a renamed file, a file without a rule and a new revision of the PR. For an equivalent diff and the same version of the rules, the CLI, MCP and the interface agree on the hits.
 
 ## 9. Stage E: an open source release

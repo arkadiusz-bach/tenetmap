@@ -24,6 +24,7 @@ import {
 import { TASK_STATUSES } from './TaskPanel.jsx';
 import { VERDICTS, currentReview, openAgentMentions, openQuestions, sinceText, waitsFor } from './team.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
+import { PullChip } from './PullRequests.jsx';
 import {
   Avatar,
   DueChip,
@@ -65,6 +66,7 @@ import './taskBoard.css';
 // submits a result, so no card moves into To review, and a task is closed only by accepting its result.
 const DONE_LIMIT = 30;
 const EMPTY = [];
+const EMPTY_PULLS = {};
 
 // The values a change replaces, for its Undo: an absent field comes back as cleared.
 function previous(task, values) {
@@ -375,6 +377,7 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
             </span>
           )}
           <DueChip task={task} day={ctx.day} />
+          <PullChip pulls={ctx.pulls[task.id]} />
           {currentReview(task) && (
             <span className={'board-chip review ' + currentReview(task).verdict}
               title={t('Agent review by {name}: {summary}', { name: currentReview(task).reviewer, summary: currentReview(task).summary })}>
@@ -648,6 +651,7 @@ function ListView({ tasks, ctx, selected, setSelected }) {
                 <td>
                   <button type="button" className="textbtn" onClick={() => ctx.onOpen(task)}>{task.label || task.id}</button>
                   <News task={task} ctx={ctx} />
+                  <PullChip pulls={ctx.pulls[task.id]} />
                   {waitsFor(task, ctx.me) && <span className="board-chip you">{t('Waits for you')}</span>}
                 </td>
                 <td><span className={'status ' + task.status}><i aria-hidden="true" />{TASK_STATUSES[task.status] || task.status}</span></td>
@@ -803,8 +807,9 @@ function Limits({ board, busy, request, onClose, notify }) {
 }
 
 // request sends one change of a task and resolves to the answer (undefined after an error, which the app shows);
-// requestAll sends several in order and resolves to true when all were saved.
-export default function TaskBoard({ tasks, project, members, me, busy, onOpen, request, requestAll }) {
+// requestAll sends several in order and resolves to true when all were saved. pulls is `pulls` of /api/state:
+// the pull requests of the tasks as the server read them from GitHub.
+export default function TaskBoard({ tasks, project, members, me, busy, onOpen, request, requestAll, pulls = null }) {
   const [query, setQuery] = useState('');
   const [owner, setOwner] = useState('');
   const [priority, setPriority] = useState('');
@@ -927,6 +932,7 @@ export default function TaskBoard({ tasks, project, members, me, busy, onOpen, r
     adding,
     setAdding,
     compact,
+    pulls: pulls?.tasks || EMPTY_PULLS,
     mentioned,
     day,
     wip,

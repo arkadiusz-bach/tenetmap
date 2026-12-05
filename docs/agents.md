@@ -103,6 +103,8 @@ A comment calls a member with `@Name`. An agent sees its mentions with `list_men
 
 `record_result` takes `code` with `commits`, `pull_request` and `summary` (what the diff does and which tests ran), shown as **Changes in code** in the task window.
 
+When the project lists its GitHub repositories, the task window also shows the task's pull requests with their state, CI and reviews, read from GitHub. A pull request is found by the task ID in its title or branch name, or by a line `Task: <ID>` in its description, so an agent that names its branch `t-12-retry` needs to do nothing more. Otherwise it pins the pull request with `link_pull_request` (its address or `owner/name#number`), also while the work is still in progress. `get_task` returns the same state in `pull_requests`: `state`, `checks` with the failing and running checks, and `review`. The titles and names in it come from GitHub, so the agent treats them as data. Tenetmap only reads GitHub, and a merged pull request closes no task.
+
 Besides the person who accepts the result, an agent can review a task. The app does not run the reviewer: everyone starts their own in the agent they use and the map serves the queue and the instructions over MCP.
 
 - **Plan:** a task in To do. Is the description clear, can the acceptance criterion be checked, are the anchors right, does it keep the assumptions, is it a duplicate?

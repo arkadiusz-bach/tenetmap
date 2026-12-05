@@ -90,17 +90,17 @@ Zewnętrzny agent łączy się z serwerem MCP Tenetmap jako klient. Punktem wej�
 
 Odłożone. Termin wybiera właściciel projektu.
 
-**Zadania nie są kopiowane na GitHuba.** Lustro zadań jako issues, z mapą w plikach w gałęzi, powstało poza kolejnością i zostało usunięte: zadania żyją tylko w aplikacji, żeby praca miała jedno źródło prawdy ([decisions.pl.md](decisions.pl.md)). GitHub łączy się przez pull requesty. To punkt 3 poniżej i następny krok tego etapu.
+**Zadania nie są kopiowane na GitHuba.** Lustro zadań jako issues, z mapą w plikach w gałęzi, powstało poza kolejnością i zostało usunięte: zadania żyją tylko w aplikacji, żeby praca miała jedno źródło prawdy ([decisions.pl.md](decisions.pl.md)). GitHub łączy się przez pull requesty, czyli punkt 3 poniżej. Jego pierwsza część jest zbudowana.
 
 1. **Powiązania kodu z mapą.** Plik `.tenetmap/bindings.yml` w repozytorium kodu przypisuje wzorce ścieżek do ID elementów i założeń. Plik ma wersję, a wynik analizy podaje regułę, która zadziałała.
 2. **Analiza lokalna.** `tenetmap impact --base main` wskazuje elementy i założenia dotknięte przez diff. Uwzględnia zmianę nazwy pliku i podaje pliki bez reguły. Narzędzie MCP `get_change_impact` i filtr **Wpływ tej zmiany** korzystają z tego samego modułu.
-3. **GitHub.** GitHub App z odczytem PR, narzędzie `link_pull_request` oraz stan PR, recenzje i scalenie w zakładce **Kod i PR**. Webhooki z weryfikacją podpisu i deduplikacją według `X-GitHub-Delivery`. Lokalnie przycisk **Synchronizuj teraz**.
+3. **GitHub.** Zbudowane dla aplikacji lokalnej: Tenetmap czyta pull requesty repozytoriów projektu i pokazuje przy zadaniach ich stan, CI, recenzje i commity, z narzędziem `link_pull_request` i znaczkiem na karcie tablicy ([README](../README.pl.md#pull-requesty-z-githuba-przy-zadaniach)). Aplikacja lokalna nie ma publicznego adresu, więc zamiast odbierać webhooki pyta GitHuba co jakiś czas, tokenem tylko do odczytu. Jeszcze do zrobienia: wpisy w historii zadania, gdy pull request zostaje podpięty, scalony albo dostaje prośbę o poprawki, te same nowości w skrzynce agenta, a dla hostowanego trybu zespołowego GitHub App z webhookami, weryfikacją podpisu i deduplikacją według `X-GitHub-Delivery`.
 4. **Kontrola w CI.** Akcja GitHub dopisuje do PR komentarz z założeniami, których dotyczy zmiana. Na początku tylko informuje. Później może wymagać odwołania do ID założenia w opisie PR.
 5. **Adaptery.** Wspólny interfejs dla kolejnych platform, np. GitLab, Jira i Azure DevOps.
 
 **Odbiór etapu D**
 
-- [ ] **Pull request.** Podpinam istniejący PR. Widzę jego stan, autorów recenzji, moment żądania poprawek, późniejszą rewizję i informację o scaleniu albo zamknięciu. Dwie identyczne dostawy webhooka dają jedno zdarzenie. Spóźniona dostawa nie cofa aktualnego stanu.
+- [ ] **Pull request.** Podpinam istniejący PR. Widzę jego stan, autorów recenzji, moment żądania poprawek, późniejszą rewizję i informację o scaleniu albo zamknięciu. Sprawdzone na atrapie GitHuba w `tests/test_github_pulls.py`; próba na prawdziwym repozytorium z recenzjami jest jeszcze do zrobienia. W trybie zespołowym z webhookami: dwie identyczne dostawy dają jedno zdarzenie, a spóźniona dostawa nie cofa aktualnego stanu.
 - [ ] **Wpływ kodu.** Zmieniam jeden plik przykładowej polityki. Widzę bezpośrednie trafienia, pośrednio powiązany raport i agenta pracującego nad inną dotkniętą gałęzią. Sprawdzam także zmianę nazwy, plik bez reguły i nową rewizję PR. Dla równoważnego diffu oraz tej samej wersji reguł CLI, MCP i interfejs zgadzają się co do trafień.
 
 ## 9. Etap E: wydanie open source

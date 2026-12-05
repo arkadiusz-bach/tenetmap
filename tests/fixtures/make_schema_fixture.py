@@ -2,7 +2,7 @@
 """Write tests/fixtures/schema-N.sql: a database of the current schema that holds a bit of everything.
 
 tests/test_migrations.py opens every dump with the current code and checks that maps, drafts, history,
-task results and agent connections survive the upgrade. Before adding migration N + 1, run this script
+task results, agent connections and the connection to GitHub survive the upgrade. Before adding migration N + 1, run this script
 with the code that is about to change, so the dump shows what schema N really stored:
 
     python3 tests/fixtures/make_schema_fixture.py
@@ -83,6 +83,37 @@ def activity():
         team.draft_rule("orders", question["id"], owner, "At most three payment attempts.")
     if hooks:
         hooks.session_start("orders", {"session_id": "fixture-session"}, "claude", "http://127.0.0.1:8765")
+    if optional("github_pulls"):  # schema 5 added pull requests at tasks
+        github()
+
+
+def github():
+    """A repository of the project, the owner's read-only token for it and what the worker last read there.
+    Nothing is asked of GitHub: the rows are written as the worker would leave them."""
+    pulls = importlib.import_module("github_pulls")
+    importlib.import_module("project_settings").save(
+        "orders", {"repos": [{"repo": "acme/orders", "purpose": "The shop", "branch": "main"}]})
+    head, seen = "1f" * 20, "2026-01-05T09:00:00Z"
+    pull = dict(
+        number=7, title="t-retry: limit the payment attempts", url="https://github.com/acme/orders/pull/7",
+        state="open", author="bartek", bot=False, association="MEMBER", branch="retry-limit", head=head, base="main",
+        created_at="2026-01-04T08:00:00Z", updated_at=seen, merged_at=None, closed_at=None, marks="", requested=[],
+        teams=[], details=dict(
+            reviews=[dict(reviewer="ola", bot=False, state="changes_requested", at="2026-01-05T08:30:00Z", commit=head,
+                          url="https://github.com/acme/orders/pull/7#pullrequestreview-1", association="OWNER")],
+            reviews_for=seen, reviews_etag=None,
+            commits=[dict(sha=head, subject="Retry a declined payment", author="bartek", at="2026-01-04T07:50:00Z")],
+            commit_count=1, commits_for=head,
+            checks={"for": head, "since": 0, "at": 0, "closed": False, "runs_etag": None, "statuses": [],
+                    "status_etag": None,
+                    "runs": [dict(name="tests", state="success", url="https://github.com/acme/orders/actions/runs/1")]}))
+    with pulls._db(True) as db:
+        db.execute("INSERT INTO github_access(project_id,token,login,scopes,saved_at) VALUES(?,?,?,?,?)",
+                   ("orders", "fixture_github_token_0123456789", "ola", None, "2026-01-05T10:00:00Z"))
+        pulls._save_state(db, "orders", "acme/orders", dict(
+            private=True, watermark=seen, etag='"fixture"', synced_at="2026-01-05T10:00:00Z", next_at=0, failures=0,
+            error=None))
+        pulls._save_pull(db, "orders", "acme/orders", pull)
 
 
 def dump(path):

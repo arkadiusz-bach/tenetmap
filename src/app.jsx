@@ -389,6 +389,8 @@ function App() {
     projects = snapshot?.projects || [],
     publishedProject =
       snapshot?.project?.id === pid ? snapshot.project : empty(pid, review?.project_name || t('New diagram'));
+  // What the server read about the project's pull requests on GitHub, for the tasks they belong to.
+  const pulls = snapshot?.project?.id === pid ? snapshot.pulls || null : null;
   const draft = useManualDraft(pid, publishedProject);
   const project = review ? (review.diagram_base ?? publishedProject) : draft.project;
   const emptyWorkspace = Boolean(snapshot) && projects.length === 0 && !review;
@@ -2264,7 +2266,7 @@ function App() {
               {page === 'board' && (
                 <section className="listboard">
                   <TaskBoard tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
-                    busy={busy} onOpen={(task) => openTask(task)}
+                    busy={busy} onOpen={(task) => openTask(task)} pulls={pulls}
                     request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
                     requestAll={(bodies) => teamRequestAll('/api/task', bodies.map((body) => ({ project_id: pid, ...body })))} />
                 </section>
@@ -2323,6 +2325,7 @@ function App() {
                   project={publishedProject}
                   api={api}
                   busy={busy}
+                  stamp={snapshot.generation}
                   onDelete={publishedProject.revision > 0 ? () => {
                     setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
                     setDeleteTyped('');
@@ -2609,6 +2612,7 @@ function App() {
               me={me}
               busy={busy}
               request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
+              pulls={pulls}
               onQuestion={questionProps.request}
               onClose={() => setModal('')}
               onFocusElement={showTaskAnchor}

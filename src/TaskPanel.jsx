@@ -6,6 +6,8 @@ import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
+import PullRequests from './PullRequests.jsx';
+import { resultPullShown } from './pulls.mjs';
 import {
   DateInput,
   DueChip,
@@ -181,7 +183,8 @@ export function WorkBoard({ tasks, total, members, me, drafts = 0, inbox = null,
 }
 
 // One task in a dialog, kept current by the polled project, with the owner's decision on a result.
-export function TaskModal({ task, project, members, me, busy, request, onQuestion, onFocusElement, onProposal, onClose }) {
+// pulls is what the server read about the project's pull requests on GitHub (`pulls` of /api/state).
+export function TaskModal({ task, project, members, me, busy, request, pulls = null, onQuestion, onFocusElement, onProposal, onClose }) {
   const live = project.tasks.find((item) => item.id === task.id);
   const [editing, setEditing] = useState(false);
   if (!live) return <p className="muted">{t('This task no longer exists.')}</p>;
@@ -220,6 +223,7 @@ export function TaskModal({ task, project, members, me, busy, request, onQuestio
         request({ action: 'comment', task_id: live.id, comment, ...(replyTo ? { reply_to: replyTo } : {}) })
       }
       request={request}
+      pulls={pulls}
       onQuestion={onQuestion}
       onFocusElement={onFocusElement}
       onProposal={onProposal}
@@ -227,7 +231,7 @@ export function TaskModal({ task, project, members, me, busy, request, onQuestio
   );
 }
 
-function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComment, request, onQuestion, onFocusElement, onProposal }) {
+function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComment, request, pulls, onQuestion, onFocusElement, onProposal }) {
   const [replyTo, setReplyTo] = useState(null);
   const [feedback, setFeedback] = useState('');
   const [comment, setComment] = useState('');
@@ -439,7 +443,8 @@ function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComm
           <Markdown className="tasktext taskresult">{task.result}</Markdown>
         </>
       )}
-      {task.code && <CodeChanges code={task.code} />}
+      {task.code && <CodeChanges code={task.code} hidePull={resultPullShown(task, pulls?.tasks?.[task.id])} />}
+      <PullRequests task={task} summary={pulls} busy={busy} request={request} />
       {task.agent_reviews?.length > 0 && <AgentReviews task={task} />}
       {task.status === 'review' && (
         <div className="taskdecision">
@@ -498,9 +503,11 @@ function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComm
 }
 
 // The owner's form for what a task says and who works on it. Only the changed fields are sent.
-// What changed in the code for the result, as the assignee reported it.
-function CodeChanges({ code }) {
-  const url = safeUrl(code.pull_request);
+// What changed in the code for the result, as the assignee reported it. hidePull leaves the link to the pull
+// request out when the section of pull requests shows it with its state.
+function CodeChanges({ code, hidePull = false }) {
+  const url = hidePull ? undefined : safeUrl(code.pull_request);
+  if (!url && !code.commits?.length && !code.summary) return null;
   return (
     <>
       <h4>{t('Changes in code')}</h4>

@@ -23,6 +23,7 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 - **Kontener.** Proces działa jako użytkownik `tenetmap` (UID 10001) bez dodatkowych uprawnień (`no-new-privileges`), z systemem plików tylko do odczytu. Dane są w wolumenie.
 - **Nagłówki odpowiedzi.** `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` i `Cache-Control: no-store`.
 - **Eksport projektu** nie zawiera tokenów ani połączeń agentów. Import nigdy nie zastępuje istniejącego projektu.
+- **GitHub jest tylko czytany.** Tenetmap pyta GitHuba o pull requesty repozytoriów projektu wyłącznie zapytaniami GET i niczego tam nie zapisuje. Token projektu właściciel wkleja w **Ustawieniach projektu**. Aplikacja sprawdza go na GitHubie, nie zwraca go przez żadne API i wysyła go tylko do `api.github.com`, także wtedy, gdy GitHub przekierowuje zapytanie. W publicznym repozytorium pull request trafia do zadania po tytule, gałęzi albo opisie tylko wtedy, gdy jego autor może wypychać zmiany do repozytorium, więc obca osoba nie podepnie go do zadania. Teksty z GitHuba pokazują się jako zwykły tekst, a agenci dostają polecenie, żeby traktować je jak dane. To, co mówi GitHub, nigdy nie zmienia zadania: wynik nadal przyjmuje człowiek.
 
 ## Czego Tenetmap nie chroni
 
@@ -31,6 +32,7 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 - **Procesy tego samego użytkownika** mogą odczytać pliki tokenów, bazę i kopie eksportu.
 - **Treść mapy trafia do modeli.** Agenci dostają założenia i elementy mapy jako kontekst, więc trafiają one do dostawcy modelu, z którego korzysta agent. Nie zapisuj na mapie haseł ani kluczy.
 - **Plik eksportu** zawiera całą treść projektu z historią i szkicami. Przechowuj go tak jak samą mapę.
+- **Token GitHuba jest przechowywany jawnie.** Aplikacja potrzebuje samego tokenu, żeby pytać GitHuba, więc baza trzyma go zwykłym tekstem, inaczej niż tokeny agentów. Odczytają go procesy tego samego użytkownika i każdy, kto ma kopię bazy. Daj aplikacji token, który może tylko czytać: token fine-grained ograniczony do repozytoriów projektu, z uprawnieniami tylko do odczytu Pull requests, Commit statuses i Actions. Wymiana albo usunięcie tokenu w ustawieniach, a także usunięcie projektu, nadpisuje go w pliku bazy. Kopie bazy zrobione wcześniej nadal go zawierają, więc gdy token ma przestać działać, odwołaj go także na GitHubie.
 
 ## Zgłaszanie podatności
 

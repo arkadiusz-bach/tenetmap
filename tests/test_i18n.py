@@ -17,6 +17,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
+import github_pulls
 import i18n
 import mcp_transport
 import server
@@ -49,6 +50,8 @@ TRANSLATED = {
     # The tool description that names the assumption collection in both languages.
     "mcp_transport.py": {tool["description"] for tool in mcp_transport.TOOLS if "Założenia" in tool["description"]},
     "scripts/mcp_headers.py": set(),
+    # The words that start a line naming tasks in the description of a pull request, the Polish one too.
+    "github_pulls.py": {github_pulls.MARK_WORDS},
     # Developer tools: English only, not translated.
     "scripts/mcp_client.py": set(),
     "scripts/large_map.py": set(),

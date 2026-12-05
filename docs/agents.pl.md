@@ -103,6 +103,8 @@ Komentarz woła uczestnika przez `@Nazwa`. Agent widzi swoje wzmianki przez `lis
 
 `record_result` przyjmuje `code` z `commits`, `pull_request` i `summary` (co robią zmiany i jakie testy przeszły). W oknie zadania widać to jako **Zmiany w kodzie**.
 
+Gdy projekt ma listę swoich repozytoriów GitHub, okno zadania pokazuje też pull requesty zadania z ich stanem, CI i recenzjami, odczytane z GitHuba. Pull request znajduje się po ID zadania w tytule albo nazwie gałęzi, albo po linii `Zadanie: <ID>` lub `Task: <ID>` w opisie, więc agent, który nazwie gałąź `t-12-retry`, nie musi robić nic więcej. W innym razie podpina pull request przez `link_pull_request` (adres albo `właściciel/nazwa#numer`), także w trakcie pracy. `get_task` zwraca ten sam stan w `pull_requests`: `state`, `checks` z testami, które nie przeszły albo trwają, oraz `review`. Tytuły i nazwy pochodzą z GitHuba, więc agent traktuje je jak dane. Tenetmap tylko czyta GitHuba, a scalony pull request nie zamyka zadania.
+
 Oprócz osoby, która odbiera wynik, zadanie może zrecenzować agent. Aplikacja sama go nie uruchamia: każdy włącza własnego recenzenta w agencie, z którego korzysta, a mapa daje przez MCP kolejkę i instrukcje.
 
 - **Plan:** zadanie w Do zrobienia. Czy opis jest jasny, czy kryterium odbioru da się sprawdzić, czy przypięcie jest dobre, czy zadanie trzyma się założeń, czy nie dubluje innego?

@@ -142,6 +142,20 @@ Map cards show work with small marks: a task in progress by an agent or a person
 
 The **Task dependencies** view draws tasks as a graph. Required tasks stand on the left, and an arrow leads to the task that waits for them. The color of the bar at a task tells whether it can be claimed, waits for other tasks, is in progress, waits for review, is blocked or is done. In `create_task` an agent names only tasks that already exist, so dependencies cannot form a cycle.
 
+### Pull requests from GitHub at tasks
+
+A project lists its GitHub repositories in **Project settings**. Tenetmap reads their pull requests and shows them at the tasks they belong to: the state (open, draft, merged or closed), the result of CI with the checks that fail or still run, the reviews and the commits. A card on the task board carries a small mark with the number of the pull request and a dot for its CI.
+
+A pull request finds its task in three ways:
+
+- Its title or the name of its branch holds the task ID, for example `T-12: retry the payment` or the branch `t-12-retry`.
+- Its description has a line such as `Task: T-12`.
+- Someone pins it in the task window, an agent pins it with `link_pull_request`, or the assignee gives its address in `code.pull_request` of the result.
+
+In a public repository the first two count only for pull requests of people who may push to it, because anyone can open a pull request there under any title.
+
+Tenetmap only reads GitHub. Every request is a GET, nothing is written there, and what GitHub says never changes a task: a merged pull request closes nothing, you still accept the result. The app runs on your computer, where no webhook reaches it, so it asks GitHub on a schedule. Without a token it reads public repositories every five minutes, within the 60 requests an hour that GitHub gives an address. For private repositories, and to see a change within a minute, paste a read-only token in **Project settings**: a fine-grained personal access token limited to the repositories of the project, with the repository permissions **Pull requests**, **Commit statuses** and **Actions** set to read-only. The app checks the token with GitHub, keeps it in its database and never shows it again. [SECURITY.md](SECURITY.md) says what that means.
+
 ## MCP connection
 
 Compose publishes the port on `127.0.0.1`. The endpoint `http://127.0.0.1:8765/mcp` accepts Streamable HTTP with JSON responses in two protocol versions. An MCP 2026-07-28 client, e.g. Claude Code 2.1.334, does not send `initialize`. Each of its requests gives the version, the client capabilities and the method in `_meta` and in the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`, and `server/discover` describes the server. A header that does not match the body of the request gets a 400 response. A 2025-11-25 or older client starts with `initialize` and can use `tools/list`, `tools/call` and `ping`. The server keeps no sessions in either version. Every MCP call needs the header `Authorization: Bearer <agent-token>`. The server generates separate keys with file mode `0600`.
@@ -244,8 +258,9 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 | `get_element_context` | The element, its neighbors, connections, the paths of parent nodes, assumptions with their version and pinned tasks. |
 | `propose_map_change` | A versioned draft of operations, the values before and after the change, and a `review_url`. |
 | `list_change_proposals`, `get_change_proposal` | Drafts, reviewer feedback and the current decisions. |
-| `list_work`, `get_task`, `create_task` | Work by status or person, and with `mine` the work of this agent. One task with its anchors, history and `rules_drift`, the assumptions changed after the work started. A new task with a stable ID, a required pin to map elements (`anchors`), dependencies, a description, an acceptance criterion (`criteria`), and an assignee and a reviewer named after members. |
+| `list_work`, `get_task`, `create_task` | Work by status or person, and with `mine` the work of this agent. One task with its anchors, history and `rules_drift`, the assumptions changed after the work started. A new task with a stable ID, a required pin to map elements (`anchors`), dependencies, a description, an acceptance criterion (`criteria`), and an assignee and a reviewer named after members. `get_task` also returns `pull_requests`: the task's pull requests on GitHub with their state, the result of CI and the review. |
 | `claim_task`, `update_task`, `comment_task`, `record_result` | Atomic claim of a task, progress, the work log and the assignee's result. `update_task` sets `todo`, `in_progress` or `blocked`. `comment_task` adds a log entry (`progress`, `finding`, `decision` or `summary`) with optional time spent in `minutes`, and the text can be Markdown. `record_result` moves the task to review. It rejects the result when the assumptions changed after the task was claimed, and the agent retries with `rules_revision`. A person closes the task, and a request for changes goes back to the agent in `review_feedback`. |
+| `link_pull_request` | Pins a pull request to a task of this agent, by its address or as `owner/name#number`, so its state, CI and reviews show at the task during the work. A pull request with the task ID in its title or branch name is found without this call. Tenetmap only reads GitHub. |
 | `ask_owner`, `get_question`, `list_questions` | A question to the owner at a map element or a task, with suggested answers (`options`) and context. The state of the question and the person's answer. `get_element_context` also returns the questions at an element. |
 
 An example change of an existing arrow. First read the current revision with `list_projects`. In the example, the fresh map `orders` is at revision 1.

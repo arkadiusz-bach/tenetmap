@@ -14,6 +14,7 @@ import agent_access
 import agent_hooks
 import agent_panel
 import agent_usage
+import github_pulls
 import project_settings
 import repo_export
 import inbox
@@ -218,6 +219,15 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_data(200, project_settings.view(q["project"]))
                     except store.NotFound as exc:
                         return self.send_data(404, {"error": str(exc)})
+                if path == "/api/github":
+                    # How the project reads its repositories on GitHub: whether a token is set, and what each
+                    # repository last answered. Never the token.
+                    if self.headers.get("Authorization"):
+                        return self.send_data(403, {"error": _("Only the owner sees the settings of a project.")})
+                    try:
+                        return self.send_data(200, github_pulls.view(q["project"]))
+                    except store.NotFound as exc:
+                        return self.send_data(404, {"error": str(exc)})
                 if path == "/api/project/export":
                     # A whole project with drafts and history, for `tenetmap export`. Agents read the map over MCP.
                     if self.headers.get("Authorization"):
@@ -317,6 +327,7 @@ class Handler(BaseHTTPRequestHandler):
                         confirmed_name=data["confirmed_name"],
                     )
                     project_settings.forget(data["project_id"])
+                    github_pulls.forget(data["project_id"])
                 except store.NotFound as exc:
                     return self.send_data(404, {"error": str(exc)})
             elif path == "/api/project/import":
@@ -333,6 +344,12 @@ class Handler(BaseHTTPRequestHandler):
                 res = self.question(data)
             elif path == "/api/project/settings":
                 res = project_settings.save(data["project_id"], data)
+                github_pulls.wake()  # a repository added to the list is read at once
+            elif path == "/api/github":
+                try:
+                    res = github_pulls.configure(data["project_id"], data)
+                except store.NotFound as exc:
+                    return self.send_data(404, {"error": str(exc)})
             elif path == "/api/agents/login":
                 res = agent_access.start_login(data.get("provider"))
             elif path == "/api/agents/login/cancel":
@@ -401,14 +418,23 @@ class Handler(BaseHTTPRequestHandler):
         # The owner's board: add, edit, move (to a column or a place in the order) and delete tasks.
         if data.get("action") == "create":
             values = {key: data[key] for key in team.TASK_EDIT_FIELDS if key in data and key not in ("label", "anchors")}
-            return team.add_task(data["project_id"], team.owner_name(), data.get("label"), data.get("anchors"),
+            task = team.add_task(data["project_id"], team.owner_name(), data.get("label"), data.get("anchors"),
                                  before=data.get("before"), **values)
+            if task.get("pulls"):
+                github_pulls.look(data["project_id"])
+            return task
         if data.get("action") in ("accept_change", "reject_change"):
-            return team.decide_task_change(data["project_id"], data["task_id"], data["proposal_id"], team.owner_name(),
+            task = team.decide_task_change(data["project_id"], data["task_id"], data["proposal_id"], team.owner_name(),
                                            data["action"] == "accept_change", data.get("note", ""))
+            if data["action"] == "accept_change" and task.get("pulls"):
+                github_pulls.look(data["project_id"])
+            return task
         if data.get("action") == "edit":
-            return team.edit_task(data["project_id"], data["task_id"], team.owner_name(), data.get("values"),
+            task = team.edit_task(data["project_id"], data["task_id"], team.owner_name(), data.get("values"),
                                   data.get("expected_updated_at"))
+            if isinstance(data.get("values"), dict) and data["values"].get("pulls"):
+                github_pulls.look(data["project_id"])  # a pinned pull request shows its state without a wait
+            return task
         if data.get("action") == "move":
             return team.move_task(data["project_id"], data["task_id"], team.owner_name(), data.get("status"),
                                   data.get("before"), data.get("feedback", ""), data.get("expected_updated_at"))
@@ -508,6 +534,8 @@ class Handler(BaseHTTPRequestHandler):
         data = store.ui_snapshot(q.get("project", "orders"), q.get("since"))
         if not data.get("unchanged"):
             data.update(members=team.members(), me=team.owner_name())
+            if data.get("project"):
+                data["pulls"] = github_pulls.summary(data["project"]["id"], data["project"]["tasks"])
         providers = ["Local demo"] + [
             name for name in ("Codex", "Claude") if shutil.which(name.lower())
         ]
@@ -527,6 +555,7 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1", "0.0.0.0"])
     args = parser.parse_args()
     init()
+    github_pulls.start()
     origin = f"http://127.0.0.1:{args.port}"
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.origin = origin

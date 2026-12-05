@@ -4,6 +4,7 @@ Each tests/fixtures/schema-N.sql is a dump of a database that the code of schema
 (tests/fixtures/make_schema_fixture.py). Before adding migration N + 1, dump schema N with that script.
 """
 
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -12,12 +13,16 @@ import unittest
 from unittest.mock import patch
 
 import agent_hooks
+import github_pulls
 import store
 import team
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # Tables that hold what people and agents wrote. A migration may add tables and columns, never change these rows.
-TABLES = ("projects", "proposals", "versions", "decisions", "results", "members", "hook_sessions")
+TABLES = ("projects", "proposals", "versions", "decisions", "results", "members", "hook_sessions", "github_access")
+# What the mirror of tasks as GitHub issues kept, up to schema 3.
+MIRROR_TABLES = {"github_config", "github_issues", "github_labels", "github_comments", "github_writes",
+                 "github_worker"}
 
 
 def dumps():
@@ -97,13 +102,15 @@ class MigrationTest(unittest.TestCase):
         _, before = snapshot(path)
         store.projects()
         version, after = snapshot(path)
-        self.assertEqual((version, after), (store.SCHEMA_VERSION, before))
+        self.assertEqual(version, store.SCHEMA_VERSION)
+        # Schema 5 reads pull requests with a token of its own: the token of the mirror is not carried over.
+        self.assertEqual(after, {**before, "github_access": []})
         db = sqlite3.connect(path)
         try:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         finally:
             db.close()
-        self.assertEqual({name for name in tables if name.startswith("github")}, set())
+        self.assertEqual(tables & MIRROR_TABLES, set())
         for file in path.parent.iterdir():  # the database and what SQLite keeps next to it
             self.assertNotIn(token.encode(), file.read_bytes(), file.name)
 
@@ -159,6 +166,21 @@ class MigrationTest(unittest.TestCase):
                 self.assertEqual(store.proposal(questions[0]["draft_id"])["status"], "pending")
                 if number >= 3:
                     self.assertEqual([s["session_id"] for s in agent_hooks.sessions("orders")], ["fixture-session"])
+
+    def test_github_connection_and_its_copy_survive(self):
+        for number in sorted(dumps()):
+            if number < 5:  # schema 5 introduced pull requests at tasks
+                continue
+            with self.subTest(schema=number):
+                self.database(number)
+                view = github_pulls.view("orders")
+                self.assertEqual((view["connected"], view["login"]), (True, "ola"))
+                self.assertEqual([(repo["repo"], repo["pulls"]) for repo in view["repos"]], [("acme/orders", 1)])
+                self.assertNotIn("fixture_github_token", json.dumps(view))
+                pulls = github_pulls.summary("orders", store.map_data("orders")["tasks"])["tasks"]["t-retry"]
+                self.assertEqual([(pull["number"], pull["state"], pull["link"], pull["checks"]["state"],
+                                   pull["review"]["state"]) for pull in pulls],
+                                 [(7, "open", "title", "success", "changes_requested")])
 
 
 if __name__ == "__main__":

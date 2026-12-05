@@ -71,6 +71,7 @@ export const FIELD_NAMES = {
   checklist: t('checklist'),
   start: t('start'),
   due: t('due date'),
+  pulls: t('pull requests'),
 };
 
 // An old or a new value of a field in the history of edits.

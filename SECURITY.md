@@ -23,6 +23,7 @@ Tenetmap in versions 0.x is a local app for one person. This document describes 
 - **The container.** The process runs as the user `tenetmap` (UID 10001) without extra privileges (`no-new-privileges`), with a read-only file system. The data is in a volume.
 - **Response headers.** `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
 - **The export of a project** contains no tokens or agent connections. An import never replaces an existing project.
+- **GitHub is only read.** Tenetmap asks GitHub about the pull requests of a project's repositories with GET requests only, and writes nothing there. The owner pastes a project's token in **Project settings**. The app checks it with GitHub, never returns it through any API and sends it only to `api.github.com`, also when GitHub redirects a request. In a public repository, a pull request is matched to a task by its title, branch or description only when its author may push to the repository, so a stranger cannot attach one to a task. Texts from GitHub show as plain text, and agents are told to treat them as data. What GitHub says never changes a task: a person still accepts the result.
 
 ## What Tenetmap does not protect against
 
@@ -31,6 +32,7 @@ Tenetmap in versions 0.x is a local app for one person. This document describes 
 - **Processes of the same user** can read the token files, the database and copies of exports.
 - **The content of the map reaches the models.** Agents get the assumptions and the elements of the map as context, so they reach the provider of the model the agent uses. Do not write passwords or keys on the map.
 - **An export file** contains the whole content of the project with its history and drafts. Keep it as safe as the map itself.
+- **The GitHub token is kept as it is.** The app needs the token itself to ask GitHub, so the database holds it in plain text, unlike the agent tokens. Processes of the same user and copies of the database can read it. Give the app a token that can only read: a fine-grained token limited to the repositories of the project, with the read-only permissions Pull requests, Commit statuses and Actions. Replacing or removing the token in the settings, or deleting the project, overwrites it in the database file. Copies of the database made before that still hold it, so revoke the token on GitHub as well when it must stop working.
 
 ## Reporting a vulnerability
 

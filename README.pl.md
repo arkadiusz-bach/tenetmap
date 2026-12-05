@@ -142,6 +142,20 @@ Karty mapy pokazują pracę małymi znacznikami: zadanie w toku agenta albo czł
 
 Widok **Zależności zadań** rysuje zadania jako graf. Zadania poprzedzające stoją po lewej, a strzałka prowadzi do zadania, które na nie czeka. Kolor paska przy zadaniu mówi, czy można je podjąć, czy czeka na inne zadania, jest w toku, czeka na recenzję, jest zablokowane albo zakończone. W `create_task` agent wskazuje tylko zadania, które już istnieją, więc zależności nie tworzą cyklu.
 
+### Pull requesty z GitHuba przy zadaniach
+
+Projekt ma listę swoich repozytoriów GitHub w **Ustawieniach projektu**. Tenetmap czyta ich pull requesty i pokazuje je przy zadaniach, do których należą: stan (otwarty, szkic, scalony albo zamknięty), wynik CI z testami, które nie przeszły albo jeszcze trwają, recenzje i commity. Karta na tablicy zadań ma mały znaczek z numerem pull requesta i kropką stanu CI.
+
+Pull request trafia do swojego zadania na trzy sposoby:
+
+- Jego tytuł albo nazwa gałęzi zawiera ID zadania, na przykład `T-12: ponowienie płatności` albo gałąź `t-12-retry`.
+- Jego opis ma linię w rodzaju `Zadanie: T-12` albo `Task: T-12`.
+- Ktoś podpina go w oknie zadania, agent podpina go przez `link_pull_request` albo wykonawca podaje jego adres w `code.pull_request` wyniku.
+
+W publicznym repozytorium dwa pierwsze sposoby działają tylko dla pull requestów osób, które mogą wypychać do niego zmiany, bo pull request z dowolnym tytułem może tam otworzyć każdy.
+
+Tenetmap tylko czyta GitHuba. Każde zapytanie to GET, nic nie jest tam zapisywane, a to, co mówi GitHub, nigdy nie zmienia zadania: scalony pull request niczego nie zamyka, wynik nadal przyjmujesz Ty. Aplikacja działa na Twoim komputerze, do którego nie dotrze żaden webhook, więc pyta GitHuba co jakiś czas. Bez tokenu czyta publiczne repozytoria co pięć minut, w ramach 60 zapytań na godzinę, które GitHub daje jednemu adresowi. Dla prywatnych repozytoriów, i żeby widzieć zmianę w ciągu minuty, wklej w **Ustawieniach projektu** token tylko do odczytu: token fine-grained ograniczony do repozytoriów projektu, z uprawnieniami repozytorium **Pull requests**, **Commit statuses** i **Actions** ustawionymi na odczyt. Aplikacja sprawdza token na GitHubie, trzyma go w swojej bazie i nigdy więcej go nie pokazuje. Co to oznacza, opisuje [docs/security.pl.md](docs/security.pl.md).
+
 ## Połączenie MCP
 
 Compose publikuje port na `127.0.0.1`. Endpoint `http://127.0.0.1:8765/mcp` przyjmuje Streamable HTTP z odpowiedziami JSON w dwóch wersjach protokołu. Klient MCP 2026-07-28, np. Claude Code 2.1.334, nie wysyła `initialize`. Każde jego żądanie podaje wersję, możliwości klienta i metodę w `_meta` oraz w nagłówkach `MCP-Protocol-Version`, `Mcp-Method` i `Mcp-Name`, a `server/discover` opisuje serwer. Niezgodność nagłówka z treścią żądania kończy się odpowiedzią 400. Klient 2025-11-25 i starszy zaczyna od `initialize` i może użyć `tools/list`, `tools/call` oraz `ping`. Serwer nie prowadzi sesji w żadnej z wersji. Każde wywołanie MCP wymaga nagłówka `Authorization: Bearer <token-agenta>`. Serwer generuje osobne klucze z prawami pliku `0600`.
@@ -244,8 +258,9 @@ Zamiast zmiennej `.mcp.json` może odczytać token poleceniem `headersHelper`: `
 | `get_element_context` | Element, sąsiedzi, połączenia, ścieżki węzłów nadrzędnych, założenia z wersją i przypięte zadania. |
 | `propose_map_change` | Wersjonowany szkic operacji, wartości przed i po zmianie oraz `review_url`. |
 | `list_change_proposals`, `get_change_proposal` | Szkice, uwagi recenzenta i aktualne decyzje. |
-| `list_work`, `get_task`, `create_task` | Praca według statusu lub osoby, a z `mine` praca tego agenta. Jedno zadanie z przypięciami, historią i `rules_drift`, czyli założeniami zmienionymi po podjęciu pracy. Nowe zadanie ze stabilnym ID, wymaganym przypięciem do elementów mapy (`anchors`), zależnościami, opisem, kryterium odbioru (`criteria`), wykonawcą i recenzentem podanymi po nazwie uczestnika. |
+| `list_work`, `get_task`, `create_task` | Praca według statusu lub osoby, a z `mine` praca tego agenta. Jedno zadanie z przypięciami, historią i `rules_drift`, czyli założeniami zmienionymi po podjęciu pracy. Nowe zadanie ze stabilnym ID, wymaganym przypięciem do elementów mapy (`anchors`), zależnościami, opisem, kryterium odbioru (`criteria`), wykonawcą i recenzentem podanymi po nazwie uczestnika. `get_task` zwraca też `pull_requests`: pull requesty zadania na GitHubie z ich stanem, wynikiem CI i recenzją. |
 | `claim_task`, `update_task`, `comment_task`, `record_result` | Atomowe podjęcie zadania, postęp, dziennik pracy i wynik wykonawcy. `update_task` ustawia `todo`, `in_progress` albo `blocked`. `comment_task` dopisuje wpis dziennika (`progress`, `finding`, `decision` albo `summary`) z opcjonalnym czasem pracy w `minutes`; treść może być Markdownem. `record_result` przesuwa zadanie do recenzji. Odrzuca wynik, gdy po podjęciu zadania zmieniły się założenia; agent ponawia go z `rules_revision`. Zadanie kończy człowiek, a prośba o poprawki wraca do agenta w `review_feedback`. |
+| `link_pull_request` | Podpina pull request do zadania tego agenta, przez adres albo jako `właściciel/nazwa#numer`, żeby jego stan, CI i recenzje były widoczne przy zadaniu w trakcie pracy. Pull request z ID zadania w tytule albo nazwie gałęzi znajduje się bez tego wywołania. Tenetmap tylko czyta GitHuba. |
 | `ask_owner`, `get_question`, `list_questions` | Pytanie do właściciela przy elemencie mapy lub zadaniu, z proponowanymi odpowiedziami (`options`) i kontekstem. Stan pytania i odpowiedź człowieka. Pytania przy elemencie zwraca też `get_element_context`. |
 
 Przykład zmiany istniejącej strzałki. Najpierw pobierz aktualną rewizję przez `list_projects`. W przykładzie świeża mapa `orders` ma rewizję 1.
