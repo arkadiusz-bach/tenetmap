@@ -202,7 +202,7 @@ func snapshot(t *testing.T, root string) []string {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
-		if rel == ".git" && d.IsDir() {
+		if d.Name() == ".git" && d.IsDir() { // its contents depend on the version of git, and tenetmap never writes there
 			return filepath.SkipDir
 		}
 		info, _ := d.Info()

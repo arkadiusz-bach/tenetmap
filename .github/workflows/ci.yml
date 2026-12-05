@@ -63,7 +63,7 @@ jobs:
         run: docker build --target standalone -t tenetmap:ci .
       - name: Install Playwright with Chromium
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.65.3
+          npm install --no-save --no-audit --no-fund playwright@1.65.2
           npx playwright install --with-deps chromium
       - name: MCP 2025-11-25 on a fresh server
         run: |

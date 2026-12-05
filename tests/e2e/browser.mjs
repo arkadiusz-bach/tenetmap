@@ -1,6 +1,6 @@
 // The owner approves an agent's draft in Chromium: the last step of the end-to-end check, after tests/e2e (step mcp)
 // left a draft of the map orders. It needs Playwright with Chromium:
-//   npm install --no-save playwright@1.65.3 && npx playwright install chromium
+//   npm install --no-save playwright@1.65.2 && npx playwright install chromium
 //   node tests/e2e/browser.mjs http://127.0.0.1:8798
 import { chromium } from 'playwright';
 
