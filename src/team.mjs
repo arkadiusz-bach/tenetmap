@@ -1,6 +1,9 @@
 // Pure helpers for people, agent connections and the owner's view of work. Tested in tests/team.test.mjs.
 import { language, t } from './i18n.mjs';
 
+// An address from server data becomes a link only when it is a plain http(s) address.
+export const safeUrl = (url) => (/^https?:\/\//.test(String(url || '')) ? url : undefined);
+
 // The owner's name until they give theirs.
 export const LOCAL_REVIEWER = 'Local reviewer';
 // Drafts and decisions saved under the name from before the translation still count as the owner's.

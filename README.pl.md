@@ -233,7 +233,7 @@ Zamiast zmiennej `.mcp.json` może odczytać token poleceniem `headersHelper`: `
 | `get_element_context` | Element, sąsiedzi, połączenia, ścieżki węzłów nadrzędnych, założenia z wersją i przypięte zadania. |
 | `propose_map_change` | Wersjonowany szkic operacji, wartości przed i po zmianie oraz `review_url`. |
 | `list_change_proposals`, `get_change_proposal` | Szkice, uwagi recenzenta i aktualne decyzje. |
-| `list_work`, `get_task`, `create_task` | Praca według statusu lub osoby, a z `mine` praca tego agenta. Jedno zadanie z przypięciami, historią i `rules_drift`, czyli założeniami zmienionymi po podjęciu pracy. Przy projekcie połączonym z GitHubem także `issue`, czyli numer i adres issue zadania. Nowe zadanie ze stabilnym ID, wymaganym przypięciem do elementów mapy (`anchors`), zależnościami, opisem, kryterium odbioru (`criteria`), wykonawcą i recenzentem podanymi po nazwie uczestnika. |
+| `list_work`, `get_task`, `create_task` | Praca według statusu lub osoby, a z `mine` praca tego agenta. Jedno zadanie z przypięciami, historią i `rules_drift`, czyli założeniami zmienionymi po podjęciu pracy. Nowe zadanie ze stabilnym ID, wymaganym przypięciem do elementów mapy (`anchors`), zależnościami, opisem, kryterium odbioru (`criteria`), wykonawcą i recenzentem podanymi po nazwie uczestnika. |
 | `claim_task`, `update_task`, `comment_task`, `record_result` | Atomowe podjęcie zadania, postęp, dziennik pracy i wynik wykonawcy. `update_task` ustawia `todo`, `in_progress` albo `blocked`. `comment_task` dopisuje wpis dziennika (`progress`, `finding`, `decision` albo `summary`) z opcjonalnym czasem pracy w `minutes`; treść może być Markdownem. `record_result` przesuwa zadanie do recenzji. Odrzuca wynik, gdy po podjęciu zadania zmieniły się założenia; agent ponawia go z `rules_revision`. Zadanie kończy człowiek, a prośba o poprawki wraca do agenta w `review_feedback`. |
 | `ask_owner`, `get_question`, `list_questions` | Pytanie do właściciela przy elemencie mapy lub zadaniu, z proponowanymi odpowiedziami (`options`) i kontekstem. Stan pytania i odpowiedź człowieka. Pytania przy elemencie zwraca też `get_element_context`. |
 
@@ -286,40 +286,6 @@ Poniższa operacja do `propose_map_change` osadza sekwencję we wskazanym węźl
 
 Sekwencja mieści od 2 do 8 uczestników o unikalnych nazwach do 60 znaków oraz od 1 do 40 komunikatów o treści do 160 znaków. Aby usunąć sekwencję, zaproponuj zmianę `values.sequence` na `null`. Szczegółowy tekst węzła zapisuje się w `values.description`, a założenia w `values.assumptions`.
 
-## Synchronizacja z GitHubem
-
-Projekt można połączyć z repozytorium na GitHubie. Od tej chwili aplikacja sama utrzymuje tam aktualną kopię projektu i nie ma żadnego przycisku synchronizacji. W menu **⋯** obok nazwy projektu wybierz **Integracja z GitHubem…**, podaj repozytorium w postaci `właściciel/nazwa` i wklej token dostępu. Zapis od razu sprawdza token, dostęp do repozytorium i włączone Issues, więc błąd widać jeszcze w formularzu.
-
-Token utwórz jako **fine-grained personal access token** tylko dla tego repozytorium, z uprawnieniami **Issues: Read and write** i **Contents: Read and write**. Uprawnienie **Metadata: Read-only** GitHub dodaje sam. Token klasyczny potrzebuje zakresu `repo`, a przy publicznym repozytorium wystarczy `public_repo`. Publiczne repozytorium wymaga osobnej zgody w formularzu, bo zadania, komentarze i mapa byłyby widoczne dla wszystkich. Commity kopii mapy aplikacja podpisuje adresem noreply Twojego konta na GitHubie, więc nie pokazują Twojego adresu e-mail.
-
-| W aplikacji | Na GitHubie |
-|---|---|
-| Zadanie | Issue z opisem, kryterium odbioru, miejscem na mapie, zależnościami, pytaniami do właściciela, wynikiem i uwagami do poprawy |
-| Stan zadania | Etykieta `stan: do zrobienia`, `stan: w toku`, `stan: zablokowane` albo `stan: do recenzji`. Przyjęty wynik zamyka issue jako ukończone |
-| Projekt, wykonawca i elementy mapy | Etykiety `projekt: …`, `wykonawca: …` i `mapa: …`, do sześciu elementów na zadanie |
-| Priorytet | Etykieta `priorytet: pilny`, `priorytet: wysoki`, `priorytet: średni` albo `priorytet: niski` |
-| Etykiety zadania | Etykiety o tych samych nazwach, w kolorach z tablicy zadań. Etykieta, którą repozytorium już ma, zostaje taka, jaka jest |
-| Wynik albo pytanie czeka na właściciela | Etykieta `czeka na Ciebie` i przypisanie issue do loginu podanego w ustawieniach |
-| Założenia zmienione po podjęciu zadania | Etykieta `założenia zmienione` |
-| Dziennik pracy: zmiany stanu, wpisy agentów, pytania i odpowiedzi | Komentarze w issue |
-| Wymagane zadania | Powiązania „blocked by”. Gdy repozytorium ich nie obsługuje, zależności zostają w treści issue |
-| Usunięte zadanie | Issue zamknięte jako nieplanowane, z komentarzem. Zadanie, które wraca pod tym samym ID, otwiera je ponownie |
-| Mapa, założenia i pełna kopia projektu | Pliki `ID/map.json`, `ID/rules.md` i `ID/project.json` w gałęzi `tenetmap` |
-
-Etykiety i komentarze mają język wybrany w ustawieniach integracji. Tabela pokazuje polskie.
-
-**Każde pole ma jednego właściciela.** Aplikacja jest źródłem prawdy dla pracy. Nadpisuje na GitHubie tytuł, treść i stan issue oraz własne etykiety. Etykiety, przypisania, kamienie milowe i komentarze dodane przez ludzi na GitHubie zostawia, więc issue można tam dodatkowo porządkować własnymi etykietami i tablicami. Etykiety zadań mają zwykłe nazwy, np. `bug`, dlatego aplikacja zdejmuje z issue tylko te, które sama tam założyła, a etykieta o tej samej nazwie dodana ręcznie do innego issue zostaje. Ręczną zmianę tytułu, treści albo stanu issue aplikacja cofnie przy najbliższej zmianie tego zadania.
-
-**Komentarze z GitHuba wracają do aplikacji.** Komentarz napisany w issue przez właściciela repozytorium, członka organizacji albo współpracownika trafia do historii zadania z oznaczeniem **z GitHuba** i linkiem do oryginału. Komentarze pozostałych osób zostają tylko na GitHubie, żeby obcy tekst nie trafiał do agentów.
-
-**Tempo.** Zmiany z aplikacji trafiają na GitHuba w ciągu kilku sekund, a nowe komentarze z GitHuba aplikacja odczytuje co pół minuty. Pliki w gałęzi zapisuje po każdej zatwierdzonej zmianie mapy, a przy zmianach samych zadań najwyżej co 15 minut. Wysyła najwyżej jedną zmianę na sekundę i 400 na godzinę, żeby zmieścić się w limitach GitHuba, więc pierwsza synchronizacja dużego projektu może dokończyć się po przerwie. Brak sieci, restart albo limit tylko opóźniają synchronizację. Po wznowieniu aplikacja porównuje stan i wysyła różnicę, bez podwójnych issue i komentarzy.
-
-Stan synchronizacji widać w oknie integracji i na plakietce **GitHub** nad tablicą zadań. Karta zadania pokazuje numer issue, a okno zadania link do niego. Kropka przy menu **⋯** oznacza, że synchronizacja wymaga uwagi, np. token wygasł.
-
-**Odłączenie** usuwa z aplikacji token i powiązania. Issue, komentarze, etykiety i gałąź zostają na GitHubie, bo aplikacja niczego stamtąd nie usuwa. Po ponownym połączeniu z tym samym repozytorium aplikacja rozpoznaje swoje issue po ukrytym znaczniku w treści i nie tworzy ich drugi raz. Aby odtworzyć projekt z kopii, pobierz `ID/project.json` z gałęzi `tenetmap` i uruchom `tenetmap import project.json`.
-
-Token jest zapisany w bazie aplikacji. Ograniczenia opisuje [docs/security.pl.md](docs/security.pl.md).
-
 ## Dane, nowe demo i klucze
 
 Baza `/data/map.sqlite3` przechowuje zatwierdzone mapy, zadania, historię, wersje szkiców i decyzje. Nazwany wolumen należy do projektu Compose. Proces aplikacji działa jako użytkownik `tenetmap` (UID 10001). Kod i zbudowany frontend znajdują się w obrazie.
@@ -369,8 +335,6 @@ docker compose exec -T tenetmap python -m unittest discover -s tests -v
 CI w `.github/workflows/ci.yml` uruchamia testy Python i JS oraz buduje frontend i obraz. Na świeżym kontenerze przechodzi scenariusz MCP w obu wersjach protokołu, eksport i import projektu oraz zatwierdzenie szkicu agenta w przeglądarce (`tests/e2e_scenario.py`). Polecenia, którymi uruchomisz ten scenariusz lokalnie, są na początku tego pliku.
 
 Testy magazynu korzystają z odrębnych tymczasowych baz. Obejmują nieaktualną wersję mapy, podwójną akceptację, atomowość operacji, równoległe przejęcie zadania, poprawki szkicu i zachowanie zadania po usunięciu jego grupy.
-
-Synchronizację z GitHubem sprawdza `tests/test_github_sync.py` na lokalnej atrapie API (`tests/github_fake.py`), więc testy niczego nie wysyłają do GitHuba. Obejmują m.in. pierwszą synchronizację, limity żądań, utraconą odpowiedź, usunięte issue, brak uprawnień, kopię w gałęzi i komentarze z GitHuba. Atrapę uruchomisz też ręcznie poleceniem `python tests/github_fake.py 8799`. Aplikację kieruje na nią zmienna `TENETMAP_GITHUB_API=http://127.0.0.1:8799`.
 
 We wcześniejszej wersji prototypu na osobnej instancji sprawdzono połączenie z oficjalnym Python MCP SDK 1.30.0. Dwie sesje wykryły narzędzia dostępne w tej wersji i odczytały kontekst strzałki. Klient zgłosił i poprawił szkic nowego diagramu oraz zgłosił zmianę istniejącej mapy. Druga sesja zobaczyła opublikowany diagram po decyzji recenzenta. Serwer odrzucił akceptację nieaktualnej wersji i próbę akceptacji poświadczeniem agenta. Przy równoczesnym podjęciu jednego zadania wygrał jeden klient. Powtórzenie wyniku z tym samym kluczem zapisało jedno zdarzenie. Restart zachował zatwierdzony diagram.
 

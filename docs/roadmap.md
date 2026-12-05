@@ -28,7 +28,6 @@ Tenetmap is one project map that people and agents keep to. On a large project, 
 - **Connecting a repository.** `tenetmap connect` prepares the hooks and the MCP server for Claude Code and Codex, and `tenetmap doctor` checks the connection.
 - **A copy of a project.** `tenetmap export` and `tenetmap import` move a project in a JSON file, without tokens.
 - **Running.** Docker Compose, SQLite with numbered schema migrations, Python and JS tests, CI on GitHub Actions, and a large map generator with measurements in the README.
-- **A copy on GitHub.** A project connected to a repository has an automatic copy there: tasks as issues with labels for the state, the assignee and the place on the map, the work log in comments, dependencies as “blocked by”, and the map, the assumptions and a full export in a separate branch. Comments from GitHub come back to the history of tasks. Details: [README.md](../README.md#syncing-with-github).
 
 ## 3. What is missing
 
@@ -91,7 +90,7 @@ An external agent connects to the Tenetmap MCP server as a client. The entry poi
 
 Deferred. The owner of the project chooses when.
 
-**Done ahead of the order: a copy of the project on GitHub.** After the repository and a token are given, the app keeps the issues of tasks, labels, comments from the work log, “blocked by” links and the files of the project in a separate branch, and saves comments from GitHub in the history of tasks (`github_sync.py`, described in [README.md](../README.md#syncing-with-github)). It uses the owner's personal token and polls GitHub every half minute. The points below are still to be done. A GitHub App and webhooks from point 3 can later replace the token and the polling.
+**Tasks are not copied to GitHub.** A mirror of tasks as issues, with the map as files in a branch, was built ahead of the order and then removed: tasks live only in the app, so the work has one source of truth ([decisions.md](decisions.md)). GitHub joins through pull requests. That is point 3 below and the next step of this stage.
 
 1. **Links between the code and the map.** A `.tenetmap/bindings.yml` file in the code repository assigns path patterns to the IDs of elements and assumptions. The file has a version, and the result of an analysis gives the rule that matched.
 2. **A local analysis.** `tenetmap impact --base main` points to the elements and assumptions touched by a diff. It takes renamed files into account and lists the files without a rule. The MCP tool `get_change_impact` and the filter **Impact of this change** use the same module.
@@ -135,7 +134,7 @@ To do:
 | 2 | Stage C: the panel, `tenetmap connect`, MCP | Medium | Connecting a repository and the MCP protocol are done. The panel on a large map and the trial with Codex remain |
 | 3 | Stage E: preparing release 0.1.0 | Large | The license, the language, migrations, CI and security are done. Releases, documentation for newcomers and the demo remain |
 | 4 | Stage B: one model of assumptions and decisions | Medium | Can go into release 0.2 |
-| 5 | Stage D: code and GitHub | Very large | The copy of tasks and the map on GitHub works. The rest after the owner's decision |
+| 5 | Stage D: code and GitHub | Very large | Pull requests at tasks come first. The rest after the owner's decision |
 
 The sizes are relative. The proposed first release, 0.1.0, covers what works today and stages A, C and E. The main value of Tenetmap, agents that keep to the assumptions and a person who directs their work, works without GitHub. Versions 0.x run locally for one person. A team server with sign-in comes after the first users.
 

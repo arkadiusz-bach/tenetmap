@@ -51,7 +51,6 @@ import { makeGroupIndex, makeGroupTrails } from './groupMembership.mjs';
 import MapEditor from './MapEditor.jsx';
 import AgentPanel, { DEMO_AGENTS, DRAFT_AGENTS, agentLabel, draftAgent } from './AgentPanel.jsx';
 import ProjectMenu from './ProjectMenu.jsx';
-import GitHubSync from './GitHubSync.jsx';
 import ProjectSwitcher from './ProjectSwitcher.jsx';
 import ProjectSettings from './ProjectSettings.jsx';
 import UserMenu from './UserMenu.jsx';
@@ -903,8 +902,6 @@ function App() {
   // People, agent connections and tasks are saved on the server; each request reloads the page state.
   const me = snapshot?.me || LOCAL_REVIEWER,
     members = snapshot?.members || EMPTY_LIST;
-  // The mirror of this project on GitHub: its state and the issue of each task, or null while it is not connected.
-  const github = (snapshot?.project?.id === pid && snapshot.github) || null;
   // Work on the current map level: marks on cards and arrows, and the filters that highlight it.
   const work = useMemo(
     () =>
@@ -1554,7 +1551,6 @@ function App() {
                         )}
                         {!review && publishedProject.revision > 0 && (
                           <ProjectMenu name={publishedProject.name} disabled={busy}
-                            github={github} onGitHub={() => setOpenModal('github')}
                             onSettings={() => navigate('settings')}
                             onDelete={() => {
                               setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
@@ -2205,7 +2201,7 @@ function App() {
               {page === 'board' && (
                 <section className="listboard">
                   <TaskBoard tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
-                    busy={busy} onOpen={(task) => openTask(task)} github={github} onGitHub={() => setOpenModal('github')}
+                    busy={busy} onOpen={(task) => openTask(task)}
                     request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
                     requestAll={(bodies) => teamRequestAll('/api/task', bodies.map((body) => ({ project_id: pid, ...body })))} />
                 </section>
@@ -2262,7 +2258,6 @@ function App() {
                 <ProjectSettings
                   key={pid}
                   project={publishedProject}
-                  github={github}
                   api={api}
                   busy={busy}
                   onDelete={publishedProject.revision > 0 ? () => {
@@ -2406,7 +2401,6 @@ function App() {
               share: t('Link to the element'),
               new: t('New project'),
               'delete-project': t('Delete the project “{name}”?', { name: deleteTarget?.name }),
-              github: t('GitHub integration'),
               diagram: t('New subdiagram'),
               tags: t('Filter by tags'),
               'attach-rule': t('Link an existing node'),
@@ -2418,7 +2412,6 @@ function App() {
           }}
         >
           {error && <p className="alert">{error}</p>}
-          {modal === 'github' && <GitHubSync project={publishedProject} summary={github} api={api} />}
           {modal === 'delete-project' && (
             <>
               <p>{t('This permanently deletes the map, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}</p>
@@ -2552,7 +2545,6 @@ function App() {
               members={members}
               me={me}
               busy={busy}
-              issue={github?.issues?.[taskDetail.id]}
               request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
               onQuestion={questionProps.request}
               onClose={() => setModal('')}

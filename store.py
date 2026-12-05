@@ -121,8 +121,17 @@ def _hook_sessions_table(db):
                started_at TEXT NOT NULL,seen_at TEXT NOT NULL,PRIMARY KEY(project_id,session_id))""")
 
 
+def _drop_github_mirror(db):
+    """Schema 4: tasks are no longer mirrored as GitHub issues. The tables of the mirror go, and so does the
+    access token each connection stored: the freed pages are overwritten, so the token does not stay in the file."""
+    db.execute("PRAGMA secure_delete=ON")
+    for table in ("github_config", "github_issues", "github_labels", "github_comments", "github_writes",
+                  "github_worker"):
+        db.execute(f"DROP TABLE IF EXISTS {table}")
+
+
 # MIGRATIONS[n] upgrades a database from schema n - 1 to n, inside the initialization transaction.
-MIGRATIONS = {2: _members_table, 3: _hook_sessions_table}
+MIGRATIONS = {2: _members_table, 3: _hook_sessions_table, 4: _drop_github_mirror}
 SCHEMA_VERSION = max(MIGRATIONS)
 
 
@@ -1585,12 +1594,10 @@ def update_task(project_id, task_id, actor, status=None, note=None):
         return task
 
 
-def comment_task(project_id, task_id, actor, comment, kind="progress", minutes=None, *, origin=None, reply_to=None,
-                 mentions=None):
+def comment_task(project_id, task_id, actor, comment, kind="progress", minutes=None, *, reply_to=None, mentions=None):
     """Add an entry to a task's work log: what the agent did, found or decided while working.
     minutes is the time spent on the step being described. Any project member, the owner too,
-    may comment; the log stays in the task history next to status changes. origin names the
-    outside service a comment came from (github_sync.py), so it is not sent back there."""
+    may comment; the log stays in the task history next to status changes."""
     _text(actor, "actor")
     _text(comment, "comment")
     if kind not in TASK_COMMENT_KINDS:
@@ -1598,8 +1605,6 @@ def comment_task(project_id, task_id, actor, comment, kind="progress", minutes=N
     if minutes is not None and (type(minutes) is not int or not 0 < minutes <= 24 * 60):
         raise ValueError(_("Give the time of work in minutes, from 1 to 1440."))
     extra = {"minutes": minutes} if minutes else {}
-    if origin:
-        extra["origin"] = origin
     if mentions:
         extra["mentions"] = list(mentions)
     with _transaction(True) as db:

@@ -14,7 +14,6 @@ import agent_access
 import agent_hooks
 import agent_panel
 import agent_usage
-import github_sync
 import project_settings
 import i18n
 from i18n import _
@@ -204,11 +203,6 @@ class Handler(BaseHTTPRequestHandler):
                     if self.headers.get("Authorization"):
                         return self.send_data(403, {"error": _("Only the owner sees the state of agent access.")})
                     return self.send_data(200, agent_access.login_state())
-                if path == "/api/github":
-                    # The connection of a project to GitHub as the owner set it up. The token never leaves the server.
-                    if self.headers.get("Authorization"):
-                        return self.send_data(403, {"error": _("Only the owner sets up the GitHub integration.")})
-                    return self.send_data(200, github_sync.view(q["project"]))
                 if path == "/api/project/settings":
                     # Repositories and other settings of a project, edited on its settings page.
                     if self.headers.get("Authorization"):
@@ -304,8 +298,6 @@ class Handler(BaseHTTPRequestHandler):
                 res = self.members(data)
             elif path == "/api/question":
                 res = self.question(data)
-            elif path == "/api/github":
-                res = self.github(data)
             elif path == "/api/project/settings":
                 res = project_settings.save(data["project_id"], data)
             elif path == "/api/agents/login":
@@ -403,18 +395,6 @@ class Handler(BaseHTTPRequestHandler):
             return team.draft_rule(data["project_id"], data["question_id"], team.owner_name(), data["text"])
         raise ValueError(_("Unknown operation on a question."))
 
-    def github(self, data):
-        """The owner connects a project to a GitHub repository, pauses the mirror or disconnects it.
-        The access token is stored with the connection and is never sent back."""
-        action = data.get("action")
-        if action == "save":
-            return github_sync.configure(data["project_id"], data)
-        if action == "disconnect":
-            return github_sync.disconnect(data["project_id"])
-        if action == "retry":
-            return github_sync.retry(data["project_id"])
-        raise ValueError(_("Unknown operation on the GitHub integration."))
-
     def members(self, data):
         """People and agent connections. A new token appears once, in this response only."""
         action = data.get("action")
@@ -490,9 +470,6 @@ class Handler(BaseHTTPRequestHandler):
         data = store.ui_snapshot(q.get("project", "orders"), q.get("since"))
         if not data.get("unchanged"):
             data.update(members=team.members(), me=team.owner_name())
-            if data.get("project"):
-                # Issue links of the tasks and the state of the mirror; None while the project is not connected.
-                data["github"] = github_sync.summary(data["project"]["id"])
         providers = ["Local demo"] + [
             name for name in ("Codex", "Claude") if shutil.which(name.lower())
         ]
@@ -512,7 +489,6 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1", "0.0.0.0"])
     args = parser.parse_args()
     init()
-    github_sync.start()  # mirrors connected projects on GitHub in the background
     origin = f"http://127.0.0.1:{args.port}"
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.origin = origin

@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { TASK_STATUSES } from './TaskPanel.jsx';
 import { VERDICTS, currentReview, openAgentMentions, openQuestions, sinceText, waitsFor } from './team.mjs';
-import { GitHubBadge } from './GitHubSync.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import {
   Avatar,
@@ -331,11 +330,10 @@ function CardMenu({ task, tasks, members, me, place, onClose, onMove, onEdit, on
 }
 
 function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
-  const { byId, me, members, github, elements, questions, menu, setMenu } = ctx;
+  const { byId, me, members, elements, questions, menu, setMenu } = ctx;
   const unmet = (task.depends || []).filter((id) => byId.get(id)?.status !== 'done');
   const anchor = task.anchors?.length ? elements.get(task.anchors[0]) : null;
   const asked = questions.filter((q) => q.task_id === task.id).length;
-  const issue = github?.issues?.[task.id];
   const waiting = waitsFor(task, me);
   const [place, setPlace] = useState(null);
   return (
@@ -352,7 +350,6 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
         <span className="board-card-top">
           <PriorityIcon value={task.priority} />
           <span className="board-card-id">{task.id}</span>
-          {issue && <span className="board-chip issue" title={t('Issue #{number} on GitHub', { number: issue.number })}>#{issue.number}</span>}
         </span>
         <strong>{task.label || task.id}</strong>
         {task.labels?.length > 0 && !ctx.compact && (
@@ -735,7 +732,6 @@ function BulkBar({ tasks, ctx, selected, setSelected }) {
   );
 }
 
-// github is the state of the project's mirror on GitHub with the issue of each task, or null without a connection.
 // Filters, rows and the view saved under a name, in this browser only.
 function SavedViews({ views, setViews, current, onApply }) {
   const save = () => {
@@ -808,7 +804,7 @@ function Limits({ board, busy, request, onClose, notify }) {
 
 // request sends one change of a task and resolves to the answer (undefined after an error, which the app shows);
 // requestAll sends several in order and resolves to true when all were saved.
-export default function TaskBoard({ tasks, project, members, me, busy, github = null, onGitHub, onOpen, request, requestAll }) {
+export default function TaskBoard({ tasks, project, members, me, busy, onOpen, request, requestAll }) {
   const [query, setQuery] = useState('');
   const [owner, setOwner] = useState('');
   const [priority, setPriority] = useState('');
@@ -910,7 +906,6 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
     byId,
     me,
     members,
-    github,
     elements,
     elementChoices,
     questions,
@@ -1068,7 +1063,6 @@ export default function TaskBoard({ tasks, project, members, me, busy, github = 
           aria-label={t('Keyboard shortcuts')}>
           <Keyboard size={15} aria-hidden="true" />
         </button>
-        <GitHubBadge summary={github} taskCount={tasks.length} onOpen={onGitHub} />
       </div>
       {notice && (
         <p className="board-notice" role="status">

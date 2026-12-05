@@ -1,9 +1,7 @@
 """Settings of a project that are not part of the map: for now the GitHub repositories the project works in.
 
 A project can span several repositories (the service, its front end, the infrastructure). The list says which
-ones belong to the project and what each one is for, so the owner and agents find the code of the project.
-The connection that mirrors tasks and the map on GitHub (github_sync.py) is separate and keeps one repository
-of its own; the settings view only marks which repository of the list it uses."""
+ones belong to the project and what each one is for, so the owner and agents find the code of the project."""
 import re
 
 from i18n import _

@@ -11,7 +11,6 @@ import re
 from urllib.parse import urlencode
 
 import agent_review
-import github_sync
 from i18n import _
 import store
 import team
@@ -139,10 +138,7 @@ TOOLS = [
                    "result and review_feedback (what a human asked you to change)."}},
          PROJECT, read_only=True),
     tool("get_task", "Read one task with its anchors, history and rules_drift (rules changed since its assignee "
-         "started), for example to follow work you assigned to another member. When the project is mirrored on "
-         "GitHub, issue names the task's issue (repo, number, url): mention it as #number in commits and pull "
-         "requests of that repository, and leave closing it to the map. History entries with origin are comments "
-         "that people wrote on GitHub.",
+         "started), for example to follow work you assigned to another member.",
          TASK, TASK, read_only=True),
     tool("create_task", "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at "
          "least one existing node or edge id the work belongs to (read them with get_project_map). If the work fits "
@@ -352,11 +348,7 @@ def call_tool(name, arguments, actor, base_url, scope=None):
             arguments["owner"] = actor
         return store.list_work(**arguments)
     if name == "get_task":
-        result = team.get_task(**arguments)
-        issue = github_sync.issue_of(arguments["project_id"], arguments["task_id"])
-        if issue:
-            result["issue"] = issue
-        return result
+        return team.get_task(**arguments)
     if name == "create_task":
         for field, kind in (("owner", None), ("reviewer", "human")):
             if field in arguments:

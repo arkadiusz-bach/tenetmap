@@ -489,12 +489,6 @@ class CommentAndChecklistTests(Database):
         self.assertEqual(team.get_task("orders", "t-retry")["history"][-1]["reply_to"], asked["comment_id"])
         with self.assertRaises(PermissionError):
             team.edit_comment("orders", "t-retry", asked["comment_id"], "Codex", "Mine now")
-        store.comment_task("orders", "t-retry", "Alex", "From GitHub", origin={"service": "github"})
-        mirrored = team.get_task("orders", "t-retry")["history"][-1]
-        for change in (lambda: team.edit_comment("orders", "t-retry", mirrored["comment_id"], "Alex", "Here"),
-                       lambda: team.delete_comment("orders", "t-retry", mirrored["comment_id"], "Alex")):
-            with self.assertRaises(store.Conflict):  # The original stays on GitHub; it is changed there.
-                change()
         edited = team.edit_comment("orders", "t-retry", asked["comment_id"], "Alex", "Only the limit.")
         self.assertIn("edited_at", edited)
         self.assertNotIn("mentions", edited)

@@ -6,7 +6,6 @@ import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
-import { safeUrl } from './GitHubSync.jsx';
 import {
   DateInput,
   DueChip,
@@ -32,6 +31,7 @@ import {
   memberByName,
   proposalForRevision,
   questionsFor,
+  safeUrl,
   taskHistory,
   waitsFor,
 } from './team.mjs';
@@ -181,8 +181,7 @@ export function WorkBoard({ tasks, total, members, me, drafts = 0, inbox = null,
 }
 
 // One task in a dialog, kept current by the polled project, with the owner's decision on a result.
-// issue is the task's issue on GitHub ({number, url}) when the project is mirrored there.
-export function TaskModal({ task, project, members, me, busy, issue, request, onQuestion, onFocusElement, onProposal, onClose }) {
+export function TaskModal({ task, project, members, me, busy, request, onQuestion, onFocusElement, onProposal, onClose }) {
   const live = project.tasks.find((item) => item.id === task.id);
   const [editing, setEditing] = useState(false);
   if (!live) return <p className="muted">{t('This task no longer exists.')}</p>;
@@ -210,7 +209,6 @@ export function TaskModal({ task, project, members, me, busy, issue, request, on
     <TaskDetail
       onEdit={() => setEditing(true)}
       task={live}
-      issue={issue}
       project={project}
       members={members}
       me={me}
@@ -229,7 +227,7 @@ export function TaskModal({ task, project, members, me, busy, issue, request, on
   );
 }
 
-function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview, onComment, request, onQuestion, onFocusElement, onProposal }) {
+function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComment, request, onQuestion, onFocusElement, onProposal }) {
   const [replyTo, setReplyTo] = useState(null);
   const [feedback, setFeedback] = useState('');
   const [comment, setComment] = useState('');
@@ -271,12 +269,6 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
         <TaskStatus value={task.status} />
         <Flags task={task} me={me} />
         <code>{task.id}</code>
-        {issue && safeUrl(issue.url) && (
-          <a className="taskissue" href={safeUrl(issue.url)} target="_blank" rel="noreferrer"
-            title={t('Open the issue of this task on GitHub')}>
-            Issue #{issue.number} <ArrowUpRight size={12} aria-hidden="true" />
-          </a>
-        )}
         {onEdit && (
           <button type="button" className="btn small taskedit-btn" onClick={onEdit} disabled={busy}>
             <Pencil size={14} aria-hidden="true" /> {t('Edit')}

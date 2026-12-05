@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, FolderGit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
-import GitHubSync from './GitHubSync.jsx';
 import './projectSettings.css';
 
 const blank = () => ({ repo: '', purpose: '', branch: '' });
@@ -10,9 +9,9 @@ export const repoName = (value) =>
   String(value || '').trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//, '').replace(/(\.git)?\/*$/, '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The settings of one project: what it is, the GitHub repositories it works in, the connection that keeps
-// its tasks and map on GitHub, and deleting it. More settings of a project come here as sections.
-export default function ProjectSettings({ project, github, api, busy: appBusy, onDelete }) {
+// The settings of one project: what it is, the GitHub repositories it works in, and deleting it.
+// More settings of a project come here as sections.
+export default function ProjectSettings({ project, api, busy: appBusy, onDelete }) {
   const [saved, setSaved] = useState(null);
   const [repos, setRepos] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -62,9 +61,6 @@ export default function ProjectSettings({ project, github, api, busy: appBusy, o
     setRepos(next);
   };
   const dirty = repos && saved && !same(repos, saved);
-  // The mirror keeps its one repository in its own connection; here it is only found on the list by name.
-  const mirror = github?.repo ? github.repo.toLowerCase() : '';
-  const mirrorMissing = repos && mirror && !repos.some((r) => repoName(r.repo).toLowerCase() === mirror);
   const disabled = busy || appBusy;
 
   return (
@@ -96,15 +92,6 @@ export default function ProjectSettings({ project, github, api, busy: appBusy, o
         ) : (
           <form className="settings-repos" onSubmit={save}>
             {repos.length === 0 && <p className="settings-empty">{t('No repositories yet.')}</p>}
-            {mirrorMissing && (
-              <p className="settings-hint">
-                {t('Tasks and the map are synced to {repo}, which is not on this list.', { repo: github.repo })}{' '}
-                <button type="button" className="textbtn" disabled={disabled}
-                  onClick={() => { setNote(''); setRepos([...repos, { ...blank(), repo: github.repo }]); }}>
-                  {t('Add it to the list')}
-                </button>
-              </p>
-            )}
             {repos.map((r, i) => {
               const name = repoName(r.repo);
               const url = /^[\w.-]+\/[\w.-]+$/.test(name) ? 'https://github.com/' + name : null;
@@ -129,9 +116,6 @@ export default function ProjectSettings({ project, github, api, busy: appBusy, o
                         autoComplete="off" spellCheck={false} />
                     </label>
                     <p className="settings-repo-meta">
-                      {mirror && name.toLowerCase() === mirror && (
-                        <span className="settings-badge">{t('Tasks and the map are synced here')}</span>
-                      )}
                       {url && (
                         <a href={url} target="_blank" rel="noreferrer">
                           {t('Open on GitHub')}<ArrowUpRight size={12} aria-hidden="true" />
@@ -171,14 +155,6 @@ export default function ProjectSettings({ project, github, api, busy: appBusy, o
             </div>
           </form>
         )}
-      </section>
-
-      <section className="settings-section" aria-labelledby="settings-github">
-        <h2 id="settings-github">{t('Connection to GitHub')}</h2>
-        <p className="settings-intro">
-          {t('One repository of the project can also hold its tasks as issues and a copy of the map. The connection and its access token belong to this project only.')}
-        </p>
-        <GitHubSync project={project} summary={github} api={api} />
       </section>
 
       {onDelete && (

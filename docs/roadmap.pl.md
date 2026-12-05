@@ -28,7 +28,6 @@ Tenetmap jest jedną mapą projektu, której trzymają się ludzie i agenci. Na 
 - **Podłączenie repozytorium.** `tenetmap connect` przygotowuje hooki i serwer MCP dla Claude Code i Codex, a `tenetmap doctor` sprawdza połączenie.
 - **Kopia projektu.** `tenetmap export` i `tenetmap import` przenoszą projekt w pliku JSON, bez tokenów.
 - **Uruchomienie.** Docker Compose, SQLite z numerowanymi migracjami schematu, testy Python i JS, CI w GitHub Actions oraz generator dużej mapy z pomiarami w README.
-- **Kopia na GitHubie.** Projekt połączony z repozytorium ma tam automatyczną kopię: zadania jako issue z etykietami stanu, wykonawcy i miejsca na mapie, dziennik pracy w komentarzach, zależności jako „blocked by” oraz mapę, założenia i pełny eksport w osobnej gałęzi. Komentarze z GitHuba wracają do historii zadań. Szczegóły: [README.pl.md](../README.pl.md#synchronizacja-z-githubem).
 
 ## 3. Czego brakuje
 
@@ -91,7 +90,7 @@ Zewnętrzny agent łączy się z serwerem MCP Tenetmap jako klient. Punktem wej�
 
 Odłożone. Termin wybiera właściciel projektu.
 
-**Zrobione poza kolejnością: kopia projektu na GitHubie.** Po podaniu repozytorium i tokenu aplikacja sama utrzymuje issue zadań, etykiety, komentarze z dziennika pracy, powiązania „blocked by” i pliki projektu w osobnej gałęzi, a komentarze z GitHuba zapisuje w historii zadań (`github_sync.py`, opis w [README.pl.md](../README.pl.md#synchronizacja-z-githubem)). Korzysta z osobistego tokenu właściciela i odpytuje GitHuba co pół minuty. Punkty poniżej pozostają do zrobienia. GitHub App i webhooki z punktu 3 mogą później zastąpić token i odpytywanie.
+**Zadania nie są kopiowane na GitHuba.** Lustro zadań jako issues, z mapą w plikach w gałęzi, powstało poza kolejnością i zostało usunięte: zadania żyją tylko w aplikacji, żeby praca miała jedno źródło prawdy ([decisions.pl.md](decisions.pl.md)). GitHub łączy się przez pull requesty. To punkt 3 poniżej i następny krok tego etapu.
 
 1. **Powiązania kodu z mapą.** Plik `.tenetmap/bindings.yml` w repozytorium kodu przypisuje wzorce ścieżek do ID elementów i założeń. Plik ma wersję, a wynik analizy podaje regułę, która zadziałała.
 2. **Analiza lokalna.** `tenetmap impact --base main` wskazuje elementy i założenia dotknięte przez diff. Uwzględnia zmianę nazwy pliku i podaje pliki bez reguły. Narzędzie MCP `get_change_impact` i filtr **Wpływ tej zmiany** korzystają z tego samego modułu.
@@ -135,7 +134,7 @@ Do zrobienia:
 | 2 | Etap C: panel, `tenetmap connect`, MCP | Średni | Podłączenie repozytorium i protokół MCP są gotowe. Zostały panel na dużej mapie i próba z Codex |
 | 3 | Etap E: przygotowanie wydania 0.1.0 | Duży | Licencja, język, migracje, CI i bezpieczeństwo są gotowe. Zostały wydania, dokumentacja dla nowych osób i demo |
 | 4 | Etap B: jeden model założeń i decyzji | Średni | Może wejść do wydania 0.2 |
-| 5 | Etap D: kod i GitHub | Bardzo duży | Kopia zadań i mapy na GitHubie działa. Reszta po decyzji właściciela |
+| 5 | Etap D: kod i GitHub | Bardzo duży | Najpierw pull requesty przy zadaniach. Reszta po decyzji właściciela |
 
 Rozmiary są względne. Proponowane pierwsze wydanie 0.1.0 obejmuje to, co działa dziś, oraz etapy A, C i E. Główna wartość Tenetmap, czyli agenci trzymający się założeń i człowiek kierujący ich pracą, działa bez GitHuba. Wersje 0.x działają lokalnie dla jednej osoby. Serwer zespołowy z logowaniem przyjdzie po pierwszych użytkownikach.
 

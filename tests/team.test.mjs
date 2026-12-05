@@ -13,6 +13,7 @@ import {
   openQuestions,
   proposalForRevision,
   questionsFor,
+  safeUrl,
   sinceText,
   waitingCount,
   waitingTotal,
@@ -133,4 +134,11 @@ test('a mention is answered only by a reply in its thread', () => {
   assert.deepEqual(states.get('c3'), [['Codex', 'answered']]);
   const members = [{ name: 'Codex', kind: 'agent' }, { name: 'Claude', kind: 'agent' }];
   assert.deepEqual([...openAgentMentions(events, members)], [['a', ['Codex', 'Claude']]]);
+});
+
+test('only a plain web address from server data becomes a link', () => {
+  assert.equal(safeUrl('https://github.com/acme/orders/pull/7'), 'https://github.com/acme/orders/pull/7');
+  assert.equal(safeUrl('http://127.0.0.1:8765/'), 'http://127.0.0.1:8765/');
+  for (const value of ['javascript:alert(1)', ' https://example.com', 'data:text/html,x', '//example.com', '', null, undefined])
+    assert.equal(safeUrl(value), undefined);
 });

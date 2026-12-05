@@ -17,7 +17,6 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
-import github_sync
 import i18n
 import mcp_transport
 import server
@@ -48,8 +47,6 @@ TRANSLATED = {
     "store.py": {*store.ASSUMPTION_COLLECTION_NAMES[3:], store.CHECK_STOPWORDS_TEXT},
     # The tool description that names the assumption collection in both languages.
     "mcp_transport.py": {tool["description"] for tool in mcp_transport.TOOLS if "Założenia" in tool["description"]},
-    # The mirror writes on GitHub in the language of its settings, so it keeps its own Polish texts.
-    "github_sync.py": {text for text in github_sync.TEXTS["pl"].values() if POLISH.search(text)},
     "scripts/mcp_headers.py": set(),
     # Developer tools: English only, not translated.
     "scripts/mcp_client.py": set(),

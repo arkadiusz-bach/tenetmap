@@ -72,6 +72,41 @@ class MigrationTest(unittest.TestCase):
                 for table, rows in before.items():
                     self.assertEqual(after[table], rows, table)
 
+    def test_upgrade_drops_the_github_mirror_and_its_token(self):
+        # Up to schema 3 a project could be mirrored on GitHub as issues. The mirror made its tables when it
+        # first ran, so no dump holds them; this is the connection of a project as it stored it.
+        path = self.database(3)
+        token = "fixture-github-token-0123456789"
+        db = sqlite3.connect(path)
+        try:
+            db.executescript(f"""
+                CREATE TABLE github_config(project_id TEXT PRIMARY KEY, repo TEXT NOT NULL,
+                    token TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 0, api_url TEXT NOT NULL,
+                    settings TEXT NOT NULL DEFAULT '{{}}', state TEXT NOT NULL DEFAULT '{{}}');
+                INSERT INTO github_config
+                    VALUES('orders','acme/orders','{token}',1,'https://api.github.com','{{}}','{{}}');
+                CREATE TABLE github_issues(project_id TEXT NOT NULL, repo TEXT NOT NULL, task_id TEXT NOT NULL,
+                    number INTEGER, issue_id INTEGER, url TEXT, pushed TEXT NOT NULL DEFAULT '{{}}',
+                    events INTEGER NOT NULL DEFAULT 0, pending TEXT, PRIMARY KEY(project_id, repo, task_id));
+                INSERT INTO github_issues(project_id,repo,task_id,number) VALUES('orders','acme/orders','t-retry',7);
+                CREATE TABLE github_writes(at REAL NOT NULL);
+            """)
+        finally:
+            db.close()
+        self.assertIn(token.encode(), path.read_bytes())
+        _, before = snapshot(path)
+        store.projects()
+        version, after = snapshot(path)
+        self.assertEqual((version, after), (store.SCHEMA_VERSION, before))
+        db = sqlite3.connect(path)
+        try:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            db.close()
+        self.assertEqual({name for name in tables if name.startswith("github")}, set())
+        for file in path.parent.iterdir():  # the database and what SQLite keeps next to it
+            self.assertNotIn(token.encode(), file.read_bytes(), file.name)
+
     def test_current_code_reads_and_continues_old_work(self):
         for number in sorted(dumps()):
             with self.subTest(schema=number):

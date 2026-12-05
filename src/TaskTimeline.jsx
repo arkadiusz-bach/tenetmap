@@ -3,7 +3,6 @@ import { REVIEW_STAGES, TASK_EVENTS, VERDICTS, mentionStates } from './team.mjs'
 import { PRIORITY_NAMES } from './taskBoard.mjs';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
-import { safeUrl } from './GitHubSync.jsx';
 import { language, t } from './i18n.mjs';
 import './taskTimeline.css';
 
@@ -121,7 +120,7 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
   const after = e.after || AFTER[e.event];
   const comment = e.event === 'task_comment';
   const text = entryText(e);
-  const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at && !e.origin;
+  const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at;
   async function save() {
     const value = draft.trim();
     if (!value) return;
@@ -169,17 +168,6 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
           {e.actor} · {when(e.time)}
           {e.edited_at && !e.deleted_at ? ' · ' + t('edited') : ''}
           {e.minutes ? ' · ' + t('{duration} of work', { duration: duration(e.minutes) }) : ''}
-          {e.origin?.service === 'github' && (
-            <>
-              {' · '}
-              {safeUrl(e.origin.url) ? (
-                <a className="tl-origin" href={safeUrl(e.origin.url)} target="_blank" rel="noreferrer"
-                  title={t('A comment written on GitHub. Change it there.')}>{t('from GitHub')}</a>
-              ) : (
-                <span className="tl-origin">{t('from GitHub')}</span>
-              )}
-            </>
-          )}
           {comment && actions && e.comment_id && !e.reply_to && !e.deleted_at && (
             <button type="button" className="tl-act" onClick={() => actions.reply(e)}>{t('Reply')}</button>
           )}

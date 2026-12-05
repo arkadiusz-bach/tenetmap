@@ -233,7 +233,7 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 | `get_element_context` | The element, its neighbors, connections, the paths of parent nodes, assumptions with their version and pinned tasks. |
 | `propose_map_change` | A versioned draft of operations, the values before and after the change, and a `review_url`. |
 | `list_change_proposals`, `get_change_proposal` | Drafts, reviewer feedback and the current decisions. |
-| `list_work`, `get_task`, `create_task` | Work by status or person, and with `mine` the work of this agent. One task with its anchors, history and `rules_drift`, the assumptions changed after the work started. For a project connected to GitHub also `issue`, the number and address of the task's issue. A new task with a stable ID, a required pin to map elements (`anchors`), dependencies, a description, an acceptance criterion (`criteria`), and an assignee and a reviewer named after members. |
+| `list_work`, `get_task`, `create_task` | Work by status or person, and with `mine` the work of this agent. One task with its anchors, history and `rules_drift`, the assumptions changed after the work started. A new task with a stable ID, a required pin to map elements (`anchors`), dependencies, a description, an acceptance criterion (`criteria`), and an assignee and a reviewer named after members. |
 | `claim_task`, `update_task`, `comment_task`, `record_result` | Atomic claim of a task, progress, the work log and the assignee's result. `update_task` sets `todo`, `in_progress` or `blocked`. `comment_task` adds a log entry (`progress`, `finding`, `decision` or `summary`) with optional time spent in `minutes`, and the text can be Markdown. `record_result` moves the task to review. It rejects the result when the assumptions changed after the task was claimed, and the agent retries with `rules_revision`. A person closes the task, and a request for changes goes back to the agent in `review_feedback`. |
 | `ask_owner`, `get_question`, `list_questions` | A question to the owner at a map element or a task, with suggested answers (`options`) and context. The state of the question and the person's answer. `get_element_context` also returns the questions at an element. |
 
@@ -286,40 +286,6 @@ The operation below for `propose_map_change` embeds a sequence in a node. The `p
 
 A sequence holds 2 to 8 participants with unique names of up to 60 characters and 1 to 40 messages of up to 160 characters. To remove a sequence, propose `values.sequence` set to `null`. The detailed text of a node goes in `values.description`, and its assumptions in `values.assumptions`.
 
-## Syncing with GitHub
-
-You can connect a project to a GitHub repository. From then on the app keeps an up-to-date copy of the project there by itself, and there is no sync button. In the **⋯** menu next to the project's name, choose **GitHub integration…**, give the repository as `owner/name` and paste an access token. Saving checks the token, the access to the repository and whether Issues are on, so an error shows in the form.
-
-Create the token as a **fine-grained personal access token** for this repository only, with **Issues: Read and write** and **Contents: Read and write**. GitHub adds **Metadata: Read-only** by itself. A classic token needs the `repo` scope, or `public_repo` for a public repository. A public repository needs a separate consent in the form, because tasks, comments and the map would be visible to everyone. The app signs the commits of the map's copy with your account's noreply address from GitHub, so they do not show your e-mail.
-
-| In the app | On GitHub |
-|---|---|
-| Task | An issue with the description, acceptance criterion, place on the map, dependencies, questions to the owner, the result and the requested changes |
-| Task state | The label `status: to do`, `status: in progress`, `status: blocked` or `status: in review`. An accepted result closes the issue as completed |
-| Project, assignee and map elements | The labels `project: …`, `owner: …` and `map: …`, up to six elements per task |
-| Priority | The label `priority: urgent`, `priority: high`, `priority: medium` or `priority: low` |
-| Labels of a task | Labels of the same names, in the colors of the task board. A label that the repository already has is used as it is |
-| A result or a question waits for the owner | The label `waiting for you` and the issue assigned to the login given in the settings |
-| Assumptions changed after the task was claimed | The label `rules changed` |
-| Work log: state changes, agents' entries, questions and answers | Comments on the issue |
-| Required tasks | “Blocked by” relationships. When the repository does not support them, the dependencies stay in the issue's text |
-| A deleted task | The issue closed as not planned, with a comment. A task that comes back under the same ID opens it again |
-| The map, assumptions and a full copy of the project | The files `ID/map.json`, `ID/rules.md` and `ID/project.json` in the `tenetmap` branch |
-
-Labels and comments use the language chosen in the integration's settings. The table shows the English ones.
-
-**Each field has one owner.** The app is the source of truth for the work. On GitHub it overwrites the issue's title, text and state and its own labels. It leaves the labels, assignments, milestones and comments that people add on GitHub, so you can also organize issues there with your own labels and boards. Labels of tasks have ordinary names such as `bug`, so the app takes off an issue only the ones it put there itself, and a label of the same name that you add to another issue by hand stays. The app undoes a manual change of an issue's title, text or state at the next change of that task.
-
-**Comments from GitHub come back to the app.** A comment written on the issue by the repository's owner, a member of the organization or a collaborator goes into the task's history marked **from GitHub**, with a link to the original. Comments from other people stay on GitHub only, so that a stranger's text does not reach agents.
-
-**Pace.** Changes from the app reach GitHub within seconds, and the app reads new comments from GitHub every half minute. It writes the files in the branch after each approved change of the map, and for changes of tasks alone at most every 15 minutes. It sends at most one change per second and 400 per hour to stay within GitHub's limits, so the first sync of a large project may finish after a pause. No network, a restart or a limit only delay the sync. After resuming, the app compares the state and sends the difference, with no duplicate issues or comments.
-
-The state of the sync shows in the integration window and on the **GitHub** badge above the task board. A task card shows the issue's number, and the task window a link to it. A dot at the **⋯** menu means that the sync needs attention, e.g. the token expired.
-
-**Disconnecting** removes the token and the links from the app. Issues, comments, labels and the branch stay on GitHub, because the app never deletes anything there. When you connect the same repository again, the app recognizes its issues by a hidden marker in their text and does not create them a second time. To restore a project from the copy, download `ID/project.json` from the `tenetmap` branch and run `tenetmap import project.json`.
-
-The token is stored in the app's database. [SECURITY.md](SECURITY.md) describes the limits.
-
 ## Data, a fresh demo and keys
 
 The database `/data/map.sqlite3` holds the approved maps, tasks, history, draft versions and decisions. The named volume belongs to the Compose project. The app's process runs as the user `tenetmap` (UID 10001). The code and the built frontend are in the image.
@@ -369,8 +335,6 @@ docker compose exec -T tenetmap python -m unittest discover -s tests -v
 CI in `.github/workflows/ci.yml` runs the Python and JS tests and builds the frontend and the image. On a fresh container it runs the MCP scenario in both protocol versions, the export and import of a project, and the approval of an agent's draft in a browser (`tests/e2e_scenario.py`). The commands that run this scenario locally are at the top of that file.
 
 The store tests use separate temporary databases. They cover a stale map version, double acceptance, atomic operations, a concurrent claim of a task, draft revisions and keeping a task after its group is deleted.
-
-`tests/test_github_sync.py` checks the GitHub sync against a local fake of the API (`tests/github_fake.py`), so the tests send nothing to GitHub. They cover, among others, the first sync, request limits, a lost response, a deleted issue, missing permissions, the copy in the branch and comments from GitHub. You can also run the fake by hand with `python tests/github_fake.py 8799`. The variable `TENETMAP_GITHUB_API=http://127.0.0.1:8799` points the app at it.
 
 An earlier version of the prototype was checked on a separate instance with the official Python MCP SDK 1.30.0. Two sessions discovered the tools of that version and read the context of an arrow. The client submitted and revised a draft of a new diagram and submitted a change of an existing map. The second session saw the published diagram after the reviewer's decision. The server rejected the acceptance of a stale version and an attempt to accept with an agent's credentials. With a simultaneous claim of one task, one client won. Repeating a result with the same key recorded one event. A restart kept the approved diagram.
 

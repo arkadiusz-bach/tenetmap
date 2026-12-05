@@ -12,7 +12,6 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 | Agent przez MCP | `POST /mcp` z tokenem w nagłówku `Authorization: Bearer` | Czyta mapy i założenia, proponuje szkice, tworzy i podejmuje zadania, zgłasza wyniki i zadaje pytania. Nie zatwierdza szkiców ani wyników. Połączenie ograniczone do projektu widzi tylko ten projekt |
 | Hooki sesji Claude Code i Codex | `curl` z repozytorium do `/api/hook/…` | Dostają spis założeń projektu i zapisują, którą rewizję mapy widziała sesja |
 | Asystent w panelu aplikacji | Claude Code albo Codex uruchomiony przez serwer, z tokenem panelu | To samo co agent przez MCP. Działa bez powłoki, a zmiany mapy czekają na zatwierdzenie właściciela |
-| Osoby z dostępem do repozytorium na GitHubie, gdy projekt jest z nim połączony | Komentarz w issue zadania | Ich komentarze trafiają do historii zadania, którą czytają agenci. Nie zmieniają mapy, założeń ani stanu zadań |
 
 ## Zabezpieczenia
 
@@ -24,7 +23,6 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 - **Kontener.** Proces działa jako użytkownik `tenetmap` (UID 10001) bez dodatkowych uprawnień (`no-new-privileges`), z systemem plików tylko do odczytu. Dane są w wolumenie.
 - **Nagłówki odpowiedzi.** `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` i `Cache-Control: no-store`.
 - **Eksport projektu** nie zawiera tokenów ani połączeń agentów. Import nigdy nie zastępuje istniejącego projektu.
-- **Integracja z GitHubem** jest wyłączona, dopóki właściciel nie poda repozytorium i tokenu. Ustawia ją tylko interfejs właściciela. Token nie wraca w żadnej odpowiedzi API, nie trafia do dziennika serwera, do agentów ani do eksportu projektu, a odłączenie integracji usuwa go z bazy. Serwer wysyła token tylko pod adres API GitHuba i nie podąża za przekierowaniami. Publiczne repozytorium wymaga osobnej zgody. Commity kopii mapy mają adres noreply konta na GitHubie, nigdy jego adres e-mail. Do historii zadań trafiają tylko komentarze właściciela repozytorium, członków organizacji i współpracowników. Wzmianki `@login` w treści wysyłanej na GitHuba są unieszkodliwiane, żeby synchronizacja nikogo nie powiadamiała.
 
 ## Czego Tenetmap nie chroni
 
@@ -33,9 +31,6 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 - **Procesy tego samego użytkownika** mogą odczytać pliki tokenów, bazę i kopie eksportu.
 - **Treść mapy trafia do modeli.** Agenci dostają założenia i elementy mapy jako kontekst, więc trafiają one do dostawcy modelu, z którego korzysta agent. Nie zapisuj na mapie haseł ani kluczy.
 - **Plik eksportu** zawiera całą treść projektu z historią i szkicami. Przechowuj go tak jak samą mapę.
-- **Token GitHuba jest zapisany w bazie jawnym tekstem.** Odczyta go każdy, kto ma dostęp do wolumenu danych, pliku bazy albo jej kopii. Używaj tokenu fine-grained ograniczonego do jednego repozytorium, z uprawnieniami Issues i Contents, i odwołaj go na GitHubie, gdy baza mogła trafić w obce ręce.
-- **Treść projektu trafia na GitHuba.** Po połączeniu zadania, dziennik pracy, mapa, założenia i pełny eksport projektu są w repozytorium i widzi je każdy, kto ma do niego dostęp. Odłączenie integracji niczego stamtąd nie usuwa.
-- **Komentarze z GitHuba to tekst od innych osób.** Każdy, kto ma prawo zapisu w połączonym repozytorium, może napisać komentarz, który agent przeczyta w historii zadania. Dawaj dostęp do repozytorium tylko osobom, którym ufasz tak jak sobie przy pracy z agentami.
 
 ## Zgłaszanie podatności
 

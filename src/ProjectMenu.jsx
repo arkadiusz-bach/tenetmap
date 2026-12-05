@@ -1,13 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Ellipsis, GitBranch, Settings, Trash2 } from 'lucide-react';
+import { Ellipsis, Settings, Trash2 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import './projectMenu.css';
 
-// The "⋯" menu next to the project name: rare actions on the whole project. github is the state of the mirror
-// on GitHub (null while the project is not connected); a red dot says that the mirror needs attention.
+// The "⋯" menu next to the project name: rare actions on the whole project.
 // Deleting is offered only where onDelete is given; onSettings opens the settings page of the project.
-export default function ProjectMenu({ name, disabled, github, onGitHub, onSettings, onDelete }) {
-  const attention = github && (github.phase === 'error' || github.phase === 'paused' || github.warnings?.length > 0);
+export default function ProjectMenu({ name, disabled, onSettings, onDelete }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   useEffect(() => {
@@ -26,7 +24,6 @@ export default function ProjectMenu({ name, disabled, github, onGitHub, onSettin
       <button type="button" className="project-menu-trigger" aria-haspopup="menu" aria-expanded={open}
         title={t('Project options')} aria-label={t('Options of the project “{name}”', { name })} onClick={() => setOpen((v) => !v)}>
         <Ellipsis size={16} aria-hidden="true" />
-        {attention && <i className="project-menu-dot attention" aria-hidden="true" />}
       </button>
       {open && (
         <div className="project-menu-list" role="menu">
@@ -36,12 +33,6 @@ export default function ProjectMenu({ name, disabled, github, onGitHub, onSettin
               {t('Project settings')}
             </button>
           )}
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onGitHub(); }}>
-            <GitBranch size={15} aria-hidden="true" />
-            {t('GitHub integration…')}
-            {github && <i className={'project-menu-dot' + (attention ? ' attention' : github.enabled ? ' on' : '')}
-              title={attention ? t('The copy on GitHub needs attention') : github.enabled ? t('Connected') : t('Integration off')} />}
-          </button>
           {onDelete && (
             <button type="button" role="menuitem" className="danger-item" disabled={disabled}
               onClick={() => { setOpen(false); onDelete(); }}>

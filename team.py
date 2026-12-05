@@ -669,10 +669,6 @@ def _own_comment(data, task_id, comment_id, actor):
         raise PermissionError(_("Only the author of a comment can change it."))
     if event.get("deleted_at"):
         raise store.Conflict(_("This comment was deleted."))
-    if event.get("origin"):
-        # The text lives where it was written; a change here would leave the original as it was.
-        raise store.Conflict(_("This comment came from {service}. Change it there.",
-                               service=event["origin"].get("service") or "?"))
     return event
 
 

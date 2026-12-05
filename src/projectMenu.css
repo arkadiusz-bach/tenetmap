@@ -55,24 +55,6 @@
 .project-menu-list .danger-item:focus-visible {
   background: rgba(192, 54, 44, 0.1);
 }
-.project-menu-dot {
-  width: 7px;
-  height: 7px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: #8a97ab;
-}
-.project-menu-dot.on {
-  background: #2f9157;
-}
-.project-menu-dot.attention {
-  background: #c0362c;
-}
-.project-menu-trigger .project-menu-dot {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-}
 .delete-confirm-name {
   font-family: ui-monospace, monospace;
   user-select: all;
