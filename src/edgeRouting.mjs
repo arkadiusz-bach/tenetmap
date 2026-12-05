@@ -40,7 +40,9 @@ function sideToward(rect, dx, dy, sidewaysOnly) {
       : 'top';
 }
 
-function ports(edges, rectangles, spacing) {
+// With `merge`, the arrows that leave one side of a card or a row together share one point, and so do
+// the arrows that arrive there; otherwise every arrow has a point of its own.
+function ports(edges, rectangles, spacing, merge = false) {
   const bySide = new Map();
   // An arrow between the rows of two cards one above the other runs along the outer side of the map, so it
   // stays out of the corridors between the columns, where the arrows across the map run.
@@ -91,13 +93,22 @@ function ports(edges, rectangles, spacing) {
     const { rect, side, tight } = list[0];
     const axis = sideways(side) ? 'y' : 'x';
     list.sort((a, b) => a.other[axis] - b.other[axis] || cmp(a.key, b.key));
+    let slots = list.map((entry) => [entry]);
+    if (merge) {
+      const byName = new Map();
+      for (const entry of list) byName.set(entry.name, [...(byName.get(entry.name) || []), entry]);
+      const mean = (slot) => slot.reduce((sum, e) => sum + e.other[axis], 0) / slot.length;
+      slots = [...byName.values()].sort((a, b) => mean(a) - mean(b));
+    }
     const length = sideways(side) ? rect.height : rect.width;
     // The ends on a row stay within its height.
     const space = tight ? length - 6 : length - 22 * spacing;
-    const step = Math.min((tight ? 8 : 20) * spacing, Math.max(0, space) / Math.max(1, list.length - 1));
-    list.forEach(({ ends, name }, i) => {
-      ends[name] = port(rect, side, (i - (list.length - 1) / 2) * step);
-      ends[name + 'Stub'] = (list.length > 1 ? 9 + (i % 6) * 7 : 18) * spacing;
+    const step = Math.min((tight ? 8 : 20) * spacing, Math.max(0, space) / Math.max(1, slots.length - 1));
+    slots.forEach((slot, i) => {
+      for (const { ends, name } of slot) {
+        ends[name] = port(rect, side, (i - (slots.length - 1) / 2) * step);
+        ends[name + 'Stub'] = (slots.length > 1 ? 9 + (i % 6) * 7 : 18) * spacing;
+      }
     });
   }
   return routed;
@@ -133,17 +144,42 @@ function obstruction(line, rect) {
     : overlap(line.top, line.bottom, rect.top, rect.bottom);
 }
 
-function interference(a, b, spacing) {
-  if (a.horizontal !== b.horizontal) return intersects(a, b) ? 18 * spacing : 0;
+// How close to an end of either line a crossing reads as a joint rather than as a crossing.
+const NEAR = 20;
+
+// `crossing` is what a line pays for crossing another one, in pixels of a longer way. `touch` is what it pays
+// for meeting one without a clean crossing, which reads as a joint of the two: a corner or an end on the other
+// line, the two running on as one track, or a crossing close to an end (`tips`) of either. No price, no check.
+function interference(a, b, spacing, crossing = 18, touch = 0, tips = []) {
+  if (a.horizontal !== b.horizontal) {
+    const [h, v] = a.horizontal ? [a, b] : [b, a];
+    const x = v.left,
+      y = h.top;
+    if (x > h.left && x < h.right && y > v.top && y < v.bottom)
+      return touch && tips.some((t) => distance(t, { x, y }) < NEAR * spacing) ? touch * spacing : crossing * spacing;
+    if (!touch) return 0;
+    const reach = 4 * spacing;
+    return x >= h.left - reach && x <= h.right + reach && y >= v.top - reach && y <= v.bottom + reach ? touch * spacing : 0;
+  }
   const gap = Math.abs(a.horizontal ? a.top - b.top : a.left - b.left) / spacing;
   if (gap >= 10) return 0;
   const shared = a.horizontal
     ? overlap(a.left, a.right, b.left, b.right)
     : overlap(a.top, a.bottom, b.top, b.bottom);
-  return shared * (10 - gap);
+  if (shared || !touch) return shared * (10 - gap);
+  const apart = a.horizontal
+    ? Math.max(a.left, b.left) - Math.min(a.right, b.right)
+    : Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
+  return apart < 10 * spacing ? touch * spacing : 0;
 }
 
-function choosePath(edge, cards, previous, loopIndex, spacing) {
+// What a line pays for running through the frame of an open group that holds neither of its ends, and for
+// each pixel inside it: much less than a card, so a line still crosses a frame when the way around is long.
+const WALL = 900;
+
+// `options.crossing` and `options.touch` are the prices of `interference`; `options.walls` are the frames this
+// line keeps out of; with `options.merge`, it may run along the lines that share one of its ends (`from`, `to`).
+function choosePath(edge, cards, previous, loopIndex, spacing, options = {}) {
   const { start, finish, side, end } = edge;
   // Keep the stubs short enough for closely spaced cards.
   function stub(point, direction, preferred) {
@@ -156,19 +192,29 @@ function choosePath(edge, cards, previous, loopIndex, spacing) {
   const area = box(p.x, p.y, q.x, q.y);
   const nearby = cards.filter((r) => intersects(area, r, 180 * spacing));
   const lines = previous.filter((line) => intersects(area, line, 180 * spacing));
+  const walls = (options.walls || []).filter((w) => intersects(area, w, 180 * spacing));
+  // With `options.merge`, a line that leaves or reaches the same point as this one may run along it.
+  const kin = options.merge ? (line) => line.from === options.from || line.to === options.to : () => false;
   let best = null,
     bestScore = Infinity;
   function tryPath(via) {
     const points = simplify([start, p, ...via, q, finish]);
     if (!points) return;
     let score = (points.length - 2) * 13 * spacing;
+    const tips = options.touch ? [points[0], points.at(-1)] : [];
     for (const line of segments(points)) {
       score += line.right - line.left + line.bottom - line.top;
       for (const card of nearby) {
         const depth = obstruction(line, card);
         if (depth) score += 1e5 + depth * 100;
       }
-      for (const other of lines) score += interference(line, other, spacing);
+      for (const wall of walls) {
+        const depth = obstruction(line, wall);
+        if (depth) score += WALL * spacing + depth * 3;
+      }
+      for (const other of lines)
+        if (!kin(other))
+          score += interference(line, other, spacing, options.crossing, options.touch, other.tips ? [...tips, ...other.tips] : tips);
       if (score >= bestScore) return;
     }
     best = points;
@@ -197,7 +243,7 @@ function choosePath(edge, cards, previous, loopIndex, spacing) {
     midY = (p.y + q.y) / 2;
   const xs = new Set([midX, midX - 14 * spacing, midX + 14 * spacing]);
   const ys = new Set([midY, midY - 14 * spacing, midY + 14 * spacing]);
-  for (const r of nearby) {
+  for (const r of [...nearby, ...walls]) {
     for (const margin of [14 * spacing, 30 * spacing]) {
       xs.add(r.left - margin);
       xs.add(r.right + margin);
@@ -210,12 +256,13 @@ function choosePath(edge, cards, previous, loopIndex, spacing) {
     const ordered = [...values].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
     return [...new Set([...ordered.slice(0, 20), Math.min(...values), Math.max(...values)])];
   }
-  for (const x of lanes(xs, midX))
+  const follow = lines.filter(kin);
+  for (const x of [...lanes(xs, midX), ...follow.filter((l) => !l.horizontal).map((l) => l.left)])
     tryPath([
       { x, y: p.y },
       { x, y: q.y },
     ]);
-  for (const y of lanes(ys, midY))
+  for (const y of [...lanes(ys, midY), ...follow.filter((l) => l.horizontal).map((l) => l.top)])
     tryPath([
       { x: p.x, y },
       { x: q.x, y },
@@ -224,7 +271,10 @@ function choosePath(edge, cards, previous, loopIndex, spacing) {
 }
 
 // `soft` are boxes a label may cover when nothing better is near, such as the inside of an open frame.
-function placeLabel(text, points, cards, previous, nearbyTracks, size, soft = []) {
+// With `apart`, a caption keeps off the stretches its line shares with another one, where it would name both,
+// and may slide along a box that pushes it off its line: lines that share stretches leave their captions
+// little room of their own.
+function placeLabel(text, points, cards, previous, nearbyTracks, size, soft = [], apart = false) {
   const width = size?.width ?? Math.min(146, Math.max(22, text.length * 6.4 + 12));
   const height = size?.height ?? (text.length * 6.4 + 12 > width ? 34 : 21);
   const lines = segments(points);
@@ -236,6 +286,9 @@ function placeLabel(text, points, cards, previous, nearbyTracks, size, soft = []
       length = distance(a, b);
     for (const fraction of [0.5, 0.28, 0.72]) {
       const anchor = { x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction };
+      const shared = apart && nearbyTracks.some((t) => t.horizontal === line.horizontal && (line.horizontal
+        ? Math.abs(t.top - anchor.y) < 1 && t.left <= anchor.x && t.right >= anchor.x
+        : Math.abs(t.left - anchor.x) < 1 && t.top <= anchor.y && t.bottom >= anchor.y));
       const spots = [anchor];
       for (const sign of [-1, 1]) {
         spots.push({
@@ -259,12 +312,24 @@ function placeLabel(text, points, cards, previous, nearbyTracks, size, soft = []
           { x: rect.left - width / 2 - 7, y: anchor.y },
           { x: rect.right + width / 2 + 7, y: anchor.y },
         );
+        if (apart)
+          for (const step of [-1, 1, -2, 2]) {
+            const dx = step * (width / 2 + 4),
+              dy = step * (height / 2 + 4);
+            spots.push(
+              { x: anchor.x + dx, y: rect.top - height / 2 - 7 },
+              { x: anchor.x + dx, y: rect.bottom + height / 2 + 7 },
+              { x: rect.left - width / 2 - 7, y: anchor.y + dy },
+              { x: rect.right + width / 2 + 7, y: anchor.y + dy },
+            );
+          }
       }
       for (const { x, y } of spots) {
         const bounds = box(x - width / 2, y - height / 2, x + width / 2, y + height / 2);
         const displacement = distance({ x, y }, anchor);
         let score =
-          displacement * 0.9 + Math.abs(0.5 - fraction) * 10 + Math.abs(i - (lines.length - 1) / 2) * 4;
+          displacement * 0.9 + Math.abs(0.5 - fraction) * 10 + Math.abs(i - (lines.length - 1) / 2) * 4 +
+          (shared ? 800 : 0);
         score += Math.max(0, (line.horizontal ? width : height) + 10 - length);
         for (const r of cards) if (intersects(bounds, r, 2)) score += 1e4;
         for (const r of previous) if (intersects(bounds, r, 4)) score += 1e4;
@@ -306,20 +371,49 @@ export function roundedPath(points, corner = 7) {
   return path + ' L ' + last.x + ' ' + last.y;
 }
 
+const holds = (wall, rect) => {
+  if (!rect) return false;
+  const c = middle(rect);
+  return c.x > wall.left && c.x < wall.right && c.y > wall.top && c.y < wall.bottom;
+};
+
 // The routes of ordinary arrows, shortest first, so the short ones take the direct tracks.
-function routeAll(edges, rectangles, cards, tracks, spacing, result) {
+// `options.passes` routes every arrow again that many times, once all the others are there: the first
+// arrows were routed before the rest existed, so only then can they step out of their way.
+function routeAll(edges, rectangles, cards, tracks, spacing, result, options = {}) {
   const loops = new Map();
-  const ordered = ports(edges, rectangles, spacing).sort(
+  const ordered = ports(edges, rectangles, spacing, options.merge).sort(
     (a, b) => distance(a.start, a.finish) - distance(b.start, b.finish) || cmp(a.key, b.key),
   );
+  // The two points of an arrow, so that lines which share one of them can be told apart from the others.
+  const ends = (e) => ({ from: (e.sourceKey || e.source) + '/' + e.side, to: (e.targetKey || e.target) + '/' + e.end });
+  const own = (e) => ({
+    crossing: options.crossing,
+    touch: options.touch,
+    merge: options.merge,
+    ...ends(e),
+    walls: options.walls?.filter((w) => !holds(w, rectangles.get(e.source)) && !holds(w, rectangles.get(e.target))),
+  });
+  const place = (e, points) => {
+    result.set(e.key, { ...e, points, path: roundedPath(points, 7 * spacing), walls: own(e).walls });
+    const tips = [points[0], points.at(-1)];
+    return segments(points).map((line) => ({ ...line, key: e.key, ...ends(e), tips }));
+  };
   for (const e of ordered) {
     const loopIndex = loops.get(e.source) || 0;
     if (e.source === e.target) loops.set(e.source, loopIndex + 1);
-    const points = choosePath(e, cards, tracks, loopIndex, spacing) || [e.start, e.finish];
-    const lines = segments(points).map((line) => ({ ...line, key: e.key }));
-    tracks.push(...lines);
-    result.set(e.key, { ...e, points, path: roundedPath(points, 7 * spacing) });
+    const points = choosePath(e, cards, tracks, loopIndex, spacing, own(e)) || [e.start, e.finish];
+    tracks.push(...place(e, points));
   }
+  for (let pass = 0; pass < (options.passes || 0); pass++)
+    for (const e of ordered) {
+      if (e.source === e.target) continue;
+      const others = tracks.filter((line) => line.key !== e.key);
+      const points = choosePath(e, cards, others, 0, spacing, own(e));
+      if (!points) continue;
+      tracks.length = 0;
+      tracks.push(...others, ...place(e, points));
+    }
 }
 
 function extent(points) {
@@ -331,7 +425,7 @@ function extent(points) {
   );
 }
 
-function labelRoute(r, points, cards, labels, tracks, soft = []) {
+function labelRoute(r, points, cards, labels, tracks, soft = [], apart = false) {
   const range = extent(points);
   if (r.text) {
     r.label = placeLabel(
@@ -342,6 +436,7 @@ function labelRoute(r, points, cards, labels, tracks, soft = []) {
       tracks.filter((t) => t.key !== r.key && intersects(range, t, 200)),
       r.labelSize,
       soft.filter((c) => intersects(range, c, 200)),
+      apart,
     );
     labels.push(r.label.bounds);
   }
@@ -356,14 +451,143 @@ function labelRoute(r, points, cards, labels, tracks, soft = []) {
   };
 }
 
-export function routeEdges(edges, rectangles, spacing = 1) {
+// `options` (the experiment with arrows): `crossing`, `touch` and `passes` as in routeAll, `merge` as in ports, and
+// `walls`, the frames of open groups as boxes; a line keeps out of those that hold neither of its ends, and
+// so does its caption.
+export function routeEdges(edges, rectangles, spacing = 1, options = {}) {
   const cards = Array.from(rectangles.values(), (r) => box(r.x, r.y, r.x + r.width, r.y + r.height));
   const result = new Map(),
     tracks = [],
     labels = [];
-  routeAll(edges, rectangles, cards, tracks, spacing, result);
-  for (const r of result.values()) labelRoute(r, r.points, cards, labels, tracks);
+  routeAll(edges, rectangles, cards, tracks, spacing, result, options);
+  for (const r of result.values()) labelRoute(r, r.points, cards, labels, tracks, r.walls, options.merge);
   return result;
+}
+
+export const wallOf = (r) => box(r.x, r.y, r.x + r.width, r.y + r.height);
+
+// Where two lines cross, the level one jumps over the upright one with a small arc, so a crossing never
+// reads as a joint. No jump close to a bend, an arrowhead or the circle at the start of a line; jumps close
+// together become one wider arc.
+export function withJumps(routes, corner = 7, radius = 4.5) {
+  const list = [...routes.values()].filter((r) => r.points?.length > 1);
+  const uprights = [];
+  for (const r of list) for (const s of segments(r.points)) if (!s.horizontal && s.bottom > s.top) uprights.push({ ...s, key: r.key });
+  for (const r of list) {
+    const jumps = new Map();
+    for (let i = 1; i < r.points.length; i++) {
+      const a = r.points[i - 1],
+        b = r.points[i];
+      if (a.y !== b.y || a.x === b.x) continue;
+      const left = Math.min(a.x, b.x),
+        right = Math.max(a.x, b.x);
+      const roomA = corner + radius + (i === 1 ? 4 : 0),
+        roomB = corner + radius + (i === r.points.length - 1 ? 9 : 0);
+      const [roomLeft, roomRight] = a.x < b.x ? [roomA, roomB] : [roomB, roomA];
+      const xs = [];
+      for (const u of uprights)
+        if (u.key !== r.key && u.left > left + roomLeft && u.left < right - roomRight &&
+          a.y > u.top + 1 && a.y < u.bottom - 1)
+          xs.push(u.left);
+      if (xs.length) jumps.set(i, xs);
+    }
+    r.jumps = [...jumps.values()].reduce((sum, xs) => sum + xs.length, 0);
+    if (jumps.size) r.path = jumpedPath(r.points, jumps, corner, radius);
+  }
+  return routes;
+}
+
+export function jumpedPath(points, jumps, corner = 7, radius = 4.5) {
+  let path = 'M ' + points[0].x + ' ' + points[0].y;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const xs = jumps.get(i);
+    if (xs) {
+      const dir = Math.sign(b.x - a.x);
+      const spans = [];
+      for (const x of [...xs].sort((p, q) => (p - q) * dir)) {
+        const last = spans.at(-1);
+        if (last && Math.abs(x - last.to) < radius * 2 + 3) last.to = x;
+        else spans.push({ from: x, to: x });
+      }
+      for (const { from, to } of spans) {
+        const x1 = from - dir * radius,
+          x2 = to + dir * radius;
+        path += ' L ' + x1 + ' ' + a.y + ' A ' + Math.abs(x2 - x1) / 2 + ' ' + radius + ' 0 0 ' + (dir > 0 ? 1 : 0) + ' ' + x2 + ' ' + a.y;
+      }
+    }
+    if (i === points.length - 1) {
+      path += ' L ' + b.x + ' ' + b.y;
+      break;
+    }
+    const c = points[i + 1];
+    const d1 = distance(a, b),
+      d2 = distance(b, c);
+    const r = Math.min(corner, d1 / 2, d2 / 2);
+    path += ' L ' + (b.x + ((a.x - b.x) * r) / d1) + ' ' + (b.y + ((a.y - b.y) * r) / d1) +
+      ' Q ' + b.x + ' ' + b.y + ' ' + (b.x + ((c.x - b.x) * r) / d2) + ' ' + (b.y + ((c.y - b.y) * r) / d2);
+  }
+  return path;
+}
+
+// How tangled a set of routes is: crossings between two different lines, joints (lines that meet as if one
+// ran into the other: a corner or an end on another line, or a crossing close to an end), lines through a
+// frame that holds neither of their ends, lines through cards, and the length and bends of all of them.
+// With `detail`, also where each joint is and which two lines meet there.
+export function routeStats(routes, rectangles, walls = [], detail = false) {
+  const list = [...routes.values()]
+    .filter((r) => r.points?.length > 1)
+    .map((r) => ({ r, lines: segments(r.points) }));
+  let crossings = 0,
+    joints = 0,
+    throughFrames = 0,
+    throughCards = 0,
+    length = 0,
+    bends = 0;
+  const where = [];
+  const joint = (a, b, x, y, kind) => {
+    joints++;
+    if (detail) where.push({ a: a.key, b: b.key, x: Math.round(x), y: Math.round(y), kind });
+  };
+  const cards = [...rectangles.entries()];
+  for (let i = 0; i < list.length; i++) {
+    const { r, lines } = list[i];
+    bends += Math.max(0, r.points.length - 2);
+    for (const line of lines) length += line.right - line.left + line.bottom - line.top;
+    for (let j = i + 1; j < list.length; j++) {
+      const other = list[j].r;
+      const tips = [r.points[0], r.points.at(-1), other.points[0], other.points.at(-1)];
+      // Lines that share an end meet there on purpose.
+      const kin = tips.slice(0, 2).some((p) => tips.slice(2).some((q) => p.x === q.x && p.y === q.y));
+      for (const a of lines)
+        for (const b of list[j].lines) {
+          if (a.horizontal === b.horizontal) {
+            const apart = a.horizontal
+              ? Math.max(a.left, b.left) - Math.min(a.right, b.right)
+              : Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
+            if (!kin && Math.abs(a.horizontal ? a.top - b.top : a.left - b.left) < 1 && apart >= 0 && apart < 10)
+              joint(r, other, a.horizontal ? Math.min(a.right, b.right) : a.left, a.horizontal ? a.top : Math.min(a.bottom, b.bottom), 'in line');
+            continue;
+          }
+          const [h, v] = a.horizontal ? [a, b] : [b, a];
+          const x = v.left,
+            y = h.top;
+          if (x > h.left && x < h.right && y > v.top && y < v.bottom) {
+            crossings++;
+            if (tips.some((t) => distance(t, { x, y }) < NEAR)) joint(r, other, x, y, 'near an end');
+          } else if (!kin && x >= h.left - 4 && x <= h.right + 4 && y >= v.top - 4 && y <= v.bottom + 4) joint(r, other, x, y, 'touch');
+        }
+    }
+    const ends = [rectangles.get(r.source), rectangles.get(r.target)];
+    if (walls.some((w) => !ends.some((e) => holds(w, e)) && lines.some((line) => obstruction(line, w) > 0))) throughFrames++;
+    // The ends' own cards and the cards in the arrow's way: a line touches its own card only at its side.
+    if (cards.some(([id, c]) => id !== r.source && id !== r.target &&
+      lines.some((line) => obstruction(line, box(c.x + 1, c.y + 1, c.x + c.width - 1, c.y + c.height - 1)) > 0)))
+      throughCards++;
+  }
+  const stats = { lines: list.length, crossings, joints, throughFrames, throughCards, length: Math.round(length), bends };
+  return detail ? { ...stats, where } : stats;
 }
 
 // The side of box `a` that faces box `b`. Boxes side by side face each other sideways, boxes above one

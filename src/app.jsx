@@ -81,7 +81,7 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
-import { mapVariant } from './mapVariants.mjs';
+import { EDGE_CHOICES, edgeChoices, mapVariant } from './mapVariants.mjs';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
@@ -90,6 +90,22 @@ const query = new URLSearchParams(location.search);
 const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions'];
 const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
 const EMPTY_LIST = [];
+// The names and hints of the ways of drawing arrows in the experiment, in the order of EDGE_CHOICES.
+const EDGE_CHOICE_TEXT = {
+  reroute: [
+    t('Fewer crossings'),
+    t('Crossing another arrow costs a longer way, and every arrow is routed again once all of them are there'),
+  ],
+  walls: [t('Around frames'), t('Arrows go around the frames of open groups that hold neither of their ends')],
+  merge: [
+    t('Shared lines'),
+    t('Arrows that leave or reach an element on the same side run as one line until they part'),
+  ],
+  jumps: [t('Jumps'), t('Where two arrows cross, one jumps over the other')],
+  tones: [t('Area colours'), t('An arrow has the colour of the area it starts in')],
+  hover: [t('Highlight'), t('Pointing at an arrow, a card or a row shows its arrows and dims the rest')],
+};
+
 function readView(key, fallback) {
   try {
     return JSON.parse(sessionStorage.getItem('tenetmap.view.' + key)) ?? fallback;
@@ -372,6 +388,11 @@ function App() {
   useEffect(() => {
     saveView('variant', variant);
   }, [variant]);
+  // The experiment with arrows: the ways of drawing them that are on, as a list of their names.
+  const [edgeOptions, setEdgeOptions] = useState(() => [...edgeChoices(readView('edgeOptions', null) ?? undefined)].join(','));
+  useEffect(() => {
+    saveView('edgeOptions', edgeOptions);
+  }, [edgeOptions]);
   const [tab, setTab] = useState('desc'),
     [provider, setProvider] = useState(DEMO_AGENTS[0]),
     [prompt, setPrompt] = useState(''),
@@ -1259,6 +1280,7 @@ function App() {
       compactGroups: project.nodes.length > 100,
       style,
       variant,
+      edgeOptions,
       query: search || owner,
       matchingIds,
       work,
@@ -1305,6 +1327,7 @@ function App() {
     collapsed,
     style,
     variant,
+    edgeOptions,
     search,
     matchingIds,
     owner,
@@ -1870,8 +1893,33 @@ function App() {
                                     <option value="gates">{t('B · Cables')}</option>
                                     <option value="flow">{t('C · Flow')}</option>
                                     <option value="mix">{t('A + C · Ports and flow')}</option>
+                                    <option value="edges">{t('A + C · Edges')}</option>
                                   </select>
                                 </label>
+                                {variant === 'edges' && (
+                                  <div className="map-edge-options" role="group" aria-label={t('Ways of drawing the arrows')}>
+                                    {EDGE_CHOICES.map((choice) => {
+                                      const on = edgeChoices(edgeOptions).has(choice);
+                                      const [name, hint] = EDGE_CHOICE_TEXT[choice];
+                                      return (
+                                        <button
+                                          key={choice}
+                                          type="button"
+                                          aria-pressed={on}
+                                          title={hint}
+                                          onClick={() => {
+                                            const next = edgeChoices(edgeOptions);
+                                            if (on) next.delete(choice);
+                                            else next.add(choice);
+                                            setEdgeOptions(EDGE_CHOICES.filter((c) => next.has(c)).join(','));
+                                          }}
+                                        >
+                                          {name}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                               {!drawer && (
                                 <Btn

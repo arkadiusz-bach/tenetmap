@@ -29,6 +29,19 @@
   --sf-todo: #c3cad5;
   /* The scale of the camera, set while it moves. Titles of groups size themselves against it. */
   --sf-zoom: 1;
+  /* The experiment with arrows: a line in the colour of the area it starts in, softened towards the usual
+     grey of a line, and the row of a collapsed group at the end of the line the pointer is on. */
+  --sf-wire-tone-0: color-mix(in srgb, var(--sf-group-0) 78%, var(--sf-wire));
+  --sf-wire-tone-1: color-mix(in srgb, var(--sf-group-1) 78%, var(--sf-wire));
+  --sf-wire-tone-2: color-mix(in srgb, var(--sf-group-2) 78%, var(--sf-wire));
+  --sf-wire-tone-3: color-mix(in srgb, var(--sf-group-3) 78%, var(--sf-wire));
+  --sf-wire-tone-4: color-mix(in srgb, var(--sf-group-4) 78%, var(--sf-wire));
+  --sf-wire-tone-5: color-mix(in srgb, var(--sf-group-5) 78%, var(--sf-wire));
+  --sf-wire-tone-6: color-mix(in srgb, var(--sf-group-6) 78%, var(--sf-wire));
+  --sf-wire-tone-7: color-mix(in srgb, var(--sf-group-7) 78%, var(--sf-wire));
+  --sf-wire-tone-8: color-mix(in srgb, var(--sf-group-8) 78%, var(--sf-wire));
+  --sf-wire-tone-9: color-mix(in srgb, var(--sf-group-9) 78%, var(--sf-wire));
+  --sf-hover-row: color-mix(in srgb, var(--sf-focus) 16%, transparent);
   background: var(--sf-canvas);
   font-family: Inter, 'Segoe UI', system-ui, sans-serif;
 }

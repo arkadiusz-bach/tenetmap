@@ -6,13 +6,27 @@
 //             area through a gate, runs in the corridors between the areas and lists the arrows it holds.
 //   flow   C: the areas and the elements inside them are laid out by the direction of their arrows.
 //   mix    A + C: the layout of C with the rows of A on collapsed groups.
+//   edges  A + C with other ways of drawing the arrows, each of which can be turned off (EDGE_CHOICES).
 import { opensInPlace } from './containers.mjs';
 import { isAssumptionHub } from './assumptions.mjs';
 import { PORT_PADDING, PORT_ROW_HEIGHT, portSpace } from './cardLayout.mjs';
 import { buildGroupFrames } from './groupRegions.mjs';
 
-export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow', 'mix'];
+export const MAP_VARIANTS = ['classic', 'ports', 'gates', 'flow', 'mix', 'edges'];
 export const mapVariant = (value) => (MAP_VARIANTS.includes(value) ? value : 'classic');
+
+// The ways of drawing the arrows in the experiment, all on at first:
+//   reroute  crossing another line costs more, and every line is routed again once all of them are there
+//   walls    the frame of an open group is a wall for the lines that have no end inside it
+//   merge    lines that leave or reach a row or a card on the same side run as one line until they part
+//   jumps    where two lines cross, the level one jumps over the upright one
+//   tones    a line has the colour of the area it starts in
+//   hover    pointing at a line, a card or a row lights up its lines and dims the rest
+export const EDGE_CHOICES = ['reroute', 'walls', 'merge', 'jumps', 'tones', 'hover'];
+export function edgeChoices(value) {
+  if (typeof value !== 'string') return new Set(EDGE_CHOICES);
+  return new Set(value.split(',').filter((choice) => EDGE_CHOICES.includes(choice)));
+}
 
 const byStoredPlace = (a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 

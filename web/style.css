@@ -1921,3 +1921,30 @@ dialog::backdrop {
   font: inherit;
   font-size: 11px;
 }
+/* The experiment with arrows: each way of drawing them can be turned off. */
+.map-edge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #14253c09;
+}
+.map-edge-options button {
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-edge-options button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent, #2563df) 35%, transparent);
+  background: color-mix(in srgb, var(--accent, #2563df) 11%, transparent);
+  color: var(--ink);
+}
