@@ -1,0 +1,96 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, CircleHelp, FilePen, GitPullRequest, ListChecks } from 'lucide-react';
+import { t, tn } from './i18n.mjs';
+import './inboxMenu.css';
+
+const KINDS = {
+  draft: { icon: GitPullRequest, text: () => t('Draft of the map to decide') },
+  result: { icon: ListChecks, text: () => t('Result to accept') },
+  task_change: { icon: FilePen, text: () => t('Proposed change of a task') },
+  question: { icon: CircleHelp, text: () => t('Question from an agent') },
+};
+
+// "Waiting for you" at the top of the menu: everything that waits for the owner's decision in every project,
+// with its number, so nobody has to look through the proposals and the task board to find it.
+// The list opens beside the menu; a click goes straight to the draft, the task or the question.
+export default function InboxMenu({ inbox, current, onOpen }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState(null);
+  const root = useRef(null);
+  const list = useRef(null);
+  const total = inbox?.total || 0;
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
+    const escape = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      root.current?.querySelector('.inbox-trigger')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    requestAnimationFrame(() => list.current?.querySelector('button')?.focus());
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  const items = inbox?.items || [];
+  // The current project first, then the others in the order of their newest item.
+  const projects = [...new Set([current, ...items.map((item) => item.project_id)])].filter((id) =>
+    items.some((item) => item.project_id === id));
+  const label = tn('{count} thing waits for you', '{count} things wait for you', total);
+  return (
+    <div className="inbox-menu" ref={root}>
+      <button type="button" className={'nav inbox-trigger' + (total ? ' has-items' : '')} aria-haspopup="menu"
+        aria-expanded={open} title={total ? label : t('Nothing waits for you')} aria-label={total ? label : t('Nothing waits for you')}
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          const side = window.innerWidth > 900;
+          setPlace(side ? { left: box.right + 8, top: Math.max(8, box.top - 6) } : { left: 8, top: box.bottom + 4, right: 8 });
+          setOpen((v) => !v);
+        }}>
+        <Bell size={18} aria-hidden="true" />
+        <span>{t('Waiting for you')}</span>
+        {total > 0 && <b className="inbox-count">{total > 99 ? '99+' : total}</b>}
+      </button>
+      {open && (
+        <div className="inbox-list" role="menu" ref={list} aria-label={t('Waiting for you')} style={place || undefined}>
+          <div className="inbox-head">
+            <strong>{t('Waiting for you')}</strong>
+            <small>{total ? label : t('Nothing waits for you')}</small>
+          </div>
+          {total === 0 && <p className="inbox-empty">{t('Drafts, results, proposed changes of tasks and questions from agents show up here.')}</p>}
+          <div className="inbox-scroll">
+            {projects.map((pid) => {
+              const own = items.filter((item) => item.project_id === pid);
+              return (
+                <section key={pid}>
+                  <h3>
+                    {own[0].project_name}
+                    {pid === current && <em>{t('current')}</em>}
+                    <b>{inbox.counts[pid]}</b>
+                  </h3>
+                  {own.map((item) => {
+                    const kind = KINDS[item.kind] || KINDS.question;
+                    const Icon = kind.icon;
+                    return (
+                      <button type="button" role="menuitem" key={item.kind + item.id} className={'inbox-item ' + item.kind}
+                        onClick={() => { setOpen(false); onOpen(item); }}>
+                        <Icon size={15} aria-hidden="true" />
+                        <span>
+                          <strong>{item.label}</strong>
+                          <small>{kind.text()}{item.actor ? ' · ' + item.actor : ''}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

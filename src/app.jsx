@@ -55,6 +55,7 @@ import ProjectSwitcher from './ProjectSwitcher.jsx';
 import ProjectSettings from './ProjectSettings.jsx';
 import UserMenu from './UserMenu.jsx';
 import ProposalList from './ProposalList.jsx';
+import InboxMenu from './InboxMenu.jsx';
 import { useManualDraft } from './useManualDraft.js';
 import MapTabs from './MapTabs.jsx';
 import { searchMap } from './mapSearch.mjs';
@@ -83,6 +84,10 @@ import Trans from './Trans.jsx';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
+// Pages other than the map keep their name in the address (?page=board), so a refresh, a link and the
+// browser's back and forward buttons come back to the same view.
+const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions'];
+const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
 // Previously shared comparison links open the same groups with the chosen outline.
 const requestedGroupView = query.get('groups');
 const hasLinkedGroupView = ['contour', 'islands', 'ribbon', 'off'].includes(requestedGroupView);
@@ -331,7 +336,7 @@ function App() {
     [insideId, setInsideId] = useState(
       query.get('inside') ?? (query.get('view') === 'root' ? null : undefined),
     );
-  const [page, setPage] = useState('map'),
+  const [page, setPage] = useState(entryPage),
     [drawer, setDrawer] = useState(query.get('element') && query.get('detail') !== '0' ? 'details' : ''),
     [wideDetails, setWideDetails] = useState(false),
     [detailsAtBottom, setDetailsAtBottom] = useState(() => localStorage.getItem('details-bottom') === 'true'),
@@ -838,7 +843,16 @@ function App() {
     else requestAnimationFrame(() => graph.current?.focus(id, { onlyIfOutside: inspect }));
     url(pid, id, review?.id, targetLevel, inspect ? id : null);
   }
+  // The address of a page other than the map; the map keeps its own address (see url()).
+  function pageUrl(p, extra = {}, push = true) {
+    const q = new URLSearchParams({ project: pid, ...(p === 'map' ? {} : { page: p }), ...extra });
+    history[push ? 'pushState' : 'replaceState'](null, '', '/?' + q);
+  }
   function navigate(p) {
+    if (p !== page || new URLSearchParams(location.search).get('page') !== (p === 'map' ? null : p)) {
+      if (p === 'map') url(pid, selected, null, inside, null, true);
+      else pageUrl(p);
+    }
     setPage(p);
     setMenu(false);
     setError('');
@@ -923,6 +937,50 @@ function App() {
   function openTask(task) {
     setTaskDetail(task);
     setOpenModal('task');
+  }
+  // The open task is part of the address too (?task=), and goes from it when the window closes.
+  useEffect(() => {
+    const address = new URL(location.href);
+    const open = modal === 'task' && taskDetail ? taskDetail.id : null;
+    if ((address.searchParams.get('task') || null) === open) return;
+    if (open) address.searchParams.set('task', open);
+    else address.searchParams.delete('task');
+    history.replaceState(null, '', address);
+  }, [modal, taskDetail?.id]);
+  const entryTask = useRef(query.get('task'));
+  useEffect(() => {
+    if (!entryTask.current || snapshot?.project?.id !== pid) return;
+    const task = snapshot.project.tasks.find((item) => item.id === entryTask.current);
+    entryTask.current = null;
+    if (task) openTask(task);
+  }, [snapshot, pid]);
+  // What waits for the owner in every project, read again whenever anything in the app changes.
+  const [inbox, setInbox] = useState(null);
+  useEffect(() => {
+    if (!snapshot) return undefined;
+    let current = true;
+    api('/api/inbox').then((data) => current && setInbox(data), () => {});
+    return () => {
+      current = false;
+    };
+  }, [snapshot?.generation]);
+  function openInboxItem(item) {
+    if (item.kind === 'draft') {
+      fetchReview(item);
+      return;
+    }
+    const target = item.kind === 'question' ? 'work' : 'board';
+    if (item.project_id !== pid) {
+      // Another project loads with the page; the address says where to go and which task to open.
+      const q = new URLSearchParams({ project: item.project_id, page: target });
+      if (item.task_id) q.set('task', item.task_id);
+      history.pushState(null, '', '/?' + q);
+      location.reload();
+      return;
+    }
+    navigate(target);
+    const task = item.task_id && publishedProject.tasks.find((each) => each.id === item.task_id);
+    if (task) openTask(task);
   }
   function showTaskAnchor(id) {
     if (!elementBy(id)) {
@@ -1291,8 +1349,9 @@ function App() {
           <img src="/mark.svg" alt="Tenetmap" />
           <span aria-hidden="true">Tenetmap</span>
         </div>
-        <ProjectSwitcher projects={projects} current={pid} onSwitch={switchProject}
+        <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
+        <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
         <div className="navgroup">
           <section className="sidebar-explorer" aria-label={t('Menu of the project map')}>
             <div className="sidebar-map-heading">

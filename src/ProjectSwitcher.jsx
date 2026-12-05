@@ -9,7 +9,8 @@ export const projectInitial = (name) => (String(name || '').trim()[0] || '?').to
 // The project choice at the top of the menu: the current project, a list of the others, a new project
 // and the settings of the current one. In the collapsed menu only the square with the initial shows,
 // and the list opens beside the menu.
-export default function ProjectSwitcher({ projects, current, onSwitch, onNew, onSettings }) {
+// waiting: how many things wait for the owner in each project; a dot on the button tells about the others.
+export default function ProjectSwitcher({ projects, current, waiting = {}, onSwitch, onNew, onSettings }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const root = useRef(null);
@@ -57,7 +58,10 @@ export default function ProjectSwitcher({ projects, current, onSwitch, onNew, on
           setPlace(narrow ? { left: box.right + 8, top: box.top } : { left: box.left, top: box.bottom + 4, width: Math.max(box.width, 220) });
           setOpen((v) => !v);
         }}>
-        <span className="project-switcher-mark" aria-hidden="true">{active ? projectInitial(active.name) : '–'}</span>
+        <span className="project-switcher-mark" aria-hidden="true">
+          {active ? projectInitial(active.name) : '–'}
+          {projects.some((p) => p.id !== current && waiting[p.id]) && <i className="project-switcher-alert" />}
+        </span>
         <span className="project-switcher-text">
           <small>{t('Project')}</small>
           <b>{name}</b>
@@ -73,6 +77,11 @@ export default function ProjectSwitcher({ projects, current, onSwitch, onNew, on
                 className={p.id === current ? 'current' : ''} title={p.name} onClick={choose(() => onSwitch(p.id))}>
                 <span className="project-switcher-mark" aria-hidden="true">{projectInitial(p.name)}</span>
                 <span className="project-switcher-name">{p.name}</span>
+                {waiting[p.id] > 0 && (
+                  <span className="project-switcher-count" title={t('Waiting for you: {count}', { count: waiting[p.id] })}>
+                    {waiting[p.id]}
+                  </span>
+                )}
                 {p.id === current && <Check size={15} aria-hidden="true" />}
               </button>
             ))}

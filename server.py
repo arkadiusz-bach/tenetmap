@@ -15,6 +15,7 @@ import agent_hooks
 import agent_panel
 import agent_usage
 import project_settings
+import inbox
 import i18n
 from i18n import _
 import mcp_transport
@@ -203,6 +204,11 @@ class Handler(BaseHTTPRequestHandler):
                     if self.headers.get("Authorization"):
                         return self.send_data(403, {"error": _("Only the owner sees the state of agent access.")})
                     return self.send_data(200, agent_access.login_state())
+                if path == "/api/inbox":
+                    # What waits for the owner in every project, for the "Waiting for you" list in the menu.
+                    if self.headers.get("Authorization"):
+                        return self.send_data(403, {"error": _("Only the owner sees what waits for the owner.")})
+                    return self.send_data(200, inbox.waiting(team.owner_name()))
                 if path == "/api/project/settings":
                     # Repositories and other settings of a project, edited on its settings page.
                     if self.headers.get("Authorization"):
