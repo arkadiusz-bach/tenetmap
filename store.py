@@ -1646,7 +1646,26 @@ def _task_checklist(items):
     return result
 
 
-def record_result(project_id, task_id, actor, result, request_id, rules_revision=None):
+def _code(value):
+    """What changed in the code for a result: commits, a pull request and a summary of the diff."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - {"commits", "pull_request", "summary"}:
+        raise ValueError(_("code takes commits, pull_request and summary."))
+    commits = value.get("commits") or []
+    if not isinstance(commits, list) or len(commits) > 50 or not all(
+            isinstance(item, str) and item.strip() and len(item) <= 300 for item in commits):
+        raise ValueError(_("commits is a list of up to 50 lines such as “abc1234 Fix the retry limit”."))
+    pull = value.get("pull_request")
+    if pull is not None and (not isinstance(pull, str) or len(pull) > 500 or not pull.startswith(("https://", "http://"))):
+        raise ValueError(_("pull_request is the address of the pull request."))
+    summary = _text(value.get("summary") or "", "summary", False).strip()[:8000]
+    code = {key: item for key, item in (("commits", [c.strip() for c in commits]), ("pull_request", pull),
+                                        ("summary", summary)) if item}
+    return code or None
+
+
+def record_result(project_id, task_id, actor, result, request_id, rules_revision=None, code=None):
     """Submit a claimed task for review.
 
     Binding assumptions may change while an agent works. When rules that may apply changed after
@@ -1656,6 +1675,7 @@ def record_result(project_id, task_id, actor, result, request_id, rules_revision
     _id(request_id)
     _text(actor, "actor")
     _text(result, "result")
+    code = _code(code)
     if rules_revision is not None:
         _revision(rules_revision)
     with _transaction(True) as db:
@@ -1687,7 +1707,13 @@ def record_result(project_id, task_id, actor, result, request_id, rules_revision
                 "result against them and submit it again with rules_revision={revision}.",
                 baseline=baseline, rules=listed, revision=data["revision"]))
         db.execute("INSERT INTO results VALUES(?,?,?,?,?)", (project_id, actor, request_id, task_id, result))
-        task.update(result=result, status="review", updated_at=_now(), rules_revision=baseline)
-        _history(data, "task_result", actor, task_id=task_id, result=result, request_id=request_id)
+        task.update(result=result, status="review", updated_at=_now(), rules_revision=baseline,
+                    result_request_id=request_id)
+        if code:
+            task["code"] = code
+        else:
+            task.pop("code", None)
+        _history(data, "task_result", actor, task_id=task_id, result=result, request_id=request_id,
+                 **({"code": code} if code else {}))
         _save(db, data)
         return task

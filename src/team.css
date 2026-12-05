@@ -885,3 +885,61 @@
   color: var(--muted);
   text-decoration: line-through;
 }
+
+/* An agent's review and the code changes of a result. */
+.taskreview {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+}
+.taskreview.concerns {
+  border-left-color: var(--warnline);
+}
+.taskreview.blocking {
+  border-left-color: #d0392f;
+}
+.taskreview.old {
+  opacity: 0.7;
+}
+.taskreview p,
+.taskreview ul {
+  margin: 4px 0 0;
+}
+.taskreview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.verdict {
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.verdict.concerns {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.verdict.blocking {
+  background: color-mix(in srgb, #e0443a 16%, transparent);
+  color: #d0392f;
+}
+.taskcode {
+  font-size: 13px;
+}
+.taskcode ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.taskcode a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -35,6 +35,7 @@ POLISH = re.compile(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]|\b(nie|jest|albo|or
 TRANSLATED = {
     "i18n.py": set(),
     "agent_hooks.py": set(),
+    "agent_review.py": set(),
     "team.py": {"ł", "Ł"},  # IDs from names transliterate the Polish ł
     "transfer.py": set(),
     "scripts/tenetmap.py": set(),

@@ -21,6 +21,9 @@ import {
 } from './TaskFields.jsx';
 import { PRIORITY_NAMES, projectLabels } from './taskBoard.mjs';
 import {
+  REVIEW_STAGES,
+  VERDICTS,
+  currentReview,
   WORK_FILTERS,
   elementName,
   filterTasks,
@@ -442,6 +445,8 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
           <Markdown className="tasktext taskresult">{task.result}</Markdown>
         </>
       )}
+      {task.code && <CodeChanges code={task.code} />}
+      {task.agent_reviews?.length > 0 && <AgentReviews task={task} />}
       {task.status === 'review' && (
         <div className="taskdecision">
           <h4>{t('Your decision')}</h4>
@@ -499,6 +504,59 @@ function TaskDetail({ task, project, members, me, busy, issue, onEdit, onReview,
 }
 
 // The owner's form for what a task says and who works on it. Only the changed fields are sent.
+// What changed in the code for the result, as the assignee reported it.
+function CodeChanges({ code }) {
+  const url = safeUrl(code.pull_request);
+  return (
+    <>
+      <h4>{t('Changes in code')}</h4>
+      <div className="taskcode">
+        {url && (
+          <a href={url} target="_blank" rel="noreferrer">
+            <ArrowUpRight size={13} aria-hidden="true" /> {t('Pull request')}
+          </a>
+        )}
+        {code.commits?.length > 0 && (
+          <ul>
+            {code.commits.map((line) => {
+              const [sha, ...rest] = line.split(' ');
+              return <li key={line}><code>{sha}</code> {rest.join(' ')}</li>;
+            })}
+          </ul>
+        )}
+        {code.summary && <Markdown className="tasktext">{code.summary}</Markdown>}
+      </div>
+    </>
+  );
+}
+
+// Reviews of agents the people run themselves: the newest of each stage, older ones in the history.
+function AgentReviews({ task }) {
+  const latest = ['result', 'plan']
+    .map((stage) => [...task.agent_reviews].reverse().find((review) => review.stage === stage))
+    .filter(Boolean);
+  const current = currentReview(task);
+  return (
+    <>
+      <h4>{t('Agent review')}</h4>
+      {latest.map((review) => (
+        <div key={review.stage} className={'taskreview ' + review.verdict + (review === current ? '' : ' old')}>
+          <div className="taskreview-head">
+            <span className={'verdict ' + review.verdict}>{VERDICTS[review.verdict] || review.verdict}</span>
+            <b>{REVIEW_STAGES[review.stage]}</b>
+            <small className="muted">
+              {review.reviewer} · {new Date(review.time).toLocaleString(language)}
+              {review === current ? '' : ' · ' + t('before the last change')}
+            </small>
+          </div>
+          <p>{review.summary}</p>
+          {review.findings?.length > 0 && <ul>{review.findings.map((item, i) => <li key={i}>{item}</li>)}</ul>}
+        </div>
+      ))}
+    </>
+  );
+}
+
 function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }) {
   const initial = {
     label: task.label || '',

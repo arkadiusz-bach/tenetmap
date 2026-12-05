@@ -383,6 +383,59 @@ class MentionInboxTests(Database):
             team.ack_mention("orders", "t-retry", thanks["comment_id"], "Codex", "read")
 
 
+class AgentReviewTests(Database):
+    """Reviewers people run in their own agents: the queue, the instructions and the verdict on the task."""
+
+    def test_a_reviewer_checks_plans_and_results_but_not_their_own_work(self):
+        import agent_review
+        import mcp_transport
+        store.create_task("orders", "t-plan", "Plan", "Alex", anchors=["cart"], criteria="Cart shows totals")
+        queue = agent_review.queue("orders", "Rita")["items"]
+        self.assertIn(("t-plan", "plan"), [(item["task_id"], item["stage"]) for item in queue])
+        self.assertEqual(queue[0]["stage"], "result")  # t-copy waits in To review, so it comes first.
+        self.assertEqual([i["task_id"] for i in agent_review.queue("orders", "Alex")["items"]].count("t-plan"), 0)
+        brief = agent_review.brief("orders", "t-plan", "Rita")
+        self.assertEqual(brief["stage"], "plan")
+        self.assertIn("acceptance criterion", brief["instructions"])
+        agent_review.submit("orders", "t-plan", "Rita", "plan", "concerns", "Criterion is vague.",
+                            ["Say which totals."])
+        self.assertNotIn("t-plan", [i["task_id"] for i in agent_review.queue("orders", "Rita")["items"]])
+        event = team.get_task("orders", "t-plan")["history"][-1]
+        self.assertEqual((event["event"], event["verdict"], event["findings"]),
+                         ("task_agent_review", "concerns", ["Say which totals."]))
+        # A changed plan needs a new review.
+        team.edit_task("orders", "t-plan", "Alex", {"criteria": "Cart shows the total with VAT"})
+        self.assertIn("t-plan", [i["task_id"] for i in agent_review.queue("orders", "Rita")["items"]])
+        # A result with its code changes; the assignee does not review it.
+        store.claim_task("orders", "t-plan", "Codex")
+        task = store.record_result("orders", "t-plan", "Codex", "Totals shown", "r1",
+                                   code={"commits": ["abc1234 Show totals"], "pull_request": "https://x.test/pr/1",
+                                         "summary": "Adds totals; tests pass."})
+        self.assertEqual(task["code"]["commits"], ["abc1234 Show totals"])
+        with self.assertRaises(PermissionError):
+            agent_review.submit("orders", "t-plan", "Codex", "result", "ok", "Fine")
+        agent_review.submit("orders", "t-plan", "Rita", "result", "ok", "Meets the criterion.")
+        self.assertNotIn("t-plan", [i["task_id"] for i in agent_review.queue("orders", "Rita")["items"]])
+        self.assertEqual(store.map_data("orders")["tasks"][-1]["status"], "review")  # Only a person accepts.
+        for bad in ({"verdict": "great"}, {"stage": "code"}, {"findings": ["x" * 601]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                agent_review.submit(**{"project_id": "orders", "task_id": "t-plan", "actor": "Rita",
+                                       "stage": "result", "verdict": "ok", "summary": "x", **bad})
+        with self.assertRaises(ValueError):
+            store.record_result("orders", "t-plan", "Codex", "Again", "r2", code={"pull_request": "ftp://x"})
+        # The schema of the MCP tool takes the code changes too.
+        mcp_transport.check_arguments({"project_id": "orders", "task_id": "t-plan", "result": "x", "request_id": "r3",
+                                       "code": {"commits": ["abc1234 Fix"], "summary": "Tests pass."}},
+                                      mcp_transport.BY_NAME["record_result"]["inputSchema"])
+        # The instructions come as MCP prompts too.
+        _, body = mcp_transport.handle({"jsonrpc": "2.0", "id": 1, "method": "prompts/get", "params": {
+            "name": "review_task", "arguments": {"project_id": "orders", "task_id": "t-plan"}}}, "Rita", "")
+        self.assertIn("get_review_brief", body["result"]["messages"][0]["content"]["text"])
+        _, body = mcp_transport.handle({"jsonrpc": "2.0", "id": 2, "method": "prompts/get",
+                                        "params": {"name": "nope"}}, "Rita", "")
+        self.assertEqual(body["error"]["code"], -32602)
+
+
 class CommentAndChecklistTests(Database):
     """Replies, @mentions, the author's corrections, checklists and the trash."""
 

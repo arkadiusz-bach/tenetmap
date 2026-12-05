@@ -11,6 +11,7 @@
 !mcp_transport.py
 !agent_access.py
 !agent_hooks.py
+!agent_review.py
 !agent_panel.py
 !agent_usage.py
 !transfer.py

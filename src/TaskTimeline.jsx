@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TASK_EVENTS, mentionStates } from './team.mjs';
+import { REVIEW_STAGES, TASK_EVENTS, VERDICTS, mentionStates } from './team.mjs';
 import { PRIORITY_NAMES } from './taskBoard.mjs';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
@@ -83,6 +83,9 @@ function shown(field, value) {
 
 function entryText(e) {
   if (e.event === 'task_checked') return (e.done ? '☑ ' : '☐ ') + e.text;
+  if (e.event === 'task_agent_review')
+    return ['**' + (REVIEW_STAGES[e.stage] || e.stage) + ': ' + (VERDICTS[e.verdict] || e.verdict) + '.** ' + e.summary,
+      ...(e.findings || []).map((item) => '- ' + item)].join('\n');
   if (e.event === 'task_edited')
     return (e.fields || [])
       .map((f) => {

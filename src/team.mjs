@@ -157,7 +157,29 @@ export const TASK_EVENTS = {
   task_deleted: t('Task deleted'),
   task_restored: t('Task restored from the trash'),
   task_checked: t('Checklist item'),
+  task_agent_review: t('Agent review'),
   question_asked: t('Question from the agent'),
   question_answered: t('Answer to the question'),
   question_dismissed: t('Question closed without an answer'),
 };
+
+export const VERDICTS = {
+  ok: t('OK'),
+  concerns: t('Concerns'),
+  blocking: t('Blocking'),
+};
+export const REVIEW_STAGES = { plan: t('Plan'), result: t('Result') };
+
+// The agent's review that speaks about the task as it is now: of its result in To review, else of its plan.
+export function currentReview(task) {
+  const reviews = task.agent_reviews || [];
+  const stage = task.status === 'review' ? 'result' : task.status === 'todo' ? 'plan' : null;
+  if (!stage) return null;
+  for (let i = reviews.length - 1; i >= 0; i--) {
+    const review = reviews[i];
+    if (review.stage !== stage) continue;
+    if (stage === 'result') return review.request_id === task.result_request_id ? review : null;
+    return review.time >= (task.planned_at || '') ? review : null;
+  }
+  return null;
+}

@@ -119,7 +119,7 @@ class ModernProtocolTest(MCPCase):
         self.assertEqual(body["id"], "server-discover-probe-1")
         self.assertIn(MODERN, result["supportedVersions"])
         self.assertIn("2025-11-25", result["supportedVersions"])
-        self.assertEqual(result["capabilities"], {"tools": {}})
+        self.assertEqual(result["capabilities"], {"tools": {}, "prompts": {}})
         self.assertIn("source of truth", result["instructions"])
         self.assertEqual((result["resultType"], result["ttlMs"], result["cacheScope"]), ("complete", 60_000, "private"))
         self.assertEqual(result["_meta"][META + "serverInfo"]["name"], "tenetmap")

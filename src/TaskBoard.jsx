@@ -15,12 +15,13 @@ import {
   MessageCircleQuestion,
   Plus,
   Search,
+  ShieldCheck,
   Trash2,
   Undo2,
   X,
 } from 'lucide-react';
 import { TASK_STATUSES } from './TaskPanel.jsx';
-import { openAgentMentions, openQuestions, sinceText, waitsFor } from './team.mjs';
+import { VERDICTS, currentReview, openAgentMentions, openQuestions, sinceText, waitsFor } from './team.mjs';
 import { GitHubBadge } from './GitHubSync.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import {
@@ -375,6 +376,12 @@ function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
             </span>
           )}
           <DueChip task={task} day={ctx.day} />
+          {currentReview(task) && (
+            <span className={'board-chip review ' + currentReview(task).verdict}
+              title={t('Agent review by {name}: {summary}', { name: currentReview(task).reviewer, summary: currentReview(task).summary })}>
+              <ShieldCheck size={11} aria-hidden="true" /> {VERDICTS[currentReview(task).verdict]}
+            </span>
+          )}
           {waiting && <span className="board-chip you">{t('Waits for you')}</span>}
           {task.status === 'in_progress' && task.review_feedback && <span className="board-chip fix">{t('Changes')}</span>}
           {task.rules_drift?.length > 0 && <span className="board-chip drift">{t('To check')}</span>}

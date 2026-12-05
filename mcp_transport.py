@@ -10,6 +10,7 @@ import json
 import re
 from urllib.parse import urlencode
 
+import agent_review
 import github_sync
 from i18n import _
 import store
@@ -200,7 +201,26 @@ TOOLS = [
          "read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. "
          "A human then accepts the result (status done) or asks for changes: the task returns to in_progress with "
          "review_feedback, and you submit a new result with a new request_id.",
-         {**TASK, "result": STRING, "request_id": STRING, "rules_revision": INT}, ["project_id", "task_id", "result", "request_id"]),
+         {**TASK, "result": STRING, "request_id": STRING, "rules_revision": INT,
+          "code": {**obj({"commits": TEXT_LIST, "pull_request": STRING, "summary": STRING}),
+                   "description": "What changed in the code, for the owner and the reviewer: commits (lines "
+                   "\"<short sha> <subject>\"), pull_request (its address) and summary (what the diff does, the "
+                   "tests you ran and how they ended)."}},
+         ["project_id", "task_id", "result", "request_id"]),
+    tool("list_reviews", "The review queue: tasks whose plan (in To do) or result (in To review) no agent has "
+         "reviewed yet, results first. You never get your own tasks. Review an item with get_review_brief, then "
+         "submit_review. Without project_id it covers every project you can read.",
+         {"project_id": STRING, "stage": {"type": "string", "enum": list(agent_review.STAGES)}}, [], read_only=True),
+    tool("get_review_brief", "Everything for reviewing one task: the instructions for its stage (plan or result; "
+         "follow them) and the task with its history, result and code changes.",
+         {**TASK, "stage": {"type": "string", "enum": list(agent_review.STAGES)}}, TASK, read_only=True),
+    tool("submit_review", "Submit your review of a task's plan or result: verdict ok, concerns or blocking, a short "
+         "summary and findings (separate points, most important first). It is kept on the task and in its history; "
+         "the owner sees it before deciding. It changes nothing else: only a person accepts a result.",
+         {**TASK, "stage": {"type": "string", "enum": list(agent_review.STAGES)},
+          "verdict": {"type": "string", "enum": list(agent_review.VERDICTS)}, "summary": STRING,
+          "findings": TEXT_LIST},
+         ["project_id", "task_id", "stage", "verdict", "summary"]),
     tool("ask_owner", "Ask the project owner a question when the map and its rules do not settle a decision. "
          "Do not guess and do not decide it yourself. Pin the question to the map element it concerns (element_id), "
          "to a task (task_id) or to both. List the answers you consider in options and say what you already know in "
@@ -341,6 +361,12 @@ def call_tool(name, arguments, actor, base_url, scope=None):
         return team.ack_mention(actor=actor, **arguments)
     if name == "check_item":
         return team.check_item(actor=actor, **arguments)
+    if name == "list_reviews":
+        return agent_review.queue(arguments.get("project_id"), actor, arguments.get("stage"), scope)
+    if name == "get_review_brief":
+        return agent_review.brief(actor=actor, **arguments)
+    if name == "submit_review":
+        return agent_review.submit(actor=actor, **arguments)
     if name == "record_result":
         return store.record_result(actor=actor, **arguments)
     if name == "ask_owner":
@@ -361,6 +387,41 @@ def call_tool(name, arguments, actor, base_url, scope=None):
     if name == "list_change_proposals":
         return [with_review_url(item, base_url) for item in store.proposals(arguments.get("project_id", scope))]
     raise ValueError("Unknown tool")
+
+
+# Instructions an agent's user starts on purpose, e.g. as /mcp__tenetmap__review_queue in Claude Code.
+PROMPTS = [
+    {"name": "review_queue", "title": "Review tasks",
+     "description": "Review the tasks waiting for an agent's review, one by one.",
+     "arguments": [{"name": "project_id", "description": "Only this project (all projects if left out).",
+                    "required": False}]},
+    {"name": "review_task", "title": "Review one task",
+     "description": "Review the plan or the result of one task.",
+     "arguments": [{"name": "project_id", "required": True}, {"name": "task_id", "required": True},
+                   {"name": "stage", "description": "plan or result (from the task's status if left out).",
+                    "required": False}]},
+]
+
+
+def get_prompt(name, arguments):
+    arguments = {key: str(value) for key, value in (arguments or {}).items() if value not in (None, "")}
+    if name == "review_queue":
+        where = f" in project {arguments['project_id']}" if arguments.get("project_id") else ""
+        text = (agent_review.QUEUE + f"\n\nStart now{where}. For each item, use the instructions that "
+                "get_review_brief returns for it.")
+    elif name == "review_task":
+        if not arguments.get("project_id") or not arguments.get("task_id"):
+            raise ValueError("review_task needs project_id and task_id")
+        stage = arguments.get("stage")
+        if stage not in (None, *agent_review.STAGES):
+            raise ValueError("stage is plan or result")
+        text = (f"Review task {arguments['task_id']} of project {arguments['project_id']}"
+                + (f", stage {stage}" if stage else "") + ". Call get_review_brief for it and follow the "
+                "instructions it returns.\n\n" + agent_review.COMMON)
+    else:
+        raise KeyError(name)
+    return {"description": next(p["description"] for p in PROMPTS if p["name"] == name),
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
 
 
 def rpc_error(request_id, code, message, status=200):
@@ -387,7 +448,7 @@ def handle(message, actor, base_url, scope=None):
         result = {
             "protocolVersion": requested if requested in VERSIONS else VERSIONS[0],
             "serverInfo": {"name": "tenetmap", "title": "Tenetmap", "version": "0.1.0"},
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "prompts": {}},
             "instructions": (
                 "The project map is the source of truth for project assumptions. Before planning or changing code, "
                 "call get_rules for the project and follow those rules; before a specific change, call check_change "
@@ -399,7 +460,9 @@ def handle(message, actor, base_url, scope=None):
                 "with comment_task, tick its checklist with check_item, then submit the result with record_result. "
                 "People and other agents call you with @YourName in task comments: check list_mentions when you "
                 "start, between steps and before you stop, and answer each mention in its thread (comment_task with "
-                "reply_to) or mark it with ack_mention. A new task must be pinned to map "
+                "reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary "
+                "of the diff and tests). When asked to review tasks, follow the review_queue prompt or call "
+                "list_reviews. A new task must be pinned to map "
                 "elements (anchors)."
             ),
         }
@@ -407,6 +470,15 @@ def handle(message, actor, base_url, scope=None):
         result = {}
     elif method == "tools/list":
         result = {"tools": TOOLS}
+    elif method == "prompts/list":
+        result = {"prompts": PROMPTS}
+    elif method == "prompts/get":
+        try:
+            result = get_prompt(params.get("name"), params.get("arguments"))
+        except KeyError:
+            return rpc_error(request_id, -32602, "Unknown prompt name")
+        except ValueError as error:
+            return rpc_error(request_id, -32602, str(error))
     elif method == "tools/call":
         name = params.get("name")
         if not isinstance(name, str) or name not in BY_NAME:
@@ -501,7 +573,7 @@ def _stateless(message, headers, requested, actor, base_url, scope):
     if not isinstance(meta.get(META + "clientCapabilities"), dict):
         return modern_error(request_id, -32602, f"Missing {META}clientCapabilities in params._meta")
     checks = [("MCP-Protocol-Version", requested, version), ("Mcp-Method", _header(headers, "Mcp-Method"), method)]
-    if method == "tools/call":
+    if method in ("tools/call", "prompts/get"):
         name = _header(headers, "Mcp-Name")
         checks.append(("Mcp-Name", name if name is None else _plain_name(name), params.get("name")))
         if name is not None and checks[-1][1] is None:
@@ -516,7 +588,7 @@ def _stateless(message, headers, requested, actor, base_url, scope):
     if method == "server/discover":
         result = {"supportedVersions": list(SUPPORTED), "capabilities": server["capabilities"],
                   "instructions": server["instructions"], **CACHE}
-    elif method in ("tools/list", "tools/call", "ping"):
+    elif method in ("tools/list", "tools/call", "ping", "prompts/list", "prompts/get"):
         status, body = handle(message, actor, base_url, scope)
         if "error" in body:
             return 400, body  # invalid params, e.g. an unknown tool

@@ -443,6 +443,8 @@ def edit_task(project_id, task_id, actor, values, expected_updated_at=None):
             else:
                 task.pop(field, None)
         task["updated_at"] = store._now()
+        if set(changed) & {"label", "description", "criteria", "anchors", "depends"}:
+            task["planned_at"] = task["updated_at"]  # The plan changed: an agent's review of it is out of date.
         extra = {"owner": task.get("owner")} if "owner" in changed else {}
         store._history(data, "task_edited", actor, task_id=task["id"], label=task["label"], fields=changed,
                        before_after=before_after, **extra)

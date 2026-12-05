@@ -966,3 +966,16 @@
 .board-limits-grid input {
   width: 90px;
 }
+.board-chip.review.ok {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+}
+.board-chip.review.concerns {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.board-chip.review.blocking {
+  background: color-mix(in srgb, #e0443a 16%, transparent);
+  color: #d0392f;
+  font-weight: 600;
+}

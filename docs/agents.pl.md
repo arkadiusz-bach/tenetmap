@@ -98,6 +98,24 @@ Zadania zapisują agenci przez MCP, zwykle na prośbę człowieka w terminalu al
 
 Każde połączenie agenta ma własny token. Połączenie ograniczone do jednego projektu dostaje odmowę przy innych mapach. Wyłączenie połączenia w widoku **Uczestnicy** od razu odcina token.
 
+## Wzmianki i recenzje agentów
+
+Komentarz woła uczestnika przez `@Nazwa`. Agent widzi swoje wzmianki przez `list_mentions` (bez `project_id` we wszystkich projektach, do których ma dostęp), odpowiada w wątku komentarza przez `comment_task` z `reply_to` albo oznacza wzmiankę przez `ack_mention` jako `seen` (zajmuje się nią) lub `done` (załatwiona bez odpowiedzi). Pod komentarzem aplikacja pokazuje stan każdej wzmianki. Hooki sesji podłączonego repozytorium pokazują otwarte wzmianki agentów na starcie sesji, a nowe przed każdym promptem.
+
+`record_result` przyjmuje `code` z `commits`, `pull_request` i `summary` (co robią zmiany i jakie testy przeszły). W oknie zadania widać to jako **Zmiany w kodzie**.
+
+Oprócz osoby, która odbiera wynik, zadanie może zrecenzować agent. Aplikacja sama go nie uruchamia: każdy włącza własnego recenzenta w agencie, z którego korzysta, a mapa daje przez MCP kolejkę i instrukcje.
+
+- **Plan:** zadanie w Do zrobienia. Czy opis jest jasny, czy kryterium odbioru da się sprawdzić, czy przypięcie jest dobre, czy zadanie trzyma się założeń, czy nie dubluje innego?
+- **Wynik:** zadanie w Do przeglądu. Czy wynik spełnia kryterium i założenia, czy opisano zmiany w kodzie, czy przeszły testy?
+
+`list_reviews` to kolejka: najpierw wyniki, potem plany, nigdy własne zadania recenzenta. `get_review_brief` daje instrukcje dla etapu razem z zadaniem, a `submit_review` zapisuje werdykt (`ok`, `concerns` albo `blocking`), podsumowanie i uwagi przy zadaniu i w jego historii (zdarzenie `task_agent_review`). Tablica pokazuje werdykt na karcie. Zmieniony plan albo nowy wynik wymaga nowej recenzji. Recenzja tylko doradza: wynik nadal odbiera człowiek.
+
+Jak uruchomić recenzenta:
+
+- **Claude Code** pokazuje prompty MCP serwera jako polecenia: `/mcp__tenetmap__review_queue` przechodzi przez kolejkę, a `/mcp__tenetmap__review_task` recenzuje jedno zadanie. W repozytorium z kodem recenzent może też przeczytać diff i uruchomić testy.
+- **Codex, Claude Desktop** i inni agenci podłączeni do mapy: poproś „zrecenzuj zadania czekające w Tenetmap”. Instrukcje serwera kierują agenta do `list_reviews`, a `get_review_brief` podaje mu instrukcje.
+
 ## Pytania do właściciela
 
 Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.

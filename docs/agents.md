@@ -98,6 +98,24 @@ Agents write tasks over MCP, usually at a person's request in a terminal or a de
 
 Each agent connection has its own token. A connection limited to one project is refused on other maps. Turning a connection off in the **Members** view cuts its token off at once.
 
+## Mentions and reviews by agents
+
+A comment calls a member with `@Name`. An agent sees its mentions with `list_mentions` (in every project it can read when `project_id` is left out), answers in the comment's thread with `comment_task` and `reply_to`, or marks a mention with `ack_mention` as `seen` (it is on it) or `done` (handled without a reply). Under the comment the app shows where each mention stands. The session hooks of a connected repository list open mentions of agents at the start of a session and new ones before each prompt.
+
+`record_result` takes `code` with `commits`, `pull_request` and `summary` (what the diff does and which tests ran), shown as **Changes in code** in the task window.
+
+Besides the person who accepts the result, an agent can review a task. The app does not run the reviewer: everyone starts their own in the agent they use and the map serves the queue and the instructions over MCP.
+
+- **Plan:** a task in To do. Is the description clear, can the acceptance criterion be checked, are the anchors right, does it keep the assumptions, is it a duplicate?
+- **Result:** a task in To review. Does the result meet the criterion and the assumptions, are the code changes described, did the tests run?
+
+`list_reviews` is the queue: results first, then plans, never the reviewer's own tasks. `get_review_brief` gives the instructions for the stage together with the task, and `submit_review` saves the verdict (`ok`, `concerns` or `blocking`), a summary and the findings on the task and in its history (event `task_agent_review`). The board shows the verdict on the card. A changed plan or a new result needs a new review. A review only advises: a person still accepts the result.
+
+To start a reviewer:
+
+- **Claude Code** shows the server's MCP prompts as commands: `/mcp__tenetmap__review_queue` works through the queue and `/mcp__tenetmap__review_task` reviews one task. In a repository with the code, the reviewer can also read the diff and run the tests.
+- **Codex, Claude Desktop** and other agents connected to the map: ask “review the tasks waiting in Tenetmap”. The server's instructions point the agent to `list_reviews`, and `get_review_brief` hands it the instructions.
+
 ## Questions to the owner
 
 When the map and the assumptions do not settle a decision, an agent does not guess. `ask_owner` saves a question pinned to a map element (`element_id`), a task (`task_id`) or both. In `options` the agent gives the answers it considers, and in `context` what it already knows. Repeating it with the same `request_id` returns the same question.
