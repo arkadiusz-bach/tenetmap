@@ -1,0 +1,857 @@
+// Package repoexport exports a project as files for a repository: readable Markdown and the canonical project.json.
+// It is the Go version of repo_export.py.
+//
+// project.json is the document of transfer.Export without the export time, so `tenetmap import` restores the
+// project from it in a fresh installation. The Markdown files say the same for people and agents who have no
+// Tenetmap: the assumptions with their decisions, the map, every task with its log, and the history. The output
+// depends only on the project's data, in a fixed order, so two exports of an unchanged project are the same bytes
+// and a new export shows in git as a readable diff.
+//
+// Like transfer it never holds agent connections, tokens or the project's settings.
+package repoexport
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/pydiff"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/transfer"
+)
+
+const (
+	Directory = "docs/export"  // where the files go in a project's repository
+	Marker    = "project.json" // a directory with this file holds an earlier export, which a new one may replace
+)
+
+var taskOrder = []string{"in_progress", "review", "blocked", "todo", "done"}
+
+var taskStatus = map[string]string{"todo": "To do", "in_progress": "In progress", "blocked": "Blocked",
+	"review": "To review", "done": "Done"}
+
+var eventText = map[string]string{
+	"task_created": "created the task", "task_claimed": "claimed the task", "task_result": "submitted a result",
+	"task_accepted": "accepted the result", "task_changes_requested": "requested changes",
+	"task_edited": "edited", "task_moved": "moved the task", "task_deleted": "deleted the task",
+	"task_restored": "restored the task", "task_checked": "checked a step", "task_status": "changed the status",
+	"task_change_proposed": "proposed a change", "task_change_accepted": "accepted a proposed change",
+	"task_change_rejected": "rejected a proposed change", "task_agent_review": "reviewed the task",
+	"approved": "approved a draft", "rejected": "rejected a draft", "question_asked": "asked a question",
+	"question_answered": "answered a question", "question_dismissed": "dismissed a question",
+}
+
+// --- small helpers -------------------------------------------------------------------------------------------------
+
+func get(d py.Dict, key string) any {
+	if d == nil {
+		return nil
+	}
+	return d.Value(key)
+}
+
+func or(d py.Dict, key string, def any) any {
+	if d != nil {
+		if v, ok := d.Get(key); ok {
+			return v
+		}
+	}
+	return def
+}
+
+func dict(v any) py.Dict {
+	if d, ok := v.(py.Dict); ok && d != nil {
+		return d
+	}
+	return ojson.NewObject()
+}
+
+func list(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+// text is str(value or "").
+func text(v any) string {
+	if !py.Truthy(v) {
+		return ""
+	}
+	return py.Str(v)
+}
+
+func cell(v any) string {
+	return strings.ReplaceAll(strings.Join(py.Split(text(v)), " "), "|", "\\|")
+}
+
+func block(v any) string { return py.Strip(text(v)) }
+
+func date(v any) string { return strings.ReplaceAll(py.Slice(text(v), 0, 16), "T", " ") }
+
+// lookup is mapping.get(key, default) of a status table, with str() of a value that is not in it.
+func lookup(table map[string]string, v any) string {
+	if s, ok := v.(string); ok {
+		if t, ok := table[s]; ok {
+			return t
+		}
+	}
+	return py.Str(v)
+}
+
+func index(items []any) *ojson.Object {
+	out := ojson.NewObject()
+	for _, item := range items {
+		d := dict(item)
+		out.Set(py.Str(d.Value("id")), d)
+	}
+	return out
+}
+
+func node(nodes *ojson.Object, key any) py.Dict {
+	s, ok := key.(string)
+	if !ok {
+		return nil
+	}
+	d, _ := nodes.Value(s).(py.Dict)
+	return d
+}
+
+func finish(lines []string) string {
+	return strings.TrimRightFunc(strings.Join(lines, "\n"), py.IsSpace) + "\n"
+}
+
+func splitLines(s string) []string {
+	parts := pydiff.SplitLinesKeepEnds(s)
+	for i, p := range parts {
+		if strings.HasSuffix(p, "\r\n") {
+			parts[i] = p[:len(p)-2]
+			continue
+		}
+		r, size := utf8.DecodeLastRuneInString(p)
+		switch r {
+		case '\n', '\r', '\v', '\f', '\x1c', '\x1d', '\x1e', '\u0085', '\u2028', '\u2029':
+			parts[i] = p[:len(p)-size]
+		}
+	}
+	return parts
+}
+
+var unsafeFileChar = regexp.MustCompile(`[^A-Za-z0-9._-]`)
+
+func fileID(key any) string { return unsafeFileChar.ReplaceAllString(py.Str(key), "_") }
+
+func orderedTasks(tasks []any) []py.Dict {
+	order := map[string]int{}
+	for i, s := range taskOrder {
+		order[s] = i
+	}
+	out := store.Dicts(tasks)
+	out = append([]py.Dict(nil), out...)
+	position := func(t py.Dict) int {
+		if s, ok := t.Value("status").(string); ok {
+			if i, ok := order[s]; ok {
+				return i
+			}
+		}
+		return len(order)
+	}
+	rank := func(t py.Dict) float64 {
+		f, _ := py.Number(t.Value("rank"))
+		return f
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if position(a) != position(b) {
+			return position(a) < position(b)
+		}
+		if rank(a) != rank(b) {
+			return rank(a) < rank(b)
+		}
+		return py.Str(a.Value("id")) < py.Str(b.Value("id"))
+	})
+	return out
+}
+
+// --- the files -----------------------------------------------------------------------------------------------------
+
+// Document is the canonical data file: the transfer document without the time of the export.
+func Document(ctx context.Context, projectID string) (py.Dict, error) {
+	data, err := transfer.Export(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	data.Delete("exported_at")
+	return data, nil
+}
+
+// Files are every file of the export, as {path relative to docs/export: text}, in a fixed order.
+func Files(ctx context.Context, projectID string) (*ojson.Object, error) {
+	data, err := Document(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return Render(data), nil
+}
+
+// Render writes the files of an export document.
+func Render(data py.Dict) *ojson.Object {
+	project := dict(data.Value("project"))
+	tasks := orderedTasks(list(or(project, "tasks", []any{})))
+	out := ojson.NewObject()
+	out.Set("README.md", readme(data, tasks))
+	out.Set("assumptions.md", assumptions(project))
+	out.Set("map.md", mapFile(project))
+	out.Set("tasks.md", taskIndex(project, tasks))
+	out.Set("history.md", history(data))
+	out.Set(Marker, ojson.Dumps(data, 1)+"\n")
+	for _, task := range tasks {
+		out.Set("tasks/"+fileID(task.Value("id"))+".md", taskFile(project, task))
+	}
+	return out
+}
+
+func readme(data py.Dict, tasks []py.Dict) string {
+	project := dict(data.Value("project"))
+	nodes := store.Dicts(list(project.Value("nodes")))
+	var assumptionCount int
+	for _, n := range nodes {
+		if n.Value("type") == "assumption" {
+			assumptionCount++
+		}
+	}
+	counts := map[string]int{}
+	for _, t := range tasks {
+		if s, ok := t.Value("status").(string); ok {
+			counts[s]++
+		}
+	}
+	last := ""
+	historyList := list(or(project, "history", []any{}))
+	for _, e := range historyList {
+		if t := text(get(dict(e), "time")); t > last {
+			last = t
+		}
+	}
+	id, name, revision := py.Str(project.Value("id")), py.Str(project.Value("name")), py.Str(project.Value("revision"))
+	changed := ""
+	if last != "" {
+		changed = ", with the last recorded change from " + date(last)
+	}
+	var statusCounts []string
+	for _, s := range taskOrder {
+		statusCounts = append(statusCounts, fmt.Sprintf("%s %d", strings.ToLower(taskStatus[s]), counts[s]))
+	}
+	lines := []string{
+		"# " + name + ": project export",
+		"",
+		"An export of the Tenetmap project `" + id + "` at map revision " + revision + changed + ". " +
+			"The map in Tenetmap is the source of truth: change the project there and export it again " +
+			"with `tenetmap export --project " + id + " --md " + Directory + "` or **Export** in the project menu. " +
+			"Do not edit these files by hand. The export is handed over as a zip or a directory outside git: " +
+			"keep `" + Directory + "/` in `.gitignore`, so the project's data does not enter the repository's history.",
+		"",
+		"| File | What it holds |",
+		"|---|---|",
+		fmt.Sprintf("| [assumptions.md](assumptions.md) | %d assumptions with their status, rationale and changes |", assumptionCount),
+		fmt.Sprintf("| [map.md](map.md) | %d elements of the map and %d arrows, as a tree |", len(nodes), len(list(project.Value("edges")))),
+		fmt.Sprintf("| [tasks.md](tasks.md) | %d tasks: ", len(tasks)) + strings.Join(statusCounts, ", ") + " |",
+		"| [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |",
+		fmt.Sprintf("| [history.md](history.md) | %d history entries and %d drafts with their review decisions |",
+			len(historyList), len(list(data.Value("drafts")))),
+		"| [" + Marker + "](" + Marker + ") | the canonical data: the whole project for `tenetmap import` |",
+		"",
+		"## Import the project into your own Tenetmap",
+		"",
+		"1. Start Tenetmap, e.g. `docker compose up -d` in a checkout of Tenetmap, and open http://127.0.0.1:8765.",
+		"2. Unpack the zip you got at the root of the project's repository, so the files land in `" + Directory + "`, " +
+			"and run `python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import " + Directory + "`. `tenetmap import` " +
+			"also takes the zip itself. Add `--dry-run` to only check the file, and `--as ID` to import a copy under " +
+			"another project ID.",
+		"3. Open http://127.0.0.1:8765/?project=" + id + ". Drafts that waited for review still wait.",
+		"",
+		"The files hold no tokens, agent connections or project settings. Connect agents of your own with " +
+			"`tenetmap connect --project " + id + "` in the project's repository.",
+		"",
+		"## Where an agent reads the project",
+		"",
+		"- **Tenetmap first.** An agent reads the assumptions and tasks from Tenetmap: over MCP (`get_rules`, " +
+			"`list_work`, `get_task`), and without MCP over the `tenetmap` command or the HTTP API. With the repository " +
+			"connected (`tenetmap connect`) it gets the binding assumptions at the start of each session.",
+		"- **This export when Tenetmap is out of reach.** If `" + Directory + "` is there, the agent reads it as a " +
+			"read-only copy: [assumptions.md](assumptions.md) first (assumptions with the status *accepted* bind the " +
+			"work), then [tasks.md](tasks.md) for what is in progress and what waits, and the file of a task for its " +
+			"context and log.",
+		"- **The copy can be out of date.** The first line of this file gives the map revision and the time of the " +
+			"last recorded change. Check with the owner before relying on an old copy.",
+		"- **Changes go back to Tenetmap.** The agent does not edit these files. It writes its progress, decisions and " +
+			"proposed changes of assumptions or tasks in the commit message or the pull request, so a person or an agent " +
+			"with access enters them into Tenetmap.",
+		"",
+	}
+	return strings.Join(lines, "\n")
+}
+
+// --- assumptions ---------------------------------------------------------------------------------------------------
+
+func path(nodes *ojson.Object, key any) string {
+	var names []string
+	seen := map[string]bool{}
+	n := node(nodes, key)
+	for n != nil && py.Truthy(n.Value("parent")) {
+		parent, isString := n.Value("parent").(string)
+		if !isString || seen[parent] {
+			break
+		}
+		seen[parent] = true
+		n = node(nodes, parent)
+		if n != nil {
+			names = append(names, py.Str(n.Value("label")))
+		}
+	}
+	for i, j := 0, len(names)-1; i < j; i, j = i+1, j-1 {
+		names[i], names[j] = names[j], names[i]
+	}
+	return strings.Join(names, " / ")
+}
+
+type change struct{ event, change py.Dict }
+
+// changesOf are the approved drafts that changed an element, oldest first.
+func changesOf(historyList []any, key any) []change {
+	var found []change
+	for _, e := range historyList {
+		event := dict(e)
+		if event.Value("event") != "approved" {
+			continue
+		}
+		for _, c := range list(event.Value("changes")) {
+			if py.Equal(get(dict(c), "id"), key) {
+				found = append(found, change{event, dict(c)})
+				break
+			}
+		}
+	}
+	return found
+}
+
+func changeKind(c py.Dict) string {
+	if c.Value("before") == nil {
+		return "added"
+	}
+	if c.Value("after") == nil {
+		return "removed"
+	}
+	before, after := dict(c.Value("before")), dict(c.Value("after"))
+	keys := map[string]bool{}
+	for _, k := range before.Keys() {
+		keys[k] = true
+	}
+	for _, k := range after.Keys() {
+		keys[k] = true
+	}
+	var fields []string
+	for k := range keys {
+		if k != "x" && k != "y" && !py.Equal(before.Value(k), after.Value(k)) {
+			fields = append(fields, k)
+		}
+	}
+	if len(fields) == 0 {
+		return "moved"
+	}
+	sort.Strings(fields)
+	return "changed " + strings.Join(fields, ", ")
+}
+
+func assumptions(project py.Dict) string {
+	nodes := index(list(project.Value("nodes")))
+	historyList := list(or(project, "history", []any{}))
+	groups := ojson.NewObject()
+	for _, n := range store.Dicts(list(project.Value("nodes"))) {
+		if n.Value("type") == "assumption" {
+			k := ojson.DumpsCompact(n.Value("parent"))
+			items, _ := groups.Value(k).([]py.Dict)
+			groups.Set(k, append(items, n))
+		}
+	}
+	binding, total := 0, 0
+	for _, k := range groups.Keys() {
+		for _, n := range groups.Value(k).([]py.Dict) {
+			total++
+			if store.Binding(n) {
+				binding++
+			}
+		}
+	}
+	lines := []string{"# Assumptions of " + py.Str(project.Value("name")), "",
+		fmt.Sprintf("%d of %d assumptions bind the work (status *accepted*). A proposal does not bind yet, ", binding, total) +
+			"a superseded assumption no longer does.", ""}
+	for _, k := range groups.Keys() {
+		items := groups.Value(k).([]py.Dict)
+		parent := items[0].Value("parent")
+		group := node(nodes, parent)
+		title, where := "Without a group", ""
+		if group != nil {
+			title = py.Str(group.Value("label"))
+			where = path(nodes, parent)
+		}
+		lines = append(lines, "## "+title, "")
+		if where != "" {
+			lines = append(lines, "In "+where+".", "")
+		}
+		if group != nil && block(group.Value("description")) != "" {
+			lines = append(lines, block(group.Value("description")), "")
+		}
+		for _, n := range items {
+			status := n.Value("status")
+			if !py.Truthy(status) {
+				status = "accepted"
+			}
+			head := "`" + py.Str(n.Value("id")) + "` · status: **" + py.Str(status) + "**"
+			if py.Truthy(n.Value("decided")) {
+				head += " · decided " + py.Str(n.Value("decided"))
+			}
+			lines = append(lines, `<a id="`+py.Str(n.Value("id"))+`"></a>`, "### "+py.Str(n.Value("label")), "", head, "")
+			if successor := n.Value("superseded_by"); py.Truthy(successor) {
+				label := text(or(node(nodes, successor), "label", ""))
+				if label == "" {
+					label = py.Str(successor)
+				}
+				lines = append(lines, "Superseded by ["+label+"](#"+py.Str(successor)+").", "")
+			}
+			if block(n.Value("description")) != "" {
+				lines = append(lines, block(n.Value("description")), "")
+			}
+			if block(n.Value("rationale")) != "" {
+				lines = append(lines, "**Rationale:** "+block(n.Value("rationale")), "")
+			}
+			for _, t := range list(n.Value("assumptions")) {
+				lines = append(lines, "- "+cell(t))
+			}
+			if py.Truthy(n.Value("assumptions")) {
+				lines = append(lines, "")
+			}
+			if changes := changesOf(historyList, n.Value("id")); len(changes) > 0 {
+				lines = append(lines, "Changes:")
+				for _, c := range changes {
+					reviewer := c.event.Value("reviewer")
+					if !py.Truthy(reviewer) {
+						reviewer = or(c.event, "actor", "?")
+					}
+					lines = append(lines, "- revision "+py.Str(c.event.Value("revision"))+", "+date(c.event.Value("time"))+": "+
+						changeKind(c.change)+"; draft by "+py.Str(or(c.event, "author", "?"))+", approved by "+
+						py.Str(reviewer)+". "+cell(c.event.Value("reason")))
+				}
+				lines = append(lines, "")
+			}
+		}
+	}
+	return finish(lines)
+}
+
+// --- the map -------------------------------------------------------------------------------------------------------
+
+func mapFile(project py.Dict) string {
+	nodes := index(list(project.Value("nodes")))
+	const root = "\x00"
+	children := map[string][]py.Dict{}
+	for _, n := range store.Dicts(list(project.Value("nodes"))) {
+		parent := root
+		if p, ok := n.Value("parent").(string); ok && nodes.Value(p) != nil {
+			parent = p
+		}
+		children[parent] = append(children[parent], n)
+	}
+	outgoing := map[string][]py.Dict{}
+	for _, e := range store.Dicts(list(project.Value("edges"))) {
+		k := py.Str(e.Value("source"))
+		outgoing[k] = append(outgoing[k], e)
+	}
+	tasksAt := map[string][]py.Dict{}
+	for _, t := range orderedTasks(list(or(project, "tasks", []any{}))) {
+		for _, a := range list(t.Value("anchors")) {
+			k := py.Str(a)
+			tasksAt[k] = append(tasksAt[k], t)
+		}
+	}
+	lines := []string{"# Map of " + py.Str(project.Value("name")), "",
+		"Revision " + py.Str(project.Value("revision")) + ". Elements nest as on the map; arrows are listed at the element they " +
+			"start from. Assumptions are described in [assumptions.md](assumptions.md).", ""}
+	seen := map[string]bool{}
+	var element func(n py.Dict, depth int)
+	element = func(n py.Dict, depth int) {
+		id := py.Str(n.Value("id"))
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		if n.Value("type") == "assumption" {
+			line := strings.Repeat("  ", max(depth-2, 0)) + "- assumption [" + py.Str(n.Value("label")) + "](assumptions.md#" + id +
+				") `" + id + "`"
+			if py.Truthy(n.Value("status")) {
+				line += " (" + py.Str(n.Value("status")) + ")"
+			}
+			lines = append(lines, line)
+			return
+		}
+		if last := lines[len(lines)-1]; strings.HasPrefix(last, "- ") || strings.HasPrefix(last, "  ") {
+			lines = append(lines, "")
+		}
+		lines = append(lines, `<a id="`+id+`"></a>`, strings.Repeat("#", min(depth, 6))+" "+py.Str(n.Value("label")), "")
+		kind := py.Str(n.Value("type"))
+		if py.Truthy(n.Value("diagram_kind")) {
+			kind += " (" + py.Str(n.Value("diagram_kind")) + ")"
+		}
+		facts := []string{"`" + id + "`", kind}
+		for _, f := range []string{"owner", "actors", "tags"} {
+			v := n.Value(f)
+			if !py.Truthy(v) {
+				continue
+			}
+			if l, ok := v.([]any); ok {
+				parts := make([]string, len(l))
+				for i, x := range l {
+					parts[i] = py.Str(x)
+				}
+				facts = append(facts, f+": "+strings.Join(parts, ", "))
+			} else {
+				facts = append(facts, f+": "+py.Str(v))
+			}
+		}
+		lines = append(lines, strings.Join(facts, " · "), "")
+		if block(n.Value("description")) != "" {
+			lines = append(lines, block(n.Value("description")), "")
+		}
+		if py.Truthy(n.Value("assumptions")) {
+			lines = append(lines, "Assumptions of this element:")
+			for _, t := range list(n.Value("assumptions")) {
+				lines = append(lines, "- "+cell(t))
+			}
+			lines = append(lines, "")
+		}
+		for _, e := range outgoing[id] {
+			target := py.Str(or(node(nodes, e.Value("target")), "label", e.Value("target")))
+			var parts []string
+			for _, p := range []any{e.Value("label"), e.Value("condition")} {
+				if py.Truthy(p) {
+					parts = append(parts, cell(p))
+				}
+			}
+			line := "- → [" + target + "](#" + py.Str(e.Value("target")) + ")"
+			if len(parts) > 0 {
+				line += " (" + strings.Join(parts, ", ") + ")"
+			}
+			if py.Truthy(e.Value("description")) {
+				line += ": " + cell(e.Value("description"))
+			}
+			lines = append(lines, line)
+		}
+		if len(outgoing[id]) > 0 {
+			lines = append(lines, "")
+		}
+		for _, t := range tasksAt[id] {
+			lines = append(lines, "- task ["+cell(t.Value("label"))+"](tasks/"+fileID(t.Value("id"))+".md) ("+
+				lookup(taskStatus, t.Value("status"))+")")
+		}
+		if len(tasksAt[id]) > 0 {
+			lines = append(lines, "")
+		}
+		for _, child := range children[id] {
+			element(child, depth+1)
+		}
+	}
+	for _, n := range children[root] {
+		element(n, 2)
+	}
+	return finish(lines)
+}
+
+// --- tasks ---------------------------------------------------------------------------------------------------------
+
+func anchorLinks(nodes *ojson.Object, anchors []any, prefix string) string {
+	parts := make([]string, len(anchors))
+	for i, a := range anchors {
+		label := or(node(nodes, a), "label", a)
+		parts[i] = "[" + cell(label) + "](" + prefix + "map.md#" + py.Str(a) + ")"
+	}
+	return strings.Join(parts, ", ")
+}
+
+func taskIndex(project py.Dict, tasks []py.Dict) string {
+	nodes := index(list(project.Value("nodes")))
+	lines := []string{"# Tasks of " + py.Str(project.Value("name")), "",
+		"Grouped by status; To do is in the order agents take the work. Each task has its own file with the " +
+			"description, the acceptance criterion and the log.", ""}
+	for _, status := range taskOrder {
+		var group []py.Dict
+		for _, t := range tasks {
+			if t.Value("status") == status {
+				group = append(group, t)
+			}
+		}
+		if len(group) == 0 {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("## %s (%d)", taskStatus[status], len(group)), "",
+			"| Task | Assignee | Priority | Map elements |", "|---|---|---|---|")
+		for _, t := range group {
+			lines = append(lines, "| ["+cell(t.Value("label"))+"](tasks/"+fileID(t.Value("id"))+".md) `"+py.Str(t.Value("id"))+"` | "+
+				cell(text(t.Value("owner")))+" | "+cell(text(t.Value("priority")))+" | "+
+				anchorLinks(nodes, list(t.Value("anchors")), "")+" |")
+		}
+		lines = append(lines, "")
+	}
+	trash := store.Dicts(list(project.Value("trash")))
+	if len(trash) > 0 {
+		lines = append(lines, "## Deleted", "", "Kept in the trash for 30 days and in project.json.", "")
+		sorted := append([]py.Dict(nil), trash...)
+		sort.SliceStable(sorted, func(i, j int) bool { return py.Str(sorted[i].Value("id")) < py.Str(sorted[j].Value("id")) })
+		for _, t := range sorted {
+			lines = append(lines, "- `"+py.Str(t.Value("id"))+"` "+cell(t.Value("label"))+", deleted by "+
+				py.Str(or(t, "deleted_by", "?"))+" on "+date(t.Value("deleted_at")))
+		}
+		lines = append(lines, "")
+	}
+	return finish(lines)
+}
+
+func taskFile(project py.Dict, task py.Dict) string {
+	nodes := index(list(project.Value("nodes")))
+	tasks := index(list(or(project, "tasks", []any{})))
+	id := py.Str(task.Value("id"))
+	lines := []string{"# " + py.Str(task.Value("label")), "", "`" + id + "` · **" + lookup(taskStatus, task.Value("status")) + "**", ""}
+	labels := []string{}
+	for _, l := range list(task.Value("labels")) {
+		labels = append(labels, py.Str(l))
+	}
+	accepted := ""
+	if py.Truthy(task.Value("accepted_by")) {
+		accepted = py.Str(task.Value("accepted_by")) + ", " + date(task.Value("accepted_at"))
+	}
+	facts := []struct {
+		name  string
+		value any
+	}{{"Assignee", task.Value("owner")}, {"Reviewer", task.Value("reviewer")}, {"Created by", task.Value("created_by")},
+		{"Priority", task.Value("priority")}, {"Labels", strings.Join(labels, ", ")}, {"Start", task.Value("start")},
+		{"Due", task.Value("due")}, {"Accepted", accepted}}
+	for _, f := range facts {
+		if py.Truthy(f.value) {
+			lines = append(lines, "- "+f.name+": "+cell(f.value))
+		}
+	}
+	lines = append(lines, "- Map elements: "+anchorLinks(nodes, list(task.Value("anchors")), "../"))
+	if depends := list(task.Value("depends")); len(depends) > 0 {
+		parts := make([]string, len(depends))
+		for i, d := range depends {
+			label := or(node(tasks, d), "label", d)
+			parts[i] = "[" + cell(label) + "](" + fileID(d) + ".md)"
+		}
+		lines = append(lines, "- Requires: "+strings.Join(parts, ", "))
+	}
+	lines = append(lines, "")
+	for _, s := range []struct{ title, field string }{{"Description", "description"}, {"Acceptance criterion", "criteria"}} {
+		if b := block(task.Value(s.field)); b != "" {
+			lines = append(lines, "## "+s.title, "", b, "")
+		}
+	}
+	if checklist := list(task.Value("checklist")); len(checklist) > 0 {
+		lines = append(lines, "## Steps", "")
+		for _, item := range checklist {
+			mark := " "
+			if py.Truthy(get(dict(item), "done")) {
+				mark = "x"
+			}
+			lines = append(lines, "- ["+mark+"] "+cell(get(dict(item), "text")))
+		}
+		lines = append(lines, "")
+	}
+	if b := block(task.Value("result")); b != "" {
+		lines = append(lines, "## Result", "", b, "")
+	}
+	if code := dict(task.Value("code")); code.Len() > 0 {
+		lines = append(lines, "## Changes in code", "")
+		for _, c := range list(code.Value("commits")) {
+			lines = append(lines, "- commit "+cell(c))
+		}
+		if py.Truthy(code.Value("pull_request")) {
+			lines = append(lines, "- pull request "+cell(code.Value("pull_request")))
+		}
+		if b := block(code.Value("summary")); b != "" {
+			lines = append(lines, "", b)
+		}
+		lines = append(lines, "")
+	}
+	if b := block(task.Value("review_feedback")); b != "" {
+		lines = append(lines, "## Requested changes", "", b, "")
+	}
+	var log []py.Dict
+	for _, e := range list(or(project, "history", []any{})) {
+		if py.Equal(get(dict(e), "task_id"), task.Value("id")) {
+			log = append(log, dict(e))
+		}
+	}
+	if len(log) > 0 {
+		lines = append(lines, "## Log", "")
+		for _, e := range log {
+			lines = append(append(lines, logEntry(e)...), "")
+		}
+	}
+	return finish(lines)
+}
+
+func logEntry(event py.Dict) []string {
+	head := "**" + date(event.Value("time")) + " · " + py.Str(or(event, "actor", "?")) + "**"
+	kind := event.Value("event")
+	if kind == "task_comment" {
+		label := event.Value("kind")
+		if !py.Truthy(label) {
+			label = "comment"
+		}
+		extra := []string{py.Str(label)}
+		if py.Truthy(event.Value("minutes")) {
+			extra = append(extra, py.Str(event.Value("minutes"))+" min")
+		}
+		if py.Truthy(event.Value("reply_to")) {
+			extra = append(extra, "reply to "+py.Str(event.Value("reply_to")))
+		}
+		if py.Truthy(event.Value("edited_at")) {
+			extra = append(extra, "edited")
+		}
+		body := block(event.Value("comment"))
+		if py.Truthy(event.Value("deleted_at")) {
+			body = "*(deleted)*"
+		}
+		return []string{head + " · " + strings.Join(extra, ", ") + " · `" + py.Str(or(event, "comment_id", "")) + "`", "", quote(body)}
+	}
+	detail := lookup(eventText, kind)
+	if kind == "task_edited" && py.Truthy(event.Value("fields")) {
+		parts := []string{}
+		for _, f := range list(event.Value("fields")) {
+			parts = append(parts, py.Str(f))
+		}
+		detail += " " + strings.Join(parts, ", ")
+	}
+	if (kind == "task_moved" || kind == "task_status") && py.Truthy(event.Value("status")) {
+		detail += " to " + lookup(taskStatus, event.Value("status"))
+	}
+	if kind == "task_checked" {
+		state := "not done"
+		if py.Truthy(event.Value("done")) {
+			state = "done"
+		}
+		detail += " (" + state + "): " + cell(event.Value("text"))
+	}
+	lines := []string{head + " · " + detail}
+	for _, f := range []string{"result", "feedback", "reason", "note", "summary"} {
+		if b := block(event.Value(f)); b != "" {
+			lines = append(lines, "", quote(b))
+		}
+	}
+	if kind == "task_agent_review" && py.Truthy(event.Value("verdict")) {
+		lines[0] += ": " + py.Str(event.Value("verdict"))
+	}
+	return lines
+}
+
+func quote(t string) string {
+	if t == "" {
+		return ">"
+	}
+	var out []string
+	for _, line := range splitLines(t) {
+		if line == "" {
+			out = append(out, ">")
+		} else {
+			out = append(out, "> "+line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// --- history and drafts --------------------------------------------------------------------------------------------
+
+func history(data py.Dict) string {
+	project := dict(data.Value("project"))
+	lines := []string{"# History of " + py.Str(project.Value("name")), "",
+		"Every event of the project, oldest first. The task files show the log of each task in full.", ""}
+	for _, e := range list(or(project, "history", []any{})) {
+		event := dict(e)
+		kind := event.Value("event")
+		subject := event.Value("label")
+		for _, k := range []string{"task_id", "proposal_id"} {
+			if !py.Truthy(subject) {
+				subject = event.Value(k)
+			}
+		}
+		if !py.Truthy(subject) {
+			subject = ""
+		}
+		line := "- " + date(event.Value("time")) + " · r" + py.Str(event.Value("revision")) + " · " +
+			py.Str(or(event, "actor", "?")) + " · " + lookup(eventText, kind)
+		if py.Truthy(event.Value("task_id")) {
+			line += " · [" + cell(subject) + "](tasks/" + fileID(event.Value("task_id")) + ".md)"
+		} else if py.Truthy(subject) {
+			line += " · " + cell(subject)
+		}
+		lines = append(lines, line)
+		if kind == "approved" || kind == "rejected" {
+			if block(event.Value("reason")) != "" {
+				lines = append(lines, "  - reason: "+cell(event.Value("reason")))
+			}
+			for _, c := range list(event.Value("changes")) {
+				ch := dict(c)
+				after := ch.Value("after")
+				if !py.Truthy(after) {
+					after = ch.Value("before")
+				}
+				lines = append(lines, "  - "+py.Str(or(ch, "kind", "element"))+" `"+py.Str(ch.Value("id"))+"` "+
+					cell(or(dict(after), "label", ""))+": "+changeKind(ch))
+			}
+		}
+	}
+	lines = append(lines, "", "## Drafts", "", "Proposed changes of the map, with every version and the review decisions.", "")
+	for _, d := range list(data.Value("drafts")) {
+		draft := dict(d)
+		versions := list(draft.Value("versions"))
+		latest := ojson.NewObject()
+		if len(versions) > 0 {
+			latest = dict(get(dict(versions[len(versions)-1]), "body"))
+		}
+		title := cell(latest.Value("reason"))
+		if title == "" {
+			title = py.Str(draft.Value("id"))
+		}
+		lines = append(lines, "### "+title, "",
+			fmt.Sprintf("`%s` · **%s** · %d version(s) · by %s · updated %s", py.Str(draft.Value("id")),
+				py.Str(draft.Value("status")), len(versions), py.Str(or(latest, "author", "?")), date(draft.Value("updated"))), "")
+		for _, x := range list(draft.Value("decisions")) {
+			decision := dict(x)
+			line := "- version " + py.Str(decision.Value("number")) + ": " + py.Str(decision.Value("action")) + " by " +
+				py.Str(decision.Value("reviewer")) + ", " + date(decision.Value("at"))
+			if py.Truthy(decision.Value("feedback")) {
+				line += ": " + cell(decision.Value("feedback"))
+			}
+			lines = append(lines, line)
+		}
+		if block(draft.Value("feedback")) != "" {
+			lines = append(lines, "- feedback: "+cell(draft.Value("feedback")))
+		}
+		lines = append(lines, "")
+	}
+	if questions := list(project.Value("questions")); len(questions) > 0 {
+		lines = append(lines, "## Questions to the owner", "")
+		for _, q := range questions {
+			item := dict(q)
+			lines = append(lines, "- **"+py.Str(or(item, "status", "?"))+"** · "+py.Str(or(item, "asked_by", "?"))+", "+
+				date(item.Value("asked_at"))+": "+cell(item.Value("question")))
+			if block(item.Value("answer")) != "" {
+				lines = append(lines, "  - answer: "+cell(item.Value("answer")))
+			}
+		}
+		lines = append(lines, "")
+	}
+	return finish(lines)
+}

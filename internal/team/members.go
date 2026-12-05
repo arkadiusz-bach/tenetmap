@@ -40,7 +40,9 @@ const (
 	SeenEvery = 60 * time.Second
 )
 
-func t(ctx context.Context, text string, params ...i18n.P) string { return i18n.T(ctx, text, params...) }
+func t(ctx context.Context, text string, params ...i18n.P) string {
+	return i18n.T(ctx, text, params...)
+}
 
 func invalid(ctx context.Context, text string, params ...i18n.P) error {
 	return apperr.Invalidf(t(ctx, text, params...))

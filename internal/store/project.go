@@ -380,4 +380,3 @@ func draftElements(tx *Tx, proposalID string, number any) ([]string, error) {
 	}
 	return unique(elements), nil
 }
-

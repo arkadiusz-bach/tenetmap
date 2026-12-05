@@ -187,4 +187,3 @@ func TestPullsParity(t *testing.T) {
 		Normalize: func(s string) string { return nowTimes.ReplaceAllString(s, `"$1": "NOW"`) },
 	})
 }
-

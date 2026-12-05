@@ -1,0 +1,9865 @@
+[
+ {
+  "fn": "transfer.export_project",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.export_project",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "$ref": [
+     0
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "$ref": [
+     0
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "$ref": [
+     0
+    ]
+   },
+   "project_id": "bad id"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "$ref": [
+     0
+    ]
+   },
+   "project_id": "orders-copy",
+   "name": "  Copy  "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "$ref": [
+     0
+    ]
+   },
+   "project_id": "orders-2",
+   "name": " "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.export_project",
+  "args": {
+   "project_id": "orders-copy"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "project_id": "small-2",
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "project_id": "small-3",
+   "name": "Third"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.export_project",
+  "args": {
+   "project_id": "small"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.export_project",
+  "args": {
+   "project_id": "small-3"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small-4",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small-4",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "other"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": null,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 0,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": true,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1.0,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": "1",
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 2,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": null,
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": [],
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "bad id",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": -1,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 1.5,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": {},
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      1
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "b",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "a",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "nope",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "z",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": " ",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "nope",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": [
+        "todo"
+       ],
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": "x",
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      1
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": {},
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     []
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "x y",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": "2",
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "nope",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": [
+       "pending"
+      ],
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": null,
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": 5,
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       1
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": -1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": []
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "other",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 3
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 3,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 0,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 0
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x"
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 5,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "nope",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": {},
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": null,
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": null,
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": null
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": "2"
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": false
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     },
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "bad id",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": "Done"
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "transfer.import_project",
+  "args": {
+   "document": {
+    "format": "tenetmap-project",
+    "format_version": 1,
+    "schema": 5,
+    "project": {
+     "id": "small",
+     "name": "Small",
+     "revision": 2,
+     "nodes": [
+      {
+       "id": "a",
+       "label": "A",
+       "type": "start",
+       "x": 0,
+       "y": 0,
+       "tags": [
+        " x ",
+        "X"
+       ]
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "type": "action",
+       "x": 100,
+       "y": 0
+      }
+     ],
+     "edges": [
+      {
+       "id": "ab",
+       "source": "a",
+       "target": "b",
+       "label": "go"
+      }
+     ],
+     "tasks": [
+      {
+       "id": "t-1",
+       "label": "Do",
+       "status": "todo",
+       "anchors": [
+        "a"
+       ]
+      }
+     ],
+     "history": [
+      {
+       "event": "approved",
+       "proposal_id": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q-1",
+       "draft_id": "0123456789abcdef0123456789abcdef"
+      }
+     ]
+    },
+    "drafts": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "version": 2,
+      "status": "approved",
+      "feedback": "",
+      "updated": "2026-01-01",
+      "versions": [
+       {
+        "number": 1,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 1
+        }
+       },
+       {
+        "number": 2,
+        "body": {
+         "id": "0123456789abcdef0123456789abcdef",
+         "project_id": "small",
+         "version": 2
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "number": 2,
+        "action": "approve",
+        "reviewer": "Anna",
+        "feedback": "",
+        "at": "x",
+        "revision": 2
+       }
+      ]
+     }
+    ],
+    "results": [
+     {
+      "actor": "Claude",
+      "request_id": "r1",
+      "task_id": "t-1",
+      "result": 1
+     }
+    ]
+   },
+   "dry_run": true
+  },
+  "lang": "en"
+ }
+]

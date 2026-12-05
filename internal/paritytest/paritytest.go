@@ -208,6 +208,10 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 		want := opts.Normalize(normalize(ojson.Dumps(expected[i], 1)))
 		got := opts.Normalize(normalize(ojson.Dumps(result, 1)))
 		if want != got {
+			if dump := os.Getenv("PARITY_DUMP"); dump != "" { // a directory for the two answers of a step that differs
+				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.python.json", i)), []byte(want), 0o666)
+				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.go.json", i)), []byte(got), 0o666)
+			}
 			t.Errorf("step %d %s %s:\n%s", i, fn, ojson.DumpsCompact(step.Value("args")), lineDiff(want, got))
 		}
 	}

@@ -1,0 +1,657 @@
+[
+ {
+  "fn": "repo_export.files",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.files",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Ship | it",
+   "anchors": [
+    "payment",
+    "e-declined"
+   ],
+   "owner": "Claude",
+   "priority": "high",
+   "labels": [
+    "ops",
+    "x"
+   ],
+   "checklist": [
+    "One",
+    "Two"
+   ],
+   "due": "2026-12-24",
+   "description": "  First line\n\nSecond\r\nthird  ",
+   "criteria": "It ships",
+   "depends": [
+    "t-auth"
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Ä task with ünicode/ id",
+   "anchors": [
+    "payment"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude",
+   "comment": "Did a thing\n\n- one\n- two",
+   "kind": "decision",
+   "minutes": 15
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Claude why?"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude",
+   "comment": "Because",
+   "reply_to": {
+    "$ref": [
+     9,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.delete_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     9,
+     "id"
+    ]
+   },
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude",
+   "result": "Retries work",
+   "request_id": "r1",
+   "code": {
+    "commits": [
+     "abc1234 Retry | twice"
+    ],
+    "pull_request": "anna/shop#3",
+    "summary": "Tests pass\n\nAll of them"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.review_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "decision": "request_changes",
+   "feedback": "Add a test"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-ship",
+   "actor": "Anna",
+   "status": "todo"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.delete_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-cart",
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Which bank?",
+   "request_id": "q1",
+   "element_id": "payment"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     17,
+     "revision"
+    ]
+   },
+   "author": "Codex",
+   "reason": "Rename | it",
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "payment",
+     "values": {
+      "label": "Card payment",
+      "x": 5
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "rule-new",
+     "values": {
+      "label": "New rule",
+      "type": "assumption",
+      "x": 0,
+      "y": 0,
+      "status": "proposed",
+      "rationale": "Because",
+      "decided": "2026-12-01",
+      "assumptions": [
+       "A | b",
+       "c"
+      ]
+     }
+    },
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "order",
+     "values": {
+      "x": 99
+     }
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.decide",
+  "args": {
+   "id": {
+    "$ref": [
+     18,
+     "id"
+    ]
+   },
+   "version": {
+    "$ref": [
+     18,
+     "version"
+    ]
+   },
+   "action": "approve",
+   "reviewer": "Anna",
+   "feedback": "Good"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     20,
+     "revision"
+    ]
+   },
+   "author": "Codex",
+   "reason": "",
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "rule-new"
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.decide",
+  "args": {
+   "id": {
+    "$ref": [
+     21,
+     "id"
+    ]
+   },
+   "version": {
+    "$ref": [
+     21,
+     "version"
+    ]
+   },
+   "action": "reject",
+   "reviewer": "Anna",
+   "feedback": "No"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.files",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.document",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "out"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.write",
+  "args": {
+   "directory": {
+    "$ref": [
+     25
+    ]
+   },
+   "contents": {
+    "$ref": [
+     23
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.listing",
+  "args": {
+   "name": "out"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "out"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.write",
+  "args": {
+   "directory": {
+    "$ref": [
+     28
+    ]
+   },
+   "contents": {
+    "$ref": [
+     23
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "out"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.write",
+  "args": {
+   "directory": {
+    "$ref": [
+     30
+    ]
+   },
+   "contents": {
+    "$ref": [
+     0
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.listing",
+  "args": {
+   "name": "out"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.put",
+  "args": {
+   "name": "mine/notes.txt",
+   "text": "mine"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "mine"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.write",
+  "args": {
+   "directory": {
+    "$ref": [
+     34
+    ]
+   },
+   "contents": {
+    "$ref": [
+     0
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.put",
+  "args": {
+   "name": "empty/.keep",
+   "text": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "empty"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.write",
+  "args": {
+   "directory": {
+    "$ref": [
+     37
+    ]
+   },
+   "contents": {
+    "$ref": [
+     0
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.zip_listing",
+  "args": {
+   "contents": {
+    "$ref": [
+     23
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.zip_listing",
+  "args": {
+   "contents": {
+    "$ref": [
+     0
+    ]
+   },
+   "prefix": "x/y"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.save_to_repository",
+  "args": {
+   "project_id": "orders",
+   "own_checkout": {
+    "$ref": [
+     41
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.save_to_repository",
+  "args": {
+   "project_id": "bad id",
+   "own_checkout": {
+    "$ref": [
+     43
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "anna/other"
+     },
+     {
+      "repo": "Anna/Shop"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.put",
+  "args": {
+   "name": "repos/shop/.git/config",
+   "text": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:anna/shop.git\n"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.put",
+  "args": {
+   "name": "repos/fork/.git/config",
+   "text": "[remote \"origin\"]\n  url = https://github.com/anna/fork/\n"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.put",
+  "args": {
+   "name": "repos/plain/readme.md",
+   "text": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.save_to_repository",
+  "args": {
+   "project_id": "orders",
+   "own_checkout": {
+    "$ref": [
+     49
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.listing",
+  "args": {
+   "name": "repos/shop/docs/export"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.save_to_repository",
+  "args": {
+   "project_id": "orders",
+   "own_checkout": {
+    "$ref": [
+     52
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "fsctl.path",
+  "args": {
+   "name": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.save_to_repository",
+  "args": {
+   "project_id": "orders",
+   "own_checkout": {
+    "$ref": [
+     54
+    ]
+   }
+  },
+  "lang": "pl"
+ }
+]

@@ -28,7 +28,9 @@ type GitHubError struct {
 
 func (e *GitHubError) Error() string { return fmt.Sprintf("GitHub %d: %s", e.Status, e.Detail) }
 
-func unreachable(detail string) *GitHubError { return &GitHubError{Status: 0, Detail: detail, Unreachable: true} }
+func unreachable(detail string) *GitHubError {
+	return &GitHubError{Status: 0, Detail: detail, Unreachable: true}
+}
 
 // Paused is a limit that asks for a break until Until (epoch seconds of this machine). Reason is "limit" for
 // GitHub's own limit and "budget" for the part of it the worker allows itself without a token.
