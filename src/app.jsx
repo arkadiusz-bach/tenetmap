@@ -1094,8 +1094,8 @@ function App() {
       project_id: id,
       base_revision: creating ? 0 : publishedProject.revision,
       prompt: creating ? newSteps : prompt,
-      selected: !creating && scope === 'selected' ? agentItem?.id || null : null,
-      parent_id: creating || !publishedProject.nodes.some((n) => n.id === inside) ? null : inside,
+      selected: !creating && page === 'map' && scope === 'selected' ? agentItem?.id || null : null,
+      parent_id: creating || page !== 'map' || !publishedProject.nodes.some((n) => n.id === inside) ? null : inside,
     };
     if (creating) data.project_name = newName.trim();
     else if (revise) {
@@ -2383,7 +2383,8 @@ function App() {
           scope={scope}
           setScope={setScope}
           project={publishedProject}
-          item={agentItem}
+          // On the task pages nothing on the map is chosen, so the assistant asks about the whole project there.
+          item={page === 'map' ? agentItem : null}
           task={modal === 'task' ? taskDetail : null}
           hasManualDraft={!!draft.record && !review}
           prompt={prompt}
@@ -2400,7 +2401,7 @@ function App() {
           review={review}
           onReview={() => setDrawer('review')}
           onConfigure={() => navigate('agents')}
-          parentId={publishedProject.nodes.some((n) => n.id === inside) ? inside : null}
+          parentId={page === 'map' && publishedProject.nodes.some((n) => n.id === inside) ? inside : null}
           onChanged={() => reload(pid).catch(() => {})}
           onOpenDraft={(id) => run(async () => showReview(await api('/api/proposal?id=' + encodeURIComponent(id))))}
           onOpenTask={(id) => {
