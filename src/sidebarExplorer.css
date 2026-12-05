@@ -4,9 +4,6 @@
 .sidebar-map-heading {
   display: flex;
   align-items: stretch;
-  position: sticky;
-  top: 0;
-  z-index: 1;
   background: #152238;
   border-radius: 6px;
   margin: 2px 0;
