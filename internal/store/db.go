@@ -238,7 +238,9 @@ type Tx struct {
 
 func (t *Tx) Exec(query string, args ...any) (sql.Result, error) {
 	res, err := t.Tx.Exec(query, args...)
-	if err == nil {
+	// Only data statements change rows. SQLite reports the count of the last data statement after a CREATE
+	// TABLE too, and that must not move the generation (Python counts total_changes, which DDL leaves alone).
+	if err == nil && changesRows(query) {
 		if n, e := res.RowsAffected(); e == nil {
 			t.changes += n
 		}
@@ -279,6 +281,16 @@ func Transaction(ctx context.Context, write bool, fn func(*Tx) error) error {
 		}
 	}
 	return sqlTx.Commit()
+}
+
+func changesRows(query string) bool {
+	word := strings.ToUpper(strings.TrimSpace(query))
+	for _, prefix := range []string{"INSERT", "UPDATE", "DELETE", "REPLACE"} {
+		if strings.HasPrefix(word, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func busy(err error) bool {

@@ -1,0 +1,825 @@
+[
+ {
+  "fn": "inbox.waiting",
+  "args": {
+   "owner": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.inbox",
+  "args": {
+   "project_id": "orders",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.inbox",
+  "args": {
+   "project_id": "orders",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "human",
+   "name": "Marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     7,
+     "revision"
+    ]
+   },
+   "author": "Codex",
+   "reason": "Rename",
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "done",
+     "values": {
+      "label": "End"
+     }
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     7,
+     "revision"
+    ]
+   },
+   "author": "Codex",
+   "reason": "",
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "done",
+     "values": {
+      "label": "End"
+     }
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "For Codex",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex",
+   "priority": "high",
+   "due": "2026-12-24"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "For Codex too",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "status": "in_progress",
+   "feedback": "Shorter text,\n please xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "values": {
+    "label": "Retry"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Which bank?",
+   "request_id": "r1",
+   "element_id": "authorize"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "",
+   "request_id": "r2",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Anna",
+   "values": {
+    "reviewer": "Marek"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "inbox.waiting",
+  "args": {
+   "owner": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "inbox.waiting",
+  "args": {
+   "owner": "Marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.inbox",
+  "args": {
+   "project_id": "orders",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     20
+    ]
+   },
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     20
+    ]
+   },
+   "name": "Codex",
+   "intro": "Since the last prompt:"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.inbox",
+  "args": {
+   "project_id": "orders",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     23
+    ]
+   },
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     23
+    ]
+   },
+   "name": "Claude",
+   "intro": "Since the last prompt:"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.inbox",
+  "args": {
+   "project_id": "orders",
+   "name": "Marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     26
+    ]
+   },
+   "name": "Marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     26
+    ]
+   },
+   "name": "Marek",
+   "intro": "Since the last prompt:"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 0",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 1",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 2",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 3",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 4",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 5",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 6",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 7",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Bulk 8",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.inbox",
+  "args": {
+   "project_id": "orders",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": {
+    "$ref": [
+     38
+    ]
+   },
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_inbox.markdown",
+  "args": {
+   "items": [],
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "inbox.waiting",
+  "args": {
+   "owner": "Nobody"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.view",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.view",
+  "args": {
+   "project_id": "bad id"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repos",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "https://github.com/arkadiusz-bach/tenetmap.git/",
+      "purpose": "  The   app ",
+      "branch": "main"
+     },
+     {
+      "repo": "www.github.com/o/infra",
+      "purpose": null
+     },
+     {
+      "repo": "o/r.git"
+     },
+     {
+      "repo": "O/R2",
+      "branch": "release/1.x"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repos",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r"
+     },
+     {
+      "repo": "O/R"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "nope"
+     }
+    ]
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     "o/r"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r",
+      "purpose": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r",
+      "branch": "a..b"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r",
+      "branch": "x/"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r",
+      "branch": "x."
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r",
+      "branch": "-x"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r",
+      "branch": "ok_1/2"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": "x"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "orders",
+   "data": {
+    "repos": [
+     {
+      "repo": "o/r0"
+     },
+     {
+      "repo": "o/r1"
+     },
+     {
+      "repo": "o/r2"
+     },
+     {
+      "repo": "o/r3"
+     },
+     {
+      "repo": "o/r4"
+     },
+     {
+      "repo": "o/r5"
+     },
+     {
+      "repo": "o/r6"
+     },
+     {
+      "repo": "o/r7"
+     },
+     {
+      "repo": "o/r8"
+     },
+     {
+      "repo": "o/r9"
+     },
+     {
+      "repo": "o/r10"
+     },
+     {
+      "repo": "o/r11"
+     },
+     {
+      "repo": "o/r12"
+     },
+     {
+      "repo": "o/r13"
+     },
+     {
+      "repo": "o/r14"
+     },
+     {
+      "repo": "o/r15"
+     },
+     {
+      "repo": "o/r16"
+     },
+     {
+      "repo": "o/r17"
+     },
+     {
+      "repo": "o/r18"
+     },
+     {
+      "repo": "o/r19"
+     },
+     {
+      "repo": "o/r20"
+     }
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.save",
+  "args": {
+   "project_id": "missing",
+   "data": {
+    "repos": []
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.forget",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.view",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repo_name",
+  "args": {
+   "value": "https://github.com/a/b"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repo_name",
+  "args": {
+   "value": "http://www.github.com/a/b.git//"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repo_name",
+  "args": {
+   "value": " a/b "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repo_name",
+  "args": {
+   "value": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repo_name",
+  "args": {
+   "value": 5
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_settings.repo_name",
+  "args": {
+   "value": "github.com/a/b/tree/x"
+  },
+  "lang": "en"
+ }
+]
