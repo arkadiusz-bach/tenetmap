@@ -1,0 +1,3220 @@
+[
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "claude",
+    "codex"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "--version"
+     ],
+     "lines": [
+      [
+       0,
+       "2.1.0 (Claude Code)\nsecond line\n"
+      ]
+     ]
+    },
+    {
+     "match": [
+      "auth",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"loggedIn\": true, \"authMethod\": \"claude.ai\", \"subscriptionType\": \"max\", \"email\": \"x@example.com\"}"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "--version"
+     ],
+     "stderr": "codex-cli 0.50.0\n"
+    },
+    {
+     "match": [
+      "login",
+      "status"
+     ],
+     "stderr": "Logged in using ChatGPT\n"
+    },
+    {
+     "match": [
+      "debug",
+      "models"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"models\": [{\"slug\": \"gpt-5.5-codex\", \"display_name\": \"GPT-5.5 Codex\", \"visibility\": \"list\", \"priority\": 2}, {\"slug\": \"gpt-5.5\", \"display_name\": \"\", \"visibility\": \"list\", \"priority\": 1}, {\"slug\": \"hidden\", \"visibility\": \"hide\", \"priority\": 0}, {\"slug\": \"bad slug!\", \"visibility\": \"list\"}, {\"slug\": \"no-priority\", \"visibility\": \"list\"}, \"text\"]}"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "auth",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"loggedIn\": true, \"authMethod\": \"api_key\"}"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "Logged in using an API key"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "auth",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "not json"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "status"
+     ],
+     "code": 1
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "auth",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"loggedIn\": false}"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.setenv",
+  "args": {
+   "name": "OPENAI_API_KEY",
+   "value": "sk-secret"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.setenv",
+  "args": {
+   "name": "CLAUDE_CODE_OAUTH_TOKEN",
+   "value": "oauth-secret"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.status",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.setenv",
+  "args": {
+   "name": "CLAUDE_CODE_OAUTH_TOKEN",
+   "value": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.setenv",
+  "args": {
+   "name": "OPENAI_API_KEY",
+   "value": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.login_state",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "claude"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_access.logout",
+  "args": {
+   "provider": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "--device-auth"
+     ],
+     "lines": [
+      [
+       0,
+       "Welcome to Codex\n"
+      ],
+      [
+       0,
+       "Open \u001b[94mhttps://auth.openai.com/codex/device\u001b[0m in your browser\n"
+      ],
+      [
+       0,
+       "First code ABCD-1234 is not taken before the link\n"
+      ],
+      [
+       0.1,
+       "Enter this one-time code: \u001b[1mWXYZ-98765\u001b[0m\n"
+      ],
+      [
+       0,
+       "Another code QQQQ-1111 is ignored\n"
+      ]
+     ],
+     "sleep": 0.5
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.wait_login",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.login_state",
+  "args": {},
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "--device-auth"
+     ],
+     "lines": [
+      [
+       0,
+       "https://auth.openai.com/codex/device\n"
+      ],
+      [
+       0,
+       "AAAA-BBBB\n"
+      ]
+     ],
+     "sleep": 0.2,
+     "code": 1
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.wait_login",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "--device-auth"
+     ],
+     "lines": [
+      [
+       0,
+       "https://auth.openai.com/codex/device\n"
+      ],
+      [
+       0,
+       "CCCC-DDDD\n"
+      ]
+     ],
+     "sleep": 30
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.cancel_login",
+  "args": {},
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_access.cancel_login",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.login_state",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "logout"
+     ],
+     "code": 0
+    },
+    {
+     "match": [
+      "login",
+      "status"
+     ],
+     "code": 1
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.logout",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "logout"
+     ],
+     "code": 3
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.logout",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "claude"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.logout",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_access.start_login",
+  "args": {
+   "provider": "openai"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "claude",
+    "codex"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.old_table",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.history",
+  "args": {
+   "now": 864000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "r1",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 860400,
+    "state": "done",
+    "conversation_id": "conv-1"
+   },
+   "events": [
+    {
+     "kind": "tool",
+     "tool": "check_change"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "check_change",
+     "ok": true
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task"
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": true,
+     "task": "t-1",
+     "title": "Limit"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": 0
+    },
+    {
+     "kind": "tool",
+     "tool": "propose_map_change",
+     "input": {
+      "big": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    {
+     "kind": "tool_result",
+     "tool": "propose_map_change",
+     "ok": false,
+     "error": "conflict"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "propose_map_change",
+     "ok": true,
+     "draft": "p-1",
+     "version": 2
+    },
+    {
+     "kind": "text",
+     "text": "Zrobione ✓"
+    },
+    {
+     "kind": "done",
+     "ok": true,
+     "text": "Done",
+     "usage": {
+      "input_tokens": 60,
+      "cache_creation_input_tokens": 40,
+      "output_tokens": 20,
+      "cache_read_input_tokens": 5000,
+      "cost_usd": 0.25
+     }
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "old",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 172800,
+    "state": "done"
+   },
+   "events": [
+    {
+     "kind": "tool",
+     "tool": "check_change"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "check_change",
+     "ok": true
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task"
+    },
+    {
+     "kind": "tool",
+     "tool": "create_task"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": true,
+     "task": "t-1",
+     "title": "Limit"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "create_task",
+     "ok": 0
+    },
+    {
+     "kind": "tool",
+     "tool": "propose_map_change",
+     "input": {
+      "big": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    {
+     "kind": "tool_result",
+     "tool": "propose_map_change",
+     "ok": false,
+     "error": "conflict"
+    },
+    {
+     "kind": "tool_result",
+     "tool": "propose_map_change",
+     "ok": true,
+     "draft": "p-1",
+     "version": 2
+    },
+    {
+     "kind": "text",
+     "text": "Zrobione ✓"
+    },
+    {
+     "kind": "done",
+     "ok": true,
+     "text": "Done",
+     "usage": {
+      "input_tokens": 60,
+      "cache_creation_input_tokens": 40,
+      "output_tokens": 20,
+      "cache_read_input_tokens": 5000,
+      "cost_usd": 0.25
+     }
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "week",
+    "project_id": "orders",
+    "provider": "Codex",
+    "model": null,
+    "message": "Dodaj zadanie ✓",
+    "started_at": 604800,
+    "state": "done"
+   },
+   "events": [
+    {
+     "kind": "done",
+     "ok": true,
+     "usage": {
+      "input_tokens": 7,
+      "cached_input_tokens": 3
+     }
+    },
+    {
+     "kind": "done",
+     "ok": true,
+     "usage": {
+      "input_tokens": "5",
+      "output_tokens": 2.9,
+      "cost_usd": "0.5"
+     }
+    },
+    {
+     "kind": "done",
+     "ok": true,
+     "usage": "not a dict"
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 863940,
+    "state": "failed",
+    "conversation_id": "conv-1"
+   },
+   "events": [
+    {
+     "kind": "done",
+     "ok": false,
+     "text": "limit reached xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "today",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "started_at": 863970,
+    "state": "cancelled",
+    "conversation_id": "conv-1"
+   },
+   "events": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "bad",
+    "project_id": "orders",
+    "provider": "Claude",
+    "model": "opus",
+    "message": "Dodaj zadanie ✓",
+    "started_at": 864000,
+    "state": "done"
+   },
+   "events": [
+    {
+     "usage": {
+      "input_tokens": "many"
+     }
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.record",
+  "args": {
+   "run": {
+    "id": "x"
+   },
+   "events": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.history",
+  "args": {
+   "now": 864000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.history",
+  "args": {
+   "limit": 1,
+   "now": 864000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.history",
+  "args": {
+   "limit": "2",
+   "now": 864000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.history",
+  "args": {
+   "limit": 0,
+   "now": 864000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.history",
+  "args": {
+   "limit": "many",
+   "now": 864000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.conversation",
+  "args": {
+   "conversation_id": "conv-1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.conversation",
+  "args": {
+   "conversation_id": "conv-1",
+   "limit": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_usage.conversation",
+  "args": {
+   "conversation_id": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": "Start → Pay → Ship"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": " A →  → B → C → D → E "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": "Only one"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": "add node"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": "Add node First idea"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": "DODAJ WĘZEŁ Pierwszy"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 0,
+    "nodes": [],
+    "edges": []
+   },
+   "selected": null,
+   "prompt": "dodaj notatkę Notatka"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": null,
+   "prompt": "add node Top"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "add node Inside",
+   "parent_id": "g"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "add node Lost",
+   "parent_id": "zz"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": null,
+   "prompt": "add assumption Rule",
+   "parent_id": "coll"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": null,
+   "prompt": "add assumption Rule",
+   "parent_id": "g"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "link to assumptions coll"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "połącz z założeniami nothing"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": null,
+   "prompt": "link to assumptions coll"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "ab",
+   "prompt": "add step Next one"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "c",
+   "prompt": "Dodaj krok Dalej"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "zz",
+   "prompt": "add step X"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "something else"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "add step"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "add stepper"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "id": "p",
+    "revision": 3,
+    "nodes": [
+     {
+      "id": "a",
+      "label": "A",
+      "type": "start",
+      "x": 30,
+      "y": 30,
+      "parent": null
+     },
+     {
+      "id": "b",
+      "label": "B",
+      "type": "action",
+      "x": 300,
+      "y": 200.5
+     },
+     {
+      "id": "g",
+      "label": "Group",
+      "type": "group",
+      "x": 600,
+      "y": 30
+     },
+     {
+      "id": "c",
+      "label": "Child",
+      "type": "action",
+      "x": 30,
+      "y": 70,
+      "parent": "g"
+     },
+     {
+      "id": "coll",
+      "label": " Assumptions ",
+      "type": "group",
+      "x": 900,
+      "y": 30
+     }
+    ],
+    "edges": [
+     {
+      "id": "ab",
+      "source": "a",
+      "target": "b"
+     }
+    ]
+   },
+   "selected": "a",
+   "prompt": "add payment retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "$ref": [
+     89
+    ]
+   },
+   "selected": null,
+   "prompt": "Add a payment retry"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.demo_ops",
+  "args": {
+   "project": {
+    "$ref": [
+     89
+    ]
+   },
+   "selected": null,
+   "prompt": "Dodaj ponowienie płatności"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.parse",
+  "args": {
+   "provider": "Claude",
+   "lines": [
+    "{\"type\": \"system\", \"subtype\": \"init\"}",
+    "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Checking \\u2713\"}, {\"type\": \"text\", \"text\": \"  \"}, {\"type\": \"tool_use\", \"id\": \"u1\", \"name\": \"mcp__tenetmap__create_task\", \"input\": {\"label\": \"Fix\"}}, {\"type\": \"tool_use\", \"id\": \"u2\", \"name\": \"tenetmap.get_rules\"}, {\"type\": \"tool_use\", \"id\": \"u3\", \"name\": \"Other\"}]}}",
+    "{\"type\": \"user\", \"message\": {\"content\": [\"plain\", {\"type\": \"tool_result\", \"tool_use_id\": \"u1\", \"content\": [{\"type\": \"text\", \"text\": \"{\\\"task\\\": {\\\"id\\\": \\\"t-9\\\", \\\"status\\\": \\\"todo\\\", \\\"anchors\\\": [], \\\"label\\\": \\\"Fix it\\\"}}\"}, \"x\"]}, {\"type\": \"tool_result\", \"tool_use_id\": \"u2\", \"is_error\": true, \"content\": \"boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom boom \"}, {\"type\": \"tool_result\", \"tool_use_id\": \"u9\", \"content\": \"{\\\"id\\\": \\\"p-1\\\", \\\"project_id\\\": \\\"orders\\\", \\\"version\\\": 3}\"}]}}",
+    "{\"type\": \"assistant\", \"message\": {\"content\": \"text\"}}",
+    "{\"type\": \"assistant\", \"message\": \"text\"}",
+    "not json",
+    "[\"list\"]",
+    "{\"type\": \"result\", \"is_error\": false, \"result\": \"All done\", \"total_cost_usd\": 0.12, \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5, \"server_tool_use\": {\"x\": 1}, \"cache_read_input_tokens\": 100}}",
+    "{\"type\": \"result\", \"is_error\": true}"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.parse",
+  "args": {
+   "provider": "Codex",
+   "lines": [
+    "{\"type\": \"thread.started\"}",
+    "{\"type\": \"item.started\", \"item\": {\"type\": \"mcp_tool_call\", \"tool\": \"tenetmap.create_task\", \"arguments\": {\"label\": \"Fix\"}}}",
+    "{\"type\": \"item.completed\", \"item\": {\"type\": \"mcp_tool_call\", \"tool\": \"create_task\", \"status\": \"completed\", \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{\\\"task\\\": {\\\"id\\\": \\\"t-9\\\", \\\"status\\\": \\\"todo\\\", \\\"anchors\\\": [], \\\"label\\\": \\\"Fix it\\\"}}\"}]}}}",
+    "{\"type\": \"item.completed\", \"item\": {\"type\": \"mcp_tool_call\", \"tool\": \"check_change\", \"status\": \"failed\", \"error\": {\"message\": \"nope\"}}}",
+    "{\"type\": \"item.completed\", \"item\": {\"type\": \"mcp_tool_call\", \"tool\": \"x\", \"status\": \"failed\", \"result\": {\"content\": [{\"text\": \"why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why why \"}]}}}",
+    "{\"type\": \"item.completed\", \"item\": {\"type\": \"agent_message\", \"text\": \"Answer \\u2713\"}}",
+    "{\"type\": \"error\", \"message\": \"Reconnecting 1/5\"}",
+    "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 9, \"cached_input_tokens\": 1}}",
+    "{\"type\": \"turn.completed\", \"usage\": [1]}",
+    "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Quota exceeded\"}}",
+    "{\"type\": \"turn.failed\", \"error\": \"text\"}",
+    "{\"type\": \"turn.failed\"}",
+    "{\"type\": \"item.completed\", \"item\": \"text\"}"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.parse",
+  "args": {
+   "provider": "Codex",
+   "lines": [
+    "{\"type\": \"turn.failed\"}"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.parse",
+  "args": {
+   "provider": "Codex",
+   "lines": [
+    "{\"type\": \"turn.failed\"}"
+   ]
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "null"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "[1]"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "{\"id\": \"p\", \"project_id\": \"x\", \"version\": 0}"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "{\"id\": \"p\", \"project_id\": \"x\", \"version\": null}"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "{\"id\": \"t\", \"status\": \"done\", \"anchors\": null, \"title\": \"T\"}"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "{\"id\": \"t\", \"status\": \"done\"}"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._result_ids",
+  "args": {
+   "text": "{\"task\": \"x\", \"id\": \"t\", \"status\": \"s\", \"anchors\": 1}"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._assistant_input",
+  "args": {
+   "data": {
+    "message": "  Co dalej?  "
+   },
+   "project": {
+    "id": "orders",
+    "name": "Zamówienia",
+    "revision": 4
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._assistant_input",
+  "args": {
+   "data": {
+    "message": "Next",
+    "selected": "cart",
+    "parent_id": "g",
+    "task": "t-1",
+    "conversation": [
+     {
+      "role": "user",
+      "text": "t0"
+     },
+     {
+      "role": "user",
+      "text": "t1"
+     },
+     {
+      "role": "user",
+      "text": "t2"
+     },
+     {
+      "role": "user",
+      "text": "t3"
+     },
+     {
+      "role": "user",
+      "text": "t4"
+     },
+     {
+      "role": "user",
+      "text": "t5"
+     },
+     {
+      "role": "user",
+      "text": "t6"
+     },
+     {
+      "role": "user",
+      "text": "t7"
+     },
+     {
+      "role": "user",
+      "text": "t8"
+     },
+     {
+      "role": "user",
+      "text": "t9"
+     },
+     {
+      "role": "user",
+      "text": "t10"
+     },
+     {
+      "role": "user",
+      "text": "t11"
+     },
+     {
+      "role": "user",
+      "text": "t12"
+     },
+     {
+      "role": "user",
+      "text": "t13"
+     },
+     "x",
+     {
+      "role": "assistant",
+      "text": ""
+     },
+     {
+      "role": "assistant",
+      "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+     },
+     {
+      "text": 5
+     }
+    ]
+   },
+   "project": {
+    "id": "orders",
+    "name": "Zamówienia",
+    "revision": 4
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel._assistant_input",
+  "args": {
+   "data": {
+    "message": "M",
+    "task": "bad id!",
+    "conversation": "abc"
+   },
+   "project": {
+    "id": "orders",
+    "name": "Zamówienia",
+    "revision": 4
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.command",
+  "args": {
+   "provider": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.command",
+  "args": {
+   "provider": "Claude",
+   "model": "opus"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.command",
+  "args": {
+   "provider": "Codex",
+   "model": "gpt-5.5"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.projects",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "team.register_builtin",
+  "args": {
+   "key": "panel-demo",
+   "name": "Local demo",
+   "token": "panel-token-for-the-parity-test-0123456789a",
+   "internal": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.serve",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "  "
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "add step Check stock"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "wrong"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "add step Check stock"
+   },
+   "url": "http://127.0.0.1:1",
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 7,
+    "selected": "cart",
+    "prompt": "add step Check stock"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "add step Check stock"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Add a payment retry",
+    "proposal_id": {
+     "$ref": [
+      118,
+      "id"
+     ]
+    },
+    "expected_version": {
+     "$ref": [
+      118,
+      "version"
+     ]
+    }
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "add step"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "new",
+    "base_revision": 0,
+    "selected": "cart",
+    "project_name": "Nowy",
+    "prompt": "Start → Koniec"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Nobody",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "add step X"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "-p"
+     ],
+     "lines": [
+      [
+       0,
+       "```json\n{\"operations\": [{\"op\": \"add\", \"kind\": \"node\", \"id\": \"cli-node\", \"values\": {\"label\": \"From the CLI\", \"type\": \"action\", \"x\": 30, \"y\": 900}}]}\n```\n"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "exec"
+     ],
+     "write_o": "{\"operations\": [{\"op\": \"add\", \"kind\": \"node\", \"id\": \"cli-node\", \"values\": {\"label\": \"From the CLI\", \"type\": \"action\", \"x\": 30, \"y\": 900}}]}"
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Dodaj węzeł z CLI"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Codex",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Add a node"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "-p"
+     ],
+     "lines": [
+      [
+       0,
+       "Sorry, no JSON"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Again"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "-p"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"ops\": []}"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Again"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "-p"
+     ],
+     "code": 4
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Again"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "codex"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.plan",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "base_revision": 1,
+    "selected": "cart",
+    "prompt": "Again"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "claude",
+    "codex"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Local demo",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": " ",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "codex"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.install",
+  "args": {
+   "names": [
+    "claude",
+    "codex"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "auth",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"loggedIn\": false}"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.setenv",
+  "args": {
+   "name": "ANTHROPIC_API_KEY",
+   "value": "sk-ant"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "nothing",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "bad id"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7",
+    "model": "-x"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "-p"
+     ],
+     "lines": [
+      [
+       0.01,
+       "{\"type\": \"system\", \"subtype\": \"init\"}\n"
+      ],
+      [
+       0.01,
+       "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"id\": \"u1\", \"name\": \"mcp__tenetmap__create_task\", \"input\": {\"label\": \"Fix\"}}]}}\n"
+      ],
+      [
+       0.01,
+       "\n"
+      ],
+      [
+       0.01,
+       "broken line\n"
+      ],
+      [
+       0.01,
+       "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"u1\", \"content\": [{\"type\": \"text\", \"text\": \"{\\\"task\\\": {\\\"id\\\": \\\"t-9\\\", \\\"status\\\": \\\"todo\\\", \\\"anchors\\\": [], \\\"label\\\": \\\"Fix it\\\"}}\"}]}]}}\n"
+      ],
+      [
+       0.01,
+       "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Gotowe \\u2713\"}]}}\n"
+      ],
+      [
+       0.01,
+       "{\"type\": \"result\", \"is_error\": false, \"result\": \"Gotowe: t-9\", \"total_cost_usd\": 0.5, \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}\n"
+      ],
+      [
+       0.01,
+       "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"after the end\"}]}}\n"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7",
+    "model": "sonnet",
+    "selected": "cart"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.wait_run",
+  "args": {
+   "id": {
+    "$ref": [
+     152,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.run_view",
+  "args": {
+   "run_id": {
+    "$ref": [
+     152,
+     "id"
+    ]
+   },
+   "after": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.run_view",
+  "args": {
+   "run_id": {
+    "$ref": [
+     152,
+     "id"
+    ]
+   },
+   "after": "-1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.run_view",
+  "args": {
+   "run_id": {
+    "$ref": [
+     152,
+     "id"
+    ]
+   },
+   "after": 99
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.run_view",
+  "args": {
+   "run_id": {
+    "$ref": [
+     152,
+     "id"
+    ]
+   },
+   "after": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.run_view",
+  "args": {
+   "run_id": "nothing"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "Logged in using ChatGPT"
+      ]
+     ]
+    },
+    {
+     "match": [
+      "exec"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"type\": \"error\", \"message\": \"Reconnecting\"}\n"
+      ],
+      [
+       0,
+       "{\"type\": \"item.completed\", \"item\": {\"type\": \"agent_message\", \"text\": \"Partial\"}}\n"
+      ]
+     ],
+     "stderr": "warning\nfatal: quota\n",
+     "code": 3
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Codex",
+    "project_id": "orders",
+    "message": "Plan",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agentctl.wait_run",
+  "args": {
+   "id": {
+    "$ref": [
+     161,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.calls",
+  "args": {
+   "name": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "codex",
+   "rules": [
+    {
+     "match": [
+      "login",
+      "status"
+     ],
+     "lines": [
+      [
+       0,
+       "Logged in using ChatGPT"
+      ]
+     ]
+    },
+    {
+     "match": [
+      "exec"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"type\": \"item.completed\", \"item\": {\"type\": \"agent_message\", \"text\": \"Last words\"}}\n"
+      ],
+      [
+       0,
+       "{\"type\": \"turn.completed\"}\n"
+      ]
+     ]
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Codex",
+    "project_id": "orders",
+    "message": "Plan",
+    "conversation_id": null
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.wait_run",
+  "args": {
+   "id": {
+    "$ref": [
+     165,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.rules",
+  "args": {
+   "name": "claude",
+   "rules": [
+    {
+     "match": [
+      "-p"
+     ],
+     "lines": [
+      [
+       0,
+       "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Working\"}]}}\n"
+      ]
+     ],
+     "sleep": 30
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.start_assistant",
+  "args": {
+   "data": {
+    "provider": "Claude",
+    "project_id": "orders",
+    "message": "Utwórz zadanie",
+    "conversation_id": "conv-7"
+   },
+   "url": {
+    "$ref": [
+     112
+    ]
+   },
+   "token": "panel-token-for-the-parity-test-0123456789a"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "sleep",
+  "args": {
+   "seconds": 0.5
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.cancel_assistant",
+  "args": {
+   "run_id": {
+    "$ref": [
+     168,
+     "id"
+    ]
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_panel.cancel_assistant",
+  "args": {
+   "run_id": {
+    "$ref": [
+     168,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.wait_run",
+  "args": {
+   "id": {
+    "$ref": [
+     168,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.cancel_assistant",
+  "args": {
+   "run_id": "nothing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.conversation_view",
+  "args": {
+   "conversation_id": "conv-7"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.conversation_view",
+  "args": {
+   "conversation_id": "bad id"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_panel.conversation_view",
+  "args": {
+   "conversation_id": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.history",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "agentctl.setenv",
+  "args": {
+   "name": "ANTHROPIC_API_KEY",
+   "value": ""
+  },
+  "lang": "en"
+ }
+]
