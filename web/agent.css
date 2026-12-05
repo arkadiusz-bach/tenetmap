@@ -386,9 +386,6 @@
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 10px;
 }
-.agentrail {
-  position: relative;
-}
 .agentrail-resize {
   position: absolute;
   inset: 0 auto 0 -3px;
@@ -503,26 +500,6 @@ body.agentrail-resizing {
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
-}
-
-/* Agent panel beside the task pages: it stays in view while the page scrolls. */
-.app:not(.map-workspace) > .agentrail {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  max-height: 100dvh;
-  flex: 0 0 clamp(295px, 24vw, 395px);
-  border-left: 1px solid var(--line);
-  z-index: 3;
-}
-@media (max-width: 900px) {
-  .app:not(.map-workspace) > .agentrail {
-    position: fixed;
-    inset: 0 0 0 auto;
-    width: min(375px, 92vw);
-    box-shadow: -5px 0 24px #17243822;
-    z-index: 30;
-  }
 }
 
 /* A window opened beside the agent panel (the task window) moves left of it and leaves the panel usable. */
