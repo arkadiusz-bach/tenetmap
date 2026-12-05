@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Ellipsis, Settings, Trash2 } from 'lucide-react';
+import { Download, Ellipsis, Settings, Trash2 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import './projectMenu.css';
 
 // The "⋯" menu next to the project name: rare actions on the whole project.
 // Deleting is offered only where onDelete is given; onSettings opens the settings page of the project.
-export default function ProjectMenu({ name, disabled, onSettings, onDelete }) {
+// onExport writes the export (Markdown and project.json) to docs/export of the project's repository, or downloads it.
+export default function ProjectMenu({ name, disabled, onSettings, onExport, onDelete }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   useEffect(() => {
@@ -31,6 +32,13 @@ export default function ProjectMenu({ name, disabled, onSettings, onDelete }) {
             <button type="button" role="menuitem" onClick={() => { setOpen(false); onSettings(); }}>
               <Settings size={15} aria-hidden="true" />
               {t('Project settings')}
+            </button>
+          )}
+          {onExport && (
+            <button type="button" role="menuitem" disabled={disabled} title={t('Write the assumptions, the map and the tasks to docs/export of the project repository, or download them as a zip')}
+              onClick={() => { setOpen(false); onExport(); }}>
+              <Download size={15} aria-hidden="true" />
+              {t('Export')}
             </button>
           )}
           {onDelete && (

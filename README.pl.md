@@ -321,6 +321,26 @@ python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import orders-r1.json --a
 
 Aktualizacja Tenetmap zachowuje bazę. Migracje schematu działają przy pierwszym połączeniu z bazą. `tests/test_migrations.py` otwiera zrzuty baz zapisanych przez wcześniejsze wersje (`tests/fixtures/schema-N.sql`) i sprawdza, że mapy, szkice, historia, wyniki zadań i połączenia agentów pozostają bez zmian. Przed dodaniem migracji zapisz zrzut bieżącego schematu poleceniem `python3 tests/fixtures/make_schema_fixture.py`.
 
+### Projekt w jego repozytorium: `docs/export`
+
+`tenetmap export --md docs/export` zapisuje projekt w katalogu jego repozytorium, więc ktoś bez waszego Tenetmap dostaje wszystko z gita: `README.md` ze spisem, `assumptions.md` (każde założenie ze statusem, uzasadnieniem, następcą i zatwierdzonymi szkicami, które je zmieniły), `map.md` (elementy jako drzewo, ze strzałkami i przypiętymi zadaniami), `tasks.md` z plikiem na każde zadanie w `tasks/` (opis, kryterium odbioru, wynik, commity i cały dziennik z komentarzami i decyzjami), `history.md` (historia, szkice z decyzjami recenzji, pytania) oraz `project.json`, ten sam dokument co z `tenetmap export`, bez czasu eksportu. Wynik zależy tylko od danych projektu, więc eksport niezmienionego projektu niczego nie zmienia, a nowy eksport widać w gicie jako czytelny diff. Polecenie pisze tylko do pustego katalogu albo do wcześniejszego eksportu i usuwa pliki zadań, których już nie ma.
+
+```sh
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) export --project orders --md docs/export
+```
+
+To samo robi pozycja **Eksport** w menu `⋯` obok nazwy projektu na mapie. Gdy serwer ma kopię roboczą jednego z repozytoriów z ustawień projektu, zapisuje pliki w jej `docs/export`, a ty je commitujesz. Serwer szuka kopii w katalogach z `TENETMAP_REPOS` (rozdzielonych `:`), a bez tej zmiennej, uruchomiony ze źródeł, w katalogu z własną kopią; rozpoznaje ją po zdalnym repozytorium na GitHubie. W Dockerze żadnej nie ma, więc przeglądarka pobiera zip, który rozpakowuje się do `docs/export`. Ścieżki API to `GET /api/project/export/files?project=ID`, `GET /api/project/export/zip?project=ID` i `POST /api/project/export/repository`.
+
+Kolega, który dostaje repozytorium, importuje projekt do własnego, świeżego Tenetmap:
+
+```sh
+docker compose up -d   # w kopii Tenetmap
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import docs/export   # w repozytorium projektu
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+```
+
+`tenetmap import` przyjmuje katalog i czyta jego `project.json`. Pliki nie zawierają tokenów, połączeń agentów ani ustawień projektu, więc kolega łączy własnych agentów. Świeży agent dostaje wtedy wiążące założenia na starcie sesji, a swoje zadania przez MCP. Bez Tenetmap zaczyna od `docs/export/README.md`: wiążące założenia w `assumptions.md`, potem praca w `tasks.md`.
+
 ### Wymiana klucza
 
 Token dowolnego połączenia wymienisz w widoku **Uczestnicy** przyciskiem **Nowy token**. Przy wbudowanym agencie serwer zapisuje nowy token także w jego pliku. Połączenie wyłączone przyciskiem **Wyłącz** wraca tylko z nowym tokenem z tego widoku. Bez interfejsu wymienisz klucz wbudowanego agenta poleceniami poniżej.

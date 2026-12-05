@@ -6,8 +6,9 @@
                                   change first and writes only after you agree.
   tenetmap doctor [--project ID]  Checks the server, the connections, the hooks and whether agents got
                                   the binding rules at the start of their sessions.
-  tenetmap export --project ID    Saves the project with its drafts and history to a JSON file.
-  tenetmap import FILE [--as ID]  Adds a project from such a file, or a copy of it under another ID.
+  tenetmap export --project ID    Saves the project with its drafts and history to a JSON file;
+                [--md DIR]        with --md, readable Markdown and project.json for a repository.
+  tenetmap import FILE [--as ID]  Adds a project from such a file or directory, or a copy under another ID.
 
 Standard library only, so it also runs straight from a running server:
   python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project ID
@@ -506,8 +507,47 @@ def describe(info):
              **dict(info, id=info["project_id"], pending=pending))
 
 
+def write_export(directory, contents):
+    """Write an export for a repository and remove the files of an earlier one that are gone. Only a new or empty
+    directory, or an earlier export (it has project.json), is written to. The same rule as repo_export.write."""
+    root = Path(directory)
+    if root.exists() and any(root.iterdir()) and not (root / "project.json").is_file():
+        raise Failure(_("{path} already holds other files. Export into an empty directory or into an earlier "
+                        "export.", path=root))
+    old = {path.relative_to(root).as_posix() for path in root.rglob("*.md")} if root.exists() else set()
+    changed = []
+    for name in sorted(contents):
+        path = root / name
+        if ".." in Path(name).parts or Path(name).is_absolute():
+            raise Failure(_("The server sent an invalid file name: {name}", name=name))
+        if path.is_file() and path.read_text(encoding="utf-8") == contents[name]:
+            continue
+        write_file(path, contents[name])
+        changed.append(name)
+    for name in sorted(old - set(contents)):
+        if name.count("/") <= 1:
+            (root / name).unlink()
+            changed.append(name)
+    return changed
+
+
+def export_markdown(args, server):
+    status, answer = server.request(f"/api/project/export/files?project={quote(args.project)}", timeout=120)
+    if status != 200:
+        detail = answer.get("error") if isinstance(answer, dict) else answer
+        raise Failure(_("The server answered {status}: {detail}", status=status, detail=detail))
+    changed = write_export(args.md, answer["files"])
+    print(_("Exported {count} files to {path}; changed: {changed}.", count=len(answer["files"]), path=args.md,
+            changed=len(changed)))
+    print(_("The files hold no tokens or agent connections. Import them elsewhere with tenetmap import {path}.",
+            path=args.md))
+    return 0
+
+
 def export(args):
     server = Server(args.server)
+    if args.md:
+        return export_markdown(args, server)
     status, document = server.request(f"/api/project/export?project={quote(args.project)}", timeout=120)
     if status != 200:
         detail = document.get("error") if isinstance(document, dict) else document
@@ -534,8 +574,11 @@ def export(args):
 
 def import_file(args):
     server = Server(args.server)
+    source = Path(args.file)
+    if source.is_dir():  # a directory written by tenetmap export --md
+        source = source / "project.json"
     try:
-        document = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        document = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise Failure(_("Cannot read the file {file}: {error}", file=args.file, error=error))
     query = {"as": args.as_id, "name": args.name, "dry_run": "1" if args.dry_run else None}
@@ -751,8 +794,10 @@ def main(argv=None):
     sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)
     sub.add_argument("--output", "-o", help=_("the output file (default: ID-rREVISION.json; '-' prints it)"))
     sub.add_argument("--force", action="store_true", help=_("overwrite an existing file"))
+    sub.add_argument("--md", metavar="DIR", help=_("write readable Markdown and project.json to a directory of a "
+                                                   "repository, e.g. docs/export, instead of one JSON file"))
     sub = commands.add_parser("import", help=_("add a project from a file saved by tenetmap export"))
-    sub.add_argument("file", help=_("a JSON file from tenetmap export"))
+    sub.add_argument("file", help=_("a JSON file from tenetmap export, or a directory from tenetmap export --md"))
     sub.add_argument("--as", dest="as_id", metavar="ID", help=_("import a copy under another project ID"))
     sub.add_argument("--name", help=_("a new name for the imported project"))
     sub.add_argument("--server", default=DEFAULT_SERVER, help=server_help)

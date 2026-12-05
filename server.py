@@ -15,6 +15,7 @@ import agent_hooks
 import agent_panel
 import agent_usage
 import project_settings
+import repo_export
 import inbox
 import i18n
 from i18n import _
@@ -228,6 +229,21 @@ class Handler(BaseHTTPRequestHandler):
                     project = document["project"]
                     disposition = f'attachment; filename="{project["id"]}-r{project["revision"]}.json"'
                     return self.send_data(200, document, headers={"Content-Disposition": disposition})
+                if path in ("/api/project/export/files", "/api/project/export/zip"):
+                    # The export for a repository (docs/export): Markdown and project.json, for
+                    # `tenetmap export --md` as JSON and for the Export button as a zip.
+                    if self.headers.get("Authorization"):
+                        return self.send_data(403, {"error": _("Only the owner can export a project.")})
+                    try:
+                        contents = repo_export.files(q["project"])
+                    except store.NotFound as exc:
+                        return self.send_data(404, {"error": str(exc)})
+                    if path.endswith("/files"):
+                        return self.send_data(200, {"project_id": q["project"], "directory": repo_export.DIRECTORY,
+                                                    "files": contents})
+                    disposition = f'attachment; filename="{q["project"]}-export.zip"'
+                    return self.send_data(200, repo_export.zip_bytes(contents), "application/zip",
+                                          headers={"Content-Disposition": disposition})
                 if path == "/api/proposal":
                     return self.send_data(200, store.proposal(q["id"], include_diagram=True))
                 assets = {
@@ -306,6 +322,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/import":
                 # The body is a document from /api/project/export. ?as=ID imports a copy, ?dry_run=1 only checks it.
                 res = transfer.import_project(data, q.get("as") or None, q.get("name") or None, q.get("dry_run") == "1")
+            elif path == "/api/project/export/repository":
+                # The Export button: docs/export in the project's repository on this machine, if the server has one.
+                res = repo_export.save_to_repository(data["project_id"], ROOT)
             elif path == "/api/task":
                 res = self.task(data)
             elif path == "/api/members":

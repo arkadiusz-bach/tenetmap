@@ -558,6 +558,31 @@ function App() {
     setNotice(m);
     setError('');
   }
+  // The Export item of the project menu: docs/export in the project's repository when the server has a checkout of
+  // it, otherwise the same files as a zip download.
+  async function exportProject(id) {
+    setBusy(true);
+    try {
+      const res = await api('/api/project/export/repository', { project_id: id });
+      if (res.saved) {
+        msg(t('Exported to {directory}: {changed} of {count} files changed. Commit them in the repository.',
+          { directory: res.directory, changed: res.changed.length, count: res.files }));
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = '/api/project/export/zip?project=' + encodeURIComponent(id);
+      link.download = id + '-export.zip';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      msg(t('{reason} The zip unpacks into docs/export.', { reason: res.reason }));
+    } catch (e) {
+      setError(e.message || String(e));
+      setNotice('');
+    } finally {
+      setBusy(false);
+    }
+  }
   function fail(e) {
     if (e.status === 409) setConflict(true);
     setError(e.message || String(e));
@@ -1580,6 +1605,7 @@ function App() {
                         {!review && publishedProject.revision > 0 && (
                           <ProjectMenu name={publishedProject.name} disabled={busy}
                             onSettings={() => navigate('settings')}
+                            onExport={() => exportProject(publishedProject.id)}
                             onDelete={() => {
                               setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
                               setDeleteTyped('');

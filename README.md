@@ -321,6 +321,26 @@ python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import orders-r1.json --a
 
 Updating Tenetmap keeps the database. Schema migrations run at the first connection to the database. `tests/test_migrations.py` opens dumps of databases written by earlier versions (`tests/fixtures/schema-N.sql`) and checks that maps, drafts, history, task results and agent connections stay unchanged. Before adding a migration, save a dump of the current schema with `python3 tests/fixtures/make_schema_fixture.py`.
 
+### The project in its repository: `docs/export`
+
+`tenetmap export --md docs/export` writes the project into a directory of its repository, so someone without your Tenetmap gets everything from git: `README.md` with an index, `assumptions.md` (every assumption with its status, rationale, successor and the approved drafts that changed it), `map.md` (the elements as a tree, with arrows and pinned tasks), `tasks.md` with one file per task in `tasks/` (description, acceptance criterion, result, commits and the whole log with comments and decisions), `history.md` (history, drafts with review decisions, questions) and `project.json`, the same document as `tenetmap export` without the export time. The output depends only on the project's data, so an export of an unchanged project changes nothing and a new export shows in git as a readable diff. It writes only into an empty directory or an earlier export, and removes the files of tasks that are gone.
+
+```sh
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) export --project orders --md docs/export
+```
+
+The **Export** item in the `⋯` menu next to the project name on the map does the same. When the server has a checkout of one of the repositories listed in the project's settings, it writes into its `docs/export` and you commit the files. The server looks for checkouts in the directories of `TENETMAP_REPOS` (separated by `:`), or, without it and when run from the sources, in the directory that holds its own checkout; it recognises a checkout by its GitHub remote. In Docker it has none, so the browser downloads a zip that unpacks into `docs/export`. The routes are `GET /api/project/export/files?project=ID`, `GET /api/project/export/zip?project=ID` and `POST /api/project/export/repository`.
+
+A colleague who gets the repository imports the project into their own, fresh Tenetmap:
+
+```sh
+docker compose up -d   # in a checkout of Tenetmap
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import docs/export   # in the project's repository
+python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) connect --project orders
+```
+
+`tenetmap import` takes the directory and reads its `project.json`. The files hold no tokens, agent connections or project settings, so the colleague connects their own agents. A fresh agent then gets the binding assumptions at the start of its session and its tasks over MCP. Without Tenetmap, it starts from `docs/export/README.md`: the binding assumptions in `assumptions.md`, then the work in `tasks.md`.
+
 ### Replacing a key
 
 You replace the token of any connection in the **Members** view with **New token**. For a built-in agent, the server also writes the new token to its file. A connection switched off with **Turn off** comes back only with a new token from this view. Without the interface, replace the key of a built-in agent with the commands below.
