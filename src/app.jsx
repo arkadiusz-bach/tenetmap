@@ -55,6 +55,7 @@ import GitHubSync from './GitHubSync.jsx';
 import ProjectSwitcher from './ProjectSwitcher.jsx';
 import ProjectSettings from './ProjectSettings.jsx';
 import UserMenu from './UserMenu.jsx';
+import ProposalList from './ProposalList.jsx';
 import { useManualDraft } from './useManualDraft.js';
 import MapTabs from './MapTabs.jsx';
 import { searchMap } from './mapSearch.mjs';
@@ -1328,7 +1329,7 @@ function App() {
           <Nav
             icon={GitPullRequest}
             active={page === 'proposals'}
-            count={activeList.length}
+            count={list.filter((p) => p.project_id === pid && p.status === 'pending').length}
             onClick={() => navigate('proposals')}
           >
             {t('Proposals')}
@@ -2284,40 +2285,8 @@ function App() {
                 />
               )}
               {page === 'proposals' && (
-                <section className="listboard">
-                  <div className="listbar">
-                    <h2>{t('All proposals')}</h2>
-                    <span className="count">{list.length}</span>
-                  </div>
-                  {list.length ? (
-                    list.map((p) => (
-                      <button className="listitem" key={p.id} onClick={() => fetchReview(p)}>
-                        <span className="listicon">
-                          <GitPullRequest size={20} />
-                        </span>
-                        <span className="stretch">
-                          <strong>{p.reason}</strong>
-                          <small>
-                            {p.project_name} · {p.author} · v{p.version}
-                          </small>
-                        </span>
-                        {p.rule_changes > 0 && (
-                          <span className="rule-badge" title={t('The draft changes binding assumptions')}>
-                            <WarnIcon size={12} /> {t('Assumptions: {count}', { count: p.rule_changes })}
-                          </span>
-                        )}
-                        <Status value={p.status} />
-                        <ChevronRight size={16} />
-                      </button>
-                    ))
-                  ) : (
-                    <div className="empty">
-                      <GitPullRequest />
-                      <h3>{t('No proposals')}</h3>
-                      <p>{t('Open the assistant and describe the first change.')}</p>
-                    </div>
-                  )}
-                </section>
+                <ProposalList proposals={list} pid={pid} projectName={project.name}
+                  renderStatus={(value) => <Status value={value} />} onOpen={fetchReview} />
               )}
               {page === 'history' && (
                 <section className="listboard">
