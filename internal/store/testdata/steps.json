@@ -1,0 +1,3340 @@
+[
+ {
+  "fn": "projects",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_project_diagrams",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     1,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "rules",
+     "values": {
+      "label": "Założenia",
+      "type": "group",
+      "x": 900,
+      "y": 0
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "ad",
+     "values": {
+      "label": "Decyzje",
+      "type": "diagram",
+      "diagram_kind": "assumptions",
+      "x": 1200,
+      "y": 0
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-dec",
+     "values": {
+      "label": "Decyzja w diagramie",
+      "type": "assumption",
+      "parent": "ad",
+      "x": 0,
+      "y": 0,
+      "description": "Krótko."
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-pay",
+     "values": {
+      "label": "Płatność kartą wymaga autoryzacji",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 0,
+      "y": 0,
+      "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak.",
+      "assumptions": [
+       "Bank odpowiada w 30 sekund",
+       "Autoryzacja jest jednorazowa"
+      ],
+      "rationale": "Ryzyko oszustw",
+      "decided": "2026-11-30"
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-ship",
+     "values": {
+      "label": "Shipping only after payment",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 260,
+      "y": 0,
+      "description": "Fulfillment starts after the payment is accepted.",
+      "status": "proposed"
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "g-sec",
+     "values": {
+      "label": "Bezpieczeństwo",
+      "type": "group",
+      "parent": "rules",
+      "x": 0,
+      "y": 200
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-sec",
+     "values": {
+      "label": "Tokens are hashed",
+      "type": "assumption",
+      "parent": "g-sec",
+      "x": 0,
+      "y": 0,
+      "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-old",
+     "values": {
+      "label": "Karta bez autoryzacji",
+      "type": "assumption",
+      "parent": "rules",
+      "x": 520,
+      "y": 0,
+      "status": "superseded",
+      "superseded_by": "a-pay"
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "a-free",
+     "values": {
+      "label": "Free-standing rule",
+      "type": "assumption",
+      "x": 900,
+      "y": 400,
+      "description": "Outside any collection."
+     }
+    },
+    {
+     "op": "add",
+     "kind": "edge",
+     "id": "e-rule",
+     "values": {
+      "source": "rules",
+      "target": "a-free",
+      "relation": "assumption"
+     }
+    },
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "assumptions": [
+       "Koszyk ma co najmniej jedną pozycję",
+       "Ceny z cennika"
+      ]
+     }
+    },
+    {
+     "op": "update",
+     "kind": "edge",
+     "id": "e-declined",
+     "values": {
+      "assumptions": [
+       "Klient widzi powód odmowy"
+      ]
+     }
+    }
+   ],
+   "author": "Claude",
+   "reason": "Add rules"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     4,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna",
+   "confirm_rules": false
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     4,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna",
+   "confirm_rules": false
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     4,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna",
+   "feedback": "ok"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     4,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "full": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "ids": [
+    "g-sec"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "ids": [
+    "a-ship",
+    "a-old"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "ids": [
+    "missing"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "ids": [
+    "cart"
+   ]
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "query": "AUTORYZ"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "query": "  "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "since_revision": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "since_revision": -1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "project_rules",
+  "args": {
+   "project_id": "orders",
+   "since_revision": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "full": true
+   },
+   "base_url": "http://x:1/"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "since_revision": 1
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders"
+   },
+   "limit": 900
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "full": true
+   },
+   "limit": 700
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "full": true
+   },
+   "limit": 200
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders"
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "full": true
+   },
+   "base_url": "http://x:1/"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "since_revision": 1
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders"
+   },
+   "limit": 900
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "full": true
+   },
+   "limit": 700
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "rules_markdown",
+  "args": {
+   "rules": {
+    "project_id": "orders",
+    "full": true
+   },
+   "limit": 200
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "Zmień autoryzację płatności kartą w banku"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "Change how tokens are hashed and stored"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "Popraw a-sec i a-ship oraz a-pay"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "Bank odpowiada 30 sekund"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "nic"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "Koszyk",
+   "element_ids": [
+    "cart",
+    "e-declined"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "x",
+   "element_ids": [
+    "g-sec"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "x",
+   "element_ids": [
+    "nope"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "x",
+   "limit": 0
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "x",
+   "limit": 31
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "x",
+   "min_score": -1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "x",
+   "min_terms": 0
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": "autoryzacja bank",
+   "min_score": 2.5,
+   "min_terms": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_change",
+  "args": {
+   "project_id": "orders",
+   "description": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_markdown",
+  "args": {
+   "check": {
+    "project_id": "orders",
+    "description": "autoryzacja kartą",
+    "element_ids": [
+     "cart"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_markdown",
+  "args": {
+   "check": {
+    "project_id": "orders",
+    "description": "nic"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_markdown",
+  "args": {
+   "check": {
+    "project_id": "orders",
+    "description": "autoryzacja tokens"
+   },
+   "limit": 300
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_markdown",
+  "args": {
+   "check": {
+    "project_id": "orders",
+    "description": "autoryzacja kartą",
+    "element_ids": [
+     "cart"
+    ]
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "check_markdown",
+  "args": {
+   "check": {
+    "project_id": "orders",
+    "description": "nic"
+   }
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "check_markdown",
+  "args": {
+   "check": {
+    "project_id": "orders",
+    "description": "autoryzacja tokens"
+   },
+   "limit": 300
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "get_element_context",
+  "args": {
+   "project_id": "orders",
+   "element_id": "payment"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_element_context",
+  "args": {
+   "project_id": "orders",
+   "element_id": "e-auth"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_element_context",
+  "args": {
+   "project_id": "orders",
+   "element_id": "authorize-check"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_element_context",
+  "args": {
+   "project_id": "orders",
+   "element_id": "a-pay"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_element_context",
+  "args": {
+   "project_id": "orders",
+   "element_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_element_context",
+  "args": {
+   "project_id": "orders",
+   "element_id": 5
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_submap",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_submap",
+  "args": {
+   "project_id": "orders",
+   "parent_id": "authorize"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_submap",
+  "args": {
+   "project_id": "orders",
+   "parent_id": "rules"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_submap",
+  "args": {
+   "project_id": "orders",
+   "parent_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_submap",
+  "args": {
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01",
+   "due": "2026-13-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "now",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x"
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    {
+     "text": "a",
+     "extra": 1
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    {
+     "text": "a",
+     "id": "d"
+    },
+    {
+     "text": "b",
+     "id": "d"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "label": "Other",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-x",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-x",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "nope",
+    "nada"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-x",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-none"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-x",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-x"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "cart",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "bad id",
+   "label": "Retry the bank",
+   "author": "Claude",
+   "depends": [
+    "t-cart"
+   ],
+   "anchors": [
+    "payment",
+    "a-pay"
+   ],
+   "description": "  Goal  ",
+   "criteria": " ",
+   "priority": "high",
+   "labels": [
+    "UI",
+    "ui",
+    " Back   end "
+   ],
+   "checklist": [
+    "a",
+    {
+     "text": " b  c ",
+     "done": true,
+     "id": "x1"
+    }
+   ],
+   "start": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "create_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-min",
+   "label": "Minimal",
+   "author": "Codex",
+   "anchors": [
+    "e-auth"
+   ],
+   "owner": " Ola "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-ship",
+   "actor": "Marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-min",
+   "actor": "Ola"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-gone",
+   "actor": "Ola"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "status": "blocked",
+   "note": "waiting"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "status": "blocked",
+   "note": "waiting"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "status": "review"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "status": "done"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "status": "nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Other",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "update_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-min",
+   "actor": "Ola",
+   "status": "todo",
+   "note": "hand back"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Codex",
+   "comment": "  Found it  ",
+   "kind": "finding",
+   "minutes": 15,
+   "mentions": [
+    "Anna"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Anna",
+   "comment": "Reply",
+   "reply_to": {
+    "$ref": [
+     94,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "comment": "Reply 2",
+   "reply_to": {
+    "$ref": [
+     96,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "comment": "x",
+   "reply_to": "c-000000000000"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "comment": "x",
+   "kind": "rant"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "comment": "x",
+   "minutes": 0
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "comment": "x",
+   "minutes": 2000
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "comment_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "comment": "x",
+   "minutes": 1.5
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     103,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "a-pay",
+     "values": {
+      "description": "Nowy opis autoryzacji."
+     }
+    },
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "payment",
+     "values": {
+      "assumptions": [
+       "Nowe"
+      ]
+     }
+    }
+   ],
+   "author": "Anna",
+   "reason": "Rewrite"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     104,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ui_snapshot",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ui_snapshot",
+  "args": {
+   "project_id": "orders",
+   "since": "0"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r1",
+   "rules_revision": 99
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r1",
+   "rules_revision": {
+    "$ref": [
+     105,
+     "review",
+     "revision"
+    ]
+   },
+   "code": {
+    "commits": [
+     " abc123 Fix "
+    ],
+    "pull_request": "https://github.com/o/r/pull/1",
+    "summary": "  s  "
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Other",
+   "request_id": "r1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r2",
+   "code": {
+    "x": 1
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r2",
+   "code": {
+    "commits": [
+     "ok",
+     " "
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r2",
+   "code": {
+    "pull_request": "ftp://x"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-new",
+   "actor": "Claude",
+   "result": "Again",
+   "request_id": "r2",
+   "code": {
+    "summary": ""
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Codex",
+   "result": "Done",
+   "request_id": "r3"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_work",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_work",
+  "args": {
+   "project_id": "orders",
+   "status": "todo"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_work",
+  "args": {
+   "project_id": "orders",
+   "owner": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_work",
+  "args": {
+   "project_id": "orders",
+   "status": "later"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "task_queue",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ui_snapshot",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ui_snapshot",
+  "args": {
+   "project_id": "orders",
+   "since": {
+    "$ref": [
+     124,
+     "generation"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     126,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "declined",
+     "values": {
+      "x": 33,
+      "y": 44
+     }
+    }
+   ],
+   "author": "Codex",
+   "reason": "Move"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "request_changes",
+   "reviewer": "Anna",
+   "feedback": "more"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     126,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "declined",
+     "values": {
+      "x": 35
+     }
+    }
+   ],
+   "author": "Other",
+   "reason": "Move",
+   "proposal_id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "expected_version": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     126,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "declined",
+     "values": {
+      "x": 35
+     }
+    }
+   ],
+   "author": "Codex",
+   "reason": "Move",
+   "proposal_id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "expected_version": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     126,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "declined",
+     "values": {
+      "x": 35,
+      "y": 44
+     }
+    }
+   ],
+   "author": "Codex",
+   "reason": "Move 2",
+   "proposal_id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "expected_version": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     126,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "authorize-check",
+     "values": {
+      "parent": null
+     }
+    }
+   ],
+   "author": "Anna",
+   "reason": "Move cart"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "version": 2,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "rebase",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposal",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "include_diagram": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": 2,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposal",
+  "args": {
+   "id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "version": 1,
+   "include_diagram": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposal",
+  "args": {
+   "id": {
+    "$ref": [
+     127,
+     "id"
+    ]
+   },
+   "include_diagram": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposal",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": 1,
+   "include_diagram": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposal",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": 9
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposal",
+  "args": {
+   "id": "00000000000000000000000000000000"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": 2,
+   "action": "reject",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     133,
+     "id"
+    ]
+   },
+   "version": "2",
+   "action": "reject",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "done",
+     "values": {
+      "label": "Koniec"
+     }
+    }
+   ],
+   "author": "Local reviewer",
+   "reason": "Rename",
+   "ui": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "done",
+     "values": {
+      "label": "Koniec!"
+     }
+    }
+   ],
+   "author": "Arek",
+   "reason": "Rename",
+   "ui": true,
+   "proposal_id": {
+    "$ref": [
+     147,
+     "id"
+    ]
+   },
+   "expected_version": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     147,
+     "id"
+    ]
+   },
+   "version": 2,
+   "action": "whatever",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     147,
+     "id"
+    ]
+   },
+   "version": 2,
+   "action": "reject",
+   "reviewer": "Anna",
+   "feedback": "no"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     147,
+     "id"
+    ]
+   },
+   "version": 2,
+   "action": "reject",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": 0,
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "done",
+     "values": {
+      "label": "x"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "fulfill"
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "jump",
+     "kind": "node",
+     "id": "x"
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "task",
+     "id": "t-z",
+     "values": {}
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "parent": "cart"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "parent": "nope"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "status": "proposed"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "a-free",
+     "values": {
+      "status": "superseded",
+      "superseded_by": "cart"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "a-free",
+     "values": {
+      "superseded_by": "a-pay"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "a-free",
+     "values": {
+      "decided": "2026-02-30"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "tags": [
+       "A",
+       "a",
+       " b "
+      ],
+      "actors": [
+       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "tags": [
+       "A",
+       "a",
+       " b "
+      ]
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "label": "Cart check"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "color": "red"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "seq",
+     "values": {
+      "label": "Seq",
+      "type": "diagram",
+      "diagram_kind": "sequence",
+      "x": 0,
+      "y": 0,
+      "sequence": {
+       "participants": [
+        "A",
+        "B"
+       ],
+       "messages": [
+        {
+         "from": "A",
+         "to": "B",
+         "label": "hi"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "seq-child",
+     "values": {
+      "label": "Child",
+      "type": "action",
+      "parent": "seq",
+      "x": 0,
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "seq",
+     "values": {
+      "label": "Seq",
+      "type": "diagram",
+      "diagram_kind": "sequence",
+      "x": 0,
+      "y": 0,
+      "sequence": {
+       "participants": [
+        "A",
+        "A"
+       ],
+       "messages": []
+      }
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "seq",
+     "values": {
+      "label": "Seq",
+      "type": "diagram",
+      "diagram_kind": "flow",
+      "x": 0,
+      "y": 0,
+      "sequence": null
+     }
+    },
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "in",
+     "values": {
+      "label": "In",
+      "type": "note",
+      "parent": "ad",
+      "x": 0,
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "n1",
+     "values": {
+      "label": "N",
+      "type": "action",
+      "x": "1",
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "n1",
+     "values": {
+      "label": "N",
+      "type": "robot",
+      "x": 1,
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "cart",
+     "values": {
+      "label": "Dup",
+      "type": "action",
+      "x": 1,
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "task",
+     "id": "t-retry",
+     "values": {
+      "anchors": []
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "update",
+     "kind": "task",
+     "id": "t-retry",
+     "values": {
+      "anchors": [
+       "cart"
+      ]
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "edge",
+     "id": "e-cart",
+     "values": {
+      "label": "x"
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "authorize"
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": "x",
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "fulfill"
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "fulfill"
+    }
+   ],
+   "author": " ",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": -1,
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "fulfill"
+    }
+   ],
+   "author": "A",
+   "reason": "r"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "orders",
+   "base_revision": {
+    "$ref": [
+     146,
+     "revision"
+    ]
+   },
+   "operations": [
+    {
+     "op": "remove",
+     "kind": "node",
+     "id": "authorize"
+    },
+    {
+     "op": "update",
+     "kind": "task",
+     "id": "t-auth",
+     "values": {
+      "anchors": [
+       "payment"
+      ]
+     }
+    },
+    {
+     "op": "update",
+     "kind": "task",
+     "id": "t-min",
+     "values": {
+      "anchors": [
+       "cart"
+      ]
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "Drop authorize"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     181,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "newp",
+   "base_revision": 0,
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "s",
+     "values": {
+      "label": "Start",
+      "type": "start",
+      "x": 0,
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "New",
+   "project_name": "New project"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose",
+  "args": {
+   "project_id": "newq",
+   "base_revision": 0,
+   "operations": [
+    {
+     "op": "add",
+     "kind": "node",
+     "id": "s",
+     "values": {
+      "label": "Start",
+      "type": "start",
+      "x": 0,
+      "y": 0
+     }
+    }
+   ],
+   "author": "A",
+   "reason": "New"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide",
+  "args": {
+   "id": {
+    "$ref": [
+     183,
+     "id"
+    ]
+   },
+   "version": 1,
+   "action": "approve",
+   "reviewer": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "projects",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "proposals",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "proposals",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "proposals",
+  "args": {
+   "project_id": "bad id"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ui_snapshot",
+  "args": {
+   "project_id": "newp"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ui_snapshot",
+  "args": {
+   "project_id": "none"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_project",
+  "args": {
+   "project_id": "newp",
+   "expected_revision": 1,
+   "confirmed_name": "Wrong"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_project",
+  "args": {
+   "project_id": "newp",
+   "expected_revision": 0,
+   "confirmed_name": "New project"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_project",
+  "args": {
+   "project_id": "nope",
+   "expected_revision": 0,
+   "confirmed_name": "New project"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_project",
+  "args": {
+   "project_id": "newp",
+   "expected_revision": 1,
+   "confirmed_name": "New project"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "projects",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "pull_ref",
+  "args": {
+   "value": "https://github.com/o/r/pull/12"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "pull_ref",
+  "args": {
+   "value": " o/r#3 "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "pull_ref",
+  "args": {
+   "value": "https://www.github.com/a-b/c.d/pull/9/files?x=1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "pull_ref",
+  "args": {
+   "value": "o/r#0"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "pull_ref",
+  "args": {
+   "value": "https://github.com/o/r/issues/1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "pull_ref",
+  "args": {
+   "value": 5
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "task_pulls",
+  "args": {
+   "values": [
+    "o/r#1",
+    "O/R#1",
+    "https://github.com/x/y/pull/2"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "task_pulls",
+  "args": {
+   "values": [
+    "nopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenopenope"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "task_labels",
+  "args": {
+   "values": [
+    "  a  b ",
+    "A B",
+    "c"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "task_labels",
+  "args": {
+   "values": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "task_checklist",
+  "args": {
+   "items": [
+    "a",
+    {
+     "text": "b",
+     "done": 1
+    }
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "code",
+  "args": {
+   "value": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "code",
+  "args": {
+   "value": {
+    "summary": "",
+    "commits": []
+   }
+  },
+  "lang": "en"
+ }
+]

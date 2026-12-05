@@ -1,0 +1,574 @@
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+)
+
+// UUIDHex is uuid.uuid4().hex: 32 random hex digits.
+func UUIDHex() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return hex.EncodeToString(b[:])
+}
+
+// sqlArg turns a JSON value into a value the database driver accepts, as Python's sqlite3 would bind it.
+func sqlArg(v any) any {
+	switch t := v.(type) {
+	case nil, string, int64, float64:
+		return t
+	case int:
+		return int64(t)
+	case bool:
+		if t {
+			return int64(1)
+		}
+		return int64(0)
+	}
+	return py.Str(v)
+}
+
+func proposalTx(tx *Tx, key any, version any) (py.Dict, error) {
+	ctx := tx.Ctx
+	id, err := ID(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	row, err := Row(tx, "SELECT * FROM proposals WHERE id=?", id)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, notFound(ctx, "Proposal {id} not found.", i18n.P{"id": id})
+	}
+	number := version
+	if version == nil {
+		number = row.Value("version")
+	}
+	payload, err := Row(tx, "SELECT body FROM versions WHERE proposal_id=? AND number=?", id, sqlArg(number))
+	if err != nil {
+		return nil, err
+	}
+	if payload == nil {
+		return nil, notFound(ctx, "Version {number} not found.", i18n.P{"number": number})
+	}
+	data, err := LoadDict(Str(payload, "body"))
+	if err != nil {
+		return nil, err
+	}
+	if !Has(data, "rule_changes") {
+		// Versions stored before rule tracking: judge each changed element on its own.
+		data.Set("rule_changes", ruleImpactFromChanges(getOr(data, "changes", []any{})))
+	}
+	decision, err := Row(tx, `SELECT action,reviewer,feedback,at,revision FROM decisions
+           WHERE proposal_id=? AND number=? ORDER BY rowid DESC LIMIT 1`, id, sqlArg(number))
+	if err != nil {
+		return nil, err
+	}
+	if decision != nil {
+		data.Set("review", decision)
+		data.Set("feedback", decision.Value("feedback"))
+	}
+	if py.Equal(number, row.Value("version")) {
+		data.Set("status", row.Value("status"))
+		data.Set("feedback", row.Value("feedback"))
+		data.Set("updated_at", row.Value("updated"))
+	} else {
+		data.Set("status", "superseded")
+		data.Set("updated_at", data.Value("created_at"))
+	}
+	return data, nil
+}
+
+// movementReviewBase recovers the diagram an older move proposal was drawn on, including its unchanged parents.
+func movementReviewBase(tx *Tx, item py.Dict) (py.Dict, error) {
+	moved := false
+	for _, change := range Dicts(List(item, "changes")) {
+		before, _ := change.Value("before").(py.Dict)
+		after, _ := change.Value("after").(py.Dict)
+		if change.Value("kind") == "node" && py.Truthy(before) && py.Truthy(after) {
+			for _, key := range []string{"x", "y", "parent"} {
+				if !py.Equal(before.Value(key), after.Value(key)) {
+					moved = true
+				}
+			}
+			if moved {
+				break
+			}
+		}
+	}
+	if !moved {
+		return nil, nil
+	}
+	project, err := base(tx, item.Value("project_id"), item.Value("project_name"))
+	if err != nil {
+		return nil, err
+	}
+	revision := py.IntOr(project.Value("revision"), 0)
+	target := item.Value("base_revision")
+	status := item.Value("status")
+	if py.Equal(revision, target) && (status == "pending" || status == "changes_requested") {
+		return nil, nil
+	}
+	targetNumber, _ := py.Number(target)
+	tables := map[string]*ojson.Object{}
+	for _, k := range Kinds {
+		tables[k.Field] = Index(List(project, k.Field))
+	}
+	history := Dicts(List(project, "history"))
+	for i := len(history) - 1; i >= 0; i-- {
+		event := history[i]
+		if float64(revision) <= targetNumber {
+			break
+		}
+		if event.Value("event") != "approved" {
+			continue
+		}
+		if !py.Equal(event.Value("revision"), revision) || !Has(event, "changes") {
+			return nil, nil
+		}
+		changes := Dicts(List(event, "changes"))
+		for j := len(changes) - 1; j >= 0; j-- {
+			change := changes[j]
+			table := tables[fieldOf(Str(change, "kind"))]
+			if change.Value("before") == nil {
+				table.Delete(Str(change, "id"))
+			} else {
+				table.Set(Str(change, "id"), change.Value("before"))
+			}
+		}
+		revision--
+	}
+	if !py.Equal(revision, target) {
+		return nil, nil
+	}
+	result := blank(Str(project, "id"), Str(project, "name"))
+	result.Set("name", project.Value("name"))
+	result.Set("revision", target)
+	for _, k := range Kinds {
+		result.Set(k.Field, Values(tables[k.Field]))
+	}
+	return result, nil
+}
+
+// Proposal reads a draft, the current version or the given one. includeDiagram adds the map an older move
+// proposal was drawn on.
+func Proposal(ctx context.Context, id any, version any, includeDiagram bool) (py.Dict, error) {
+	var item py.Dict
+	err := Transaction(ctx, false, func(tx *Tx) error {
+		var err error
+		if item, err = proposalTx(tx, id, version); err != nil {
+			return err
+		}
+		if includeDiagram {
+			b, err := movementReviewBase(tx, item)
+			if err != nil {
+				return err
+			}
+			if b != nil {
+				item.Set("diagram_base", b)
+			}
+		}
+		return nil
+	})
+	return item, err
+}
+
+// Proposals lists drafts, newest first; projectID nil lists every project's.
+func Proposals(ctx context.Context, projectID any) ([]any, error) {
+	out := []any{}
+	err := Transaction(ctx, false, func(tx *Tx) error {
+		query := "SELECT id FROM proposals"
+		var args []any
+		if projectID != nil {
+			key, err := ID(ctx, projectID)
+			if err != nil {
+				return err
+			}
+			query += " WHERE project_id=?"
+			args = append(args, key)
+		}
+		rows, err := Rows(tx, query+" ORDER BY updated DESC,rowid DESC", args...)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			item, err := proposalTx(tx, row.Value("id"), nil)
+			if err != nil {
+				return err
+			}
+			out = append(out, item)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func checkVersion(ctx context.Context, old py.Dict, version any) error {
+	if _, err := Revision(ctx, version); err != nil {
+		return err
+	}
+	if !py.Equal(version, old.Value("version")) {
+		return conflict(ctx, "A newer version of the draft exists. Open the current comparison.")
+	}
+	if s, _ := old.Value("status").(string); FinalStates[s] {
+		return conflict(ctx, "This proposal is already decided.")
+	}
+	return nil
+}
+
+// base is the project a draft applies to, or a blank one for a draft that creates the project.
+func base(tx *Tx, key, name any) (py.Dict, error) {
+	id, err := ID(tx.Ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	project, err := Project(tx, id)
+	if err == nil || !apperr.Is(err, apperr.NotFound) {
+		return project, err
+	}
+	if !py.Truthy(name) {
+		return nil, err
+	}
+	text, terr := Text(tx.Ctx, name, "project_name", true)
+	if terr != nil {
+		return nil, terr
+	}
+	return blank(id, text), nil
+}
+
+func storeVersion(tx *Tx, item py.Dict) (py.Dict, error) {
+	if _, err := tx.Exec("INSERT INTO versions VALUES(?,?,?)", item.Value("id"), sqlArg(item.Value("version")), JSON(item)); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(`INSERT INTO proposals VALUES(?,?,?,?,?,?)
+           ON CONFLICT(id) DO UPDATE SET version=excluded.version,status=excluded.status,
+               feedback=excluded.feedback,updated=excluded.updated`,
+		item.Value("id"), item.Value("project_id"), sqlArg(item.Value("version")), "pending", "", item.Value("created_at")); err != nil {
+		return nil, err
+	}
+	return proposalTx(tx, item.Value("id"), nil)
+}
+
+// ProposeArgs are the optional arguments of Propose.
+type ProposeArgs struct {
+	ProposalID      any // nil: a new draft
+	ExpectedVersion any
+	ProjectName     any
+	// UI marks a draft from the map editor in the local browser. Its author is the owner's name at that time,
+	// so after a rename the owner still continues it.
+	UI bool
+}
+
+// Propose stores a draft for review.
+func Propose(ctx context.Context, projectID, baseRevision, operations, author, reason any, opts ProposeArgs) (py.Dict, error) {
+	baseNumber, err := Revision(ctx, baseRevision)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Text(ctx, author, "author", true); err != nil {
+		return nil, err
+	}
+	if _, err := Text(ctx, reason, "reason", true); err != nil {
+		return nil, err
+	}
+	var result py.Dict
+	err = Transaction(ctx, true, func(tx *Tx) error {
+		number := int64(1)
+		projectName := opts.ProjectName
+		if opts.ProposalID != nil {
+			old, err := proposalTx(tx, opts.ProposalID, nil)
+			if err != nil {
+				return err
+			}
+			if err := checkVersion(ctx, old, opts.ExpectedVersion); err != nil {
+				return err
+			}
+			own := py.Equal(old.Value("author"), author) || (opts.UI && fromUI(old))
+			if !own || !py.Equal(old.Value("project_id"), projectID) {
+				return forbidden(ctx, "Only its author can revise a draft, in the same project.")
+			}
+			projectName = old.Value("project_name")
+			number = py.IntOr(old.Value("version"), 0) + 1
+		}
+		data, err := base(tx, projectID, projectName)
+		if err != nil {
+			return err
+		}
+		if !py.Equal(data.Value("revision"), baseNumber) {
+			return conflict(ctx, "The map is already at revision {revision}. Get the current map and compare the changes.",
+				i18n.P{"revision": data.Value("revision")})
+		}
+		changes, ruleChanges, err := applyWithImpact(ctx, data, operations)
+		if err != nil {
+			return err
+		}
+		id := opts.ProposalID
+		if !py.Truthy(id) {
+			id = UUIDHex()
+		}
+		item := py.NewDict("id", id, "project_id", projectID, "project_name", data.Value("name"),
+			"base_revision", baseRevision, "version", number, "author", author, "reason", reason,
+			"operations", operations, "changes", changes, "rule_changes", ruleChanges, "feedback", "",
+			"created_at", Now())
+		if opts.UI {
+			item.Set("source", "ui")
+		}
+		result, err = storeVersion(tx, item)
+		return err
+	})
+	return result, err
+}
+
+// fromUI tells a draft from the local map editor, including drafts saved before drafts recorded a source.
+func fromUI(item py.Dict) bool {
+	author := item.Value("author")
+	return item.Value("source") == "ui" || author == LocalReviewer || author == FormerLocalReviewer
+}
+
+func applyWithImpact(ctx context.Context, data py.Dict, operations any) ([]any, []any, error) {
+	beforeNodes, beforeEdges := Copy(List(data, "nodes")).([]any), Copy(List(data, "edges")).([]any)
+	changes, err := Apply(ctx, data, operations)
+	if err != nil {
+		return nil, nil, err
+	}
+	return changes, ruleImpact(beforeNodes, beforeEdges, List(data, "nodes"), List(data, "edges"), changes), nil
+}
+
+// History appends an event to the project history.
+func History(data py.Dict, event string, actor any, fields ...any) {
+	entry := py.NewDict("event", event, "actor", actor, "time", Now(), "revision", data.Value("revision"))
+	for i := 0; i+1 < len(fields); i += 2 {
+		entry.Set(fields[i].(string), fields[i+1])
+	}
+	data.Set("history", append(List(data, "history"), entry))
+}
+
+// Decide records a reviewer's decision: approve, reject, request_changes, or rebase onto the current map.
+//
+// confirmRules: the reviewer explicitly accepted that this version changes binding assumptions. The browser API
+// passes the reviewer's checkbox; approving such a version without it is refused.
+func Decide(ctx context.Context, id, version, action, reviewer, feedback any, confirmRules bool) (py.Dict, error) {
+	if _, err := Text(ctx, reviewer, "reviewer", true); err != nil {
+		return nil, err
+	}
+	if _, err := Text(ctx, feedback, "feedback", false); err != nil {
+		return nil, err
+	}
+	var result py.Dict
+	err := Transaction(ctx, true, func(tx *Tx) error {
+		item, err := proposalTx(tx, id, nil)
+		if err != nil {
+			return err
+		}
+		if err := checkVersion(ctx, item, version); err != nil {
+			return err
+		}
+		key := Str(item, "id")
+		number, _ := py.Int(version)
+		if action == "rebase" {
+			// Never reinterpret a new project proposal against another project with the same ID.
+			data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
+			if err != nil {
+				return err
+			}
+			if py.Equal(item.Value("base_revision"), int64(0)) && !py.Equal(data.Value("revision"), int64(0)) {
+				return conflict(ctx, "The ID of the new map is already taken. Create the draft with another ID.")
+			}
+			if item.Value("status") != "pending" {
+				return conflict(ctx, "The author has to send a revised draft first.")
+			}
+			changes, ruleChanges, err := applyWithImpact(ctx, data, item.Value("operations"))
+			if err != nil {
+				return err
+			}
+			item.Set("base_revision", data.Value("revision"))
+			item.Set("changes", changes)
+			item.Set("rule_changes", ruleChanges)
+			item.Set("version", number+1)
+			item.Set("created_at", Now())
+			for _, k := range []string{"review", "status", "updated_at"} {
+				item.Delete(k)
+			}
+			result, err = storeVersion(tx, item)
+			return err
+		}
+		states := map[any]string{"approve": "approved", "reject": "rejected", "request_changes": "changes_requested"}
+		state, ok := "", false
+		if s, isString := action.(string); isString {
+			state, ok = states[s]
+		}
+		if !ok {
+			return invalid(ctx, "Unknown decision.")
+		}
+		var revision any
+		if action == "approve" {
+			if item.Value("status") != "pending" {
+				return conflict(ctx, "This version waits for changes from its author.")
+			}
+			ruleChanges := List(item, "rule_changes")
+			if len(ruleChanges) > 0 && !confirmRules {
+				return invalid(ctx, "This version changes assumptions ({count}). Confirm the change of the assumptions "+
+					"before you approve it.", i18n.P{"count": len(ruleChanges)})
+			}
+			data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
+			if err != nil {
+				return err
+			}
+			if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
+				return conflict(ctx, "The map has changed. Refresh the comparison before you approve.")
+			}
+			changes, err := Apply(ctx, data, item.Value("operations"))
+			if err != nil {
+				return err
+			}
+			if !py.Equal(changes, item.Value("changes")) {
+				return conflict(ctx, "Related data has changed. Refresh the comparison before you approve.")
+			}
+			next := py.IntOr(data.Value("revision"), 0) + 1
+			data.Set("revision", next)
+			revision = next
+			summary := make([]any, 0, len(ruleChanges))
+			for _, c := range Dicts(ruleChanges) {
+				summary = append(summary, py.NewDict("id", c.Value("id"), "label", c.Value("label"),
+					"scope", c.Value("scope"), "action", c.Value("action")))
+			}
+			History(data, "approved", reviewer, "proposal_id", key, "version", version, "author", item.Value("author"),
+				"reviewer", reviewer, "reason", item.Value("reason"), "changes", changes, "rule_changes", summary)
+			if err := Save(tx, data); err != nil {
+				return err
+			}
+		}
+		at := Now()
+		if _, err := tx.Exec("INSERT INTO decisions VALUES(?,?,?,?,?,?,?)", key, number, action, reviewer, feedback, at,
+			revision); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?", state, feedback, at, key); err != nil {
+			return err
+		}
+		result, err = proposalTx(tx, key, nil)
+		return err
+	})
+	return result, err
+}
+
+// elementAssumptions are the assumptions written on an element and the last revision that changed them.
+func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
+	var version any = int64(1)
+	rules := getOr(item, "assumptions", []any{})
+	for _, event := range Dicts(List(data, "history")) {
+		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
+			if change.Value("id") != key {
+				continue
+			}
+			before, _ := change.Value("before").(py.Dict)
+			after, _ := change.Value("after").(py.Dict)
+			if !py.Equal(Get(before, "assumptions"), Get(after, "assumptions")) {
+				version = event.Value("revision")
+			}
+		}
+	}
+	return py.NewDict("revision", version, "values", rules)
+}
+
+// ElementContext is an element of the map with its neighbourhood: its groups, the elements it connects to, its
+// assumptions and the tasks pinned to it.
+func ElementContext(ctx context.Context, projectID string, elementID any) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	nodes, edges := Index(List(data, "nodes")), Index(List(data, "edges"))
+	key, _ := elementID.(string)
+	kind := "edge"
+	if Has(nodes, key) {
+		kind = "node"
+	}
+	if _, err := ID(ctx, elementID); err != nil {
+		return nil, err
+	}
+	table := edges
+	if kind == "node" {
+		table = nodes
+	}
+	item := Item(table, key)
+	if item == nil {
+		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": key})
+	}
+	var connected, neighbors []any
+	var groupNodes []py.Dict
+	if kind == "edge" {
+		connected = []any{item}
+		source, target := Item(nodes, Str(item, "source")), Item(nodes, Str(item, "target"))
+		neighbors = []any{source, target}
+		groupNodes = []py.Dict{source, target}
+	} else {
+		connected = []any{}
+		var adjacent []string
+		for _, k := range edges.Keys() {
+			edge := Item(edges, k)
+			if edge.Value("source") == key || edge.Value("target") == key {
+				connected = append(connected, edge)
+				for _, end := range []string{"source", "target"} {
+					if n := Str(edge, end); n != key {
+						adjacent = append(adjacent, n)
+					}
+				}
+			}
+		}
+		neighbors = []any{}
+		for _, n := range unique(adjacent) {
+			neighbors = append(neighbors, Item(nodes, n))
+		}
+		groupNodes = []py.Dict{item}
+	}
+	paths := ojson.NewObject()
+	for _, node := range groupNodes {
+		paths.Set(Str(node, "id"), py.Strings(ancestors(nodes, Str(node, "id"))))
+	}
+	tasks := []any{}
+	for _, task := range Dicts(List(data, "tasks")) {
+		if containsAny(List(task, "anchors"), key) {
+			tasks = append(tasks, task)
+		}
+	}
+	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "kind", kind, "element", item,
+		"group_paths", paths, "neighbors", neighbors, "edges", connected,
+		"assumptions", elementAssumptions(data, key, item), "project_assumptions", data.Value("project_assumptions"),
+		"tasks", tasks), nil
+}
+
+func containsAny(values []any, v any) bool {
+	for _, x := range values {
+		if py.Equal(x, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// ancestors are the groups that hold a node, outermost first.
+func ancestors(nodes *ojson.Object, key string) []string {
+	var path []string
+	parent := Get(Item(nodes, key), "parent")
+	for py.Truthy(parent) {
+		p := py.Str(parent)
+		path = append(path, p)
+		parent = Get(Item(nodes, p), "parent")
+	}
+	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+		path[i], path[j] = path[j], path[i]
+	}
+	return path
+}

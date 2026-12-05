@@ -107,11 +107,17 @@ func Clone(v any) any {
 	return v
 }
 
-// Loads parses one JSON value. Like Python, it accepts surrounding whitespace only.
-func Loads(data []byte) (any, error) {
+// Loads parses one JSON value. Like Python, it accepts surrounding whitespace only. Numbers stay json.Number.
+func Loads(data []byte) (any, error) { return load(data, false) }
+
+// LoadsPy parses like Python's json.loads: whole numbers become int64 (json.Number when too large), others
+// float64.
+func LoadsPy(data []byte) (any, error) { return load(data, true) }
+
+func load(data []byte, typed bool) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
-	v, err := decode(dec)
+	v, err := decode(dec, typed)
 	if err == nil {
 		if _, end := dec.Token(); end != io.EOF {
 			err = errors.New("Extra data")
@@ -141,7 +147,7 @@ func positioned(data []byte, err error, offset int64) error {
 	return fmt.Errorf("%v: line %d column %d (char %d)", err, line, column, utf8.RuneCountInString(before))
 }
 
-func decode(dec *json.Decoder) (any, error) {
+func decode(dec *json.Decoder, typed bool) (any, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		if err == io.EOF {
@@ -163,7 +169,7 @@ func decode(dec *json.Decoder) (any, error) {
 				if !ok {
 					return nil, errors.New("Expecting property name enclosed in double quotes")
 				}
-				v, err := decode(dec)
+				v, err := decode(dec, typed)
 				if err != nil {
 					return nil, err
 				}
@@ -176,7 +182,7 @@ func decode(dec *json.Decoder) (any, error) {
 		case '[':
 			list := []any{}
 			for dec.More() {
-				v, err := decode(dec)
+				v, err := decode(dec, typed)
 				if err != nil {
 					return nil, err
 				}
@@ -188,9 +194,26 @@ func decode(dec *json.Decoder) (any, error) {
 			return list, nil
 		}
 		return nil, fmt.Errorf("unexpected %v", t)
+	case json.Number:
+		if typed {
+			return typedNumber(t), nil
+		}
+		return t, nil
 	default:
 		return tok, nil
 	}
+}
+
+func typedNumber(n json.Number) any {
+	text := n.String()
+	if !strings.ContainsAny(text, ".eE") {
+		if i, err := strconv.ParseInt(text, 10, 64); err == nil {
+			return i
+		}
+		return n
+	}
+	f, _ := strconv.ParseFloat(text, 64) // ±Inf for out of range, as Python's float()
+	return f
 }
 
 // Dumps writes a value like Python's json.dumps(value, ensure_ascii=False) with the given indent;
@@ -266,16 +289,27 @@ func PyFloat(f float64) string {
 	return fmt.Sprintf("%s%se%s%02d", sign, m, es, exp)
 }
 
+// DumpsCompact is json.dumps(value, ensure_ascii=False, separators=(",", ":")), the form stored in the database.
+func DumpsCompact(v any) string {
+	var b strings.Builder
+	writeSep(&b, v, -1, 0, false, ",", ":")
+	return b.String()
+}
+
 func write(b *strings.Builder, v any, indent, level int, ascii bool) {
+	itemSep, keySep := ", ", ": "
+	if indent >= 0 {
+		itemSep = ","
+	}
+	writeSep(b, v, indent, level, ascii, itemSep, keySep)
+}
+
+func writeSep(b *strings.Builder, v any, indent, level int, ascii bool, itemSep, keySep string) {
 	newline := func(l int) {
 		if indent >= 0 {
 			b.WriteByte('\n')
 			b.WriteString(strings.Repeat(" ", indent*l))
 		}
-	}
-	itemSep := ", "
-	if indent >= 0 {
-		itemSep = ","
 	}
 	switch t := v.(type) {
 	case nil:
@@ -290,6 +324,10 @@ func write(b *strings.Builder, v any, indent, level int, ascii bool) {
 		b.WriteString(Number(t.String()))
 	case int:
 		b.WriteString(strconv.Itoa(t))
+	case int64:
+		b.WriteString(strconv.FormatInt(t, 10))
+	case float64:
+		b.WriteString(PyFloat(t))
 	case string:
 		writeString(b, t, ascii)
 	case []string:
@@ -297,7 +335,7 @@ func write(b *strings.Builder, v any, indent, level int, ascii bool) {
 		for i, s := range t {
 			list[i] = s
 		}
-		write(b, list, indent, level, ascii)
+		writeSep(b, list, indent, level, ascii, itemSep, keySep)
 	case []any:
 		if len(t) == 0 {
 			b.WriteString("[]")
@@ -309,7 +347,7 @@ func write(b *strings.Builder, v any, indent, level int, ascii bool) {
 				b.WriteString(itemSep)
 			}
 			newline(level + 1)
-			write(b, x, indent, level+1, ascii)
+			writeSep(b, x, indent, level+1, ascii, itemSep, keySep)
 		}
 		newline(level)
 		b.WriteByte(']')
@@ -325,8 +363,8 @@ func write(b *strings.Builder, v any, indent, level int, ascii bool) {
 			}
 			newline(level + 1)
 			writeString(b, k, ascii)
-			b.WriteString(": ")
-			write(b, t.values[k], indent, level+1, ascii)
+			b.WriteString(keySep)
+			writeSep(b, t.values[k], indent, level+1, ascii, itemSep, keySep)
 		}
 		newline(level)
 		b.WriteByte('}')
