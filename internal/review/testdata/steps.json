@@ -1,0 +1,657 @@
+[
+ {
+  "fn": "team.set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": null,
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": null,
+   "actor": "Reviewer",
+   "scope": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": null,
+   "actor": "Reviewer",
+   "scope": "other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer",
+   "stage": "nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer",
+   "stage": "nope"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "label": "By Codex",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Owned by Reviewer",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude",
+   "result": "Done",
+   "request_id": "r1",
+   "code": {
+    "commits": [
+     "abc1234 Fix"
+    ],
+    "summary": "Retries"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer",
+   "stage": "result"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer",
+   "stage": "plan"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.brief",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.brief",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.brief",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Reviewer",
+   "stage": "result"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.brief",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Reviewer",
+   "stage": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.brief",
+  "args": {
+   "project_id": "orders",
+   "task_id": "nope",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.brief",
+  "args": {
+   "project_id": "missing",
+   "task_id": "t-auth",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "x",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "meh",
+   "summary": "x"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x",
+   "findings": "one"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x",
+   "findings": [
+    "  "
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x",
+   "findings": [
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x",
+   "findings": [
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p",
+    "p"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x",
+   "findings": [
+    1
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Claude",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "nope",
+   "actor": "Reviewer",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "concerns",
+   "summary": "  Mostly fine ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "findings": [
+    "  Add a test  ",
+    "Rename x"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Reviewer",
+   "stage": "plan",
+   "verdict": "blocking",
+   "summary": "Unclear",
+   "findings": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": null,
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R0",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 0",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R1",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 1",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R2",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 2",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R3",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 3",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R4",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 4",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R5",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 5",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R6",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 6",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R7",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 7",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R8",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 8",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R9",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 9",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "R10",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "ok 10",
+   "findings": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.get_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "team.move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "status": "done"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "plan",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.submit",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Reviewer",
+   "stage": "result",
+   "verdict": "ok",
+   "summary": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "agent_review.queue",
+  "args": {
+   "project_id": "orders",
+   "actor": "Reviewer"
+  },
+  "lang": "en"
+ }
+]

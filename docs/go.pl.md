@@ -21,6 +21,7 @@ Go nie zaimportuje modułów Pythona, więc przejście odbywa się za testami, k
    - **Zespół** (`internal/team`, z `team.py`): gotowy, z takim samym testem (około 160 wywołań: uczestnicy i tokeny, tablica właściciela, propozycje zmian zadań, komentarze i wzmianki, pytania). Te testy uruchamia `internal/paritytest`.
    - **Skrzynki i ustawienia projektu** (`internal/inbox` z `inbox.py` i `agent_inbox.py`, `internal/settings` z `project_settings.py`): gotowe, sprawdzane razem jednym skryptem; `internal/paritytest/run.py` wywołuje w takich skryptach dowolną funkcję modułów serwera w Pythonie.
    - **Hooki sesji** (`internal/hooks`, z `agent_hooks.py`): gotowe; skrypt obejmuje start sesji, prompty ze zmienionymi i pasującymi założeniami, wzmianki i skrzynkę agenta, decyzję Stop oraz spis na tyle długi, że trzeba go skrócić.
+   - **Recenzje agentów** (`internal/review`, z `agent_review.py`): gotowe; skrypt obejmuje kolejkę jednego i wszystkich projektów, instrukcje obu etapów, każdą odmowę recenzji i przycięcie do dziesięciu ostatnich.
 4. **Przełączenie obrazu Dockera** po sprawdzeniu na kopii żywych danych, z możliwością powrotu do obrazu z Pythonem. Potem znikają kod w Pythonie i jego testy.
 
 Kroki 3 i 4 czekają na zgodę właściciela; przełączenie obrazu i wdrożenie na 8765 tylko po jego zgodzie.
