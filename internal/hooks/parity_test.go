@@ -1,6 +1,6 @@
 package hooks
 
-// The parity test runs one script with agent_hooks.py and with this package (see paritytest).
+// The parity test runs one script with this package and compares the answers with testdata/expected.txt, which agent_hooks.py recorded (see paritytest).
 
 import (
 	"context"
@@ -64,5 +64,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 func TestHooksParity(t *testing.T) {
 	defer store.Close()
-	paritytest.Run(t, "../paritytest/run.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

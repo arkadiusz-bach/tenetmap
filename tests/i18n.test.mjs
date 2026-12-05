@@ -10,7 +10,7 @@ test('the cookie of the language switch wins over the browser languages', () => 
 });
 
 test('plural categories follow CLDR for whole numbers', () => {
-  // The same table as tests/test_i18n.py.
+  // The same table as internal/i18n/catalog_test.go.
   const polish = { 0: 'many', 1: 'one', 2: 'few', 4: 'few', 5: 'many', 11: 'many', 12: 'many', 14: 'many',
     21: 'many', 22: 'few', 104: 'few', 112: 'many', 1000: 'many' };
   for (const [count, form] of Object.entries(polish)) assert.equal(pluralForm('pl', Number(count)), form, count);

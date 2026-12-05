@@ -1,8 +1,8 @@
 package pulls
 
-// The parity test runs one script with github_pulls.py and with this package, each against its own new stand-in for
-// GitHub (fakegithub_test.go), and compares the answers, the stored copy and
-// every request sent to GitHub (see paritytest).
+// The parity test runs one script with this package against a new stand-in for GitHub (fakegithub_test.go) and
+// compares the answers, the stored copy and every request sent to GitHub with testdata/expected.txt, which
+// github_pulls.py recorded (see paritytest).
 
 import (
 	"context"
@@ -171,7 +171,7 @@ func TestPullsParity(t *testing.T) {
 	anonymous.Lock()
 	anonymous.times = nil // a run of -count=2 starts without the budget the one before used
 	anonymous.Unlock()
-	paritytest.RunWith(t, "testdata/run_pulls.py", "testdata/steps.json", call, paritytest.Options{
+	paritytest.RunWith(t, "testdata/steps.json", call, paritytest.Options{
 		Setup:     startFake,
 		Normalize: func(s string) string { return nowTimes.ReplaceAllString(s, `"$1": "NOW"`) },
 	})

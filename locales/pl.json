@@ -1153,6 +1153,7 @@
   "This question is already closed. Refresh the view.": "To pytanie jest już zamknięte. Odśwież widok.",
   "This request ID was used for another result.": "Ten identyfikator żądania został użyty dla innego wyniku.",
   "This request_id already has another question. Send a new question with a new request_id.": "Ten request_id ma już inne pytanie. Nowe pytanie wyślij z nowym request_id.",
+  "This server has no build of {name}.": "Ten serwer nie ma wersji {name}.",
   "This session did not get the index of the project's binding rules from the map at its start, so it gets it now. Check your plan and changes so far against them before you go on.": "Ta sesja nie dostała na starcie spisu wiążących założeń projektu z mapy, więc dostaje go teraz. Sprawdź z nimi dotychczasowy plan i zmiany, zanim przejdziesz dalej.",
   "This task already has {count} proposals waiting for the owner.": "To zadanie ma już {count} propozycji czekających na właściciela.",
   "This task does not wait for review. Refresh the view.": "To zadanie nie czeka na odbiór. Odśwież widok.",
@@ -1213,7 +1214,6 @@
   "Unpin": "Odepnij",
   "Unpin from the deleted elements": "Odepnij od usuwanych elementów",
   "Unpin {name} from this task": "Odepnij {name} od tego zadania",
-  "Unsupported method.": "Nieobsługiwana metoda.",
   "Until then the signature is “{name}”.": "Na razie podpisem jest „{name}”.",
   "Up": "W górę",
   "Urgent": "Pilny",
@@ -1579,6 +1579,5 @@
   "“{id}” is neither an assumption of the project nor a group of assumptions.": "„{id}” nie jest założeniem projektu ani grupą założeń.",
   "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.": "„{repo}” nie jest repozytorium GitHub. Podaj właściciel/nazwa albo adres z przeglądarki.",
   "“{value}” is not a pull request. Give its address on GitHub or owner/name#number.": "„{value}” nie jest pull requestem. Podaj jego adres na GitHubie albo właściciel/nazwa#numer.",
-  "… and {count} more (list_mentions).": "… i jeszcze {count} (list_mentions).",
-  "This server has no build of {name}.": "Ten serwer nie ma wersji {name}."
+  "… and {count} more (list_mentions).": "… i jeszcze {count} (list_mentions)."
 }

@@ -1,6 +1,6 @@
 package team
 
-// The parity test runs one script of team calls with team.py and with this package (see paritytest).
+// The parity test runs one script of team calls with this package and compares the answers with testdata/expected.txt, which team.py recorded (see paritytest).
 
 import (
 	"context"
@@ -133,5 +133,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 func TestTeamParity(t *testing.T) {
 	defer store.Close()
-	paritytest.Run(t, "testdata/run_team.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

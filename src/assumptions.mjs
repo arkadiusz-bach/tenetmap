@@ -1,5 +1,5 @@
 // Names that make an ordinary root node the global assumption collection of the project, in English and in Polish.
-// store.py keeps the same list.
+// internal/store keeps the same list.
 const HUB_NAMES = [
   'assumptions',
   'project assumptions',

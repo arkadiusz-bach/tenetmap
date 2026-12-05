@@ -4,13 +4,12 @@ import (
 	"encoding/json"
 	"math/rand"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 )
 
 // The diff must match Python's difflib.unified_diff on random line edits, including long files that switch
-// on autojunk. Skipped without python3.
+// on autojunk.
 func TestMatchesPythonDifflib(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	words := []string{"{\n", "}\n", "  \"a\": 1,\n", "x\n", "y\n", "\n", "  ]\n", "z", " w\r\n", "q\r"}
@@ -69,23 +68,12 @@ json.dump(out, sys.stdout)
 	}
 }
 
-// recorded is what Python answered for the script, from file; PARITY_RECORD=1 runs python3 and saves it there.
+// recorded is what `python3 -c script < input` printed, saved in file when the Go code was checked against Python's
+// standard library.
 func recorded(t *testing.T, file, script string, input []byte) []byte {
 	t.Helper()
-	if os.Getenv("PARITY_RECORD") == "" {
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
-	}
-	cmd := exec.Command("python3", "-c", script)
-	cmd.Stdin = strings.NewReader(string(input))
-	raw, err := cmd.Output()
+	raw, err := os.ReadFile(file)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return raw

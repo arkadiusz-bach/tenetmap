@@ -268,7 +268,8 @@ func readme(data py.Dict, tasks []py.Dict) string {
 		"",
 		"1. Start Tenetmap, e.g. `docker compose up -d` in a checkout of Tenetmap, and open http://127.0.0.1:8765.",
 		"2. Unpack the zip you got at the root of the project's repository, so the files land in `" + Directory + "`, " +
-			"and run `python3 <(curl -fsS http://127.0.0.1:8765/tenetmap.py) import " + Directory + "`. `tenetmap import` " +
+			"and run `tenetmap import " + Directory + "` (`curl -fsS http://127.0.0.1:8765/install.sh | sh` installs " +
+			"`tenetmap`). `tenetmap import` " +
 			"also takes the zip itself. Add `--dry-run` to only check the file, and `--as ID` to import a copy under " +
 			"another project ID.",
 		"3. Open http://127.0.0.1:8765/?project=" + id + ". Drafts that waited for review still wait.",

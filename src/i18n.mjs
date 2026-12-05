@@ -1,11 +1,11 @@
 // Translations of the interface. The code holds English text, locales/pl.json holds its Polish translation,
-// and the server translates its messages with the same catalog (i18n.py):
+// and the server translates its messages with the same catalog (internal/i18n):
 //
 //   t('Delete {name}?', { name })
 //   tn('{count} draft waits for review.', '{count} drafts wait for review.', count)
 //
 // The language comes from the cookie of the language switch, then from the browser's languages, and it holds
-// until the page reloads. tests/test_i18n.py checks that pl.json translates every literal passed to t() and tn().
+// until the page reloads. internal/i18n/catalog_test.go checks that pl.json translates every literal passed to t() and tn().
 import pl from '../locales/pl.json' with { type: 'json' };
 
 export const LANGUAGES = ['en', 'pl'];

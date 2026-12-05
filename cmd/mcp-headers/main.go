@@ -10,7 +10,7 @@
 //
 //	"headersHelper": "/path/to/mcp-headers agent-b"
 //
-// This is the Go version of scripts/mcp_headers.py.
+// It replaced scripts/mcp_headers.py and prints the same headers and errors.
 package main
 
 import (

@@ -1,6 +1,6 @@
 package inbox
 
-// The parity test runs one script with inbox.py, agent_inbox.py and project_settings.py and with the Go packages
+// The parity test runs one script with the Go packages and compares the answers with testdata/expected.txt, which inbox.py, agent_inbox.py and project_settings.py recorded
 // (see paritytest).
 
 import (
@@ -87,5 +87,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 func TestInboxAndSettingsParity(t *testing.T) {
 	defer store.Close()
-	paritytest.Run(t, "../paritytest/run.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

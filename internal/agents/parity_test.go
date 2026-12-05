@@ -1,8 +1,8 @@
 package agents
 
-// The parity test runs one script with agent_access.py, agent_usage.py and agent_panel.py and with this package. Each
-// side has its own folder with stand-ins for the claude and codex programs (the test binary itself, see fakecli_test.go) and its own local
-// MCP endpoint for the planner (see paritytest).
+// The parity test runs one script with this package and compares the answers with testdata/expected.txt, which
+// agent_access.py, agent_usage.py and agent_panel.py recorded. The run has a folder with stand-ins for the claude and
+// codex programs (the test binary itself, see fakecli_test.go) and a local MCP endpoint for the planner (see paritytest).
 
 import (
 	"context"
@@ -305,7 +305,7 @@ var volatile = []struct {
 func TestAgentsParity(t *testing.T) {
 	defer store.Close()
 	runs, login = map[string]*assistantRun{}, nil // a run of -count=2 starts without the state of the one before
-	paritytest.RunWith(t, "testdata/run_agents.py", "testdata/steps.json", call, paritytest.Options{
+	paritytest.RunWith(t, "testdata/steps.json", call, paritytest.Options{
 		Setup: func(t *testing.T) []string {
 			dir := t.TempDir()
 			os.Mkdir(filepath.Join(dir, "bin"), 0o777)

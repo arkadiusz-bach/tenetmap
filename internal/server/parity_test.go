@@ -1,17 +1,17 @@
 package server
 
-// The parity test sends one script of HTTP requests (testdata/requests.json) to server.py and to this server, each
-// with its own state directory, and requires the same status, headers and body for every request.
+// The parity test sends one script of HTTP requests (testdata/requests.json) to this server and requires the status,
+// headers and body in testdata/expected.txt for every request: what server.py, the Python server this one replaced,
+// answered, apart from the routes added since. PARITY_UPDATE=1 replaces them with this server's answers, for a
+// change on purpose (review the diff).
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -203,7 +203,10 @@ var (
 )
 
 func TestServerParity(t *testing.T) {
-	root := paritytest.Root(t)
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
 	scriptText, err := os.ReadFile("testdata/requests.json")
 	if err != nil {
 		t.Fatal(err)
@@ -218,29 +221,7 @@ func TestServerParity(t *testing.T) {
 		"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}
 
 	var expected []string
-	if os.Getenv("PARITY_RECORD") != "" {
-		python := side{freePort(t), t.TempDir()}
-		cmd := exec.Command(paritytest.Python(t), "server.py", "--port", fmt.Sprint(python.port))
-		cmd.Dir = root
-		var inherited []string
-		for _, kv := range os.Environ() {
-			if !strings.HasPrefix(kv, "MAP_DB=") {
-				inherited = append(inherited, kv)
-			}
-		}
-		cmd.Env = append(append(inherited, env...), "MAP_STATE_DIR="+python.state, "PYTHONDONTWRITEBYTECODE=1")
-		var log bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &log, &log
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		defer cmd.Process.Kill()
-		if !healthy(python.port) {
-			t.Fatalf("server.py did not start:\n%s", log.String())
-		}
-		expected = run(t, python, script)
-		paritytest.WriteGolden(t, "testdata/expected.txt", expected)
-	} else {
+	if os.Getenv("PARITY_UPDATE") == "" {
 		expected = paritytest.ReadGolden(t, "testdata/expected.txt")
 	}
 
@@ -265,7 +246,7 @@ func TestServerParity(t *testing.T) {
 	defer httpServer.Close()
 	got := run(t, goSide, script)
 
-	if os.Getenv("PARITY_UPDATE") != "" { // the answers of this server become the expected ones; review the diff
+	if os.Getenv("PARITY_UPDATE") != "" {
 		paritytest.WriteGolden(t, "testdata/expected.txt", got)
 		expected = got
 	}
@@ -284,7 +265,7 @@ func TestServerParity(t *testing.T) {
 		if expected[i] != got[i] {
 			step := script[i].(py.Dict)
 			if dump := os.Getenv("PARITY_DUMP"); dump != "" {
-				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.python.json", i)), []byte(expected[i]), 0o666)
+				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.want.json", i)), []byte(expected[i]), 0o666)
 				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.go.json", i)), []byte(got[i]), 0o666)
 			}
 			t.Errorf("request %d %s %s:\n%s", i, step.Value("method"), step.Value("path"),

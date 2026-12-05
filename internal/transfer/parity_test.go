@@ -1,6 +1,6 @@
 package transfer
 
-// The parity test runs one script of exports and imports with transfer.py and with this package (see paritytest).
+// The parity test runs one script of exports and imports with this package and compares the answers with testdata/expected.txt, which transfer.py recorded (see paritytest).
 
 import (
 	"context"
@@ -25,5 +25,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 func TestTransferParity(t *testing.T) {
 	defer store.Close()
-	paritytest.Run(t, "../paritytest/run.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

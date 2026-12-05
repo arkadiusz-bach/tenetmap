@@ -1,7 +1,7 @@
 package repoexport
 
-// The parity test runs one script with repo_export.py and with this package, each with its own directory for the
-// files it writes (see paritytest).
+// The parity test runs one script with this package in a new directory for the files it writes and compares the
+// answers with testdata/expected.txt, which repo_export.py recorded (see paritytest).
 
 import (
 	"archive/zip"
@@ -161,7 +161,7 @@ var clock = regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d`)
 
 func TestRepoExportParity(t *testing.T) {
 	defer store.Close()
-	paritytest.RunWith(t, "testdata/run_export.py", "testdata/steps.json", call, paritytest.Options{
+	paritytest.RunWith(t, "testdata/steps.json", call, paritytest.Options{
 		Setup: func(t *testing.T) []string {
 			dir := t.TempDir()
 			testDirs = append(testDirs, dir)

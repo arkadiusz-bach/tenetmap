@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// health asks the server on this machine for /healthz: the check of the container, which has no curl or python.
+// health asks the server on this machine for /healthz: the check of the container, which has no curl.
 func health(port string) int {
 	client := http.Client{Timeout: 2 * time.Second}
 	resp, err := client.Get("http://127.0.0.1:" + port + "/healthz")

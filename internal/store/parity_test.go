@@ -1,6 +1,6 @@
 package store
 
-// The parity test runs one script of store calls with store.py and with this package (see paritytest).
+// The parity test runs one script of store calls with this package and compares the answers with testdata/expected.txt, which store.py recorded (see paritytest).
 
 import (
 	"context"
@@ -146,5 +146,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 func TestStoreParity(t *testing.T) {
 	defer Close()
-	paritytest.Run(t, "testdata/run_store.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

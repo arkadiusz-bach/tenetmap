@@ -59,7 +59,7 @@ function TokenReveal({ issued, origin, onDone }) {
         <p>
           <Trans
             text={t('The server also saved this token in the file {file} in its data folder, which the script {script} reads.')}
-            values={{ file: <code>{member.id}.token</code>, script: <code>scripts/mcp_headers.py</code> }}
+            values={{ file: <code>{member.id}.token</code>, script: <code>mcp-headers</code> }}
           />
         </p>
       )}

@@ -1,4 +1,4 @@
-// Pure helpers for the pull requests of tasks, as the server reads them from GitHub (github_pulls.py) and gives
+// Pure helpers for the pull requests of tasks, as the server reads them from GitHub (internal/pulls) and gives
 // them in /api/state under `pulls`. Tested in tests/pulls.test.mjs.
 import { language, t, tn } from './i18n.mjs';
 

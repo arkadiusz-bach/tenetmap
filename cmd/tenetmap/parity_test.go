@@ -1,8 +1,8 @@
 package main
 
-// The parity test runs scripts/tenetmap.py and this program on the same scenarios against one fake server
-// and requires the same output, exit code, requests and files. It needs python3; without it the test is
-// skipped. Once the Python version is gone, the recorded outputs can become golden files.
+// The scenario test runs this program against a fake server and requires the output, exit code, requests and files
+// in testdata/expected.json: what scripts/tenetmap.py, the Python command line this program replaced, did.
+// PARITY_UPDATE=1 replaces them with this program's outcomes, for a change on purpose (review the diff).
 
 import (
 	"archive/zip"
@@ -555,7 +555,7 @@ func writeZip(t *testing.T, path string, files map[string]string) {
 	write(t, path, buf.String())
 }
 
-// expectedFile holds what scripts/tenetmap.py, the Python command line this program replaced, did in each scenario.
+// expectedFile holds the expected outcome of each scenario.
 const expectedFile = "testdata/expected.json"
 
 type recorded struct {
@@ -583,11 +583,11 @@ func record(sc scenario, o outcome) recorded {
 	return recorded{o.code, o.stdout, choices(stderr), o.requests, files}
 }
 
-func TestParityWithPython(t *testing.T) {
+func TestScenarios(t *testing.T) {
 	base := t.TempDir()
 	want := map[string]recorded{}
-	recording := os.Getenv("PARITY_RECORD") != ""
-	if !recording {
+	update := os.Getenv("PARITY_UPDATE") != "" // the outcomes of this program become the expected ones
+	if !update {
 		data, err := os.ReadFile(expectedFile)
 		if err != nil {
 			t.Fatal(err)
@@ -599,18 +599,14 @@ func TestParityWithPython(t *testing.T) {
 	for _, sc := range scenarios() {
 		t.Run(sc.name, func(t *testing.T) {
 			work := filepath.Join(base, "w")
-			if recording {
-				python, err := exec.LookPath("python3")
-				if err != nil {
-					t.Fatal(err)
-				}
-				want[sc.name] = record(sc, runOne(t, sc, work, []string{python, filepath.Join(repoRootDir(t), "scripts", "tenetmap.py")}))
+			gov := record(sc, runOne(t, sc, work, []string{goBinary}))
+			if update {
+				want[sc.name] = gov
 			}
 			py, ok := want[sc.name]
 			if !ok {
 				t.Fatalf("no expected outcome for %q in %s", sc.name, expectedFile)
 			}
-			gov := record(sc, runOne(t, sc, work, []string{goBinary}))
 			compare(t, "exit code", fmt.Sprint(py.Code), fmt.Sprint(gov.Code))
 			compare(t, "stdout", py.Stdout, gov.Stdout)
 			compare(t, "stderr", py.Stderr, gov.Stderr)
@@ -618,7 +614,7 @@ func TestParityWithPython(t *testing.T) {
 			compare(t, "files", strings.Join(py.Files, "\n---\n"), strings.Join(gov.Files, "\n---\n"))
 		})
 	}
-	if recording {
+	if update {
 		data, err := json.MarshalIndent(want, "", " ")
 		if err != nil {
 			t.Fatal(err)
@@ -663,7 +659,7 @@ func compare(t *testing.T, what, want, got string) {
 			g = gl[i]
 		}
 		if w != g {
-			t.Errorf("%s differ at line %d:\n python: %q\n     go: %q\n--- python:\n%s\n--- go:\n%s", what, i+1, w, g, want, got)
+			t.Errorf("%s differ at line %d:\n want: %q\n  got: %q\n--- want:\n%s\n--- got:\n%s", what, i+1, w, g, want, got)
 			return
 		}
 	}

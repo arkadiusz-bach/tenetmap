@@ -342,3 +342,57 @@ func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
 	return py.NewDict("tools", int64(len(tools)), "context_count", int64(contexts),
 		"owner", dict(claimed).Value("owner"), "result", result), nil
 }
+
+// LargeMapOperations are a three-level map with 1000 nodes and 899 arrows: 10 areas of 9 processes of 10 steps. Node
+// positions are relative to their group; the IDs stay the same between runs.
+func LargeMapOperations() []any {
+	ops := []any{}
+	node := func(key, label, kind string, x, y int64, parent any) {
+		ops = append(ops, py.NewDict("op", "add", "kind", "node", "id", key,
+			"values", py.NewDict("label", label, "type", kind, "x", x, "y", y, "parent", parent)))
+	}
+	previous := ""
+	for area := int64(0); area < 10; area++ {
+		areaID := fmt.Sprintf("area-%02d", area+1)
+		node(areaID, fmt.Sprintf("Area %02d", area+1), "group", area%5*4200, area/5*1900, nil)
+		for flow := int64(0); flow < 9; flow++ {
+			flowID := fmt.Sprintf("%s-flow-%02d", areaID, flow+1)
+			node(flowID, fmt.Sprintf("Process %02d.%02d", area+1, flow+1), "group", 32+flow%3*1370, 60+flow/3*570, areaID)
+			for step := int64(0); step < 10; step++ {
+				number := area*90 + flow*10 + step + 1
+				itemID := fmt.Sprintf("step-%03d", number)
+				column := step
+				if step >= 5 {
+					column = 9 - step
+				}
+				kind := "action"
+				if number == 1 {
+					kind = "start"
+				} else if number == 900 {
+					kind = "end"
+				}
+				node(itemID, fmt.Sprintf("Step %03d", number), kind, 26+column*250, 50+step/5*145, flowID)
+				if previous != "" {
+					ops = append(ops, py.NewDict("op", "add", "kind", "edge", "id", fmt.Sprintf("next-%03d", number),
+						"values", py.NewDict("source", previous, "target", itemID, "label", "")))
+				}
+				previous = itemID
+			}
+		}
+	}
+	return ops
+}
+
+// LargeMap sends a draft of the large test map as a new project and returns the lines it would print.
+func (c *Client) LargeMap() ([]string, error) {
+	suffix := randomHex(4)
+	value, err := c.Call("propose_map_change", py.NewDict("project_id", "large-map-"+suffix,
+		"project_name", "Map of 1000 nodes · "+suffix, "base_revision", int64(0),
+		"reason", "Test collapsing, search and deep links on a map of 1000 nodes.", "operations", LargeMapOperations()))
+	if err != nil {
+		return nil, err
+	}
+	proposal := dict(value)
+	return []string{fmt.Sprintf("Draft of the test map · %s · version %s", py.Str(proposal.Value("project_id")),
+		py.Str(proposal.Value("version"))), py.Str(proposal.Value("review_url"))}, nil
+}

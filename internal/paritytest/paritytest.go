@@ -1,9 +1,11 @@
-// Package paritytest runs one script of calls with a Python module of the server and with its Go version, each on
-// its own new database, and requires the same results and errors, step by step.
+// Package paritytest runs one script of calls with a Go package on its own new database and requires the expected
+// results and errors, step by step. The expected answers (testdata/expected.txt next to the script) are what the
+// Python server, which the Go code replaced, answered to the same script; PARITY_UPDATE=1 replaces them with the
+// answers of the Go code, for a change of behaviour on purpose (review the diff).
 //
 // A script is a JSON list of steps {"fn", "args", "lang"}. An argument {"$ref": [step, key or index...]} takes a
-// value from the result of an earlier step, so a step can use an ID the server made up. The Python side is a runner
-// script that prints the list of results as {"ok": value} or {"error": kind, "message": text}.
+// value from the result of an earlier step, so a step can use an ID the server made up. A result is
+// {"ok": value} or {"error": kind, "message": text}.
 package paritytest
 
 import (
@@ -11,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,33 +27,6 @@ import (
 
 // Call runs one step in Go.
 type Call func(ctx context.Context, fn string, args py.Dict) (any, error)
-
-// Root is the root of the repository, with the Python sources; the test is skipped without them or python3.
-// Python is python3 by its full path. Python finds its standard library from argv[0], so a bare "python3" run with a
-// narrower PATH could start one interpreter with the library of another (setup-python in CI and /usr/bin/python3).
-func Python(t *testing.T) string {
-	t.Helper()
-	path, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 not found")
-	}
-	return path
-}
-
-func Root(t *testing.T) string {
-	t.Helper()
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "store.py")); err != nil {
-		t.Skip("store.py not found")
-	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not found")
-	}
-	return root
-}
 
 func resolve(v any, results []py.Dict) any {
 	switch x := v.(type) {
@@ -129,23 +103,23 @@ func normalize(text string) string {
 	return text
 }
 
-// Run runs the steps file with the Python runner (python3 runner root < steps) and with call, and compares them.
-func Run(t *testing.T, runner, stepsFile string, call Call) {
+// Run runs the steps file with call and compares the results with the expected ones.
+func Run(t *testing.T, stepsFile string, call Call) {
 	t.Helper()
-	RunWith(t, runner, stepsFile, call, Options{})
+	RunWith(t, stepsFile, call, Options{})
 }
 
 // Options adapt a run to a module with outside state.
 type Options struct {
-	// Setup runs before each side (first Python, then Go) and returns the environment variables (KEY=VALUE) of that
-	// side, e.g. the address of a new stand-in for a service.
+	// Setup runs before the steps and returns the environment variables (KEY=VALUE) for them, e.g. the address of a
+	// new stand-in for a service.
 	Setup func(t *testing.T) []string
 	// Normalize replaces further values that differ between two runs.
 	Normalize func(string) string
 }
 
 // RunWith is Run with options.
-func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
+func RunWith(t *testing.T, stepsFile string, call Call, opts Options) {
 	t.Helper()
 	if opts.Normalize == nil {
 		opts.Normalize = func(s string) string { return s }
@@ -155,40 +129,12 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var expected []any
-	recording := os.Getenv("PARITY_RECORD") != ""
-	if recording {
-		var setupEnv []string
-		if opts.Setup != nil {
-			setupEnv = opts.Setup(t)
-		}
-		root := Root(t)
-		dir := t.TempDir()
-		python := exec.Command(Python(t), runner, root)
-		python.Env = append(append(os.Environ(), setupEnv...), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
-		python.Stdin = strings.NewReader(string(stepsText))
-		python.Stderr = os.Stderr
-		pyOut, err := python.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		pyValue, err := ojson.LoadsPy(pyOut)
-		if err != nil {
-			t.Fatal(err)
-		}
-		expected, _ = pyValue.([]any)
-	}
+	update := os.Getenv("PARITY_UPDATE") != ""
 	var wants []string
-	if recording {
-		for _, e := range expected {
-			wants = append(wants, opts.Normalize(normalize(ojson.Dumps(e, 1))))
-		}
-		WriteGolden(t, golden, wants)
-	} else {
+	if !update {
 		wants = ReadGolden(t, golden)
 	}
 	dir := t.TempDir()
-
 	if opts.Setup != nil {
 		for _, kv := range opts.Setup(t) {
 			k, v, _ := strings.Cut(kv, "=")
@@ -231,18 +177,24 @@ func RunWith(t *testing.T, runner, stepsFile string, call Call, opts Options) {
 			result = py.NewDict("ok", value)
 		}
 		results = append(results, result)
+		got := opts.Normalize(normalize(ojson.Dumps(result, 1)))
+		if update {
+			wants = append(wants, got)
+		}
 		want := ""
 		if i < len(wants) {
 			want = wants[i]
 		}
-		got := opts.Normalize(normalize(ojson.Dumps(result, 1)))
 		if want != got {
 			if dump := os.Getenv("PARITY_DUMP"); dump != "" { // a directory for the two answers of a step that differs
-				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.python.json", i)), []byte(want), 0o666)
+				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.want.json", i)), []byte(want), 0o666)
 				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.go.json", i)), []byte(got), 0o666)
 			}
 			t.Errorf("step %d %s %s:\n%s", i, fn, ojson.DumpsCompact(step.Value("args")), lineDiff(want, got))
 		}
+	}
+	if update {
+		WriteGolden(t, golden, wants)
 	}
 }
 
@@ -288,7 +240,7 @@ func lineDiff(want, got string) string {
 		}
 		if x != y {
 			from := max(0, i-3)
-			return fmt.Sprintf("python (line %d):\n%s\ngo:\n%s", i+1, strings.Join(a[from:min(len(a), i+4)], "\n"),
+			return fmt.Sprintf("want (line %d):\n%s\ngot:\n%s", i+1, strings.Join(a[from:min(len(a), i+4)], "\n"),
 				strings.Join(b[from:min(len(b), i+4)], "\n"))
 		}
 	}

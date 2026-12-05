@@ -6,6 +6,7 @@
 //	call NAME [JSON | -]          call a tool with JSON arguments ('-' reads them from stdin)
 //	demo                          create and revise a draft of a new diagram and propose a payment change
 //	demo-work [--project P] [--task T]  claim a task and record its result
+//	large-map                     send a draft of a map with 1000 nodes and 899 arrows, as a new project
 //
 // The token comes from --token-file, else from MAP_AGENT_TOKEN, else from $MAP_STATE_DIR/agent.token (in the image
 // /data/agent.token), else from .local/agent.token.
@@ -49,7 +50,7 @@ func run(argv []string) error {
 	}
 	args := flags.Args()
 	if len(args) == 0 {
-		return errors.New("name a command: list, call, demo or demo-work")
+		return errors.New("name a command: list, call, demo, demo-work or large-map")
 	}
 	token := ""
 	if *tokenFile == "" {
@@ -111,8 +112,12 @@ func run(argv []string) error {
 		if result, err = client.Call(args[1], arguments); err != nil {
 			return err
 		}
-	case "demo":
-		lines, err := client.Demo()
+	case "demo", "large-map":
+		demo := client.Demo
+		if args[0] == "large-map" {
+			demo = client.LargeMap
+		}
+		lines, err := demo()
 		if err != nil {
 			return err
 		}

@@ -2658,7 +2658,7 @@ function App() {
                 <input readOnly value={location.origin + '/mcp'} />
               </label>
               <h4>{t('Test client')}</h4>
-              <pre>docker compose exec tenetmap python scripts/mcp_client.py demo</pre>
+              <pre>docker compose exec tenetmap mcp-client demo</pre>
               <p>
                 <Trans
                   text={t('Each agent connects with its own token. You add a connection for Claude Code or Codex, with the command that sets it up, in the Members view. The test client uses the token from {file}.')}

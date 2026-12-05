@@ -14,7 +14,7 @@
 // small command. The hooks only call the server, so the repository does not depend on where
 // Tenetmap is installed.
 //
-// This is the Go version of scripts/tenetmap.py; both give the same output, files and exit codes.
+// It replaced scripts/tenetmap.py and gives the same output, files and exit codes (testdata/expected.json).
 package main
 
 import (

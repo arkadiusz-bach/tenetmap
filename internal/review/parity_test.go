@@ -1,6 +1,6 @@
 package review
 
-// The parity test runs one script with agent_review.py and with this package (see paritytest).
+// The parity test runs one script with this package and compares the answers with testdata/expected.txt, which agent_review.py recorded (see paritytest).
 
 import (
 	"context"
@@ -64,5 +64,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 
 func TestReviewParity(t *testing.T) {
 	defer store.Close()
-	paritytest.Run(t, "../paritytest/run.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

@@ -1,6 +1,6 @@
 package mcp
 
-// The parity test runs one script of MCP requests with mcp_transport.py and with this package (see paritytest).
+// The parity test runs one script of MCP requests with this package and compares the answers with testdata/expected.txt, which mcp_transport.py recorded (see paritytest).
 
 import (
 	"context"
@@ -53,5 +53,5 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 func TestMCPParity(t *testing.T) {
 	defer store.Close()
 	t.Setenv("TENETMAP_GITHUB_API", "http://127.0.0.1:9") // nothing reads GitHub here; a look only marks it due
-	paritytest.Run(t, "../paritytest/run.py", "testdata/steps.json", call)
+	paritytest.Run(t, "testdata/steps.json", call)
 }

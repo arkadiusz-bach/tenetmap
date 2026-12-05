@@ -6,8 +6,6 @@ import (
 	"math"
 	"math/rand"
 	"os"
-	"os/exec"
-	"strings"
 	"testing"
 )
 
@@ -65,23 +63,12 @@ func TestObjectKeepsOrder(t *testing.T) {
 	}
 }
 
-// recorded is what Python answered for the script, from file; PARITY_RECORD=1 runs python3 and saves it there.
+// recorded is what `python3 -c script < input` printed, saved in file when the Go code was checked against Python's
+// standard library.
 func recorded(t *testing.T, file, script string, input []byte) []byte {
 	t.Helper()
-	if os.Getenv("PARITY_RECORD") == "" {
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
-	}
-	cmd := exec.Command("python3", "-c", script)
-	cmd.Stdin = strings.NewReader(string(input))
-	raw, err := cmd.Output()
+	raw, err := os.ReadFile(file)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return raw
