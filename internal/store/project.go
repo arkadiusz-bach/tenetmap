@@ -280,7 +280,7 @@ func UISnapshot(ctx context.Context, projectID, since string, hasSince bool) (py
 		}
 		if project != nil {
 			for _, task := range Dicts(List(project, "tasks")) {
-				drift, err := taskDrift(ctx, project, task) // reads the full history, so before it is trimmed
+				drift, err := TaskDrift(ctx, project, task) // reads the full history, so before it is trimmed
 				if err != nil {
 					return err
 				}

@@ -1,0 +1,1816 @@
+[
+ {
+  "fn": "members",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "owner_name",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "set_owner",
+  "args": {
+   "name": "Local reviewer"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_owner",
+  "args": {
+   "name": " "
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "set_owner",
+  "args": {
+   "name": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "owner_name",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "human",
+   "name": "anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "robot",
+   "name": "X"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "human",
+   "name": "Ola",
+   "environment": "Linux"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude · Linux · shop",
+   "environment": "  WSL  ",
+   "guardian": "Anna",
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Codex",
+   "project_id": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Łukasz Żółć ąę",
+   "guardian": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Łukasz Żółć ąę"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "lukasz zolc ae!"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "owner"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "human",
+   "name": "Marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "human",
+   "name": "Ola"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "日本"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "tab\there"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_member",
+  "args": {
+   "kind": "agent",
+   "name": "Agent",
+   "project_id": "missing"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "members",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "issue_token",
+  "args": {
+   "member_id": "ola"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "issue_token",
+  "args": {
+   "member_id": "nobody"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "issue_token",
+  "args": {
+   "member_id": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "connection",
+  "args": {
+   "token": {
+    "$ref": [
+     10,
+     "token"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "connection",
+  "args": {
+   "token": {
+    "$ref": [
+     25,
+     "token"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "authenticate",
+  "args": {
+   "token": {
+    "$ref": [
+     25,
+     "token"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "authenticate",
+  "args": {
+   "token": "nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "connection",
+  "args": {
+   "token": ""
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "revoke_member",
+  "args": {
+   "member_id": "owner"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "revoke_member",
+  "args": {
+   "member_id": "marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "revoke_member",
+  "args": {
+   "member_id": "marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "restore_member",
+  "args": {
+   "member_id": "marek"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "restore_member",
+  "args": {
+   "member_id": "codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "register_builtin",
+  "args": {
+   "key": "panel",
+   "name": "Panel",
+   "token": "ttttttttttttttttttttttttttttttttttttttttttt",
+   "internal": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "register_builtin",
+  "args": {
+   "key": "panel",
+   "name": "Panel",
+   "token": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+   "internal": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "register_builtin",
+  "args": {
+   "key": "codex",
+   "name": "Codex",
+   "token": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "issue_token",
+  "args": {
+   "member_id": "panel"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "revoke_member",
+  "args": {
+   "member_id": "panel"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "member_name",
+  "args": {
+   "name": "CLAUDE"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "member_name",
+  "args": {
+   "name": "claude",
+   "kind": "human"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "member_name",
+  "args": {
+   "name": "Panel"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "member_name",
+  "args": {
+   "name": "Nobody"
+  },
+  "lang": "pl"
+ },
+ {
+  "fn": "member_name",
+  "args": {
+   "name": "Nobody",
+   "kind": "human"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "members",
+  "args": {},
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip": {
+    "in_progress": 3,
+    "review": 0
+   },
+   "wip_per_owner": 2
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip": {
+    "in_progress": 3,
+    "review": null,
+    "todo": 5
+   },
+   "wip_per_owner": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.map_data",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip": {
+    "later": 1
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip": {
+    "todo": 100
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip_per_owner": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip": {
+    "todo": 1.0
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": " Write the copy ",
+   "anchors": [
+    "declined"
+   ],
+   "description": "  Why  ",
+   "owner": "marek",
+   "priority": "low",
+   "labels": [
+    "copy"
+   ],
+   "due": "2026-12-24"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "Before",
+   "anchors": [
+    "cart"
+   ],
+   "before": "t-retry",
+   "depends": [
+    "t-cart"
+   ],
+   "reviewer": "anna",
+   "checklist": [
+    "one",
+    "two"
+   ],
+   "pulls": [
+    "o/r#1"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": []
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": [
+    "cart"
+   ],
+   "before": "t-none"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": [
+    "cart"
+   ],
+   "reviewer": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": [
+    "cart"
+   ],
+   "owner": "Nobody"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": [
+    "cart"
+   ],
+   "color": "red"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": [
+    "cart"
+   ],
+   "depends": [
+    "t-none"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "X",
+   "anchors": [
+    "cart"
+   ],
+   "start": "2026-12-02",
+   "due": "2026-12-01"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "values": {
+    "label": "Copy",
+    "description": null,
+    "owner": "",
+    "priority": "",
+    "start": "2026-12-01",
+    "depends": [
+     "t-cart"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "values": {
+    "label": "Copy"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "values": {
+    "label": "Copy 2"
+   },
+   "expected_updated_at": "old"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Anna",
+   "values": {
+    "owner": null
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-cart",
+   "actor": "Anna",
+   "values": {
+    "depends": [
+     "t-ship"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Anna",
+   "values": {
+    "depends": [
+     "t-ship"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Anna",
+   "values": {
+    "anchors": [
+     "gone"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Anna",
+   "values": {
+    "owner": "codex",
+    "labels": [
+     "A",
+     "a"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "status": "review"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "status": "done"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "status": "nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "before": "t-auth"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "before": "T-1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "status": "todo"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "status": "in_progress",
+   "feedback": "More tests"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.record_result",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Claude",
+   "result": "Again",
+   "request_id": "r1"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "review_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "decision": "accept",
+   "expected_updated_at": "old"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "review_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "decision": "maybe"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "review_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "decision": "accept",
+   "feedback": " Fine "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "review_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "decision": "accept"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-copy",
+   "actor": "Anna",
+   "status": "blocked"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-cart",
+   "actor": "Anna",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "move_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-ship",
+   "actor": "Anna",
+   "status": "in_progress"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-auth",
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-2",
+   "actor": "Anna",
+   "expected_updated_at": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-2",
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "restore_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-9",
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "restore_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-2",
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-2",
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_task",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "label": "After delete",
+   "anchors": [
+    "cart"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "values": {
+    "label": "Retry twice",
+    "priority": "urgent",
+    "labels": []
+   },
+   "reason": "  Because  "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "values": {}
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "values": {
+    "owner": "x"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "values": {
+    "label": "Retry the payment"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-cart",
+   "actor": "Codex",
+   "values": {
+    "label": "x"
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "propose_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "values": {
+    "anchors": [
+     "payment"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "proposal_id": {
+    "$ref": [
+     96,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "accept": true,
+   "note": " ok "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "proposal_id": {
+    "$ref": [
+     96,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "accept": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "proposal_id": "tp-none",
+   "actor": "Anna",
+   "accept": false
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "values": {
+    "anchors": [
+     "payment",
+     "e-declined",
+     "cart"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "proposal_id": {
+    "$ref": [
+     101,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "accept": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "decide_task_change",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "proposal_id": {
+    "$ref": [
+     101,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "accept": false
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "set_board",
+  "args": {
+   "project_id": "orders",
+   "actor": "Anna",
+   "wip_per_owner": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "store.claim_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "pull_request": "https://github.com/o/r/pull/7"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "pull_request": "o/r#7"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "pull_request": "o/r#8"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "link_pull",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "pull_request": "nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "comment": "@codex please look, cc @Claude and anna@example.com and @Marek_x @MAREK.",
+   "kind": "comment"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "add_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "comment": "On it",
+   "reply_to": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_mentions",
+  "args": {
+   "project_id": "orders",
+   "name": "Codex"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_mentions",
+  "args": {
+   "project_id": null,
+   "name": "Claude"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_mentions",
+  "args": {
+   "project_id": null,
+   "name": "Claude",
+   "scope": "other"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_mentions",
+  "args": {
+   "project_id": "orders",
+   "name": "Codex",
+   "open_only": false
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "open_agent_mentions",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ack_mention",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Claude",
+   "state": "done"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ack_mention",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Ola"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ack_mention",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Claude",
+   "state": "later"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "open_agent_mentions",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Anna",
+   "comment": "  Now without mentions  "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Codex",
+   "comment": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "delete_comment",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "comment_id": {
+    "$ref": [
+     116,
+     "history",
+     -1,
+     "comment_id"
+    ]
+   },
+   "actor": "Anna"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_item",
+  "args": {
+   "project_id": "orders",
+   "task_id": "T-1",
+   "actor": "Anna",
+   "item_id": "x",
+   "done": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_item",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "item_id": "x",
+   "done": 1
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "edit_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "values": {
+    "checklist": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_item",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "item_id": {
+    "$ref": [
+     133,
+     "checklist",
+     0,
+     "id"
+    ]
+   },
+   "done": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_item",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Codex",
+   "item_id": {
+    "$ref": [
+     133,
+     "checklist",
+     0,
+     "id"
+    ]
+   },
+   "done": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_item",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "item_id": {
+    "$ref": [
+     133,
+     "checklist",
+     1,
+     "id"
+    ]
+   },
+   "done": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "check_item",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry",
+   "actor": "Anna",
+   "item_id": {
+    "$ref": [
+     133,
+     "checklist",
+     1,
+     "id"
+    ]
+   },
+   "done": true,
+   "owner": true
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-gone"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "  Should a declined card retry?  ",
+   "request_id": "r1",
+   "element_id": "declined",
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "context": "Bank says so"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Should a declined card retry?",
+   "request_id": "r1",
+   "element_id": "declined"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Other?",
+   "request_id": "r1",
+   "element_id": "declined"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Q",
+   "request_id": "r2"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Q",
+   "request_id": "r2",
+   "element_id": "nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Q",
+   "request_id": "r2",
+   "task_id": "t-nope"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Q",
+   "request_id": "r2",
+   "task_id": "t-retry",
+   "options": [
+    "a",
+    "A"
+   ]
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q Q ",
+   "request_id": "r2",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "ask_owner",
+  "args": {
+   "project_id": "orders",
+   "actor": "Codex",
+   "question": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word ",
+   "request_id": "r3",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_questions",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_questions",
+  "args": {
+   "project_id": "orders",
+   "status": "open",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_questions",
+  "args": {
+   "project_id": "orders",
+   "status": "closed"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     148,
+     "id"
+    ]
+   }
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": "q-00000000"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "draft_rule",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "text": "Retry once"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "answer_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "decision": "answer",
+   "text": " "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "answer_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "decision": "maybe"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "answer_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "decision": "answer",
+   "text": " Once "
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "answer_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "decision": "dismiss"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "answer_question",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     148,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "decision": "dismiss"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "draft_rule",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     148,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "text": "x"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "draft_rule",
+  "args": {
+   "project_id": "orders",
+   "question_id": {
+    "$ref": [
+     140,
+     "id"
+    ]
+   },
+   "actor": "Anna",
+   "text": "Retry once"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "list_questions",
+  "args": {
+   "project_id": "orders",
+   "asked_by": "Codex",
+   "element_id": "declined"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "get_task",
+  "args": {
+   "project_id": "orders",
+   "task_id": "t-retry"
+  },
+  "lang": "en"
+ }
+]

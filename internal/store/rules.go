@@ -610,8 +610,8 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 	return drift, nil
 }
 
-// taskDrift lists rules changed after the revision the task's assignee worked from. Empty for idle tasks.
-func taskDrift(ctx context.Context, data, task py.Dict) ([]any, error) {
+// TaskDrift lists rules changed after the revision the task's assignee worked from. Empty for idle tasks.
+func TaskDrift(ctx context.Context, data, task py.Dict) ([]any, error) {
 	baseline := max(py.IntOr(task.Value("claimed_revision"), 0), py.IntOr(task.Value("rules_revision"), 0))
 	status := task.Value("status")
 	if (status != "in_progress" && status != "review" && status != "blocked") || baseline == 0 {

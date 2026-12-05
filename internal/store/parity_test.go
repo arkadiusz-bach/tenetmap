@@ -1,80 +1,15 @@
 package store
 
-// The parity test runs one script of store calls with store.py and with this package, each on its own new
-// database, and requires the same results and errors, step by step. It needs python3 and the Python sources at the
-// root of the repository; without them it is skipped.
+// The parity test runs one script of store calls with store.py and with this package (see paritytest).
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	osexec "os/exec"
-	"path/filepath"
-	"regexp"
-	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
-	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
-
-func repoRoot(t *testing.T) string {
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "store.py")); err != nil {
-		t.Skip("store.py not found")
-	}
-	if _, err := osexec.LookPath("python3"); err != nil {
-		t.Skip("python3 not found")
-	}
-	return root
-}
-
-func resolve(v any, results []py.Dict) any {
-	switch x := v.(type) {
-	case py.Dict:
-		if x.Len() == 1 && Has(x, "$ref") {
-			path := x.Value("$ref").([]any)
-			step, _ := py.Int(path[0])
-			var item any = results[step].Value("ok")
-			for _, key := range path[1:] {
-				switch k := key.(type) {
-				case string:
-					d, _ := item.(py.Dict)
-					item = Get(d, k)
-				default:
-					i, _ := py.Int(k)
-					list, _ := item.([]any)
-					if len(list) == 0 {
-						return nil
-					}
-					if i < 0 {
-						i += int64(len(list))
-					}
-					item = list[i]
-				}
-			}
-			return item
-		}
-		out := ojson.NewObject()
-		for _, k := range x.Keys() {
-			out.Set(k, resolve(x.Value(k), results))
-		}
-		return out
-	case []any:
-		out := make([]any, len(x))
-		for i, y := range x {
-			out[i] = resolve(y, results)
-		}
-		return out
-	}
-	return v
-}
 
 func arg(a py.Dict, key string) any { return a.Value(key) }
 
@@ -209,103 +144,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	return nil, fmt.Errorf("unknown call %s", fn)
 }
 
-func kindName(err error) string {
-	var e *apperr.Error
-	if !errors.As(err, &e) {
-		return "go:" + err.Error()
-	}
-	return map[apperr.Kind]string{apperr.Invalid: "invalid", apperr.NotFound: "not_found", apperr.Conflict: "conflict",
-		apperr.Forbidden: "forbidden"}[e.Kind]
-}
-
-var volatile = []struct {
-	re   *regexp.Regexp
-	with string
-}{
-	{regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00`), "TIME"},
-	{regexp.MustCompile(`\b[0-9a-f]{32}\b`), "UUID"},
-	{regexp.MustCompile(`\bc-[0-9a-f]{12}\b`), "c-ID"},
-	{regexp.MustCompile(`\bi-[0-9a-f]{10}\b`), "i-ID"},
-}
-
-func normalize(text string) string {
-	for _, v := range volatile {
-		text = v.re.ReplaceAllString(text, v.with)
-	}
-	return text
-}
-
 func TestStoreParity(t *testing.T) {
-	root := repoRoot(t)
-	dir := t.TempDir()
-	stepsText, err := os.ReadFile("testdata/steps.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	python := osexec.Command("python3", "testdata/run_store.py", root)
-	python.Env = append(os.Environ(), "MAP_DB="+filepath.Join(dir, "python.sqlite3"))
-	python.Stdin = strings.NewReader(string(stepsText))
-	python.Stderr = os.Stderr
-	pyOut, err := python.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	pyValue, err := ojson.LoadsPy(pyOut)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected := Dicts(pyValue.([]any))
-
-	t.Setenv("MAP_DB", filepath.Join(dir, "go.sqlite3"))
 	defer Close()
-	stepsValue, err := ojson.LoadsPy(stepsText)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var results []py.Dict
-	for i, step := range Dicts(stepsValue.([]any)) {
-		lang := Str(step, "lang")
-		if lang == "" {
-			lang = "en"
-		}
-		ctx := i18n.With(context.Background(), lang)
-		args, _ := resolve(getOr(step, "args", ojson.NewObject()), results).(py.Dict)
-		value, err := call(ctx, Str(step, "fn"), args)
-		var result py.Dict
-		if err != nil {
-			result = py.NewDict("error", kindName(err), "message", err.Error())
-		} else {
-			if d, ok := value.(py.Dict); ok && d == nil {
-				value = nil
-			}
-			result = py.NewDict("ok", value)
-		}
-		results = append(results, result)
-		want := normalize(ojson.Dumps(expected[i], 1))
-		got := normalize(ojson.Dumps(result, 1))
-		if want != got {
-			t.Errorf("step %d %s %s:\n%s", i, Str(step, "fn"), ojson.DumpsCompact(step.Value("args")), lineDiff(want, got))
-		}
-	}
-}
-
-// lineDiff shows the first lines where two texts differ.
-func lineDiff(want, got string) string {
-	a, b := strings.Split(want, "\n"), strings.Split(got, "\n")
-	for i := 0; i < len(a) || i < len(b); i++ {
-		var x, y string
-		if i < len(a) {
-			x = a[i]
-		}
-		if i < len(b) {
-			y = b[i]
-		}
-		if x != y {
-			from := max(0, i-3)
-			return fmt.Sprintf("python (line %d):\n%s\ngo:\n%s", i+1, strings.Join(a[from:min(len(a), i+4)], "\n"),
-				strings.Join(b[from:min(len(b), i+4)], "\n"))
-		}
-	}
-	return ""
+	paritytest.Run(t, "testdata/run_store.py", "testdata/steps.json", call)
 }
