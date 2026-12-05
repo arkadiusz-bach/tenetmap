@@ -26,6 +26,27 @@ jobs:
           python-version: "3.12"
       - run: python -m unittest discover -s tests -v
 
+  go:
+    name: Go tests, CLI parity with Python and server contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: go vet ./...
+      # The parity tests run scripts/*.py beside the Go programs; the contract tests start python3 server.py.
+      - run: go test ./...
+      - name: Build the command line for each platform
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/...
+          done
+
   frontend:
     name: Frontend tests and build
     runs-on: ubuntu-24.04

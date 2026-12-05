@@ -382,6 +382,12 @@ Dla drugiego agenta wskaż `/data/agent-b.token`. Po rotacji ponownie wczytaj zm
 docker compose exec -T tenetmap python -m unittest discover -s tests -v
 ```
 
+Kod w Go (przejście z Pythona na Go, zob. [docs/go.pl.md](docs/go.pl.md)) ma własne testy. Wymagają Go 1.26 lub nowszego oraz python3 do testów zgodności i testów kontraktowych:
+
+```sh
+go test ./...
+```
+
 CI w `.github/workflows/ci.yml` uruchamia testy Python i JS oraz buduje frontend i obraz. Na świeżym kontenerze przechodzi scenariusz MCP w obu wersjach protokołu, eksport i import projektu oraz zatwierdzenie szkicu agenta w przeglądarce (`tests/e2e_scenario.py`). Polecenia, którymi uruchomisz ten scenariusz lokalnie, są na początku tego pliku.
 
 Testy magazynu korzystają z odrębnych tymczasowych baz. Obejmują nieaktualną wersję mapy, podwójną akceptację, atomowość operacji, równoległe przejęcie zadania, poprawki szkicu i zachowanie zadania po usunięciu jego grupy.

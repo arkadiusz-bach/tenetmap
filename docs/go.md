@@ -1,0 +1,29 @@
+# Moving the server and the command line from Python to Go
+
+Polish version: [go.pl.md](go.pl.md).
+
+The owner decided on 2026-12-05 to move Tenetmap's backend and command line from Python to Go, for performance and stability: static types, one binary, and a command line that needs no python3 on the user's machine. The work is the task `t-backend-go` in the project `tenetmap`; the change of the assumption "React, one Python server, SQLite" waits for the owner's review there.
+
+## The rule: the same behaviour, checked by the same tests
+
+Go cannot import the Python modules, so the move happens behind tests that see both implementations from the outside:
+
+- **Parity tests** run a Python program and its Go version on the same inputs and require the same output, exit code, requests and files. `cmd/tenetmap/parity_test.go` has 54 scenarios of `tenetmap connect`, `doctor`, `export` and `import` against a fake server, in English and Polish. The only allowed difference is the wording of a parser's own error, e.g. where a broken JSON file fails. `cmd/mcp-headers` has the same kind of test.
+- **Contract tests** in `contract/` talk to a server only over HTTP and MCP: the local-only and owner-only rules, the state and rules of a project, both MCP protocol versions, a draft with a rule change and its approval, the hooks that tell a running session about the change, a task from creation to acceptance (including a result stopped by a rule that changed during the work), export and import. They start `python3 server.py` today; `TENETMAP_CONTRACT_SERVER` points them at the Go server when it exists.
+- Helpers that reproduce Python's formats are tested against Python itself: `internal/ojson` (JSON with the key order kept and numbers written as Python writes them), `internal/pydiff` (`difflib.unified_diff`) and `internal/toml` (what `tomllib` accepts).
+
+## Steps
+
+1. **Contract tests** for the server. Done for the main paths; each module of the server adds its own before it moves.
+2. **Command line in Go**: `cmd/tenetmap` and `cmd/mcp-headers`. Done. The Python versions stay until the server serves the Go binaries (today `python3 <(curl …/tenetmap.py)`).
+3. **The server in Go**, module by module (store and migrations, team and tasks, MCP, hooks, export and import, GitHub pull requests, the assistant panel), until the contract tests and `tests/e2e_scenario.py` pass. SQLite needs a driver outside the standard library (a pure Go one, without cgo); the database file and its schema stay as they are, so the live data needs no migration.
+4. **Switching the Docker image** after a check on a copy of the live data, with a way back to the Python image. Then the Python code and its tests go.
+
+Steps 3 and 4 wait for the owner's go-ahead; switching the image and deploying on 8765 only after the owner agrees.
+
+## Building and testing
+
+```sh
+go test ./...                       # needs python3 for the parity and contract tests
+go build -o tenetmap ./cmd/tenetmap  # the command line, e.g. ./tenetmap doctor
+```

@@ -1,0 +1,29 @@
+# Przejście serwera i wiersza poleceń z Pythona na Go
+
+Wersja angielska: [go.md](go.md).
+
+Właściciel zdecydował 5 grudnia 2026 r., że backend i wiersz poleceń Tenetmap przechodzą z Pythona na Go, dla wydajności i stabilności: statyczne typy, jeden plik binarny i wiersz poleceń, który nie wymaga python3 na komputerze użytkownika. Pracę prowadzi zadanie `t-backend-go` w projekcie `tenetmap`. Tam też czeka na recenzję właściciela zmiana założenia „React, jeden serwer Python, SQLite”.
+
+## Zasada: to samo zachowanie, sprawdzane tymi samymi testami
+
+Go nie zaimportuje modułów Pythona, więc przejście odbywa się za testami, które widzą obie wersje z zewnątrz:
+
+- **Testy zgodności** uruchamiają program w Pythonie i jego wersję w Go na tych samych danych i wymagają tego samego wyjścia, kodu wyjścia, zapytań i plików. `cmd/tenetmap/parity_test.go` ma 54 scenariusze `tenetmap connect`, `doctor`, `export` i `import` na sztucznym serwerze, po angielsku i po polsku. Jedyna dopuszczalna różnica to treść błędu samego parsera, np. w którym miejscu zepsuty plik JSON jest niepoprawny. `cmd/mcp-headers` ma test tego samego rodzaju.
+- **Testy kontraktowe** w `contract/` rozmawiają z serwerem tylko po HTTP i MCP: zasady dostępu tylko lokalnego i tylko dla właściciela, stan i reguły projektu, obie wersje protokołu MCP, szkic ze zmianą reguły i jego zatwierdzenie, hooki, które mówią działającej sesji o zmianie, zadanie od utworzenia do akceptacji (także wynik zatrzymany przez regułę zmienioną w trakcie pracy), eksport i import. Dziś uruchamiają `python3 server.py`; `TENETMAP_CONTRACT_SERVER` skieruje je na serwer w Go, gdy powstanie.
+- Pomocnicze pakiety, które odtwarzają formaty Pythona, są sprawdzane z samym Pythonem: `internal/ojson` (JSON z zachowaną kolejnością kluczy i liczbami zapisanymi jak w Pythonie), `internal/pydiff` (`difflib.unified_diff`) i `internal/toml` (to, co przyjmuje `tomllib`).
+
+## Kroki
+
+1. **Testy kontraktowe** serwera. Gotowe dla głównych ścieżek; każdy moduł serwera dokłada własne przed przeniesieniem.
+2. **Wiersz poleceń w Go**: `cmd/tenetmap` i `cmd/mcp-headers`. Gotowe. Wersje w Pythonie zostają, dopóki serwer nie udostępnia binariów Go (dziś `python3 <(curl …/tenetmap.py)`).
+3. **Serwer w Go**, moduł po module (magazyn i migracje, zespół i zadania, MCP, hooki, eksport i import, pull requesty z GitHuba, panel asystenta), aż przejdą testy kontraktowe i `tests/e2e_scenario.py`. SQLite wymaga sterownika spoza biblioteki standardowej (w czystym Go, bez cgo); plik bazy i jej schemat zostają bez zmian, więc żywe dane nie wymagają migracji.
+4. **Przełączenie obrazu Dockera** po sprawdzeniu na kopii żywych danych, z możliwością powrotu do obrazu z Pythonem. Potem znikają kod w Pythonie i jego testy.
+
+Kroki 3 i 4 czekają na zgodę właściciela; przełączenie obrazu i wdrożenie na 8765 tylko po jego zgodzie.
+
+## Budowanie i testy
+
+```sh
+go test ./...                       # testy zgodności i kontraktowe wymagają python3
+go build -o tenetmap ./cmd/tenetmap  # wiersz poleceń, np. ./tenetmap doctor
+```

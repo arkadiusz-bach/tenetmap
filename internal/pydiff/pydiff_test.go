@@ -1,0 +1,78 @@
+package pydiff
+
+import (
+	"encoding/json"
+	"math/rand"
+	"os/exec"
+	"strings"
+	"testing"
+)
+
+// The diff must match Python's difflib.unified_diff on random line edits, including long files that switch
+// on autojunk. Skipped without python3.
+func TestMatchesPythonDifflib(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is not installed")
+	}
+	rng := rand.New(rand.NewSource(1))
+	words := []string{"{\n", "}\n", "  \"a\": 1,\n", "x\n", "y\n", "\n", "  ]\n", "z", " w\r\n", "q\r"}
+	type pair struct{ A, B string }
+	var cases []pair
+	for i := 0; i < 300; i++ {
+		n := rng.Intn(40)
+		if i%25 == 0 {
+			n = 250 + rng.Intn(200) // long enough for autojunk
+		}
+		var a strings.Builder
+		for j := 0; j < n; j++ {
+			a.WriteString(words[rng.Intn(len(words))])
+		}
+		lines := SplitLinesKeepEnds(a.String())
+		var b []string
+		for _, l := range lines {
+			switch rng.Intn(6) {
+			case 0: // delete
+			case 1:
+				b = append(b, words[rng.Intn(len(words))], l)
+			case 2:
+				b = append(b, words[rng.Intn(len(words))])
+			default:
+				b = append(b, l)
+			}
+		}
+		cases = append(cases, pair{a.String(), strings.Join(b, "")})
+	}
+	input, _ := json.Marshal(cases)
+	script := `
+import difflib, json, sys
+out = []
+for c in json.load(sys.stdin):
+    a, b = c["A"], c["B"]
+    out.append(["".join(difflib.unified_diff(a.splitlines(keepends=True), b.splitlines(keepends=True), "a/f", "b/f")),
+                a.splitlines(keepends=True)])
+json.dump(out, sys.stdout)
+`
+	cmd := exec.Command(python, "-c", script)
+	cmd.Stdin = strings.NewReader(string(input))
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want [][2]json.RawMessage
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cases {
+		var diff string
+		var split []string
+		_ = json.Unmarshal(want[i][0], &diff)
+		_ = json.Unmarshal(want[i][1], &split)
+		if got := SplitLinesKeepEnds(c.A); strings.Join(got, "|") != strings.Join(split, "|") || len(got) != len(split) {
+			t.Fatalf("case %d: splitlines %q, want %q", i, got, split)
+		}
+		if got := UnifiedDiff(SplitLinesKeepEnds(c.A), SplitLinesKeepEnds(c.B), "a/f", "b/f"); got != diff {
+			t.Fatalf("case %d: diff\n%s\nwant\n%s", i, got, diff)
+		}
+	}
+}

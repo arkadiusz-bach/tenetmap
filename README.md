@@ -382,7 +382,13 @@ For the second agent, use `/data/agent-b.token`. After the rotation, load the cl
 docker compose exec -T tenetmap python -m unittest discover -s tests -v
 ```
 
-CI in `.github/workflows/ci.yml` runs the Python and JS tests and builds the frontend and the image. On a fresh container it runs the MCP scenario in both protocol versions, the export and import of a project, and the approval of an agent's draft in a browser (`tests/e2e_scenario.py`). The commands that run this scenario locally are at the top of that file.
+The Go code (the move from Python to Go, see [docs/go.md](docs/go.md)) has its own tests. They need Go 1.26 or newer, and python3 for the parity and contract tests:
+
+```sh
+go test ./...
+```
+
+CI in `.github/workflows/ci.yml` runs the Python, Go and JS tests and builds the frontend and the image. On a fresh container it runs the MCP scenario in both protocol versions, the export and import of a project, and the approval of an agent's draft in a browser (`tests/e2e_scenario.py`). The commands that run this scenario locally are at the top of that file.
 
 The store tests use separate temporary databases. They cover a stale map version, double acceptance, atomic operations, a concurrent claim of a task, draft revisions and keeping a task after its group is deleted.
 
