@@ -1,0 +1,1203 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
+  Minus, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, X,
+} from 'lucide-react';
+import { t } from './i18n.mjs';
+import {
+  assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
+  tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
+} from './system.mjs';
+import './system.css';
+
+// The System view: the project's model by services, from the overview of services and exchanges down to the
+// sequence of one step. The model comes from GET /api/projects/{id}/units; the place in it is the location hash
+// (#u-srv, #f-srv-http-claim, #k-srv-http-claim-2), so every element has its own address, and a task pinned to
+// it carries the anchor unit:<address>.
+
+// ---------- the model, shared by the menu and the page
+const cache = new Map();
+const listeners = new Set();
+async function loadUnits(pid) {
+  try {
+    const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units');
+    const data = await res.json();
+    cache.set(pid, res.ok ? { data } : { error: data.error || t('Connection error.') });
+  } catch (e) {
+    cache.set(pid, { error: e.message });
+  }
+  listeners.forEach((fn) => fn());
+}
+export function useUnits(pid) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const fn = () => tick((n) => n + 1);
+    listeners.add(fn);
+    if (pid && !cache.has(pid)) {
+      cache.set(pid, { loading: true });
+      loadUnits(pid);
+    }
+    return () => listeners.delete(fn);
+  }, [pid]);
+  const entry = cache.get(pid) || { loading: true };
+  const ix = useMemo(() => indexUnits(entry.data?.units || {}), [entry.data]);
+  return { ...entry, ix, reload: () => loadUnits(pid) };
+}
+
+export function useSystemRoute() {
+  const [route, setRoute] = useState(() => routeOf(location.hash));
+  useEffect(() => {
+    const on = () => setRoute(routeOf(location.hash));
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return route;
+}
+const go = (route) => {
+  if (location.hash.slice(1) !== route) location.hash = route;
+};
+
+const SERVICE_COLORS = { srv: 'var(--sys-srv)', web: 'var(--sys-web)', hdr: 'var(--sys-hdr)', cli: 'var(--sys-cli)', db: 'var(--sys-db)' };
+const colorOf = (id) => SERVICE_COLORS[id] || 'var(--sys-ext)';
+const STATE_LABELS = {
+  kod: t('in the code'),
+  plan: t('from the plan'),
+  zal: t('assumed'),
+  brak: t('not in the code'),
+};
+const STATE_HINTS = {
+  kod: t('Confirmed in the code, with the file and line.'),
+  plan: t('From the plan, the roadmap or decisions; to check against the code.'),
+  zal: t('Assumed in the model; to check against the code.'),
+  brak: t('In the plan, not in the code yet.'),
+};
+function StateBadge({ v }) {
+  if (!STATE_LABELS[v]) return null;
+  return <span className={'sys-badge s-' + v} title={STATE_HINTS[v]}>{STATE_LABELS[v]}</span>;
+}
+const KIND_LABELS = {
+  'service:usluga': t('Service'),
+  'service:dane': t('Data store'),
+  'service:lib': t('Shared part'),
+  'service:zewn': t('External system'),
+  thread: t('Thread'),
+  function: t('Function'),
+  exchange: t('Exchange between services'),
+  scenario: t('Exchange step by step'),
+  meeting: t('Meeting point of threads'),
+};
+const kindLabel = (d) =>
+  d.kind === 'step' ? t('Step {number} of {count}', { number: d.number, count: d.of }) : KIND_LABELS[d.kind] || d.kind;
+const CHECKS = {
+  service: t('Name the folder and the entry point of the program; confirm that every file of code belongs to this one service.'),
+  library: t('List the shared packages and the programs that compile them in.'),
+  thread: t('Name the place where the thread starts (go …, a loop, a handler) with the file and line.'),
+  function: t('Confirm the entry point and the order of the steps in the code.'),
+  step: t('Name the function and the lines of this step; check that its calls match the sequence.'),
+  exchange: t('Name the client and the handler on both sides (route, MCP tool, command).'),
+  scenario: t('Go through the scenario in the application and compare the order of the calls.'),
+  meeting: t('Name the channel, lock or write through which the threads meet.'),
+};
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// ---------- a diagram that pans and zooms
+function PanCanvas({ width, height, overview = false, resetKey, children }) {
+  const box = useRef(null);
+  const svg = useRef(null);
+  const z = useRef({ s: 1, tx: 0, ty: 0, fit: true });
+  const drag = useRef(null);
+  const moved = useRef(false);
+  const [label, setLabel] = useState('100%');
+  const apply = () => {
+    const cv = box.current;
+    const el = svg.current;
+    if (!cv || !el) return;
+    const v = z.current;
+    if (v.fit) {
+      const cw = cv.clientWidth;
+      if (!overview) {
+        const k0 = Math.min(1, (cw - 24) / width);
+        cv.style.height = Math.round(Math.max(220, Math.min(height * k0 + 56, innerHeight * 0.78))) + 'px';
+      }
+      const ch = cv.clientHeight;
+      const k = overview ? Math.min(cw / (width + 20), ch / (height + 20)) : Math.min(1, (cw - 24) / width, (ch - 56) / height);
+      v.s = k;
+      v.tx = overview ? (cw - width * k) / 2 : Math.max(12, (cw - width * k) / 2);
+      v.ty = overview ? (ch - height * k) / 2 : 12;
+      v.fit = false;
+    }
+    el.style.transform = `translate(${v.tx}px,${v.ty}px) scale(${v.s})`;
+    if (overview) {
+      el.classList.toggle('far', v.s < 0.5);
+      el.style.setProperty('--fs', (15 / v.s).toFixed(1));
+    }
+    setLabel(Math.round(v.s * 100) + '%');
+  };
+  const zoomBy = (f, cx, cy) => {
+    const cv = box.current;
+    const v = z.current;
+    if (cx == null) {
+      cx = cv.clientWidth / 2;
+      cy = cv.clientHeight / 2;
+    }
+    const ns = Math.min(3, Math.max(0.1, v.s * f));
+    v.tx = cx - ((cx - v.tx) * ns) / v.s;
+    v.ty = cy - ((cy - v.ty) * ns) / v.s;
+    v.s = ns;
+    apply();
+  };
+  const fit = () => {
+    z.current.fit = true;
+    apply();
+  };
+  useLayoutEffect(fit, [resetKey, width, height]);
+  useEffect(() => {
+    const cv = box.current;
+    const wheel = (ev) => {
+      if (!overview && !ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      const r = cv.getBoundingClientRect();
+      zoomBy(ev.deltaY < 0 ? 1.12 : 0.89, ev.clientX - r.left, ev.clientY - r.top);
+    };
+    const resize = () => fit();
+    cv.addEventListener('wheel', wheel, { passive: false });
+    const observer = new ResizeObserver(resize);
+    observer.observe(cv);
+    return () => {
+      cv.removeEventListener('wheel', wheel);
+      observer.disconnect();
+    };
+  }, [overview]);
+  return (
+    <div
+      ref={box}
+      className={'sys-canvas' + (overview ? ' overview' : '')}
+      onPointerDown={(ev) => {
+        if (ev.target.closest('.sys-zoom') || ev.button !== 0) return;
+        moved.current = false;
+        drag.current = { x: ev.clientX, y: ev.clientY, tx: z.current.tx, ty: z.current.ty };
+      }}
+      onPointerMove={(ev) => {
+        const d = drag.current;
+        if (!d) return;
+        const dx = ev.clientX - d.x;
+        const dy = ev.clientY - d.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) {
+          if (!moved.current) box.current.setPointerCapture?.(ev.pointerId);
+          moved.current = true;
+        }
+        if (moved.current) {
+          z.current.tx = d.tx + dx;
+          z.current.ty = d.ty + dy;
+          apply();
+        }
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onClickCapture={(ev) => {
+        if (moved.current) {
+          ev.stopPropagation();
+          moved.current = false;
+        }
+      }}
+    >
+      <svg ref={svg} viewBox={`0 0 ${width} ${height}`} width={width} height={height}>
+        {children}
+      </svg>
+      <div className="sys-zoom">
+        <button type="button" className="btn small" aria-label={t('Zoom out')} onClick={() => zoomBy(0.8)}>
+          <Minus size={14} />
+        </button>
+        <button type="button" className="btn small" onClick={fit} title={t('Fit the whole diagram')}>
+          <Maximize2 size={14} /> {label}
+        </button>
+        <button type="button" className="btn small" aria-label={t('Zoom in')} onClick={() => zoomBy(1.25)}>
+          <Plus size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const Arrowhead = ({ id, fill = 'var(--muted)' }) => (
+  <defs>
+    <marker id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0L10,5L0,10z" fill={fill} />
+    </marker>
+  </defs>
+);
+const stateClass = (v) => (v === 'zal' ? ' zal' : v === 'brak' ? ' brak' : '');
+// One click selects an element and shows it in the panel; a double click opens its page.
+const pick = (address, ctx) => ({
+  className: 'clk' + (ctx.sel === address ? ' sel' : ''),
+  onClick: (ev) => {
+    ev.stopPropagation();
+    ctx.select(ctx.sel === address ? null : address);
+  },
+  onDoubleClick: ctx.open ? () => ctx.open(address) : undefined,
+});
+
+// ---------- the overview: services as blocks, exchanges as arrows
+function Overview({ ix, ctx }) {
+  const exchanges = ix.exchanges.map((x) => {
+    const pts = x.pts || [];
+    if (pts.length < 2) return null;
+    const d = 'M' + pts.map((p) => p.join(',')).join('L');
+    const lp = x.lp || [(pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2];
+    const w1 = x.pr || '';
+    const w2 = short(x.w || '', 30);
+    const W = Math.max(w1.length, w2.length) * 6.1 + 16;
+    return (
+      <g key={x.id} {...pick(x.id, { ...ctx, open: null })}>
+        <path d={d} className="arr" markerEnd="url(#sys-ah)" markerStart={x.both ? 'url(#sys-ah)' : undefined} />
+        <path d={d} stroke="transparent" strokeWidth="14" fill="none" />
+        <g className="near">
+          <rect className="lbl" x={lp[0] - W / 2} y={lp[1] - 17} width={W} height="34" rx="6" />
+          <text x={lp[0]} y={lp[1] - 3} textAnchor="middle" fontSize="11" fontWeight="600">{w1}</text>
+          <text x={lp[0]} y={lp[1] + 11} textAnchor="middle" fontSize="10.5" className="mut">{w2}</text>
+        </g>
+      </g>
+    );
+  });
+  const blocks = ix.services.map((s) => {
+    if (s.x == null) return null;
+    const ext = s.k === 'zewn';
+    const lib = s.k === 'lib';
+    const count = tasksAt(ix, ctx.tasks, 'u-' + s.id, true).length;
+    const procs = [];
+    let y = s.y + 62;
+    for (const p of s.procs || []) {
+      const threads = p.threads || [];
+      procs.push(<text key={p.id + 'n'} x={s.x + 18} y={y + 4} fontSize="11" className="mut mono near">{p.n}</text>);
+      y += 12;
+      const ph = threads.length * (s.id === 'srv' ? 70 : Math.min(52, (s.h - 90) / Math.max(1, threads.length)));
+      procs.push(<rect key={p.id + 'r'} x={s.x + 14} y={y} width={s.w - 28} height={ph + 8} rx="8" fill="none" stroke="var(--line)" className="near" />);
+      y += 6;
+      const rh = ph / Math.max(1, threads.length);
+      for (const th of threads) {
+        const names = (th.f || []).map((f) => ix.fn.get(f)?.n || f).join(' · ');
+        const a = 't-' + s.id + '-' + th.id;
+        procs.push(
+          <g key={a} {...pick(a, { ...ctx, open: null })}>
+            <rect className="box soft near" x={s.x + 20} y={y} width={s.w - 40} height={rh - 6} rx="6" />
+            <text className="near" x={s.x + 30} y={y + 17} fontSize="12.5" fontWeight="600">{th.n}{th.par ? ' ⫴' : ''}</text>
+            <text className="near mut" x={s.x + s.w - 30} y={y + 17} fontSize="11" textAnchor="end">
+              {t('{count} functions', { count: (th.f || []).length })}
+            </text>
+            {rh > 40 && <text className="near mut" x={s.x + 30} y={y + 34} fontSize="10.5">{short(names, Math.floor(s.w / 5.6))}</text>}
+          </g>,
+        );
+        y += rh;
+      }
+      y += 10;
+    }
+    const threads = threadsOf(s);
+    const functions = threads.reduce((n, th) => n + (th.f || []).length, 0);
+    return (
+      <g key={s.id} {...pick('u-' + s.id, { ...ctx, open: isProgram(s) ? ctx.open : null })}>
+        <rect className={'box' + stateClass(s.v)} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
+          strokeDasharray={ext || lib ? '6 5' : undefined} style={ext ? { fill: 'var(--soft)' } : undefined} />
+        {!ext && <rect x={s.x} y={s.y} width="6" height={s.h} rx="3" fill={colorOf(s.id)} />}
+        <text className="near" x={s.x + 18} y={s.y + 28} fontSize={ext ? 15 : 17} fontWeight="700">{s.n}</text>
+        <text className="near mut" x={s.x + 18} y={s.y + 46} fontSize="11.5">{short(s.tech || '', Math.floor(s.w / 6.2))}</text>
+        <text className="farv" x={s.x + 12} y={s.y + Math.min(s.h / 2, 70)} style={{ fontSize: `calc(var(--fs, 30) * ${ext ? 0.8 : 1}px)` }} fontWeight="700">
+          {s.sh || s.n}
+        </text>
+        {threads.length > 0 && (
+          <text className="farv mut" x={s.x + 12} y={s.y + Math.min(s.h / 2, 70)} dy="1.4em" style={{ fontSize: 'calc(var(--fs, 30) * 0.7px)' }}>
+            {t('{threads} threads · {functions} functions', { threads: threads.length, functions })}
+          </text>
+        )}
+        {count > 0 && <text className="near acc" x={s.x + s.w - 12} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
+        {procs}
+      </g>
+    );
+  });
+  const W = Math.max(400, ...ix.services.filter((s) => s.x != null).map((s) => s.x + s.w + 40));
+  const H = Math.max(300, ...ix.services.filter((s) => s.x != null).map((s) => s.y + s.h + 60));
+  return (
+    <PanCanvas width={W} height={H} overview resetKey="overview">
+      <Arrowhead id="sys-ah" />
+      <g style={{ color: 'var(--muted)' }}>{exchanges}</g>
+      {blocks}
+    </PanCanvas>
+  );
+}
+
+// ---------- a service: threads side by side (parallel goroutines) or one thread in order
+function ServiceDiagram({ ix, s, ctx }) {
+  const threads = threadsOf(s);
+  if (!threads.length) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
+  const CW = 230, GAP = 56, CH = 70, CG = 26, TOP = 70, L = 30;
+  const pos = {};
+  let maxY = 0;
+  threads.forEach((th, i) =>
+    (th.f || []).forEach((f, j) => {
+      pos[th.id + '|' + f] = { x: L + i * (CW + GAP), y: TOP + j * (CH + CG) };
+      maxY = Math.max(maxY, TOP + j * (CH + CG) + CH);
+    }),
+  );
+  const W = L * 2 + threads.length * CW + (threads.length - 1) * GAP;
+  const H = maxY + (threads.length > 1 ? 150 : 40);
+  const meetings = s.id === 'srv' ? ix.sync : [];
+  return (
+    <PanCanvas width={W} height={H} resetKey={'u-' + s.id}>
+      <Arrowhead id="sys-ah2" />
+      <rect x="8" y="8" width={W - 16} height={H - 16} rx="12" fill="none" stroke="var(--line)" strokeDasharray="5 5" />
+      <text x="20" y="28" fontSize="12" className="mut mono">{s.procs?.[0]?.n}</text>
+      {threads.map((th, i) => {
+        const x = L + i * (CW + GAP);
+        const a = 't-' + s.id + '-' + th.id;
+        return (
+          <g key={th.id}>
+            <g {...pick(a, { ...ctx, open: null })}>
+              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
+              <text x={x} y="58" fontSize="14" fontWeight="700">{th.n}{th.par ? ' ⫴' : ''}</text>
+            </g>
+            {(th.f || []).map((f, j) => {
+              const F = ix.fn.get(f);
+              const p = pos[th.id + '|' + f];
+              if (!F) return null;
+              const count = tasksAt(ix, ctx.tasks, 'f-' + f, true).length;
+              return (
+                <g key={f}>
+                  {j > 0 && !th.par && <path d={`M${p.x + CW / 2},${p.y - CG + 2}V${p.y - 3}`} className="arr" markerEnd="url(#sys-ah2)" />}
+                  <g {...pick('f-' + f, ctx)}>
+                    <rect className={'box' + stateClass(F.v)} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
+                    <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
+                    <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, 30)}</text>
+                    <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', 34)}</text>
+                    <text x={p.x + 14} y={p.y + 59} fontSize="11" className="mut">
+                      {t('{count} steps', { count: (F.steps || []).length })}
+                      {count > 0 && <tspan className="acc">{' · ' + t('{count} tasks', { count })}</tspan>}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+      {meetings.map((y, k) => {
+        const pa = pos[y.a[0] + '|' + y.a[1]];
+        const pb = pos[y.b[0] + '|' + y.b[1]];
+        if (!pa || !pb) return null;
+        const [A, B] = pa.x < pb.x ? [pa, pb] : [pb, pa];
+        const ya = A.y + CH / 2 + 8, yb = B.y + CH / 2 - 8, mx = (A.x + CW + B.x) / 2, my = (ya + yb) / 2;
+        return (
+          <g key={y.id} {...pick('s-' + y.id, { ...ctx, open: null })}>
+            <path className="sys-sync" d={`M${A.x + CW},${ya}H${mx}V${yb}H${B.x}`} />
+            <rect className="syncd" x={mx - 11} y={my - 11} width="22" height="22" transform={`rotate(45 ${mx} ${my})`} />
+            <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fontWeight="700" className="red">{k + 1}</text>
+          </g>
+        );
+      })}
+      <text x={L} y={threads.length > 1 ? H - 60 : H - 14} fontSize="12" className="mut">
+        {threads.length > 1
+          ? t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.')
+          : t('One thread: the functions in order, as a user or a command goes through them.')}
+      </text>
+    </PanCanvas>
+  );
+}
+
+// ---------- a function as an activity: steps in the lanes of their participants
+function Activity({ ix, f, focus, ctx }) {
+  const lanes = f.lanes || [];
+  const LW = 168, TOP = 58, RH = 84, BW = 150, BH = 58, L = 46;
+  const W = L + lanes.length * LW + 16;
+  const H = TOP + (f.steps || []).length * RH + 14;
+  const cx = (i) => L + Math.max(0, lanes.indexOf(f.steps[i].lane)) * LW + LW / 2;
+  return (
+    <PanCanvas width={W} height={H} resetKey={'a-' + f.id + '-' + (focus || 0)}>
+      <Arrowhead id="sys-ah3" />
+      {lanes.map((l, i) => {
+        const x = L + i * LW;
+        const p = ix.participants[l] || { n: l };
+        return (
+          <g key={l}>
+            <rect className={i % 2 ? 'lane2' : 'lane'} x={x} y="6" width={LW} height={H - 12} rx="6" />
+            <text x={x + LW / 2} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{p.n}</text>
+            <text x={x + LW / 2} y="42" textAnchor="middle" fontSize="10.5" className="mut">{p.s}</text>
+          </g>
+        );
+      })}
+      {f.steps.map((s, i) => {
+        if (!i) return null;
+        const x1 = cx(i - 1), y1 = TOP + (i - 1) * RH + BH, x2 = cx(i), y2 = TOP + i * RH;
+        return <path key={'e' + i} className="arr" d={`M${x1},${y1}V${(y1 + y2) / 2}H${x2}V${y2 - 2}`} markerEnd="url(#sys-ah3)" />;
+      })}
+      {f.steps.map((s, i) => {
+        const a = 'k-' + f.id + '-' + (i + 1);
+        const x = cx(i) - BW / 2, y = TOP + i * RH;
+        const count = tasksAt(ix, ctx.tasks, a).length;
+        const on = ctx.sel === a || focus === i + 1;
+        const cut = s.n.length > 21 ? s.n.lastIndexOf(' ', 21) : -1;
+        const name = cut > 0 ? [s.n.slice(0, cut), short(s.n.slice(cut + 1), 22)] : [short(s.n, 22)];
+        const props = pick(a, ctx);
+        return (
+          <g key={a} {...props} className={props.className + (on ? ' sel' : '')} opacity={focus && focus !== i + 1 ? 0.45 : 1}>
+            <rect className={'box' + stateClass(s.v || 'zal') + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
+            <text x={x + 10} y={y + 16} fontSize="10.5" className="mut">
+              {i + 1}{s.dec ? ' · ◇ ' + short(s.dec, 16) : ''}{s.sync ? ' · ◆' : ''}
+            </text>
+            {name.map((line, j) => (
+              <text key={j} x={x + 10} y={y + 32 + j * 14} fontSize="12.5" fontWeight="600">{line}</text>
+            ))}
+            {count > 0 && <text x={x + BW - 8} y={y + BH - 6} textAnchor="end" fontSize="10.5" className="acc">{t('{count} tasks', { count })}</text>}
+          </g>
+        );
+      })}
+    </PanCanvas>
+  );
+}
+
+// ---------- a sequence: a lane for each participant, the calls grouped by the step that makes them
+function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }) {
+  const G = 140, TOP = 64, RH = 40;
+  const LW = Math.max(140, Math.min(lw, (ctx.width - 60 - G - 20) / Math.max(1, lanes.length)));
+  const xi = Object.fromEntries(lanes.map((l, i) => [l, G + i * LW + LW / 2]));
+  const W = G + lanes.length * LW + 20;
+  const H = TOP + messages.length * RH + 30;
+  const groups = [];
+  for (let i = 0; i < messages.length; ) {
+    let j = i;
+    while (j + 1 < messages.length && messages[j + 1].group === messages[i].group) j++;
+    groups.push([i, j]);
+    i = j + 1;
+  }
+  return (
+    <PanCanvas width={W} height={H} resetKey={resetKey}>
+      <Arrowhead id="sys-ah4" fill="var(--ink)" />
+      {lanes.map((l) => {
+        const x = xi[l];
+        const p = ix.participants[l] || { n: l };
+        return (
+          <g key={l}>
+            <line className="life" x1={x} y1={TOP - 12} x2={x} y2={H - 8} />
+            <rect className="box" x={x - LW / 2 + 8} y="8" width={LW - 16} height="42" rx="8" style={{ stroke: colorOf(p.svc) }} />
+            <text x={x} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{short(p.n, Math.floor(LW / 7.5))}</text>
+            <text x={x} y="41" textAnchor="middle" fontSize="10.5" className="mut">{short(p.s || '', Math.floor(LW / 6))}</text>
+          </g>
+        );
+      })}
+      {groups.map(([a, b]) => {
+        const m = messages[a];
+        const y1 = TOP + a * RH - 4, y2 = TOP + (b + 1) * RH - 8;
+        const on = ctx.sel === m.group;
+        const dim = link && ctx.sel?.startsWith('k-') && !on;
+        const props = pick(m.group, ctx);
+        return (
+          <g key={a} {...props} className={props.className + ' grp' + (on ? ' hi' : '') + (dim ? ' dim' : '')}>
+            <rect className="grpbox" x="6" y={y1} width={W - 12} height={y2 - y1} rx="8" />
+            <text x="16" y={y1 + 18} fontSize="11.5" fontWeight="700">
+              {typeof m.groupTitle === 'number' ? t('Step {number}', { number: m.groupTitle }) : short(String(m.groupTitle), 18)}
+            </text>
+            <text x="16" y={y1 + 33} fontSize="10.5" className="mut">{short(m.groupNote || '', 20)}</text>
+            {messages.slice(a, b + 1).map((q, r) => {
+              const y = TOP + (a + r) * RH + 14;
+              const x1 = xi[q.from], x2 = xi[q.to];
+              if (x1 == null || x2 == null) return null;
+              if (q.from === q.to)
+                return (
+                  <g key={r}>
+                    <path className="arr ink" d={`M${x1},${y - 6}h34v14h-30`} markerEnd="url(#sys-ah4)" />
+                    <text x={x1 + 40} y={y + 4} fontSize="11.5" className="mono">{q.label}</text>
+                  </g>
+                );
+              const max = Math.abs(x2 - x1) / 6.6;
+              return (
+                <g key={r}>
+                  <path className={'arr ink' + (q.reply ? ' ret' : '')} d={`M${x1},${y}H${x2 + (x2 > x1 ? -3 : 3)}`} markerEnd="url(#sys-ah4)" />
+                  <text x={(x1 + x2) / 2} y={y - 5} textAnchor="middle" fontSize="11.5" className={'mono' + (q.alt ? ' alt' : '')}>
+                    <title>{q.label}</title>
+                    {(q.alt ? t('[no]') + ' ' : '') + (q.label.length > max ? q.label.slice(0, Math.max(6, max - 1)) + '…' : q.label)}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </PanCanvas>
+  );
+}
+
+// ---------- the menu of the System section, in the sidebar of the project
+export function SystemNav({ pid, tasks, active, onOpen }) {
+  const { ix, data } = useUnits(pid);
+  const route = useSystemRoute();
+  const [open, setOpen] = useState(() => new Set(['srv']));
+  const [structure, setStructure] = useState(true);
+  const c = counts(ix);
+  const cur = active ? route : null;
+  const item = (r, Icon, label, n) => (
+    <button key={r} type="button" className={'nav sys-nav' + (cur === r ? ' active' : '')} title={label} aria-label={label} onClick={() => onOpen(r)}>
+      <Icon size={18} />
+      <span>{label}</span>
+      {n > 0 && <b>{n}</b>}
+    </button>
+  );
+  const fnOf = (r) => (r?.startsWith('f-') ? r.slice(2) : r?.startsWith('k-') ? r.slice(2).replace(/-\d+$/, '') : null);
+  const inService = (s) => cur === 'u-' + s.id || ix.functions.some((f) => f.svc === s.id && fnOf(cur) === f.id);
+  return (
+    <section className="navgroup sys-navgroup" aria-label={t('System')}>
+      <small>{t('System').toLocaleUpperCase()}</small>
+      {item('overview', LayoutGrid, t('Overview of services'))}
+      {item('services', Boxes, t('Services'), c.services)}
+      {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
+      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+      {data && ix.services.some(isProgram) && (
+        <div className="sys-tree">
+          <button type="button" className="sys-tree-head" aria-expanded={structure} onClick={() => setStructure(!structure)}>
+            {structure ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t('Structure')}
+          </button>
+          {structure && (
+            <ul>
+              {ix.services.filter(isProgram).map((s) => {
+                const expanded = open.has(s.id) || inService(s);
+                const count = tasksAt(ix, tasks, 'u-' + s.id, true).length;
+                return (
+                  <li key={s.id}>
+                    <div className="sys-tree-row">
+                      <button type="button" className="sys-tog" aria-expanded={expanded}
+                        aria-label={expanded ? t('Collapse') : t('Expand')}
+                        onClick={() => setOpen((o) => {
+                          const n = new Set(o);
+                          n.has(s.id) ? n.delete(s.id) : n.add(s.id);
+                          return n;
+                        })}>
+                        {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                      </button>
+                      <button type="button" className={'sys-tree-item l1' + (cur === 'u-' + s.id ? ' cur' : '')} onClick={() => onOpen('u-' + s.id)}>
+                        <i style={{ background: colorOf(s.id) }} />
+                        <span>{s.n}</span>
+                        {count > 0 && <em>{count}</em>}
+                      </button>
+                    </div>
+                    {expanded &&
+                      threadsOf(s).map((th) => (
+                        <ul key={th.id}>
+                          {threadsOf(s).length > 1 && <li className="sys-tree-thread">{th.n}</li>}
+                          {(th.f || []).map((f) => {
+                            const F = ix.fn.get(f);
+                            if (!F) return null;
+                            return (
+                              <li key={f}>
+                                <button type="button" className={'sys-tree-item l2' + (fnOf(cur) === f ? ' cur' : '')} onClick={() => onOpen('f-' + f)}>
+                                  <span>{F.n}</span>
+                                  <em>{(F.steps || []).length}</em>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ))}
+                  </li>
+                );
+              })}
+              {ix.scenarios.length > 0 && <li className="sys-tree-thread">{t('Exchanges step by step')}</li>}
+              {ix.scenarios.map((s) => (
+                <li key={s.id}>
+                  <button type="button" className={'sys-tree-item l2' + (cur === 'w-' + s.id ? ' cur' : '')} onClick={() => onOpen('w-' + s.id)}>
+                    <span>{s.n}</span>
+                    <em>{(s.m || []).length}</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ---------- the panel at the right: the selected element or the page, its assumptions and tasks
+function Panel({ ix, page, sel, tasks, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
+  const e = (sel && describe(ix, sel)) || page;
+  const [form, setForm] = useState(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setForm(null);
+    setCopied(false);
+  }, [e?.address]);
+  if (!e) return null;
+  const isPage = !sel || sel === page?.address;
+  const service = e.service && ix.service.get(e.service);
+  const stepAs = e.step ? e.step.as || [] : [];
+  const own = e.address && /^[uftkxws]-/.test(e.address) ? tasksAt(ix, tasks, e.address) : [];
+  const below = e.address && /^[utf]-/.test(e.address) ? tasksAt(ix, tasks, e.address, true).filter((task) => !own.includes(task)) : [];
+  const Assumption = ({ a }) => (
+    <div className={'sys-as' + stateClass(a.v) + (a.v === 'plan' ? ' plan' : '')}>
+      {a.t}
+      <small>{[a.id, a.src].filter(Boolean).join(' · ')}</small>
+    </div>
+  );
+  const TaskItem = ({ task }) => (
+    <button type="button" className="sys-task" onClick={() => onOpenTask(task)}>
+      <b>{task.label}</b>
+      <small>
+        {task.id} · {{ todo: t('To do'), in_progress: t('In progress'), blocked: t('Blocked'), review: t('To review'), done: t('Done') }[task.status] || task.status}
+        {task.owner ? ' · ' + task.owner : ''}
+      </small>
+    </button>
+  );
+  const submit = async (ev) => {
+    ev.preventDefault();
+    const f = form;
+    if (![f.label, f.goal, f.scope, f.criteria].every((v) => v.trim())) {
+      setForm({ ...f, error: t('A task needs a title, a goal, a scope and an acceptance criterion.') });
+      return;
+    }
+    const description = '**' + t('Goal.') + '** ' + f.goal.trim() + '\n\n**' + t('Scope.') + '** ' + f.scope.trim();
+    const ok = await onCreateTask({ label: f.label.trim(), anchors: [unitAnchor(e.address)], description, criteria: f.criteria.trim() });
+    if (ok !== false) setForm(null);
+  };
+  return (
+    <aside className="sys-panel" aria-label={t('Details')}>
+      <button type="button" className="btn small sys-panel-close" onClick={onClose} title={t('Hide the panel (key \\)')}>
+        <PanelRightClose size={15} /> {t('Hide')}
+      </button>
+      <div className="sys-kind">
+        {isPage && t('About the page') + ' · '}
+        {e.kindText || kindLabel(e)} <StateBadge v={e.v} />
+      </div>
+      <h3>{e.title}</h3>
+      {e.place && (
+        <div className="sys-place">
+          {e.place.map(([r, label], i) => (
+            <span key={i}>
+              {i > 0 && ' › '}
+              {r ? <a href={'#' + r}>{r === 'overview' ? t('Overview of services') : label}</a> : label}
+            </span>
+          ))}
+        </div>
+      )}
+      <h5>{t('Description')}</h5>
+      <div className="sys-desc">{e.text}</div>
+      {e.run && <div className="sys-place">{t('Runs as: {where}', { where: e.run })}</div>}
+      {e.where && <div className="sys-place">{t('Where: {where}', { where: e.where })}</div>}
+      {e.entry && <div className="sys-place">{t('Entry point:')} <code>{e.entry}</code></div>}
+      {e.ref && <div className="sys-place">{t('In the code:')} <code>{e.ref}</code></div>}
+      {e.note && <div className="sys-place">{e.note}</div>}
+      {e.mechanism && <div className="sys-place">{t('Mechanism: {name}', { name: e.mechanism })}</div>}
+      {(e.code || e.tests) && (
+        <div className="sys-place">
+          {t('Code:')} <code>{[...(e.code || []), ...(e.tests || [])].join(', ')}</code>
+        </div>
+      )}
+      {e.open && e.open !== page?.address && (
+        <p>
+          <a className="btn primary small" href={'#' + e.open}>{t('Open the page')}</a>
+        </p>
+      )}
+      {e.exchange && (
+        <>
+          <h5>{t('Sequence diagrams with this exchange')}</h5>
+          {(e.exchange.sc || []).length ? (
+            e.exchange.sc.map((s) => <div key={s}><a href={'#w-' + s}>{ix.scenario.get(s)?.n || s}</a></div>)
+          ) : (
+            <div className="sys-place">{t('No scenario yet.')}</div>
+          )}
+        </>
+      )}
+      {e.meeting && ix.meeting.get(e.meeting) && e.kind === 'step' && (
+        <>
+          <h5>{t('Meeting point')}</h5>
+          <div className="sys-desc">
+            <button type="button" className="linkish" onClick={() => onSelect('s-' + e.meeting, 'u-' + e.service)}>
+              {describe(ix, 's-' + e.meeting)?.title}
+            </button>
+            : {ix.meeting.get(e.meeting).t}
+          </div>
+        </>
+      )}
+      {e.step && (
+        <>
+          <h5>{t('Part of the sequence')}</h5>
+          <div className="sys-place">
+            {functionMessages(e.fn, e.number).map((q, i) => (
+              <div key={i}>
+                {(ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to) + ': '}
+                <code>{q.label}</code>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <h5>{t('Assumptions')}</h5>
+      {e.step && (
+        <>
+          <div className="sys-kind">{t('Step ({count})', { count: stepAs.length })}</div>
+          {stepAs.length ? stepAs.map((text, i) => <Assumption key={i} a={{ t: text, v: e.step.v, src: '' }} />) : (
+            <div className="sys-place">{t('The step has no assumptions of its own.')}</div>
+          )}
+        </>
+      )}
+      {service && (service.as || []).length > 0 && (
+        <details open={!e.step}>
+          <summary>{t('Service: {name} ({count})', { name: service.n, count: service.as.length })}</summary>
+          {service.as.map((a, i) => <Assumption key={i} a={a} />)}
+        </details>
+      )}
+      <details open={!service}>
+        <summary>{t('Project ({count})', { count: (ix.project.assumptions || []).length })}</summary>
+        {(ix.project.assumptions || []).map((a, i) => <Assumption key={i} a={a} />)}
+      </details>
+      {e.address && /^[uftkxws]-/.test(e.address) && (
+        <>
+          <h5>
+            {t('Tasks')}
+            <button type="button" className="btn small" disabled={busy}
+              onClick={() => setForm(form ? null : { label: '', goal: '', scope: '', criteria: '' })}>
+              {t('Pin a task')}
+            </button>
+          </h5>
+          {form && (
+            <form className="sys-form" onSubmit={submit}>
+              <label>{t('Title')}<input value={form.label} onChange={(ev) => setForm({ ...form, label: ev.target.value })} required /></label>
+              <label>{t('Goal')}<textarea value={form.goal} onChange={(ev) => setForm({ ...form, goal: ev.target.value })} required /></label>
+              <label>{t('Scope')}<textarea value={form.scope} onChange={(ev) => setForm({ ...form, scope: ev.target.value })} required /></label>
+              <label>{t('Acceptance criterion')}<textarea value={form.criteria} onChange={(ev) => setForm({ ...form, criteria: ev.target.value })} required /></label>
+              {form.error && <div className="sys-err">{form.error}</div>}
+              <div className="sys-row">
+                <button type="submit" className="btn primary small" disabled={busy}>{t('Save')}</button>
+                <button type="button" className="btn small" onClick={() => setForm(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          )}
+          {own.map((task) => <TaskItem key={task.id} task={task} />)}
+          {!own.length && !form && <div className="sys-place">{t('No tasks are pinned here.')}</div>}
+          {below.length > 0 && (
+            <details>
+              <summary>{t('Tasks further down ({count})', { count: below.length })}</summary>
+              {below.map((task) => <TaskItem key={task.id} task={task} />)}
+            </details>
+          )}
+        </>
+      )}
+      {e.check && e.v !== 'kod' && CHECKS[e.check] && (
+        <>
+          <h5>{t('To verify with the code')}</h5>
+          <div className="sys-as zal">{CHECKS[e.check]}</div>
+        </>
+      )}
+      {e.address && /^[uftkxws]-/.test(e.address) && (
+        <>
+          <h5>{t('Fixed address (task anchor)')}</h5>
+          <div className="sys-addr">
+            <code>{unitAnchor(e.address)}</code>
+            <button type="button" className="btn small" onClick={() => {
+              try {
+                navigator.clipboard.writeText(unitAnchor(e.address)).then(() => setCopied(true), () => {});
+              } catch {}
+            }}>
+              <Copy size={13} /> {copied ? t('Copied') : t('Copy')}
+            </button>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
+// ---------- the floating window with the steps of the page
+function readJSON(key, fallback) {
+  try {
+    return { ...fallback, ...(JSON.parse(localStorage.getItem(key)) || {}) };
+  } catch {
+    return fallback;
+  }
+}
+function saveJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+function StepWindow({ title, steps, sel, win, setWin, onPick }) {
+  const ref = useRef(null);
+  if (!win.open || !steps.length) return null;
+  const x = win.x == null ? Math.max(10, innerWidth - 740) : Math.min(win.x, innerWidth - 120);
+  const y = Math.min(win.y, innerHeight - 60);
+  return (
+    <div ref={ref} className="sys-win" style={{ left: x, top: y }} role="dialog" aria-label={title}>
+      <div
+        className="sys-win-head"
+        onPointerDown={(ev) => {
+          if (ev.target.closest('button')) return;
+          const el = ref.current;
+          const ox = ev.clientX - el.offsetLeft, oy = ev.clientY - el.offsetTop;
+          let last = { x: el.offsetLeft, y: el.offsetTop };
+          const move = (e) => {
+            last = { x: Math.max(0, e.clientX - ox), y: Math.max(52, e.clientY - oy) };
+            el.style.left = last.x + 'px';
+            el.style.top = last.y + 'px';
+          };
+          const up = () => {
+            removeEventListener('pointermove', move);
+            removeEventListener('pointerup', up);
+            setWin((w) => ({ ...w, ...last }));
+          };
+          addEventListener('pointermove', move);
+          addEventListener('pointerup', up);
+        }}
+      >
+        <b>{title}</b>
+        <button type="button" className={win.pin ? 'on' : ''} title={t('A pinned window stays when you go to other pages')}
+          onClick={() => setWin((w) => ({ ...w, pin: !w.pin }))}>
+          {win.pin ? <Pin size={13} /> : <PinOff size={13} />} {win.pin ? t('Pinned') : t('Pin')}
+        </button>
+        <button type="button" aria-label={t('Close')} onClick={() => setWin((w) => ({ ...w, open: false }))}>
+          <X size={14} />
+        </button>
+      </div>
+      <ol>
+        {steps.map((s, i) => (
+          <li key={i} className={s.sel && sel === s.sel ? 'cur' : ''} onClick={() => onPick(s)}>
+            {s.title}
+            <br />
+            <small>{s.sub}</small>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+// ---------- the page
+export default function SystemPage({ pid, tasks, busy, onOpenTask, onCreateTask }) {
+  const { ix, data, error, loading } = useUnits(pid);
+  const route = useSystemRoute();
+  const [sel, setSel] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const [panel, setPanel] = useState(() => readJSON('tenetmap.system.panel', { open: true }).open);
+  const [win, setWinState] = useState(() => readJSON('tenetmap.system.steps', { open: false, pin: false, x: null, y: 140 }));
+  const main = useRef(null);
+  const [width, setWidth] = useState(1100);
+  const setWin = (fn) => setWinState((w) => {
+    const next = typeof fn === 'function' ? fn(w) : fn;
+    saveJSON('tenetmap.system.steps', next);
+    return next;
+  });
+  const togglePanel = () => setPanel((open) => {
+    saveJSON('tenetmap.system.panel', { open: !open });
+    return !open;
+  });
+  const previous = useRef(route);
+  useEffect(() => {
+    if (previous.current === route) return;
+    previous.current = route;
+    const pre = sessionStorage.getItem('tenetmap.system.preselect');
+    sessionStorage.removeItem('tenetmap.system.preselect');
+    setSel(pre || null);
+    if (!win.pin && win.open) setWin((w) => ({ ...w, open: false }));
+  }, [route]);
+  useEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [data]);
+  useEffect(() => {
+    const key = (ev) => {
+      if (ev.key === '\\' && !ev.target.closest('input,textarea,select,[contenteditable="true"]')) togglePanel();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
+
+  if (loading) return <section className="sys-empty"><p>{t('Loading…')}</p></section>;
+  if (error) return <section className="sys-empty"><p className="sys-err">{error}</p></section>;
+  if (!ix.services.length)
+    return (
+      <section className="sys-empty">
+        <Boxes size={28} />
+        <h3>{t('The project has no model of services yet')}</h3>
+        <p>{t('An agent writes it with the MCP tool put_units, or a person with PUT /api/projects/{id}/units. It describes the services of the code, their threads, functions and steps.', { id: pid })}</p>
+      </section>
+    );
+
+  const ctx = { sel, select: setSel, open: go, tasks, width };
+  const selectAt = (address, pageRoute) => {
+    if (pageRoute && pageRoute !== route) {
+      sessionStorage.setItem('tenetmap.system.preselect', address);
+      go(pageRoute);
+    } else setSel(address);
+  };
+  const c = counts(ix);
+  let pg = null;
+  const listPage = (address, title, text, kind = t('List')) => ({ address, title, text, kindText: kind });
+  if (route === 'overview') {
+    pg = {
+      title: t('Services and exchanges'),
+      lead: t('Services are programs that run on their own; arrows say what flows between them. Click a block, a thread or an arrow; a double click opens the page of a service. Zoom out to keep only titles and numbers.'),
+      body: <Overview ix={ix} ctx={ctx} />,
+      steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
+      stepsTitle: t('Exchanges step by step'),
+      page: listPage('overview', t('Overview of services'),
+        t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
+    };
+  } else if (route.startsWith('u-')) {
+    const s = ix.service.get(route.slice(2));
+    if (s) {
+      const multi = threadsOf(s).length > 1;
+      pg = {
+        title: s.n,
+        lead: [s.tech, s.run].filter(Boolean).join(' · ') + '. ' +
+          (multi ? t('Many threads run in parallel; red diamonds are where they meet.') : t('One thread: the functions in order.')) +
+          ' ' + t('A double click opens a function.'),
+        crumbs: [['overview', t('Overview of services')]],
+        body: <ServiceDiagram ix={ix} s={s} ctx={ctx} />,
+        steps: threadsOf(s).flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: th.n, go: 'f-' + f }))),
+        stepsTitle: t('Functions in order'),
+        page: describe(ix, route),
+      };
+    }
+  } else if (route.startsWith('f-')) {
+    const f = ix.fn.get(route.slice(2));
+    if (f) {
+      const messages = functionMessages(f);
+      const th = threadOf(ix, f.svc, f.th);
+      pg = {
+        title: f.n,
+        lead: f.goal,
+        entry: f.entry,
+        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
+        body: (
+          <>
+            <div className="sys-sec"><h2>{t('Activity')}</h2><span>{t('steps in the lanes of their participants; a click marks the step and its part of the sequence, a double click opens the step')}</span></div>
+            <Activity ix={ix} f={f} ctx={ctx} />
+            <div className="sys-sec"><h2>{t('Sequence, step by step')}</h2><span>{t('the same steps as the activity; each step is one part')}</span></div>
+            <Sequence ix={ix} lanes={lanesOf(f.lanes, messages)} messages={messages} ctx={ctx} link resetKey={'s-' + f.id} />
+          </>
+        ),
+        steps: f.steps.map((s, i) => ({ title: s.n, sub: ix.participants[s.lane]?.n || s.lane, sel: 'k-' + f.id + '-' + (i + 1) })),
+        stepsTitle: t('What happens step by step'),
+        page: describe(ix, route),
+      };
+    }
+  } else if (route.startsWith('k-')) {
+    const d = describe(ix, route);
+    if (d) {
+      const f = d.fn, n = d.number;
+      const messages = functionMessages(f, n);
+      pg = {
+        title: t('Step {number}. {name}', { number: n, name: d.title }),
+        lead: t('The description of the step is in the panel. Here are its part of the sequence and its place in the function.'),
+        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
+        body: (
+          <>
+            <div className="sys-stepnav">
+              {n > 1 && <a className="btn small" href={'#k-' + f.id + '-' + (n - 1)}>← {t('Step {number}', { number: n - 1 })}</a>}
+              {n < f.steps.length && <a className="btn small" href={'#k-' + f.id + '-' + (n + 1)}>{t('Step {number}', { number: n + 1 })} →</a>}
+              <a className="btn small" href={'#f-' + f.id}>{t('The whole function')}</a>
+            </div>
+            <div className="sys-sec"><h2>{t('Sequence of the step')}</h2><span>{t('{count} calls', { count: messages.length })}{d.decision ? ' · ' + t('decision: {name}', { name: d.decision }) : ''}</span></div>
+            <Sequence ix={ix} lanes={lanesOf([], messages)} messages={messages} ctx={ctx} resetKey={route} />
+            <div className="sys-sec"><h2>{t('Place in the function')}</h2><span>{f.n}</span></div>
+            <Activity ix={ix} f={f} focus={n} ctx={ctx} />
+          </>
+        ),
+        steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to) })),
+        stepsTitle: t('Step {number}: the calls in order', { number: n }),
+        page: d,
+      };
+    }
+  } else if (route.startsWith('w-')) {
+    const s = ix.scenario.get(route.slice(2));
+    if (s) {
+      const messages = scenarioMessages(ix, s);
+      pg = {
+        title: s.n,
+        lead: s.d + ' ' + t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.'),
+        crumbs: [['overview', t('Overview of services')]],
+        body: <Sequence ix={ix} lanes={s.lanes} messages={messages} ctx={ctx} link lw={190} resetKey={route} />,
+        steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group })),
+        stepsTitle: t('The exchange in order'),
+        page: describe(ix, route),
+      };
+    }
+  } else if (route === 'services') {
+    const row = (s) => {
+      const threads = threadsOf(s);
+      const n = threads.reduce((k, th) => k + (th.f || []).length, 0);
+      const rel = ix.exchanges.filter((x) => x.a === s.id || x.b === s.id).length;
+      const count = tasksAt(ix, tasks, 'u-' + s.id, true).length;
+      return (
+        <tr key={s.id} className={'clk' + (sel === 'u-' + s.id ? ' selr' : '')} onClick={() => setSel('u-' + s.id)}>
+          <td><i className="sys-dot" style={{ background: colorOf(s.id) }} /><b>{s.n}</b>{isProgram(s) && <> · <a href={'#u-' + s.id} onClick={(ev) => ev.stopPropagation()}>{t('open')}</a></>}</td>
+          <td>{s.tech}</td>
+          <td className="num">{threads.length || ''}</td>
+          <td className="num">{n || ''}</td>
+          <td className="num">{rel}</td>
+          <td className="num">{(s.as || []).length || ''}</td>
+          <td className="num">{count || ''}</td>
+          <td><StateBadge v={s.v} /></td>
+        </tr>
+      );
+    };
+    const group = (label, list) => [
+      <tr key={label} className="grp"><td colSpan="8">{label}</td></tr>,
+      ...list.map(row),
+    ];
+    pg = {
+      title: t('Services'),
+      lead: t('Programs that run on their own and what they talk to. Click a row to see it in the panel.'),
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('Service')}</th><th>{t('Technology')}</th><th className="num">{t('Threads')}</th><th className="num">{t('Functions')}</th><th className="num">{t('Relations')}</th><th className="num">{t('Assumptions')}</th><th className="num">{t('Tasks')}</th><th>{t('State')}</th></tr></thead>
+          <tbody>
+            {group(t('Services'), ix.services.filter(isProgram))}
+            {group(t('Data and shared parts'), ix.services.filter((s) => s.k === 'dane' || s.k === 'lib'))}
+            {group(t('Outside the system'), ix.services.filter((s) => s.k === 'zewn'))}
+          </tbody>
+        </table>
+      ),
+      steps: ix.services.filter(isProgram).map((s) => ({ title: s.n, sub: s.tech, go: 'u-' + s.id })),
+      stepsTitle: t('Services'),
+      page: listPage('services', t('Services'), t('All services, data stores, shared parts and external systems.')),
+    };
+  } else if (route === 'relations') {
+    pg = {
+      title: t('Relations between services'),
+      lead: t('Every arrow of the overview as a row: who talks to whom, with which protocol and what it sends.'),
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Step by step')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+          <tbody>
+            {ix.exchanges.map((x) => (
+              <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
+                <td><i className="sys-dot" style={{ background: colorOf(x.a) }} />{ix.service.get(x.a)?.n || x.a}</td>
+                <td>{x.both ? '⇄' : '→'}</td>
+                <td><i className="sys-dot" style={{ background: colorOf(x.b) }} />{ix.service.get(x.b)?.n || x.b}</td>
+                <td><code>{x.pr}</code></td>
+                <td>{x.w}</td>
+                <td>{(x.sc || []).map((s) => <div key={s}><a href={'#w-' + s} onClick={(ev) => ev.stopPropagation()}>{ix.scenario.get(s)?.n || s}</a></div>)}{!(x.sc || []).length && '—'}</td>
+                <td className="num">{tasksAt(ix, tasks, x.id).length || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ),
+      steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
+      stepsTitle: t('Exchanges step by step'),
+      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} exchanges described step by step.', c)),
+    };
+  } else if (route === 'assumptions') {
+    const rows = assumptionRows(ix).filter((r) => filter === 'all' || r.level === filter);
+    const levels = { project: t('Project'), service: t('Service'), step: t('Step') };
+    pg = {
+      title: t('Assumptions on three levels'),
+      lead: t('Project, service and step. Each assumption stands on one level and has a source. On the pages they are always in the panel.'),
+      tools: (
+        <div className="sys-stepnav" role="group" aria-label={t('Level')}>
+          {[['all', t('All')], ['project', levels.project], ['service', levels.service], ['step', levels.step]].map(([v, label]) => (
+            <button key={v} type="button" className={'btn small' + (filter === v ? ' active' : '')} aria-pressed={filter === v} onClick={() => setFilter(v)}>{label}</button>
+          ))}
+        </div>
+      ),
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('Level')}</th><th>{t('Assumption')}</th><th>{t('Source')}</th><th>{t('State')}</th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td><a href={'#' + r.at}>{levels[r.level]}{r.where ? ': ' + r.where : ''}</a></td>
+                <td>{r.text}</td>
+                <td>{r.source || '—'}</td>
+                <td><StateBadge v={r.v} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ),
+      steps: [],
+      page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
+    };
+  } else if (route === 'verification') {
+    const list = verificationList(ix);
+    const done = list.filter((e) => e.v === 'kod').length;
+    pg = {
+      title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
+      lead: t('“In the code” has a file and line; “not in the code” is only planned; “from the plan” and “assumed” wait for a check.') +
+        (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
+          <tbody>
+            {list.map((e) => (
+              <tr key={e.address} className={'clk' + (sel === e.address ? ' selr' : '')} onClick={() => setSel(e.address)}>
+                <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
+                <td>{kindLabel(e)}</td>
+                <td><StateBadge v={e.v} /></td>
+                <td>{e.ref ? <code>{e.ref}</code> : CHECKS[e.check] || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ),
+      steps: [],
+      page: listPage('verification', t('Verification with the code'), t('The elements of the model to confirm in the code.'), t('Page')),
+    };
+  }
+  if (!pg) {
+    return (
+      <section className="sys-empty">
+        <h3>{t('This element is not in the model')}</h3>
+        <p><code>{route}</code></p>
+        <p><a className="btn small" href="#overview">{t('Overview of services')}</a></p>
+      </section>
+    );
+  }
+  return (
+    <div className={'sys-page' + (panel ? '' : ' panel-closed')}>
+      <main ref={main} className="sys-main" onClick={(ev) => { if (ev.target.closest('svg') && !ev.target.closest('.clk')) setSel(null); }}>
+        <div className="sys-head">
+          <div>
+            {pg.crumbs && (
+              <nav className="sys-crumbs" aria-label={t('Where you are')}>
+                {pg.crumbs.map(([r, label], i) => (
+                  <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
+                ))}
+              </nav>
+            )}
+            <h2 className="sys-title">{pg.title}</h2>
+            <p className="sys-lead">
+              {pg.lead}
+              {pg.entry && <> {t('Entry point:')} <code>{pg.entry}</code>.</>}
+            </p>
+          </div>
+          <div className="sys-tools">
+            {pg.steps.length > 0 && (
+              <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open}
+                title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
+                <ListOrdered size={15} /> {t('Step by step')}
+              </button>
+            )}
+            {!panel && (
+              <button type="button" className="btn small" onClick={togglePanel} title={t('Show the panel (key \\)')}>
+                <PanelRightOpen size={15} /> {t('Panel')}
+              </button>
+            )}
+          </div>
+        </div>
+        {pg.tools}
+        <div className="sys-legend">
+          <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
+          <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
+        </div>
+        {pg.body}
+      </main>
+      {panel && (
+        <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} busy={busy} onClose={togglePanel} onSelect={selectAt}
+          onOpenTask={onOpenTask} onCreateTask={onCreateTask} />
+      )}
+      <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
+        onPick={(s) => (s.go ? go(s.go) : s.sel && setSel(s.sel))} />
+    </div>
+  );
+}

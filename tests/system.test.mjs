@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
+  tasksAt, unitAnchor, verificationList, assumptionRows,
+} from '../src/system.mjs';
+
+const units = {
+  participants: { agent: { n: 'Agent' }, mcp: { n: 'MCP' }, store: { n: 'Store' } },
+  project: { assumptions: [{ id: 'P1', t: 'The map is the source of truth.', src: 'Roadmap', v: 'plan' }] },
+  services: [
+    { id: 'srv', n: 'Server', k: 'usluga', v: 'kod', ref: 'main.go:29', as: [{ id: 'U1', t: 'Go.', src: 'go.mod', v: 'kod' }],
+      procs: [{ id: 'p', n: 'process', threads: [{ id: 'http', n: 'HTTP', f: ['claim'], v: 'kod', par: true }] }] },
+    { id: 'gh', n: 'GitHub', k: 'zewn', as: [], procs: [] },
+  ],
+  functions: [{ id: 'claim', svc: 'srv', th: 'http', n: 'Claim', v: 'kod', lanes: ['agent', 'mcp', 'store'], steps: [
+    { n: 'Authenticate', lane: 'mcp', v: 'plan', as: ['Tokens are hashed.'], seq: [['agent', 'mcp', 'claim_task'], ['mcp', 'agent', 'ok', 1]] },
+    { n: 'Claim', lane: 'store', v: 'kod', as: [], seq: [['mcp', 'store', 'UPDATE', 0, 'alt']], sync: 's1' },
+  ] }],
+  sync: [{ id: 's1', a: ['http', 'claim'], b: ['http', 'claim'], t: 'Shared database.', k: 'SQLite' }],
+  exchanges: [{ id: 'x-agent-srv', a: 'gh', b: 'srv', pr: 'MCP', w: 'tasks', sc: ['flow'] }],
+  scenarios: [{ id: 'flow', n: 'Task', d: 'A task.', lanes: ['agent', 'mcp'], m: [['agent', 'mcp', 'claim_task', 'claim', 1]] }],
+};
+const ix = indexUnits(units);
+
+test('routes come from the hash, with or without the unit: prefix', () => {
+  assert.equal(routeOf('#u-srv'), 'u-srv');
+  assert.equal(routeOf('#unit:k-claim-2'), 'k-claim-2');
+  assert.equal(routeOf('#relations'), 'relations');
+  assert.equal(routeOf(''), 'overview');
+  assert.equal(routeOf('#nonsense'), 'overview');
+  assert.equal(routeOf('#%E0%A4%A'), 'overview');
+});
+
+test('anchors name addresses of the model', () => {
+  assert.equal(unitAnchor('k-claim-2'), 'unit:k-claim-2');
+  assert.ok(isUnitAnchor('unit:f-claim'));
+  assert.ok(!isUnitAnchor('unit:q-claim'));
+  assert.ok(!isUnitAnchor('srv'));
+});
+
+test('every kind of address describes its element', () => {
+  assert.equal(describe(ix, 'u-srv').functions, 1);
+  assert.equal(describe(ix, 't-srv-http').parallel, true);
+  assert.equal(describe(ix, 'f-claim').steps, 2);
+  const step = describe(ix, 'k-claim-2');
+  assert.equal(step.number, 2);
+  assert.equal(step.ref, null, 'only the function has a reference');
+  assert.equal(step.meeting, 's1');
+  assert.equal(describe(ix, 'k-claim-3'), null);
+  assert.match(describe(ix, 'x-agent-srv').title, /GitHub → Server/);
+  assert.equal(describe(ix, 'w-flow').title, 'Task');
+  assert.equal(describe(ix, 's-s1').mechanism, 'SQLite');
+  assert.equal(describe(ix, 'u-none'), null);
+});
+
+test('sequences keep the order of the steps and mark replies and alternatives', () => {
+  const all = functionMessages(ix.fn.get('claim'));
+  assert.deepEqual(all.map((m) => m.group), ['k-claim-1', 'k-claim-1', 'k-claim-2']);
+  assert.equal(all[1].reply, true);
+  assert.equal(all[2].alt, true);
+  assert.equal(functionMessages(ix.fn.get('claim'), 2).length, 1);
+  assert.deepEqual(lanesOf(['store', 'agent'], all), ['store', 'agent', 'mcp']);
+  assert.equal(scenarioMessages(ix, ix.scenario.get('flow'))[0].group, 'k-claim-1');
+});
+
+test('tasks are found at an address and below it', () => {
+  const tasks = [
+    { id: 'a', anchors: ['unit:u-srv'] },
+    { id: 'b', anchors: ['unit:k-claim-1'] },
+    { id: 'c', anchors: ['map-node'] },
+  ];
+  assert.deepEqual(childrenOf(ix, 'u-srv'), ['t-srv-http']);
+  assert.deepEqual(childrenOf(ix, 't-srv-http'), ['f-claim']);
+  assert.deepEqual(tasksAt(ix, tasks, 'u-srv').map((t) => t.id), ['a']);
+  assert.deepEqual(tasksAt(ix, tasks, 'u-srv', true).map((t) => t.id), ['a', 'b']);
+});
+
+test('the lists count what the menu shows', () => {
+  const c = counts(ix);
+  assert.equal(c.services, 1);
+  assert.equal(c.external, 1);
+  assert.equal(c.steps, 2);
+  assert.equal(c.assumptions, 3);
+  assert.deepEqual(assumptionRows(ix).map((r) => r.level), ['project', 'service', 'step']);
+  const list = verificationList(ix);
+  assert.equal(list[0].v, 'zal', 'the least certain come first');
+  assert.equal(list.at(-1).v, 'kod');
+});
+
+test('an empty model is an empty view', () => {
+  const empty = indexUnits({});
+  assert.equal(counts(empty).services, 0);
+  assert.deepEqual(verificationList(empty), []);
+});
+
+test('the model of Tenetmap from the prototype reads without gaps', { skip: !process.env.UNITS_FILE }, () => {
+  const model = indexUnits(JSON.parse(fs.readFileSync(process.env.UNITS_FILE, 'utf8')));
+  const list = verificationList(model);
+  assert.ok(list.length > 100);
+  for (const f of model.functions) for (const m of functionMessages(f)) assert.ok(model.participants[m.from] && model.participants[m.to], m.label);
+  for (const s of model.scenarios) for (const m of scenarioMessages(model, s)) assert.ok(model.participants[m.from], m.label);
+});

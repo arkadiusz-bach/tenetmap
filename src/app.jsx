@@ -81,12 +81,13 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
+import SystemPage, { SystemNav } from './SystemPage.jsx';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
 // Pages other than the map keep their name in the address (?page=board), so a refresh, a link and the
 // browser's back and forward buttons come back to the same view.
-const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions'];
+const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions', 'system'];
 const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
 const EMPTY_LIST = [];
 function readView(key, fallback) {
@@ -1006,7 +1007,14 @@ function App() {
     const task = item.task_id && publishedProject.tasks.find((each) => each.id === item.task_id);
     if (task) openTask(task);
   }
+  // An anchor unit:<address> names an element of the model by services: the System view shows it.
+  function showUnit(address) {
+    setModal('');
+    navigate('system');
+    location.hash = address;
+  }
   function showTaskAnchor(id) {
+    if (id.startsWith('unit:')) return showUnit(id.slice(5));
     if (!elementBy(id)) {
       msg(t('This element is not on the current map.'));
       return;
@@ -1034,6 +1042,7 @@ function App() {
   }
   // Agents' questions: the owner answers them here or turns an answer into a draft assumption.
   function showElement(id) {
+    if (id.startsWith('unit:')) return showUnit(id.slice(5));
     setPage('map');
     setModal('');
     setDrawer('details');
@@ -1413,6 +1422,14 @@ function App() {
             {t('History')}
           </Nav>
         </div>
+        {!emptyWorkspace && (
+          <SystemNav pid={pid} tasks={publishedProject.tasks} active={page === 'system'}
+            onOpen={(route) => {
+              if (page !== 'system') navigate('system');
+              setMenu(false);
+              if (location.hash.slice(1) !== route) location.hash = route;
+            }} />
+        )}
         <div className="navgroup">
           <small>{t('Work views').toLocaleUpperCase(language)}</small>
           <Nav icon={SquareKanban} active={page === 'board'} count={publishedProject.tasks.filter((task) => task.status !== 'done').length}
@@ -1491,6 +1508,7 @@ function App() {
                       people: t('Members'),
                       agents: t('Agent access'),
                       settings: t('Project settings'),
+                      system: t('System'),
                     }[page]
                   }
                 </h1>
@@ -2286,6 +2304,11 @@ function App() {
                     </div>
                   )}
                 </section>
+              )}
+              {page === 'system' && snapshot && (
+                <SystemPage pid={pid} tasks={publishedProject.tasks} busy={busy} onOpenTask={(task) => openTask(task)}
+                  onCreateTask={async (body) =>
+                    Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body }))} />
               )}
               {page === 'board' && (
                 <section className="listboard">
