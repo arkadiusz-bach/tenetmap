@@ -242,3 +242,61 @@ export function counts(ix) {
     steps: ix.functions.reduce((n, f) => n + (f.steps || []).length, 0),
   };
 }
+
+/** The addresses above one, nearest first: a step's function, thread and service; a meeting point's service. */
+export function unitParents(ix, address) {
+  const d = describe(ix, address);
+  if (!d) return [];
+  if (d.kind === 'step') return ['f-' + d.fn.id, ...unitParents(ix, 'f-' + d.fn.id)];
+  if (d.kind === 'function') {
+    const f = ix.fn.get(address.slice(2));
+    return ['t-' + f.svc + '-' + f.th, 'u-' + f.svc];
+  }
+  if (d.kind === 'thread' || d.kind === 'meeting') return d.service ? ['u-' + d.service] : [];
+  return [];
+}
+
+/**
+ * Tasks with their places in the model: each unit anchor and every address above it, once. A task pinned to two
+ * steps of one function counts once on the function, the thread and the service. Anchors outside the model stay out.
+ */
+export function withUnitPlaces(ix, tasks) {
+  return (tasks || []).map((task) => {
+    const places = new Set();
+    for (const anchor of task.anchors || []) {
+      if (!isUnitAnchor(anchor)) continue;
+      const address = anchor.slice(UNIT_ANCHOR.length);
+      if (!describe(ix, address)) continue;
+      places.add(address);
+      for (const p of unitParents(ix, address)) places.add(p);
+    }
+    return { ...task, anchors: [...places] };
+  });
+}
+
+/** Questions about an element of the model, pinned to its address. */
+export function unitQuestions(questions) {
+  return (questions || []).map((q) =>
+    isUnitAnchor(q.element_id) ? { ...q, element_id: q.element_id.slice(UNIT_ANCHOR.length) } : q,
+  );
+}
+
+/** Every address of the model, each mapped to itself: the places work can show on. */
+export function unitPlaces(ix) {
+  const places = new Map();
+  for (const e of verificationList(ix)) places.set(e.address, e.address);
+  for (const s of ix.services) places.set('u-' + s.id, 'u-' + s.id);
+  return places;
+}
+
+/** The people working on an entry of the work index: the owners of tasks under way, blocked or waiting for review. */
+export function workPeople(entry, max = 3) {
+  if (!entry) return [];
+  const people = new Map();
+  for (const task of entry.tasks.values()) {
+    if (!task.owner || !['in_progress', 'review', 'blocked'].includes(task.status)) continue;
+    if (!people.has(task.owner)) people.set(task.owner, { name: task.owner, agent: entry.agents.has(task.id), tasks: [] });
+    people.get(task.owner).tasks.push(task.id);
+  }
+  return [...people.values()].slice(0, max);
+}

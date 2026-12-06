@@ -38,13 +38,17 @@
   color: #8fa2bf;
 }
 
-/* the page: diagrams in the middle, the panel at the right */
+/* the page: diagrams in the middle, the panel at the right; the app's own margins give way to the diagrams */
+main:has(> .sys-page) {
+  max-width: none;
+  padding: 8px;
+}
 .sys-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
-  height: calc(100vh - 59px - 46px);
+  height: calc(100vh - 59px - 16px);
   min-height: 480px;
-  margin: -10px 0 0;
+  margin: 0;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -60,7 +64,7 @@
   height: 100%;
   max-width: none;
   margin: 0;
-  padding: 4px 20px 40px;
+  padding: 4px 10px 40px;
 }
 .sys-head {
   display: flex;
@@ -379,7 +383,7 @@
   background: var(--surface);
   border-left: 1px solid var(--line);
   overflow: auto;
-  padding: 14px 16px 60px;
+  padding: 12px 12px 60px;
   min-width: 0;
 }
 .sys-panel h3 {
@@ -595,3 +599,123 @@
     flex-direction: column;
   }
 }
+
+/* work on the model: the marks of the map and the people working, on cards, in the tree and in the panel */
+.sys-workline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.sys-workline .sf-work {
+  position: static;
+}
+.sys-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font: 700 10px/1 Inter, 'Segoe UI', system-ui, sans-serif;
+  color: #2f5b3f;
+  background: #dcf3e4;
+  white-space: nowrap;
+}
+.sys-person.agent {
+  color: #4a3b8f;
+  background: #e9e4fb;
+}
+:root[data-theme='dark'] .sys-person {
+  color: #bfe9cd;
+  background: #234433;
+}
+:root[data-theme='dark'] .sys-person.agent {
+  color: #d6ccff;
+  background: #3a3263;
+}
+.sys-fo {
+  overflow: visible;
+}
+.sys-fo-in {
+  display: flex;
+  justify-content: flex-end;
+  height: 22px;
+  align-items: center;
+}
+.sys-structure .sys-workline {
+  padding-inline-end: 4px;
+}
+.sys-structure .sys-person {
+  height: 16px;
+}
+.sys-structure .sys-dim {
+  opacity: 0.4;
+}
+.sys-lens {
+  margin: 2px 0 8px;
+}
+.sys-lens .worklens {
+  position: static;
+  transform: none;
+  display: inline-flex;
+  box-shadow: none;
+}
+.sys-canvas svg .dim {
+  opacity: 0.28;
+}
+.sys-canvas svg .lit > .box,
+.sys-canvas svg .lit > rect.lane,
+.sys-canvas svg .lit > .arr {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+.sys-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0 1px;
+}
+.sys-status {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.sys-status.s-in_progress {
+  background: #e3edff;
+  color: #2b5fb8;
+}
+.sys-status.s-review {
+  background: #ffecc4;
+  color: #885409;
+}
+.sys-status.s-blocked {
+  background: #fbe0e4;
+  color: #a63a4b;
+}
+.sys-status.s-done {
+  background: #dcf3e4;
+  color: #2f5b3f;
+}
+:root[data-theme='dark'] .sys-status.s-in_progress { background: #2c3f66; color: #b9cfff; }
+:root[data-theme='dark'] .sys-status.s-review { background: #4a3a17; color: #f6d48a; }
+:root[data-theme='dark'] .sys-status.s-blocked { background: #552a33; color: #ffb3be; }
+:root[data-theme='dark'] .sys-status.s-done { background: #234433; color: #bfe9cd; }
+.sys-rev {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sys-drift {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #fbe0e4;
+  color: #a63a4b;
+}
+:root[data-theme='dark'] .sys-drift { background: #552a33; color: #ffb3be; }

@@ -1,13 +1,17 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Minus, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, Waypoints, X,
+  Bot, Minus, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
+  unitPlaces, unitQuestions, withUnitPlaces, workPeople,
 } from './system.mjs';
+import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
+import { WorkLens, WorkMarks } from './WorkMarks.jsx';
+import { initials } from './team.mjs';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -234,13 +238,67 @@ const Arrowhead = ({ id, fill = 'var(--muted)' }) => (
 const stateClass = (v) => (v === 'zal' ? ' zal' : v === 'brak' ? ' brak' : '');
 // One click selects an element and shows it in the panel; a double click opens its page.
 const pick = (address, ctx) => ({
-  className: 'clk' + (ctx.sel === address ? ' sel' : ''),
+  'data-a': address,
+  className: 'clk' + (ctx.sel === address ? ' sel' : '') + (ctx.lit ? (ctx.lit.has(address) ? ' lit' : ' dim') : ''),
   onClick: (ev) => {
     ev.stopPropagation();
     ctx.select(ctx.sel === address ? null : address);
   },
   onDoubleClick: ctx.open ? () => ctx.open(address) : undefined,
 });
+
+// ---------- work on the model: tasks, results to accept, blockers and questions, counted once up the tree
+let lensValue = '';
+const lensListeners = new Set();
+// The work filter is shared by the page and the Structure tree, so both light the same elements.
+function useSystemLens() {
+  const [value, setValue] = useState(lensValue);
+  useEffect(() => {
+    lensListeners.add(setValue);
+    return () => lensListeners.delete(setValue);
+  }, []);
+  const set = (next) => {
+    lensValue = next;
+    for (const listener of lensListeners) listener(next);
+  };
+  return [value, set];
+}
+
+function useSystemWork({ ix, tasks, questions, members, me }) {
+  return useMemo(() => {
+    const work = workIndex({
+      tasks: withUnitPlaces(ix, tasks), questions: unitQuestions(questions), anchors: unitPlaces(ix), members: members || [],
+    });
+    const lenses = Object.fromEntries(WORK_LENSES.map(([key]) => [key, workLens(work, key, { me })]));
+    return { work, lenses };
+  }, [ix, tasks, questions, members, me]);
+}
+
+// The marks of an element and the people working on it: a robot for an agent, a person for a human, with initials.
+function SysWork({ entry, max = 2 }) {
+  if (!workMarks(entry).length) return null;
+  return (
+    <span className="sys-workline">
+      <WorkMarks entry={entry} className="sys-marks" />
+      {workPeople(entry, max).map((p) => (
+        <span key={p.name} className={'sys-person' + (p.agent ? ' agent' : '')} title={p.name + ' · ' + p.tasks.join(', ')}>
+          {p.agent ? <Bot size={11} aria-hidden="true" /> : <UserRound size={11} aria-hidden="true" />}
+          {initials(p.name)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// The same in a diagram, right-aligned at (x, y).
+function SvgWork({ x, y, entry, w = 190 }) {
+  if (!workMarks(entry).length) return null;
+  return (
+    <foreignObject x={x - w} y={y} width={w} height="22" className="sys-fo">
+      <div className="sys-fo-in"><SysWork entry={entry} /></div>
+    </foreignObject>
+  );
+}
 
 // ---------- the overview: services as blocks, exchanges as arrows
 function Overview({ ix, ctx }) {
@@ -260,6 +318,7 @@ function Overview({ ix, ctx }) {
           <rect className="lbl" x={lp[0] - W / 2} y={lp[1] - 17} width={W} height="34" rx="6" />
           <text x={lp[0]} y={lp[1] - 3} textAnchor="middle" fontSize="11" fontWeight="600">{w1}</text>
           <text x={lp[0]} y={lp[1] + 11} textAnchor="middle" fontSize="10.5" className="mut">{w2}</text>
+          <SvgWork x={lp[0] + W / 2 + 4} y={lp[1] - 30} entry={ctx.work?.get(x.id)} />
         </g>
       </g>
     );
@@ -290,6 +349,7 @@ function Overview({ ix, ctx }) {
               {t('{count} functions', { count: (th.f || []).length })}
             </text>
             {rh > 40 && <text className="near mut" x={s.x + 30} y={y + 34} fontSize="10.5">{short(names, Math.floor(s.w / 5.6))}</text>}
+            <SvgWork x={s.x + s.w - 24} y={y - 10} entry={ctx.work?.get(a)} />
           </g>,
         );
         y += rh;
@@ -313,7 +373,8 @@ function Overview({ ix, ctx }) {
             {t('{threads} threads · {functions} functions', { threads: threads.length, functions })}
           </text>
         )}
-        {count > 0 && <text className="near acc" x={s.x + s.w - 12} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
+        {ctx.work?.get('u-' + s.id) ? <SvgWork x={s.x + s.w - 8} y={s.y - 11} entry={ctx.work.get('u-' + s.id)} />
+          : count > 0 && <text className="near acc" x={s.x + s.w - 12} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
         {procs}
       </g>
     );
@@ -358,6 +419,7 @@ function ServiceDiagram({ ix, s, ctx }) {
             <g {...pick(a, { ...ctx, open: null })}>
               <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
               <text x={x} y="58" fontSize="14" fontWeight="700">{th.n}{th.par ? ' ⫴' : ''}</text>
+              <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
             </g>
             {(th.f || []).map((f, j) => {
               const F = ix.fn.get(f);
@@ -376,6 +438,7 @@ function ServiceDiagram({ ix, s, ctx }) {
                       {t('{count} steps', { count: (F.steps || []).length })}
                       {count > 0 && <tspan className="acc">{' · ' + t('{count} tasks', { count })}</tspan>}
                     </text>
+                    <SvgWork x={p.x + CW - 6} y={p.y - 11} entry={ctx.work?.get('f-' + f)} />
                   </g>
                 </g>
               );
@@ -394,6 +457,7 @@ function ServiceDiagram({ ix, s, ctx }) {
             <path className="sys-sync" d={`M${A.x + CW},${ya}H${mx}V${yb}H${B.x}`} />
             <rect className="syncd" x={mx - 11} y={my - 11} width="22" height="22" transform={`rotate(45 ${mx} ${my})`} />
             <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fontWeight="700" className="red">{k + 1}</text>
+            <SvgWork x={mx + 200} y={my - 30} entry={ctx.work?.get('s-' + y.id)} />
           </g>
         );
       })}
@@ -449,7 +513,8 @@ function Activity({ ix, f, focus, ctx }) {
             {name.map((line, j) => (
               <text key={j} x={x + 10} y={y + 32 + j * 14} fontSize="12.5" fontWeight="600">{line}</text>
             ))}
-            {count > 0 && <text x={x + BW - 8} y={y + BH - 6} textAnchor="end" fontSize="10.5" className="acc">{t('{count} tasks', { count })}</text>}
+            {ctx.work?.get(a) ? <SvgWork x={x + BW - 4} y={y - 11} entry={ctx.work.get(a)} />
+              : count > 0 && <text x={x + BW - 8} y={y + BH - 6} textAnchor="end" fontSize="10.5" className="acc">{t('{count} tasks', { count })}</text>}
           </g>
         );
       })}
@@ -528,16 +593,35 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }
   );
 }
 
+// The address of a page of the System view, for a new tab.
+const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
+
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, active, onOpen }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
   const { ix, data } = useUnits(pid);
+  const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
+  const [lens] = useSystemLens();
+  const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
   const [open, setOpen] = useState(() => new Set(['u:srv']));
   const [structure, setStructure] = useState(true);
   const c = counts(ix);
   const cur = active ? route : null;
+  // A click stays in the app; Ctrl, Cmd or the middle button opens the address in a new tab.
+  const follow = (route) => ({
+    onClick: (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        window.open(systemHref(pid, route), '_blank', 'noopener');
+        return;
+      }
+      onOpen(route);
+    },
+    onAuxClick: (ev) => {
+      if (ev.button === 1) window.open(systemHref(pid, route), '_blank', 'noopener');
+    },
+  });
   const item = (r, Icon, label, n) => (
-    <button key={r} type="button" className={'nav sys-nav' + (cur === r ? ' active' : '')} title={label} aria-label={label} onClick={() => onOpen(r)}>
+    <button key={r} type="button" className={'nav sys-nav' + (cur === r ? ' active' : '')} title={label} aria-label={label} {...follow(r)}>
       <Icon size={18} />
       <span>{label}</span>
       {n > 0 && <b>{n}</b>}
@@ -591,9 +675,12 @@ export function SystemNav({ pid, tasks, active, onOpen }) {
                     const hasChildren = rows.some((x) => x.parent === r.key);
                     const expanded = open.has(r.key);
                     const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
+                    const entry = r.address ? work.get(r.address)
+                      : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
+                    const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
                     const Icon = r.icon;
                     return (
-                      <li key={r.key} className="sidebar-tree-item" style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
+                      <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
                         <div className="sidebar-tree-row">
                           {hasChildren ? (
                             <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
@@ -603,11 +690,11 @@ export function SystemNav({ pid, tasks, active, onOpen }) {
                           ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
                           <button type="button" className="sidebar-tree-name" title={r.label}
                             aria-current={current === r.key ? 'location' : undefined}
-                            onClick={() => (r.address ? onOpen(r.address) : toggle(r.key))}>
+                            {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
                             {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
                             <span>{r.label}</span>
                           </button>
-                          {taskCount > 0 ? (
+                          {workMarks(entry).length > 0 ? <SysWork entry={entry} max={1} /> : taskCount > 0 ? (
                             <span className="sidebar-node-tasks" title={t('Tasks')}>
                               <ListChecks size={13} aria-hidden="true" />{taskCount}
                             </span>
@@ -664,7 +751,7 @@ function currentRow(rows, route) {
 }
 
 // ---------- the panel at the right: the selected element or the page, its assumptions and tasks
-function Panel({ ix, page, sel, tasks, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
+function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
   const e = (sel && describe(ix, sel)) || page;
   const [form, setForm] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -684,15 +771,31 @@ function Panel({ ix, page, sel, tasks, onClose, onSelect, onOpenTask, onCreateTa
       <small>{[a.id, a.src].filter(Boolean).join(' · ')}</small>
     </div>
   );
-  const TaskItem = ({ task }) => (
-    <button type="button" className="sys-task" onClick={() => onOpenTask(task)}>
-      <b>{task.label}</b>
-      <small>
-        {task.id} · {{ todo: t('To do'), in_progress: t('In progress'), blocked: t('Blocked'), review: t('To review'), done: t('Done') }[task.status] || task.status}
-        {task.owner ? ' · ' + task.owner : ''}
-      </small>
-    </button>
-  );
+  const TaskItem = ({ task }) => {
+    const agent = (members || []).some((m) => m.name === task.owner && m.kind === 'agent');
+    const revision = task.rules_revision || task.claimed_revision;
+    return (
+      <button type="button" className="sys-task" onClick={() => onOpenTask(task)}>
+        <b>{task.label}</b>
+        <span className="sys-task-meta">
+          <span className={'sys-status s-' + task.status}>
+            {{ todo: t('To do'), in_progress: t('In progress'), blocked: t('Blocked'), review: t('To review'), done: t('Done') }[task.status] || task.status}
+          </span>
+          {task.owner && (
+            <span className={'sys-person' + (agent ? ' agent' : '')} title={task.owner}>
+              {agent ? <Bot size={11} aria-hidden="true" /> : <UserRound size={11} aria-hidden="true" />}
+              {task.owner}
+            </span>
+          )}
+          {revision ? <span className="sys-rev" title={t('Assumptions')}>{'r' + revision}</span> : null}
+          {task.rules_drift?.length > 0 && (
+            <span className="sys-drift" title={t('The assumptions this task builds on changed after it was claimed')}>{t('To check again')}</span>
+          )}
+        </span>
+        <small>{task.id}</small>
+      </button>
+    );
+  };
   const submit = async (ev) => {
     ev.preventDefault();
     const f = form;
@@ -916,8 +1019,10 @@ function StepWindow({ title, steps, sel, win, setWin, onPick }) {
 }
 
 // ---------- the page
-export default function SystemPage({ pid, tasks, busy, onOpenTask, onCreateTask }) {
+export default function SystemPage({ pid, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
   const { ix, data, error, loading } = useUnits(pid);
+  const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
+  const [lens, setLens] = useSystemLens();
   const route = useSystemRoute();
   const [sel, setSel] = useState(null);
   const [filter, setFilter] = useState('all');
@@ -969,7 +1074,8 @@ export default function SystemPage({ pid, tasks, busy, onOpenTask, onCreateTask 
       </section>
     );
 
-  const ctx = { sel, select: setSel, open: go, tasks, width };
+  const lit = lens && lenses[lens] ? lenses[lens].ids : null;
+  const ctx = { sel, select: setSel, open: go, tasks, width, work, lit };
   const selectAt = (address, pageRoute) => {
     if (pageRoute && pageRoute !== route) {
       sessionStorage.setItem('tenetmap.system.preselect', address);
@@ -1234,6 +1340,9 @@ export default function SystemPage({ pid, tasks, busy, onOpenTask, onCreateTask 
           </div>
         </div>
         {pg.tools}
+        <div className="sys-lens">
+          <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+        </div>
         <div className="sys-legend">
           <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
           <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
@@ -1241,7 +1350,7 @@ export default function SystemPage({ pid, tasks, busy, onOpenTask, onCreateTask 
         {pg.body}
       </main>
       {panel && (
-        <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} busy={busy} onClose={togglePanel} onSelect={selectAt}
+        <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={togglePanel} onSelect={selectAt}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}

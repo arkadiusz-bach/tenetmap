@@ -89,6 +89,13 @@ const query = new URLSearchParams(location.search);
 // browser's back and forward buttons come back to the same view.
 const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions', 'system'];
 const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
+// The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
+// tell a move of the hash alone (the addresses of the System view) from a step back to another page.
+let shownSearch = location.search;
+function setAddress(method, href) {
+  history[method](null, '', href);
+  shownSearch = location.search;
+}
 const EMPTY_LIST = [];
 function readView(key, fallback) {
   try {
@@ -670,7 +677,7 @@ function App() {
     (async () => {
       try {
         if (location.hash.startsWith('#reviewer='))
-          history.replaceState(null, '', location.pathname + location.search);
+          setAddress('replaceState', location.pathname + location.search);
         if (query.has('proposal'))
           showReview(await api('/api/proposal?id=' + encodeURIComponent(query.get('proposal'))), query);
       } catch (e) {
@@ -711,11 +718,24 @@ function App() {
     if (proposal) q.set('proposal', proposal);
     if (detail && element === detail) q.set('detail', '1');
     else if (element && detail === false) q.set('detail', '0');
-    history[push ? 'pushState' : 'replaceState'](null, '', '/?' + q);
+    setAddress(push ? 'pushState' : 'replaceState', '/?' + q);
   }
   useEffect(() => {
-    // Rehydrate the same deep link that also works in a fresh tab.
-    const restoreLocation = () => location.reload();
+    // Back and forward: a move of the hash alone stays in the page (the System view follows the hash itself), a step
+    // between pages of the same project only changes the page, and anything else rehydrates the deep link, which
+    // also works in a fresh tab.
+    const restoreLocation = () => {
+      if (location.search === shownSearch) return;
+      const before = new URLSearchParams(shownSearch),
+        after = new URLSearchParams(location.search);
+      shownSearch = location.search;
+      const plain = (q) => [...q.keys()].every((key) => key === 'project' || key === 'page');
+      if (plain(before) && plain(after) && before.get('project') === after.get('project') && PAGES.includes(after.get('page'))) {
+        setPage(after.get('page'));
+        return;
+      }
+      location.reload();
+    };
     window.addEventListener('popstate', restoreLocation);
     return () => window.removeEventListener('popstate', restoreLocation);
   }, []);
@@ -872,7 +892,7 @@ function App() {
   // The address of a page other than the map; the map keeps its own address (see url()).
   function pageUrl(p, extra = {}, push = true) {
     const q = new URLSearchParams({ project: pid, ...(p === 'map' ? {} : { page: p }), ...extra });
-    history[push ? 'pushState' : 'replaceState'](null, '', '/?' + q);
+    setAddress(push ? 'pushState' : 'replaceState', '/?' + q);
   }
   function navigate(p) {
     if (p !== page || new URLSearchParams(location.search).get('page') !== (p === 'map' ? null : p)) {
@@ -904,7 +924,7 @@ function App() {
     setSearch('');
     setModal('');
     fitNext.current = true;
-    history.replaceState(null, '', id ? '/?' + new URLSearchParams({ project: id }) : '/');
+    setAddress('replaceState', id ? '/?' + new URLSearchParams({ project: id }) : '/');
   }
   function showReview(p, params = null) {
     setMoveReplay(null);
@@ -970,7 +990,7 @@ function App() {
     if ((address.searchParams.get('task') || null) === open) return;
     if (open) address.searchParams.set('task', open);
     else address.searchParams.delete('task');
-    history.replaceState(null, '', address);
+    setAddress('replaceState', address);
   }, [modal, taskDetail?.id]);
   const entryTask = useRef(query.get('task'));
   useEffect(() => {
@@ -999,7 +1019,7 @@ function App() {
       // Another project loads with the page; the address says where to go and which task to open.
       const q = new URLSearchParams({ project: item.project_id, page: target });
       if (item.task_id) q.set('task', item.task_id);
-      history.pushState(null, '', '/?' + q);
+      setAddress('pushState', '/?' + q);
       location.reload();
       return;
     }
@@ -1423,7 +1443,8 @@ function App() {
           </Nav>
         </div>
         {!emptyWorkspace && (
-          <SystemNav pid={pid} tasks={publishedProject.tasks} active={page === 'system'}
+          <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
+            active={page === 'system'}
             onOpen={(route) => {
               if (page !== 'system') navigate('system');
               setMenu(false);
@@ -2306,7 +2327,7 @@ function App() {
                 </section>
               )}
               {page === 'system' && snapshot && (
-                <SystemPage pid={pid} tasks={publishedProject.tasks} busy={busy} onOpenTask={(task) => openTask(task)}
+                <SystemPage pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)}
                   onCreateTask={async (body) =>
                     Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body }))} />
               )}

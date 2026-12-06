@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
-  tasksAt, unitAnchor, verificationList, assumptionRows,
+  tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
+  workPeople,
 } from '../src/system.mjs';
+import { workIndex, workLens, workMarks } from '../src/workMarks.mjs';
 
 const units = {
   participants: { agent: { n: 'Agent' }, mcp: { n: 'MCP' }, store: { n: 'Store' } },
@@ -101,4 +103,29 @@ test('the model of Tenetmap from the prototype reads without gaps', { skip: !pro
   assert.ok(list.length > 100);
   for (const f of model.functions) for (const m of functionMessages(f)) assert.ok(model.participants[m.from] && model.participants[m.to], m.label);
   for (const s of model.scenarios) for (const m of scenarioMessages(model, s)) assert.ok(model.participants[m.from], m.label);
+});
+
+test('work counts once on each level above the steps it is pinned to', () => {
+  assert.deepEqual(unitParents(ix, 'k-claim-2'), ['f-claim', 't-srv-http', 'u-srv']);
+  assert.deepEqual(unitParents(ix, 's-s1'), ['u-srv']);
+  assert.deepEqual(unitParents(ix, 'x-agent-srv'), []);
+  const tasks = [
+    { id: 'a', status: 'in_progress', owner: 'bot', anchors: ['unit:k-claim-1', 'unit:k-claim-2'] },
+    { id: 'b', status: 'review', owner: 'Ola', reviewer: 'Ola', anchors: ['unit:f-claim', 'map-node'] },
+    { id: 'c', status: 'done', owner: 'Ola', anchors: ['unit:u-srv'] },
+    { id: 'd', status: 'blocked', owner: 'Ola', anchors: ['unit:k-claim-9'] },
+  ];
+  const placed = withUnitPlaces(ix, tasks);
+  assert.deepEqual(placed[0].anchors, ['k-claim-1', 'f-claim', 't-srv-http', 'u-srv', 'k-claim-2']);
+  assert.deepEqual(placed[1].anchors, ['f-claim', 't-srv-http', 'u-srv'], 'anchors outside the model stay out');
+  assert.deepEqual(placed[3].anchors, [], 'a step that is gone has no place');
+  const members = [{ name: 'bot', kind: 'agent' }, { name: 'Ola', kind: 'human' }];
+  const work = workIndex({ tasks: placed, anchors: unitPlaces(ix), members,
+    questions: unitQuestions([{ id: 'q', status: 'open', element_id: 'unit:k-claim-2' }]) });
+  assert.deepEqual(workMarks(work.get('u-srv')).map((m) => [m.key, m.count]), [['agent', 1], ['review', 1]]);
+  assert.deepEqual(workMarks(work.get('k-claim-2')).map((m) => [m.key, m.count]), [['agent', 1], ['question', 1]]);
+  assert.deepEqual(workPeople(work.get('f-claim')).map((p) => [p.name, p.agent]), [['bot', true], ['Ola', false]]);
+  assert.deepEqual([...workLens(work, 'waiting', { me: 'Ola' }).ids].sort(), ['f-claim', 'k-claim-2', 't-srv-http', 'u-srv']);
+  assert.deepEqual([...workLens(work, 'agents', {}).ids].sort(), ['f-claim', 'k-claim-1', 'k-claim-2', 't-srv-http', 'u-srv']);
+  assert.equal(workLens(work, 'mine', { me: 'Ola' }).count, 1);
 });
