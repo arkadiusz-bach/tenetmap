@@ -438,7 +438,7 @@ var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
 
 // units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
 // machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.
-// Agents use get_units and put_units over MCP.
+// Agents use get_units and put_units over MCP. A new model is a draft of the map; approve accepts it at once.
 func (s *Server) units(ctx context.Context, r *http.Request, project string) (*answer, error) {
 	switch r.Method {
 	case http.MethodGet:
@@ -455,7 +455,8 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string) (*a
 		if !ok {
 			return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 		}
-		return answerOf(store.PutUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("expected_revision")))
+		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
+			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))
 	}
 	return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET, PUT"}), nil
 }

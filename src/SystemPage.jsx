@@ -8,7 +8,7 @@ import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitPlaces, unitQuestions, withUnitPlaces, workPeople,
-  assumptionTags, filterAssumptions, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  assumptionTags, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
@@ -630,7 +630,7 @@ function Activity({ ix, f, focus, ctx }) {
         return <path key={'e' + i} className="arr" d={`M${x1},${y1}V${(y1 + y2) / 2}H${x2}V${y2 - 2}`} markerEnd="url(#sys-ah3)" />;
       })}
       {f.steps.map((s, i) => {
-        const a = 'k-' + f.id + '-' + (i + 1);
+        const a = stepAddress(f, i);
         const x = cx(i) - BW / 2, y = TOP + i * RH;
         const count = tasksAt(ix, ctx.tasks, a).length;
         const on = ctx.sel === a || focus === i + 1;
@@ -1322,7 +1322,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
             <Sequence ix={ix} lanes={lanesOf(f.lanes, messages)} messages={messages} ctx={ctx} link resetKey={'s-' + f.id} />
           </>
         ),
-        steps: f.steps.map((s, i) => ({ title: s.n, sub: ix.participants[s.lane]?.n || s.lane, sel: 'k-' + f.id + '-' + (i + 1) })),
+        steps: f.steps.map((s, i) => ({ title: s.n, sub: ix.participants[s.lane]?.n || s.lane, sel: stepAddress(f, i) })),
         stepsTitle: t('What happens step by step'),
         page: describe(ix, route),
       };
@@ -1339,8 +1339,8 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         body: (
           <>
             <div className="sys-stepnav">
-              {n > 1 && <a className="btn small" href={'#k-' + f.id + '-' + (n - 1)}>← {t('Step {number}', { number: n - 1 })}</a>}
-              {n < f.steps.length && <a className="btn small" href={'#k-' + f.id + '-' + (n + 1)}>{t('Step {number}', { number: n + 1 })} →</a>}
+              {n > 1 && <a className="btn small" href={'#' + stepAddress(f, n - 2)}>← {t('Step {number}', { number: n - 1 })}</a>}
+              {n < f.steps.length && <a className="btn small" href={'#' + stepAddress(f, n)}>{t('Step {number}', { number: n + 1 })} →</a>}
               <a className="btn small" href={'#f-' + f.id}>{t('The whole function')}</a>
             </div>
             <div className="sys-sec"><h2>{t('Sequence of the step')}</h2><span>{t('{count} calls', { count: messages.length })}{d.decision ? ' · ' + t('decision: {name}', { name: d.decision }) : ''}</span></div>

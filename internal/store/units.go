@@ -2,7 +2,7 @@ package store
 
 // Units are the project's model by services: services, their processes and threads, the functions each thread
 // runs, the steps of each function, the exchanges between services and the scenarios that cross them. The System
-// view of the interface draws them, and agents read and replace them through get_units and put_units.
+// view of the interface draws them, and agents read them through get_units and propose a new version through put_units.
 //
 // The model is one JSON document per project with its own revision, apart from the map: it describes the code,
 // changes with it, and a new version does not go through the map's drafts. Every element of the model has a
@@ -25,18 +25,26 @@ const UnitsMaxBytes = 2_000_000
 const UnitAnchorPrefix = "unit:"
 
 // unitAddress is a fixed address of an element of the model: a letter for its kind, a dash and its id.
-var unitAddress = regexp.MustCompile(`^unit:[uftkxws]-[A-Za-z0-9_.-]+$`)
+var unitAddress = regexp.MustCompile(`^unit:[upftkxws]-[A-Za-z0-9_.-]+$`)
 
 // IsUnitAnchor is anchor a task anchor that names an element of the model by services (unit:k-srv-http-claim-2).
 // The model is not checked: its addresses stay when the model changes, and a task pinned to an address the
 // model no longer has shows it as it is.
 func IsUnitAnchor(anchor string) bool { return unitAddress.MatchString(anchor) }
 
-// Units is the model of a project with its revision. A project without a model answers revision 0 and an
-// empty model.
+// Units is the model of a project with its revision. Once the map holds the System, the model is read from it
+// (source "map", the revision of the map); until then from the table of models (source "table"). A project without
+// a model answers revision 0 and an empty model.
 func Units(ctx context.Context, projectID string) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if units := ElementsToUnits(List(data, "nodes"), List(data, "edges")); units != nil {
+		return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "source", "map", "units", units), nil
+	}
 	var out py.Dict
-	err := Transaction(ctx, false, func(tx *Tx) error {
+	err = Transaction(ctx, false, func(tx *Tx) error {
 		if _, err := Project(tx, projectID); err != nil {
 			return err
 		}
@@ -45,7 +53,7 @@ func Units(ctx context.Context, projectID string) (py.Dict, error) {
 			return err
 		}
 		out = py.NewDict("project_id", projectID, "revision", int64(0), "updated_by", nil, "updated_at", nil,
-			"units", py.NewDict())
+			"source", "table", "units", py.NewDict())
 		if row == nil {
 			return nil
 		}

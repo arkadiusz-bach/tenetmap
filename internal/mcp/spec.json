@@ -176,7 +176,7 @@
   },
   {
    "name": "put_units",
-   "description": "Replace the project's model by services with a new version, for example after you confirmed elements in the code (v: kod with ref file:line) or after a change of the code moved them. Send the whole model as get_units returned it, with your changes, and expected_revision set to the revision you read; a model saved by someone else in the meantime is rejected, then read it again and repeat your change. Keep the addresses (ids) of existing elements: tasks are pinned to them. The model does not hold binding assumptions: change those with propose_map_change.",
+   "description": "Propose a new version of the project's model by services, for example after you confirmed elements in the code (v: kod with ref file:line) or after a change of the code moved them. The model lives in the map, so the call creates a draft of the map with the changed elements, reviewed like any proposal; approve: true accepts it at once while the owner allows that during the rebuild of the System. Send the whole model as get_units returned it, with your changes, expected_revision set to the revision you read and a short reason; a map changed by someone else in the meantime is rejected, then read it again and repeat your change. Keep the addresses (ids) of existing elements, steps included: tasks are pinned to them. The model does not hold binding assumptions: change those with propose_map_change.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -192,6 +192,9 @@
      },
      "reason": {
       "type": "string"
+     },
+     "approve": {
+      "type": "boolean"
      }
     },
     "required": [

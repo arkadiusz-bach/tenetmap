@@ -2,7 +2,8 @@
 // fixed addresses of its elements and what each address shows. Pure functions, so the view and the tests share
 // them.
 //
-// Addresses: u-<service>, t-<service>-<thread>, f-<function>, k-<function>-<step>, x-<exchange> (its own id,
+// Addresses: u-<service>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id; k-<function>-<n> for a
+// step that has none yet, so the address stays when the steps move), x-<exchange> (its own id,
 // which starts with x-), w-<scenario>, s-<meeting point of threads>. A task pins to one with the anchor
 // unit:<address>; the lists of the view have their own routes (overview, services, relations, assumptions,
 // verification).
@@ -13,6 +14,9 @@ export const STATES = ['brak', 'zal', 'plan', 'kod'];
 
 export const unitAnchor = (address) => UNIT_ANCHOR + address;
 export const isUnitAnchor = (anchor) => typeof anchor === 'string' && /^unit:[uftkxws]-[A-Za-z0-9_.-]+$/.test(anchor);
+
+/** The address of the step at place i (0-based) of a function. */
+export const stepAddress = (f, i) => f?.steps?.[i]?.id || 'k-' + f?.id + '-' + (i + 1);
 
 /** Indexes of a model; a missing list counts as empty. */
 export function indexUnits(units = {}) {
@@ -35,6 +39,7 @@ export function indexUnits(units = {}) {
     scenario: new Map(scenarios.map((s) => [s.id, s])),
     exchange: new Map(exchanges.map((x) => [x.id, x])),
     meeting: new Map(sync.map((s) => [s.id, s])),
+    step: new Map(functions.flatMap((f) => (f.steps || []).map((step, i) => [stepAddress(f, i), { f, n: i + 1 }]))),
   };
 }
 
@@ -62,7 +67,7 @@ export function functionMessages(f, only) {
       ? []
       : (s.seq || []).map((q) => ({
           from: q[0], to: q[1], label: q[2], reply: q[3] === 1, alt: q[4] === 'alt',
-          group: 'k-' + f.id + '-' + (i + 1), groupTitle: i + 1, groupNote: s.n,
+          group: stepAddress(f, i), groupTitle: i + 1, groupNote: s.n,
         })),
   );
 }
@@ -73,7 +78,7 @@ export function scenarioMessages(ix, scenario) {
     const f = ix.fn.get(q[3]);
     return {
       from: q[0], to: q[1], label: q[2], reply: q[5] === 1, alt: false,
-      group: 'k-' + q[3] + '-' + q[4], groupTitle: f ? f.n : q[3], groupNote: f?.steps?.[q[4] - 1]?.n || '',
+      group: f ? stepAddress(f, q[4] - 1) : 'k-' + q[3] + '-' + q[4], groupTitle: f ? f.n : q[3], groupNote: f?.steps?.[q[4] - 1]?.n || '',
     };
   });
 }
@@ -126,9 +131,9 @@ export function describe(ix, address) {
     };
   }
   if (k === 'k') {
-    const mm = /^(.*)-(\d+)$/.exec(id);
-    const f = mm && ix.fn.get(mm[1]);
-    const n = mm ? +mm[2] : 0;
+    const at = ix.step?.get(address);
+    const f = at?.f;
+    const n = at?.n || 0;
     const step = f?.steps?.[n - 1];
     if (!step) return null;
     const s = ix.service.get(f.svc);
@@ -181,7 +186,7 @@ export function childrenOf(ix, address) {
     const t = d && threadOf(ix, d.service, id.slice(d.service.length + 1));
     return (t?.f || []).map((f) => 'f-' + f);
   }
-  if (k === 'f') return (ix.fn.get(id)?.steps || []).map((_, i) => 'k-' + id + '-' + (i + 1));
+  if (k === 'f') return (ix.fn.get(id)?.steps || []).map((_, i) => stepAddress(ix.fn.get(id), i));
   return [];
 }
 
@@ -208,7 +213,7 @@ export function verificationList(ix) {
   for (const y of ix.sync) list.push(describe(ix, 's-' + y.id));
   for (const f of ix.functions) {
     list.push(describe(ix, 'f-' + f.id));
-    (f.steps || []).forEach((_, i) => list.push(describe(ix, 'k-' + f.id + '-' + (i + 1))));
+    (f.steps || []).forEach((_, i) => list.push(describe(ix, stepAddress(f, i))));
   }
   for (const x of ix.exchanges) list.push(describe(ix, x.id));
   for (const s of ix.scenarios) list.push(describe(ix, 'w-' + s.id));
@@ -225,7 +230,7 @@ export function assumptionRows(ix) {
   for (const f of ix.functions)
     (f.steps || []).forEach((step, i) =>
       (step.as || []).forEach((text) =>
-        rows.push({ level: 'step', text, v: step.v || 'zal', at: 'k-' + f.id + '-' + (i + 1), where: f.n + ' / ' + (i + 1), step: step.n }),
+        rows.push({ level: 'step', text, v: step.v || 'zal', at: stepAddress(f, i), where: f.n + ' / ' + (i + 1), step: step.n }),
       ),
     );
   return rows;

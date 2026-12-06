@@ -1,0 +1,517 @@
+package store
+
+// The System: the project's model by services, kept as elements of the map document so it shares the map's drafts,
+// review, revisions and history. Its elements:
+//
+//	system              group     the root; its unit field keeps the participants, the project notes and other lists
+//	u-<service>         service   a program, a data store, a shared part or an external system
+//	p-<service>-<proc>  process   a process of a service
+//	t-<service>-<thr>   thread    a thread (goroutine, event loop) of a process
+//	f-<function>        function  what a thread does for a caller, in steps
+//	k-<function>-<n>    action    a step of a function; the id stays when the steps move
+//	w-<scenario>        diagram   an exchange step by step across services (diagram_kind sequence)
+//	x-<exchange>        edge      what flows between two services (relation exchange)
+//	s-<meeting>         edge      where two threads meet (relation sync)
+//
+// Each element keeps the fields of the views that the map has no column for in its unit object. get_units turns
+// the elements back into the JSON the System view reads, and put_units turns a model into a draft of the map.
+
+import (
+	"context"
+	"sort"
+	"strconv"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+)
+
+// SystemRoot is the id of the group that holds the System of a project.
+const SystemRoot = "system"
+
+// SystemTypes are the node types of the System; a step is an action and an exchange step by step a diagram.
+var SystemTypes = set("service", "process", "thread", "function")
+
+// SystemRelations are the relations of System edges.
+var SystemRelations = set("exchange", "sync")
+
+// unitMaxBytes limits the unit field of one element.
+const unitMaxBytes = 200_000
+
+// systemParents: the type of the parent each System type needs.
+var systemParents = map[string]string{"process": "service", "thread": "process", "function": "thread"}
+
+func validateSystem(ctx context.Context, nodes, edges *ojson.Object) error {
+	for _, table := range []*ojson.Object{nodes, edges} {
+		for _, key := range table.Keys() {
+			item := Item(table, key)
+			if v, ok := item.Get("unit"); ok && v != nil {
+				d, isDict := v.(py.Dict)
+				if !isDict {
+					return invalid(ctx, "The field unit of {id} must be an object.", i18n.P{"id": key})
+				}
+				if len(JSON(d)) > unitMaxBytes {
+					return invalid(ctx, "The field unit of {id} is larger than {limit} bytes.", i18n.P{"id": key, "limit": unitMaxBytes})
+				}
+			}
+		}
+	}
+	for _, key := range nodes.Keys() {
+		node := Item(nodes, key)
+		typ := Str(node, "type")
+		if !SystemTypes[typ] {
+			continue
+		}
+		parent := Item(nodes, py.Str(node.Value("parent")))
+		if typ == "service" {
+			if parent == nil || Str(parent, "id") != SystemRoot || Str(parent, "type") != "group" {
+				return invalid(ctx, "A service belongs to the group {root}.", i18n.P{"root": SystemRoot})
+			}
+			continue
+		}
+		if want := systemParents[typ]; parent == nil || Str(parent, "type") != want {
+			return invalid(ctx, "Element {id} of type {type} belongs to an element of type {parent}.",
+				i18n.P{"id": key, "type": typ, "parent": want})
+		}
+	}
+	for _, key := range edges.Keys() {
+		edge := Item(edges, key)
+		relation, _ := edge.Value("relation").(string)
+		if !SystemRelations[relation] {
+			continue
+		}
+		want := map[string]string{"exchange": "service", "sync": "thread"}[relation]
+		for _, end := range []string{"source", "target"} {
+			if Str(Item(nodes, py.Str(edge.Value(end))), "type") != want {
+				return invalid(ctx, "Arrow {id} with the relation {relation} joins elements of type {type}.",
+					i18n.P{"id": key, "relation": relation, "type": want})
+			}
+		}
+	}
+	return nil
+}
+
+// without copies d without the given keys.
+func without(d py.Dict, keys ...string) py.Dict {
+	skip := set(keys...)
+	out := ojson.NewObject()
+	if d == nil {
+		return out
+	}
+	for _, k := range d.Keys() {
+		if !skip[k] {
+			out.Set(k, ojson.Clone(d.Value(k)))
+		}
+	}
+	return out
+}
+
+func coordinate(v any) any {
+	if _, ok := py.Number(v); ok {
+		return v
+	}
+	return int64(0)
+}
+
+func systemNode(id, typ, label, parent string, unit py.Dict) py.Dict {
+	var p any
+	if parent != "" {
+		p = parent
+	}
+	return py.NewDict("id", id, "label", label, "type", typ, "x", int64(0), "y", int64(0), "description", "",
+		"assumptions", []any{}, "parent", p, "unit", unit)
+}
+
+// stepAddress is the id of a step: its own id, or the function and its position for a step that has none yet.
+func stepAddress(fn string, step py.Dict, i int) string {
+	if id, ok := step.Value("id").(string); ok && id != "" {
+		return id
+	}
+	return "k-" + fn + "-" + strconv.Itoa(i+1)
+}
+
+// UnitsToElements turns a model by services into the nodes and edges of the System, in the order the views list them.
+func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, error) {
+	if err := checkUnits(ctx, units); err != nil {
+		return nil, nil, err
+	}
+	var nodes, edges []py.Dict
+	nodes = append(nodes, systemNode(SystemRoot, "group", "System", "",
+		without(units, "services", "functions", "sync", "exchanges", "scenarios")))
+	functions := map[string]py.Dict{}
+	for _, f := range Dicts(List(units, "functions")) {
+		functions[Str(f, "id")] = f
+	}
+	threadOf := map[string]string{} // function -> thread node
+	order := map[string]int{}       // function -> place in its thread
+	for _, s := range Dicts(List(units, "services")) {
+		sid := Str(s, "id")
+		node := systemNode("u-"+sid, "service", Str(s, "n"), SystemRoot, without(s, "id", "n", "procs"))
+		node.Set("x", coordinate(s.Value("x")))
+		node.Set("y", coordinate(s.Value("y")))
+		nodes = append(nodes, node)
+		for _, p := range Dicts(List(s, "procs")) {
+			pid := "p-" + sid + "-" + Str(p, "id")
+			nodes = append(nodes, systemNode(pid, "process", Str(p, "n"), "u-"+sid, without(p, "id", "n", "threads")))
+			for _, th := range Dicts(List(p, "threads")) {
+				tid := "t-" + sid + "-" + Str(th, "id")
+				nodes = append(nodes, systemNode(tid, "thread", Str(th, "n"), pid, without(th, "id", "n", "f")))
+				for i, f := range StrList(th.Value("f")) {
+					threadOf[f] = tid
+					order[f] = i
+				}
+			}
+		}
+	}
+	stepIDs := map[string][]string{}
+	for place, f := range Dicts(List(units, "functions")) {
+		fid := Str(f, "id")
+		tid, ok := threadOf[fid]
+		if !ok {
+			return nil, nil, invalid(ctx, "Function {id} is in no thread of a service.", i18n.P{"id": fid})
+		}
+		unit := without(f, "id", "n", "steps", "svc", "th")
+		unit.Set("i", int64(order[fid]))
+		unit.Set("o", int64(place)) // the place in the list of all functions, which the views keep
+		nodes = append(nodes, systemNode("f-"+fid, "function", Str(f, "n"), tid, unit))
+		for i, step := range Dicts(List(f, "steps")) {
+			id := stepAddress(fid, step, i)
+			stepIDs[fid] = append(stepIDs[fid], id)
+			su := without(step, "id", "n", "d", "as")
+			su.Set("i", int64(i))
+			node := systemNode(id, "action", Str(step, "n"), "f-"+fid, su)
+			node.Set("description", py.Str(getOr(step, "d", "")))
+			rules := []any{}
+			for _, a := range anyList(getOr(step, "as", []any{})) {
+				rules = append(rules, a)
+			}
+			node.Set("assumptions", rules)
+			nodes = append(nodes, node)
+		}
+	}
+	for _, w := range Dicts(List(units, "scenarios")) {
+		unit := without(w, "id", "n", "d")
+		messages := []any{}
+		for _, m := range anyList(w.Value("m")) {
+			q, ok := m.([]any)
+			if ok && len(q) > 4 {
+				q = append([]any{}, q...)
+				if n, isNumber := py.Number(q[4]); isNumber && n >= 1 && int(n) <= len(stepIDs[py.Str(q[3])]) {
+					q[4] = stepIDs[py.Str(q[3])][int(n)-1]
+				}
+				messages = append(messages, q)
+				continue
+			}
+			messages = append(messages, m)
+		}
+		unit.Set("m", messages)
+		node := systemNode("w-"+Str(w, "id"), "diagram", Str(w, "n"), SystemRoot, unit)
+		node.Set("diagram_kind", "sequence")
+		node.Set("description", py.Str(getOr(w, "d", "")))
+		nodes = append(nodes, node)
+	}
+	for _, x := range Dicts(List(units, "exchanges")) {
+		edges = append(edges, py.NewDict("id", Str(x, "id"), "label", py.Str(getOr(x, "pr", "")),
+			"source", "u-"+py.Str(x.Value("a")), "target", "u-"+py.Str(x.Value("b")), "condition", "",
+			"description", py.Str(getOr(x, "w", "")), "assumptions", []any{}, "relation", "exchange",
+			"unit", without(x, "id", "a", "b", "pr", "w")))
+	}
+	for _, y := range Dicts(List(units, "sync")) {
+		end := func(field string) string {
+			pair := StrList(y.Value(field))
+			if len(pair) < 2 {
+				return ""
+			}
+			f := functions[pair[1]]
+			return "t-" + Str(f, "svc") + "-" + pair[0]
+		}
+		edges = append(edges, py.NewDict("id", "s-"+Str(y, "id"), "label", py.Str(getOr(y, "k", "")),
+			"source", end("a"), "target", end("b"), "condition", "", "description", py.Str(getOr(y, "t", "")),
+			"assumptions", []any{}, "relation", "sync", "unit", without(y, "id", "k", "t")))
+	}
+	return nodes, edges, nil
+}
+
+// systemNodes are the nodes of the System in a document: the root and everything below it.
+func systemNodes(nodes []any) []py.Dict {
+	index := Index(nodes)
+	if Item(index, SystemRoot) == nil {
+		return nil
+	}
+	var out []py.Dict
+	for _, n := range Dicts(nodes) {
+		for p := n; p != nil; p = Item(index, py.Str(p.Value("parent"))) {
+			if Str(p, "id") == SystemRoot {
+				out = append(out, n)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func systemEdges(edges []any) []py.Dict {
+	var out []py.Dict
+	for _, e := range Dicts(edges) {
+		if SystemRelations[py.Str(e.Value("relation"))] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func unitOf(d py.Dict) py.Dict {
+	if u, ok := d.Value("unit").(py.Dict); ok {
+		return ojson.Clone(u).(py.Dict)
+	}
+	return ojson.NewObject()
+}
+
+func byPlace(items []py.Dict) {
+	sort.SliceStable(items, func(a, b int) bool {
+		return py.IntOr(Get(unitOf(items[a]), "i"), 0) < py.IntOr(Get(unitOf(items[b]), "i"), 0)
+	})
+}
+
+// ElementsToUnits turns the System of a document back into a model by services; nil when the document has none.
+func ElementsToUnits(nodes, edges []any) py.Dict {
+	own := systemNodes(nodes)
+	if own == nil {
+		return nil
+	}
+	children := map[string][]py.Dict{}
+	var root py.Dict
+	for _, n := range own {
+		if Str(n, "id") == SystemRoot {
+			root = n
+			continue
+		}
+		children[py.Str(n.Value("parent"))] = append(children[py.Str(n.Value("parent"))], n)
+	}
+	units := unitOf(root)
+	services, functions, scenarios := []any{}, []any{}, []any{}
+	stepNumber := map[string]int64{}
+	place := map[string]int64{} // function id -> its place in the list of all functions
+	for _, s := range children[SystemRoot] {
+		if Str(s, "type") != "service" {
+			continue
+		}
+		sid := Str(s, "id")[2:]
+		service := unitOf(s)
+		service.Set("id", sid)
+		service.Set("n", s.Value("label"))
+		procs := []any{}
+		for _, p := range children[Str(s, "id")] {
+			proc := unitOf(p)
+			proc.Set("id", Str(p, "id")[len("p-"+sid+"-"):])
+			proc.Set("n", p.Value("label"))
+			threads := []any{}
+			for _, th := range children[Str(p, "id")] {
+				tid := Str(th, "id")[len("t-"+sid+"-"):]
+				thread := unitOf(th)
+				thread.Set("id", tid)
+				thread.Set("n", th.Value("label"))
+				fns := children[Str(th, "id")]
+				byPlace(fns)
+				ids := []any{}
+				for _, f := range fns {
+					fid := Str(f, "id")[2:]
+					ids = append(ids, fid)
+					fn := unitOf(f)
+					place[fid] = py.IntOr(fn.Value("o"), int64(len(place)))
+					fn.Delete("i")
+					fn.Delete("o")
+					fn.Set("id", fid)
+					fn.Set("svc", sid)
+					fn.Set("th", tid)
+					fn.Set("n", f.Value("label"))
+					steps := children[Str(f, "id")]
+					byPlace(steps)
+					list := []any{}
+					for i, k := range steps {
+						step := unitOf(k)
+						step.Delete("i")
+						step.Set("id", Str(k, "id"))
+						step.Set("n", k.Value("label"))
+						step.Set("d", getOr(k, "description", ""))
+						step.Set("as", ojson.Clone(getOr(k, "assumptions", []any{})))
+						stepNumber[Str(k, "id")] = int64(i + 1)
+						list = append(list, step)
+					}
+					fn.Set("steps", list)
+					functions = append(functions, fn)
+				}
+				thread.Set("f", ids)
+				threads = append(threads, thread)
+			}
+			proc.Set("threads", threads)
+			procs = append(procs, proc)
+		}
+		service.Set("procs", procs)
+		services = append(services, service)
+	}
+	for _, w := range children[SystemRoot] {
+		if Str(w, "type") != "diagram" {
+			continue
+		}
+		scenario := unitOf(w)
+		scenario.Set("id", Str(w, "id")[2:])
+		scenario.Set("n", w.Value("label"))
+		scenario.Set("d", getOr(w, "description", ""))
+		messages := []any{}
+		for _, m := range anyList(scenario.Value("m")) {
+			if q, ok := m.([]any); ok && len(q) > 4 {
+				if n, found := stepNumber[py.Str(q[4])]; found {
+					q = append([]any{}, q...)
+					q[4] = n
+				}
+				messages = append(messages, q)
+				continue
+			}
+			messages = append(messages, m)
+		}
+		scenario.Set("m", messages)
+		scenarios = append(scenarios, scenario)
+	}
+	sort.SliceStable(functions, func(a, b int) bool {
+		return place[Str(functions[a].(py.Dict), "id")] < place[Str(functions[b].(py.Dict), "id")]
+	})
+	exchanges, meetings := []any{}, []any{}
+	for _, e := range systemEdges(edges) {
+		item := unitOf(e)
+		if e.Value("relation") == "exchange" {
+			item.Set("id", Str(e, "id"))
+			item.Set("a", Str(e, "source")[2:])
+			item.Set("b", Str(e, "target")[2:])
+			item.Set("pr", e.Value("label"))
+			item.Set("w", getOr(e, "description", ""))
+			exchanges = append(exchanges, item)
+		} else {
+			item.Set("id", Str(e, "id")[2:])
+			item.Set("k", e.Value("label"))
+			item.Set("t", getOr(e, "description", ""))
+			meetings = append(meetings, item)
+		}
+	}
+	units.Set("services", services)
+	units.Set("functions", functions)
+	units.Set("sync", meetings)
+	units.Set("exchanges", exchanges)
+	units.Set("scenarios", scenarios)
+	return units
+}
+
+// nodeValues are the fields of a System node a draft sets; edgeValues the same for an edge.
+var (
+	nodeValues = []string{"label", "type", "x", "y", "description", "assumptions", "parent", "diagram_kind", "unit"}
+	edgeValues = []string{"label", "source", "target", "description", "relation", "unit"}
+)
+
+// systemOperations are the draft operations that turn the System of a document into the given elements. An element
+// under a removed one goes with it, so it gets no operation of its own.
+func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
+	current := Index(List(data, "nodes"))
+	currentEdges := Index(List(data, "edges"))
+	wanted := map[string]bool{}
+	ops := []any{}
+	diff := func(kind string, fields []string, table *ojson.Object, item py.Dict) {
+		key := Str(item, "id")
+		wanted[key] = true
+		old := Item(table, key)
+		values := ojson.NewObject()
+		for _, f := range fields {
+			v, ok := item.Get(f)
+			if !ok {
+				continue
+			}
+			if old == nil || !py.Equal(old.Value(f), v) {
+				values.Set(f, ojson.Clone(v))
+			}
+		}
+		if old == nil {
+			ops = append(ops, py.NewDict("op", "add", "kind", kind, "id", key, "values", values))
+		} else if values.Len() > 0 {
+			ops = append(ops, py.NewDict("op", "update", "kind", kind, "id", key, "values", values))
+		}
+	}
+	for _, n := range nodes {
+		diff("node", nodeValues, current, n)
+	}
+	removed := map[string]bool{}
+	for _, n := range systemNodes(List(data, "nodes")) {
+		key := Str(n, "id")
+		if wanted[key] {
+			continue
+		}
+		removed[key] = true
+		if !removed[py.Str(n.Value("parent"))] {
+			ops = append(ops, py.NewDict("op", "remove", "kind", "node", "id", key))
+		}
+	}
+	for _, e := range edges {
+		diff("edge", edgeValues, currentEdges, e)
+	}
+	for _, e := range systemEdges(List(data, "edges")) {
+		key := Str(e, "id")
+		if !wanted[key] && !removed[py.Str(e.Value("source"))] && !removed[py.Str(e.Value("target"))] {
+			ops = append(ops, py.NewDict("op", "remove", "kind", "edge", "id", key))
+		}
+	}
+	return ops
+}
+
+// ProposeUnits sends a model by services as a draft of the map: the operations that turn the System of the
+// accepted map into the model. expected is the revision of the map the writer read; it counts once the map holds a
+// System, and nil means the current one. approve accepts the draft at once in the name of the actor; the owner
+// allowed this while the System replaces the map, and the draft, its version and the decision stay in the history.
+func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool) (py.Dict, error) {
+	body, ok := units.(py.Dict)
+	if !ok {
+		return nil, invalid(ctx, "The model of services must be a JSON object.")
+	}
+	if len(JSON(body)) > UnitsMaxBytes {
+		return nil, invalid(ctx, "The model of services is larger than {limit} bytes.", i18n.P{"limit": UnitsMaxBytes})
+	}
+	if reason == nil || reason == "" {
+		reason = "Model of services"
+	}
+	nodes, edges, err := UnitsToElements(ctx, body)
+	if err != nil {
+		return nil, err
+	}
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	ops := systemOperations(data, nodes, edges)
+	if len(ops) == 0 {
+		out, err := Units(ctx, projectID)
+		if err == nil {
+			out.Set("proposal", nil)
+			out.Set("note", t(ctx, "The map already has this model; nothing to propose."))
+		}
+		return out, err
+	}
+	base := data.Value("revision")
+	if expected != nil && Item(Index(List(data, "nodes")), SystemRoot) != nil {
+		base = expected
+	}
+	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})
+	if err != nil {
+		return nil, err
+	}
+	if approve {
+		draft, err = Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
+			t(ctx, "Approved at once while the System replaces the map."), true)
+		if err != nil {
+			return nil, err
+		}
+	}
+	out, err := Units(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	out.Set("proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
+		"status", draft.Value("status"), "operations", int64(len(ops))))
+	return out, nil
+}

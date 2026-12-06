@@ -153,3 +153,19 @@ test('assumptions narrow to a place in the tree, levels, tags and words, and the
   assert.ok(inScope(ix, 'k-claim-1', 't-srv-http'));
   assert.equal(routeOf('#assumptions?in=u-srv'), 'assumptions');
 });
+
+test('a step keeps its own address when the steps move', () => {
+  const moved = structuredClone(units);
+  const steps = moved.functions[0].steps;
+  steps[0].id = 'k-claim-1';
+  steps[1].id = 'k-claim-2';
+  steps.reverse();
+  const mx = indexUnits(moved);
+  const first = describe(mx, 'k-claim-1');
+  assert.equal(first.title, 'Authenticate');
+  assert.equal(first.number, 2);
+  assert.equal(describe(mx, 'k-claim-2').number, 1);
+  assert.deepEqual(childrenOf(mx, 'f-claim'), ['k-claim-2', 'k-claim-1']);
+  assert.equal(scenarioMessages(mx, mx.scenarios[0])[0].group, 'k-claim-2');
+  assert.equal(functionMessages(mx.functions[0])[0].group, 'k-claim-2');
+});

@@ -1,0 +1,220 @@
+package store
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+)
+
+// tenetmapUnits is the model by services of Tenetmap itself, as the System view read it before it moved into the map.
+func tenetmapUnits(t *testing.T) py.Dict {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/units-tenetmap.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ojson.Loads(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v.(py.Dict)
+}
+
+// plain is a value without the order of keys, for comparing two models.
+func plain(t *testing.T, v any) any {
+	t.Helper()
+	var out any
+	if err := json.Unmarshal([]byte(JSON(v)), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// withStepIDs is the model as it comes back from the map: every step has its id, k-<function>-<n> at first.
+func withStepIDs(t *testing.T, units py.Dict) any {
+	t.Helper()
+	copied := ojson.Clone(units).(py.Dict)
+	for _, f := range Dicts(List(copied, "functions")) {
+		for i, step := range Dicts(List(f, "steps")) {
+			step.Set("id", stepAddress(Str(f, "id"), step, i))
+		}
+	}
+	return plain(t, copied)
+}
+
+func TestUnitsBecomeElementsAndBackWithoutLoss(t *testing.T) {
+	ctx := unitsDB(t)
+	units := tenetmapUnits(t)
+	nodes, edges, err := UnitsToElements(ctx, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range nodes {
+		if Str(n, "type") == "diagram" {
+			for _, m := range anyList(Get(unitOf(n), "m")) {
+				if q, ok := m.([]any); ok && len(q) > 4 && !strings.HasPrefix(py.Str(q[4]), "k-") {
+					t.Fatalf("a message of %s names its step by number, not by id: %v", Str(n, "id"), q)
+				}
+			}
+		}
+	}
+	back := ElementsToUnits(dictsToAny(nodes), dictsToAny(edges))
+	if got, want := plain(t, back), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the model changed on the way through the map at %s", firstDifference("", got, want))
+	}
+}
+
+func dictsToAny(items []py.Dict) []any {
+	out := make([]any, len(items))
+	for i, d := range items {
+		out[i] = d
+	}
+	return out
+}
+
+func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, err := Projects(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := py.Str(projects[0].Value("id"))
+	units := tenetmapUnits(t)
+
+	draft, err := ProposeUnits(ctx, id, units, "agent-a", "", nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposal := draft.Value("proposal").(py.Dict)
+	if proposal.Value("status") != "pending" {
+		t.Fatalf("a draft without approve waits for review: %v", proposal)
+	}
+	before, err := Units(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Value("source") == "map" {
+		t.Fatalf("a pending draft does not change the map: %v", before.Value("source"))
+	}
+
+	approved, err := ProposeUnits(ctx, id, units, "Ola", "Model of Tenetmap", nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := approved.Value("proposal").(py.Dict).Value("status"); st != "approved" {
+		t.Fatalf("approve accepts the draft at once: %v", st)
+	}
+	read, err := Units(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.Value("source") != "map" {
+		t.Fatalf("the model is read from the map: %v", read.Value("source"))
+	}
+	if got, want := plain(t, read.Value("units")), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the model read from the map differs from the model sent at %s", firstDifference("", got, want))
+	}
+
+	// The same model again is no draft; a changed step is one update, at the revision the writer read.
+	same, err := ProposeUnits(ctx, id, read.Value("units"), "agent-a", "", read.Value("revision"), true)
+	if err != nil || same.Value("proposal") != nil {
+		t.Fatalf("an unchanged model: %v %v", same, err)
+	}
+	changed := ojson.Clone(read.Value("units")).(py.Dict)
+	step := Dicts(List(Dicts(List(changed, "functions"))[0], "steps"))[0]
+	step.Set("v", "kod")
+	step.Set("ref", "main.go:29")
+	stale := py.IntOr(read.Value("revision"), 0) - 1
+	if _, err := ProposeUnits(ctx, id, changed, "agent-a", "", stale, true); err == nil || !strings.Contains(err.Error(), "revision") {
+		t.Fatalf("a model read at an older revision is rejected: %v", err)
+	}
+	next, err := ProposeUnits(ctx, id, changed, "agent-a", "Step checked in the code", read.Value("revision"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ops := next.Value("proposal").(py.Dict).Value("operations"); ops != int64(1) {
+		t.Fatalf("one changed step is one operation: %v", ops)
+	}
+}
+
+func TestSystemElementsKeepTheirPlaces(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	units := tenetmapUnits(t)
+	// A function that is in no thread cannot be placed.
+	broken := ojson.Clone(units).(py.Dict)
+	broken.Set("functions", append(List(broken, "functions"), py.NewDict("id", "lost", "n", "Lost", "steps", []any{})))
+	if _, err := ProposeUnits(ctx, id, broken, "agent-a", "", nil, false); err == nil {
+		t.Fatal("a function outside every thread is rejected")
+	}
+	if _, err := ProposeUnits(ctx, id, units, "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := Index(List(data, "nodes"))
+	// A thread put straight under a service breaks the order service, process, thread, function.
+	bad := ojson.Clone(Item(nodes, "t-srv-main")).(py.Dict)
+	bad.Set("parent", "u-srv")
+	err = ValidateElements(ctx, replaced(t, data, "nodes", bad), Index(List(data, "edges")), Index(List(data, "tasks")))
+	if err == nil {
+		t.Fatal("a thread belongs to a process")
+	}
+}
+
+func replaced(t *testing.T, data py.Dict, table string, item py.Dict) *ojson.Object {
+	t.Helper()
+	index := Index(ojson.Clone(List(data, table)).([]any))
+	index.Set(Str(item, "id"), item)
+	return index
+}
+
+// firstDifference is the path of the first place where two plain values differ.
+func firstDifference(path string, a, b any) string {
+	switch x := a.(type) {
+	case map[string]any:
+		y, ok := b.(map[string]any)
+		if !ok {
+			return path + " (type)"
+		}
+		for k := range x {
+			if _, found := y[k]; !found {
+				return path + "." + k + " (only in the first)"
+			}
+		}
+		for k := range y {
+			if _, found := x[k]; !found {
+				return path + "." + k + " (only in the second)"
+			}
+			if d := firstDifference(path+"."+k, x[k], y[k]); d != "" {
+				return d
+			}
+		}
+		return ""
+	case []any:
+		y, ok := b.([]any)
+		if !ok || len(x) != len(y) {
+			return path + " (length)"
+		}
+		for i := range x {
+			if d := firstDifference(path+"["+strconv.Itoa(i)+"]", x[i], y[i]); d != "" {
+				return d
+			}
+		}
+		return ""
+	}
+	if !reflect.DeepEqual(a, b) {
+		return path + ": " + fmt.Sprint(a) + " ≠ " + fmt.Sprint(b)
+	}
+	return ""
+}

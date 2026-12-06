@@ -334,7 +334,8 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	case "get_units":
 		return store.Units(ctx, project)
 	case "put_units":
-		return store.PutUnits(ctx, project, arg("units"), actor, arg("expected_revision"))
+		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
+			py.Truthy(arg("approve")))
 	case "get_element_context":
 		result, err := store.ElementContext(ctx, project, arg("element_id"))
 		if err != nil {

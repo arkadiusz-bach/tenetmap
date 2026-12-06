@@ -61,10 +61,15 @@ func TestUnitsRoute(t *testing.T) {
 	if code != 200 || got["revision"] != float64(0) {
 		t.Fatalf("GET of an empty model: %d %v", code, got)
 	}
-	model := `{"units":{"services":[{"id":"srv","n":"Server","v":"kod","ref":"main.go:29"}]},"expected_revision":0}`
+	draft := `{"units":{"services":[{"id":"srv","n":"Server","v":"kod","ref":"main.go:29"}]},"expected_revision":0}`
+	code, got = call(s, http.MethodPut, path, draft, ui)
+	if proposal, _ := got["proposal"].(map[string]any); code != 200 || proposal["status"] != "pending" || got["source"] == "map" {
+		t.Fatalf("PUT from the interface makes a draft of the map: %d %v", code, got)
+	}
+	model := `{"units":{"services":[{"id":"srv","n":"Server","v":"kod","ref":"main.go:29"}]},"expected_revision":0,"approve":true}`
 	code, got = call(s, http.MethodPut, path, model, ui)
-	if code != 200 || got["revision"] != float64(1) {
-		t.Fatalf("PUT from the interface: %d %v", code, got)
+	if proposal, _ := got["proposal"].(map[string]any); code != 200 || proposal["status"] != "approved" || got["source"] != "map" {
+		t.Fatalf("PUT with approve accepts the draft at once: %d %v", code, got)
 	}
 	code, got = call(s, http.MethodGet, path, "", nil)
 	units, _ := got["units"].(map[string]any)
@@ -83,7 +88,8 @@ func TestUnitsRoute(t *testing.T) {
 	if code, _ = call(s, http.MethodPut, path, model, agent); code != 403 {
 		t.Fatalf("PUT with an agent token: %d", code)
 	}
-	if code, _ = call(s, http.MethodPut, path, model, ui); code != 409 {
+	stale := strings.Replace(model, `"Server"`, `"Server of the map"`, 1)
+	if code, _ = call(s, http.MethodPut, path, stale, ui); code != 409 {
 		t.Fatalf("PUT with a stale revision: %d", code)
 	}
 	if code, _ = call(s, http.MethodPost, path, model, ui); code != 405 {
