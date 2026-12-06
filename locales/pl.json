@@ -1112,6 +1112,7 @@
   "The Assistant uses the {plan} subscription.": "Asystent korzysta z subskrypcji {plan}.",
   "The Content-Type must be application/json.": "Wymagany Content-Type application/json.",
   "The ID of the new map is already taken. Create the draft with another ID.": "ID nowej mapy jest już zajęte. Utwórz szkic z innym ID.",
+  "The System of the project (services, threads, functions and steps) holds {count} assumptions of services and steps, binding like these. Read those of a place with `get_rules` and `ids` = [its address, for example u-srv or f-srv-http-claim]; `check_change` with `element_ids` lists them on the way up.": "System projektu (usługi, wątki, funkcjonalności i kroki) ma {count} założeń usług i kroków, które obowiązują tak samo jak te. Założenia danego miejsca czytasz przez `get_rules` z `ids` = [jego adres, na przykład u-srv albo f-srv-http-claim]; `check_change` z `element_ids` pokazuje je po drodze w górę.",
   "The agent did not answer.": "Agent nie odpowiedział.",
   "The agent did not use the tools of the app.": "Agent nie użył narzędzi aplikacji.",
   "The agent stopped working.": "Agent przerwał pracę.",

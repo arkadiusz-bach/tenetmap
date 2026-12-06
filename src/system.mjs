@@ -223,7 +223,11 @@ export function verificationList(ix) {
 
 /** Assumptions on their three levels: project, service and step, each with where it stands. */
 export function assumptionRows(ix) {
-  const rows = (ix.project.assumptions || []).map((a) => ({ level: 'project', text: a.t, source: a.src, v: a.v, id: a.id, at: 'overview' }));
+  // The assumptions of the project come from the map with their status (accepted, proposed, superseded); a model
+  // read before the System moved into the map still has its own, with a state like the rest.
+  const rows = (ix.project.assumptions || []).map((a) => ({
+    level: 'project', text: a.t, description: a.d, source: a.src, v: a.status ? null : a.v, status: a.status, id: a.id, at: 'overview',
+  }));
   for (const s of ix.services)
     for (const a of s.as || [])
       rows.push({ level: 'service', text: a.t, source: a.src, v: a.v, id: a.id, at: 'u-' + s.id, where: s.n, tags: a.tags });
@@ -347,6 +351,7 @@ export function assumptionTags(ix, row) {
   else tags.push({ key: 'project', label: 'project', kind: 'level' });
   if (fn) tags.push({ key: 'f:' + fn.slice(2), label: ix.fn.get(fn.slice(2))?.n || fn, kind: 'function' });
   if (row.v) tags.push({ key: 'v:' + row.v, label: row.v, kind: 'state' });
+  if (row.status) tags.push({ key: 'st:' + row.status, label: row.status, kind: 'state' });
   if (row.source) tags.push({ key: 'src:' + row.source, label: row.source, kind: 'source' });
   for (const own of row.tags || []) tags.push({ key: 't:' + own, label: own, kind: 'own' });
   return tags;
@@ -383,7 +388,7 @@ export function filterAssumptions(ix, rows, f) {
       for (const tag of f.tags) if (!keys.has(tag)) return false;
     }
     if (words.length) {
-      const text = fold(row.text + ' ' + (row.source || '') + ' ' + (row.id || ''));
+      const text = fold(row.text + ' ' + (row.description || '') + ' ' + (row.source || '') + ' ' + (row.id || ''));
       if (!words.every((w) => text.includes(w))) return false;
     }
     return true;

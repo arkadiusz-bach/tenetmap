@@ -1028,3 +1028,21 @@ main:has(> .sys-page) {
   color: var(--sys-plan);
   text-decoration: none;
 }
+.sys-badge.r-accepted {
+  background: var(--sys-planbg);
+  color: var(--sys-plan);
+  border-color: transparent;
+}
+.sys-badge.r-proposed {
+  background: var(--sys-zalbg);
+  color: var(--sys-zal);
+  border: 1px dashed var(--sys-zal);
+}
+.sys-badge.r-superseded {
+  background: var(--soft);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.sys-as.r-superseded {
+  opacity: 0.6;
+}

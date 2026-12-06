@@ -20,6 +20,7 @@ import (
 	"context"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -136,8 +137,7 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 		return nil, nil, err
 	}
 	var nodes, edges []py.Dict
-	nodes = append(nodes, systemNode(SystemRoot, "group", "System", "",
-		without(units, "services", "functions", "sync", "exchanges", "scenarios")))
+	nodes = append(nodes, systemNode(SystemRoot, "group", "System", "", rootUnit(units)))
 	functions := map[string]py.Dict{}
 	for _, f := range Dicts(List(units, "functions")) {
 		functions[Str(f, "id")] = f
@@ -146,7 +146,25 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	order := map[string]int{}       // function -> place in its thread
 	for _, s := range Dicts(List(units, "services")) {
 		sid := Str(s, "id")
-		node := systemNode("u-"+sid, "service", Str(s, "n"), SystemRoot, without(s, "id", "n", "procs"))
+		// The assumptions of a service are the element assumptions of its node, as those of a step; their id,
+		// source and state stay beside them in the unit field.
+		unit := without(s, "id", "n", "procs", "as")
+		texts, meta := []any{}, []any{}
+		for _, a := range anyList(s.Value("as")) {
+			d, ok := a.(py.Dict)
+			if !ok {
+				texts = append(texts, py.Str(a))
+				meta = append(meta, ojson.NewObject())
+				continue
+			}
+			texts = append(texts, py.Str(d.Value("t")))
+			meta = append(meta, without(d, "t"))
+		}
+		if _, had := s.Get("as"); had {
+			unit.Set("as_meta", meta)
+		}
+		node := systemNode("u-"+sid, "service", Str(s, "n"), SystemRoot, unit)
+		node.Set("assumptions", texts)
 		node.Set("x", coordinate(s.Value("x")))
 		node.Set("y", coordinate(s.Value("y")))
 		nodes = append(nodes, node)
@@ -232,6 +250,54 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	return nodes, edges, nil
 }
 
+// rootUnit is what the root of the System keeps of a model: everything but its lists. The assumptions of the project
+// are the assumptions of the map; ones the model brought itself (P1… before the System moved into the map) stay as
+// earlier_assumptions, and the ones the map lent to the model (from: map) are not stored again.
+func rootUnit(units py.Dict) py.Dict {
+	unit := without(units, "services", "functions", "sync", "exchanges", "scenarios")
+	project, ok := unit.Value("project").(py.Dict)
+	if !ok {
+		return unit
+	}
+	own := []any{}
+	for _, a := range anyList(project.Value("assumptions")) {
+		if d, isDict := a.(py.Dict); isDict && d.Value("from") == "map" {
+			continue
+		}
+		own = append(own, a)
+	}
+	project.Delete("assumptions")
+	if len(own) > 0 {
+		project.Set("earlier_assumptions", append(anyList(getOr(project, "earlier_assumptions", []any{})), own...))
+	}
+	return unit
+}
+
+// mapAssumptions are the assumptions of the project on the map as the model by services lists them: level project,
+// the state of the rule and the path of groups as the source.
+func mapAssumptions(nodes, edges []any) []any {
+	index := Index(nodes)
+	out := []any{}
+	for _, rule := range Dicts(ProjectAssumptions(nodes, edges)) {
+		id := Str(rule, "id")
+		node := Item(index, id)
+		if node == nil {
+			continue
+		}
+		path := []string{}
+		for _, parent := range ancestors(index, id) {
+			path = append(path, py.Str(Get(Item(index, parent), "label")))
+		}
+		status := py.Str(getOr(node, "status", "accepted"))
+		if status == "" {
+			status = "accepted"
+		}
+		out = append(out, py.NewDict("id", id, "t", node.Value("label"), "d", getOr(node, "description", ""),
+			"src", strings.Join(path, " › "), "status", status, "level", "project", "from", "map"))
+	}
+	return out
+}
+
 // systemNodes are the nodes of the System in a document: the root and everything below it.
 func systemNodes(nodes []any) []py.Dict {
 	index := Index(nodes)
@@ -300,6 +366,22 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 		service := unitOf(s)
 		service.Set("id", sid)
 		service.Set("n", s.Value("label"))
+		if meta, had := service.Get("as_meta"); had || py.Truthy(s.Value("assumptions")) {
+			list := anyList(meta)
+			as := []any{}
+			for i, text := range anyList(getOr(s, "assumptions", []any{})) {
+				item := ojson.NewObject()
+				if i < len(list) {
+					if d, ok := list[i].(py.Dict); ok {
+						item = ojson.Clone(d).(py.Dict)
+					}
+				}
+				item.Set("t", text)
+				as = append(as, item)
+			}
+			service.Delete("as_meta")
+			service.Set("as", as)
+		}
 		procs := []any{}
 		for _, p := range children[Str(s, "id")] {
 			proc := unitOf(p)
@@ -393,6 +475,16 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 			meetings = append(meetings, item)
 		}
 	}
+	project, ok := units.Value("project").(py.Dict)
+	if !ok {
+		project = ojson.NewObject()
+		units.Set("project", project)
+	}
+	// A root stored before the assumptions of the project came from the map still has the model's own.
+	if own := anyList(project.Value("assumptions")); len(own) > 0 {
+		project.Set("earlier_assumptions", append(anyList(getOr(project, "earlier_assumptions", []any{})), own...))
+	}
+	project.Set("assumptions", mapAssumptions(nodes, edges))
 	units.Set("services", services)
 	units.Set("functions", functions)
 	units.Set("sync", meetings)

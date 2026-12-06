@@ -249,6 +249,11 @@ function StateBadge({ v }) {
   if (!STATE_LABELS[v]) return null;
   return <span className={'sys-badge s-' + v} title={STATE_HINTS[v]}>{STATE_LABELS[v]}</span>;
 }
+// The status of an assumption of the project on the map: it binds, is proposed, or is superseded.
+const RULE_LABELS = { accepted: t('Binding'), proposed: t('Proposal'), superseded: t('Superseded') };
+function RuleBadge({ status }) {
+  return <span className={'sys-badge r-' + status}>{RULE_LABELS[status] || status}</span>;
+}
 const KIND_LABELS = {
   'service:usluga': t('Service'),
   'service:dane': t('Data store'),
@@ -1017,9 +1022,9 @@ function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, o
   const own = e.address && /^[uftkxws]-/.test(e.address) ? tasksAt(ix, tasks, e.address) : [];
   const below = e.address && /^[utf]-/.test(e.address) ? tasksAt(ix, tasks, e.address, true).filter((task) => !own.includes(task)) : [];
   const Assumption = ({ a }) => (
-    <div className={'sys-as' + stateClass(a.v) + (a.v === 'plan' ? ' plan' : '')}>
+    <div className={'sys-as' + (a.status ? ' r-' + a.status : stateClass(a.v) + (a.v === 'plan' ? ' plan' : ''))}>
       {a.t}
-      <small>{[a.id, a.src].filter(Boolean).join(' · ')}</small>
+      <small>{a.status && <RuleBadge status={a.status} />} {[a.id, a.src].filter(Boolean).join(' · ')}</small>
     </div>
   );
   const TaskItem = ({ task }) => {
@@ -1713,8 +1718,8 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
                     </td>
                     <td>{r.source || '—'}</td>
                     <td>
-                      <button type="button" className="sys-tagbtn" onClick={(ev) => { ev.stopPropagation(); addTag('v:' + r.v); }}
-                        title={t('Show only this state')}><StateBadge v={r.v} /></button>
+                      <button type="button" className="sys-tagbtn" onClick={(ev) => { ev.stopPropagation(); addTag(r.status ? 'st:' + r.status : 'v:' + r.v); }}
+                        title={t('Show only this state')}>{r.status ? <RuleBadge status={r.status} /> : <StateBadge v={r.v} />}</button>
                     </td>
                   </tr>
                 ))}

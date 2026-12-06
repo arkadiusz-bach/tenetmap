@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
-  workPeople, draftMarks, changeLines,
+  workPeople, draftMarks, changeLines, filterAssumptions,
 } from '../src/system.mjs';
 import { workIndex, workLens, workMarks } from '../src/workMarks.mjs';
 
@@ -131,7 +131,7 @@ test('work counts once on each level above the steps it is pinned to', () => {
 });
 
 test('assumptions narrow to a place in the tree, levels, tags and words, and the filters fit in the hash', async () => {
-  const { filterAssumptions, groupAssumptions, readFilters, writeFilters, assumptionTags, scopeChoices, inScope } = await import('../src/system.mjs');
+  const { groupAssumptions, readFilters, writeFilters, assumptionTags, scopeChoices, inScope } = await import('../src/system.mjs');
   const rows = assumptionRows(ix);
   const all = readFilters('');
   assert.equal(filterAssumptions(ix, rows, all).length, 3);
@@ -187,4 +187,19 @@ test('a draft marks what it adds and changes, and the places above them', () => 
     after: { label: 'Claim a task', unit: { v: 'kod', ref: 'a.go:1', i: 2 } },
   });
   assert.deepEqual(lines.map((l) => l.field), ['label', 'v', 'ref']);
+});
+
+test('assumptions of the project from the map keep their status and filter by it', () => {
+  const mapped = structuredClone(units);
+  mapped.project.assumptions = [
+    { id: 'z-a', t: 'Binding rule.', d: 'Why.', src: 'Assumptions › Product', status: 'accepted', from: 'map', level: 'project' },
+    { id: 'z-b', t: 'Old rule.', src: 'Assumptions › Product', status: 'superseded', from: 'map', level: 'project' },
+  ];
+  const mx = indexUnits(mapped);
+  const rows = assumptionRows(mx).filter((r) => r.level === 'project');
+  assert.deepEqual(rows.map((r) => [r.id, r.status, r.v]), [['z-a', 'accepted', null], ['z-b', 'superseded', null]]);
+  const old = filterAssumptions(mx, assumptionRows(mx), { scope: '', levels: new Set(), tags: new Set(['st:superseded']), q: '' });
+  assert.deepEqual(old.map((r) => r.id), ['z-b']);
+  const why = filterAssumptions(mx, assumptionRows(mx), { scope: '', levels: new Set(), tags: new Set(), q: 'why' });
+  assert.deepEqual(why.map((r) => r.id), ['z-a']);
 });

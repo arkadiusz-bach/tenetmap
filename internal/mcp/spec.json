@@ -86,7 +86,7 @@
   },
   {
    "name": "get_rules",
-   "description": "Read the binding project assumptions (rules). Call this before planning or changing code. Without filters it returns a compact index: id, label, group_id, path and changed_revision of every rule. ids accepts rule ids or group ids (any node that contains rules) and returns the full text (description, assumptions). query searches the rule text and returns full text of matches. full returns full text for the whole selection. since_revision lists only rules whose text changed after that revision, plus removed rules; use it with the revision you started from to see what changed while you worked. Never change or work around a rule on your own: ask a human or submit propose_map_change.",
+   "description": "Read the binding project assumptions (rules). Call this before planning or changing code. Without filters it returns a compact index: id, label, group_id, path and changed_revision of every rule. ids accepts rule ids or group ids (any node that contains rules) and returns the full text (description, assumptions); it also accepts the address of an element of the System (u-<service>, t-<service>-<thread>, f-<function>, k-<step>) and then returns, under system, the assumptions of that element and of everything below it, each with its level (service or step) and path. query searches the rule text and returns full text of matches. full returns full text for the whole selection. since_revision lists only rules whose text changed after that revision, plus removed rules; use it with the revision you started from to see what changed while you worked. Never change or work around a rule on your own: ask a human or submit propose_map_change.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -122,7 +122,7 @@
   },
   {
    "name": "check_change",
-   "description": "Before you change code or the map, describe the planned change in a sentence or two. Returns the binding rules it may touch, ranked, with the matching fragments, and the assumptions written on the map elements you pass in element_ids (for example a task's anchors). Rule ids quoted in the description are always included. It matches words; it does not judge compliance: read the listed rules with get_rules (ids) and check your plan against them. If the plan contradicts a rule, stop and ask a human or submit propose_map_change. limit caps the number of rules (default 8, at most 30).",
+   "description": "Before you change code or the map, describe the planned change in a sentence or two. Returns the binding rules it may touch, ranked, with the matching fragments, and the assumptions written on the map elements you pass in element_ids (for example a task's anchors, or System addresses such as k-<step>) and on the elements above them. Rule ids quoted in the description are always included. It matches words; it does not judge compliance: read the listed rules with get_rules (ids) and check your plan against them. If the plan contradicts a rule, stop and ask a human or submit propose_map_change. limit caps the number of rules (default 8, at most 30).",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -156,7 +156,7 @@
   },
   {
    "name": "get_units",
-   "description": "Read the project's model by services: services (programs that run on their own) with their processes, threads and functions, the steps of each function with their calls, the exchanges between services, the scenarios that cross them and the points where threads meet. Every element has a fixed address used as a task anchor unit:<address>: u-<service>, t-<service>-<thread>, f-<function>, k-<function>-<step number>, x-<exchange>, w-<scenario>, s-<meeting point>. Fields v say how sure an element is (kod: confirmed in the code, with ref file:line; plan: from plans; zal: assumed; brak: planned, not in the code). Read it before work on a service and keep it in step with the code you change.",
+   "description": "Read the project's model by services: services (programs that run on their own) with their processes, threads and functions, the steps of each function with their calls, the exchanges between services, the scenarios that cross them and the points where threads meet. Every element has a fixed address used as a task anchor unit:<address>: u-<service>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id, which stays when steps move; k-<function>-<n> at first), x-<exchange>, w-<scenario>, s-<meeting point>. The assumptions of the project come from the map (from: map, with their status) and change only through propose_map_change; those of services and steps are binding like them. Fields v say how sure an element is (kod: confirmed in the code, with ref file:line; plan: from plans; zal: assumed; brak: planned, not in the code). Read it before work on a service and keep it in step with the code you change.",
    "inputSchema": {
     "type": "object",
     "properties": {

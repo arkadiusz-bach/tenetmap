@@ -37,10 +37,17 @@ func plain(t *testing.T, v any) any {
 	return out
 }
 
-// withStepIDs is the model as it comes back from the map: every step has its id, k-<function>-<n> at first.
-func withStepIDs(t *testing.T, units py.Dict) any {
+// withStepIDs is the model as it comes back from the map: every step has its id, k-<function>-<n> at first, and
+// the assumptions of the project are those of the map, with the model's own kept as earlier_assumptions.
+func withStepIDs(t *testing.T, units py.Dict, project ...any) any {
 	t.Helper()
 	copied := ojson.Clone(units).(py.Dict)
+	if p, ok := copied.Value("project").(py.Dict); ok {
+		if own := anyList(p.Value("assumptions")); len(own) > 0 {
+			p.Set("earlier_assumptions", own)
+		}
+		p.Set("assumptions", append([]any{}, project...))
+	}
 	for _, f := range Dicts(List(copied, "functions")) {
 		for i, step := range Dicts(List(f, "steps")) {
 			step.Set("id", stepAddress(Str(f, "id"), step, i))
@@ -271,5 +278,54 @@ func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
 	now, _ := Units(ctx, id)
 	if Str(Dicts(List(Dicts(List(now.Value("units").(py.Dict), "functions"))[0], "steps"))[0], "n") == "Renamed step" {
 		t.Fatal("a preview does not change the map")
+	}
+}
+
+func TestRulesReadTheAssumptionsOfTheSystemByAddress(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	all, err := ProjectRules(ctx, id, RulesQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if py.IntOr(all.Value("system_assumptions"), 0) < 10 {
+		t.Fatalf("the index counts the assumptions of the System: %v", all.Value("system_assumptions"))
+	}
+	if md := RulesMarkdown(ctx, all, "http://127.0.0.1:8765/", 0); !strings.Contains(md, "u-srv") {
+		t.Fatal("the list at the start of a session names how to read the System")
+	}
+	srv, err := ProjectRules(ctx, id, RulesQuery{IDs: []any{"u-srv"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	levels := map[string]int{}
+	for _, item := range Dicts(List(srv, "system")) {
+		levels[Str(item, "level")]++
+		if path := StrList(item.Value("path")); len(path) == 0 || path[0] != "Serwer tenetmap" {
+			t.Fatalf("a path starts at the service: %v", path)
+		}
+	}
+	if levels["service"] != 1 || levels["step"] < 5 {
+		t.Fatalf("the service and its steps: %v", levels)
+	}
+	md := RulesMarkdown(ctx, srv, "http://127.0.0.1:8765/", 0)
+	if !strings.Contains(md, "## System › Serwer tenetmap · `u-srv`") {
+		t.Fatalf("the assumptions of the service are listed: %s", md)
+	}
+	// The element assumptions of a step come up in check_change on the way up from the step.
+	check, err := CheckChange(ctx, id, "zmiana kroku", CheckArgs{ElementIDs: []any{"k-srv-main-start-1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, note := range Dicts(anyList(check.Value("element_assumptions"))) {
+		seen[Str(note, "id")] = true
+	}
+	if len(seen) == 0 {
+		t.Fatalf("check_change names the assumptions of the step and the service: %v", check.Keys())
 	}
 }
