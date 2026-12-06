@@ -2606,7 +2606,7 @@ function App() {
               <label className="field">
                 {t('Theme')}
                 <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                  <option value="system">{t('System')}</option>
+                  <option value="system">{t('Same as the system')}</option>
                   <option value="light">{t('Light')}</option>
                   <option value="dark">{t('Dark')}</option>
                 </select>
