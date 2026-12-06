@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Minus, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
+  Bot, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import {
@@ -751,7 +751,46 @@ function currentRow(rows, route) {
 }
 
 // ---------- the panel at the right: the selected element or the page, its assumptions and tasks
+// The width of the panel: dragged at its left edge, kept in the browser; Enlarge widens it to 60% of the window.
+const PANEL_MIN = 300;
+const clampPanel = (w) => Math.round(Math.min(Math.max(w, PANEL_MIN), Math.max(PANEL_MIN, innerWidth * 0.7)));
+function usePanelWidth() {
+  const [state, setState] = useState(() => readJSON('tenetmap.system.panelwidth', { width: 380, before: null }));
+  const save = (next) => {
+    setState(next);
+    saveJSON('tenetmap.system.panelwidth', next);
+  };
+  const startDrag = (ev) => {
+    ev.preventDefault();
+    const handle = ev.currentTarget;
+    handle.setPointerCapture?.(ev.pointerId);
+    document.body.classList.add('agentrail-resizing');
+    const move = (e) => setState((s) => ({ ...s, width: clampPanel(innerWidth - e.clientX) }));
+    const stop = (e) => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+      document.body.classList.remove('agentrail-resizing');
+      save({ width: clampPanel(innerWidth - e.clientX), before: null });
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  };
+  const nudge = (ev) => {
+    if (ev.key === 'ArrowLeft') save({ width: clampPanel(state.width + 40), before: null });
+    else if (ev.key === 'ArrowRight') save({ width: clampPanel(state.width - 40), before: null });
+    else return;
+    ev.preventDefault();
+  };
+  const enlarged = state.before != null;
+  const toggleLarge = () =>
+    save(enlarged ? { width: state.before, before: null } : { width: clampPanel(innerWidth * 0.6), before: state.width });
+  return { width: clampPanel(state.width), enlarged, toggleLarge, startDrag, nudge, reset: () => save({ width: 380, before: null }) };
+}
+
 function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
+  const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const [form, setForm] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -808,10 +847,21 @@ function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, o
     if (ok !== false) setForm(null);
   };
   return (
-    <aside className="sys-panel" aria-label={t('Details')}>
-      <button type="button" className="btn small sys-panel-close" onClick={onClose} title={t('Hide the panel (key \\)')}>
-        <PanelRightClose size={15} /> {t('Hide')}
-      </button>
+    <aside className="sys-panel" aria-label={t('Details')} style={{ width: size.width + 'px' }}>
+      <div className="agentrail-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+        aria-label={t('Change the width of the panel')}
+        title={t('Drag to change the width. A double click restores the default.')}
+        onPointerDown={size.startDrag} onDoubleClick={size.reset} onKeyDown={size.nudge} />
+      <div className="sys-panel-body">
+      <div className="sys-panel-tools">
+        <button type="button" className={'btn small' + (size.enlarged ? ' active' : '')} aria-pressed={size.enlarged}
+          onClick={size.toggleLarge} title={size.enlarged ? t('Back to the previous width') : t('Widen the panel')}>
+          <Maximize2 size={14} /> {size.enlarged ? t('Narrower') : t('Enlarge')}
+        </button>
+        <button type="button" className="btn small" onClick={onClose} title={t('Close (Esc or \\)')} aria-label={t('Close')}>
+          <X size={15} />
+        </button>
+      </div>
       <div className="sys-kind">
         {isPage && t('About the page') + ' · '}
         {e.kindText || kindLabel(e)} <StateBadge v={e.v} />
@@ -951,6 +1001,7 @@ function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, o
           </div>
         </>
       )}
+    </div>
     </aside>
   );
 }
@@ -1024,9 +1075,15 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens, setLens] = useSystemLens();
   const route = useSystemRoute();
-  const [sel, setSel] = useState(null);
+  // The panel slides over the page, closed on every new page; choosing an element opens it, the empty background
+  // of a diagram closes it.
+  const [sel, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [panel, setPanel] = useState(() => readJSON('tenetmap.system.panel', { open: true }).open);
+  const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect')));
+  const setSel = (address) => {
+    setSelected(address);
+    setPanel(Boolean(address));
+  };
   const [win, setWinState] = useState(() => readJSON('tenetmap.system.steps', { open: false, pin: false, x: null, y: 140 }));
   const main = useRef(null);
   const [width, setWidth] = useState(1100);
@@ -1035,10 +1092,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
     saveJSON('tenetmap.system.steps', next);
     return next;
   });
-  const togglePanel = () => setPanel((open) => {
-    saveJSON('tenetmap.system.panel', { open: !open });
-    return !open;
-  });
+  const togglePanel = () => setPanel((open) => !open);
   const previous = useRef(route);
   useEffect(() => {
     if (previous.current === route) return;
@@ -1057,7 +1111,9 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   }, [data]);
   useEffect(() => {
     const key = (ev) => {
-      if (ev.key === '\\' && !ev.target.closest('input,textarea,select,[contenteditable="true"]')) togglePanel();
+      if (ev.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (ev.key === '\\') togglePanel();
+      else if (ev.key === 'Escape' && !document.querySelector('.modal, [role="dialog"]')) setPanel(false);
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -1308,8 +1364,13 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
     );
   }
   return (
-    <div className={'sys-page' + (panel ? '' : ' panel-closed')}>
-      <main ref={main} className="sys-main" onClick={(ev) => { if (ev.target.closest('svg') && !ev.target.closest('.clk')) setSel(null); }}>
+    <div className="sys-page">
+      <main ref={main} className="sys-main" onClick={(ev) => {
+        // The empty background of a diagram or of the page clears the choice and closes the panel.
+        const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
+          (ev.target.closest('svg') && !ev.target.closest('.clk'));
+        if (empty) setSel(null);
+      }}>
         <div className="sys-head">
           <div>
             {pg.crumbs && (
@@ -1333,7 +1394,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
               </button>
             )}
             {!panel && (
-              <button type="button" className="btn small" onClick={togglePanel} title={t('Show the panel (key \\)')}>
+              <button type="button" className="btn small" onClick={() => setPanel(true)} title={t('Show the panel (key \\)')}>
                 <PanelRightOpen size={15} /> {t('Panel')}
               </button>
             )}
@@ -1350,7 +1411,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         {pg.body}
       </main>
       {panel && (
-        <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={togglePanel} onSelect={selectAt}
+        <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}

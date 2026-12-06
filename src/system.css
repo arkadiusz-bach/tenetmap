@@ -44,8 +44,9 @@ main:has(> .sys-page) {
   padding: 0;
 }
 .sys-page {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr);
   height: calc(100vh - 59px);
   min-height: 480px;
   margin: 0;
@@ -53,9 +54,6 @@ main:has(> .sys-page) {
   border: 0;
   border-radius: 0;
   background: var(--bg);
-}
-.sys-page.panel-closed {
-  grid-template-columns: minmax(0, 1fr);
 }
 .sys-main {
   overflow: auto;
@@ -384,12 +382,28 @@ main:has(> .sys-page) {
 }
 
 /* the panel */
+/* The panel slides over the page like the assistant: the diagrams keep their place and scale. */
 .sys-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  max-width: 92vw;
   background: var(--surface);
   border-left: 1px solid var(--line);
+  box-shadow: -8px 0 28px #1724381f;
+  overflow: hidden;
+}
+.sys-panel-body {
+  height: 100%;
   overflow: auto;
   padding: 12px 12px 60px;
-  min-width: 0;
+}
+.sys-panel-tools {
+  float: right;
+  display: flex;
+  gap: 4px;
 }
 .sys-panel h3 {
   margin: 4px 0 6px;
@@ -404,9 +418,6 @@ main:has(> .sys-page) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-.sys-panel-close {
-  float: right;
 }
 .sys-kind {
   font-size: 12px;
@@ -583,17 +594,9 @@ main:has(> .sys-page) {
 }
 
 @media (max-width: 1100px) {
-  .sys-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .sys-panel {
     position: fixed;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: min(360px, 92vw);
     z-index: 30;
-    box-shadow: -8px 0 30px #0002;
   }
 }
 @media (max-width: 700px) {
