@@ -29,7 +29,7 @@ import (
 
 // tables hold what people and agents wrote. A migration may add tables and columns, never change these rows.
 var tables = []string{"projects", "proposals", "versions", "decisions", "results", "members", "hook_sessions",
-	"github_access"}
+	"github_access", "project_units"}
 
 // mirrorTables are what the mirror of tasks as GitHub issues kept, up to schema 3.
 var mirrorTables = []string{"github_config", "github_issues", "github_labels", "github_comments", "github_writes",
@@ -229,6 +229,7 @@ func TestUpgradeDropsTheGitHubMirrorAndItsToken(t *testing.T) {
 	}
 	// Schema 5 reads pull requests with a token of its own: the token of the mirror is not carried over.
 	before["github_access"] = []string{}
+	before["project_units"] = []string{} // schema 6 adds the empty table of models by services
 	if !reflect.DeepEqual(after, before) {
 		t.Fatalf("rows changed:\n%v\n%v", before, after)
 	}

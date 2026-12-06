@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -323,6 +324,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet, http.MethodPost:
 		a = s.dispatch(ctx, r, r.Method == http.MethodPost)
+	case http.MethodPut:
+		// Only the model of services takes PUT; route answers every other path with 405.
+		a = s.dispatch(ctx, r, true)
 	case http.MethodDelete:
 		// The MCP endpoint keeps no sessions to end (2026-07-28 answers GET and DELETE with 405), and the API has
 		// no DELETE routes.
@@ -392,7 +396,16 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 			"the Authorization header: run tenetmap connect in the repository or issue a token in the Members view.")), nil
 	}
 	if path == "/mcp" {
+		if r.Method == http.MethodPut {
+			return unsupported(r.Method), nil
+		}
 		return s.mcp(ctx, r, post)
+	}
+	if m := unitsPath.FindStringSubmatch(path); m != nil {
+		return s.units(ctx, r, m[1])
+	}
+	if r.Method == http.MethodPut { // as before the model of services took PUT
+		return unsupported(r.Method), nil
 	}
 	if !post {
 		return s.get(ctx, r, path, q)
@@ -418,6 +431,33 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
 	}
 	return s.post(ctx, path, q, d)
+}
+
+// unitsPath is the address of a project's model of services: GET reads it, PUT replaces it.
+var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
+
+// units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
+// machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.
+// Agents use get_units and put_units over MCP.
+func (s *Server) units(ctx context.Context, r *http.Request, project string) (*answer, error) {
+	switch r.Method {
+	case http.MethodGet:
+		return answerOf(store.Units(ctx, project))
+	case http.MethodPut:
+		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		}
+		value, err := body(ctx, r, store.UnitsMaxBytes+100_000)
+		if err != nil {
+			return nil, err
+		}
+		d, ok := value.(py.Dict)
+		if !ok {
+			return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+		}
+		return answerOf(store.PutUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("expected_revision")))
+	}
+	return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET, PUT"}), nil
 }
 
 // body is the request's JSON.

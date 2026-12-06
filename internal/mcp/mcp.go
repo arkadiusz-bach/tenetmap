@@ -331,6 +331,10 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		limit := or(a, "limit", int64(8))
 		return store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
 			Limit: limit, MinScore: 0.45, MinTerms: int64(1)})
+	case "get_units":
+		return store.Units(ctx, project)
+	case "put_units":
+		return store.PutUnits(ctx, project, arg("units"), actor, arg("expected_revision"))
 	case "get_element_context":
 		result, err := store.ElementContext(ctx, project, arg("element_id"))
 		if err != nil {

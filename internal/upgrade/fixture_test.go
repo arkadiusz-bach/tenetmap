@@ -75,6 +75,12 @@ func activity(t *testing.T, ctx context.Context) {
 	old := addMember("agent", "Old script", owner, nil, nil)
 	must(team.RevokeMember(ctx, old.Value("id")))(t)
 
+	// A model by services with two versions (schema 6).
+	units := py.NewDict("services", []any{py.NewDict("id", "srv", "n", "Shop server", "v", "kod", "ref", "main.go:12")})
+	must(store.PutUnits(ctx, "orders", units, owner, int64(0)))(t)
+	units.Value("services").([]any)[0].(py.Dict).Set("n", "Shop server (Go)")
+	must(store.PutUnits(ctx, "orders", units, "Claude · shop", int64(1)))(t)
+
 	// An approved draft that changes a binding assumption: revision 2.
 	approved := must(store.Propose(ctx, "orders", int64(1), ops(py.NewDict("kind", "node", "op", "update", "id", "cart",
 		"values", py.NewDict("label", "Cart with a discount", "assumptions", []any{"The discount applies before tax."}))),

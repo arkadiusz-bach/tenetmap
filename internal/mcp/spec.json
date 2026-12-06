@@ -155,6 +155,58 @@
    }
   },
   {
+   "name": "get_units",
+   "description": "Read the project's model by services: services (programs that run on their own) with their processes, threads and functions, the steps of each function with their calls, the exchanges between services, the scenarios that cross them and the points where threads meet. Every element has a fixed address used as a task anchor unit:<address>: u-<service>, t-<service>-<thread>, f-<function>, k-<function>-<step number>, x-<exchange>, w-<scenario>, s-<meeting point>. Fields v say how sure an element is (kod: confirmed in the code, with ref file:line; plan: from plans; zal: assumed; brak: planned, not in the code). Read it before work on a service and keep it in step with the code you change.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "project_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "put_units",
+   "description": "Replace the project's model by services with a new version, for example after you confirmed elements in the code (v: kod with ref file:line) or after a change of the code moved them. Send the whole model as get_units returned it, with your changes, and expected_revision set to the revision you read; a model saved by someone else in the meantime is rejected, then read it again and repeat your change. Keep the addresses (ids) of existing elements: tasks are pinned to them. The model does not hold binding assumptions: change those with propose_map_change.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string"
+     },
+     "units": {
+      "type": "object"
+     },
+     "expected_revision": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "project_id",
+     "units",
+     "expected_revision"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
    "name": "get_element_context",
    "description": "Read a node or edge with its group path, node actors, neighbors, element assumptions, project_assumptions and linked work: tasks and questions to the owner.",
    "inputSchema": {

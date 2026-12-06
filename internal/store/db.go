@@ -29,10 +29,11 @@ var demoProject []byte
 var Root = "."
 
 // Migrations[n] upgrades a database from schema n - 1 to n, inside the initialization transaction.
-var Migrations = map[int]func(*sql.Tx) error{2: membersTable, 3: hookSessionsTable, 4: dropGitHubMirror, 5: githubPullsTables}
+var Migrations = map[int]func(*sql.Tx) error{2: membersTable, 3: hookSessionsTable, 4: dropGitHubMirror, 5: githubPullsTables,
+	6: projectUnitsTable}
 
 // SchemaVersion is the newest schema.
-const SchemaVersion = 5
+const SchemaVersion = 6
 
 func exec(tx *sql.Tx, statements ...string) error {
 	for _, s := range statements {
@@ -85,6 +86,13 @@ func githubPullsTables(tx *sql.Tx) error {
 		`CREATE TABLE IF NOT EXISTS github_pulls(
                project_id TEXT NOT NULL,repo TEXT NOT NULL,number INTEGER NOT NULL,data TEXT NOT NULL,
                PRIMARY KEY(project_id,repo,number))`)
+}
+
+// projectUnitsTable is schema 6: the model by services of each project (see units.go).
+func projectUnitsTable(tx *sql.Tx) error {
+	return exec(tx, `CREATE TABLE IF NOT EXISTS project_units(
+               project_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,updated_by TEXT,updated_at TEXT,
+               body TEXT NOT NULL)`)
 }
 
 type handles struct {
