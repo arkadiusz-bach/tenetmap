@@ -321,7 +321,7 @@ func ValidateElements(ctx context.Context, nodes, edges, tasks *ojson.Object) er
 			return err
 		}
 		for _, anchor := range anchors {
-			if !Has(nodes, anchor) && !Has(edges, anchor) {
+			if !Has(nodes, anchor) && !Has(edges, anchor) && !IsUnitAnchor(anchor) {
 				return invalid(ctx, "Element {anchor} of task {task} does not exist.",
 					i18n.P{"anchor": anchor, "task": task.Value("id")})
 			}

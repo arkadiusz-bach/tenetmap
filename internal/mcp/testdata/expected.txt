@@ -567,7 +567,7 @@
      },
      {
       "name": "create_task",
-      "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
+      "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -4511,7 +4511,7 @@
      },
      {
       "name": "create_task",
-      "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
+      "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
       "inputSchema": {
        "type": "object",
        "properties": {

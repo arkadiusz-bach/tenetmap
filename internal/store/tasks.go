@@ -380,7 +380,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
 		var unknown []string
 		for _, a := range anchors {
-			if !Has(elements, a) {
+			if !Has(elements, a) && !IsUnitAnchor(a) {
 				unknown = append(unknown, a)
 			}
 		}
@@ -461,6 +461,9 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
 		rules := ojson.NewObject()
 		for _, key := range StrList(task.Value("anchors")) {
+			if IsUnitAnchor(key) { // the model by services holds no binding assumptions
+				continue
+			}
 			rules.Set(key, elementAssumptions(data, key, Item(elements, key)))
 		}
 		task.Set("owner", actor)

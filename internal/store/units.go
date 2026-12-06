@@ -12,6 +12,7 @@ package store
 
 import (
 	"context"
+	"regexp"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
@@ -22,6 +23,14 @@ const UnitsMaxBytes = 2_000_000
 
 // UnitAnchorPrefix starts a task anchor that names an element of the model instead of the map.
 const UnitAnchorPrefix = "unit:"
+
+// unitAddress is a fixed address of an element of the model: a letter for its kind, a dash and its id.
+var unitAddress = regexp.MustCompile(`^unit:[uftkxws]-[A-Za-z0-9_.-]+$`)
+
+// IsUnitAnchor is anchor a task anchor that names an element of the model by services (unit:k-srv-http-claim-2).
+// The model is not checked: its addresses stay when the model changes, and a task pinned to an address the
+// model no longer has shows it as it is.
+func IsUnitAnchor(anchor string) bool { return unitAddress.MatchString(anchor) }
 
 // Units is the model of a project with its revision. A project without a model answers revision 0 and an
 // empty model.

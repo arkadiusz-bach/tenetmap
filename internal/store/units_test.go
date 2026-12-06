@@ -94,3 +94,28 @@ func TestUnitsRejectAStaleRevisionAndABrokenModel(t *testing.T) {
 		t.Fatalf("a rejected write changed the model: %v", read)
 	}
 }
+
+func TestTasksPinToAddressesOfTheModel(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	task, err := CreateTask(ctx, id, "t-unit", "Check the claim step", "agent-b",
+		NewTask{Anchors: []any{"unit:k-srv-http-claim-2"}, Description: "Goal, scope.", Criteria: "A test."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(JSON(task), "unit:k-srv-http-claim-2") {
+		t.Fatalf("the anchor is gone: %v", JSON(task))
+	}
+	if _, err := ClaimTask(ctx, id, "t-unit", "agent-b"); err != nil {
+		t.Fatalf("claiming a task pinned to the model: %v", err)
+	}
+	for _, bad := range []string{"unit:", "unit:q-srv", "unit:u-"} {
+		if _, err := CreateTask(ctx, id, "t-bad", "Bad", "agent-b", NewTask{Anchors: []any{bad}}); err == nil {
+			t.Fatalf("anchor %q was accepted", bad)
+		}
+	}
+	if !IsUnitAnchor("unit:f-srv-http-claim") || IsUnitAnchor("srv") || IsUnitAnchor("unit:u-a b") {
+		t.Fatal("IsUnitAnchor")
+	}
+}
