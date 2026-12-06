@@ -22,88 +22,20 @@
   --sys-hi: #4a3d12;
 }
 
-/* the menu in the sidebar */
-.sys-tree {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-}
-.sys-tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.sys-tree ul ul {
-  padding-left: 14px;
-}
-.sys-tree-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  color: #95a6c0;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 8px 12px 4px;
-}
-.sys-tree-row {
-  display: flex;
-  align-items: center;
-}
-.sys-tog {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 26px;
-  color: #95a6c0;
-  flex: none;
-}
-.sys-tree-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: 1;
-  width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  color: #c7d2e3;
-  text-align: left;
-}
-.sys-tree-item.l2 {
-  padding-left: 22px;
-}
-.sys-tree-item:hover {
-  background: #23344c;
-}
-.sys-tree-item.cur {
-  background: #304877;
-  color: white;
-}
-.sys-tree-item span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sys-tree-item em {
-  font-style: normal;
-  font-size: 10.5px;
-  color: #95a6c0;
-}
-.sys-tree-item i {
-  width: 9px;
-  height: 9px;
+/* the Structure tree in the sidebar: the rows of the map tree (sidebarExplorer.css), a colour dot for a service */
+.sys-structure .sys-dot {
+  flex: 0 0 8px;
+  height: 8px;
+  margin: 0 3px;
   border-radius: 50%;
-  flex: none;
 }
-.sys-tree-thread {
-  color: #8798b2;
-  font-size: 11px;
-  padding: 6px 8px 2px 22px;
+@media (min-width: 901px) {
+  .rail-compact .sys-structure {
+    display: none;
+  }
 }
-.rail-compact .sys-tree {
-  display: none;
+.sys-structure .sys-count {
+  color: #8fa2bf;
 }
 
 /* the page: diagrams in the middle, the panel at the right */

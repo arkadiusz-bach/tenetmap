@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Minus, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, X,
+  ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
+  Minus, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import {
@@ -532,7 +532,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }
 export function SystemNav({ pid, tasks, active, onOpen }) {
   const { ix, data } = useUnits(pid);
   const route = useSystemRoute();
-  const [open, setOpen] = useState(() => new Set(['srv']));
+  const [open, setOpen] = useState(() => new Set(['u:srv']));
   const [structure, setStructure] = useState(true);
   const c = counts(ix);
   const cur = active ? route : null;
@@ -543,8 +543,26 @@ export function SystemNav({ pid, tasks, active, onOpen }) {
       {n > 0 && <b>{n}</b>}
     </button>
   );
-  const fnOf = (r) => (r?.startsWith('f-') ? r.slice(2) : r?.startsWith('k-') ? r.slice(2).replace(/-\d+$/, '') : null);
-  const inService = (s) => cur === 'u-' + s.id || ix.functions.some((f) => f.svc === s.id && fnOf(cur) === f.id);
+  const rows = useMemo(() => structureRows(ix), [ix]);
+  const current = currentRow(rows, cur);
+  // The branches above the open page open with it; a branch closed by hand stays closed until the page changes.
+  useEffect(() => {
+    if (!current) return;
+    setOpen((o) => {
+      const n = new Set(o);
+      for (let r = rows.find((x) => x.key === current)?.parent; r; r = rows.find((x) => x.key === r)?.parent) n.add(r);
+      return n.size === o.size ? o : n;
+    });
+  }, [current, rows]);
+  const visible = rows.filter((r) => {
+    for (let p = r.parent; p; p = rows.find((x) => x.key === p)?.parent) if (!open.has(p)) return false;
+    return true;
+  });
+  const toggle = (key) => setOpen((o) => {
+    const n = new Set(o);
+    n.has(key) ? n.delete(key) : n.add(key);
+    return n;
+  });
   return (
     <section className="navgroup sys-navgroup" aria-label={t('System')}>
       <small>{t('System').toLocaleUpperCase()}</small>
@@ -553,70 +571,96 @@ export function SystemNav({ pid, tasks, active, onOpen }) {
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-      {data && ix.services.some(isProgram) && (
-        <div className="sys-tree">
-          <button type="button" className="sys-tree-head" aria-expanded={structure} onClick={() => setStructure(!structure)}>
-            {structure ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t('Structure')}
-          </button>
-          {structure && (
-            <ul>
-              {ix.services.filter(isProgram).map((s) => {
-                const expanded = open.has(s.id) || inService(s);
-                const count = tasksAt(ix, tasks, 'u-' + s.id, true).length;
-                return (
-                  <li key={s.id}>
-                    <div className="sys-tree-row">
-                      <button type="button" className="sys-tog" aria-expanded={expanded}
-                        aria-label={expanded ? t('Collapse') : t('Expand')}
-                        onClick={() => setOpen((o) => {
-                          const n = new Set(o);
-                          n.has(s.id) ? n.delete(s.id) : n.add(s.id);
-                          return n;
-                        })}>
-                        {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                      </button>
-                      <button type="button" className={'sys-tree-item l1' + (cur === 'u-' + s.id ? ' cur' : '')} onClick={() => onOpen('u-' + s.id)}>
-                        <i style={{ background: colorOf(s.id) }} />
-                        <span>{s.n}</span>
-                        {count > 0 && <em>{count}</em>}
-                      </button>
-                    </div>
-                    {expanded &&
-                      threadsOf(s).map((th) => (
-                        <ul key={th.id}>
-                          {threadsOf(s).length > 1 && <li className="sys-tree-thread">{th.n}</li>}
-                          {(th.f || []).map((f) => {
-                            const F = ix.fn.get(f);
-                            if (!F) return null;
-                            return (
-                              <li key={f}>
-                                <button type="button" className={'sys-tree-item l2' + (fnOf(cur) === f ? ' cur' : '')} onClick={() => onOpen('f-' + f)}>
-                                  <span>{F.n}</span>
-                                  <em>{(F.steps || []).length}</em>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      ))}
-                  </li>
-                );
-              })}
-              {ix.scenarios.length > 0 && <li className="sys-tree-thread">{t('Exchanges step by step')}</li>}
-              {ix.scenarios.map((s) => (
-                <li key={s.id}>
-                  <button type="button" className={'sys-tree-item l2' + (cur === 'w-' + s.id ? ' cur' : '')} onClick={() => onOpen('w-' + s.id)}>
-                    <span>{s.n}</span>
-                    <em>{(s.m || []).length}</em>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+      {data && rows.length > 0 && (
+        <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
+          <div className="sidebar-map-heading">
+            <button type="button" className="nav" title={t('Structure')} aria-label={t('Structure')} onClick={() => setStructure(!structure)}>
+              <FolderTree size={18} />
+              <span>{t('Structure')}</span>
+            </button>
+            <button type="button" className="sidebar-map-toggle" aria-controls="sys-structure-children" aria-expanded={structure}
+              aria-label={structure ? t('Collapse') : t('Expand')} onClick={() => setStructure(!structure)}>
+              {structure ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
+          </div>
+          <div id="sys-structure-children" className="sidebar-tree-children" hidden={!structure}>
+            <div className="sidebar-map-tree">
+              <div className="sidebar-explorer-panel">
+                <ul aria-label={t('Structure')}>
+                  {visible.map((r) => {
+                    const hasChildren = rows.some((x) => x.parent === r.key);
+                    const expanded = open.has(r.key);
+                    const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
+                    const Icon = r.icon;
+                    return (
+                      <li key={r.key} className="sidebar-tree-item" style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
+                        <div className="sidebar-tree-row">
+                          {hasChildren ? (
+                            <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
+                              aria-label={(expanded ? t('Collapse') : t('Expand')) + ' · ' + r.label} onClick={() => toggle(r.key)}>
+                              {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                            </button>
+                          ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
+                          <button type="button" className="sidebar-tree-name" title={r.label}
+                            aria-current={current === r.key ? 'location' : undefined}
+                            onClick={() => (r.address ? onOpen(r.address) : toggle(r.key))}>
+                            {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
+                            <span>{r.label}</span>
+                          </button>
+                          {taskCount > 0 ? (
+                            <span className="sidebar-node-tasks" title={t('Tasks')}>
+                              <ListChecks size={13} aria-hidden="true" />{taskCount}
+                            </span>
+                          ) : r.count > 0 ? <span className="sidebar-node-tasks sys-count" title={r.countTitle}>{r.count}</span> : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
       )}
     </section>
   );
+}
+
+// The rows of the Structure tree in order: services, their threads and functions, then the exchanges step by step.
+function structureRows(ix) {
+  const rows = [];
+  for (const s of ix.services.filter(isProgram)) {
+    const sk = 'u:' + s.id;
+    rows.push({ key: sk, depth: 0, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
+    for (const th of threadsOf(s)) {
+      const tk = 't:' + s.id + ':' + th.id;
+      rows.push({ key: tk, parent: sk, depth: 1, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
+      for (const f of th.f || []) {
+        const F = ix.fn.get(f);
+        if (F) rows.push({ key: 'f:' + f, parent: tk, depth: 2, label: F.n, icon: SquareFunction, address: 'f-' + f,
+          count: (F.steps || []).length, countTitle: t('Steps') });
+      }
+    }
+  }
+  if (ix.scenarios.length) {
+    rows.push({ key: 'w:', depth: 0, label: t('Exchanges step by step'), icon: ArrowLeftRight });
+    for (const w of ix.scenarios)
+      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 1, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
+        count: (w.m || []).length, countTitle: t('Steps') });
+  }
+  return rows;
+}
+
+// The row of the open page: a step belongs to its function, a meeting point to its service.
+function currentRow(rows, route) {
+  if (!route) return null;
+  const m = /^([a-z])-(.*)$/.exec(route);
+  if (!m) return null;
+  const [, k, id] = m;
+  if (k === 'k') return 'f:' + id.replace(/-\d+$/, '');
+  if (k === 'f' || k === 'w' || k === 'u') return rows.find((r) => r.address === route)?.key || null;
+  if (k === 't') return rows.find((r) => r.address === route)?.key || null;
+  return null;
 }
 
 // ---------- the panel at the right: the selected element or the page, its assumptions and tasks

@@ -23,7 +23,8 @@
   border-radius: 4px;
   color: #bbcae0;
 }
-#sidebar-map-children {
+#sidebar-map-children,
+.sidebar-tree-children {
   margin-inline-start: 14px;
   padding: 2px 0 2px 5px;
   border-inline-start: 1px solid #415470;
@@ -109,7 +110,8 @@
 @media (min-width: 901px) {
   .app:not(.rail-compact) .sidebar { width: clamp(240px, 18vw, 288px); }
   .rail-compact .sidebar-map-toggle,
-  .rail-compact #sidebar-map-children { display: none; }
+  .rail-compact #sidebar-map-children,
+  .rail-compact .sidebar-tree-children { display: none; }
 }
 @media (max-width: 900px) {
   .sidebar.mobile-open { width: min(288px, 88vw); }
