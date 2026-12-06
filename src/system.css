@@ -41,17 +41,17 @@
 /* the page: diagrams in the middle, the panel at the right; the app's own margins give way to the diagrams */
 main:has(> .sys-page) {
   max-width: none;
-  padding: 8px;
+  padding: 0;
 }
 .sys-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
-  height: calc(100vh - 59px - 16px);
+  height: calc(100vh - 59px);
   min-height: 480px;
   margin: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 0;
   background: var(--bg);
 }
 .sys-page.panel-closed {
@@ -64,7 +64,11 @@ main:has(> .sys-page) {
   height: 100%;
   max-width: none;
   margin: 0;
-  padding: 4px 10px 40px;
+  padding: 0 0 40px;
+}
+/* Diagrams and tables run from edge to edge; only text keeps a small inset off the lines. */
+.sys-main > :not(.sys-canvas, .sys-table) {
+  padding-inline: 10px;
 }
 .sys-head {
   display: flex;
@@ -180,8 +184,8 @@ main:has(> .sys-page) {
   height: 300px;
   margin: 6px 0 18px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: solid var(--line);
+  border-width: 1px 0;
   overflow: hidden;
   cursor: grab;
   touch-action: none;
@@ -332,7 +336,8 @@ main:has(> .sys-page) {
   border-collapse: collapse;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-width: 1px 0;
+  border-radius: 0;
   font-size: 13px;
   margin: 8px 0 30px;
 }
@@ -593,7 +598,7 @@ main:has(> .sys-page) {
 }
 @media (max-width: 700px) {
   .sys-main {
-    padding: 4px 12px 40px;
+    padding: 0 0 40px;
   }
   .sys-head {
     flex-direction: column;
