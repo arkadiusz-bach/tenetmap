@@ -51,6 +51,7 @@ export function routeOf(hash) {
     h = '';
   }
   if (h.startsWith(UNIT_ANCHOR)) h = h.slice(UNIT_ANCHOR.length);
+  h = h.split('?')[0];
   return LIST_ROUTES.includes(h) || /^[uftkxws]-./.test(h) ? h : 'overview';
 }
 
@@ -219,11 +220,12 @@ export function verificationList(ix) {
 export function assumptionRows(ix) {
   const rows = (ix.project.assumptions || []).map((a) => ({ level: 'project', text: a.t, source: a.src, v: a.v, id: a.id, at: 'overview' }));
   for (const s of ix.services)
-    for (const a of s.as || []) rows.push({ level: 'service', text: a.t, source: a.src, v: a.v, id: a.id, at: 'u-' + s.id, where: s.n });
+    for (const a of s.as || [])
+      rows.push({ level: 'service', text: a.t, source: a.src, v: a.v, id: a.id, at: 'u-' + s.id, where: s.n, tags: a.tags });
   for (const f of ix.functions)
     (f.steps || []).forEach((step, i) =>
       (step.as || []).forEach((text) =>
-        rows.push({ level: 'step', text, v: step.v || 'zal', at: 'k-' + f.id + '-' + (i + 1), where: f.n + ' / ' + (i + 1) }),
+        rows.push({ level: 'step', text, v: step.v || 'zal', at: 'k-' + f.id + '-' + (i + 1), where: f.n + ' / ' + (i + 1), step: step.n }),
       ),
     );
   return rows;
@@ -299,4 +301,114 @@ export function workPeople(entry, max = 3) {
     people.get(task.owner).tasks.push(task.id);
   }
   return [...people.values()].slice(0, max);
+}
+
+
+// ---------- filters of the lists: a place in the tree, levels, tags and words, kept in the hash
+
+const LEVEL_CODES = { project: 'p', service: 's', step: 'k' };
+const CODE_LEVELS = { p: 'project', s: 'service', k: 'step' };
+
+/** The address and every address above it. */
+export const placeChain = (ix, address) => [address, ...unitParents(ix, address)];
+
+/** Is the element at an address inside a scope (a service, thread or function); everything is in no scope. */
+export const inScope = (ix, address, scope) => !scope || placeChain(ix, address).includes(scope);
+
+/** The places a list can narrow to: services, their threads and functions, in the order of the tree. */
+export function scopeChoices(ix) {
+  const out = [];
+  for (const s of ix.services) {
+    if (!threadsOf(s).length && s.k === 'zewn') continue;
+    out.push({ address: 'u-' + s.id, label: s.n, kind: 'service', depth: 0 });
+    for (const th of threadsOf(s)) {
+      out.push({ address: 't-' + s.id + '-' + th.id, label: th.n, kind: 'thread', depth: 1, within: s.n });
+      for (const f of th.f || []) {
+        const F = ix.fn.get(f);
+        if (F) out.push({ address: 'f-' + f, label: F.n, kind: 'function', depth: 2, within: s.n });
+      }
+    }
+  }
+  return out;
+}
+
+/** The tags of an assumption: its service, function, state and source, then its own tags. Keys are stable. */
+export function assumptionTags(ix, row) {
+  const tags = [];
+  const chain = row.at === 'overview' ? [] : placeChain(ix, row.at);
+  const service = chain.find((a) => a.startsWith('u-'));
+  const fn = chain.find((a) => a.startsWith('f-'));
+  if (service) tags.push({ key: 'u:' + service.slice(2), label: ix.service.get(service.slice(2))?.n || service, kind: 'service' });
+  else tags.push({ key: 'project', label: 'project', kind: 'level' });
+  if (fn) tags.push({ key: 'f:' + fn.slice(2), label: ix.fn.get(fn.slice(2))?.n || fn, kind: 'function' });
+  if (row.v) tags.push({ key: 'v:' + row.v, label: row.v, kind: 'state' });
+  if (row.source) tags.push({ key: 'src:' + row.source, label: row.source, kind: 'source' });
+  for (const own of row.tags || []) tags.push({ key: 't:' + own, label: own, kind: 'own' });
+  return tags;
+}
+
+/** Filters from the query of the hash (in, lv, tag, q); unknown values drop out. */
+export function readFilters(query) {
+  const q = new URLSearchParams(query || '');
+  const levels = new Set((q.get('lv') || '').split(',').map((c) => CODE_LEVELS[c]).filter(Boolean));
+  return { scope: q.get('in') || '', levels, tags: new Set(q.getAll('tag').filter(Boolean)), q: q.get('q') || '' };
+}
+
+/** The query of the hash for filters; empty when nothing narrows the list. */
+export function writeFilters(f) {
+  const q = new URLSearchParams();
+  if (f.scope) q.set('in', f.scope);
+  const lv = [...(f.levels || [])].map((l) => LEVEL_CODES[l]).filter(Boolean).sort();
+  if (lv.length) q.set('lv', lv.join(','));
+  for (const tag of f.tags || []) q.append('tag', tag);
+  if (f.q) q.set('q', f.q);
+  return q.toString();
+}
+
+const fold = (s) => String(s || '').toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Assumptions that pass the filters: inside the scope, on a chosen level, with every chosen tag and the words. */
+export function filterAssumptions(ix, rows, f) {
+  const words = fold(f.q).split(/\s+/).filter(Boolean);
+  return rows.filter((row) => {
+    if (f.scope && (row.at === 'overview' || !inScope(ix, row.at, f.scope))) return false;
+    if (f.levels?.size && !f.levels.has(row.level)) return false;
+    if (f.tags?.size) {
+      const keys = new Set(assumptionTags(ix, row).map((tag) => tag.key));
+      for (const tag of f.tags) if (!keys.has(tag)) return false;
+    }
+    if (words.length) {
+      const text = fold(row.text + ' ' + (row.source || '') + ' ' + (row.id || ''));
+      if (!words.every((w) => text.includes(w))) return false;
+    }
+    return true;
+  });
+}
+
+/** Rows grouped by their place: the project, then each service, its functions and their steps, with counts. */
+export function groupAssumptions(ix, rows) {
+  const groups = new Map();
+  const add = (key, title, address, depth, row) => {
+    if (!groups.has(key)) groups.set(key, { key, title, address, depth, rows: [], count: 0 });
+    if (row) groups.get(key).rows.push(row);
+  };
+  for (const row of rows) {
+    if (row.at === 'overview') {
+      add('project', null, 'overview', 0, row);
+      continue;
+    }
+    const chain = placeChain(ix, row.at);
+    const sid = chain.find((a) => a.startsWith('u-'));
+    const fid = chain.find((a) => a.startsWith('f-'));
+    add(sid, ix.service.get(sid?.slice(2))?.n || sid, sid, 0, fid ? null : row);
+    if (fid) add(fid, ix.fn.get(fid.slice(2))?.n || fid, fid, 1, row);
+  }
+  const rank = new Map([['project', -1]]);
+  ix.services.forEach((sv, i) => rank.set('u-' + sv.id, i * 1000));
+  ix.functions.forEach((fn, i) => rank.set('f-' + fn.id, ix.services.findIndex((sv) => sv.id === fn.svc) * 1000 + 1 + i));
+  const out = [...groups.values()].sort((x, y) => (rank.get(x.key) ?? 1e9) - (rank.get(y.key) ?? 1e9));
+  for (const g of out) g.count = g.depth === 0 && g.key !== 'project'
+    ? out.filter((x) => x.key === g.key || (x.depth === 1 && placeChain(ix, x.address).includes(g.address))).reduce((n, x) => n + x.rows.length, 0)
+    : g.rows.length;
+  return out;
 }

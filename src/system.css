@@ -727,3 +727,188 @@ main:has(> .sys-page) {
   color: #a63a4b;
 }
 :root[data-theme='dark'] .sys-drift { background: #552a33; color: #ffb3be; }
+
+/* filters of a list: place in the tree, levels, words, tags */
+.sys-filters {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.sys-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sys-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sys-scope input {
+  width: min(380px, 70vw);
+}
+.sys-search {
+  width: min(260px, 60vw);
+}
+.sys-levels {
+  display: inline-flex;
+  gap: 4px;
+}
+.sys-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sys-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sys-chip:hover {
+  border-color: var(--accent);
+}
+.sys-chip.on {
+  background: var(--accentbg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sys-chip > button {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.sys-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sys-table td.sys-tags {
+  display: table-cell;
+}
+.sys-table td.sys-tags .sys-chip {
+  margin: 0 4px 4px 0;
+}
+.sys-tagbtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.sys-where {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.sys-grpcount {
+  margin-left: 8px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.sys-table tr.grp.sub td {
+  padding-left: 24px;
+  background: color-mix(in srgb, var(--soft) 50%, var(--surface));
+}
+.sys-none {
+  color: var(--muted);
+  text-align: center;
+  padding: 24px 10px;
+}
+
+/* a page that is one big diagram: the diagram takes the whole middle */
+.sys-main.full {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.sys-main.full > .sys-canvas {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sys-main.full > .sys-corner,
+.sys-main.full > .sys-tools.float {
+  position: absolute;
+  top: 8px;
+  z-index: 3;
+  padding: 0;
+}
+.sys-corner {
+  left: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: calc(100% - 640px);
+  padding: 4px 8px !important;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sys-corner .sys-crumbs {
+  margin: 0;
+  font-size: 12px;
+}
+.sys-corner .sys-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sys-tools.float .worklens {
+  position: static;
+  transform: none;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.sys-tools.float {
+  right: 10px;
+}
+.sys-info {
+  position: relative;
+  display: inline-flex;
+}
+.sys-info-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(420px, 80vw);
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: auto;
+}
+.sys-info-pop p {
+  margin: 0 0 8px;
+}
+.sys-info-pop .sys-legend {
+  margin: 0;
+}
+.sys-tools.float {
+  align-items: center;
+}

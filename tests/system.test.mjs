@@ -129,3 +129,27 @@ test('work counts once on each level above the steps it is pinned to', () => {
   assert.deepEqual([...workLens(work, 'agents', {}).ids].sort(), ['f-claim', 'k-claim-1', 'k-claim-2', 't-srv-http', 'u-srv']);
   assert.equal(workLens(work, 'mine', { me: 'Ola' }).count, 1);
 });
+
+test('assumptions narrow to a place in the tree, levels, tags and words, and the filters fit in the hash', async () => {
+  const { filterAssumptions, groupAssumptions, readFilters, writeFilters, assumptionTags, scopeChoices, inScope } = await import('../src/system.mjs');
+  const rows = assumptionRows(ix);
+  const all = readFilters('');
+  assert.equal(filterAssumptions(ix, rows, all).length, 3);
+  const srv = readFilters('in=u-srv');
+  assert.deepEqual(filterAssumptions(ix, rows, srv).map((r) => r.level), ['service', 'step'], 'the service and its steps, no project');
+  assert.deepEqual(filterAssumptions(ix, rows, readFilters('in=f-claim')).map((r) => r.level), ['step']);
+  assert.deepEqual(filterAssumptions(ix, rows, readFilters('in=u-srv&lv=k')).map((r) => r.text), ['Tokens are hashed.']);
+  assert.deepEqual(filterAssumptions(ix, rows, readFilters('lv=p,s')).map((r) => r.level), ['project', 'service']);
+  assert.deepEqual(filterAssumptions(ix, rows, readFilters('tag=v:kod')).map((r) => r.id), ['U1']);
+  assert.deepEqual(filterAssumptions(ix, rows, readFilters('q=TOKENS')).length, 1);
+  assert.deepEqual(assumptionTags(ix, rows[2]).map((tag) => tag.key), ['u:srv', 'f:claim', 'v:plan']);
+  const f = readFilters('in=u-srv&lv=k,s&tag=v:kod&tag=u:srv&q=go');
+  assert.equal(writeFilters(f), 'in=u-srv&lv=k%2Cs&tag=v%3Akod&tag=u%3Asrv&q=go');
+  assert.deepEqual(readFilters(writeFilters(f)), f);
+  assert.equal(writeFilters(readFilters('')), '');
+  const groups = groupAssumptions(ix, rows);
+  assert.deepEqual(groups.map((g) => [g.key, g.count]), [['project', 1], ['u-srv', 2], ['f-claim', 1]]);
+  assert.deepEqual(scopeChoices(ix).map((c) => c.address), ['u-srv', 't-srv-http', 'f-claim']);
+  assert.ok(inScope(ix, 'k-claim-1', 't-srv-http'));
+  assert.equal(routeOf('#assumptions?in=u-srv'), 'assumptions');
+});

@@ -1,13 +1,14 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
+  Bot, Info, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitPlaces, unitQuestions, withUnitPlaces, workPeople,
+  assumptionTags, filterAssumptions, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
@@ -57,6 +58,99 @@ export function useSystemRoute() {
   }, []);
   return route;
 }
+// The query after the route in the hash (#assumptions?in=u-srv&lv=k): the filters of a list, as a link to send.
+// Writing it replaces the address without a new entry and without a reload.
+function useHashQuery() {
+  const read = () => location.hash.split('?')[1] || '';
+  const [query, setQuery] = useState(read);
+  useEffect(() => {
+    const on = () => setQuery(read());
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  const write = (next) => {
+    const base = location.hash.split('?')[0] || '#overview';
+    history.replaceState(history.state, '', location.pathname + location.search + base + (next ? '?' + next : ''));
+    setQuery(next);
+  };
+  return [query, write];
+}
+
+const SCOPE_KINDS = { service: t('Service'), thread: t('Thread'), function: t('Function') };
+const LEVEL_NAMES = { project: t('Project'), service: t('Service'), step: t('Step') };
+
+// Filters of a list: the place in the tree with a search by name, levels, words and active tags, the count and Clear.
+function ListFilters({ ix, f, set, shown, total, levels = true }) {
+  const choices = useMemo(() => scopeChoices(ix), [ix]);
+  const nameOf = (c) => c.label + ' · ' + SCOPE_KINDS[c.kind] + (c.within ? ' · ' + c.within : '');
+  const [typed, setTyped] = useState('');
+  const scope = choices.find((c) => c.address === f.scope);
+  const pickScope = (text) => {
+    setTyped(text);
+    const found = choices.find((c) => nameOf(c) === text);
+    if (found) {
+      set({ ...f, scope: found.address });
+      setTyped('');
+    }
+  };
+  const toggleLevel = (level) => {
+    const next = new Set(f.levels);
+    next.has(level) ? next.delete(level) : next.add(level);
+    set({ ...f, levels: next });
+  };
+  const dropTag = (tag) => {
+    const next = new Set(f.tags);
+    next.delete(tag);
+    set({ ...f, tags: next });
+  };
+  const busy = f.scope || f.levels.size || f.tags.size || f.q;
+  return (
+    <div className="sys-filters">
+      <div className="sys-filters-row">
+        <label className="sys-scope">
+          <span>{t('Where')}</span>
+          {scope ? (
+            <span className="sys-chip on">
+              {SCOPE_KINDS[scope.kind]}: {scope.label}
+              <button type="button" aria-label={t('The whole project')} onClick={() => set({ ...f, scope: '' })}><X size={12} /></button>
+            </span>
+          ) : (
+            <>
+              <input list="sys-scopes" value={typed} placeholder={t('The whole project · type a service, thread or function')}
+                onChange={(ev) => pickScope(ev.target.value)} />
+              <datalist id="sys-scopes">
+                {choices.map((c) => <option key={c.address} value={nameOf(c)} />)}
+              </datalist>
+            </>
+          )}
+        </label>
+        {levels && (
+          <span className="sys-levels" role="group" aria-label={t('Level')}>
+            {Object.entries(LEVEL_NAMES).map(([level, label]) => (
+              <button key={level} type="button" className={'btn small' + (f.levels.has(level) ? ' active' : '')}
+                aria-pressed={f.levels.has(level)} onClick={() => toggleLevel(level)}>{label}</button>
+            ))}
+          </span>
+        )}
+        <input className="sys-search" type="search" value={f.q} placeholder={t('Search in the text and the source')}
+          onChange={(ev) => set({ ...f, q: ev.target.value })} />
+        <span className="sys-count">{t('{shown} of {total}', { shown, total })}</span>
+        {busy ? <button type="button" className="btn small" onClick={() => set({ scope: '', levels: new Set(), tags: new Set(), q: '' })}>{t('Clear')}</button> : null}
+      </div>
+      {f.tags.size > 0 && (
+        <div className="sys-filters-row">
+          {[...f.tags].map((tag) => (
+            <span key={tag} className="sys-chip on">
+              {tag.replace(/^[a-z]+:/, '')}
+              <button type="button" aria-label={t('Remove the tag {tag}', { tag })} onClick={() => dropTag(tag)}><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const go = (route) => {
   if (location.hash.slice(1) !== route) location.hash = route;
 };
@@ -106,7 +200,44 @@ const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- a diagram that pans and zooms
 const READABLE = 0.72;
+// A page that is one big diagram gives it the whole middle; the description and the legend wait behind ⓘ.
+const FullPage = createContext(null);
+
+function InfoButton({ children }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const down = (ev) => {
+      if (!root.current?.contains(ev.target)) setOpen(false);
+    };
+    addEventListener('keydown', key, true);
+    addEventListener('pointerdown', down, true);
+    return () => {
+      removeEventListener('keydown', key, true);
+      removeEventListener('pointerdown', down, true);
+    };
+  }, [open]);
+  return (
+    <span className="sys-info" ref={root}>
+      <button type="button" className={'btn small' + (open ? ' active' : '')} aria-expanded={open}
+        aria-label={t('About this diagram')} title={t('About this diagram')} onClick={() => setOpen(!open)}>
+        <Info size={14} />
+      </button>
+      {open && <div className="sys-info-pop" role="dialog" aria-label={t('About this diagram')}>{children}</div>}
+    </span>
+  );
+}
+
 function PanCanvas({ width, height, overview = false, resetKey, children }) {
+  const page = useContext(FullPage);
+  const full = Boolean(page);
   const box = useRef(null);
   const svg = useRef(null);
   const z = useRef({ s: 1, tx: 0, ty: 0, fit: true });
@@ -120,18 +251,19 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
     const v = z.current;
     if (v.fit) {
       const cw = cv.clientWidth;
-      if (!overview) {
+      if (!overview && !full) {
         // A wide diagram keeps a readable size and pans sideways instead of shrinking to fit.
         const k0 = Math.min(1, Math.max(READABLE, (cw - 24) / width));
         cv.style.height = Math.round(Math.max(220, Math.min(height * k0 + 56, innerHeight * 0.78))) + 'px';
       }
       const ch = cv.clientHeight;
       const k = overview
-        ? Math.min(cw / (width + 20), ch / (height + 20))
-        : Math.min(1, Math.max(READABLE, Math.min((cw - 24) / width, (ch - 56) / height)));
+        ? Math.min(cw / (width + 20), (ch - (full ? 60 : 0)) / (height + 20))
+        : Math.min(1, Math.max(READABLE, Math.min((cw - 24) / width, (ch - (full ? 80 : 56)) / height)));
       v.s = k;
       v.tx = overview ? (cw - width * k) / 2 : Math.max(12, (cw - width * k) / 2);
-      v.ty = overview ? (ch - height * k) / 2 : 12;
+      // On a full page the title and the tools float at the top; the diagram starts below them.
+      v.ty = overview ? Math.max(full ? 52 : 0, (ch - height * k) / 2) : full ? 56 : 12;
       v.fit = false;
     }
     el.style.transform = `translate(${v.tx}px,${v.ty}px) scale(${v.s})`;
@@ -179,7 +311,7 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
   return (
     <div
       ref={box}
-      className={'sys-canvas' + (overview ? ' overview' : '')}
+      className={'sys-canvas' + (overview ? ' overview' : '') + (full ? ' full' : '')}
       onPointerDown={(ev) => {
         if (ev.target.closest('.sys-zoom') || ev.button !== 0) return;
         moved.current = false;
@@ -214,6 +346,7 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
         {children}
       </svg>
       <div className="sys-zoom">
+        {page?.info && <InfoButton>{page.info}</InfoButton>}
         <button type="button" className="btn small" aria-label={t('Zoom out')} onClick={() => zoomBy(0.8)}>
           <Minus size={14} />
         </button>
@@ -1075,10 +1208,12 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens, setLens] = useSystemLens();
   const route = useSystemRoute();
+  const [hashQuery, setHashQuery] = useHashQuery();
+  const filters = useMemo(() => readFilters(hashQuery), [hashQuery]);
+  const setFilters = (next) => setHashQuery(writeFilters(next));
   // The panel slides over the page, closed on every new page; choosing an element opens it, the empty background
   // of a diagram closes it.
   const [sel, setSelected] = useState(null);
-  const [filter, setFilter] = useState('all');
   const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect')));
   const setSel = (address) => {
     setSelected(address);
@@ -1145,6 +1280,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
     pg = {
       title: t('Services and exchanges'),
       lead: t('Services are programs that run on their own; arrows say what flows between them. Click a block, a thread or an arrow; a double click opens the page of a service. Zoom out to keep only titles and numbers.'),
+      full: true,
       body: <Overview ix={ix} ctx={ctx} />,
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
       stepsTitle: t('Exchanges step by step'),
@@ -1161,6 +1297,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
           (multi ? t('Many threads run in parallel; red diamonds are where they meet.') : t('One thread: the functions in order.')) +
           ' ' + t('A double click opens a function.'),
         crumbs: [['overview', t('Overview of services')]],
+        full: true,
         body: <ServiceDiagram ix={ix} s={s} ctx={ctx} />,
         steps: threadsOf(s).flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: th.n, go: 'f-' + f }))),
         stepsTitle: t('Functions in order'),
@@ -1225,6 +1362,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         title: s.n,
         lead: s.d + ' ' + t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.'),
         crumbs: [['overview', t('Overview of services')]],
+        full: true,
         body: <Sequence ix={ix} lanes={s.lanes} messages={messages} ctx={ctx} link lw={190} resetKey={route} />,
         steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group })),
         stepsTitle: t('The exchange in order'),
@@ -1298,30 +1436,48 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} exchanges described step by step.', c)),
     };
   } else if (route === 'assumptions') {
-    const rows = assumptionRows(ix).filter((r) => filter === 'all' || r.level === filter);
-    const levels = { project: t('Project'), service: t('Service'), step: t('Step') };
+    const all = assumptionRows(ix);
+    const rows = filterAssumptions(ix, all, filters);
+    const groups = groupAssumptions(ix, rows);
+    const addTag = (tag) => setFilters({ ...filters, tags: new Set([...filters.tags, tag]) });
     pg = {
       title: t('Assumptions on three levels'),
-      lead: t('Project, service and step. Each assumption stands on one level and has a source. On the pages they are always in the panel.'),
-      tools: (
-        <div className="sys-stepnav" role="group" aria-label={t('Level')}>
-          {[['all', t('All')], ['project', levels.project], ['service', levels.service], ['step', levels.step]].map(([v, label]) => (
-            <button key={v} type="button" className={'btn small' + (filter === v ? ' active' : '')} aria-pressed={filter === v} onClick={() => setFilter(v)}>{label}</button>
-          ))}
-        </div>
-      ),
+      lead: t('Project, service and step. Choose a place in the tree to see its assumptions with those of everything inside it; a tag narrows the list.'),
+      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={rows.length} total={all.length} />,
       body: (
         <table className="sys-table">
-          <thead><tr><th>{t('Level')}</th><th>{t('Assumption')}</th><th>{t('Source')}</th><th>{t('State')}</th></tr></thead>
+          <thead><tr><th>{t('Assumption')}</th><th>{t('Tags')}</th><th>{t('Source')}</th><th>{t('State')}</th></tr></thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td><a href={'#' + r.at}>{levels[r.level]}{r.where ? ': ' + r.where : ''}</a></td>
-                <td>{r.text}</td>
-                <td>{r.source || '—'}</td>
-                <td><StateBadge v={r.v} /></td>
-              </tr>
+            {groups.map((g) => (
+              <React.Fragment key={g.key}>
+                <tr className={'grp' + (g.depth ? ' sub' : '')}>
+                  <td colSpan={4}>
+                    {g.key === 'project' ? t('Project') : <a href={'#' + g.address}>{g.title}</a>}
+                    <span className="sys-grpcount">{g.count}</span>
+                  </td>
+                </tr>
+                {g.rows.map((r, i) => (
+                  <tr key={g.key + i} className={'clk' + (sel === r.at ? ' selr' : '')} onClick={() => r.at !== 'overview' && setSel(r.at)}>
+                    <td>
+                      {r.text}
+                      <small className="sys-where">{LEVEL_NAMES[r.level]}{r.step ? ' · ' + r.where : ''}{r.id ? ' · ' + r.id : ''}</small>
+                    </td>
+                    <td className="sys-tags">
+                      {assumptionTags(ix, r).filter((tag) => tag.kind !== 'state').map((tag) => (
+                        <button key={tag.key} type="button" className={'sys-chip' + (filters.tags.has(tag.key) ? ' on' : '')}
+                          onClick={(ev) => { ev.stopPropagation(); addTag(tag.key); }}>{tag.kind === 'level' ? t('Project') : tag.label}</button>
+                      ))}
+                    </td>
+                    <td>{r.source || '—'}</td>
+                    <td>
+                      <button type="button" className="sys-tagbtn" onClick={(ev) => { ev.stopPropagation(); addTag('v:' + r.v); }}
+                        title={t('Show only this state')}><StateBadge v={r.v} /></button>
+                    </td>
+                  </tr>
+                ))}
+              </React.Fragment>
             ))}
+            {!rows.length && <tr><td colSpan={4} className="sys-none">{t('No assumption matches the filters.')}</td></tr>}
           </tbody>
         </table>
       ),
@@ -1329,12 +1485,16 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
     };
   } else if (route === 'verification') {
-    const list = verificationList(ix);
+    const every = verificationList(ix);
+    const words = filters.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const list = every.filter((e) => inScope(ix, e.address, filters.scope) &&
+      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w)));
     const done = list.filter((e) => e.v === 'kod').length;
     pg = {
       title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
       lead: t('“In the code” has a file and line; “not in the code” is only planned; “from the plan” and “assumed” wait for a check.') +
         (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
+      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length} total={every.length} levels={false} />,
       body: (
         <table className="sys-table">
           <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
@@ -1363,16 +1523,43 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       </section>
     );
   }
+  const lead = (
+    <>
+      {pg.lead}
+      {pg.entry && <> {t('Entry point:')} <code>{pg.entry}</code>.</>}
+    </>
+  );
+  const legend = (
+    <div className="sys-legend">
+      <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
+      <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
+    </div>
+  );
+  const toolButtons = (
+    <>
+      {pg.steps.length > 0 && (
+        <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open}
+          title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
+          <ListOrdered size={15} /> {t('Step by step')}
+        </button>
+      )}
+      {!panel && (
+        <button type="button" className="btn small" onClick={() => setPanel(true)} title={t('Show the panel (key \\)')}>
+          <PanelRightOpen size={15} /> {t('Panel')}
+        </button>
+      )}
+    </>
+  );
   return (
     <div className="sys-page">
-      <main ref={main} className="sys-main" onClick={(ev) => {
+      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '')} onClick={(ev) => {
         // The empty background of a diagram or of the page clears the choice and closes the panel.
         const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
           (ev.target.closest('svg') && !ev.target.closest('.clk'));
         if (empty) setSel(null);
       }}>
-        <div className="sys-head">
-          <div>
+        {pg.full ? (
+          <div className="sys-corner">
             {pg.crumbs && (
               <nav className="sys-crumbs" aria-label={t('Where you are')}>
                 {pg.crumbs.map(([r, label], i) => (
@@ -1381,34 +1568,39 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
               </nav>
             )}
             <h2 className="sys-title">{pg.title}</h2>
-            <p className="sys-lead">
-              {pg.lead}
-              {pg.entry && <> {t('Entry point:')} <code>{pg.entry}</code>.</>}
-            </p>
           </div>
-          <div className="sys-tools">
-            {pg.steps.length > 0 && (
-              <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open}
-                title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
-                <ListOrdered size={15} /> {t('Step by step')}
-              </button>
-            )}
-            {!panel && (
-              <button type="button" className="btn small" onClick={() => setPanel(true)} title={t('Show the panel (key \\)')}>
-                <PanelRightOpen size={15} /> {t('Panel')}
-              </button>
-            )}
+        ) : (
+          <div className="sys-head">
+            <div>
+              {pg.crumbs && (
+                <nav className="sys-crumbs" aria-label={t('Where you are')}>
+                  {pg.crumbs.map(([r, label], i) => (
+                    <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
+                  ))}
+                </nav>
+              )}
+              <h2 className="sys-title">{pg.title}</h2>
+              <p className="sys-lead">{lead}</p>
+            </div>
+            <div className="sys-tools">{toolButtons}</div>
           </div>
-        </div>
-        {pg.tools}
-        <div className="sys-lens">
-          <WorkLens value={lens} lenses={lenses} onChange={setLens} />
-        </div>
-        <div className="sys-legend">
-          <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
-          <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
-        </div>
-        {pg.body}
+        )}
+        {pg.full && (
+          <div className="sys-tools float">
+            <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+            {toolButtons}
+          </div>
+        )}
+        {!pg.full && pg.tools}
+        {!pg.full && (
+          <>
+            <div className="sys-lens">
+              <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+            </div>
+            {legend}
+          </>
+        )}
+        {pg.full ? <FullPage.Provider value={{ info: <>{<p>{lead}</p>}{legend}</> }}>{pg.body}</FullPage.Provider> : pg.body}
       </main>
       {panel && (
         <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
