@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
-  workPeople,
+  workPeople, draftMarks, changeLines,
 } from '../src/system.mjs';
 import { workIndex, workLens, workMarks } from '../src/workMarks.mjs';
 
@@ -168,4 +168,23 @@ test('a step keeps its own address when the steps move', () => {
   assert.deepEqual(childrenOf(mx, 'f-claim'), ['k-claim-2', 'k-claim-1']);
   assert.equal(scenarioMessages(mx, mx.scenarios[0])[0].group, 'k-claim-2');
   assert.equal(functionMessages(mx.functions[0])[0].group, 'k-claim-2');
+});
+
+test('a draft marks what it adds and changes, and the places above them', () => {
+  const marks = draftMarks(ix, [
+    { address: 'k-claim-2', change: 'changed' },
+    { address: 'x-agent-srv', change: 'added' },
+    { address: 'k-gone-1', change: 'removed' },
+  ]);
+  assert.equal(marks.get('k-claim-2'), 'changed');
+  assert.equal(marks.get('f-claim'), 'inside');
+  assert.equal(marks.get('u-srv'), 'inside');
+  assert.equal(marks.get('x-agent-srv'), 'added');
+  assert.equal(marks.has('k-gone-1'), false);
+  const lines = changeLines({
+    fields: ['label', 'unit'],
+    before: { label: 'Claim', unit: { v: 'plan', i: 1 } },
+    after: { label: 'Claim a task', unit: { v: 'kod', ref: 'a.go:1', i: 2 } },
+  });
+  assert.deepEqual(lines.map((l) => l.field), ['label', 'v', 'ref']);
 });

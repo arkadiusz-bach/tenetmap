@@ -9,7 +9,7 @@
 // verification).
 
 export const UNIT_ANCHOR = 'unit:';
-export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification'];
+export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals'];
 export const STATES = ['brak', 'zal', 'plan', 'kod'];
 
 export const unitAnchor = (address) => UNIT_ANCHOR + address;
@@ -416,4 +416,43 @@ export function groupAssumptions(ix, rows) {
     ? out.filter((x) => x.key === g.key || (x.depth === 1 && placeChain(ix, x.address).includes(g.address))).reduce((n, x) => n + x.rows.length, 0)
     : g.rows.length;
   return out;
+}
+
+/**
+ * Marks of a draft on the model it would leave: each added or changed address, and 'inside' on every element
+ * above one, so a diagram shows where to look. Removed elements are gone from that model and stay in the list.
+ */
+export function draftMarks(ix, changes) {
+  const marks = new Map();
+  for (const c of changes || []) {
+    if (c.change === 'removed') continue;
+    marks.set(c.address, c.change);
+  }
+  for (const c of changes || []) {
+    if (c.change === 'removed') continue;
+    for (const p of unitParents(ix, c.address)) if (!marks.has(p)) marks.set(p, 'inside');
+  }
+  return marks;
+}
+
+// The fields of a change worth a line in the list, in the words of the model; unit holds the rest.
+const CHANGE_FIELDS = ['label', 'description', 'parent', 'source', 'target', 'assumptions', 'type', 'relation'];
+
+/** What changed in one element: the fields of the map and the keys of its unit object, each with before and after. */
+export function changeLines(change) {
+  const before = change.before || {};
+  const after = change.after || {};
+  const lines = [];
+  for (const f of CHANGE_FIELDS) {
+    if ((change.fields || []).includes(f)) lines.push({ field: f, before: before[f], after: after[f] });
+  }
+  if ((change.fields || []).includes('unit')) {
+    const a = before.unit || {};
+    const b = after.unit || {};
+    for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+      if (k === 'i' || k === 'o') continue;
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) lines.push({ field: k, before: a[k], after: b[k] });
+    }
+  }
+  return lines;
 }

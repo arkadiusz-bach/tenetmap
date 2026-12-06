@@ -1,14 +1,14 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Info, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
+  Bot, Check, GitPullRequest, Info, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitPlaces, unitQuestions, withUnitPlaces, workPeople,
-  assumptionTags, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  assumptionTags, changeLines, draftMarks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
@@ -23,30 +23,106 @@ import './system.css';
 // ---------- the model, shared by the menu and the page
 const cache = new Map();
 const listeners = new Set();
-async function loadUnits(pid) {
+const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+async function loadUnits(key, url) {
   try {
-    const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units');
+    const res = await fetch(url);
     const data = await res.json();
-    cache.set(pid, res.ok ? { data } : { error: data.error || t('Connection error.') });
+    cache.set(key, res.ok ? { data } : { error: data.error || t('Connection error.') });
   } catch (e) {
-    cache.set(pid, { error: e.message });
+    cache.set(key, { error: e.message });
   }
   listeners.forEach((fn) => fn());
 }
+// Forget what was read of a project, the model and its drafts, after a decision changed them.
+function forgetUnits(pid) {
+  for (const key of [...cache.keys()]) if (key === pid || key.startsWith(pid + '|')) cache.delete(key);
+  listeners.forEach((fn) => fn());
+  draftReaders.get(pid)?.();
+}
+
+// The draft shown over the model: {pid, id, version}, shared by the menu and the page, kept for the tab.
+let draftValue = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem('tenetmap.system.draft') || 'null');
+  } catch {
+    return null;
+  }
+})();
+const draftListeners = new Set();
+function useSystemDraft() {
+  const [value, setValue] = useState(draftValue);
+  useEffect(() => {
+    draftListeners.add(setValue);
+    return () => draftListeners.delete(setValue);
+  }, []);
+  const set = (next) => {
+    draftValue = next;
+    try {
+      next ? sessionStorage.setItem('tenetmap.system.draft', JSON.stringify(next)) : sessionStorage.removeItem('tenetmap.system.draft');
+    } catch {
+      // the preview just does not outlive the page
+    }
+    for (const listener of draftListeners) listener(next);
+  };
+  return [value, set];
+}
+
 export function useUnits(pid) {
+  const [draft] = useSystemDraft();
+  const shown = draft && draft.pid === pid ? draft : null;
+  const key = shown ? pid + '|' + shown.id + '|' + (shown.version || '') : pid;
+  const url = shown
+    ? unitsURL(pid) + '?' + new URLSearchParams({ draft: shown.id, ...(shown.version ? { version: shown.version } : {}) })
+    : unitsURL(pid);
   const [, tick] = useState(0);
   useEffect(() => {
     const fn = () => tick((n) => n + 1);
     listeners.add(fn);
-    if (pid && !cache.has(pid)) {
-      cache.set(pid, { loading: true });
-      loadUnits(pid);
+    if (pid && !cache.has(key)) {
+      cache.set(key, { loading: true });
+      loadUnits(key, url);
     }
     return () => listeners.delete(fn);
-  }, [pid]);
-  const entry = cache.get(pid) || { loading: true };
+  }, [key]);
+  const entry = cache.get(key) || { loading: true };
   const ix = useMemo(() => indexUnits(entry.data?.units || {}), [entry.data]);
-  return { ...entry, ix, reload: () => loadUnits(pid) };
+  return { ...entry, ix, reload: () => loadUnits(key, url) };
+}
+
+// The open drafts of the map that change the System, read again every half minute.
+const drafts = new Map();
+const draftReaders = new Map();
+function useDrafts(pid) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!pid) return undefined;
+    const fn = () => tick((n) => n + 1);
+    listeners.add(fn);
+    let alive = true;
+    const read = async () => {
+      try {
+        const res = await fetch(unitsURL(pid) + '/drafts');
+        const data = await res.json();
+        if (alive && res.ok) {
+          drafts.set(pid, data.drafts || []);
+          listeners.forEach((f) => f());
+        }
+      } catch {
+        // the next round tries again
+      }
+    };
+    if (!drafts.has(pid)) read();
+    draftReaders.set(pid, read);
+    const timer = setInterval(read, 30000);
+    return () => {
+      alive = false;
+      if (draftReaders.get(pid) === read) draftReaders.delete(pid);
+      clearInterval(timer);
+      listeners.delete(fn);
+    };
+  }, [pid]);
+  return drafts.get(pid) || [];
 }
 
 export function useSystemRoute() {
@@ -372,7 +448,8 @@ const stateClass = (v) => (v === 'zal' ? ' zal' : v === 'brak' ? ' brak' : '');
 // One click selects an element and shows it in the panel; a double click opens its page.
 const pick = (address, ctx) => ({
   'data-a': address,
-  className: 'clk' + (ctx.sel === address ? ' sel' : '') + (ctx.lit ? (ctx.lit.has(address) ? ' lit' : ' dim') : ''),
+  className: 'clk' + (ctx.sel === address ? ' sel' : '') + (ctx.lit ? (ctx.lit.has(address) ? ' lit' : ' dim') : '') +
+    (ctx.marks?.has(address) ? ' d-' + ctx.marks.get(address) : ''),
   onClick: (ev) => {
     ev.stopPropagation();
     ctx.select(ctx.sel === address ? null : address);
@@ -732,6 +809,7 @@ const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, pa
 // ---------- the menu of the System section, in the sidebar of the project
 export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
   const { ix, data } = useUnits(pid);
+  const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
@@ -788,6 +866,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
       {data && rows.length > 0 && (
         <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
           <div className="sidebar-map-heading">
@@ -1202,9 +1281,167 @@ function StepWindow({ title, steps, sel, win, setWin, onPick }) {
   );
 }
 
+// ---------- a draft of the map shown over the model, decided here like on the old Proposals page
+const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
+const TYPE_NAMES = {
+  service: t('Service'), process: t('Process'), thread: t('Thread'), function: t('Function'), action: t('Step'),
+  diagram: t('Exchange step by step'), group: t('System'),
+};
+const changeKind = (c) =>
+  c.kind === 'edge' ? (c.relation === 'sync' ? t('Meeting point of threads') : t('Exchange between services')) : TYPE_NAMES[c.type] || c.type;
+
+async function decideDraft(body) {
+  const res = await fetch('/api/decision', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || t('Connection error.'));
+  return data;
+}
+
+function DraftBar({ pid, data, draft, setDraft }) {
+  const p = data.proposal;
+  const [feedback, setFeedback] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setConfirm(false);
+    setError('');
+  }, [p.id, p.version]);
+  const latest = p.version === p.latest;
+  const pending = latest && p.status === 'pending';
+  const open = latest && (p.status === 'pending' || p.status === 'changes_requested');
+  const outdated = p.base_revision !== data.revision;
+  const rules = p.rule_changes?.length || 0;
+  const decide = async (action) => {
+    setBusy(true);
+    setError('');
+    try {
+      await decideDraft({ id: p.id, version: p.version, action, feedback, confirm_rules: action === 'approve' && confirm });
+      setFeedback('');
+      if (action === 'rebase') {
+        setDraft({ ...draft, version: null });
+      } else {
+        setDraft(null);
+      }
+      forgetUnits(pid);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sys-draftbar" role="region" aria-label={t('A draft of the map')}>
+      <div className="sys-draftbar-row">
+        <GitPullRequest size={16} />
+        <b>{t('Draft')}</b>
+        <span className="sys-draft-reason" title={p.reason}>{p.reason}</span>
+        <span className="sys-draft-meta">{p.author} · {t('{count} changes of the System', { count: p.changes })}</span>
+        {p.versions?.length > 1 ? (
+          <select aria-label={t('Version')} value={p.version}
+            onChange={(ev) => setDraft({ ...draft, version: Number(ev.target.value) === p.latest ? null : Number(ev.target.value) })}>
+            {p.versions.map((v) => <option key={v} value={v}>{t('Version {version}', { version: v })}</option>)}
+          </select>
+        ) : (
+          <span className="sys-draft-meta">{t('Version {version}', { version: p.version })}</span>
+        )}
+        <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
+        <a className="btn small" href="#proposals">{t('Changes of the System')}</a>
+        <button type="button" className="btn small sys-draft-close" onClick={() => setDraft(null)} title={t('Close the preview')}
+          aria-label={t('Close the preview')}><X size={14} /></button>
+      </div>
+      {open && (
+        <div className="sys-draftbar-row">
+          {!pending ? null : outdated ? (
+            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current map')}</button>
+          ) : (
+            <>
+              {rules > 0 && (
+                <label className="sys-draft-confirm">
+                  <input type="checkbox" checked={confirm} onChange={(ev) => setConfirm(ev.target.checked)} />
+                  {t('I understand that approval changes the binding assumptions ({count}). Agents will get the new version.', { count: rules })}
+                </label>
+              )}
+              <button type="button" className="btn small primary" disabled={busy || (rules > 0 && !confirm)} onClick={() => decide('approve')}>
+                <Check size={14} /> {t('Approve version {version}', { version: p.version })}
+              </button>
+            </>
+          )}
+          {pending && (
+            <>
+              <input className="sys-draft-feedback" value={feedback} placeholder={t('Feedback for the author…')}
+                aria-label={t('Feedback for the author')} onChange={(ev) => setFeedback(ev.target.value)} />
+              <button type="button" className="btn small" disabled={busy || !feedback.trim()} onClick={() => decide('request_changes')}>
+                {t('Request changes')}
+              </button>
+            </>
+          )}
+          <button type="button" className="btn small danger" disabled={busy} onClick={() => decide('reject')}>{t('Reject the draft')}</button>
+        </div>
+      )}
+      {!latest && <div className="sys-draftbar-row sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
+      {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
+      {error && <div className="sys-draftbar-row sys-err">{error}</div>}
+    </div>
+  );
+}
+const STATUS_NAMES = {
+  pending: t('Waiting for a decision'), changes_requested: t('Changes requested'), approved: t('Approved'),
+  rejected: t('Rejected'), superseded: t('Older version'),
+};
+
+const shortValue = (v) => {
+  if (v === undefined || v === null || v === '') return '—';
+  const text = typeof v === 'string' ? v : JSON.stringify(v);
+  return text.length > 160 ? text.slice(0, 159) + '…' : text;
+};
+
+// The changes of a draft to the System, by element, with before and after.
+function DraftChanges({ ix, changes, onPick }) {
+  if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
+  return (
+    <table className="sys-table sys-changes">
+      <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th><th>{t('Before')}</th><th>{t('After')}</th></tr></thead>
+      <tbody>
+        {changes.map((c) => {
+          const lines = c.change === 'changed' ? changeLines(c) : [];
+          const d = c.change !== 'removed' ? describe(ix, c.address) : null;
+          return (
+            <tr key={c.kind + c.address} className={'d-row d-' + c.change + (d ? ' clk' : '')} onClick={() => d && onPick(c.address, d.open)}>
+              <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
+              <td>{changeKind(c)}</td>
+              <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
+              <td colSpan={lines.length ? 2 : 1}>
+                {lines.length ? (
+                  <dl className="sys-diff">
+                    {lines.map((l) => (
+                      <React.Fragment key={l.field}>
+                        <dt>{l.field}</dt>
+                        <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                ) : c.change === 'removed' ? shortValue(c.before?.description || c.before?.label) : '—'}
+              </td>
+              {!lines.length && <td>{c.change === 'added' ? shortValue(c.after?.description || c.after?.label) : '—'}</td>}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 // ---------- the page
 export default function SystemPage({ pid, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
   const { ix, data, error, loading } = useUnits(pid);
+  const [draft, setDraft] = useSystemDraft();
+  const openDrafts = useDrafts(pid);
+  const marks = useMemo(() => (data?.proposal ? draftMarks(ix, data.changes) : null), [ix, data]);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens, setLens] = useSystemLens();
   const route = useSystemRoute();
@@ -1255,7 +1492,13 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   }, []);
 
   if (loading) return <section className="sys-empty"><p>{t('Loading…')}</p></section>;
-  if (error) return <section className="sys-empty"><p className="sys-err">{error}</p></section>;
+  if (error)
+    return (
+      <section className="sys-empty">
+        <p className="sys-err">{error}</p>
+        {draft && <button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button>}
+      </section>
+    );
   if (!ix.services.length)
     return (
       <section className="sys-empty">
@@ -1266,7 +1509,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
     );
 
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
-  const ctx = { sel, select: setSel, open: go, tasks, width, work, lit };
+  const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
   const selectAt = (address, pageRoute) => {
     if (pageRoute && pageRoute !== route) {
       sessionStorage.setItem('tenetmap.system.preselect', address);
@@ -1484,6 +1727,39 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       steps: [],
       page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
     };
+  } else if (route === 'proposals') {
+    const p = data.proposal;
+    const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+    pg = {
+      title: p ? t('Draft: {reason}', { reason: p.reason }) : t('Proposals'),
+      lead: p
+        ? t('The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.') +
+          (p.other_changes ? ' ' + t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes }) : '')
+        : t('Drafts of the map that change the System and wait for a decision. Open one to see it on the diagrams.'),
+      body: (
+        <>
+          {p && <DraftChanges ix={ix} changes={data.changes || []} onPick={(address, page) => selectAt(address, page)} />}
+          <div className="sys-sec"><h2>{t('Waiting for a decision')}</h2><span>{t('{count} drafts', { count: openDrafts.length })}</span></div>
+          <table className="sys-table">
+            <thead><tr><th>{t('Draft')}</th><th>{t('Author')}</th><th className="num">{t('Changes of the System')}</th><th>{t('State')}</th><th>{t('Updated')}</th></tr></thead>
+            <tbody>
+              {openDrafts.map((d) => (
+                <tr key={d.id} className={'clk' + (p?.id === d.id ? ' selr' : '')} onClick={() => setDraft({ pid, id: d.id, version: null })}>
+                  <td>{d.reason}<small className="sys-where">{t('Version {version}', { version: d.version })}</small></td>
+                  <td>{d.author}</td>
+                  <td className="num">{d.changes}</td>
+                  <td><span className={'sys-status s-' + d.status}>{STATUS_NAMES[d.status] || d.status}</span></td>
+                  <td>{when(d.updated_at)}</td>
+                </tr>
+              ))}
+              {!openDrafts.length && <tr><td colSpan={5} className="sys-none">{t('No draft waits for a decision.')}</td></tr>}
+            </tbody>
+          </table>
+        </>
+      ),
+      steps: [],
+      page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
+    };
   } else if (route === 'verification') {
     const every = verificationList(ix);
     const words = filters.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -1552,26 +1828,16 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   );
   return (
     <div className="sys-page">
-      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '')} onClick={(ev) => {
+      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '') + (data.proposal ? ' drafting' : '')} onClick={(ev) => {
         // The empty background of a diagram or of the page clears the choice and closes the panel.
         const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
           (ev.target.closest('svg') && !ev.target.closest('.clk'));
         if (empty) setSel(null);
       }}>
+        {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
         {pg.full ? (
-          <div className="sys-corner">
-            {pg.crumbs && (
-              <nav className="sys-crumbs" aria-label={t('Where you are')}>
-                {pg.crumbs.map(([r, label], i) => (
-                  <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
-                ))}
-              </nav>
-            )}
-            <h2 className="sys-title">{pg.title}</h2>
-          </div>
-        ) : (
-          <div className="sys-head">
-            <div>
+          <div className="sys-fullbody">
+            <div className="sys-corner">
               {pg.crumbs && (
                 <nav className="sys-crumbs" aria-label={t('Where you are')}>
                   {pg.crumbs.map(([r, label], i) => (
@@ -1580,27 +1846,37 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
                 </nav>
               )}
               <h2 className="sys-title">{pg.title}</h2>
-              <p className="sys-lead">{lead}</p>
             </div>
-            <div className="sys-tools">{toolButtons}</div>
+            <div className="sys-tools float">
+              <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+              {toolButtons}
+            </div>
+            <FullPage.Provider value={{ info: <>{<p>{lead}</p>}{legend}</> }}>{pg.body}</FullPage.Provider>
           </div>
-        )}
-        {pg.full && (
-          <div className="sys-tools float">
-            <WorkLens value={lens} lenses={lenses} onChange={setLens} />
-            {toolButtons}
-          </div>
-        )}
-        {!pg.full && pg.tools}
-        {!pg.full && (
+        ) : (
           <>
+            <div className="sys-head">
+              <div>
+                {pg.crumbs && (
+                  <nav className="sys-crumbs" aria-label={t('Where you are')}>
+                    {pg.crumbs.map(([r, label], i) => (
+                      <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
+                    ))}
+                  </nav>
+                )}
+                <h2 className="sys-title">{pg.title}</h2>
+                <p className="sys-lead">{lead}</p>
+              </div>
+              <div className="sys-tools">{toolButtons}</div>
+            </div>
+            {pg.tools}
             <div className="sys-lens">
               <WorkLens value={lens} lenses={lenses} onChange={setLens} />
             </div>
             {legend}
+            {pg.body}
           </>
         )}
-        {pg.full ? <FullPage.Provider value={{ info: <>{<p>{lead}</p>}{legend}</> }}>{pg.body}</FullPage.Provider> : pg.body}
       </main>
       {panel && (
         <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}

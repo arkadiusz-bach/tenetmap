@@ -402,7 +402,13 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		return s.mcp(ctx, r, post)
 	}
 	if m := unitsPath.FindStringSubmatch(path); m != nil {
-		return s.units(ctx, r, m[1])
+		return s.units(ctx, r, m[1], q)
+	}
+	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		return answerOf(store.UnitsDrafts(ctx, m[1]))
 	}
 	if r.Method == http.MethodPut { // as before the model of services took PUT
 		return unsupported(r.Method), nil
@@ -436,12 +442,25 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 // unitsPath is the address of a project's model of services: GET reads it, PUT replaces it.
 var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
 
+// unitsDraftsPath lists the open drafts of the map that change the System.
+var unitsDraftsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/drafts$`)
+
 // units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
 // machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.
 // Agents use get_units and put_units over MCP. A new model is a draft of the map; approve accepts it at once.
-func (s *Server) units(ctx context.Context, r *http.Request, project string) (*answer, error) {
+// ?draft=<id>&version=<n> reads the model as that draft would leave it.
+func (s *Server) units(ctx context.Context, r *http.Request, project string, q query) (*answer, error) {
 	switch r.Method {
 	case http.MethodGet:
+		if draft, ok := q.get("draft"); ok {
+			// The model as a version of a draft would leave it (?draft=<id>&version=<n>), with its changes.
+			var version any
+			if v, ok := q.get("version"); ok {
+				n, _ := strconv.ParseInt(v, 10, 64) // not a number: version 0, which no draft has
+				version = n
+			}
+			return answerOf(store.UnitsDraft(ctx, project, draft, version))
+		}
 		return answerOf(store.Units(ctx, project))
 	case http.MethodPut:
 		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {

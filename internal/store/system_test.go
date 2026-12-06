@@ -218,3 +218,58 @@ func firstDifference(path string, a, b any) string {
 	}
 	return ""
 }
+
+func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	units := tenetmapUnits(t)
+	if _, err := ProposeUnits(ctx, id, units, "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	none, err := UnitsDrafts(ctx, id)
+	if err != nil || len(List(none, "drafts")) != 0 {
+		t.Fatalf("no open drafts: %v %v", none, err)
+	}
+	read, _ := Units(ctx, id)
+	changed := ojson.Clone(read.Value("units")).(py.Dict)
+	fn := Dicts(List(changed, "functions"))[0]
+	step := Dicts(List(fn, "steps"))[0]
+	step.Set("n", "Renamed step")
+	fn.Set("steps", List(fn, "steps")[1:]) // the first step goes away...
+	fn.Set("steps", append([]any{step}, List(fn, "steps")...))
+	step2 := ojson.Clone(step).(py.Dict)
+	step2.Delete("id")
+	step2.Set("n", "A new step")
+	fn.Set("steps", append(List(fn, "steps"), step2))
+	draft, err := ProposeUnits(ctx, id, changed, "agent-a", "Rename and add a step", read.Value("revision"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := draft.Value("proposal").(py.Dict).Value("id")
+	list, err := UnitsDrafts(ctx, id)
+	if err != nil || len(List(list, "drafts")) != 1 {
+		t.Fatalf("one open draft of the System: %v %v", list, err)
+	}
+	preview, err := UnitsDraft(ctx, id, pid, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	what := map[string]string{}
+	for _, c := range Dicts(List(preview, "changes")) {
+		what[Str(c, "address")] = Str(c, "change")
+	}
+	first := Str(step, "id")
+	if what[first] != "changed" || len(what) != 2 {
+		t.Fatalf("one changed and one added step: %v", what)
+	}
+	fns := Dicts(List(preview.Value("units").(py.Dict), "functions"))
+	steps := Dicts(List(fns[0], "steps"))
+	if Str(steps[0], "n") != "Renamed step" || Str(steps[len(steps)-1], "n") != "A new step" {
+		t.Fatalf("the preview shows the model of the draft: %v", JSON(steps))
+	}
+	now, _ := Units(ctx, id)
+	if Str(Dicts(List(Dicts(List(now.Value("units").(py.Dict), "functions"))[0], "steps"))[0], "n") == "Renamed step" {
+		t.Fatal("a preview does not change the map")
+	}
+}

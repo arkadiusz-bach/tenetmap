@@ -65,7 +65,7 @@ main:has(> .sys-page) {
   padding: 0 0 40px;
 }
 /* Diagrams and tables run from edge to edge; only text keeps a small inset off the lines. */
-.sys-main > :not(.sys-canvas, .sys-table) {
+.sys-main > :not(.sys-canvas, .sys-table, .sys-fullbody) {
   padding-inline: 10px;
 }
 .sys-head {
@@ -839,7 +839,14 @@ main:has(> .sys-page) {
   padding: 0;
   overflow: hidden;
 }
-.sys-main.full > .sys-canvas {
+.sys-main.full > .sys-fullbody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sys-fullbody > .sys-canvas {
   flex: 1;
   min-height: 0;
   height: auto;
@@ -847,8 +854,8 @@ main:has(> .sys-page) {
   margin: 0;
   padding: 0;
 }
-.sys-main.full > .sys-corner,
-.sys-main.full > .sys-tools.float {
+.sys-fullbody > .sys-corner,
+.sys-fullbody > .sys-tools.float {
   position: absolute;
   top: 8px;
   z-index: 3;
@@ -911,4 +918,113 @@ main:has(> .sys-page) {
 }
 .sys-tools.float {
   align-items: center;
+}
+
+/* a draft of the map shown over the model */
+.sys-draftbar {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px !important;
+  background: var(--sys-hi);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 4;
+}
+.sys-draftbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.sys-draft-reason {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sys-draft-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sys-draft-feedback {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+.sys-draft-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.sys-draft-close {
+  margin-left: auto;
+}
+.sys-status.s-pending {
+  background: #ffecc4;
+  color: #885409;
+}
+.sys-status.s-changes_requested {
+  background: #fbe0e4;
+  color: #a63a4b;
+}
+:root[data-theme='dark'] .sys-status.s-pending { background: #4a3a17; color: #f6d48a; }
+:root[data-theme='dark'] .sys-status.s-changes_requested { background: #552a33; color: #ffb3be; }
+.sys-canvas svg .d-added > .box,
+.sys-canvas svg .d-added > rect.lane,
+.sys-canvas svg .d-added > .arr {
+  stroke: var(--sys-plan);
+  stroke-width: 3;
+}
+.sys-canvas svg .d-changed > .box,
+.sys-canvas svg .d-changed > rect.lane,
+.sys-canvas svg .d-changed > .arr {
+  stroke: var(--sys-zal);
+  stroke-width: 3;
+}
+.sys-canvas svg .d-inside > .box {
+  stroke: var(--sys-zal);
+  stroke-width: 1.6;
+  stroke-dasharray: 6 3;
+}
+.sys-chg {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.sys-chg.d-added {
+  background: var(--sys-planbg);
+  color: var(--sys-plan);
+}
+.sys-chg.d-changed {
+  background: var(--sys-zalbg);
+  color: var(--sys-zal);
+}
+.sys-chg.d-removed {
+  background: #fbe0e4;
+  color: var(--sys-red);
+}
+.sys-diff {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+}
+.sys-diff dt {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+}
+.sys-diff dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sys-diff del {
+  color: var(--sys-red);
+}
+.sys-diff ins {
+  color: var(--sys-plan);
+  text-decoration: none;
 }

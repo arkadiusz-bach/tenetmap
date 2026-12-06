@@ -77,6 +77,24 @@ func TestUnitsRoute(t *testing.T) {
 		t.Fatalf("GET after PUT: %d %v", code, got)
 	}
 
+	// The draft made first still waits; the System view lists it and shows the model it would leave.
+	code, got = call(s, http.MethodGet, path+"/drafts", "", nil)
+	list, _ := got["drafts"].([]any)
+	if code != 200 || len(list) != 1 {
+		t.Fatalf("GET of the drafts of the System: %d %v", code, got)
+	}
+	draftID := list[0].(map[string]any)["id"].(string)
+	code, got = call(s, http.MethodGet, path+"?draft="+draftID+"&version=1", "", nil)
+	if proposal, _ := got["proposal"].(map[string]any); code != 200 || proposal["id"] != draftID || got["changes"] == nil {
+		t.Fatalf("GET of the model of a draft: %d %v", code, got)
+	}
+	if code, _ = call(s, http.MethodGet, path+"?draft="+draftID+"&version=9", "", nil); code != 400 && code != 404 {
+		t.Fatalf("GET of a version the draft does not have: %d", code)
+	}
+	if code, _ = call(s, http.MethodPost, path+"/drafts", "{}", ui); code != 405 {
+		t.Fatalf("POST to the drafts: %d", code)
+	}
+
 	// The same writes the rest of the API refuses.
 	if code, _ = call(s, http.MethodPut, path, model, nil); code != 403 {
 		t.Fatalf("PUT without the interface's Origin: %d", code)
