@@ -66,6 +66,7 @@ import { Sequence } from './NodeDetails.jsx';
 import NodeTags from './NodeTags.jsx';
 import MapFilters from './MapFilters.jsx';
 import SidebarMapTree from './SidebarMapTree.jsx';
+import { popstateAction } from './address.mjs';
 import TaskBoard from './TaskBoard.jsx';
 import TaskTimeline, { timelineEvents } from './TaskTimeline.jsx';
 import './sidebarExplorer.css';
@@ -725,16 +726,10 @@ function App() {
     // between pages of the same project only changes the page, and anything else rehydrates the deep link, which
     // also works in a fresh tab.
     const restoreLocation = () => {
-      if (location.search === shownSearch) return;
-      const before = new URLSearchParams(shownSearch),
-        after = new URLSearchParams(location.search);
+      const step = popstateAction(shownSearch, location.search, PAGES);
       shownSearch = location.search;
-      const plain = (q) => [...q.keys()].every((key) => key === 'project' || key === 'page');
-      if (plain(before) && plain(after) && before.get('project') === after.get('project') && PAGES.includes(after.get('page'))) {
-        setPage(after.get('page'));
-        return;
-      }
-      location.reload();
+      if (step.action === 'page') setPage(step.page);
+      else if (step.action === 'reload') location.reload();
     };
     window.addEventListener('popstate', restoreLocation);
     return () => window.removeEventListener('popstate', restoreLocation);
