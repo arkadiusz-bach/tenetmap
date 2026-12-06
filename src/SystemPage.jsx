@@ -101,6 +101,7 @@ const CHECKS = {
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- a diagram that pans and zooms
+const READABLE = 0.72;
 function PanCanvas({ width, height, overview = false, resetKey, children }) {
   const box = useRef(null);
   const svg = useRef(null);
@@ -116,11 +117,14 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
     if (v.fit) {
       const cw = cv.clientWidth;
       if (!overview) {
-        const k0 = Math.min(1, (cw - 24) / width);
+        // A wide diagram keeps a readable size and pans sideways instead of shrinking to fit.
+        const k0 = Math.min(1, Math.max(READABLE, (cw - 24) / width));
         cv.style.height = Math.round(Math.max(220, Math.min(height * k0 + 56, innerHeight * 0.78))) + 'px';
       }
       const ch = cv.clientHeight;
-      const k = overview ? Math.min(cw / (width + 20), ch / (height + 20)) : Math.min(1, (cw - 24) / width, (ch - 56) / height);
+      const k = overview
+        ? Math.min(cw / (width + 20), ch / (height + 20))
+        : Math.min(1, Math.max(READABLE, Math.min((cw - 24) / width, (ch - 56) / height)));
       v.s = k;
       v.tx = overview ? (cw - width * k) / 2 : Math.max(12, (cw - width * k) / 2);
       v.ty = overview ? (ch - height * k) / 2 : 12;

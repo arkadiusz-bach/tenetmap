@@ -124,6 +124,10 @@
 .sys-main {
   overflow: auto;
   min-width: 0;
+  align-self: stretch;
+  height: 100%;
+  max-width: none;
+  margin: 0;
   padding: 4px 20px 40px;
 }
 .sys-head {
