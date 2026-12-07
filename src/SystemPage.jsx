@@ -6,7 +6,7 @@ import {
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
-  assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
+  anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
@@ -1078,7 +1078,7 @@ function ElementHistory({ pid, address, revision }) {
 function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }) {
   const place = a.at !== 'overview' ? describe(ix, a.at) : null;
   const pinned = (tasks || []).filter((task) =>
-    (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : x === unitAnchor(a.at))));
+    (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : anchorAddress(x) === a.at)));
   const historyAt = a.level === 'project' ? a.id : a.at;
   const successor = a.supersededBy && (ix.project.assumptions || []).find((x) => x.id === a.supersededBy);
   return (

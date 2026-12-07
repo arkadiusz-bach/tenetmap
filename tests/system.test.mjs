@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
+  anchorAddress, childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
   workPeople, draftMarks, changeLines, filterAssumptions, systemTargets, findTargets,
 } from '../src/system.mjs';
@@ -40,6 +40,10 @@ test('anchors name addresses of the model', () => {
   assert.ok(isUnitAnchor('unit:f-claim'));
   assert.ok(!isUnitAnchor('unit:q-claim'));
   assert.ok(!isUnitAnchor('srv'));
+  assert.ok(!isUnitAnchor('unit:p-srv-p'), 'a process has no page, so it is no address');
+  assert.equal(anchorAddress('unit:k-claim-2'), 'k-claim-2');
+  assert.equal(anchorAddress('k-claim-2'), 'k-claim-2');
+  assert.equal(anchorAddress('map-node'), 'map-node');
 });
 
 test('every kind of address describes its element', () => {
@@ -77,6 +81,10 @@ test('tasks are found at an address and below it', () => {
   assert.deepEqual(childrenOf(ix, 't-srv-http'), ['f-claim']);
   assert.deepEqual(tasksAt(ix, tasks, 'u-srv').map((t) => t.id), ['a']);
   assert.deepEqual(tasksAt(ix, tasks, 'u-srv', true).map((t) => t.id), ['a', 'b']);
+  // An element of the System is a node of the map with its address as id, so a task pinned by that id counts too.
+  const bare = [{ id: 'd', anchors: ['f-claim'] }, { id: 'e', anchors: ['u-srv'] }];
+  assert.deepEqual(tasksAt(ix, bare, 'f-claim').map((t) => t.id), ['d']);
+  assert.deepEqual(tasksAt(ix, bare, 'u-srv', true).map((t) => t.id), ['d', 'e']);
 });
 
 test('the lists count what the menu shows', () => {
@@ -116,6 +124,8 @@ test('work counts once on each level above the steps it is pinned to', () => {
     { id: 'd', status: 'blocked', owner: 'Ola', anchors: ['unit:k-claim-9'] },
   ];
   const placed = withUnitPlaces(ix, tasks);
+  assert.deepEqual(withUnitPlaces(ix, [{ id: 'e', anchors: ['k-claim-2', 'map-node'] }])[0].anchors,
+    ['k-claim-2', 'f-claim', 't-srv-http', 'u-srv'], 'a task pinned by the bare address has the same places');
   assert.deepEqual(placed[0].anchors, ['k-claim-1', 'f-claim', 't-srv-http', 'u-srv', 'k-claim-2']);
   assert.deepEqual(placed[1].anchors, ['f-claim', 't-srv-http', 'u-srv'], 'anchors outside the model stay out');
   assert.deepEqual(placed[3].anchors, [], 'a step that is gone has no place');

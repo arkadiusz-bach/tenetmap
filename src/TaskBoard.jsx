@@ -25,6 +25,7 @@ import { TASK_STATUSES } from './TaskPanel.jsx';
 import { VERDICTS, currentReview, openAgentMentions, openQuestions, sinceText, waitsFor } from './team.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import { PullChip } from './PullRequests.jsx';
+import { anchorAddress } from './system.mjs';
 import {
   Avatar,
   DueChip,
@@ -334,7 +335,7 @@ function CardMenu({ task, tasks, members, me, place, onClose, onMove, onEdit, on
 function BoardCard({ task, ctx, dragging, onDragStart, onDragEnd }) {
   const { byId, me, members, elements, questions, menu, setMenu } = ctx;
   const unmet = (task.depends || []).filter((id) => byId.get(id)?.status !== 'done');
-  const anchor = task.anchors?.length ? elements.get(task.anchors[0]) : null;
+  const anchor = task.anchors?.length ? elements.get(anchorAddress(task.anchors[0])) : null;
   const asked = questions.filter((q) => q.task_id === task.id).length;
   const waiting = waitsFor(task, me);
   const [place, setPlace] = useState(null);
@@ -640,7 +641,7 @@ function ListView({ tasks, ctx, selected, setSelected }) {
         </thead>
         <tbody>
           {rows.map((task) => {
-            const anchor = task.anchors?.length ? ctx.elements.get(task.anchors[0]) : null;
+            const anchor = task.anchors?.length ? ctx.elements.get(anchorAddress(task.anchors[0])) : null;
             return (
               <tr key={task.id} className={selected.has(task.id) ? 'sel' : ''}>
                 <td className="pick">
