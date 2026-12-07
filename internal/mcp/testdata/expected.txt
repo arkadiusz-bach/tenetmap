@@ -1816,7 +1816,7 @@
      },
      {
       "name": "get_change_proposal",
-      "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, what it does to the assumptions (rule_changes), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), or with part changes what each change does: an added or removed element whole, and of an updated one only the fields that change, before and after. total counts that list, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, every changed element whole before and after, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
+      "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, a row for each assumption it touches (rule_changes; rule_changes_total when the rows are cut), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), with part changes what each change does, or with part rule_changes all the rows of the assumptions. A change gives an added or removed element whole, and of an updated one only the fields that change, before and after; of a field that is a list of items with ids, such as the states of the assumptions of a service, or an object, before and after hold only the items that differ (differences names these fields, reordered those whose items also changed their order). total counts the list of the page, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, every changed element whole before and after, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -1828,7 +1828,8 @@
          "enum": [
           "operations",
           "unit_operations",
-          "changes"
+          "changes",
+          "rule_changes"
          ]
         },
         "full": {
@@ -6087,7 +6088,7 @@
      },
      {
       "name": "get_change_proposal",
-      "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, what it does to the assumptions (rule_changes), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), or with part changes what each change does: an added or removed element whole, and of an updated one only the fields that change, before and after. total counts that list, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, every changed element whole before and after, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
+      "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, a row for each assumption it touches (rule_changes; rule_changes_total when the rows are cut), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), with part changes what each change does, or with part rule_changes all the rows of the assumptions. A change gives an added or removed element whole, and of an updated one only the fields that change, before and after; of a field that is a list of items with ids, such as the states of the assumptions of a service, or an object, before and after hold only the items that differ (differences names these fields, reordered those whose items also changed their order). total counts the list of the page, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, every changed element whole before and after, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -6099,7 +6100,8 @@
          "enum": [
           "operations",
           "unit_operations",
-          "changes"
+          "changes",
+          "rule_changes"
          ]
         },
         "full": {

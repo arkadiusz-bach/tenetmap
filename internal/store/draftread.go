@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -17,11 +18,13 @@ import (
 var DraftStates = []string{"pending", "changes_requested", "approved", "rejected"}
 
 // DraftParts are the long lists of a draft: what its author sent as operations of the map, the operations on
-// elements of the System a draft of propose_unit_change keeps, and each changed element before and after.
-var DraftParts = []string{"operations", "unit_operations", "changes"}
+// elements of the System a draft of propose_unit_change keeps, each changed element before and after, and what the
+// draft does to the assumptions.
+var DraftParts = []string{"operations", "unit_operations", "changes", "rule_changes"}
 
-// ChangedBudget is what the rows of the changes of a draft may take in the answer that reads it.
-const ChangedBudget = 8000
+// ChangedBudget is what the rows of the changes of a draft may take in the answer that reads it, and
+// RuleChangesBudget the rows of what it does to the assumptions.
+const ChangedBudget, RuleChangesBudget = 8000, 6000
 
 // DraftQuery narrows ListDrafts. Nil fields are not given.
 type DraftQuery struct {
@@ -106,8 +109,10 @@ func changeRow(change py.Dict) py.Dict {
 }
 
 // changeDetail is one change of a draft as its reader needs it: an element the draft adds or removes whole, and of
-// an element it updates only the fields that change, before and after. An update of one field of a large element is
-// then as short as the change itself.
+// an element it updates only the fields that change, before and after. Of a field that is a list of items with ids
+// (the states of the assumptions of a service) or an object, before and after hold only the items that differ:
+// differences names such fields, and reordered those whose items also changed their order. A change of one
+// assumption of a large service is then as short as the change itself, not the service twice.
 func changeDetail(change py.Dict) py.Dict {
 	row := changeRow(change)
 	before, _ := change.Value("before").(py.Dict)
@@ -118,36 +123,126 @@ func changeDetail(change py.Dict) py.Dict {
 	case after == nil:
 		row.Set("before", before)
 	default:
-		fields := List(row, "fields")
-		row.Set("before", pick(before, fields))
-		row.Set("after", pick(after, fields))
+		was, is := ojson.NewObject(), ojson.NewObject()
+		differences, reordered := []any{}, []any{}
+		for _, name := range StrList(List(row, "fields")) {
+			old, had := field(before, name)
+			now, has := field(after, name)
+			if x, y, moved, narrowed := differing(old, now); narrowed {
+				old, now = x, y
+				differences = append(differences, name)
+				if moved {
+					reordered = append(reordered, name)
+				}
+			}
+			if had {
+				setField(was, name, old)
+			}
+			if has {
+				setField(is, name, now)
+			}
+		}
+		row.Set("before", was)
+		row.Set("after", is)
+		if len(differences) > 0 {
+			row.Set("differences", differences)
+		}
+		if len(reordered) > 0 {
+			row.Set("reordered", reordered)
+		}
 	}
 	return row
 }
 
-// pick are the named fields of an element; a field kept in its unit object is named unit.<key>.
-func pick(item py.Dict, fields []any) py.Dict {
-	out := ojson.NewObject()
-	for _, field := range fields {
-		name, _ := field.(string)
-		key, inUnit := strings.CutPrefix(name, "unit.")
-		if !inUnit {
-			if value, has := item.Get(name); has {
-				out.Set(name, value)
-			}
-			continue
-		}
+// field is the named field of an element; a field kept in its unit object is named unit.<key>.
+func field(item py.Dict, name string) (any, bool) {
+	if key, inUnit := strings.CutPrefix(name, "unit."); inUnit {
 		unit, _ := item.Value("unit").(py.Dict)
-		if value, has := Get(unit, key), Has(unit, key); has {
-			part, _ := out.Value("unit").(py.Dict)
-			if part == nil {
-				part = ojson.NewObject()
-				out.Set("unit", part)
-			}
-			part.Set(key, value)
-		}
+		return Get(unit, key), Has(unit, key)
 	}
-	return out
+	return item.Get(name)
+}
+
+// setField writes a field into out under the name field reads it by.
+func setField(out py.Dict, name string, value any) {
+	key, inUnit := strings.CutPrefix(name, "unit.")
+	if !inUnit {
+		out.Set(name, value)
+		return
+	}
+	unit, _ := out.Value("unit").(py.Dict)
+	if unit == nil {
+		unit = ojson.NewObject()
+		out.Set("unit", unit)
+	}
+	unit.Set(key, value)
+}
+
+// differing are, of two versions of a field, only the parts that differ: of two lists of items with ids the items
+// that changed, came or went, each in the order of its list, and of two objects their keys. moved says that the
+// items both lists hold changed their order. narrowed is false for any other pair of values: a text, a number or a
+// list of texts changes whole.
+func differing(before, after any) (was, is any, moved, narrowed bool) {
+	if a, isObject := before.(py.Dict); isObject && a != nil {
+		b, isObject := after.(py.Dict)
+		if !isObject || b == nil {
+			return nil, nil, false, false
+		}
+		x, y := ojson.NewObject(), ojson.NewObject()
+		for _, key := range unionKeys(a, b) {
+			old, had := a.Get(key)
+			now, has := b.Get(key)
+			if had && has && py.Equal(old, now) {
+				continue
+			}
+			if had {
+				x.Set(key, old)
+			}
+			if has {
+				y.Set(key, now)
+			}
+		}
+		return x, y, false, true
+	}
+	a, isList := before.([]any)
+	b, isAlso := after.([]any)
+	old, hadIDs := itemsByID(a)
+	now, hasIDs := itemsByID(b)
+	if !isList || !isAlso || !hadIDs || !hasIDs {
+		return nil, nil, false, false
+	}
+	// other are the items of one list that differ from the other list, and kept the ids both hold, in its order.
+	other := func(items []any, there map[string]any) (differ []any, kept []string) {
+		differ = []any{}
+		for _, item := range items {
+			id := Str(item.(py.Dict), "id")
+			same, held := there[id]
+			if held {
+				kept = append(kept, id)
+			}
+			if !held || !py.Equal(item, same) {
+				differ = append(differ, item)
+			}
+		}
+		return differ, kept
+	}
+	x, order := other(a, now)
+	y, orderNow := other(b, old)
+	return x, y, !slices.Equal(order, orderNow), true
+}
+
+// itemsByID are the items of a list by their ids, when every item is an object with an id of its own.
+func itemsByID(items []any) (map[string]any, bool) {
+	out := map[string]any{}
+	for _, item := range items {
+		object, isObject := item.(py.Dict)
+		id, isText := Get(object, "id").(string)
+		if _, twice := out[id]; !isObject || object == nil || !isText || id == "" || twice {
+			return nil, false
+		}
+		out[id] = item
+	}
+	return out, true
 }
 
 // DraftRead says which part of a draft ReadDraft gives. Nil fields are not given.
@@ -157,11 +252,12 @@ type DraftRead struct {
 	Page
 }
 
-// ReadDraft is a draft within the budget of an answer: its head (reason, state, review), what it does to the
-// assumptions (rule_changes), a row for each change (changed, with changed_total when cut) and a page of one of its
-// long lists, named by part: the operations its author sent, to send a new version from, or with Part "changes"
-// what each change does (changeDetail). With a cursor the answer is only the next page of that list. Full gives the
-// whole draft as it is stored, every changed element whole before and after.
+// ReadDraft is a draft within the budget of an answer: its head (reason, state, review), a row for each assumption
+// it touches (rule_changes, with rule_changes_total when cut), a row for each change (changed, with changed_total
+// when cut) and a page of one of its long lists, named by part: the operations its author sent, to send a new
+// version from, with Part "changes" what each change does (changeDetail), or with Part "rule_changes" all the rows
+// of the assumptions. With a cursor the answer is only the next page of that list. Full gives the whole draft as it
+// is stored, every changed element whole before and after.
 func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
 	part, err := choice(ctx, q.Part, "part", DraftParts)
 	if err != nil {
@@ -190,7 +286,9 @@ func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
 				out.Set(key, item.Value(key))
 			}
 		}
-		out.Set("rule_changes", List(item, "rule_changes"))
+		if part != "rule_changes" { // the page below gives them
+			Shorten(out, "rule_changes", List(item, "rule_changes"), RuleChangesBudget)
+		}
 		rows := []any{}
 		for _, change := range Dicts(List(item, "changes")) {
 			rows = append(rows, changeRow(change))

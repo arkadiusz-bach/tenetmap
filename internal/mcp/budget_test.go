@@ -20,12 +20,19 @@ import (
 // whole. It calls every read tool the way an agent does: with its default arguments, through all the pages of every
 // list, and for every id the project holds (every tenth with -short). A read tool without a call here fails the
 // test, so a new one cannot come without its budget.
+//
+// TENETMAP_BUDGET_PROJECT names the export of another project (the project.json that tenetmap export writes) to
+// keep the budget on instead: TENETMAP_BUDGET_PROJECT=/path/project.json go test ./internal/mcp -run ReadTools -v.
 func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	store.Close()
 	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
 	t.Cleanup(store.Close)
 	ctx := context.Background()
-	raw, err := os.ReadFile("../../examples/tenetmap/project.json")
+	path, example := os.Getenv("TENETMAP_BUDGET_PROJECT"), false
+	if path == "" {
+		path, example = "../../examples/tenetmap/project.json", true
+	}
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,15 +40,19 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := transfer.Import(ctx, document, nil, nil, false); err != nil {
+	imported, err := transfer.Import(ctx, document, nil, nil, false)
+	if err != nil && !example { // a new database already holds the demo project under its id
+		imported, err = transfer.Import(ctx, document, "budget-copy", nil, false)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
-	const project = "tenetmap"
+	project := py.Str(imported.Value("project_id"))
 	whole, err := store.MapData(ctx, project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if size := store.Size(whole); size < 30*store.ReadBudget {
+	if size := store.Size(whole); example && size < 30*store.ReadBudget {
 		t.Fatalf("the example project takes %d characters: too small to keep the budget on", size)
 	}
 
@@ -149,7 +160,7 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	pages("get_inbox", []string{"items"}, p...)
 	pages("list_reviews", []string{"items"})
 	pages("list_reviews", []string{"items"}, p...)
-	if len(outline) < 250 || len(rules) < 30 || len(units) < 100 || len(tasks) < 100 || len(drafts) < 20 {
+	if example && (len(outline) < 250 || len(rules) < 30 || len(units) < 100 || len(tasks) < 100 || len(drafts) < 20) {
 		t.Fatalf("the example project: %d nodes and edges, %d assumptions, %d units, %d tasks, %d drafts", len(outline),
 			len(rules), len(units), len(tasks), len(drafts))
 	}
@@ -174,9 +185,13 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	read("check_change", with("description", "Zmiana odpowiedzi narzędzi do czytania zadań, mapy i założeń")...)
 	read("check_change", with("description", "Zmiana odpowiedzi narzędzi do czytania zadań, mapy i założeń", "limit", int64(30))...)
 
-	// The System: its outline, every element by its address, alone and with two levels below it.
+	// The System: its outline, every element by its address, alone and with two levels below it. A project that has
+	// not moved into the System has an empty outline and no element to read.
 	read("get_units", p...)
-	read("get_unit", with("address", "system")...)
+	if len(units) > 0 {
+		read("get_unit", with("address", store.SystemRoot)...)
+	}
+	thread := ""
 	for _, unit := range every(units) {
 		address := py.Str(unit.Value("address"))
 		read("get_unit", with("address", address)...)
@@ -184,6 +199,9 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 		if kind == store.UnitService || kind == store.UnitProcess || kind == store.UnitThread || kind == store.UnitFunction {
 			read("get_unit", with("address", address, "depth", int64(2))...)
 			pages("list_units", []string{"units"}, with("under", address, "limit", int64(200))...)
+		}
+		if kind == store.UnitThread && thread == "" {
+			thread = address
 		}
 		if kind == store.UnitService || kind == store.UnitThread || kind == store.UnitFunction {
 			pages("get_rules", []string{"rules", "system"}, with("ids", []any{"unit:" + address})...)
@@ -225,13 +243,15 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	for _, id := range ids(questions, "id") {
 		read("get_question", with("question_id", id)...)
 	}
-	pages("list_questions", []string{"questions"}, with("element_id", "unit:t-srv-http")...)
+	if thread != "" {
+		pages("list_questions", []string{"questions"}, with("element_id", "unit:"+thread)...)
+	}
 
-	// Every read tool of the server has been called.
+	// Every read tool of the server has been called: the example project has something for each of them.
 	for _, tool := range Tools {
 		tool := tool.(py.Dict)
 		name := py.Str(tool.Value("name"))
-		if hints, _ := tool.Value("annotations").(py.Dict); hints != nil && py.Truthy(hints.Value("readOnlyHint")) && calls[name] == 0 {
+		if hints, _ := tool.Value("annotations").(py.Dict); example && hints != nil && py.Truthy(hints.Value("readOnlyHint")) && calls[name] == 0 {
 			t.Errorf("the read tool %s has no call in this test: add it with its default arguments, its pages and its ids", name)
 		}
 	}

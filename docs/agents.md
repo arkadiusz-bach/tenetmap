@@ -75,11 +75,20 @@ A project grows. The map of Tenetmap itself takes close to two million character
 | `list_work` | Rows of tasks, 50 on a page, with `by_status` | `get_task`; the filters `status`, `owner`, `mine`, `label`, `anchor` and `query` |
 | `get_task` | The task with the end of its work log | `earlier_cursor` |
 | `list_change_proposals` | Rows of drafts with the numbers of what each holds | `get_change_proposal` |
-| `get_change_proposal` | The head of the draft, a row for each change and a page of its operations | `part`: `operations`, `unit_operations` or `changes` |
+| `get_change_proposal` | The head of the draft, a row for each change and each assumption it touches, and a page of its operations | `part`: `operations`, `unit_operations`, `changes` or `rule_changes`. A change holds of an updated element only the fields that change, and of a list of items with ids only the items that differ |
 
-`get_project_map`, `get_units`, `get_change_proposal` and `list_work` take `full: true` for a program that needs everything at once, such as the assistant panel; that answer has no limit. One thing is always given whole, so the only answer that can pass the budget is one whose single item is itself larger: a text of the map takes at most 16,000 characters.
+`get_project_map`, `get_units`, `get_change_proposal` and `list_work` take `full: true` for a program that needs everything at once, such as the assistant panel; that answer has no limit. One thing is always given whole, so the only answer that can pass the budget is one whose single item is itself larger: an element whose own texts and lists add up to more than the budget. A text of the map takes at most 16,000 characters.
 
 The Go test `TestReadToolsAnswerWithinAnAgentsContext` (`internal/mcp/budget_test.go`) keeps the budget on the exported Tenetmap project in `examples/tenetmap`. It calls every read tool with its default arguments, through all the pages of every list and for every id of the project. A read tool without a call there fails the test, so a new tool comes with its budget.
+
+The same test keeps the budget on your own project. Export the project and name the file:
+
+```sh
+tenetmap export --project orders -o /tmp/orders.json
+TENETMAP_BUDGET_PROJECT=/tmp/orders.json go test ./internal/mcp -run ReadTools -v
+```
+
+It prints the number of calls and the largest answer of each tool, and fails with the call that passed the budget.
 
 ## The System, one element at a time
 

@@ -77,11 +77,20 @@ Projekt rośnie. Mapa samego Tenetmap z zadaniami, szkicami i historią ma blisk
 | `list_work` | Wiersze zadań, 50 na stronie, z `by_status` | `get_task`; filtry `status`, `owner`, `mine`, `label`, `anchor` i `query` |
 | `get_task` | Zadanie z końcem dziennika pracy | `earlier_cursor` |
 | `list_change_proposals` | Wiersze szkiców z liczbami tego, co każdy zawiera | `get_change_proposal` |
-| `get_change_proposal` | Nagłówek szkicu, wiersz dla każdej zmiany i strona jego operacji | `part`: `operations`, `unit_operations` albo `changes` |
+| `get_change_proposal` | Nagłówek szkicu, wiersz dla każdej zmiany i każdego założenia, którego szkic dotyka, oraz strona jego operacji | `part`: `operations`, `unit_operations`, `changes` albo `rule_changes`. Zmiana zawiera z elementu zmienianego tylko pola, które się zmieniają, a z listy pozycji z identyfikatorami tylko pozycje, które się różnią |
 
-`get_project_map`, `get_units`, `get_change_proposal` i `list_work` przyjmują `full: true` dla programu, który potrzebuje wszystkiego naraz, na przykład panelu asystenta; taka odpowiedź nie ma limitu. Jedna rzecz przychodzi zawsze w całości, więc limit może przekroczyć tylko odpowiedź, której pojedyncza pozycja sama jest większa: jeden tekst mapy ma najwyżej 16 000 znaków.
+`get_project_map`, `get_units`, `get_change_proposal` i `list_work` przyjmują `full: true` dla programu, który potrzebuje wszystkiego naraz, na przykład panelu asystenta; taka odpowiedź nie ma limitu. Jedna rzecz przychodzi zawsze w całości, więc limit może przekroczyć tylko odpowiedź, której pojedyncza pozycja sama jest większa: element, którego własne teksty i listy mają razem więcej niż limit. Jeden tekst mapy ma najwyżej 16 000 znaków.
 
 Test w Go `TestReadToolsAnswerWithinAnAgentsContext` (`internal/mcp/budget_test.go`) pilnuje limitu na wyeksportowanym projekcie Tenetmap z `examples/tenetmap`. Wywołuje każde narzędzie do czytania z argumentami domyślnymi, przez wszystkie strony każdej listy i dla każdego identyfikatora w projekcie. Narzędzie do czytania bez wywołania w tym teście go nie przechodzi, więc nowe narzędzie przychodzi razem ze swoim limitem.
+
+Ten sam test pilnuje limitu na twoim projekcie. Wyeksportuj projekt i wskaż plik:
+
+```sh
+tenetmap export --project orders -o /tmp/orders.json
+TENETMAP_BUDGET_PROJECT=/tmp/orders.json go test ./internal/mcp -run ReadTools -v
+```
+
+Test wypisuje liczbę wywołań i największą odpowiedź każdego narzędzia, a gdy któreś wywołanie przekroczy limit, kończy się błędem i je wskazuje.
 
 ## System element po elemencie
 
