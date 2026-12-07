@@ -523,7 +523,8 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return withReviewURL(item, baseURL), nil
 	case "get_change_proposal":
-		item, err := store.Proposal(ctx, arg("proposal_id"), nil, false)
+		item, err := store.ReadDraft(ctx, arg("proposal_id"), store.DraftRead{Part: arg("part"),
+			Full: py.Truthy(arg("full")), Page: page(a)})
 		if err != nil {
 			return nil, err
 		}
@@ -532,17 +533,21 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return withReviewURL(item, baseURL), nil
 	case "list_change_proposals":
-		var p any
+		var p, author any
 		if scope != "" {
 			p = scope
 		}
-		items, err := store.Proposals(ctx, or(a, "project_id", p))
+		if py.Truthy(arg("mine")) {
+			author = actor
+		}
+		out, err := store.ListDrafts(ctx, or(a, "project_id", p), store.DraftQuery{Status: arg("status"), Author: author,
+			Page: page(a)})
 		if err != nil {
 			return nil, err
 		}
-		out := []any{}
-		for _, item := range items {
-			out = append(out, withReviewURL(item.(py.Dict), baseURL))
+		rows := store.List(out, "proposals")
+		for i, row := range rows {
+			rows[i] = withReviewURL(row.(py.Dict), baseURL)
 		}
 		return out, nil
 	}

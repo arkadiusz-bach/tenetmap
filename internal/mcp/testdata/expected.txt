@@ -1770,11 +1770,30 @@
      },
      {
       "name": "get_change_proposal",
-      "description": "Read the latest version, differences, review feedback and decision.",
+      "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, what it does to the assumptions (rule_changes), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), or with part changes each element before and after. total counts that list, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
       "inputSchema": {
        "type": "object",
        "properties": {
         "proposal_id": {
+         "type": "string"
+        },
+        "part": {
+         "type": "string",
+         "enum": [
+          "operations",
+          "unit_operations",
+          "changes"
+         ]
+        },
+        "full": {
+         "type": "boolean"
+        },
+        "limit": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 200
+        },
+        "cursor": {
          "type": "string"
         }
        },
@@ -1790,11 +1809,31 @@
      },
      {
       "name": "list_change_proposals",
-      "description": "List proposals (including new unpublished diagrams), optionally by project.",
+      "description": "List the drafts of the map (including drafts of new projects), newest first, optionally of one project, as rows without their contents: id, project_id, status (pending, changes_requested, approved, rejected), version, author, the start of the reason, base_revision, task_id, the numbers of operations, changes and rule_changes, the review with the start of its feedback, and review_url. Narrow the list with status and with mine (the drafts you sent). The answer is a page: proposals with total, count and, when more follow, next_cursor to pass as cursor; limit sets the number of rows (50 by default, at most 200). Read one draft with get_change_proposal.",
       "inputSchema": {
        "type": "object",
        "properties": {
         "project_id": {
+         "type": "string"
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "pending",
+          "changes_requested",
+          "approved",
+          "rejected"
+         ]
+        },
+        "mine": {
+         "type": "boolean"
+        },
+        "limit": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 200
+        },
+        "cursor": {
          "type": "string"
         }
        },
@@ -4337,7 +4376,7 @@
     "content": [
      {
       "type": "text",
-      "text": "[{\"id\": \"UUID\", \"project_id\": \"orders\", \"project_name\": \"Order system\", \"base_revision\": 1, \"version\": 1, \"author\": \"Claude\", \"reason\": \"Rename\", \"operations\": [{\"op\": \"update\", \"kind\": \"node\", \"id\": \"payment\", \"values\": {\"label\": \"Card payment\"}}], \"changes\": [{\"kind\": \"node\", \"id\": \"payment\", \"before\": {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, \"after\": {\"id\": \"payment\", \"label\": \"Card payment\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}}], \"rule_changes\": [], \"feedback\": \"\", \"created_at\": \"TIME\", \"status\": \"pending\", \"updated_at\": \"TIME\", \"review_url\": \"http://127.0.0.1:8765/?project=orders&proposal=UUID\"}]"
+      "text": "{\"total\": 1, \"count\": 1, \"proposals\": [{\"id\": \"UUID\", \"project_id\": \"orders\", \"project_name\": \"Order system\", \"status\": \"pending\", \"version\": 1, \"author\": \"Claude\", \"reason\": \"Rename\", \"base_revision\": 1, \"operations\": 1, \"changes\": 1, \"rule_changes\": 0, \"created_at\": \"TIME\", \"updated_at\": \"TIME\", \"review_url\": \"http://127.0.0.1:8765/?project=orders&proposal=UUID\"}]}"
      }
     ]
    }
@@ -4355,7 +4394,7 @@
     "content": [
      {
       "type": "text",
-      "text": "[{\"id\": \"UUID\", \"project_id\": \"orders\", \"project_name\": \"Order system\", \"base_revision\": 1, \"version\": 1, \"author\": \"Claude\", \"reason\": \"Rename\", \"operations\": [{\"op\": \"update\", \"kind\": \"node\", \"id\": \"payment\", \"values\": {\"label\": \"Card payment\"}}], \"changes\": [{\"kind\": \"node\", \"id\": \"payment\", \"before\": {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, \"after\": {\"id\": \"payment\", \"label\": \"Card payment\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}}], \"rule_changes\": [], \"feedback\": \"\", \"created_at\": \"TIME\", \"status\": \"pending\", \"updated_at\": \"TIME\", \"review_url\": \"http://127.0.0.1:8765/?project=orders&proposal=UUID\"}]"
+      "text": "{\"total\": 1, \"count\": 1, \"proposals\": [{\"id\": \"UUID\", \"project_id\": \"orders\", \"project_name\": \"Order system\", \"status\": \"pending\", \"version\": 1, \"author\": \"Claude\", \"reason\": \"Rename\", \"base_revision\": 1, \"operations\": 1, \"changes\": 1, \"rule_changes\": 0, \"created_at\": \"TIME\", \"updated_at\": \"TIME\", \"review_url\": \"http://127.0.0.1:8765/?project=orders&proposal=UUID\"}]}"
      }
     ]
    }
@@ -4373,7 +4412,7 @@
     "content": [
      {
       "type": "text",
-      "text": "[{\"id\": \"UUID\", \"project_id\": \"orders\", \"project_name\": \"Order system\", \"base_revision\": 1, \"version\": 1, \"author\": \"Claude\", \"reason\": \"Rename\", \"operations\": [{\"op\": \"update\", \"kind\": \"node\", \"id\": \"payment\", \"values\": {\"label\": \"Card payment\"}}], \"changes\": [{\"kind\": \"node\", \"id\": \"payment\", \"before\": {\"id\": \"payment\", \"label\": \"Payment result\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}, \"after\": {\"id\": \"payment\", \"label\": \"Card payment\", \"type\": \"decision\", \"x\": 300, \"y\": 184, \"owner\": \"Codex\", \"parent\": null, \"description\": \"The result of the authorization decides whether the order goes to fulfillment or the customer sees a refusal.\", \"assumptions\": [\"An order goes to fulfillment only after the payment is confirmed.\", \"A declined payment keeps the contents of the cart.\"]}}], \"rule_changes\": [], \"feedback\": \"\", \"created_at\": \"TIME\", \"status\": \"pending\", \"updated_at\": \"TIME\", \"review_url\": \"http://127.0.0.1:8765/?project=orders&proposal=UUID\"}]"
+      "text": "{\"total\": 1, \"count\": 1, \"proposals\": [{\"id\": \"UUID\", \"project_id\": \"orders\", \"project_name\": \"Order system\", \"status\": \"pending\", \"version\": 1, \"author\": \"Claude\", \"reason\": \"Rename\", \"base_revision\": 1, \"operations\": 1, \"changes\": 1, \"rule_changes\": 0, \"created_at\": \"TIME\", \"updated_at\": \"TIME\", \"review_url\": \"http://127.0.0.1:8765/?project=orders&proposal=UUID\"}]}"
      }
     ]
    }
@@ -5956,11 +5995,30 @@
      },
      {
       "name": "get_change_proposal",
-      "description": "Read the latest version, differences, review feedback and decision.",
+      "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, what it does to the assumptions (rule_changes), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), or with part changes each element before and after. total counts that list, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
       "inputSchema": {
        "type": "object",
        "properties": {
         "proposal_id": {
+         "type": "string"
+        },
+        "part": {
+         "type": "string",
+         "enum": [
+          "operations",
+          "unit_operations",
+          "changes"
+         ]
+        },
+        "full": {
+         "type": "boolean"
+        },
+        "limit": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 200
+        },
+        "cursor": {
          "type": "string"
         }
        },
@@ -5976,11 +6034,31 @@
      },
      {
       "name": "list_change_proposals",
-      "description": "List proposals (including new unpublished diagrams), optionally by project.",
+      "description": "List the drafts of the map (including drafts of new projects), newest first, optionally of one project, as rows without their contents: id, project_id, status (pending, changes_requested, approved, rejected), version, author, the start of the reason, base_revision, task_id, the numbers of operations, changes and rule_changes, the review with the start of its feedback, and review_url. Narrow the list with status and with mine (the drafts you sent). The answer is a page: proposals with total, count and, when more follow, next_cursor to pass as cursor; limit sets the number of rows (50 by default, at most 200). Read one draft with get_change_proposal.",
       "inputSchema": {
        "type": "object",
        "properties": {
         "project_id": {
+         "type": "string"
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "pending",
+          "changes_requested",
+          "approved",
+          "rejected"
+         ]
+        },
+        "mine": {
+         "type": "boolean"
+        },
+        "limit": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 200
+        },
+        "cursor": {
          "type": "string"
         }
        },

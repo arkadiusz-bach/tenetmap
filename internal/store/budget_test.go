@@ -212,3 +212,135 @@ func TestAPageHoldsWhatFitsTheBudgetAndAlwaysOneItem(t *testing.T) {
 		t.Fatalf("the last page: %d, next %q", len(page), next)
 	}
 }
+
+func TestDraftsListAsRowsAndOneDraftReadsInPages(t *testing.T) {
+	ctx, id := systemProject(t)
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision := data.Value("revision")
+	// A large draft of the map: 90 new nodes with long descriptions.
+	long := strings.Repeat("Opis elementu, który zajmuje dużo miejsca. ", 40) // about 1700 characters
+	ops := []any{}
+	for i := 0; i < 90; i++ {
+		ops = append(ops, py.NewDict("op", "add", "kind", "node", "id", fmt.Sprintf("n-%03d", i),
+			"values", py.NewDict("label", fmt.Sprintf("Element %03d", i), "type", "action", "x", int64(i*10), "y", int64(0),
+				"description", long)))
+	}
+	big, err := Propose(ctx, id, revision, ops, "agent-a", "A large change of the map", ProposeArgs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	small := mustChange(t, ctx, id, "agent-b", revision, op("update", "k-srv-http-claim-1", "values", values("note", "A note.")))
+	smallID := small.Value("proposal").(py.Dict).Value("id")
+	if _, err := Decide(ctx, smallID, int64(1), "request_changes", "Ola", strings.Repeat("Popraw to. ", 60), true); err != nil {
+		t.Fatal(err)
+	}
+
+	// The list: rows with the numbers of what a draft holds, never its lists. The third draft is the approved model.
+	list, err := ListDrafts(ctx, id, DraftQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := Dicts(List(list, "proposals"))
+	if len(rows) != 3 || py.IntOr(list.Value("total"), 0) != 3 || Size(list) > 3000 {
+		t.Fatalf("the list: %d rows, %d characters", len(rows), Size(list))
+	}
+	for _, row := range rows {
+		for _, field := range DraftParts {
+			if _, isList := row.Value(field).([]any); isList {
+				t.Fatalf("the row of %v carries its %s", row.Value("id"), field)
+			}
+		}
+	}
+	row := byID(List(list, "proposals"), py.Str(big.Value("id")))
+	if row == nil || py.IntOr(row.Value("operations"), 0) != 90 || py.IntOr(row.Value("changes"), 0) != 90 || row.Value("status") != "pending" {
+		t.Fatalf("the row of the large draft: %v", JSON(row))
+	}
+	asked := byID(List(list, "proposals"), py.Str(smallID))
+	if review, _ := asked.Value("review").(py.Dict); asked.Value("status") != "changes_requested" || review == nil ||
+		py.Len(py.Str(review.Value("feedback"))) > 300 || !strings.HasSuffix(py.Str(review.Value("feedback")), "…") {
+		t.Fatalf("the row of the draft sent back: %v", JSON(asked))
+	}
+	for _, q := range []struct {
+		query DraftQuery
+		want  int64
+	}{{DraftQuery{Status: "pending"}, 1}, {DraftQuery{Status: "approved"}, 1}, {DraftQuery{Status: "rejected"}, 0},
+		{DraftQuery{Author: "agent-b"}, 1}, {DraftQuery{Page: Page{Limit: int64(1)}}, 3}} {
+		got, err := ListDrafts(ctx, id, q.query)
+		if err != nil || py.IntOr(got.Value("total"), 0) != q.want {
+			t.Fatalf("%+v: %v of %d, %v", q.query, got.Value("total"), q.want, err)
+		}
+	}
+	if _, err := ListDrafts(ctx, id, DraftQuery{Status: "later"}); err == nil {
+		t.Fatal("an unknown state was accepted")
+	}
+
+	// One draft: the head, a row for each change and the first page of its operations, within the budget.
+	read, err := ReadDraft(ctx, big.Value("id"), DraftRead{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size := Size(read); size > ReadBudget {
+		t.Fatalf("the draft takes %d characters, over the budget of %d", size, ReadBudget)
+	}
+	changed := Dicts(List(read, "changed"))
+	if read.Value("reason") != "A large change of the map" || read.Value("part") != "operations" || len(changed) == 0 ||
+		changed[0].Value("action") != "added" || changed[0].Value("label") != "Element 000" || Has(changed[0], "after") ||
+		py.IntOr(read.Value("total"), 0) != 90 || Has(read, "changes") || !Has(read, "next_cursor") {
+		t.Fatalf("the first answer: part %v, total %v, %d rows, the first %v", read.Value("part"), read.Value("total"),
+			len(changed), JSON(changed[0]))
+	}
+	if total := py.IntOr(read.Value("changed_total"), int64(len(changed))); total != 90 {
+		t.Fatalf("the rows of the changes name %d of 90", total)
+	}
+	// Each part comes whole over its pages, in order, and every page fits.
+	for _, part := range []string{"operations", "changes"} {
+		got := []any{}
+		cursor := any(nil)
+		for pages := 0; ; pages++ {
+			page, err := ReadDraft(ctx, big.Value("id"), DraftRead{Part: part, Page: Page{Cursor: cursor}})
+			if err != nil || pages > 90 || Size(page) > ReadBudget {
+				t.Fatalf("%s, page %d: %v, %d characters", part, pages, err, Size(page))
+			}
+			if cursor != nil && (Has(page, "reason") || Has(page, "changed")) {
+				t.Fatalf("a later page of %s repeats the head", part)
+			}
+			got = append(got, List(page, part)...)
+			next, more := page.Get("next_cursor")
+			if !more {
+				break
+			}
+			cursor = next
+		}
+		whole, err := ReadDraft(ctx, big.Value("id"), DraftRead{Full: true})
+		if err != nil || !py.Equal(got, List(whole, part)) {
+			t.Fatalf("the pages of %s hold %d items, the draft %d: %v", part, len(got), len(List(whole, part)), err)
+		}
+	}
+	// A draft of elements of the System gives the operations on elements first, with what the reviewer wrote whole.
+	unit, err := ReadDraft(ctx, smallID, DraftRead{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unit.Value("part") != "unit_operations" || len(List(unit, "unit_operations")) != 1 || unit.Value("status") != "changes_requested" ||
+		py.Len(py.Str(unit.Value("feedback"))) < 600 {
+		t.Fatalf("the draft of an element: part %v, %v", unit.Value("part"), JSON(unit.Value("unit_operations")))
+	}
+	if fields := changedRow(unit, "k-srv-http-claim-1"); fields == nil || len(List(fields, "fields")) == 0 {
+		t.Fatalf("the row of the changed step: %v", JSON(unit.Value("changed")))
+	}
+	if _, err := ReadDraft(ctx, smallID, DraftRead{Part: "everything"}); err == nil {
+		t.Fatal("an unknown part was accepted")
+	}
+}
+
+func changedRow(draft py.Dict, id string) py.Dict {
+	for _, row := range Dicts(List(draft, "changed")) {
+		if Str(row, "id") == id {
+			return row
+		}
+	}
+	return nil
+}

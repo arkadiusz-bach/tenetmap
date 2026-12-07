@@ -458,7 +458,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	var old any
 	if py.Truthy(data.Value("proposal_id")) {
 		var err error
-		if old, err = call("get_change_proposal", py.NewDict("proposal_id", data.Value("proposal_id"))); err != nil {
+		if old, err = call("get_change_proposal", py.NewDict("proposal_id", data.Value("proposal_id"), "full", true)); err != nil {
 			return nil, err
 		}
 	}
