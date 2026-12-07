@@ -136,6 +136,12 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	if err := checkUnits(ctx, units); err != nil {
 		return nil, nil, err
 	}
+	if err := checkSteps(ctx, units, nil); err != nil {
+		return nil, nil, err
+	}
+	if err := checkUnitValues(ctx, units); err != nil {
+		return nil, nil, err
+	}
 	var nodes, edges []py.Dict
 	nodes = append(nodes, systemNode(SystemRoot, "group", "System", "", rootUnit(units)))
 	functions := map[string]py.Dict{}
@@ -561,9 +567,10 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 }
 
 // ProposeUnits sends a model by services as a draft of the map: the operations that turn the System of the
-// accepted map into the model. expected is the revision of the map the writer read; it counts once the map holds a
-// System, and nil means the current one. approve accepts the draft at once in the name of the actor; the owner
-// allowed this while the System replaces the map, and the draft, its version and the decision stay in the history.
+// accepted map into the model. expected is the revision of the map the writer read; once the map holds a System it is
+// required, so an older copy of the model never overwrites newer changes, and the parts of the model the writer left
+// out stay as the map has them (kept in the answer). approve accepts the draft at once in the name of the actor; the
+// owner allowed this while the System replaces the map, and the draft, its version and the decision stay in the history.
 func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool) (py.Dict, error) {
 	body, ok := units.(py.Dict)
 	if !ok {
@@ -575,13 +582,33 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if reason == nil || reason == "" {
 		reason = "Model of services"
 	}
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	current := Index(List(data, "nodes"))
+	inMap := Item(current, SystemRoot) != nil
+	var kept []any
+	if inMap {
+		if expected == nil {
+			return nil, invalid(ctx, "Give expected_revision: the revision get_units returned with the model you "+
+				"changed. Without it an older copy of the model would overwrite newer changes.")
+		}
+		body, kept = keepMissingParts(body, data)
+		if err := checkSteps(ctx, body, current); err != nil {
+			return nil, err
+		}
+	}
 	nodes, edges, err := UnitsToElements(ctx, body)
 	if err != nil {
 		return nil, err
 	}
-	data, err := MapData(ctx, projectID)
-	if err != nil {
-		return nil, err
+	keptNote := func(out py.Dict) {
+		if len(kept) > 0 {
+			out.Set("kept", kept)
+			out.Set("kept_note", t(ctx, "These parts were missing from the model, so they stay as the map has them: "+
+				"{parts}. To remove every element of a list, send it empty.", i18n.P{"parts": strings.Join(StrList(kept), ", ")}))
+		}
 	}
 	ops := systemOperations(data, nodes, edges)
 	if len(ops) == 0 {
@@ -589,11 +616,12 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		if err == nil {
 			out.Set("proposal", nil)
 			out.Set("note", t(ctx, "The map already has this model; nothing to propose."))
+			keptNote(out)
 		}
 		return out, err
 	}
 	base := data.Value("revision")
-	if expected != nil && Item(Index(List(data, "nodes")), SystemRoot) != nil {
+	if inMap {
 		base = expected
 	}
 	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})
@@ -613,6 +641,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	}
 	out.Set("proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 		"status", draft.Value("status"), "operations", int64(len(ops))))
+	keptNote(out)
 	return out, nil
 }
 
