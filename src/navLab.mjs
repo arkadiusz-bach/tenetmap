@@ -1,0 +1,42 @@
+// The plain data behind the prototypes of moving between diagrams (task T-32): levels, the parent, the tree.
+import { describe, isProgram, stepAddress, threadsOf } from './system.mjs';
+
+export const NAV_VARIANTS = ['a', 'b', 'c'];
+
+/** The levels from the overview down to an address: overview, service, function, step. */
+export function navLevels(ix, route) {
+  const levels = [{ address: 'overview', title: 'Overview' }];
+  const d = describe(ix, route);
+  if (!d) return levels;
+  const svc = d.service ? ix.service.get(d.service) : route.startsWith('u-') ? ix.service.get(route.slice(2)) : null;
+  if (svc) levels.push({ address: 'u-' + svc.id, title: svc.n });
+  if (d.kind === 'function') levels.push({ address: route, title: d.title });
+  if (d.kind === 'step') {
+    levels.push({ address: 'f-' + d.fn.id, title: d.fn.n });
+    levels.push({ address: route, title: d.title });
+  }
+  return levels;
+}
+
+/** One level up from an address; null on the overview. */
+export function navParent(ix, route) {
+  const levels = navLevels(ix, route);
+  return levels.length > 1 ? levels[levels.length - 2].address : null;
+}
+
+/** Services with their threads, functions and steps, programs first. */
+export function navTree(ix) {
+  const fns = (ids) => (ids || []).map((id) => ix.fn.get(id)).filter(Boolean).map((f) => ({
+    address: 'f-' + f.id, title: f.n, goal: f.goal || '', v: f.v || 'zal',
+    steps: (f.steps || []).map((s, i) => ({ address: stepAddress(f, i), number: i + 1, title: s.n, v: s.v || 'zal' })),
+  }));
+  return [...ix.services]
+    .sort((a, b) => Number(isProgram(b)) - Number(isProgram(a)))
+    .map((s) => {
+      const threads = threadsOf(s).map((t) => ({ address: 't-' + s.id + '-' + t.id, title: t.n, functions: fns(t.f) }));
+      return {
+        address: 'u-' + s.id, title: s.n, sub: s.sh || s.tech || '', v: s.v || 'zal', external: !isProgram(s),
+        threads, functions: threads.reduce((n, t) => n + t.functions.length, 0),
+      };
+    });
+}

@@ -14,6 +14,7 @@ import {
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
+import NavLab, { readNavVariant } from './NavLab.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -2194,6 +2195,9 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
     </div>
   );
+  // A prototype of moving between diagrams (T-32), only when switched on with ?nav=a|b|c.
+  const navVariant = readNavVariant();
+  const navOn = Boolean(navVariant) && (route === 'overview' || /^[ufk]-/.test(route));
   const toolButtons = (
     <>
       {pg.steps.length > 0 && (
@@ -2211,14 +2215,20 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   );
   return (
     <div className="sys-page">
-      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '') + (data.proposal ? ' drafting' : '') + (listed && panel ? ' aside' : '')} onClick={(ev) => {
+      <main ref={main} className={'sys-main' + (pg.full || navOn ? ' full' : '') + (data.proposal ? ' drafting' : '') + (listed && panel ? ' aside' : '')} onClick={(ev) => {
         // The empty background of a diagram or of the page clears the choice and closes the panel.
         const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
           (ev.target.closest('svg') && !ev.target.closest('.clk'));
         if (empty) setSel(null);
       }}>
         {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
-        {pg.full ? (
+        {navOn ? (
+          <div className="sys-fullbody">
+            <FullPage.Provider value={{ full: true }}>
+              <NavLab ix={ix} variant={navVariant} parts={{ Overview, ServiceDiagram, Activity }} route={route} ctx={ctx} go={go} />
+            </FullPage.Provider>
+          </div>
+        ) : pg.full ? (
           <div className="sys-fullbody">
             <div className="sys-fullhead">
               <div className="sys-headleft">
