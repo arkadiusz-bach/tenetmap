@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "esbuild src/app.jsx --bundle --format=esm --minify --outfile=web/app.js --legal-comments=linked"
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "@tiptap/core": "3.35.1",
@@ -15,6 +15,7 @@
     "@tiptap/react": "3.35.1",
     "@tiptap/starter-kit": "3.35.1",
     "lucide-react": "1.25.0",
+    "mermaid": "12.4.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "react-markdown": "10.1.0",

@@ -42,8 +42,9 @@ test('markdown drops scripts, event handlers and javascript links', () => {
   assert.match(html, /href="https:\/\/example.com"[^>]*rel="noopener noreferrer"/);
 });
 
-test('markdown keeps lists, code and a mermaid block as code', () => {
+test('markdown keeps lists, code and a mermaid block as code until Mermaid draws it', () => {
   const html = render('- `internal/store/tasks.go:421` claim\n- two\n\n```mermaid\ngraph LR; a-->b\n```');
   assert.match(html, /<ul>[\s\S]*<code>internal\/store\/tasks.go:421<\/code>/);
-  assert.match(html, /<pre><code class="language-mermaid">graph LR; a--&gt;b/);
+  assert.match(html, /<pre class="md-mermaid-code"><code class="language-mermaid">graph LR; a--&gt;b/);
+  assert.doesNotMatch(html, /<svg/);
 });

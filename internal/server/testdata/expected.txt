@@ -171,7 +171,7 @@
  "status": 200,
  "headers": {
   "Content-Type": "text/html",
-  "Cache-Control": "no-store",
+  "Cache-Control": "no-cache",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
@@ -184,7 +184,7 @@
  "status": 200,
  "headers": {
   "Content-Type": "text/css",
-  "Cache-Control": "no-store",
+  "Cache-Control": "no-cache",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
@@ -197,7 +197,7 @@
  "status": 200,
  "headers": {
   "Content-Type": "image/svg+xml",
-  "Cache-Control": "no-store",
+  "Cache-Control": "no-cache",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
@@ -1303,6 +1303,7 @@
   "The dependencies form a cycle: {tasks}": "Zależności tworzą cykl: {tasks}",
   "The depth is a whole number from 0 to {max}.": "Głębokość to liczba całkowita od 0 do {max}.",
   "The description of the step is in the panel. Here are its part of the sequence and its place in the function.": "Opis kroku jest w panelu. Tu jest jego fragment sekwencji i miejsce w funkcjonalności.",
+  "The diagram could not be drawn": "Nie udało się narysować diagramu",
   "The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.": "Diagramy pokazują model taki, jaki zostawi ta wersja: dodane elementy na zielono, zmienione na pomarańczowo, miejsca nad nimi w cienkiej ramce. Usunięte elementy są tylko na liście.",
   "The draft also changes {count} elements of the map outside the System.": "Szkic zmienia też elementy mapy poza System: {count}.",
   "The draft waits for a person to approve it in the app; the System stays as it is until then.": "Szkic czeka, aż człowiek zatwierdzi go w aplikacji; do tego czasu System zostaje bez zmian.",

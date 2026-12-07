@@ -415,7 +415,7 @@ The measurements were taken before embedded sequences and the single-subdiagram 
 
 ## Changing the code and running from the sources
 
-The interface uses React and React Flow (`@xyflow/react`). After changing the code, run `docker compose up --build -d --wait` again. The build in the image runs `npm ci` and builds `web/app.js` and `web/app.css`.
+The interface uses React and React Flow (`@xyflow/react`). After changing the code, run `docker compose up --build -d --wait` again. The build in the image runs `npm ci` and `npm run build` (`scripts/build.mjs`), which writes `web/assets/`: the scripts split into files named by the hash of their content, the libraries in files of their own, Mermaid only for pages with a diagram, and `index.html` pointing at them. The server keeps the hashed files in the browser's cache for a year and sends text files with gzip.
 
 To work without a container, you need Node.js 22 with npm and Go 1.26 or newer, on Linux (or macOS). Tenetmap runs in Linux containers; Windows is not supported. Run it in the project directory with port 8765 free.
 

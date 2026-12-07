@@ -415,7 +415,7 @@ Pomiary wykonano przed dodaniem osadzonych sekwencji i widoku pojedynczego poddi
 
 ## Zmiany w kodzie i uruchomienie ze źródeł
 
-Interfejs używa React i biblioteki React Flow (`@xyflow/react`). Po zmianie kodu ponownie uruchom `docker compose up --build -d --wait`. Kompilacja w obrazie wywołuje `npm ci` i buduje `web/app.js` oraz `web/app.css`.
+Interfejs używa React i biblioteki React Flow (`@xyflow/react`). Po zmianie kodu ponownie uruchom `docker compose up --build -d --wait`. Kompilacja w obrazie wywołuje `npm ci` i `npm run build` (`scripts/build.mjs`), który zapisuje `web/assets/`: skrypty podzielone na pliki nazwane skrótem zawartości, biblioteki w osobnych plikach, Mermaid tylko dla stron z diagramem i `index.html`, który na nie wskazuje. Serwer pozwala przeglądarce trzymać pliki ze skrótem w pamięci podręcznej przez rok i wysyła pliki tekstowe skompresowane gzipem.
 
 Do pracy bez kontenera potrzebujesz Node.js 22 z npm i Go 1.26 lub nowszego, na Linuksie (albo macOS). Tenetmap działa w kontenerach z Linuksem; Windows nie jest obsługiwany. Uruchom w katalogu projektu na wolnym porcie 8765.
 
