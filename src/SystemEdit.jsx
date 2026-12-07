@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
-import { freePosition } from './MapEditor.jsx';
-import { assumptionPlaces, featureGroups } from './systemEdit.mjs';
+import { assumptionPlaces, featureGroups, freePosition } from './systemEdit.mjs';
 
 // Editing what the System shows from the map (task T-28): the project's assumptions and the product functions.
 // Every save is a draft of the map, which opens over the System for a decision, the same way as on the old map.

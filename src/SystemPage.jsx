@@ -1867,12 +1867,18 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {draft && <button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button>}
       </section>
     );
-  if (!ix.services.length)
+  // Without a model yet the project still has its drafts and its history; everything else waits for the model.
+  if (!ix.services.length && route !== 'proposals' && route !== 'history')
     return (
       <section className="sys-empty">
         <Boxes size={28} />
         <h3>{t('The project has no model of services yet')}</h3>
         <p>{t('An agent writes it with the MCP tool put_units, or a person with PUT /api/projects/{id}/units. It describes the services of the code, their threads, functions and steps.', { id: pid })}</p>
+        <p>
+          <a href="#proposals">{t('Proposals')}{openDrafts.length ? ' (' + openDrafts.length + ')' : ''}</a>
+          {' · '}
+          <a href="#history">{t('History')}</a>
+        </p>
       </section>
     );
 

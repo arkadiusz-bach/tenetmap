@@ -24,3 +24,15 @@ export function featureGroups(features) {
     .filter((f) => f.type === 'group')
     .map((f) => ({ id: f.id, path: [...(f.path || []), f.label].join(' › ') }));
 }
+
+/** A free place for a new node among `nodes`: rows of three cards, clear of the ones already there. */
+export function freePosition(nodes) {
+  for (let i = 0; ; i++) {
+    const x = 30 + (i % 3) * 270;
+    const y = 20 + Math.floor(i / 3) * 164;
+    // Leave room between the 212 px cards for arrows when adding to an existing row.
+    if (nodes.every((node) => Math.abs(node.x - x) >= 238 || Math.abs(node.y - y) >= 95)) {
+      return { x, y };
+    }
+  }
+}
