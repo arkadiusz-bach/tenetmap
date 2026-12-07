@@ -34,6 +34,11 @@ func unitsServer(t *testing.T) (*Server, string) {
 }
 
 func call(s *Server, method, path, body string, headers map[string]string) (int, map[string]any) {
+	return callIn(context.Background(), s, method, path, body, headers)
+}
+
+// callIn is call with the context of the request: it ends when the client closes the connection.
+func callIn(ctx context.Context, s *Server, method, path, body string, headers map[string]string) (int, map[string]any) {
 	var r *http.Request
 	if body == "" {
 		r = httptest.NewRequest(method, path, nil)
@@ -41,6 +46,7 @@ func call(s *Server, method, path, body string, headers map[string]string) (int,
 		r = httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 	}
+	r = r.WithContext(ctx)
 	r.Host = "127.0.0.1:8765"
 	for k, v := range headers {
 		r.Header.Set(k, v)
