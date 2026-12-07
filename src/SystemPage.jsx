@@ -915,10 +915,13 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
     if (!current) return;
     requestAnimationFrame(() => document.querySelector('.sys-structure [aria-current="location"]')?.scrollIntoView({ block: 'nearest' }));
   }, [current]);
+  // The root, Architecture, is an item of the menu like the others; the tree hangs under its text.
   const visible = rows.filter((r) => {
+    if (r.key === 'root') return false;
     for (let p = r.parent; p; p = rows.find((x) => x.key === p)?.parent) if (!open.has(p)) return false;
     return true;
   });
+  const rootOpen = open.has('root');
   const toggle = (key) => setOpen((o) => {
     const n = new Set(o);
     n.has(key) ? n.delete(key) : n.add(key);
@@ -927,8 +930,16 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   return (
     <section className="navgroup sys-navgroup" aria-label={t('System')}>
       <small>{t('Architecture').toLocaleUpperCase()}</small>
-      {item('overview', LayoutGrid, t('Architecture'), 0, 'sys-railonly')}
-      {data && rows.length > 0 && (
+      <div className="sys-navroot">
+        {item('overview', LayoutGrid, t('Architecture'))}
+        {data && rows.length > 1 && (
+          <button type="button" className="sys-navroot-toggle" aria-expanded={rootOpen}
+            aria-label={(rootOpen ? t('Collapse') : t('Expand')) + ' · ' + t('Architecture')} onClick={() => toggle('root')}>
+            {rootOpen ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+      {data && rootOpen && visible.length > 0 && (
         <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
           <div className="sidebar-map-tree">
             <div className="sidebar-explorer-panel">
@@ -942,7 +953,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
                   const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
                   const Icon = r.icon;
                   return (
-                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
+                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth - 1, 5) * 9 + 'px' }}>
                       <div className="sidebar-tree-row">
                         {hasChildren ? (
                           <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}

@@ -36,3 +36,15 @@
 .md table { border-collapse: collapse; font-size: 12px; }
 .md th, .md td { padding: 3px 7px; border: 1px solid var(--line); text-align: left; }
 .md a { color: var(--accent); }
+/* a ```mermaid block drawn as a diagram (MermaidBlock.jsx); until Mermaid loads it is the code */
+.md .md-mermaid {
+  margin: 0 0 6px;
+  overflow-x: auto;
+}
+.md .md-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.md .md-mermaid-code.failed {
+  border-inline-start: 3px solid var(--warn, #b26a00);
+}

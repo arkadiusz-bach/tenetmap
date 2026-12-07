@@ -5,6 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY src/ src/
 COPY locales/ locales/
 COPY web/ web/
+COPY scripts/build.mjs scripts/
 COPY tests/*.test.mjs tests/
 # Tables shared with the Go tests, so both sides check the same states.
 COPY internal/store/testdata/unit-states.json internal/store/testdata/unit-states-tree.json internal/store/testdata/units-tenetmap.json internal/store/testdata/

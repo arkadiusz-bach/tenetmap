@@ -663,18 +663,6 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	return data(code, reply), nil
 }
 
-var assets = map[string]string{
-	"/":                 "index.html",
-	"/app.js":           "app.js",
-	"/style.css":        "style.css",
-	"/app.css":          "app.css",
-	"/mark.svg":         "mark.svg",
-	"/app.js.LEGAL.txt": "app.js.LEGAL.txt",
-}
-
-var assetTypes = map[string]string{".html": "text/html", ".js": "text/javascript", ".css": "text/css",
-	".svg": "image/svg+xml", ".txt": "text/plain"}
-
 func (s *Server) get(ctx context.Context, r *http.Request, path string, q query) (*answer, error) {
 	ownerOnly := func(message string) *answer {
 		if owner(r) {
@@ -834,17 +822,8 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		proposal, err := store.Proposal(ctx, q.must("id"), nil, true)
 		return answerOf(proposal, err)
 	}
-	if file, ok := assets[path]; ok {
-		full := filepath.Join(s.Root, "web", file)
-		content, err := os.ReadFile(full)
-		if err != nil {
-			return nil, err
-		}
-		kind := assetTypes[filepath.Ext(file)]
-		if kind == "" {
-			kind = "text/plain"
-		}
-		return raw(200, content, kind), nil
+	if file, err := s.static(r, path); file != nil || err != nil {
+		return file, err
 	}
 	return failure(404, i18n.T(ctx, "Resource not found.")), nil
 }
