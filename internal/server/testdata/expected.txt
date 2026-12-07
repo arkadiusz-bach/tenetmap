@@ -3519,6 +3519,8 @@
   "{id} was left as it is.": "Zadanie {id} zostało bez zmian.",
   "{included}/{total} files · ~{tokens} tokens": "{included}/{total} plików · ~{tokens} tokenów",
   "{input} in · {output} out": "{input} wej. · {output} wyj.",
+  "{label} ({id}, binds the task since r{revision})": "{label} ({id}, od r{revision} wiąże zadanie)",
+  "{label} ({id}, no longer binds the task since r{revision})": "{label} ({id}, od r{revision} nie wiąże już zadania)",
   "{label} ({id}, removed in r{revision})": "{label} ({id}, usunięty w r{revision})",
   "{minutes} min ago": "{minutes} min temu",
   "{name} answered in this thread.": "{name} odpowiedział w tym wątku.",
@@ -3569,7 +3571,7 @@
   "“{branch}” is not a branch name.": "„{branch}” nie jest nazwą gałęzi.",
   "“{branch}” is not a branch name. Give the name of the git branch, e.g. claude/logic-from-repo.": "„{branch}” nie jest nazwą gałęzi. Podaj nazwę gałęzi git, np. claude/logika-z-repo.",
   "“{commit}” is not a commit: give its hash (7 to 40 characters 0-9 a-f).": "„{commit}” nie jest commitem: podaj jego hash (od 7 do 40 znaków 0-9 a-f).",
-  "“{id}” is neither an assumption of the project nor a group of assumptions.": "„{id}” nie jest założeniem projektu ani grupą założeń.",
+  "“{id}” is neither an assumption of the project, nor a group of assumptions, nor an element the map has or had.": "„{id}” nie jest założeniem projektu, grupą założeń ani elementem, który mapa ma lub miała.",
   "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.": "„{repo}” nie jest repozytorium GitHub. Podaj właściciel/nazwa albo adres z przeglądarki.",
   "“{value}” is not a pull request. Give its address on GitHub or owner/name#number.": "„{value}” nie jest pull requestem. Podaj jego adres na GitHubie albo właściciel/nazwa#numer.",
   "… and {count} more (list_mentions).": "… i jeszcze {count} (list_mentions).",
@@ -4541,7 +4543,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "“a-card” is neither an assumption of the project nor a group of assumptions."
+  "error": "“a-card” is neither an assumption of the project, nor a group of assumptions, nor an element the map has or had."
  }
 }
 ### step 41
