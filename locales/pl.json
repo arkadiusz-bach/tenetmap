@@ -1128,6 +1128,7 @@
   "The repository files hold no tokens, so you can commit them to git.": "Pliki w repozytorium nie zawierają tokenów, więc można je zatwierdzić w git.",
   "The repository {repo} has moved. Put its current name in the project settings.": "Repozytorium {repo} zostało przeniesione. Wpisz jego aktualną nazwę w ustawieniach projektu.",
   "The repository {repo} is not on the list of this project. Add it in the project settings to see the state here.": "Repozytorium {repo} nie ma na liście tego projektu. Dodaj je w ustawieniach projektu, aby widzieć tu stan.",
+  "The request was interrupted.": "Żądanie zostało przerwane.",
   "The sender and the recipient of a message must be participants of the sequence.": "Nadawca i odbiorca komunikatu muszą należeć do uczestników sekwencji.",
   "The server accepts only local requests.": "Serwer przyjmuje wyłącznie żądania lokalne.",
   "The server also saved this token in the file {file} in its data folder, which the script {script} reads.": "Serwer zapisał ten token także w pliku {file} w katalogu danych, z którego korzysta skrypt {script}.",

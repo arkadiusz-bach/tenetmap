@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -345,17 +347,28 @@ func (s *Server) dispatch(ctx context.Context, r *http.Request, post bool) (a *a
 			if !ok {
 				panic(v)
 			}
-			a = s.fail(ctx, err)
+			a = s.fail(ctx, r, err)
 		}
 	}()
 	result, err := s.route(ctx, r, post)
 	if err != nil {
-		return s.fail(ctx, err)
+		return s.fail(ctx, r, err)
 	}
 	return result
 }
 
-func (s *Server) fail(ctx context.Context, err error) *answer {
+// errorLog takes what the server reports about requests that went wrong; the tests read it.
+var errorLog io.Writer = os.Stderr
+
+// fail answers a request that ended with an error. An error the server did not expect is its own fault: 500, and
+// the log gets the request, the error and the stack.
+//
+// A request the client gave up is not: once the browser leaves a page or an agent stops waiting, the connection
+// closes, the context of the request is cancelled and database/sql rolls its transaction back, so the handler ends
+// with the cancellation or with what a finished transaction answers. Such a request gets 499 (nobody reads it)
+// and no stack. A read leaves no trace at all; a write, or an error that is not the cancellation itself, leaves
+// one line, because a write that was given up may not have been saved.
+func (s *Server) fail(ctx context.Context, r *http.Request, err error) *answer {
 	var d denied
 	var k keyError
 	var e *apperr.Error
@@ -367,9 +380,32 @@ func (s *Server) fail(ctx context.Context, err error) *answer {
 	case errors.As(err, &e):
 		return failure(apperr.Status(err), e.Msg)
 	}
-	fmt.Fprintf(os.Stderr, "server error: %v\n%s", err, debug.Stack())
+	var crash runtime.Error // a nil map or an index out of range is a bug of the server whoever waits for the answer
+	if ctx.Err() != nil && !errors.As(err, &crash) {
+		if r.Method != http.MethodGet || !cancellation(err) {
+			fmt.Fprintf(errorLog, "request interrupted: %s %q: %v\n", r.Method, r.URL.Path, err)
+		}
+		return failure(499, i18n.T(ctx, "The request was interrupted."))
+	}
+	fmt.Fprintf(errorLog, "server error: %s %q: %v\n%s", r.Method, r.URL.Path, err, debug.Stack())
 	return failure(500, i18n.T(ctx, "Server error. The details are in the terminal."))
 }
+
+// cancellation tells whether an error is what a cancelled request leaves behind: the cancellation itself, or the
+// answer of database/sql and SQLite to work on a transaction that the cancellation has rolled back.
+func cancellation(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, sql.ErrTxDone) {
+		return true
+	}
+	var coded interface{ Code() int }
+	if errors.As(err, &coded) && coded.Code() == sqliteInterrupt {
+		return true
+	}
+	return strings.Contains(err.Error(), "sql: Rows are closed") // database/sql has no name for this one
+}
+
+// sqliteInterrupt is SQLITE_INTERRUPT: the statement was stopped because its context ended.
+const sqliteInterrupt = 9
 
 // local refuses requests that do not come from this machine's own address and port.
 func (s *Server) local(ctx context.Context, r *http.Request) {
