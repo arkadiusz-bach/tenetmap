@@ -210,10 +210,17 @@ function VariantB({ ix, route, ctx, go }) {
   useEffect(() => setOpen((o) => new Set([...o, ...along])), [along]);
   const toggle = (address) => {
     const next = new Set(open);
-    if (next.has(address)) next.delete(address);
-    else next.add(address);
+    const closing = next.has(address);
+    if (closing) {
+      for (const a of [...next]) {
+        if (a === address || navLevels(ix, a).some((l) => l.address === address)) next.delete(a);
+      }
+    } else {
+      next.add(address);
+    }
     setOpen(next);
-    go(address);
+    // Folding a level goes one level up, so the address does not unfold it again.
+    go(closing ? navParent(ix, address) || 'overview' : address);
   };
   const Step = ({ s }) => {
     const on = open.has(s.address);
