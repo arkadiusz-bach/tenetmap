@@ -151,23 +151,6 @@ function useDrafts(pid) {
   return drafts.get(pid) || [];
 }
 
-// The variant of the System's menu on the preview (?menu=a|b|c), kept in the browser so the app's own links keep it;
-// ?menu=0 goes back to the current menu. Only for comparing the variants before the owner picks one.
-// The address is read when the module loads, before the app tidies its query.
-const MENU_PARAM = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('menu');
-try {
-  if (MENU_PARAM != null) localStorage.setItem('tenetmap.menu', /^[abc]$/.test(MENU_PARAM) ? MENU_PARAM : '');
-} catch {
-  // the browser keeps nothing: the variant holds until the next reload
-}
-export function menuVariant() {
-  try {
-    return localStorage.getItem('tenetmap.menu') || '';
-  } catch {
-    return /^[abc]$/.test(MENU_PARAM || '') ? MENU_PARAM : '';
-  }
-}
-
 export function useSystemRoute() {
   const [route, setRoute] = useState(() => routeOf(location.hash));
   useEffect(() => {
@@ -307,7 +290,7 @@ const KIND_LABELS = {
   thread: t('Thread'),
   function: t('Function'),
   exchange: t('Exchange between services'),
-  scenario: t('Exchange step by step'),
+  scenario: t('Flow'),
   meeting: t('Meeting point of threads'),
 };
 const kindLabel = (d) =>
@@ -883,8 +866,6 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
   const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
-  const variant = menuVariant();
-  const [more, setMore] = useState(false);
   const hasFeatures = (data?.units?.features || []).length > 0;
   const c = counts(ix);
   const cur = active ? route : null;
@@ -908,7 +889,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       {n > 0 && <b>{n}</b>}
     </button>
   );
-  const rows = useMemo(() => structureRows(ix, variant), [ix, variant]);
+  const rows = useMemo(() => structureRows(ix), [ix]);
   const current = currentRow(rows, cur);
   // The branches above the open page open with it; a branch closed by hand stays closed until the page changes.
   useEffect(() => {
@@ -934,9 +915,9 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
     return n;
   });
   return (
-    <section className={'navgroup sys-navgroup' + (variant ? ' sys-menu-v sys-menu-' + variant : '')} aria-label={t('System')}>
-      <small>{(variant === 'b' ? t('Architecture') : t('System')).toLocaleUpperCase()}</small>
-      {variant && item('overview', LayoutGrid, t('Architecture'), 0, 'sys-railonly')}
+    <section className="navgroup sys-navgroup" aria-label={t('System')}>
+      <small>{t('Architecture').toLocaleUpperCase()}</small>
+      {item('overview', LayoutGrid, t('Architecture'), 0, 'sys-railonly')}
       {data && rows.length > 0 && (
         <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
           <div className="sidebar-map-tree">
@@ -979,45 +960,21 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
           </div>
         </section>
       )}
-      {!variant && <>
-        {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-        {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-        {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-        {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-        {item('history', History, t('History'))}
-        {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
-      </>}
-      {variant === 'a' && <>
-        {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-        {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-        {item('history', History, t('History'))}
-        <button type="button" className="nav sys-nav sys-more" aria-expanded={more} onClick={() => setMore(!more)} title={t('More')}>
-          {more ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-          <span>{t('More')}</span>
-        </button>
-        {(more || ['relations', 'verification', 'features'].includes(cur)) && <>
-          {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-          {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-          {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
-        </>}
-      </>}
-      {variant === 'b' && <>
-        {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-        {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
-        <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
-        {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-        {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-        {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-        {item('history', History, t('History'))}
-      </>}
+      {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
+      {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
+      <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
+      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+      {item('history', History, t('History'))}
     </section>
   );
 }
 
 // The rows of the tree of the System in order: the overview of services as its root, the main view of the System, with
-// the services, their threads, functions and steps under it, then the exchanges step by step. It is the first part of
+// the services, their threads, functions and steps under it, then the flows (exchanges step by step). It is the first part of
 // the System's menu and the one tree of its canvas.
-function structureRows(ix, variant) {
+function structureRows(ix) {
   const rows = [{ key: 'root', depth: 0, label: t('Architecture'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
@@ -1038,10 +995,9 @@ function structureRows(ix, variant) {
     }
   }
   if (ix.scenarios.length) {
-    if (variant) rows.push({ key: 'w:', parent: 'root', depth: 1, label: t('Flows'), icon: ArrowLeftRight });
-    else rows.push({ key: 'w:', depth: 0, label: t('Exchanges step by step'), icon: ArrowLeftRight });
+    rows.push({ key: 'w:', parent: 'root', depth: 1, label: t('Flows'), icon: ArrowLeftRight });
     for (const w of ix.scenarios)
-      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: variant ? 2 : 1, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
+      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 2, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
         count: (w.m || []).length, countTitle: t('Steps') });
   }
   return rows;
@@ -1058,33 +1014,6 @@ function currentRow(rows, route) {
   if (k === 'f' || k === 'w' || k === 'u') return rows.find((r) => r.address === route)?.key || null;
   if (k === 't') return rows.find((r) => r.address === route)?.key || null;
   return null;
-}
-
-// Variant C of the menu: the pages about the architecture as tabs over the diagram; the menu keeps only the tree.
-function SystemTabs({ ix, data, route, openDrafts }) {
-  const c = counts(ix);
-  const diagram = route === 'overview' || /^[uftkw]-/.test(route);
-  const tabs = [
-    ['overview', t('Diagram'), 0, diagram],
-    ['relations', t('Relations'), c.exchanges],
-    ['assumptions', t('Assumptions'), c.assumptions],
-    ['verification', t('Verification'), c.unverified],
-    ['proposals', t('Proposals'), openDrafts.length],
-    ['history', t('History'), 0],
-    ...((data?.units?.features || []).length ? [['features', t('Product functions'), 0]] : []),
-  ];
-  return (
-    <nav className="sys-tabs" aria-label={t('Architecture')}>
-      {tabs.map(([r, label, n, on]) => {
-        const current = on ?? route === r;
-        return (
-          <a key={r} href={'#' + r} className={current ? 'on' : ''} aria-current={current ? 'page' : undefined}>
-            {label}{n > 0 && <b>{n}</b>}
-          </a>
-        );
-      })}
-    </nav>
-  );
 }
 
 // ---------- the panel at the right: the selected element or the page, its assumptions and tasks
@@ -1717,7 +1646,7 @@ function FeatureLink({ pid, f, targets, name, onDraft }) {
 const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
 const TYPE_NAMES = {
   service: t('Service'), process: t('Process'), thread: t('Thread'), function: t('Function'), action: t('Step'),
-  diagram: t('Exchange step by step'), group: t('System'), assumption: t('Assumption'),
+  diagram: t('Flow'), group: t('System'), assumption: t('Assumption'),
 };
 const changeKind = (c) =>
   c.kind === 'edge' ? (c.relation === 'sync' ? t('Meeting point of threads') : t('Exchange between services')) : TYPE_NAMES[c.type] || c.type;
@@ -1997,7 +1926,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       full: true,
       body: <Overview ix={ix} ctx={ctx} />,
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
-      stepsTitle: t('Exchanges step by step'),
+      stepsTitle: t('Flows'),
       page: listPage('overview', t('Architecture'),
         t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
     };
@@ -2129,7 +2058,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
       body: (
         <table className="sys-table">
-          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Step by step')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Flows')}</th><th className="num">{t('Tasks')}</th></tr></thead>
           <tbody>
             {ix.exchanges.map((x) => (
               <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
@@ -2146,8 +2075,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </table>
       ),
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
-      stepsTitle: t('Exchanges step by step'),
-      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} exchanges described step by step.', c)),
+      stepsTitle: t('Flows'),
+      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} flows, each an exchange step by step.', c)),
     };
   } else if (route === 'assumptions') {
     const all = assumptionRows(ix);
@@ -2398,11 +2327,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   );
   // The diagrams of the System (overview, service, thread, function, step) share one canvas that zooms between them.
   const navOn = route === 'overview' || (/^[uftk]-/.test(route) && Boolean(describe(ix, route)));
-  // In the variants of the menu the window of the page's list says what it lists, and pages that are lists already
-  // (the architecture with its flows in the menu, the services, the relations) have none.
-  const variant = menuVariant();
-  const orderLabel = !variant ? t('Step by step')
-    : route.startsWith('u-') ? t('Functions in order')
+  // The window of the page's list says what it lists; pages that are lists already (the architecture with its flows
+  // in the menu, the services, the relations) have none.
+  const orderLabel = route.startsWith('u-') ? t('Functions in order')
     : route.startsWith('f-') ? t('Steps in order')
     : route.startsWith('k-') ? t('Calls in order')
     : route.startsWith('w-') ? t('Messages in order') : null;
@@ -2430,7 +2357,6 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         if (empty) setSel(null);
       }}>
         {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
-        {variant === 'c' && <SystemTabs ix={ix} data={data} route={route} openDrafts={openDrafts} />}
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>

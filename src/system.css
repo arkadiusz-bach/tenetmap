@@ -1649,7 +1649,7 @@ dialog.sys-edit p.sys-err {
   font-size: 13px;
 }
 
-/* Variants of the System's menu on the preview (?menu=a|b|c, SystemPage.jsx menuVariant). */
+/* The menu of the System: Architecture, shown as an icon when the menu is collapsed and the tree hides. */
 .sys-railonly {
   display: none;
 }
@@ -1663,49 +1663,7 @@ dialog.sys-edit p.sys-err {
   margin: 14px 0 4px;
 }
 /* the names of the tree get the width: the marks of work show on the open row and under the pointer */
-.sys-menu-v .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sys-workline,
-.sys-menu-v .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
+.sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sys-workline,
+.sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
   display: none;
-}
-.sys-more {
-  opacity: 0.85;
-}
-/* variant C: the pages of the architecture as tabs over the diagram */
-.sys-tabs {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line, #dde2e8);
-  background: var(--panel, var(--bg));
-  scrollbar-width: none;
-}
-.sys-main > .sys-tabs {
-  padding-inline: 8px;
-}
-.sys-tabs a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 12px 8px;
-  white-space: nowrap;
-  color: var(--muted, #5b6676);
-  text-decoration: none;
-  font-size: 13px;
-  border-bottom: 2px solid transparent;
-}
-.sys-tabs a:hover {
-  color: var(--text, inherit);
-}
-.sys-tabs a.on {
-  color: var(--text, inherit);
-  font-weight: 600;
-  border-bottom-color: var(--accent, #2f5bd3);
-}
-.sys-tabs b {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: var(--soft, rgba(127, 127, 127, 0.15));
 }
