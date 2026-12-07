@@ -1751,6 +1751,14 @@ function DraftBar({ pid, data, draft, setDraft }) {
         </div>
       )}
       {!latest && <div className="sys-draftbar-row sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
+      {latest && !open && p.review?.at && (
+        <div className="sys-draftbar-row sys-draft-meta" role="status">
+          {t('Decided: {status} by {reviewer} on {time}{revision}. Read only.', {
+            status: (STATUS_NAMES[p.status] || p.status).toLocaleLowerCase(), reviewer: p.review.reviewer || '—',
+            time: new Date(p.review.at).toLocaleString(), revision: p.review.revision ? ' · ' + t('revision {revision}', { revision: p.review.revision }) : '',
+          })}
+        </div>
+      )}
       {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
       {error && <div className="sys-draftbar-row sys-err">{error}</div>}
     </div>

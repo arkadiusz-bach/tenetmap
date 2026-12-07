@@ -297,7 +297,13 @@ func withReviewURL(item py.Dict, baseURL string) py.Dict {
 	for _, k := range item.Keys() {
 		out.Set(k, item.Value(k))
 	}
-	return out.Set("review_url", strings.TrimRight(baseURL, "/")+"/?proposal="+url.QueryEscape(py.Str(item.Value("id"))))
+	// The link names the project too, so it opens the draft in the right project at once.
+	query := url.Values{}
+	if project, ok := item.Value("project_id").(string); ok && project != "" {
+		query.Set("project", project)
+	}
+	query.Set("proposal", py.Str(item.Value("id")))
+	return out.Set("review_url", strings.TrimRight(baseURL, "/")+"/?"+query.Encode())
 }
 
 func forbidden(ctx context.Context, scope string) error {

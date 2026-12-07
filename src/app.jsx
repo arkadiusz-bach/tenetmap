@@ -37,7 +37,8 @@ import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.m
 import Trans from './Trans.jsx';
 import SystemPage, { SystemNav, showSystemDraft } from './SystemPage.jsx';
 
-const query = new URLSearchParams(location.search);
+// A link copied out of HTML can carry &amp; instead of &; its keys are read without the "amp;".
+const query = new URLSearchParams([...new URLSearchParams(location.search)].map(([key, value]) => [key.replace(/^(amp;)+/, ''), value]));
 // Every page keeps its name in the address (?page=board), so a refresh, a link and the browser's back and forward
 // buttons come back to the same view. The System is the home page of a project and the only view of its model.
 const PAGES = ['system', 'board', 'work', 'deps', 'people', 'agents', 'settings'];
@@ -46,13 +47,16 @@ const PAGES = ['system', 'board', 'work', 'deps', 'people', 'agents', 'settings'
 const LEGACY_PAGES = { map: '', proposals: 'proposals', history: 'history', assumptions: 'assumptions' };
 const LEGACY_KEYS = ['element', 'inside', 'view', 'proposal', 'detail'];
 const askedPage = query.get('page');
-const entryPage = PAGES.includes(askedPage) ? askedPage : 'system';
-if (query.get('project') && query.get('proposal')) showSystemDraft(query.get('project'), query.get('proposal'));
-if (!PAGES.includes(askedPage) || LEGACY_KEYS.some((key) => query.has(key))) {
+// A link to a task opens the board with the task; a link to a draft the System's Proposals of the draft's project,
+// found after the first read of the state when the link does not name the project.
+const entryPage = PAGES.includes(askedPage) ? askedPage : query.get('task') ? 'board' : 'system';
+const entryDraft = query.get('proposal') || null;
+if (query.get('project') && entryDraft) showSystemDraft(query.get('project'), entryDraft);
+if (!PAGES.includes(askedPage) || LEGACY_KEYS.some((key) => query.has(key)) || location.search.includes('amp;')) {
   const hash = query.has('proposal') ? 'proposals' : LEGACY_PAGES[askedPage] || '';
   const kept = new URLSearchParams();
   for (const key of ['project', 'task']) if (query.get(key)) kept.set(key, query.get(key));
-  if (askedPage && PAGES.includes(askedPage)) kept.set('page', askedPage);
+  if (entryPage !== 'system') kept.set('page', entryPage);
   history.replaceState(null, '', '/?' + kept + (hash && !location.hash ? '#' + hash : location.hash));
 }
 // The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
@@ -407,10 +411,22 @@ function App() {
   const entryTask = useRef(query.get('task'));
   useEffect(() => {
     if (!entryTask.current || snapshot?.project?.id !== pid) return;
-    const task = snapshot.project.tasks.find((item) => item.id === entryTask.current);
+    const id = entryTask.current;
+    const task = snapshot.project.tasks.find((item) => item.id === id);
     entryTask.current = null;
     if (task) openTask(task);
+    else setError(t('The task {id} is not in the project {name}. It may have been deleted, or the link names another project.', { id, name: snapshot.project.name }));
   }, [snapshot, pid]);
+  // A link to a draft: the draft opens in the Proposals of its own project, also when it is decided already.
+  const entryDraftRef = useRef(entryDraft);
+  useEffect(() => {
+    if (!entryDraftRef.current || !snapshot?.proposals) return;
+    const id = entryDraftRef.current;
+    entryDraftRef.current = null;
+    const found = snapshot.proposals.find((p) => p.id === id);
+    if (found) showDraftInSystem(found.project_id, id);
+    else setError(t('The draft {id} is in no project. It may belong to a deleted project, or the link is cut short.', { id }));
+  }, [snapshot]);
   // What waits for the owner in every project, read again whenever anything in the app changes.
   const [inbox, setInbox] = useState(null);
   useEffect(() => {
