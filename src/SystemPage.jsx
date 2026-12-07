@@ -1068,6 +1068,72 @@ function ElementHistory({ pid, address, revision }) {
   );
 }
 
+// One assumption in the panel: the whole text, why, its state and level, where it stands, its tasks and history.
+function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }) {
+  const place = a.at !== 'overview' ? describe(ix, a.at) : null;
+  const pinned = (tasks || []).filter((task) =>
+    (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : x === unitAnchor(a.at))));
+  const historyAt = a.level === 'project' ? a.id : a.at;
+  const successor = a.supersededBy && (ix.project.assumptions || []).find((x) => x.id === a.supersededBy);
+  return (
+    <>
+      <div className="sys-kind">
+        {t('Assumption')} · {LEVEL_NAMES[a.level]} {a.status ? <RuleBadge status={a.status} /> : <StateBadge v={a.v} />}
+      </div>
+      <h3>{a.text}</h3>
+      {a.source && <div className="sys-place">{a.source}</div>}
+      <h5>{t('Description')}</h5>
+      <div className="sys-desc">{a.description || (a.step ? t('Step: {name}', { name: a.step }) : t('No description beyond the title.'))}</div>
+      {a.why && (
+        <>
+          <h5>{t('Why')}</h5>
+          <div className="sys-desc">{a.why}</div>
+        </>
+      )}
+      {(a.decided || successor) && (
+        <div className="sys-place">
+          {a.decided && t('Decided on {date}', { date: a.decided })}
+          {a.decided && successor && ' · '}
+          {successor && (
+            <>
+              {t('Replaced by:')}{' '}
+              <button type="button" className="linkish" onClick={() => onSelect('as:' + successor.id)}>{successor.t}</button>
+            </>
+          )}
+        </div>
+      )}
+      <h5>{t('Where it applies')}</h5>
+      <div className="sys-place">
+        {place ? (
+          <a href={'#' + (place.open || 'overview')} onClick={(ev) => { ev.preventDefault(); onSelect(a.at, place.open || 'overview'); }}>
+            {kindLabel(place)}: {place.title}
+          </a>
+        ) : (
+          t('The whole project')
+        )}
+        {a.id ? <> · <code>{a.id}</code></> : null}
+      </div>
+      <h5>{t('Tasks')}</h5>
+      {pinned.length ? (
+        pinned.map((task) => (
+          <button key={task.id} type="button" className="sys-task" onClick={() => onOpenTask(task)}>
+            <b>{task.label}</b>
+            <small>{task.id}</small>
+          </button>
+        ))
+      ) : (
+        <div className="sys-place">{t('No tasks are pinned here.')}</div>
+      )}
+      {revision != null && (
+        <details className="sys-history-box" open>
+          <summary>{a.level === 'project' ? t('History of the assumption') : t('History of the element')}</summary>
+          <ElementHistory pid={pid} address={historyAt} revision={revision} />
+        </details>
+      )}
+    </>
+  );
+}
+
 function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
@@ -1082,18 +1148,54 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
     setForm(null);
     setCopied(false);
   }, [e?.address]);
+  // The lists step aside for the open panel, so a chosen row keeps its tags and chevron in view.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sys-panel-w', size.width + 'px');
+    return () => document.documentElement.style.removeProperty('--sys-panel-w');
+  }, [size.width]);
+  const picked = sel?.startsWith('as:') ? assumptionRows(ix).find((r) => r.key === sel) : null;
+  if (picked) {
+    return (
+      <aside className="sys-panel" aria-label={t('Details')} style={{ width: size.width + 'px' }}>
+        <div className="agentrail-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+          aria-label={t('Change the width of the panel')}
+          title={t('Drag to change the width. A double click restores the default.')}
+          onPointerDown={size.startDrag} onDoubleClick={size.reset} onKeyDown={size.nudge} />
+        <div className="sys-panel-body">
+          <div className="sys-panel-tools">
+            <button type="button" className={'btn small' + (size.enlarged ? ' active' : '')} aria-pressed={size.enlarged}
+              onClick={size.toggleLarge} title={size.enlarged ? t('Back to the previous width') : t('Widen the panel')}>
+              <Maximize2 size={14} /> {size.enlarged ? t('Narrower') : t('Enlarge')}
+            </button>
+            <button type="button" className="btn small" onClick={onClose} title={t('Close (Esc or \\)')} aria-label={t('Close')}>
+              <X size={15} />
+            </button>
+          </div>
+          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} />
+        </div>
+      </aside>
+    );
+  }
   if (!e) return null;
   const isPage = !sel || sel === page?.address;
   const service = e.service && ix.service.get(e.service);
   const stepAs = e.step ? e.step.as || [] : [];
   const own = e.address && /^[uftkxws]-/.test(e.address) ? tasksAt(ix, tasks, e.address) : [];
   const below = e.address && /^[utf]-/.test(e.address) ? tasksAt(ix, tasks, e.address, true).filter((task) => !own.includes(task)) : [];
-  const Assumption = ({ a }) => (
-    <div className={'sys-as' + (a.status ? ' r-' + a.status : stateClass(a.v) + (a.v === 'plan' ? ' plan' : ''))}>
-      {a.t}
-      <small>{a.status && <RuleBadge status={a.status} />} {[a.id, a.src].filter(Boolean).join(' · ')}</small>
-    </div>
-  );
+  const Assumption = ({ a, go }) => {
+    const cls = 'sys-as' + (a.status ? ' r-' + a.status : stateClass(a.v) + (a.v === 'plan' ? ' plan' : ''));
+    const body = (
+      <>
+        {a.t}
+        <small>{a.status && <RuleBadge status={a.status} />} {[a.id, a.src].filter(Boolean).join(' · ')}</small>
+      </>
+    );
+    return go ? (
+      <button type="button" className={cls + ' clk'} onClick={go} title={t('Open the assumption')}>{body}</button>
+    ) : (
+      <div className={cls}>{body}</div>
+    );
+  };
   const TaskItem = ({ task }) => {
     const agent = (members || []).some((m) => m.name === task.owner && m.kind === 'agent');
     const revision = task.rules_revision || task.claimed_revision;
@@ -1217,7 +1319,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       {e.step && (
         <>
           <div className="sys-kind">{t('Step ({count})', { count: stepAs.length })}</div>
-          {stepAs.length ? stepAs.map((text, i) => <Assumption key={i} a={{ t: text, v: e.step.v, src: '' }} />) : (
+          {stepAs.length ? stepAs.map((text, i) => <Assumption key={i} a={{ t: text, v: e.step.v, src: '' }} go={() => onSelect('as:' + e.address + ':' + i, 'assumptions')} />) : (
             <div className="sys-place">{t('The step has no assumptions of its own.')}</div>
           )}
         </>
@@ -1225,12 +1327,12 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       {service && (service.as || []).length > 0 && (
         <details open={!e.step}>
           <summary>{t('Service: {name} ({count})', { name: service.n, count: service.as.length })}</summary>
-          {service.as.map((a, i) => <Assumption key={i} a={a} />)}
+          {service.as.map((a, i) => <Assumption key={i} a={a} go={() => onSelect('as:u-' + service.id + ':' + (a.id || i), 'assumptions')} />)}
         </details>
       )}
       <details open={!service}>
         <summary>{t('Project ({count})', { count: (ix.project.assumptions || []).length })}</summary>
-        {(ix.project.assumptions || []).map((a, i) => <Assumption key={i} a={a} />)}
+        {(ix.project.assumptions || []).map((a, i) => <Assumption key={i} a={a} go={a.id ? () => onSelect('as:' + a.id, 'assumptions') : null} />)}
       </details>
       {e.address && /^[uftkxws]-/.test(e.address) && (
         <>
@@ -1536,15 +1638,27 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   const route = useSystemRoute();
   const [hashQuery, setHashQuery] = useHashQuery();
   const filters = useMemo(() => readFilters(hashQuery), [hashQuery]);
-  const setFilters = (next) => setHashQuery(writeFilters(next));
+  // On the lists (Assumptions, Verification) the chosen row stays in the address (?sel=…), so a link opens it again.
+  const listed = route === 'assumptions' || route === 'verification';
+  const selParam = new URLSearchParams(hashQuery).get('sel');
+  const withSel = (query, address) => {
+    const q = new URLSearchParams(query);
+    if (address) q.set('sel', address);
+    else q.delete('sel');
+    return q.toString();
+  };
+  const setFilters = (next) => setHashQuery(withSel(writeFilters(next), listed ? selParam : null));
   // The panel slides over the page, closed on every new page; choosing an element opens it, the empty background
   // of a diagram closes it.
-  const [sel, setSelected] = useState(null);
-  const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect')));
+  const [sel, setSelected] = useState(() => (listed ? selParam : null));
+  const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || (listed && selParam)));
   const setSel = (address) => {
     setSelected(address);
     setPanel(Boolean(address));
+    if (listed && (address || null) !== (selParam || null)) setHashQuery(withSel(hashQuery, address));
   };
+  // A row of a list opens its details; the same row again closes them.
+  const toggleSel = (address) => setSel(sel === address && panel ? null : address);
   const [win, setWinState] = useState(() => readJSON('tenetmap.system.steps', { open: false, pin: false, x: null, y: 140 }));
   const main = useRef(null);
   const [width, setWidth] = useState(1100);
@@ -1560,7 +1674,10 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
     previous.current = route;
     const pre = sessionStorage.getItem('tenetmap.system.preselect');
     sessionStorage.removeItem('tenetmap.system.preselect');
-    setSel(pre || null);
+    const next = pre || (listed ? selParam : null) || null;
+    setSelected(next);
+    setPanel(Boolean(next));
+    if (pre && listed) setHashQuery(withSel(hashQuery, pre));
     if (!win.pin && win.open) setWin((w) => ({ ...w, open: false }));
   }, [route]);
   useEffect(() => {
@@ -1777,41 +1894,44 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       lead: t('Project, service and step. Choose a place in the tree to see its assumptions with those of everything inside it; a tag narrows the list.'),
       tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={rows.length} total={all.length} />,
       body: (
-        <table className="sys-table">
-          <thead><tr><th>{t('Assumption')}</th><th>{t('Tags')}</th><th>{t('Source')}</th><th>{t('State')}</th></tr></thead>
-          <tbody>
-            {groups.map((g) => (
-              <React.Fragment key={g.key}>
-                <tr className={'grp' + (g.depth ? ' sub' : '')}>
-                  <td colSpan={4}>
-                    {g.key === 'project' ? t('Project') : <a href={'#' + g.address}>{g.title}</a>}
-                    <span className="sys-grpcount">{g.count}</span>
-                  </td>
-                </tr>
-                {g.rows.map((r, i) => (
-                  <tr key={g.key + i} className={'clk' + (sel === r.at ? ' selr' : '')} onClick={() => r.at !== 'overview' && setSel(r.at)}>
-                    <td>
-                      {r.text}
-                      <small className="sys-where">{LEVEL_NAMES[r.level]}{r.step ? ' · ' + r.where : ''}{r.id ? ' · ' + r.id : ''}</small>
-                    </td>
-                    <td className="sys-tags">
-                      {assumptionTags(ix, r).filter((tag) => tag.kind !== 'state').map((tag) => (
-                        <button key={tag.key} type="button" className={'sys-chip' + (filters.tags.has(tag.key) ? ' on' : '')}
-                          onClick={(ev) => { ev.stopPropagation(); addTag(tag.key); }}>{tag.kind === 'level' ? t('Project') : tag.label}</button>
-                      ))}
-                    </td>
-                    <td>{r.source || '—'}</td>
-                    <td>
-                      <button type="button" className="sys-tagbtn" onClick={(ev) => { ev.stopPropagation(); addTag(r.status ? 'st:' + r.status : 'v:' + r.v); }}
+        <div className="sys-aslist" role="list">
+          {groups.map((g) => (
+            <section key={g.key} className={'sys-asgroup' + (g.depth ? ' sub' : '')} role="group" aria-label={g.title || t('Project')}>
+              <div className="sys-asgroup-head">
+                {g.key === 'project' ? t('Project') : <a href={'#' + g.address}>{g.title}</a>}
+                <span className="sys-grpcount">{g.count}</span>
+              </div>
+              {g.rows.map((r) => {
+                const open = sel === r.key && panel;
+                return (
+                  <div key={r.key} role="listitem" className={'sys-asrow' + (open ? ' on' : '')}>
+                    <button type="button" className="sys-asrow-main" aria-expanded={open} onClick={() => toggleSel(r.key)}>
+                      <span className="sys-asrow-title">{r.text}</span>
+                      {(r.description || r.step) && <span className="sys-asrow-desc">{r.description || t('Step: {name}', { name: r.step })}</span>}
+                      <small className="sys-where">
+                        {LEVEL_NAMES[r.level]}{r.level !== 'project' && r.where ? ' · ' + r.where : ''}{r.id ? ' · ' + r.id : ''}
+                      </small>
+                    </button>
+                    <span className="sys-asrow-side">
+                      <span className="sys-tags">
+                        {assumptionTags(ix, r).filter((tag) => tag.kind !== 'state' && tag.kind !== 'level').map((tag) => (
+                          <button key={tag.key} type="button" className={'sys-chip' + (filters.tags.has(tag.key) ? ' on' : '')}
+                            onClick={() => addTag(tag.key)} title={t('Show only this tag')}>{tag.label}</button>
+                        ))}
+                      </span>
+                      <button type="button" className="sys-tagbtn" onClick={() => addTag(r.status ? 'st:' + r.status : 'v:' + r.v)}
                         title={t('Show only this state')}>{r.status ? <RuleBadge status={r.status} /> : <StateBadge v={r.v} />}</button>
-                    </td>
-                  </tr>
-                ))}
-              </React.Fragment>
-            ))}
-            {!rows.length && <tr><td colSpan={4} className="sys-none">{t('No assumption matches the filters.')}</td></tr>}
-          </tbody>
-        </table>
+                      <button type="button" className="sys-asrow-chev" aria-label={open ? t('Close') : t('Details')} onClick={() => toggleSel(r.key)}>
+                        <ChevronRight size={16} />
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+          ))}
+          {!rows.length && <div className="sys-none">{t('No assumption matches the filters.')}</div>}
+        </div>
       ),
       steps: [],
       page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
@@ -1903,7 +2023,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
           <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
           <tbody>
             {list.map((e) => (
-              <tr key={e.address} className={'clk' + (sel === e.address ? ' selr' : '')} onClick={() => setSel(e.address)}>
+              <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
                 <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
                 <td>{kindLabel(e)}</td>
                 <td><StateBadge v={e.v} /></td>
@@ -1955,7 +2075,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   );
   return (
     <div className="sys-page">
-      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '') + (data.proposal ? ' drafting' : '')} onClick={(ev) => {
+      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '') + (data.proposal ? ' drafting' : '') + (listed && panel ? ' aside' : '')} onClick={(ev) => {
         // The empty background of a diagram or of the page clears the choice and closes the panel.
         const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
           (ev.target.closest('svg') && !ev.target.closest('.clk'));

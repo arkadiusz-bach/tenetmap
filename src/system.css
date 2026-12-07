@@ -65,7 +65,7 @@ main:has(> .sys-page) {
   padding: 0 0 40px;
 }
 /* Diagrams and tables run from edge to edge; only text keeps a small inset off the lines. */
-.sys-main > :not(.sys-canvas, .sys-table, .sys-fullbody) {
+.sys-main > :not(.sys-canvas, .sys-table, .sys-fullbody, .sys-aslist) {
   padding-inline: 10px;
 }
 .sys-head {
@@ -1130,4 +1130,116 @@ main:has(> .sys-page) {
 .sys-corner .sys-info > button svg {
   width: 15px;
   height: 15px;
+}
+
+/* assumptions as rows: title, a short description, tags and a chevron; a click opens the details in the panel */
+button.sys-as.clk {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+button.sys-as.clk:hover {
+  background: var(--soft);
+}
+.sys-aslist {
+  border-top: 1px solid var(--line);
+}
+.sys-asgroup-head {
+  padding: 6px 10px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.sys-asgroup.sub .sys-asgroup-head {
+  padding-left: 24px;
+  background: color-mix(in srgb, var(--soft) 50%, var(--surface));
+}
+.sys-asrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 6px 8px 10px;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+}
+.sys-asrow:hover {
+  background: color-mix(in srgb, var(--soft) 60%, var(--surface));
+}
+.sys-asrow.on {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-left-color: var(--accent);
+}
+.sys-asrow-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sys-asrow-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.sys-asrow-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.sys-asrow .sys-where {
+  margin-top: 1px;
+}
+.sys-asrow-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 45%;
+}
+.sys-asrow-side .sys-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.sys-asrow-chev {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.sys-asrow.on .sys-asrow-chev {
+  color: var(--accent);
+  transform: rotate(180deg);
+}
+.sys-aslist > .sys-none {
+  padding: 16px;
+}
+.sys-main.aside > .sys-aslist,
+.sys-main.aside > .sys-table {
+  margin-right: var(--sys-panel-w, 0px);
 }

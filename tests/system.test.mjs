@@ -219,3 +219,17 @@ test('product functions of the map are linked to System addresses or wait to be 
   assert.equal(links.total, 3);
   assert.deepEqual(featureLinks({}).unassigned, []);
 });
+
+test('every assumption row has its own key, and a project one carries its reason and decision', () => {
+  const mapped = structuredClone(units);
+  mapped.project.assumptions = [
+    { id: 'z-a', t: 'Rule.', d: 'Long text.', why: 'Because.', decided: '2026-12-05', src: 'A', status: 'accepted', from: 'map', level: 'project' },
+    { id: 'z-b', t: 'Old.', src: 'A', status: 'superseded', superseded_by: 'z-a', from: 'map', level: 'project' },
+  ];
+  const rows = assumptionRows(indexUnits(mapped));
+  assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+  assert.ok(rows.every((r) => r.key.startsWith('as:')));
+  const a = rows.find((r) => r.id === 'z-a');
+  assert.deepEqual([a.key, a.why, a.decided], ['as:z-a', 'Because.', '2026-12-05']);
+  assert.equal(rows.find((r) => r.id === 'z-b').supersededBy, 'z-a');
+});

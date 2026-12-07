@@ -293,8 +293,15 @@ func mapAssumptions(nodes, edges []any) []any {
 		if status == "" {
 			status = "accepted"
 		}
-		out = append(out, py.NewDict("id", id, "t", node.Value("label"), "d", getOr(node, "description", ""),
-			"src", strings.Join(path, " › "), "status", status, "level", "project", "from", "map"))
+		rule := py.NewDict("id", id, "t", node.Value("label"), "d", getOr(node, "description", ""),
+			"src", strings.Join(path, " › "), "status", status, "level", "project", "from", "map")
+		// The reason and the decision travel with it, so the System shows the whole assumption, not only its title.
+		for _, field := range [][2]string{{"rationale", "why"}, {"decided", "decided"}, {"superseded_by", "superseded_by"}} {
+			if v := node.Value(field[0]); v != nil && py.Str(v) != "" {
+				rule.Set(field[1], v)
+			}
+		}
+		out = append(out, rule)
 	}
 	return out
 }

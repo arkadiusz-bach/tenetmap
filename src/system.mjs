@@ -224,17 +224,26 @@ export function verificationList(ix) {
 /** Assumptions on their three levels: project, service and step, each with where it stands. */
 export function assumptionRows(ix) {
   // The assumptions of the project come from the map with their status (accepted, proposed, superseded); a model
-  // read before the System moved into the map still has its own, with a state like the rest.
+  // read before the System moved into the map still has its own, with a state like the rest. Each row has a key of
+  // its own (as:<id>, as:<service>:<id>, as:<step>:<n>) that opens it in the panel and stays in the address.
   const rows = (ix.project.assumptions || []).map((a) => ({
-    level: 'project', text: a.t, description: a.d, source: a.src, v: a.status ? null : a.v, status: a.status, id: a.id, at: 'overview',
+    key: 'as:' + a.id, level: 'project', text: a.t, description: a.d, why: a.why, decided: a.decided,
+    supersededBy: a.superseded_by, source: a.src, v: a.status ? null : a.v, status: a.status, id: a.id, at: 'overview',
   }));
   for (const s of ix.services)
-    for (const a of s.as || [])
-      rows.push({ level: 'service', text: a.t, source: a.src, v: a.v, id: a.id, at: 'u-' + s.id, where: s.n, tags: a.tags });
+    (s.as || []).forEach((a, i) =>
+      rows.push({
+        key: 'as:u-' + s.id + ':' + (a.id || i), level: 'service', text: a.t, description: a.d, why: a.why, source: a.src,
+        v: a.v, id: a.id, at: 'u-' + s.id, where: s.n, tags: a.tags,
+      }),
+    );
   for (const f of ix.functions)
     (f.steps || []).forEach((step, i) =>
-      (step.as || []).forEach((text) =>
-        rows.push({ level: 'step', text, v: step.v || 'zal', at: stepAddress(f, i), where: f.n + ' / ' + (i + 1), step: step.n }),
+      (step.as || []).forEach((text, j) =>
+        rows.push({
+          key: 'as:' + stepAddress(f, i) + ':' + j, level: 'step', text, v: step.v || 'zal', at: stepAddress(f, i),
+          where: f.n + ' / ' + (i + 1), step: step.n,
+        }),
       ),
     );
   return rows;
@@ -388,7 +397,7 @@ export function filterAssumptions(ix, rows, f) {
       for (const tag of f.tags) if (!keys.has(tag)) return false;
     }
     if (words.length) {
-      const text = fold(row.text + ' ' + (row.description || '') + ' ' + (row.source || '') + ' ' + (row.id || ''));
+      const text = fold(row.text + ' ' + (row.description || '') + ' ' + (row.why || '') + ' ' + (row.source || '') + ' ' + (row.id || ''));
       if (!words.every((w) => text.includes(w))) return false;
     }
     return true;
