@@ -825,6 +825,7 @@
   "Item {id} appears twice in the export file.": "Element {id} występuje w pliku eksportu dwa razy.",
   "Its description has a line that names the task: “Task: T-12”.": "Jego opis ma linię wskazującą zadanie: „Zadanie: T-12” albo „Task: T-12”.",
   "Its description names the task": "Jego opis wskazuje zadanie",
+  "Its function in the code:": "Jego funkcjonalność w kodzie:",
   "Its newest commit is a commit of the result": "Jego najnowszy commit jest commitem z wyniku",
   "Its title holds the task ID": "Jego tytuł zawiera ID zadania",
   "Its title or the name of its branch holds the task ID, for example “T-12: retry the payment” or the branch t-12-retry.": "Jego tytuł albo nazwa gałęzi zawiera ID zadania, na przykład „T-12: ponowienie płatności” albo gałąź t-12-retry.",

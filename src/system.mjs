@@ -145,7 +145,7 @@ export function describe(ix, address) {
     const t = threadOf(ix, f.svc, f.th);
     return {
       address, kind: 'step', number: n, of: f.steps.length, title: step.n, v: step.v || 'zal',
-      ref: step.v === 'kod' ? f.ref || null : null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
+      ref: step.ref || null, fnRef: f.ref || null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
       decision: step.dec, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th], ['f-' + f.id, f.n]],
       open: address, check: 'step',
     };
