@@ -389,7 +389,8 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	case "propose_unit_change":
 		out, err := store.ProposeUnitChange(ctx, project, actor, store.UnitChange{Operations: arg("operations"),
 			Reason: arg("reason"), Expected: arg("expected_revision"), TaskID: arg("task_id"),
-			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version")})
+			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
+			Dropped: py.Truthy(arg("confirm_dropped"))})
 		if err != nil {
 			return nil, err
 		}
@@ -530,7 +531,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	case "propose_map_change":
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
-				ProjectName: arg("project_name")})
+				ProjectName: arg("project_name"), Dropped: py.Truthy(arg("confirm_dropped"))})
 		if err != nil {
 			return nil, err
 		}

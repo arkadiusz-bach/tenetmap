@@ -499,5 +499,10 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 			args.Set(k, v)
 		}
 	}
+	if py.Truthy(data.Value("proposal_id")) {
+		// The program read the whole draft (full above) and wrote its operations anew: what the new version leaves
+		// out, it leaves out on purpose, and the owner sees the result in the review.
+		args.Set("confirm_dropped", true)
+	}
 	return call("propose_map_change", args)
 }

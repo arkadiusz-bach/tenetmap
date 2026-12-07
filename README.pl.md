@@ -290,7 +290,7 @@ JSON
 
 Nowy diagram powstaje przez to samo narzędzie. Podaj wolne `project_id`, `project_name`, `base_revision: 0` oraz operacje `add` dla węzłów i strzałek. Przykład wykonywalny zawiera komenda `demo`. Krawędź wskazuje węzły przez `source` i `target`. Etykieta i współrzędne mogą się zmienić przy zachowaniu tego samego ID. Zadanie można przypiąć do kilku elementów jedną operacją `update` typu `task` z `values.anchors`.
 
-Poprawkę składa pierwotny autor, przekazując `proposal_id`, `expected_version` i pełną nową listę operacji względem mapy bazowej. Równoczesna edycja projektu wymaga nowego porównania. Walidacja referencji, zapis zestawu, zwiększenie rewizji i wpis historii akceptacji odbywają się w jednej transakcji SQLite. Projektowe pętle przepływu są dozwolone. Usunięcie węzła nadrzędnego obejmuje jego pozostawionych potomków, powiązane przejścia i przypięcia zadań. Te skutki pojawiają się w różnicach przed akceptacją.
+Poprawkę składa pierwotny autor, przekazując `proposal_id`, `expected_version` i pełną nową listę operacji względem mapy bazowej. Poprawka, która nie wymienia już elementów zmienianych przez poprzednią wersję, jest odrzucana, bo długą listę czyta się stronami i łatwo odesłać ją niepełną; `confirm_dropped: true` mówi, że pominięto je celowo. Równoczesna edycja projektu wymaga nowego porównania. Walidacja referencji, zapis zestawu, zwiększenie rewizji i wpis historii akceptacji odbywają się w jednej transakcji SQLite. Projektowe pętle przepływu są dozwolone. Usunięcie węzła nadrzędnego obejmuje jego pozostawionych potomków, powiązane przejścia i przypięcia zadań. Te skutki pojawiają się w różnicach przed akceptacją.
 
 ### Odczyt poziomu i zmiana sekwencji przez MCP
 

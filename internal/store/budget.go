@@ -54,7 +54,12 @@ func (p Page) bounds(ctx context.Context, def, most int64) (limit int64, start i
 // span is the part of items a page holds: from the cursor, at most the limit of them and at most budget characters,
 // but always one, so a single large item still comes.
 func (p Page) span(ctx context.Context, items []any, budget int) (start, end int, err error) {
-	limit, start, err := p.bounds(ctx, PageLimit, PageMax)
+	return p.spanOf(ctx, items, budget, PageLimit)
+}
+
+// spanOf is span with rows as the number of items a page holds when the caller gives no limit.
+func (p Page) spanOf(ctx context.Context, items []any, budget int, rows int64) (start, end int, err error) {
+	limit, start, err := p.bounds(ctx, rows, PageMax)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -73,7 +78,12 @@ func (p Page) span(ctx context.Context, items []any, budget int) (start, end int
 // Cut gives one page of items: from the cursor, at most the limit of them and at most budget characters, but always
 // one, so a single large item still comes. next is the cursor of the page after it, empty at the end.
 func (p Page) Cut(ctx context.Context, items []any, budget int) (page []any, next string, err error) {
-	start, end, err := p.span(ctx, items, budget)
+	return p.cut(ctx, items, budget, PageLimit)
+}
+
+// cut is Cut with rows as the number of items a page holds when the caller gives no limit.
+func (p Page) cut(ctx context.Context, items []any, budget int, rows int64) (page []any, next string, err error) {
+	start, end, err := p.spanOf(ctx, items, budget, rows)
 	if err != nil {
 		return nil, "", err
 	}
@@ -86,7 +96,18 @@ func (p Page) Cut(ctx context.Context, items []any, budget int) (page []any, nex
 // Paged puts one page of items into an answer under key, with the number of all of them as total, the number given
 // as count and next_cursor when more follow.
 func (p Page) Paged(ctx context.Context, out py.Dict, key string, items []any, budget int) (py.Dict, error) {
-	page, next, err := p.Cut(ctx, items, budget)
+	return p.paged(ctx, out, key, items, budget, PageLimit)
+}
+
+// Fitting is Paged for a list its reader sends back whole, such as the operations of a draft: without a limit from
+// the caller a page holds all the items that fit the budget, not PageLimit of them, so a list that fits comes at
+// once.
+func (p Page) Fitting(ctx context.Context, out py.Dict, key string, items []any, budget int) (py.Dict, error) {
+	return p.paged(ctx, out, key, items, budget, int64(len(items)))
+}
+
+func (p Page) paged(ctx context.Context, out py.Dict, key string, items []any, budget int, rows int64) (py.Dict, error) {
+	page, next, err := p.cut(ctx, items, budget, rows)
 	if err != nil {
 		return nil, err
 	}

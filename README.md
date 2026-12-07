@@ -290,7 +290,7 @@ JSON
 
 A new diagram comes from the same tool. Give a free `project_id`, a `project_name`, `base_revision: 0` and `add` operations for the nodes and arrows. The `demo` command has a runnable example. An edge names its nodes with `source` and `target`. The label and coordinates can change while the ID stays the same. One `update` operation of kind `task` with `values.anchors` pins a task to several elements.
 
-The original author submits a revision by passing `proposal_id`, `expected_version` and the full new list of operations against the base map. A concurrent edit of the project needs a new comparison. Validating references, saving the set, raising the revision and the acceptance entry in the history happen in one SQLite transaction. Loops in a project's flow are allowed. Deleting a parent node includes its remaining descendants, their transitions and task anchors. These effects show in the differences before acceptance.
+The original author submits a revision by passing `proposal_id`, `expected_version` and the full new list of operations against the base map. A revision that no longer names elements the version before it changes is refused, because a long list is read in pages and is easily sent back short; `confirm_dropped: true` says that they are left out on purpose. A concurrent edit of the project needs a new comparison. Validating references, saving the set, raising the revision and the acceptance entry in the history happen in one SQLite transaction. Loops in a project's flow are allowed. Deleting a parent node includes its remaining descendants, their transitions and task anchors. These effects show in the differences before acceptance.
 
 ### Reading a level and changing a sequence over MCP
 

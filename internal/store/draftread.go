@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
@@ -258,6 +259,10 @@ type DraftRead struct {
 // version from, with Part "changes" what each change does (changeDetail), or with Part "rule_changes" all the rows
 // of the assumptions. With a cursor the answer is only the next page of that list. Full gives the whole draft as it
 // is stored, every changed element whole before and after.
+//
+// A new version replaces the whole list of operations, so the operations come all at once when they fit the answer
+// (Page.Fitting), and a page that leaves some for the next one says so in note: a version written from one page
+// would drop the rest (leftOut refuses it).
 func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
 	part, err := choice(ctx, q.Part, "part", DraftParts)
 	if err != nil {
@@ -304,5 +309,16 @@ func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
 		}
 	}
 	budget := max(PageBudget-Size(out), PageBudget/6)
-	return q.Page.Paged(ctx, out, part, items, budget)
+	if part != "operations" && part != "unit_operations" {
+		return q.Page.Paged(ctx, out, part, items, budget)
+	}
+	if _, err := q.Page.Fitting(ctx, out, part, items, budget); err != nil {
+		return nil, err
+	}
+	if Has(out, "next_cursor") {
+		out.Set("note", t(ctx, "This page holds {count} of the {total} operations of the draft. A new version replaces "+
+			"the whole list: read every page with cursor before you send one.",
+			i18n.P{"count": out.Value("count"), "total": out.Value("total")}))
+	}
+	return out, nil
 }
