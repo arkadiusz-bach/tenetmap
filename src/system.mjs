@@ -249,6 +249,68 @@ export function assumptionRows(ix) {
   return rows;
 }
 
+/** The first paragraph of a Markdown description as plain text, for a short preview in a list. */
+export function leadText(markdown) {
+  const text = String(markdown || '').trim();
+  const first = text.split(/\n\s*\n|\n(?=#)/)[0];
+  return first
+    .replace(/^#+\s*/, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Markdown with its headings moved so the highest of them has the given level; fenced code stays as it is. */
+export function headingLevels(markdown, top) {
+  const lines = String(markdown || '').split('\n');
+  const level = (l) => {
+    const m = /^(#{1,6}) /.exec(l);
+    return m ? m[1].length : 0;
+  };
+  let fence = false;
+  let least = 7;
+  for (const l of lines) {
+    if (l.trim().startsWith('```')) fence = !fence;
+    else if (!fence && level(l)) least = Math.min(least, level(l));
+  }
+  if (least === 7) return lines.join('\n');
+  fence = false;
+  return lines
+    .map((l) => {
+      if (l.trim().startsWith('```')) {
+        fence = !fence;
+        return l;
+      }
+      const n = fence ? 0 : level(l);
+      return n ? '#'.repeat(Math.min(6, n - least + top)) + l.slice(n) : l;
+    })
+    .join('\n');
+}
+
+/**
+ * The listed assumptions as one Markdown file, grouped as on the page: each with its id, level, state and place,
+ * the whole description and the reason. The same list gives the same text.
+ */
+export function assumptionsMarkdown(ix, groups, { title, filter, labels }) {
+  const out = ['# ' + title, ''];
+  if (filter) out.push(filter, '');
+  for (const g of groups) {
+    out.push('## ' + (g.key === 'project' ? labels.project : g.title), '');
+    for (const r of g.rows) {
+      out.push('### ' + r.text, '');
+      const meta = [r.id && '`' + r.id + '`', labels.levels[r.level], r.status ? labels.status[r.status] || r.status : r.v,
+        r.level !== 'project' && r.where, r.source, r.decided && labels.decided + ' ' + r.decided].filter(Boolean);
+      out.push(meta.join(' · '), '');
+      if (r.supersededBy) out.push(labels.replaced + ' `' + r.supersededBy + '`', '');
+      if (r.description) out.push(headingLevels(r.description.trim(), 4), '');
+      else if (r.step) out.push(labels.step + ' ' + r.step, '');
+      if (r.why && !(r.description || '').includes(r.why)) out.push('**' + labels.why + '** ' + r.why.trim(), '');
+    }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+}
+
 /** Counts for the menu and the overview. */
 export function counts(ix) {
   const programs = ix.services.filter(isProgram);
@@ -450,7 +512,7 @@ export function draftMarks(ix, changes) {
 }
 
 // The fields of a change worth a line in the list, in the words of the model; unit holds the rest.
-const CHANGE_FIELDS = ['label', 'description', 'parent', 'source', 'target', 'assumptions', 'type', 'relation'];
+const CHANGE_FIELDS = ['label', 'description', 'rationale', 'status', 'superseded_by', 'decided', 'parent', 'source', 'target', 'assumptions', 'type', 'relation'];
 
 /** What changed in one element: the fields of the map and the keys of its unit object, each with before and after. */
 export function changeLines(change) {

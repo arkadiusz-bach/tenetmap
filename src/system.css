@@ -1243,3 +1243,27 @@ button.sys-as.clk:hover {
 .sys-main.aside > .sys-table {
   margin-right: var(--sys-panel-w, 0px);
 }
+.sys-asrow.d-changed {
+  border-left-color: var(--sys-zal);
+}
+.sys-asrow.d-added {
+  border-left-color: var(--sys-plan);
+}
+.sys-panel .sys-md h3 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: none;
+}
+.sys-panel .sys-md p,
+.sys-panel .sys-md li {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.sys-panel .sys-md ul {
+  margin: 0 0 8px;
+}
+.sys-filters-extra {
+  margin-left: auto;
+}

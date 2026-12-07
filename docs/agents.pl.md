@@ -2,6 +2,8 @@
 
 [English](agents.md) · Polski
 
+> **Źródłem prawdy są założenia w Tenetmap** (projekt `tenetmap`, System → Założenia). Każde założenie ma tam pełny opis. Ten plik zostaje jako dotychczasowe omówienie i będzie generowany eksportem (`tenetmap export --md`, pliki `assumptions/*.md`). Zmiany wprowadzaj w aplikacji, nie tutaj.
+
 Mapa Tenetmap jest źródłem prawdy dla założeń projektu. Agent dostaje wiążące założenia z mapy na starcie sesji, a przed każdym poleceniem dowiaduje się o ich zmianach. Tenetmap nie pozwala też zmienić założenia ani oddać pracy na nieaktualnych założeniach bez śladu.
 
 ## Co dostaje agent

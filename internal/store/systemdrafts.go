@@ -74,6 +74,13 @@ func withChanges(data py.Dict, changes []py.Dict) py.Dict {
 func systemChanges(data, proposed py.Dict, changes []py.Dict) []any {
 	before := Index(List(data, "nodes"))
 	after := Index(List(proposed, "nodes"))
+	// The assumptions of the project are the top level of the System's assumptions, so their changes belong here too.
+	rules := map[string]bool{}
+	for _, doc := range []py.Dict{data, proposed} {
+		for _, rule := range Dicts(ProjectAssumptions(List(doc, "nodes"), List(doc, "edges"))) {
+			rules[Str(rule, "id")] = true
+		}
+	}
 	out := []any{}
 	for _, change := range changes {
 		kind, id := Str(change, "kind"), Str(change, "id")
@@ -83,7 +90,7 @@ func systemChanges(data, proposed py.Dict, changes []py.Dict) []any {
 		if look == nil {
 			look = old
 		}
-		if !isSystemElement(kind, id, look, before, after) {
+		if !isSystemElement(kind, id, look, before, after) && !(kind == "node" && rules[id]) {
 			continue
 		}
 		what := "changed"

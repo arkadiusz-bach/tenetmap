@@ -233,3 +233,26 @@ test('every assumption row has its own key, and a project one carries its reason
   assert.deepEqual([a.key, a.why, a.decided], ['as:z-a', 'Because.', '2026-12-05']);
   assert.equal(rows.find((r) => r.id === 'z-b').supersededBy, 'z-a');
 });
+
+test('a list shows the first paragraph of a Markdown description as plain text', async () => {
+  const { leadText } = await import('../src/system.mjs');
+  assert.equal(leadText('Agents get **binding** rules from `the map`.\n\n### Co obowiązuje\n\n- one'), 'Agents get binding rules from the map.');
+  assert.equal(leadText('One line\n### Heading'), 'One line');
+  assert.equal(leadText('See [the docs](https://x.y) now.'), 'See the docs now.');
+});
+
+test('the listed assumptions export as one Markdown file with their whole descriptions', async () => {
+  const { assumptionsMarkdown, headingLevels } = await import('../src/system.mjs');
+  assert.equal(headingLevels('Lead.\n\n### A\n\n```\n### code\n```', 4), 'Lead.\n\n#### A\n\n```\n### code\n```');
+  const mapped = structuredClone(units);
+  mapped.project.assumptions = [
+    { id: 'z-a', t: 'Rule.', d: 'Lead.\n\n### Co obowiązuje\n\n- one', why: 'Because.', src: 'A', status: 'accepted', from: 'map', level: 'project' },
+  ];
+  const mx = indexUnits(mapped);
+  const rows = assumptionRows(mx).filter((r) => r.level === 'project');
+  const groups = [{ key: 'project', rows }];
+  const labels = { project: 'Projekt', levels: { project: 'Projekt' }, status: { accepted: 'Obowiązuje' }, decided: 'z', replaced: 'R', why: 'Dlaczego:', step: 'Krok:' };
+  const md = assumptionsMarkdown(mx, groups, { title: 'Założenia', filter: '', labels });
+  assert.equal(md, '# Założenia\n\n## Projekt\n\n### Rule.\n\n`z-a` · Projekt · Obowiązuje · A\n\nLead.\n\n#### Co obowiązuje\n\n- one\n\n**Dlaczego:** Because.\n');
+  assert.equal(assumptionsMarkdown(mx, groups, { title: 'Założenia', filter: '', labels }), md);
+});

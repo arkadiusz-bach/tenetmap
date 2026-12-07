@@ -211,8 +211,96 @@ func Render(data py.Dict) *ojson.Object {
 	for _, task := range tasks {
 		out.Set("tasks/"+fileID(task.Value("id"))+".md", taskFile(project, task))
 	}
+	for _, n := range projectRules(project) {
+		out.Set("assumptions/"+fileID(n.Value("id"))+".md", assumptionFile(project, n))
+	}
 	return out
 }
+
+// projectRules are the assumptions of the project in the order of the map, the same set as assumptions.md.
+func projectRules(project py.Dict) []py.Dict {
+	nodes := index(list(project.Value("nodes")))
+	var out []py.Dict
+	for _, rule := range store.Dicts(store.ProjectAssumptions(list(project.Value("nodes")), list(project.Value("edges")))) {
+		if n := node(nodes, rule.Value("id")); n != nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// headingLevels moves the headings of a Markdown text so the highest of them gets the given level; fenced code stays.
+func headingLevels(markdown string, top int) string {
+	lines := splitLines(markdown)
+	fence, least := false, 7
+	for _, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		} else if level := headingLevel(l); !fence && level > 0 && level < least {
+			least = level
+		}
+	}
+	if least == 7 {
+		return markdown
+	}
+	fence = false
+	for i, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		} else if level := headingLevel(l); !fence && level > 0 {
+			lines[i] = strings.Repeat("#", min(6, level-least+top)) + l[level:]
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func headingLevel(line string) int {
+	n := len(line) - len(strings.TrimLeft(line, "#"))
+	if n == 0 || n > 6 || len(line) == n || line[n] != ' ' {
+		return 0
+	}
+	return n
+}
+
+// assumptionFile is one assumption as a file with front matter, ready to be committed next to the code: the same text
+// on every export of the same revision.
+func assumptionFile(project py.Dict, n py.Dict) string {
+	nodes := index(list(project.Value("nodes")))
+	status := n.Value("status")
+	if !py.Truthy(status) {
+		status = "accepted"
+	}
+	front := []string{"---", "id: " + py.Str(n.Value("id")), "title: " + yamlString(text(n.Value("label"))),
+		"status: " + py.Str(status), "level: project"}
+	if parent := n.Value("parent"); py.Truthy(parent) {
+		front = append(front, "element: "+py.Str(parent), "place: "+yamlString(path(nodes, parent)))
+	}
+	if py.Truthy(n.Value("decided")) {
+		front = append(front, "date: "+py.Str(n.Value("decided")))
+	}
+	if successor := n.Value("superseded_by"); py.Truthy(successor) {
+		front = append(front, "superseded_by: "+py.Str(successor))
+	}
+	front = append(front, "---", "") // no revision: a file changes only when its assumption does
+	lines := append(front, "# "+py.Str(n.Value("label")), "")
+	if successor := n.Value("superseded_by"); py.Truthy(successor) {
+		label := text(or(node(nodes, successor), "label", ""))
+		if label == "" {
+			label = py.Str(successor)
+		}
+		lines = append(lines, "Superseded by ["+label+"]("+fileID(successor)+".md).", "")
+	}
+	if d := block(n.Value("description")); d != "" {
+		lines = append(lines, headingLevels(d, 2), "")
+	}
+	if r := block(n.Value("rationale")); r != "" && !strings.Contains(block(n.Value("description")), r) {
+		lines = append(lines, "## Rationale", "", headingLevels(r, 3), "")
+	}
+	return finish(lines)
+}
+
+// yamlString quotes a value of the front matter.
+func yamlString(s string) string { return ojson.Dumps(s, 0) }
 
 func readme(data py.Dict, tasks []py.Dict) string {
 	project := dict(data.Value("project"))
@@ -257,6 +345,7 @@ func readme(data py.Dict, tasks []py.Dict) string {
 		"| File | What it holds |",
 		"|---|---|",
 		fmt.Sprintf("| [assumptions.md](assumptions.md) | %d assumptions with their status, rationale and changes |", assumptionCount),
+		"| [assumptions/](assumptions/) | each assumption of the project as its own file with front matter (id, status, level, element, date) |",
 		fmt.Sprintf("| [map.md](map.md) | %d elements of the map and %d arrows, as a tree |", len(nodes), len(list(project.Value("edges")))),
 		fmt.Sprintf("| [tasks.md](tasks.md) | %d tasks: ", len(tasks)) + strings.Join(statusCounts, ", ") + " |",
 		"| [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |",
@@ -424,7 +513,7 @@ func assumptions(project py.Dict) string {
 				lines = append(lines, "Superseded by ["+label+"](#"+py.Str(successor)+").", "")
 			}
 			if block(n.Value("description")) != "" {
-				lines = append(lines, block(n.Value("description")), "")
+				lines = append(lines, headingLevels(block(n.Value("description")), 4), "")
 			}
 			if block(n.Value("rationale")) != "" {
 				lines = append(lines, "**Rationale:** "+block(n.Value("rationale")), "")

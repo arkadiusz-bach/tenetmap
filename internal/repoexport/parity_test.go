@@ -175,3 +175,11 @@ func TestRepoExportParity(t *testing.T) {
 		},
 	})
 }
+
+func TestHeadingLevelsMoveUnderTheTitleAndKeepCode(t *testing.T) {
+	in := "Lead.\n\n### Co obowiązuje\n\n#### Detail\n\n```sh\n### not a heading\n```\n#hashtag"
+	want := "Lead.\n\n## Co obowiązuje\n\n### Detail\n\n```sh\n### not a heading\n```\n#hashtag"
+	if got := headingLevels(in, 2); got != want {
+		t.Fatalf("got %q", got)
+	}
+}

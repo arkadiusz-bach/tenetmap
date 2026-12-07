@@ -376,3 +376,58 @@ func TestTheHistoryOfAnElementNamesEachChange(t *testing.T) {
 		t.Fatal("the history of a function holds that of its steps")
 	}
 }
+
+func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := "z-test"
+	setup := []any{
+		py.NewDict("op", "add", "kind", "node", "id", "z-set", "values", py.NewDict("label", "Założenia", "type", "group", "x", 900, "y", 0)),
+		py.NewDict("op", "add", "kind", "node", "id", rule, "values", py.NewDict("label", "A rule", "type", "assumption",
+			"parent", "z-set", "description", "Text.", "x", 920, "y", 40)),
+	}
+	first, err := Propose(ctx, id, data.Value("revision"), setup, "Ola", "Rules", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decide(ctx, first.Value("id"), first.Value("version"), "approve", "Ola", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if data, err = MapData(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	ops := []any{py.NewDict("op", "update", "kind", "node", "id", rule, "values", py.NewDict("rationale", "Because of the docs."))}
+	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "Reasons", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := UnitsDrafts(ctx, id)
+	if len(List(list, "drafts")) != 1 {
+		t.Fatalf("the draft is listed in the System: %v", JSON(list))
+	}
+	preview, err := UnitsDraft(ctx, id, draft.Value("id"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := Dicts(List(preview, "changes"))
+	if len(changes) != 1 || Str(changes[0], "address") != rule || Str(changes[0], "type") != "assumption" {
+		t.Fatalf("one changed assumption: %v", JSON(changes))
+	}
+	found := false
+	for _, a := range Dicts(List(preview.Value("units").(py.Dict).Value("project").(py.Dict), "assumptions")) {
+		if Str(a, "id") == rule {
+			found = Str(a, "why") == "Because of the docs."
+		}
+	}
+	if !found {
+		t.Fatal("the preview carries the new reason of the assumption")
+	}
+}

@@ -1,14 +1,15 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, GitPullRequest, Info, Layers, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
+import Markdown from './Markdown.jsx';
 import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
-  assumptionTags, changeLines, draftMarks, featureLinks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
@@ -156,7 +157,7 @@ const SCOPE_KINDS = { service: t('Service'), thread: t('Thread'), function: t('F
 const LEVEL_NAMES = { project: t('Project'), service: t('Service'), step: t('Step') };
 
 // Filters of a list: the place in the tree with a search by name, levels, words and active tags, the count and Clear.
-function ListFilters({ ix, f, set, shown, total, levels = true }) {
+function ListFilters({ ix, f, set, shown, total, levels = true, extra = null }) {
   const choices = useMemo(() => scopeChoices(ix), [ix]);
   const nameOf = (c) => c.label + ' · ' + SCOPE_KINDS[c.kind] + (c.within ? ' · ' + c.within : '');
   const [typed, setTyped] = useState('');
@@ -212,6 +213,7 @@ function ListFilters({ ix, f, set, shown, total, levels = true }) {
           onChange={(ev) => set({ ...f, q: ev.target.value })} />
         <span className="sys-count">{t('{shown} of {total}', { shown, total })}</span>
         {busy ? <button type="button" className="btn small" onClick={() => set({ scope: '', levels: new Set(), tags: new Set(), q: '' })}>{t('Clear')}</button> : null}
+        {extra && <span className="sys-filters-extra">{extra}</span>}
       </div>
       {f.tags.size > 0 && (
         <div className="sys-filters-row">
@@ -1083,11 +1085,15 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }
       <h3>{a.text}</h3>
       {a.source && <div className="sys-place">{a.source}</div>}
       <h5>{t('Description')}</h5>
-      <div className="sys-desc">{a.description || (a.step ? t('Step: {name}', { name: a.step }) : t('No description beyond the title.'))}</div>
-      {a.why && (
+      {a.description ? (
+        <Markdown className="sys-desc sys-md">{a.description}</Markdown>
+      ) : (
+        <div className="sys-desc">{a.step ? t('Step: {name}', { name: a.step }) : t('No description beyond the title.')}</div>
+      )}
+      {a.why && !(a.description || '').includes(a.why) && (
         <>
           <h5>{t('Why')}</h5>
-          <div className="sys-desc">{a.why}</div>
+          <Markdown className="sys-desc sys-md">{a.why}</Markdown>
         </>
       )}
       {(a.decided || successor) && (
@@ -1476,7 +1482,7 @@ function StepWindow({ title, steps, sel, win, setWin, onPick }) {
 const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
 const TYPE_NAMES = {
   service: t('Service'), process: t('Process'), thread: t('Thread'), function: t('Function'), action: t('Step'),
-  diagram: t('Exchange step by step'), group: t('System'),
+  diagram: t('Exchange step by step'), group: t('System'), assumption: t('Assumption'),
 };
 const changeKind = (c) =>
   c.kind === 'edge' ? (c.relation === 'sync' ? t('Meeting point of threads') : t('Exchange between services')) : TYPE_NAMES[c.type] || c.type;
@@ -1600,9 +1606,12 @@ function DraftChanges({ ix, changes, onPick }) {
       <tbody>
         {changes.map((c) => {
           const lines = c.change === 'changed' ? changeLines(c) : [];
-          const d = c.change !== 'removed' ? describe(ix, c.address) : null;
+          // An assumption of the project opens in its own panel on the Assumptions page.
+          const rule = c.type === 'assumption' && c.change !== 'removed';
+          const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
+          const pick = rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
           return (
-            <tr key={c.kind + c.address} className={'d-row d-' + c.change + (d ? ' clk' : '')} onClick={() => d && onPick(c.address, d.open)}>
+            <tr key={c.kind + c.address} className={'d-row d-' + c.change + (pick ? ' clk' : '')} onClick={() => pick && pick()}>
               <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
               <td>{changeKind(c)}</td>
               <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
@@ -1892,7 +1901,28 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
     pg = {
       title: t('Assumptions on three levels'),
       lead: t('Project, service and step. Choose a place in the tree to see its assumptions with those of everything inside it; a tag narrows the list.'),
-      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={rows.length} total={all.length} />,
+      tools: (
+        <ListFilters ix={ix} f={filters} set={setFilters} shown={rows.length} total={all.length}
+          extra={
+            <button type="button" className="btn small" disabled={!rows.length} title={t('Download the listed assumptions as one Markdown file')}
+              onClick={() => {
+                const text = assumptionsMarkdown(ix, groups, {
+                  title: t('Assumptions of {name}', { name: ix.units.project?.name || pid }),
+                  filter: rows.length < all.length ? t('{shown} of {total} assumptions, as filtered on the page.', { shown: rows.length, total: all.length }) : '',
+                  labels: {
+                    project: t('Project'), levels: LEVEL_NAMES, status: RULE_LABELS, decided: t('decided'),
+                    replaced: t('Replaced by:'), why: t('Why') + ':', step: t('Step:'),
+                  },
+                });
+                const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+                const link = Object.assign(document.createElement('a'), { href: url, download: 'assumptions-' + pid + '.md' });
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}>
+              <Download size={14} /> {t('Export .md')}
+            </button>
+          } />
+      ),
       body: (
         <div className="sys-aslist" role="list">
           {groups.map((g) => (
@@ -1904,10 +1934,10 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
               {g.rows.map((r) => {
                 const open = sel === r.key && panel;
                 return (
-                  <div key={r.key} role="listitem" className={'sys-asrow' + (open ? ' on' : '')}>
+                  <div key={r.key} role="listitem" className={'sys-asrow' + (open ? ' on' : '') + (r.level === 'project' && marks?.get(r.id) ? ' d-' + marks.get(r.id) : '')}>
                     <button type="button" className="sys-asrow-main" aria-expanded={open} onClick={() => toggleSel(r.key)}>
                       <span className="sys-asrow-title">{r.text}</span>
-                      {(r.description || r.step) && <span className="sys-asrow-desc">{r.description || t('Step: {name}', { name: r.step })}</span>}
+                      {(r.description || r.step) && <span className="sys-asrow-desc">{r.description ? leadText(r.description) : t('Step: {name}', { name: r.step })}</span>}
                       <small className="sys-where">
                         {LEVEL_NAMES[r.level]}{r.level !== 'project' && r.where ? ' · ' + r.where : ''}{r.id ? ' · ' + r.id : ''}
                       </small>
