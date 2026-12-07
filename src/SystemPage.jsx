@@ -263,7 +263,7 @@ const STATE_LABELS = {
   brak: t('not in the code'),
 };
 const STATE_HINTS = {
-  kod: t('Confirmed in the code, with the file and line.'),
+  kod: t('Confirmed in the code, with the file and symbol.'),
   plan: t('From the plan, the roadmap or decisions; to check against the code.'),
   zal: t('Assumed in the model; to check against the code.'),
   brak: t('In the plan, not in the code yet.'),
@@ -294,9 +294,9 @@ const kindLabel = (d) =>
 const CHECKS = {
   service: t('Name the folder and the entry point of the program; confirm that every file of code belongs to this one service.'),
   library: t('List the shared packages and the programs that compile them in.'),
-  thread: t('Name the place where the thread starts (go …, a loop, a handler) with the file and line.'),
+  thread: t('Name the place where the thread starts (go …, a loop, a handler) with the file and symbol.'),
   function: t('Confirm the entry point and the order of the steps in the code.'),
-  step: t('Name the function and the lines of this step; check that its calls match the sequence.'),
+  step: t('Name the function of this step with its file; check that its calls match the sequence.'),
   exchange: t('Name the client and the handler on both sides (route, MCP tool, command).'),
   scenario: t('Go through the scenario in the application and compare the order of the calls.'),
   meeting: t('Name the channel, lock or write through which the threads meet.'),
@@ -2284,7 +2284,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     );
     pg = {
       title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
-      lead: t('What should be in the code, the least certain first. “Confirmed” has its own file and line; “to confirm” names a place nobody checked; “no reference” has none. Ideas, planned and retired elements stand below and do not count.') +
+      lead: t('What should be in the code, the least certain first. “Confirmed” has its own file and symbol; “to confirm” names a place nobody checked; “no reference” has none. Ideas, planned and retired elements stand below and do not count.') +
         (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
       tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length + unbuilt.length} total={every.length + later.length} levels={false} />,
       body: (
@@ -2322,12 +2322,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   // The assumptions carry their state v; every other page shows the two states of the elements.
   const legend = route === 'assumptions' ? (
     <div className="sys-legend">
-      <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
+      <StateBadge v="kod" /> {t('confirmed, with file and symbol')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
       <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
     </div>
   ) : (
     <div className="sys-legend">
-      <CheckBadge state="confirmed" /> {t('its own file and line, checked')} · <CheckBadge state="anchored" /> {t('a place nobody confirmed')} ·{' '}
+      <CheckBadge state="confirmed" /> {t('its own file and symbol, checked')} · <CheckBadge state="anchored" /> {t('a place nobody confirmed')} ·{' '}
       <CheckBadge state="unanchored" /> {t('no place in the code')} · <LifeBadge life="planned" /> {t('not built yet')}
     </div>
   );
