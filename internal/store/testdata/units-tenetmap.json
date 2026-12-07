@@ -1,0 +1,3547 @@
+{
+ "format": "tenetmap-units/1",
+ "about": "Model Tenetmap według usług: usługa → proces → wątek → funkcjonalność → krok. Pola v: kod (potwierdzone w kodzie, ref plik:linia), plan (z planu), zal (założone), brak (tylko w planie). Źródło: prototyp wiki według usług (artefakt QszJBknQyeuEEjXZE88tRs) i ~/tenetmap-views/wiki/tenetmap-units.json; kod sprawdzony przy a901e2c.",
+ "commit": "a901e2c",
+ "participants": {
+  "owner": {
+   "n": "Właściciel",
+   "s": "człowiek w przeglądarce",
+   "svc": "owner"
+  },
+  "web": {
+   "n": "Aplikacja",
+   "s": "React w przeglądarce",
+   "svc": "web"
+  },
+  "agent": {
+   "n": "Agent",
+   "s": "Claude Code / Codex",
+   "svc": "agent"
+  },
+  "hdr": {
+   "n": "mcp-headers",
+   "s": "hook sesji agenta",
+   "svc": "hdr"
+  },
+  "main": {
+   "n": "Gorutyna główna",
+   "s": "serwer",
+   "svc": "srv"
+  },
+  "api": {
+   "n": "Żądania HTTP · API",
+   "s": "serwer, /api",
+   "svc": "srv"
+  },
+  "mcp": {
+   "n": "Żądania HTTP · MCP",
+   "s": "serwer, /mcp",
+   "svc": "srv"
+  },
+  "store": {
+   "n": "Warstwa zapisu",
+   "s": "serwer, store",
+   "svc": "srv"
+  },
+  "bus": {
+   "n": "Odpytywanie",
+   "s": "aplikacja pyta co 3–30 s",
+   "svc": "web"
+  },
+  "gho": {
+   "n": "Pętla GitHuba",
+   "s": "serwer, tor w tle",
+   "svc": "srv"
+  },
+  "asst": {
+   "n": "Rozmowy asystenta",
+   "s": "serwer, tor w tle",
+   "svc": "srv"
+  },
+  "login": {
+   "n": "Logowanie Codex",
+   "s": "serwer, tor w tle",
+   "svc": "srv"
+  },
+  "db": {
+   "n": "SQLite",
+   "s": "plik w wolumenie danych",
+   "svc": "db"
+  },
+  "gh": {
+   "n": "GitHub",
+   "s": "REST API",
+   "svc": "gh"
+  },
+  "ai": {
+   "n": "claude / codex",
+   "s": "proces potomny",
+   "svc": "ai"
+  },
+  "cli": {
+   "n": "tenetmap",
+   "s": "polecenie w terminalu",
+   "svc": "cli"
+  },
+  "git": {
+   "n": "Repozytorium",
+   "s": "git, komputer użytkownika",
+   "svc": "git"
+  },
+  "srv": {
+   "n": "Serwer",
+   "s": "Go, net/http",
+   "svc": "srv"
+  }
+ },
+ "project": {
+  "name": "Tenetmap",
+  "branch": "prototyp w chmurze, bez kodu",
+  "assumptions": [
+   {
+    "id": "P1",
+    "t": "Mapa jest źródłem prawdy dla założeń projektu.",
+    "src": "Roadmapa, rozdz. 4",
+    "v": "plan"
+   },
+   {
+    "id": "P2",
+    "t": "Zmiana założenia wymaga osobnego potwierdzenia przez człowieka.",
+    "src": "Roadmapa, rozdz. 2",
+    "v": "plan"
+   },
+   {
+    "id": "P3",
+    "t": "Agent może ustawić zadaniu najwyżej „Do recenzji”; „Zakończone” nadaje człowiek.",
+    "src": "Roadmapa, etap A.4",
+    "v": "plan"
+   },
+   {
+    "id": "P4",
+    "t": "Tenetmap nie zmienia repozytoriów projektów bez zgody właściciela; pokazuje różnicę.",
+    "src": "Roadmapa, rozdz. 4",
+    "v": "plan"
+   },
+   {
+    "id": "P5",
+    "t": "Serwer nasłuchuje lokalnie, a interfejsu bez logowania nie wystawia się w sieci.",
+    "src": "Roadmapa, etap E.9",
+    "v": "plan"
+   },
+   {
+    "id": "P6",
+    "t": "Każde zadanie ma cel, zakres i kryterium odbioru; agent dopisuje postęp i wynik.",
+    "src": "Instrukcje projektu",
+    "v": "plan"
+   },
+   {
+    "id": "P7",
+    "t": "Wiki ma strukturę 1:1 z kodem: usługa → proces → wątek → funkcjonalność → krok.",
+    "src": "Ustalenia 6.12, pkt 1",
+    "v": "plan"
+   },
+   {
+    "id": "P8",
+    "t": "Ta sama treść nie stoi w dwóch miejscach wiki.",
+    "src": "Ustalenia 6.12, pkt 4",
+    "v": "plan"
+   }
+  ]
+ },
+ "services": [
+  {
+   "id": "srv",
+   "n": "Serwer tenetmap",
+   "sh": "Serwer",
+   "k": "usluga",
+   "tech": "Go 1.26 · net/http · modernc.org/sqlite",
+   "run": "cmd/tenetmap-server, kontener Docker z wolumenem tenetmap_data",
+   "x": 870,
+   "y": 40,
+   "w": 460,
+   "h": 480,
+   "v": "kod",
+   "ref": "go.mod; cmd/tenetmap-server/main.go:29; internal/store/db.go:22",
+   "as": [
+    {
+     "id": "U-srv-1",
+     "t": "Go, net/http, SQLite; kontener serwera ma tylko wolumen z danymi.",
+     "src": "Plan wiki, „Skąd treść”",
+     "v": "plan"
+    },
+    {
+     "id": "U-srv-2",
+     "t": "MCP przez Streamable HTTP pod /mcp; token agenta nie pozwala zatwierdzić zmiany.",
+     "src": "Roadmapa, rozdz. 2",
+     "v": "plan"
+    },
+    {
+     "id": "U-srv-3",
+     "t": "Serwer niczego nie uruchamia sam na repozytorium; nie widzi repozytorium.",
+     "src": "Plan wiki",
+     "v": "plan"
+    },
+    {
+     "id": "U-srv-4",
+     "t": "Serwer jest w Go (go.mod, Go 1.26). docs/roadmap.md:110 nadal mówi o Pythonie, a internal/py/py.go to pozostałość przeniesienia; roadmapę trzeba poprawić.",
+     "src": "Kod a901e2c",
+     "v": "kod"
+    },
+    {
+     "id": "U-srv-5",
+     "t": "Aplikacja nie dostaje zdarzeń na żywo: odpytuje serwer co 3–30 s (setInterval). Brak SSE i WebSocket.",
+     "src": "useAssistant.js:90, AgentAccess.jsx:175, GitHubAccess.jsx:50, AgentUsage.jsx:144",
+     "v": "kod"
+    }
+   ],
+   "procs": [
+    {
+     "id": "serve",
+     "n": "proces: tenetmap-server",
+     "threads": [
+      {
+       "id": "stop",
+       "n": "Zamykanie",
+       "d": "gorutyna czekająca na sygnał",
+       "f": [
+        "srv-stop"
+       ],
+       "ref": "cmd/tenetmap-server/main.go:73",
+       "v": "kod"
+      },
+      {
+       "id": "main",
+       "n": "Gorutyna główna",
+       "d": "Init, pętla GitHuba, Serve",
+       "f": [
+        "srv-main-start"
+       ],
+       "ref": "cmd/tenetmap-server/main.go:29",
+       "v": "kod",
+       "note": "otwiera bazę, słucha na porcie, uruchamia pętlę GitHuba i obsługę żądań; SIGTERM zamyka serwer w 5 s",
+       "src": [
+        "code:cmd/tenetmap-server/main.go:59",
+        "code:cmd/tenetmap-server/main.go:68",
+        "code:cmd/tenetmap-server/main.go:73"
+       ],
+       "features": [
+        {
+         "title": "Start i zamknięcie serwera",
+         "sub": "Init: SQLite i migracje, port, pętla GitHuba, Serve",
+         "fn": "main"
+        }
+       ]
+      },
+      {
+       "id": "gh",
+       "n": "Pętla GitHuba",
+       "d": "tor w tle, co 60 s, wyłącza TENETMAP_GITHUB=off",
+       "f": [
+        "srv-gh-sync"
+       ],
+       "ref": "internal/pulls/views.go:562, :567; pulls.go:46",
+       "v": "kod",
+       "note": "jedna gorutyna: co najmniej co 60 s albo od razu po Wake() czyta pull requesty repozytoriów projektu; TENETMAP_GITHUB=off ją wyłącza",
+       "src": [
+        "code:internal/pulls/views.go:562",
+        "code:internal/pulls/pulls.go:46"
+       ],
+       "features": [
+        {
+         "title": "Synchronizacja pull requestów",
+         "sub": "PR, statusy CI i recenzje; niczego na GitHubie nie zapisuje",
+         "fn": "RunOnce"
+        }
+       ]
+      },
+      {
+       "id": "http",
+       "n": "Żądania HTTP",
+       "d": "gorutyna na żądanie, /api i /mcp",
+       "ref": "server.go:320 ServeHTTP",
+       "v": "kod",
+       "f": [
+        "srv-http-api",
+        "srv-http-claim",
+        "srv-http-result",
+        "srv-http-draft",
+        "srv-http-rules",
+        "srv-http-wiki"
+       ],
+       "par": true,
+       "note": "net/http obsługuje każde żądanie w osobnej gorutynie: API przeglądarki, MCP agentów, hooki, instalację i pliki strony",
+       "src": [
+        "code:internal/server/server.go:320"
+       ],
+       "features": [
+        {
+         "title": "trasy",
+         "sub": "/api/*, /mcp, /api/hook/*, /install.sh, /download/*, pliki strony",
+         "fn": "Server.ServeHTTP"
+        },
+        {
+         "title": "mcp",
+         "sub": "jeden punkt /mcp, Streamable HTTP, token agenta",
+         "fn": "HandleHTTP"
+        },
+        {
+         "title": "hooki",
+         "sub": "spis założeń na starcie, zmiany przed poleceniem",
+         "fn": "SessionStart"
+        },
+        {
+         "title": "zespol",
+         "sub": "tworzenie, podjęcie, dziennik, ruch na tablicy"
+        },
+        {
+         "title": "odbior",
+         "sub": "wynik do odbioru, recenzje agentów"
+        },
+        {
+         "title": "skrzynki",
+         "sub": "co czeka na właściciela i na agenta"
+        },
+        {
+         "title": "transfer",
+         "sub": "eksport do plików i zip, import do innej bazy"
+        },
+        {
+         "title": "ustawienia",
+         "sub": "lista repozytoriów projektu"
+        },
+        {
+         "title": "Asystent i dostęp agentów: start i odczyt",
+         "sub": "start rozmowy, zdarzenia dla przeglądarki, logowanie"
+        },
+        {
+         "title": "Pull requesty przy zadaniach: odczyt",
+         "sub": "widok PR, statusów CI i recenzji z bazy",
+         "code": [
+          "internal/pulls/views.go"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "asst",
+       "n": "Rozmowy asystenta",
+       "d": "gorutyna na rozmowę + czytanie stderr",
+       "f": [
+        "srv-asst-run"
+       ],
+       "ref": "assistant.go:485 StartAssistant, :551 go drive, :375, :402",
+       "v": "kod",
+       "note": "każda wiadomość z panelu to gorutyna drive, która prowadzi proces claude albo codex do końca odpowiedzi",
+       "src": [
+        "code:internal/agents/assistant.go:551",
+        "code:internal/agents/assistant.go:375"
+       ],
+       "features": [
+        {
+         "title": "Prowadzi program agenta",
+         "sub": "polecenie na stdin, zdarzenia JSON ze stdout, limit czasu",
+         "fn": "drive",
+         "code": [
+          "internal/agents/assistant.go"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "login",
+       "n": "Logowanie Codex",
+       "d": "tor na żądanie",
+       "f": [
+        "srv-login-codex"
+       ],
+       "ref": "access.go:413 StartLogin, :446 watch, :385 Wait",
+       "v": "kod",
+       "note": "codex login --device-auth w procesie potomnym; gorutyna czyta link i kod",
+       "src": [
+        "code:internal/agents/access.go:413"
+       ],
+       "features": [
+        {
+         "title": "Logowanie kodem urządzenia",
+         "sub": "link i kod ChatGPT dla panelu Dostęp agentów",
+         "fn": "StartLogin",
+         "code": [
+          "internal/agents/access.go"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "unit": "serwer",
+   "where": "kontener tenetmap, port 8765; dane w wolumenie /data",
+   "code": [
+    "cmd/tenetmap-server/",
+    "internal/"
+   ],
+   "tests": [
+    "contract/",
+    "internal/upgrade/",
+    "internal/paritytest/"
+   ],
+   "data": [
+    "SQLite: internal/store/db.go",
+    "locales/pl.json"
+   ]
+  },
+  {
+   "id": "web",
+   "n": "Aplikacja w przeglądarce",
+   "sh": "Aplikacja",
+   "k": "usluga",
+   "tech": "React 19 · @xyflow/react · Tiptap · esbuild",
+   "run": "src/ budowane do web/app.js, serwowane przez serwer",
+   "x": 400,
+   "y": 40,
+   "w": 300,
+   "h": 240,
+   "v": "kod",
+   "ref": "package.json",
+   "as": [
+    {
+     "id": "U-web-1",
+     "t": "Rysunki to własne komponenty React z SVG, bez nowej biblioteki.",
+     "src": "Plan wiki, „Co powstaje”",
+     "v": "plan"
+    },
+    {
+     "id": "U-web-2",
+     "t": "Każde miejsce, od usługi po krok, ma własny adres.",
+     "src": "Plan wiki",
+     "v": "plan"
+    },
+    {
+     "id": "U-web-3",
+     "t": "Jasny i ciemny motyw; czytelny widok z daleka.",
+     "src": "Ustalenia 6.12, pkt 7",
+     "v": "plan"
+    }
+   ],
+   "procs": [
+    {
+     "id": "tab",
+     "n": "proces: karta przeglądarki",
+     "threads": [
+      {
+       "id": "ui",
+       "n": "Wątek główny JS",
+       "d": "jeden wątek, kroki po kolei",
+       "f": [
+        "web-open",
+        "web-review",
+        "web-tasks",
+        "web-wiki",
+        "web-asst"
+       ]
+      }
+     ]
+    }
+   ],
+   "unit": "przegladarka",
+   "where": "karta przeglądarki właściciela; pliki z serwera (web/)",
+   "code": [
+    "src/",
+    "web/"
+   ],
+   "tests": [
+    "tests/"
+   ]
+  },
+  {
+   "id": "hdr",
+   "n": "mcp-headers",
+   "k": "usluga",
+   "tech": "Go · hook Claude Code i Codex",
+   "run": "uruchamiany przez agenta przy zdarzeniach sesji",
+   "x": 400,
+   "y": 360,
+   "w": 300,
+   "h": 140,
+   "v": "kod",
+   "ref": "cmd/mcp-headers/main.go",
+   "as": [
+    {
+     "id": "U-hdr-1",
+     "t": "Hook jest cienki i nie zależy od ścieżki $HOME/mapaprojektu.",
+     "src": "Roadmapa, etap C.3",
+     "v": "plan"
+    }
+   ],
+   "procs": [
+    {
+     "id": "hookp",
+     "n": "proces: na zdarzenie",
+     "threads": [
+      {
+       "id": "hook",
+       "n": "Jeden wątek",
+       "d": "kroki po kolei",
+       "f": [
+        "hdr-start",
+        "hdr-prompt"
+       ]
+      }
+     ]
+    }
+   ],
+   "unit": "naglowki",
+   "where": "komputer agenta; Claude Code uruchamia go przy połączeniu MCP",
+   "code": [
+    "cmd/mcp-headers/"
+   ]
+  },
+  {
+   "id": "cli",
+   "n": "Polecenie tenetmap",
+   "sh": "CLI",
+   "k": "usluga",
+   "tech": "Go · connect, doctor, export, import",
+   "run": "na komputerze użytkownika (dziś nie ma go w PATH)",
+   "x": 400,
+   "y": 560,
+   "w": 300,
+   "h": 170,
+   "v": "kod",
+   "ref": "cmd/tenetmap/main.go:48–69",
+   "as": [
+    {
+     "id": "U-cli-1",
+     "t": "Czytniki działają w tenetmap na komputerze użytkownika, nie na serwerze.",
+     "src": "Plan wiki, „Skąd treść”",
+     "v": "plan"
+    },
+    {
+     "id": "U-cli-2",
+     "t": "connect pokazuje różnicę i zapisuje pliki dopiero po zgodzie.",
+     "src": "Roadmapa, etap C.3",
+     "v": "plan"
+    }
+   ],
+   "procs": [
+    {
+     "id": "clip",
+     "n": "proces: jedno polecenie",
+     "threads": [
+      {
+       "id": "cli",
+       "n": "Jeden wątek",
+       "d": "kroki po kolei",
+       "f": [
+        "cli-scan",
+        "cli-export",
+        "cli-connect"
+       ]
+      }
+     ]
+    }
+   ],
+   "unit": "cli",
+   "where": "komputer osoby albo agenta; instaluje go /install.sh",
+   "code": [
+    "cmd/tenetmap/",
+    "internal/toml/"
+   ]
+  },
+  {
+   "id": "db",
+   "n": "SQLite",
+   "k": "dane",
+   "tech": "plik w wolumenie danych",
+   "x": 1500,
+   "y": 60,
+   "w": 220,
+   "h": 130,
+   "v": "plan",
+   "as": [
+    {
+     "id": "U-db-1",
+     "t": "Dokument mapy i jego historia osobno od indeksu z repozytorium.",
+     "src": "Plan wiki, „Model danych”",
+     "v": "plan"
+    },
+    {
+     "id": "U-db-2",
+     "t": "Numerowane migracje z testem na kopii starszej bazy.",
+     "src": "Roadmapa, etap E.6",
+     "v": "plan"
+    }
+   ],
+   "procs": []
+  },
+  {
+   "id": "lib",
+   "n": "Biblioteki wspólne",
+   "sh": "Biblioteki",
+   "k": "lib",
+   "tech": "wkompilowane w serwer, CLI i mcp-headers",
+   "x": 870,
+   "y": 590,
+   "w": 220,
+   "h": 110,
+   "v": "zal",
+   "as": [],
+   "procs": [],
+   "unit": "wspolne",
+   "where": "wkompilowane w serwer, polecenie tenetmap i testy",
+   "code": [
+    "assets.go",
+    "internal/ojson/",
+    "internal/py/",
+    "internal/pydiff/"
+   ]
+  },
+  {
+   "id": "ci",
+   "n": "Budowa, testy i CI",
+   "sh": "CI",
+   "k": "lib",
+   "tech": "Dockerfile: frontend, server, runtime, providers, agents, standalone; mcp-client do testów",
+   "x": 1110,
+   "y": 590,
+   "w": 220,
+   "h": 110,
+   "v": "kod",
+   "ref": "Dockerfile:1–59; cmd/mcp-client/main.go",
+   "as": [],
+   "procs": [],
+   "unit": "testy",
+   "where": "komputer dewelopera i GitHub Actions; nigdy w działającej aplikacji",
+   "code": [
+    "tests/e2e/",
+    "cmd/mcp-client/",
+    "internal/mcpclient/"
+   ],
+   "data": [
+    "Dockerfile",
+    "compose.yaml",
+    "compose.agents.yaml",
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "id": "owner",
+   "n": "Właściciel",
+   "k": "zewn",
+   "tech": "człowiek w przeglądarce",
+   "x": 40,
+   "y": 70,
+   "w": 200,
+   "h": 90,
+   "as": [],
+   "procs": [],
+   "unit": "wlasciciel",
+   "where": "przeglądarka na tym komputerze"
+  },
+  {
+   "id": "agent",
+   "n": "Agenci",
+   "k": "zewn",
+   "tech": "Claude Code, Codex przez MCP i API",
+   "x": 40,
+   "y": 390,
+   "w": 200,
+   "h": 100,
+   "as": [],
+   "procs": [],
+   "unit": "agenci",
+   "where": "komputery osób, terminale"
+  },
+  {
+   "id": "git",
+   "n": "Repozytorium",
+   "sh": "git",
+   "k": "zewn",
+   "tech": "git na komputerze użytkownika",
+   "x": 40,
+   "y": 610,
+   "w": 200,
+   "h": 90,
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "gh",
+   "n": "GitHub",
+   "k": "zewn",
+   "tech": "REST API, PR i recenzje",
+   "x": 1500,
+   "y": 290,
+   "w": 220,
+   "h": 90,
+   "as": [],
+   "procs": [],
+   "unit": "github",
+   "where": "github.com"
+  },
+  {
+   "id": "ai",
+   "n": "claude i codex",
+   "k": "zewn",
+   "tech": "procesy potomne panelu",
+   "x": 1500,
+   "y": 440,
+   "w": 220,
+   "h": 90,
+   "as": [],
+   "procs": [],
+   "unit": "programy",
+   "where": "ten sam kontener co serwer, procesy potomne"
+  }
+ ],
+ "functions": [
+  {
+   "id": "srv-main-start",
+   "ref": "main.go:29, Init :59, pulls.Start :68, Serve :78",
+   "svc": "srv",
+   "th": "main",
+   "n": "Start serwera",
+   "entry": "main() w cmd/tenetmap",
+   "v": "kod",
+   "goal": "Serwer gotowy do przyjmowania żądań z aplikacji, agentów i CLI.",
+   "lanes": [
+    "main",
+    "db",
+    "api",
+    "gho",
+    "asst"
+   ],
+   "steps": [
+    {
+     "n": "Wczytaj ustawienia",
+     "lane": "main",
+     "d": "Serwer czyta adres nasłuchu, katalog danych i tokeny z flag oraz zmiennych środowiska.",
+     "seq": [
+      [
+       "main",
+       "main",
+       "flagi + zmienne"
+      ]
+     ],
+     "as": [
+      "Domyślny adres to 127.0.0.1:8765 (z adresu projektu w instrukcjach)."
+     ],
+     "v": "zal"
+    },
+    {
+     "n": "Otwórz bazę i migruj",
+     "lane": "db",
+     "d": "s.Init (main.go:59) otwiera SQLite (modernc.org/sqlite) w wolumenie danych; do sprawdzenia, jak działają migracje.",
+     "seq": [
+      [
+       "main",
+       "db",
+       "open + PRAGMA user_version"
+      ],
+      [
+       "db",
+       "main",
+       "wersja schematu",
+       1
+      ],
+      [
+       "main",
+       "db",
+       "migracje N+1…"
+      ]
+     ],
+     "as": [
+      "Zmiana schematu wchodzi razem z migracją i testem na kopii starszej bazy."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Zarejestruj trasy",
+     "lane": "api",
+     "d": "Router dostaje /api dla aplikacji, /mcp dla agentów i pliki zbudowanej aplikacji React.",
+     "seq": [
+      [
+       "main",
+       "api",
+       "/api, /mcp, /"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Uruchom pętlę GitHuba",
+     "lane": "main",
+     "d": "pulls.Start (main.go:68) uruchamia gorutynę pętli; rozmowy asystenta startują dopiero na żądanie (assistant.go:551). To punkt styku.",
+     "seq": [
+      [
+       "main",
+       "gho",
+       "pulls.Start → go pętla"
+      ]
+     ],
+     "as": [],
+     "v": "kod",
+     "sync": "s1"
+    },
+    {
+     "n": "Nasłuchuj",
+     "lane": "api",
+     "d": "httpServer.Serve (main.go:78); każde żądanie dostaje własną gorutynę na torze „Żądania HTTP”.",
+     "seq": [
+      [
+       "main",
+       "api",
+       "httpServer.Serve()"
+      ]
+     ],
+     "as": [
+      "Każde żądanie działa we własnej gorutynie, więc zapis do bazy musi być bezpieczny przy równoległych żądaniach."
+     ],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "srv-stop",
+   "ref": "cmd/tenetmap-server/main.go:73",
+   "svc": "srv",
+   "th": "stop",
+   "n": "Zamknięcie po sygnale",
+   "entry": "gorutyna w main.go:73",
+   "v": "kod",
+   "goal": "Serwer kończy pracę czysto po sygnale.",
+   "lanes": [
+    "main",
+    "api",
+    "gho",
+    "db"
+   ],
+   "steps": [
+    {
+     "n": "Czekaj na sygnał",
+     "lane": "main",
+     "d": "Osobna gorutyna czeka na SIGINT albo SIGTERM. To punkt styku z gorutyną główną.",
+     "seq": [
+      [
+       "main",
+       "main",
+       "signal.Notify"
+      ]
+     ],
+     "as": [],
+     "v": "kod",
+     "sync": "s5"
+    },
+    {
+     "n": "Zatrzymaj serwer",
+     "lane": "api",
+     "d": "Zamyka serwer HTTP z limitem czasu; do sprawdzenia, czy anuluje pętlę GitHuba i zamyka bazę.",
+     "seq": [
+      [
+       "main",
+       "api",
+       "Shutdown(ctx)"
+      ],
+      [
+       "main",
+       "gho",
+       "cancel()?"
+      ],
+      [
+       "main",
+       "db",
+       "Close()?"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "srv-http-api",
+   "ref": "server.go:320",
+   "svc": "srv",
+   "th": "http",
+   "n": "API mapy dla aplikacji",
+   "entry": "handler GET /api/…/map",
+   "v": "kod",
+   "goal": "Aplikacja dostaje mapę z pracą (zadania, szkice, pytania) i widzi zmiany na żywo.",
+   "lanes": [
+    "web",
+    "api",
+    "store",
+    "db",
+    "bus"
+   ],
+   "steps": [
+    {
+     "n": "Sprawdź Host i Origin",
+     "lane": "api",
+     "d": "Żądanie z obcego hosta albo strony dostaje 403, bo interfejs nie ma logowania.",
+     "seq": [
+      [
+       "web",
+       "api",
+       "GET /api/projects/{id}/map"
+      ],
+      [
+       "api",
+       "api",
+       "Host i Origin lokalne?"
+      ]
+     ],
+     "as": [
+      "API interfejsu sprawdza nagłówki Host i Origin."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Wczytaj dokument mapy",
+     "lane": "store",
+     "d": "Warstwa zapisu czyta dokument mapy projektu i bieżącą rewizję założeń.",
+     "seq": [
+      [
+       "api",
+       "store",
+       "loadMap(projekt)"
+      ],
+      [
+       "store",
+       "db",
+       "SELECT dokument"
+      ],
+      [
+       "db",
+       "store",
+       "JSON + rewizja",
+       1
+      ]
+     ],
+     "as": [
+      "Mapa projektu to jeden dokument JSON (ryzyko przy dużych mapach)."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Dołącz pracę",
+     "lane": "store",
+     "d": "Do odpowiedzi trafiają aktywne zadania, szkice i pytania z licznikami na element; zadanie przypięte do dwóch dzieci grupy liczy się raz.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "SELECT zadania, szkice, pytania"
+      ],
+      [
+       "store",
+       "api",
+       "mapa + praca",
+       1
+      ]
+     ],
+     "as": [
+      "Liczniki zliczają unikalne zadania."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Odeślij; aplikacja odpytuje",
+     "lane": "bus",
+     "d": "Odpowiedź JSON. Aplikacja nie ma strumienia zdarzeń: odpytuje serwer co 3–30 s.",
+     "seq": [
+      [
+       "api",
+       "web",
+       "200 JSON",
+       1
+      ],
+      [
+       "bus",
+       "api",
+       "GET ponownie (setInterval)"
+      ]
+     ],
+     "as": [
+      "Brak SSE i WebSocket; zmiany widać po kolejnym odpytaniu."
+     ],
+     "v": "kod"
+    }
+   ]
+  },
+  {
+   "id": "srv-http-claim",
+   "ref": "mcp.go:384 → store/tasks.go:421",
+   "svc": "srv",
+   "th": "http",
+   "n": "Podjęcie zadania",
+   "entry": "narzędzie MCP claim_task",
+   "v": "kod",
+   "goal": "Dokładnie jeden agent zajmuje zadanie i wie, na której rewizji założeń pracuje.",
+   "lanes": [
+    "agent",
+    "mcp",
+    "store",
+    "db"
+   ],
+   "steps": [
+    {
+     "n": "Uwierzytelnij agenta",
+     "lane": "mcp",
+     "d": "Token z nagłówka Authorization jest porównywany ze skrótem w bazie; odwołany token daje 401.",
+     "seq": [
+      [
+       "agent",
+       "mcp",
+       "tools/call claim_task"
+      ],
+      [
+       "mcp",
+       "store",
+       "agentZTokenu()"
+      ],
+      [
+       "store",
+       "db",
+       "SELECT uczestnik WHERE skrót"
+      ]
+     ],
+     "as": [
+      "Baza przechowuje skróty tokenów, nie same tokeny."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Zajmij zadanie atomowo",
+     "lane": "store",
+     "d": "Jedno UPDATE z warunkiem „nikt nie podjął” w transakcji; z dwóch agentów wygrywa dokładnie jeden.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "UPDATE task … WHERE claimed_by IS NULL"
+      ],
+      [
+       "db",
+       "store",
+       "1 albo 0 wierszy",
+       1
+      ]
+     ],
+     "as": [
+      "Dwaj agenci próbują podjąć to samo zadanie: wygrywa dokładnie jeden.",
+      "Sprawdza też zależności zadania i limit zadań w toku na osobę."
+     ],
+     "v": "kod"
+    },
+    {
+     "n": "Zapamiętaj rewizję założeń",
+     "lane": "store",
+     "d": "Zadanie dostaje claimed_revision i claimed_assumptions dla swoich kotwic; porównuje je zgłoszenie wyniku.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "zapis claimed_revision, claimed_assumptions"
+      ]
+     ],
+     "as": [],
+     "v": "kod"
+    },
+    {
+     "n": "Zwróć kontekst",
+     "lane": "mcp",
+     "d": "Agent dostaje opis zadania i założenia elementów, do których zadanie jest przypięte.",
+     "seq": [
+      [
+       "mcp",
+       "agent",
+       "zadanie + założenia elementów",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "srv-http-result",
+   "ref": "mcp.go:418 → store/tasks.go:773; update_task done → forbidden tasks.go:510",
+   "svc": "srv",
+   "th": "http",
+   "n": "Zgłoszenie wyniku",
+   "entry": "narzędzie MCP record_result",
+   "v": "kod",
+   "goal": "Wynik agenta czeka na odbiór człowieka i nie przechodzi, gdy założenia zmieniły się w trakcie pracy.",
+   "lanes": [
+    "agent",
+    "mcp",
+    "store",
+    "db",
+    "bus"
+   ],
+   "steps": [
+    {
+     "n": "Uwierzytelnij agenta",
+     "lane": "mcp",
+     "d": "Ten sam mechanizm co przy podjęciu zadania: token, skrót, uczestnik.",
+     "seq": [
+      [
+       "agent",
+       "mcp",
+       "tools/call record_result"
+      ],
+      [
+       "mcp",
+       "store",
+       "agentZTokenu()"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Sprawdź wykonawcę",
+     "lane": "store",
+     "d": "Wynik może zgłosić tylko agent, który podjął zadanie.",
+     "seq": [
+      [
+       "mcp",
+       "store",
+       "loadTask(id)"
+      ],
+      [
+       "store",
+       "db",
+       "SELECT task"
+      ],
+      [
+       "db",
+       "store",
+       "zadanie",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Porównaj rewizję założeń",
+     "lane": "store",
+     "d": "Jeżeli założenia elementów zadania zmieniły się od podjęcia, serwer odrzuca wynik i podaje, co się zmieniło.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "max(claimed_revision, rules_revision, podana)"
+      ],
+      [
+       "store",
+       "mcp",
+       "ruleDrift: konflikt + lista zmian",
+       1,
+       "alt"
+      ]
+     ],
+     "as": [
+      "Wynik zadania jest odrzucany, gdy założenia zmieniły się w trakcie pracy."
+     ],
+     "v": "kod",
+     "dec": "założenia bez zmian?"
+    },
+    {
+     "n": "Ustaw „Do recenzji”",
+     "lane": "store",
+     "d": "Token agenta nie może nadać statusu „Zakończone”; wynik czeka na odbiór.",
+     "seq": [
+      [
+       "store",
+       "store",
+       "status = review"
+      ]
+     ],
+     "as": [
+      "update_task ze statusem done zwraca forbidden (tasks.go:510); status review przez update_task też jest odrzucany (:506)."
+     ],
+     "v": "kod"
+    },
+    {
+     "n": "Zapisz w transakcji",
+     "lane": "db",
+     "d": "Wynik z commitami i testami, komentarz i wpis historii zapisują się razem albo wcale.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "BEGIN · UPDATE task · INSERT wynik, historia · COMMIT"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Powiadom aplikację",
+     "lane": "bus",
+     "d": "Zdarzenie „wynik do odbioru” trafia do strumienia; aplikacja pokazuje je w „Czeka na mnie”.",
+     "seq": [
+      [
+       "store",
+       "bus",
+       "stan task.review (odczyt przy odpytaniu)"
+      ],
+      [
+       "mcp",
+       "agent",
+       "ok: do recenzji",
+       1
+      ]
+     ],
+     "as": [
+      "„Czeka na mnie” zbiera szkice, wyniki do odbioru i pytania."
+     ],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "srv-http-draft",
+   "ref": "mcp.go:432 → proposals.go:274; POST /api/decision server.go:856 → proposals.go:361",
+   "svc": "srv",
+   "th": "http",
+   "n": "Szkic zmiany i zatwierdzenie",
+   "entry": "propose_map_change, POST approve",
+   "v": "kod",
+   "goal": "Każda zmiana mapy przechodzi przez szkic, który zatwierdza człowiek.",
+   "lanes": [
+    "agent",
+    "mcp",
+    "store",
+    "db",
+    "bus",
+    "api",
+    "web",
+    "owner"
+   ],
+   "steps": [
+    {
+     "n": "Przyjmij szkic",
+     "lane": "mcp",
+     "d": "propose_map_change zapisuje szkic obejmujący wiele poddiagramów; mapa się nie zmienia.",
+     "seq": [
+      [
+       "agent",
+       "mcp",
+       "propose_map_change(zmiany)"
+      ],
+      [
+       "mcp",
+       "store",
+       "createDraft()"
+      ],
+      [
+       "store",
+       "db",
+       "INSERT szkic"
+      ]
+     ],
+     "as": [
+      "Token agenta nie pozwala zatwierdzić zmiany."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Policz różnicę",
+     "lane": "store",
+     "d": "Serwer liczy różnicę względem bieżącej rewizji i osobno wypisuje zmiany założeń.",
+     "seq": [
+      [
+       "store",
+       "store",
+       "diff(rewizja, szkic)"
+      ],
+      [
+       "store",
+       "bus",
+       "stan draft.new (odczyt przy odpytaniu)"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Pokaż recenzję",
+     "lane": "web",
+     "d": "Aplikacja pokazuje różnice na mapie i na liście.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "otwiera „Czeka na mnie”"
+      ],
+      [
+       "web",
+       "api",
+       "GET /api/drafts/{id}"
+      ],
+      [
+       "api",
+       "web",
+       "różnica",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Zatwierdź wersję",
+     "lane": "api",
+     "d": "Właściciel zatwierdza konkretną wersję szkicu; zmiana założeń wymaga osobnego potwierdzenia.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "Zatwierdź + potwierdź założenia"
+      ],
+      [
+       "web",
+       "api",
+       "POST /api/decision {approve, base_revision, confirm_rules}"
+      ],
+      [
+       "api",
+       "store",
+       "Decide() proposals.go:361"
+      ]
+     ],
+     "as": [
+      "Decyzja idzie przez API, nie przez MCP; recenzentem jest właściciel (ownerName).",
+      "Bez confirm_rules zmiana założeń jest odrzucana (proposals.go:420); inna base_revision też (:428)."
+     ],
+     "v": "kod",
+     "dec": "zatwierdzić?"
+    },
+    {
+     "n": "Podbij rewizję",
+     "lane": "store",
+     "d": "Mapa dostaje nową rewizję (proposals.go:438); zadania ze zmienionymi założeniami dostają znacznik „Do ponownego sprawdzenia”.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "UPDATE mapa · rewizja+1 · znaczniki zadań"
+      ],
+      [
+       "store",
+       "bus",
+       "stan map.revision (odczyt przy odpytaniu)"
+      ]
+     ],
+     "as": [
+      "Zadanie pokazuje rewizję, na której agent pracował."
+     ],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "srv-http-rules",
+   "ref": "mcp.go:327 → rules.go:231; mcp.go:330 → check.go:255",
+   "svc": "srv",
+   "th": "http",
+   "n": "Założenia dla agenta",
+   "entry": "get_rules, check_change",
+   "v": "kod",
+   "goal": "Agent zna wiążące założenia bez czytania całej mapy.",
+   "lanes": [
+    "agent",
+    "mcp",
+    "store",
+    "db"
+   ],
+   "steps": [
+    {
+     "n": "Podaj spis założeń",
+     "lane": "mcp",
+     "d": "get_rules zwraca założenia o statusie „Obowiązuje” z numerem rewizji, dla projektu albo elementu.",
+     "seq": [
+      [
+       "agent",
+       "mcp",
+       "get_rules(element?)"
+      ],
+      [
+       "mcp",
+       "store",
+       "rules(rewizja)"
+      ],
+      [
+       "store",
+       "db",
+       "SELECT założenia, status = obowiązuje"
+      ],
+      [
+       "mcp",
+       "agent",
+       "spis + rewizja",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Dopasuj zmianę",
+     "lane": "store",
+     "d": "check_change porównuje słowa opisu zmiany z założeniami; synonimów nie łączy.",
+     "seq": [
+      [
+       "agent",
+       "mcp",
+       "check_change(opis, pliki)"
+      ],
+      [
+       "mcp",
+       "store",
+       "dopasuj słowa"
+      ],
+      [
+       "store",
+       "mcp",
+       "pasujące założenia",
+       1
+      ]
+     ],
+     "as": [
+      "Dopasowanie jest słowne; opcja wektorowa to etap C.5."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Wskaż elementy wiki",
+     "lane": "mcp",
+     "d": "Plan: odpowiedź check_change poda też elementy wiki, których dotyczy zmiana. Dziś tego nie ma.",
+     "seq": [
+      [
+       "mcp",
+       "agent",
+       "założenia + elementy wiki",
+       1
+      ]
+     ],
+     "as": [
+      "Ustalenia 6.12, pkt 9."
+     ],
+     "v": "brak"
+    }
+   ]
+  },
+  {
+   "id": "srv-http-wiki",
+   "svc": "srv",
+   "th": "http",
+   "n": "Strona wiki dla agenta",
+   "entry": "get_wiki_page (nowe)",
+   "v": "brak",
+   "goal": "Agent przed pracą czyta stronę elementu, do którego przypięte jest zadanie.",
+   "lanes": [
+    "agent",
+    "mcp",
+    "store",
+    "db"
+   ],
+   "steps": [
+    {
+     "n": "Znajdź element po adresie",
+     "lane": "mcp",
+     "d": "Stały adres elementu (np. k-srv-http-result-3) jest kotwicą zadania i strony.",
+     "seq": [
+      [
+       "agent",
+       "mcp",
+       "get_wiki_page(adres)"
+      ],
+      [
+       "mcp",
+       "store",
+       "element(adres)"
+      ]
+     ],
+     "as": [
+      "Każdy element ma stały adres, który jest kotwicą zadania."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Zbierz trzy poziomy założeń",
+     "lane": "store",
+     "d": "Do strony trafiają założenia projektu, usługi i kroku, każde ze źródłem.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "SELECT założenia: projekt, usługa, krok"
+      ]
+     ],
+     "as": [
+      "Każde założenie stoi na dokładnie jednym poziomie."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Dołącz zadania i rozjazdy",
+     "lane": "store",
+     "d": "Zadania elementu i rozjazdy z kodem, np. plik bez usługi albo krok bez kodu.",
+     "seq": [
+      [
+       "store",
+       "db",
+       "SELECT zadania, problemy"
+      ],
+      [
+       "mcp",
+       "agent",
+       "strona: opis, sekwencja, założenia, zadania",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "srv-gh-sync",
+   "ref": "pulls/views.go:562",
+   "svc": "srv",
+   "th": "gh",
+   "n": "Synchronizacja z GitHubem",
+   "entry": "pętla w gorutynie",
+   "v": "kod",
+   "goal": "Stan PR i recenzji jest widoczny przy zadaniach.",
+   "lanes": [
+    "gho",
+    "gh",
+    "store",
+    "db",
+    "bus"
+   ],
+   "steps": [
+    {
+     "n": "Czekaj na takt",
+     "lane": "gho",
+     "d": "Pętla budzi się co 60 s (pulls.go:46); TENETMAP_GITHUB=off ją wyłącza.",
+     "seq": [
+      [
+       "gho",
+       "gho",
+       "ticker 60 s"
+      ]
+     ],
+     "as": [],
+     "v": "kod"
+    },
+    {
+     "n": "Pobierz stan PR",
+     "lane": "gh",
+     "d": "Odczyt PR, recenzji i scalenia dla zadań, które mają powiązany PR.",
+     "seq": [
+      [
+       "gho",
+       "gh",
+       "GET /repos/…/pulls/{n}"
+      ],
+      [
+       "gh",
+       "gho",
+       "stan, recenzje",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Zapisz stan",
+     "lane": "store",
+     "d": "Zapis idzie przez tę samą warstwę zapisu co żądania HTTP. To punkt styku z torem żądań.",
+     "seq": [
+      [
+       "gho",
+       "store",
+       "savePR()"
+      ],
+      [
+       "store",
+       "db",
+       "UPDATE pr"
+      ]
+     ],
+     "as": [],
+     "v": "zal",
+     "sync": "s3"
+    },
+    {
+     "n": "Powiadom",
+     "lane": "bus",
+     "d": "Zdarzenie o zmianie PR trafia do aplikacji.",
+     "seq": [
+      [
+       "store",
+       "bus",
+       "stan pr.updated (odczyt przy odpytaniu)"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "srv-asst-run",
+   "ref": "assistant.go:485, :551, :375",
+   "svc": "srv",
+   "th": "asst",
+   "n": "Rozmowa z asystentem",
+   "entry": "obsługa rozmów",
+   "v": "kod",
+   "goal": "Agent w panelu zmienia wybrany zakres mapy, a właściciel widzi postęp.",
+   "lanes": [
+    "api",
+    "asst",
+    "store",
+    "ai",
+    "bus"
+   ],
+   "steps": [
+    {
+     "n": "Przyjmij prośbę",
+     "lane": "asst",
+     "d": "Żądanie z aplikacji przekazuje prośbę i zakres przez kanał do toru rozmów. To punkt styku.",
+     "seq": [
+      [
+       "api",
+       "asst",
+       "kanał: nowa rozmowa (zakres, prośba)"
+      ]
+     ],
+     "as": [],
+     "v": "zal",
+     "sync": "s2"
+    },
+    {
+     "n": "Zbierz zakres",
+     "lane": "store",
+     "d": "Wybrany zakres, sąsiednie elementy i pasujące założenia zamiast całej mapy.",
+     "seq": [
+      [
+       "asst",
+       "store",
+       "zakres + check_change"
+      ],
+      [
+       "store",
+       "asst",
+       "kontekst",
+       1
+      ]
+     ],
+     "as": [
+      "Panel nie wysyła całej mapy (ok. 300 KB przy Crease)."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Uruchom agenta",
+     "lane": "ai",
+     "d": "Serwer uruchamia claude albo codex jako proces potomny z podłączonym MCP.",
+     "seq": [
+      [
+       "asst",
+       "ai",
+       "exec claude / codex (prompt, MCP)"
+      ]
+     ],
+     "as": [
+      "Dostawca: Claude albo Codex, wybierany w panelu."
+     ],
+     "v": "zal"
+    },
+    {
+     "n": "Przekaż postęp",
+     "lane": "bus",
+     "d": "Linie postępu idą do strumienia zdarzeń aplikacji.",
+     "seq": [
+      [
+       "ai",
+       "asst",
+       "postęp",
+       1
+      ],
+      [
+       "asst",
+       "bus",
+       "stan chat.progress (odczyt przy odpytaniu)"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Pilnuj limitu",
+     "lane": "asst",
+     "d": "Konfigurowalny limit czasu i anulowanie z aplikacji kończą proces.",
+     "seq": [
+      [
+       "asst",
+       "ai",
+       "kill przy limicie albo anulowaniu",
+       0,
+       "alt"
+      ]
+     ],
+     "as": [
+      "Dziś limit 90 s; ma być konfigurowalny."
+     ],
+     "v": "plan",
+     "dec": "w limicie?"
+    },
+    {
+     "n": "Zapisz odpowiedź",
+     "lane": "store",
+     "d": "Odpowiedź trafia do rozmowy, a zmiany mapy jako szkic do recenzji.",
+     "seq": [
+      [
+       "asst",
+       "store",
+       "zapisz odpowiedź + szkic"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "srv-login-codex",
+   "ref": "access.go:413",
+   "svc": "srv",
+   "th": "login",
+   "n": "Logowanie Codex",
+   "entry": "POST /api/codex/login",
+   "v": "kod",
+   "goal": "Codex jest zalogowany, zanim panel go uruchomi.",
+   "lanes": [
+    "api",
+    "login",
+    "ai",
+    "store"
+   ],
+   "steps": [
+    {
+     "n": "Rozpocznij logowanie",
+     "lane": "login",
+     "d": "Aplikacja prosi o logowanie; serwer startuje osobny tor, żeby nie blokować żądania.",
+     "seq": [
+      [
+       "api",
+       "login",
+       "start logowania"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Pokaż kod urządzenia",
+     "lane": "ai",
+     "d": "codex podaje adres i kod, które aplikacja pokazuje właścicielowi.",
+     "seq": [
+      [
+       "login",
+       "ai",
+       "codex login (kod urządzenia)"
+      ],
+      [
+       "ai",
+       "login",
+       "adres + kod",
+       1
+      ],
+      [
+       "login",
+       "api",
+       "pokaż kod",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Czekaj na potwierdzenie",
+     "lane": "login",
+     "d": "Tor czeka, aż właściciel potwierdzi logowanie w przeglądarce.",
+     "seq": [
+      [
+       "login",
+       "ai",
+       "czekaj na koniec"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Zapisz stan",
+     "lane": "store",
+     "d": "Stan „zalogowany” czyta potem tor rozmów asystenta. To punkt styku.",
+     "seq": [
+      [
+       "login",
+       "store",
+       "codex: zalogowany"
+      ]
+     ],
+     "as": [],
+     "v": "zal",
+     "sync": "s4"
+    }
+   ]
+  },
+  {
+   "id": "web-open",
+   "svc": "web",
+   "th": "ui",
+   "n": "Otwarcie mapy",
+   "entry": "main.tsx → App",
+   "v": "zal",
+   "goal": "Właściciel widzi mapę projektu z pracą.",
+   "lanes": [
+    "owner",
+    "web",
+    "api",
+    "bus"
+   ],
+   "steps": [
+    {
+     "n": "Odczytaj projekt z adresu",
+     "lane": "web",
+     "d": "Parametr ?project= wybiera projekt, np. tenetmap.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "127.0.0.1:8765/?project=tenetmap"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Pobierz mapę",
+     "lane": "api",
+     "d": "Jedno żądanie zwraca mapę, zadania, szkice i pytania.",
+     "seq": [
+      [
+       "web",
+       "api",
+       "GET mapa"
+      ],
+      [
+       "api",
+       "web",
+       "mapa + praca",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Narysuj widok",
+     "lane": "web",
+     "d": "Atlas, Przekrój albo Przepływ, z postępem na kartach i nagłówkach grup.",
+     "seq": [
+      [
+       "web",
+       "web",
+       "render SVG"
+      ]
+     ],
+     "as": [
+      "Trzy widoki, jasny i ciemny motyw."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Słuchaj zmian",
+     "lane": "bus",
+     "d": "Zdarzenia aktualizują karty bez odświeżania strony.",
+     "seq": [
+      [
+       "web",
+       "bus",
+       "subskrypcja"
+      ],
+      [
+       "bus",
+       "web",
+       "zdarzenia",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "web-review",
+   "svc": "web",
+   "th": "ui",
+   "n": "Recenzja szkicu",
+   "entry": "widok recenzji",
+   "v": "plan",
+   "goal": "Właściciel zatwierdza konkretną wersję zmian.",
+   "lanes": [
+    "owner",
+    "web",
+    "api"
+   ],
+   "steps": [
+    {
+     "n": "Otwórz „Czeka na mnie”",
+     "lane": "web",
+     "d": "Lista szkiców, wyników do odbioru i pytań.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "Czeka na mnie"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Pokaż różnicę",
+     "lane": "web",
+     "d": "Różnice na mapie i na liście, zmiany założeń osobno.",
+     "seq": [
+      [
+       "web",
+       "api",
+       "GET szkic"
+      ],
+      [
+       "api",
+       "web",
+       "różnica",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Zdecyduj",
+     "lane": "api",
+     "d": "Zatwierdź, poproś o poprawki albo odrzuć; założenia potwierdza się osobno.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "decyzja"
+      ],
+      [
+       "web",
+       "api",
+       "POST approve / changes / reject"
+      ]
+     ],
+     "as": [],
+     "v": "plan",
+     "dec": "decyzja"
+    }
+   ]
+  },
+  {
+   "id": "web-tasks",
+   "svc": "web",
+   "th": "ui",
+   "n": "Zadania i odbiór wyniku",
+   "entry": "karta, strzałka, widok pracy",
+   "v": "plan",
+   "goal": "Człowiek rozdziela pracę z mapy i odbiera wyniki.",
+   "lanes": [
+    "owner",
+    "web",
+    "api"
+   ],
+   "steps": [
+    {
+     "n": "Przypnij zadanie",
+     "lane": "web",
+     "d": "Z karty, strzałki albo wiki: wykonawca, recenzent, cel, zakres, kryterium odbioru, zależności.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "Przypnij zadanie"
+      ],
+      [
+       "web",
+       "api",
+       "POST task {kotwice}"
+      ]
+     ],
+     "as": [
+      "Zadanie utworzone przez człowieka zapisuje się od razu."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Śledź postęp",
+     "lane": "web",
+     "d": "Karta pokazuje aktywne zadania, wyniki do odbioru i blokady; ikona odróżnia człowieka od agenta.",
+     "seq": [
+      [
+       "api",
+       "web",
+       "zdarzenia zadań",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Odbierz wynik",
+     "lane": "api",
+     "d": "„Przyjmij wynik” nadaje „Zakończone”; „Poproś o poprawki” wraca do wykonawcy z komentarzem.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "Przyjmij wynik"
+      ],
+      [
+       "web",
+       "api",
+       "POST accept"
+      ]
+     ],
+     "as": [],
+     "v": "plan",
+     "dec": "przyjąć?"
+    }
+   ]
+  },
+  {
+   "id": "web-wiki",
+   "svc": "web",
+   "th": "ui",
+   "n": "Wiki",
+   "entry": "strona Wiki (nowa)",
+   "v": "plan",
+   "goal": "Logika projektu czytana od usług do kroków.",
+   "lanes": [
+    "owner",
+    "web",
+    "api"
+   ],
+   "steps": [
+    {
+     "n": "Spis usług",
+     "lane": "web",
+     "d": "Usługi jako klocki ze strzałkami wymian; zoom semantyczny.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "otwiera Wiki"
+      ],
+      [
+       "web",
+       "api",
+       "GET wiki"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Zejdź niżej",
+     "lane": "web",
+     "d": "Usługa → wątki → funkcjonalność (aktywność) → krok (sekwencja).",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "klik"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Panel z boku",
+     "lane": "web",
+     "d": "Opis strony, założenia trzech poziomów i zadania w panelu, poza diagramem.",
+     "seq": [
+      [
+       "web",
+       "web",
+       "inspektor"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "web-asst",
+   "svc": "web",
+   "th": "ui",
+   "n": "Panel asystenta",
+   "entry": "panel agenta",
+   "v": "zal",
+   "goal": "Prośba do agenta o zmianę zakresu mapy.",
+   "lanes": [
+    "owner",
+    "web",
+    "api",
+    "bus"
+   ],
+   "steps": [
+    {
+     "n": "Wybierz zakres i napisz",
+     "lane": "web",
+     "d": "Właściciel zaznacza elementy i pisze prośbę.",
+     "seq": [
+      [
+       "owner",
+       "web",
+       "prośba + zakres"
+      ],
+      [
+       "web",
+       "api",
+       "POST chat"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Postęp na żywo",
+     "lane": "bus",
+     "d": "Postęp pracy agenta pojawia się w panelu; można anulować.",
+     "seq": [
+      [
+       "bus",
+       "web",
+       "chat.progress",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Szkic do recenzji",
+     "lane": "web",
+     "d": "Zmiany agenta wracają jako szkic do recenzji.",
+     "seq": [
+      [
+       "bus",
+       "web",
+       "draft.new",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "cli-scan",
+   "svc": "cli",
+   "th": "cli",
+   "n": "tenetmap scan",
+   "entry": "podpolecenie scan (planowane)",
+   "v": "brak",
+   "goal": "Serwer ma indeks repozytorium przy konkretnym commicie, bez dostępu do repozytorium.",
+   "lanes": [
+    "cli",
+    "git",
+    "api",
+    "store",
+    "db"
+   ],
+   "steps": [
+    {
+     "n": "Odczytaj HEAD",
+     "lane": "git",
+     "d": "Czyta pliki w stanie z commita HEAD; niezapisane zmiany nie trafiają do indeksu.",
+     "seq": [
+      [
+       "cli",
+       "git",
+       "rev-parse HEAD, ls-tree"
+      ],
+      [
+       "git",
+       "cli",
+       "commit + pliki",
+       1
+      ]
+     ],
+     "as": [
+      "Czytniki działają na komputerze użytkownika, nie na serwerze."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Uruchom czytniki",
+     "lane": "cli",
+     "d": "Markdown, Go (go/parser) i C# dają zdania, funkcje, wywołania i zapytania.",
+     "seq": [
+      [
+       "cli",
+       "cli",
+       "czytniki"
+      ]
+     ],
+     "as": [
+      "Czytniki nic nie wiedzą o konkretnym projekcie."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Wyślij indeks",
+     "lane": "api",
+     "d": "Indeks z numerem commita idzie na serwer.",
+     "seq": [
+      [
+       "cli",
+       "api",
+       "POST indeks {commit}"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Zapisz i przelicz",
+     "lane": "store",
+     "d": "Osobna tabela indeksu; trwałe id zdań; podpisy streszczeń liczone od nowa.",
+     "seq": [
+      [
+       "api",
+       "store",
+       "saveIndex()"
+      ],
+      [
+       "store",
+       "db",
+       "INSERT indeks"
+      ],
+      [
+       "store",
+       "store",
+       "przelicz podpisy"
+      ]
+     ],
+     "as": [
+      "Indeks leży w osobnej tabeli, nie w dokumencie mapy."
+     ],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "cli-export",
+   "ref": "cmd/tenetmap/main.go:66 → internal/repoexport/render.go:182",
+   "svc": "cli",
+   "th": "cli",
+   "n": "tenetmap export --md",
+   "entry": "podpolecenie export",
+   "v": "kod",
+   "goal": "Dokumentacja projektu w Markdown z diagramami Mermaid.",
+   "lanes": [
+    "cli",
+    "api"
+   ],
+   "steps": [
+    {
+     "n": "Pobierz mapę i wiki",
+     "lane": "api",
+     "d": "Dokument mapy i strony wiki z serwera.",
+     "seq": [
+      [
+       "cli",
+       "api",
+       "GET mapa + wiki"
+      ],
+      [
+       "api",
+       "cli",
+       "JSON",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Złóż Markdown",
+     "lane": "cli",
+     "d": "Dziś: Markdown i project.json bez diagramów (repoexport/render.go:182). Plan: bloki usług, aktywności i sekwencje jako Mermaid.",
+     "seq": [
+      [
+       "cli",
+       "cli",
+       "render .md"
+      ]
+     ],
+     "as": [
+      "Eksport rozszerza tenetmap export --md."
+     ],
+     "v": "kod"
+    },
+    {
+     "n": "Zapisz pliki",
+     "lane": "cli",
+     "d": "Pliki trafiają do wskazanego katalogu.",
+     "seq": [
+      [
+       "cli",
+       "cli",
+       "zapis"
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    }
+   ]
+  },
+  {
+   "id": "cli-connect",
+   "ref": "cmd/tenetmap/main.go:48, :56; connect.go, doctor.go",
+   "svc": "cli",
+   "th": "cli",
+   "n": "tenetmap connect i doctor",
+   "entry": "podpolecenia connect, doctor",
+   "v": "kod",
+   "goal": "Repozytorium podłączone jednym poleceniem.",
+   "lanes": [
+    "cli",
+    "git",
+    "api"
+   ],
+   "steps": [
+    {
+     "n": "Pokaż różnicę",
+     "lane": "cli",
+     "d": "Przygotowuje .claude/settings.json, .codex/hooks.json i .mcp.json i pokazuje różnicę.",
+     "seq": [
+      [
+       "cli",
+       "git",
+       "czytaj pliki konfiguracji"
+      ]
+     ],
+     "as": [
+      "Pliki zapisuje dopiero po zgodzie."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Zapisz po zgodzie",
+     "lane": "git",
+     "d": "Zapisuje pliki po potwierdzeniu w terminalu.",
+     "seq": [
+      [
+       "cli",
+       "git",
+       "zapis"
+      ]
+     ],
+     "as": [],
+     "v": "plan",
+     "dec": "zgoda?"
+    },
+    {
+     "n": "Sprawdź połączenie",
+     "lane": "api",
+     "d": "doctor sprawdza serwer, token, hooki i to, czy agent dostaje spis założeń.",
+     "seq": [
+      [
+       "cli",
+       "api",
+       "GET health + get_rules"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "hdr-start",
+   "ref": "cmd/mcp-headers/main.go",
+   "svc": "hdr",
+   "th": "hook",
+   "n": "Spis założeń na starcie sesji",
+   "entry": "hook SessionStart",
+   "v": "plan",
+   "goal": "Agent zaczyna sesję ze spisem wiążących założeń.",
+   "lanes": [
+    "agent",
+    "hdr",
+    "api"
+   ],
+   "steps": [
+    {
+     "n": "Odbierz zdarzenie",
+     "lane": "hdr",
+     "d": "Claude Code albo Codex uruchamia hook i podaje JSON zdarzenia.",
+     "seq": [
+      [
+       "agent",
+       "hdr",
+       "SessionStart (stdin)"
+      ]
+     ],
+     "as": [
+      "Hook pozostaje cienki."
+     ],
+     "v": "plan"
+    },
+    {
+     "n": "Pobierz spis",
+     "lane": "api",
+     "d": "Spis założeń i bieżąca rewizja z serwera.",
+     "seq": [
+      [
+       "hdr",
+       "api",
+       "GET spis + rewizja"
+      ],
+      [
+       "api",
+       "hdr",
+       "spis",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "zal"
+    },
+    {
+     "n": "Wstrzyknij do kontekstu",
+     "lane": "hdr",
+     "d": "Spis trafia do kontekstu sesji agenta.",
+     "seq": [
+      [
+       "hdr",
+       "agent",
+       "additionalContext",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    }
+   ]
+  },
+  {
+   "id": "hdr-prompt",
+   "svc": "hdr",
+   "th": "hook",
+   "n": "Podpowiedź przy poleceniu",
+   "entry": "hook UserPromptSubmit",
+   "v": "plan",
+   "goal": "Agent widzi pasujące założenia i zmianę rewizji przy każdym poleceniu.",
+   "lanes": [
+    "agent",
+    "hdr",
+    "mcp"
+   ],
+   "steps": [
+    {
+     "n": "Odbierz polecenie",
+     "lane": "hdr",
+     "d": "Hook dostaje treść polecenia użytkownika.",
+     "seq": [
+      [
+       "agent",
+       "hdr",
+       "UserPromptSubmit"
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Dopasuj założenia",
+     "lane": "mcp",
+     "d": "check_change dla treści polecenia.",
+     "seq": [
+      [
+       "hdr",
+       "mcp",
+       "check_change(treść)"
+      ],
+      [
+       "mcp",
+       "hdr",
+       "pasujące",
+       1
+      ]
+     ],
+     "as": [],
+     "v": "plan"
+    },
+    {
+     "n": "Ostrzeż o nowej rewizji",
+     "lane": "hdr",
+     "d": "Gdy rewizja założeń zmieniła się od startu sesji, agent dostaje ostrzeżenie z różnicą.",
+     "seq": [
+      [
+       "hdr",
+       "agent",
+       "pasujące + ostrzeżenie",
+       1
+      ]
+     ],
+     "as": [
+      "Dziś ostrzeżenie dostają tylko agenci przez hook."
+     ],
+     "v": "plan"
+    }
+   ]
+  }
+ ],
+ "sync": [
+  {
+   "id": "s5",
+   "a": [
+    "stop",
+    "srv-stop"
+   ],
+   "b": [
+    "main",
+    "srv-main-start"
+   ],
+   "t": "Gorutyna zamykania czeka na sygnał i zatrzymuje serwer uruchomiony przez gorutynę główną.",
+   "k": "sygnał + Shutdown",
+   "v": "kod"
+  },
+  {
+   "id": "s1",
+   "a": [
+    "main",
+    "srv-main-start"
+   ],
+   "b": [
+    "gh",
+    "srv-gh-sync"
+   ],
+   "t": "Gorutyna główna uruchamia pętlę GitHuba przez pulls.Start (main.go:68).",
+   "k": "go",
+   "v": "kod"
+  },
+  {
+   "id": "s3",
+   "a": [
+    "gh",
+    "srv-gh-sync"
+   ],
+   "b": [
+    "http",
+    "srv-http-api"
+   ],
+   "t": "Pętla GitHuba i żądania HTTP zapisują przez tę samą warstwę zapisu; SQLite i blokada porządkują zapisy.",
+   "k": "wspólna baza"
+  },
+  {
+   "id": "s2",
+   "a": [
+    "http",
+    "srv-http-api"
+   ],
+   "b": [
+    "asst",
+    "srv-asst-run"
+   ],
+   "t": "Żądanie z panelu przekazuje prośbę przez kanał; postęp wraca przez strumień zdarzeń.",
+   "k": "kanał + zdarzenia"
+  },
+  {
+   "id": "s4",
+   "a": [
+    "asst",
+    "srv-asst-run"
+   ],
+   "b": [
+    "login",
+    "srv-login-codex"
+   ],
+   "t": "Tor rozmów czyta stan logowania Codex zapisany przez tor logowania.",
+   "k": "wspólny stan"
+  }
+ ],
+ "exchanges": [
+  {
+   "id": "x-owner-web",
+   "a": "owner",
+   "b": "web",
+   "pr": "interfejs",
+   "w": "kliknięcia, decyzje, recenzje",
+   "pts": [
+    [
+     240,
+     115
+    ],
+    [
+     400,
+     115
+    ]
+   ],
+   "sc": [
+    "zadanie",
+    "szkic",
+    "asystent"
+   ]
+  },
+  {
+   "id": "x-web-srv",
+   "a": "web",
+   "b": "srv",
+   "pr": "HTTP JSON /api, odpytywanie",
+   "w": "mapa, szkice, zadania, decyzje co 3–30 s",
+   "pts": [
+    [
+     700,
+     150
+    ],
+    [
+     870,
+     150
+    ]
+   ],
+   "both": 1,
+   "sc": [
+    "zadanie",
+    "szkic",
+    "asystent"
+   ]
+  },
+  {
+   "id": "x-agent-srv",
+   "a": "agent",
+   "b": "srv",
+   "pr": "MCP, Streamable HTTP /mcp",
+   "w": "get_rules, check_change, zadania, wyniki, szkice",
+   "pts": [
+    [
+     240,
+     470
+    ],
+    [
+     350,
+     470
+    ],
+    [
+     350,
+     530
+    ],
+    [
+     810,
+     530
+    ],
+    [
+     810,
+     330
+    ],
+    [
+     870,
+     330
+    ]
+   ],
+   "lp": [
+    580,
+    530
+   ],
+   "sc": [
+    "sesja",
+    "zadanie",
+    "szkic",
+    "skan"
+   ]
+  },
+  {
+   "id": "x-agent-hdr",
+   "a": "agent",
+   "b": "hdr",
+   "pr": "hook, stdin JSON",
+   "w": "zdarzenie sesji → kontekst",
+   "pts": [
+    [
+     240,
+     425
+    ],
+    [
+     400,
+     425
+    ]
+   ],
+   "both": 1,
+   "sc": [
+    "sesja",
+    "szkic"
+   ]
+  },
+  {
+   "id": "x-hdr-srv",
+   "a": "hdr",
+   "b": "srv",
+   "pr": "HTTP",
+   "w": "spis założeń, rewizja",
+   "pts": [
+    [
+     700,
+     420
+    ],
+    [
+     870,
+     420
+    ]
+   ],
+   "lp": [
+    770,
+    405
+   ],
+   "sc": [
+    "sesja"
+   ]
+  },
+  {
+   "id": "x-cli-srv",
+   "a": "cli",
+   "b": "srv",
+   "pr": "HTTP",
+   "w": "indeks repozytorium, eksport",
+   "pts": [
+    [
+     700,
+     640
+    ],
+    [
+     840,
+     640
+    ],
+    [
+     840,
+     480
+    ],
+    [
+     870,
+     480
+    ]
+   ],
+   "lp": [
+    770,
+    640
+   ],
+   "sc": [
+    "skan"
+   ]
+  },
+  {
+   "id": "x-cli-git",
+   "a": "cli",
+   "b": "git",
+   "pr": "git, pliki",
+   "w": "stan z HEAD",
+   "pts": [
+    [
+     400,
+     665
+    ],
+    [
+     240,
+     665
+    ]
+   ],
+   "sc": [
+    "skan"
+   ]
+  },
+  {
+   "id": "x-srv-db",
+   "a": "srv",
+   "b": "db",
+   "pr": "SQL",
+   "w": "dokument mapy, szkice, zadania, historia, indeks",
+   "pts": [
+    [
+     1330,
+     125
+    ],
+    [
+     1500,
+     125
+    ]
+   ],
+   "both": 1,
+   "sc": [
+    "sesja",
+    "zadanie",
+    "szkic",
+    "skan",
+    "asystent"
+   ]
+  },
+  {
+   "id": "x-srv-gh",
+   "a": "srv",
+   "b": "gh",
+   "pr": "REST",
+   "w": "stan PR, recenzje",
+   "pts": [
+    [
+     1330,
+     335
+    ],
+    [
+     1500,
+     335
+    ]
+   ],
+   "sc": []
+  },
+  {
+   "id": "x-srv-ai",
+   "a": "srv",
+   "b": "ai",
+   "pr": "proces potomny + MCP",
+   "w": "prośba i zakres → postęp, szkic",
+   "pts": [
+    [
+     1330,
+     485
+    ],
+    [
+     1500,
+     485
+    ]
+   ],
+   "both": 1,
+   "sc": [
+    "asystent"
+   ]
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "sesja",
+   "n": "Start sesji agenta",
+   "d": "Agent zaczyna pracę ze spisem założeń i swoją skrzynką.",
+   "lanes": [
+    "agent",
+    "hdr",
+    "srv",
+    "db"
+   ],
+   "m": [
+    [
+     "agent",
+     "hdr",
+     "SessionStart",
+     "hdr-start",
+     1
+    ],
+    [
+     "hdr",
+     "srv",
+     "GET spis założeń + rewizja",
+     "hdr-start",
+     2
+    ],
+    [
+     "srv",
+     "db",
+     "SELECT założenia",
+     "srv-http-rules",
+     1
+    ],
+    [
+     "srv",
+     "hdr",
+     "spis + rewizja",
+     "hdr-start",
+     2,
+     1
+    ],
+    [
+     "hdr",
+     "agent",
+     "additionalContext",
+     "hdr-start",
+     3,
+     1
+    ],
+    [
+     "agent",
+     "srv",
+     "MCP get_inbox, list_work",
+     "srv-http-rules",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "zadanie",
+   "n": "Zadanie od przypięcia do odbioru",
+   "d": "Człowiek przypina zadanie, agent je wykonuje, człowiek odbiera wynik.",
+   "lanes": [
+    "owner",
+    "web",
+    "srv",
+    "db",
+    "agent"
+   ],
+   "m": [
+    [
+     "owner",
+     "web",
+     "Przypnij zadanie (cel, zakres, kryterium)",
+     "web-tasks",
+     1
+    ],
+    [
+     "web",
+     "srv",
+     "POST task",
+     "web-tasks",
+     1
+    ],
+    [
+     "srv",
+     "db",
+     "INSERT task",
+     "web-tasks",
+     1
+    ],
+    [
+     "agent",
+     "srv",
+     "claim_task",
+     "srv-http-claim",
+     1
+    ],
+    [
+     "srv",
+     "db",
+     "UPDATE … WHERE claimed_by IS NULL",
+     "srv-http-claim",
+     2
+    ],
+    [
+     "srv",
+     "agent",
+     "zadanie + założenia",
+     "srv-http-claim",
+     4,
+     1
+    ],
+    [
+     "agent",
+     "srv",
+     "record_result",
+     "srv-http-result",
+     1
+    ],
+    [
+     "srv",
+     "db",
+     "rewizja bez zmian? zapis wyniku",
+     "srv-http-result",
+     3
+    ],
+    [
+     "web",
+     "srv",
+     "odpytanie: wynik do odbioru",
+     "srv-http-result",
+     6
+    ],
+    [
+     "owner",
+     "web",
+     "Przyjmij wynik",
+     "web-tasks",
+     3
+    ],
+    [
+     "web",
+     "srv",
+     "POST accept",
+     "web-tasks",
+     3
+    ],
+    [
+     "srv",
+     "db",
+     "status = zakończone",
+     "web-tasks",
+     3
+    ]
+   ]
+  },
+  {
+   "id": "szkic",
+   "n": "Zmiana założenia przez szkic",
+   "d": "Agent proponuje zmianę, właściciel ją zatwierdza, inni agenci dostają ostrzeżenie.",
+   "lanes": [
+    "agent",
+    "srv",
+    "db",
+    "web",
+    "owner",
+    "hdr"
+   ],
+   "m": [
+    [
+     "agent",
+     "srv",
+     "propose_map_change",
+     "srv-http-draft",
+     1
+    ],
+    [
+     "srv",
+     "db",
+     "INSERT szkic",
+     "srv-http-draft",
+     1
+    ],
+    [
+     "web",
+     "srv",
+     "odpytanie: „Czeka na mnie”",
+     "srv-http-draft",
+     2
+    ],
+    [
+     "owner",
+     "web",
+     "recenzja różnicy",
+     "web-review",
+     2
+    ],
+    [
+     "owner",
+     "web",
+     "Zatwierdź + potwierdź założenie",
+     "web-review",
+     3
+    ],
+    [
+     "web",
+     "srv",
+     "POST /api/decision approve",
+     "srv-http-draft",
+     4
+    ],
+    [
+     "srv",
+     "db",
+     "rewizja + 1, znaczniki zadań",
+     "srv-http-draft",
+     5
+    ],
+    [
+     "agent",
+     "hdr",
+     "kolejne polecenie",
+     "hdr-prompt",
+     1
+    ],
+    [
+     "hdr",
+     "agent",
+     "ostrzeżenie: nowa rewizja",
+     "hdr-prompt",
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "skan",
+   "n": "Skan repozytorium",
+   "d": "tenetmap scan wysyła indeks; streszczenia do odświeżenia trafiają do skrzynki agenta.",
+   "lanes": [
+    "agent",
+    "cli",
+    "git",
+    "srv",
+    "db"
+   ],
+   "m": [
+    [
+     "agent",
+     "cli",
+     "tenetmap scan (hook po zmianie HEAD)",
+     "cli-scan",
+     1
+    ],
+    [
+     "cli",
+     "git",
+     "HEAD + pliki",
+     "cli-scan",
+     1
+    ],
+    [
+     "cli",
+     "cli",
+     "czytniki MD, Go, C#",
+     "cli-scan",
+     2
+    ],
+    [
+     "cli",
+     "srv",
+     "POST indeks {commit}",
+     "cli-scan",
+     3
+    ],
+    [
+     "srv",
+     "db",
+     "INSERT indeks",
+     "cli-scan",
+     4
+    ],
+    [
+     "srv",
+     "srv",
+     "przelicz podpisy",
+     "cli-scan",
+     4
+    ],
+    [
+     "agent",
+     "srv",
+     "get_inbox",
+     "srv-http-rules",
+     1
+    ],
+    [
+     "srv",
+     "agent",
+     "streszczenia do odświeżenia",
+     "srv-http-rules",
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "asystent",
+   "n": "Rozmowa z asystentem w panelu",
+   "d": "Właściciel prosi agenta w panelu; zmiany wracają jako szkic.",
+   "lanes": [
+    "owner",
+    "web",
+    "srv",
+    "ai",
+    "db"
+   ],
+   "m": [
+    [
+     "owner",
+     "web",
+     "prośba + zakres",
+     "web-asst",
+     1
+    ],
+    [
+     "web",
+     "srv",
+     "POST chat",
+     "web-asst",
+     1
+    ],
+    [
+     "srv",
+     "db",
+     "zakres + pasujące założenia",
+     "srv-asst-run",
+     2
+    ],
+    [
+     "srv",
+     "ai",
+     "exec claude / codex",
+     "srv-asst-run",
+     3
+    ],
+    [
+     "ai",
+     "srv",
+     "MCP get_rules",
+     "srv-http-rules",
+     1
+    ],
+    [
+     "ai",
+     "srv",
+     "postęp",
+     "srv-asst-run",
+     4,
+     1
+    ],
+    [
+     "web",
+     "srv",
+     "odpytanie postępu (useAssistant.js:90)",
+     "srv-asst-run",
+     4
+    ],
+    [
+     "ai",
+     "srv",
+     "propose_map_change",
+     "srv-http-draft",
+     1
+    ],
+    [
+     "srv",
+     "web",
+     "szkic do recenzji",
+     "web-asst",
+     3
+    ]
+   ]
+  }
+ ],
+ "areas": [
+  {
+   "id": "start",
+   "title": "Start i zamknięcie serwera",
+   "match": "^cmd/tenetmap-server/"
+  },
+  {
+   "id": "trasy",
+   "title": "Trasy HTTP, pliki strony i instalacja",
+   "match": "^internal/server/"
+  },
+  {
+   "id": "mcp",
+   "title": "MCP: narzędzia dla agentów",
+   "match": "^internal/mcp/"
+  },
+  {
+   "id": "hooki",
+   "title": "Hooki sesji agentów",
+   "match": "^internal/hooks/"
+  },
+  {
+   "id": "zespol",
+   "title": "Zadania, uczestnicy i pytania",
+   "match": "^internal/team/"
+  },
+  {
+   "id": "odbior",
+   "title": "Odbiór wyniku i recenzje",
+   "match": "^internal/review/"
+  },
+  {
+   "id": "skrzynki",
+   "title": "Skrzynki właściciela i agentów",
+   "match": "^internal/inbox/"
+  },
+  {
+   "id": "transfer",
+   "title": "Eksport i import projektu",
+   "match": "^internal/(transfer|repoexport)/"
+  },
+  {
+   "id": "ustawienia",
+   "title": "Ustawienia projektu i repozytoria",
+   "match": "^internal/settings/"
+  },
+  {
+   "id": "agenci-kod",
+   "title": "Asystent i dostęp agentów",
+   "match": "^internal/agents/"
+  },
+  {
+   "id": "github",
+   "title": "Pull requesty z GitHuba",
+   "match": "^internal/pulls/"
+  },
+  {
+   "id": "magazyn",
+   "title": "Magazyn: SQLite i migracje",
+   "match": "^internal/store/"
+  },
+  {
+   "id": "jezyk",
+   "title": "Tłumaczenia i błędy",
+   "match": "^internal/(i18n|apperr)/"
+  },
+  {
+   "id": "ekran-mapa",
+   "title": "Mapa projektu",
+   "match": "^src/(app|FlowGraph|MapEditor|MapTabs|SidebarMapTree|MapFilters|NodeDetails|NodeTags|WorkMarks)\\.jsx$|^src/nodeTypes\\.js$|^src/(cardLayout|edgeBundles|edgeRouting|mapLayout|typeFit|mapHierarchy|mapSearch|tagFilter|tags|containers|groupLayout|groupMembership|groupRegions|workMarks|submaps)\\.mjs$"
+  },
+  {
+   "id": "ekran-szkic",
+   "title": "Szkic i recenzja zmian",
+   "match": "^src/(ProposalList|ReviewMoves)\\.jsx$|^src/manualDraft\\.mjs$|^src/useManualDraft\\.js$"
+  },
+  {
+   "id": "ekran-diagramy",
+   "title": "Poddiagramy i diagram sekwencji",
+   "match": "^src/(ProjectDiagrams|SequenceEditor)\\.jsx$"
+  },
+  {
+   "id": "ekran-zalozenia",
+   "title": "Założenia",
+   "match": "^src/RuleStatus\\.jsx$|^src/(assumptions|assumptionLayout)\\.mjs$"
+  },
+  {
+   "id": "ekran-tablica",
+   "title": "Tablica zadań",
+   "match": "^src/(TaskBoard|TaskFields|TaskPanel|TaskTimeline|TaskProposals)\\.jsx$|^src/(taskBoard|taskProgress)\\.mjs$"
+  },
+  {
+   "id": "ekran-zaleznosci",
+   "title": "Zależności zadań",
+   "match": "^src/TaskGraph\\.jsx$|^src/taskGraph\\.mjs$"
+  },
+  {
+   "id": "ekran-praca",
+   "title": "Praca zespołu i pytania",
+   "match": "^src/Questions\\.jsx$|^src/team\\.mjs$"
+  },
+  {
+   "id": "ekran-skrzynka",
+   "title": "Skrzynka właściciela",
+   "match": "^src/InboxMenu\\.jsx$"
+  },
+  {
+   "id": "ekran-uczestnicy",
+   "title": "Uczestnicy i tokeny",
+   "match": "^src/Members\\.jsx$"
+  },
+  {
+   "id": "ekran-agenci",
+   "title": "Dostęp agentów",
+   "match": "^src/(AgentAccess|AgentUsage)\\.jsx$|^src/(agentAccess|agentUsage)\\.mjs$"
+  },
+  {
+   "id": "ekran-asystent",
+   "title": "Panel asystenta",
+   "match": "^src/(AgentPanel|AssistantChat)\\.jsx$|^src/useAssistant\\.js$|^src/assistantEvents\\.mjs$"
+  },
+  {
+   "id": "ekran-ustawienia",
+   "title": "Ustawienia projektu i GitHub",
+   "match": "^src/(ProjectSettings|GitHubAccess|PullRequests)\\.jsx$|^src/pulls\\.mjs$"
+  },
+  {
+   "id": "ui-wspolne",
+   "title": "Wspólne: projekty, menu, Markdown, tłumaczenia",
+   "match": "^src/(ProjectMenu|ProjectSwitcher|UserMenu|Markdown|MarkdownEditor|Trans)\\.jsx$|^src/i18n\\.mjs$"
+  },
+  {
+   "id": "cli-connect",
+   "title": "connect i doctor",
+   "match": "^cmd/tenetmap/(connect|doctor)\\.go$"
+  },
+  {
+   "id": "cli-transfer",
+   "title": "export i import",
+   "match": "^cmd/tenetmap/transfer\\.go$"
+  },
+  {
+   "id": "cli-wspolne",
+   "title": "Argumenty, pliki, połączenie z serwerem, TOML",
+   "match": "^cmd/tenetmap/(main|args|files|server|i18n|term_\\w+)\\.go$|^internal/toml/"
+  }
+ ],
+ "code_exchanges": [
+  {
+   "id": "klika",
+   "from": "wlasciciel",
+   "to": "przegladarka/main",
+   "proto": "klika i czyta",
+   "what": "zatwierdza szkice, przyjmuje wyniki, odpowiada na pytania"
+  },
+  {
+   "id": "api",
+   "from": "przegladarka/main",
+   "to": "serwer/http",
+   "proto": "HTTP JSON /api/*",
+   "what": "stan projektu co 2,3 s, zadania, szkice, decyzje, skrzynka, ustawienia",
+   "code": [
+    "internal/server/server.go:Server.route"
+   ],
+   "entries": "^http:(GET|POST) /api/(?!hook/|connection$|project/import$)",
+   "page": "odbior"
+  },
+  {
+   "id": "mcp",
+   "from": "agenci",
+   "to": "serwer/http",
+   "proto": "MCP · Streamable HTTP /mcp",
+   "what": "mapa, szkice, zadania, pytania i recenzje",
+   "code": [
+    "internal/mcp/mcp.go:HandleHTTP"
+   ],
+   "entries": "^mcp:",
+   "page": "zadanie"
+  },
+  {
+   "id": "hooki",
+   "from": "agenci",
+   "to": "serwer/http",
+   "proto": "hooki: POST /api/hook/*",
+   "what": "założenia na starcie sesji, zmiany przed poleceniem",
+   "code": [
+    "internal/hooks/hooks.go:SessionStart"
+   ],
+   "entries": "^http:\\w+ /api/hook/",
+   "page": "sesja"
+  },
+  {
+   "id": "polecenia",
+   "from": "agenci",
+   "to": "cli",
+   "proto": "uruchamia w terminalu",
+   "what": "tenetmap connect, doctor, export, import",
+   "entries": "^cli:"
+  },
+  {
+   "id": "cli-http",
+   "from": "cli",
+   "to": "serwer/http",
+   "proto": "HTTP JSON",
+   "what": "sprawdzenie połączenia, eksport i import projektu",
+   "code": [
+    "cmd/tenetmap/server.go:Server.request"
+   ],
+   "entries": "^http:(GET /api/connection|GET /install\\.sh|GET /api/project/export|POST /api/project/import)$"
+  },
+  {
+   "id": "naglowki",
+   "from": "agenci",
+   "to": "naglowki",
+   "proto": "headersHelper",
+   "what": "nagłówki MCP z tokenem agenta",
+   "code": [
+    "cmd/mcp-headers/main.go:main"
+   ]
+  },
+  {
+   "id": "token",
+   "from": "naglowki",
+   "to": "serwer",
+   "proto": "docker compose exec",
+   "what": "token z /data, gdy nie ma go w zmiennej ani w pliku"
+  },
+  {
+   "id": "github",
+   "from": "serwer/github",
+   "to": "github",
+   "proto": "HTTPS REST",
+   "what": "pull requesty, statusy CI i recenzje; tylko odczyt",
+   "code": [
+    "internal/pulls/views.go:RunOnce"
+   ]
+  },
+  {
+   "id": "budzenie",
+   "from": "serwer/http",
+   "to": "serwer/github",
+   "proto": "kanał w pamięci",
+   "what": "nowe repozytorium albo token budzi pętlę od razu",
+   "code": [
+    "internal/pulls/views.go:Wake"
+   ]
+  },
+  {
+   "id": "rozmowa",
+   "from": "serwer/http",
+   "to": "serwer/asystent",
+   "proto": "go drive() i lista rozmów pod blokadą",
+   "what": "wiadomość startuje rozmowę, zdarzenia wracają do żądań przeglądarki",
+   "code": [
+    "internal/agents/assistant.go:drive"
+   ],
+   "both": true
+  },
+  {
+   "id": "logowanie",
+   "from": "serwer/http",
+   "to": "serwer/logowanie",
+   "proto": "gorutyna i stan pod blokadą",
+   "what": "start logowania, link i kod dla przeglądarki",
+   "code": [
+    "internal/agents/access.go:StartLogin"
+   ],
+   "both": true
+  },
+  {
+   "id": "program",
+   "from": "serwer/asystent",
+   "to": "programy",
+   "proto": "proces potomny: stdin i stdout",
+   "what": "polecenie i kontekst projektu; zdarzenia JSON i odpowiedź",
+   "code": [
+    "internal/agents/assistant.go:AssistantCommand"
+   ]
+  },
+  {
+   "id": "login",
+   "from": "serwer/logowanie",
+   "to": "programy",
+   "proto": "proces potomny",
+   "what": "codex login --device-auth"
+  },
+  {
+   "id": "mcp-asystent",
+   "from": "programy",
+   "to": "serwer/http",
+   "proto": "MCP z tokenem panelu",
+   "what": "asystent czyta mapę i proponuje szkic"
+  },
+  {
+   "id": "obraz",
+   "from": "testy",
+   "to": "serwer",
+   "proto": "docker build",
+   "what": "obraz z serwerem, stroną i programami do pobrania"
+  },
+  {
+   "id": "e2e",
+   "from": "testy",
+   "to": "serwer/http",
+   "proto": "MCP i HTTP",
+   "what": "scenariusze MCP, eksport i import, recenzja w przeglądarce"
+  }
+ ]
+}

@@ -4,7 +4,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 5,
+  "schema": 6,
   "project": {
    "id": "orders",
    "name": "Order system",
@@ -360,7 +360,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 5,
+  "schema": 6,
   "project": {
    "id": "orders-copy",
    "name": "Copy",
@@ -730,7 +730,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 5,
+  "schema": 6,
   "project": {
    "id": "small",
    "name": "Small",
@@ -838,7 +838,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 5,
+  "schema": 6,
   "project": {
    "id": "small-3",
    "name": "Third",

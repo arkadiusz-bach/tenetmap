@@ -169,7 +169,7 @@ func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 	elements := elementsOf(data)
 	var unknown []string
 	for _, a := range anchors {
-		if !store.Has(elements, a) {
+		if !store.Has(elements, a) && !store.IsUnitAnchor(a) {
 			unknown = append(unknown, a)
 		}
 	}
@@ -924,7 +924,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		tasks := store.Index(store.List(data, "tasks"))
 		anchors := []any{}
 		for _, k := range store.StrList(getOr(task, "anchors", []any{})) {
-			if store.Has(elements, k) {
+			if store.Has(elements, k) || store.IsUnitAnchor(k) {
 				anchors = append(anchors, k)
 			}
 		}
@@ -1271,6 +1271,8 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 				label = k
 			}
 			anchors = append(anchors, py.NewDict("id", k, "label", label))
+		} else if store.IsUnitAnchor(k) {
+			anchors = append(anchors, py.NewDict("id", k, "label", k, "kind", "unit"))
 		}
 	}
 	history := []any{}

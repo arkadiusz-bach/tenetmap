@@ -275,10 +275,13 @@ func ValidateElements(ctx context.Context, nodes, edges, tasks *ojson.Object) er
 	if err := validateDiagrams(ctx, nodes); err != nil {
 		return err
 	}
+	if err := validateSystem(ctx, nodes, edges); err != nil {
+		return err
+	}
 	for _, key := range edges.Keys() {
 		edge := Item(edges, key)
-		if r := edge.Value("relation"); r != nil && r != "assumption" {
-			return invalid(ctx, "The relation of an arrow is assumption or null.")
+		if r := edge.Value("relation"); r != nil && r != "assumption" && !SystemRelations[py.Str(r)] {
+			return invalid(ctx, "The relation of an arrow is assumption, exchange, sync or null.")
 		}
 		for _, end := range []string{"source", "target"} {
 			id, err := ID(ctx, edge.Value(end))
@@ -321,7 +324,7 @@ func ValidateElements(ctx context.Context, nodes, edges, tasks *ojson.Object) er
 			return err
 		}
 		for _, anchor := range anchors {
-			if !Has(nodes, anchor) && !Has(edges, anchor) {
+			if !Has(nodes, anchor) && !Has(edges, anchor) && !IsUnitAnchor(anchor) {
 				return invalid(ctx, "Element {anchor} of task {task} does not exist.",
 					i18n.P{"anchor": anchor, "task": task.Value("id")})
 			}
@@ -422,9 +425,13 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		for _, f := range values.Keys() {
 			item.Set(f, ojson.Clone(values.Value(f)))
 		}
-		if kind == "node" && item.Value("sequence") == nil {
+		if kind == "node" {
 			// Omitted fields on existing maps and an explicit clear have the same meaning.
-			item.Delete("sequence")
+			for _, field := range []string{"sequence", "unit"} {
+				if item.Value(field) == nil {
+					item.Delete(field)
+				}
+			}
 		}
 		if kind == "edge" && item.Value("relation") == nil {
 			item.Delete("relation")

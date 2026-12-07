@@ -1,0 +1,315 @@
+package store
+
+// Drafts of the map seen from the System: which open drafts change its elements, and the model by services as one
+// version of a draft would leave it, with the changed elements by address. The System view shows a draft on its
+// diagrams and in a list and decides it with the usual decision (Decide) on that version.
+
+import (
+	"context"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+)
+
+// openStates are the states of a draft that still waits for a decision.
+var openStates = set("pending", "changes_requested")
+
+// isSystemElement: a node under the System root or an arrow with a System relation, in either of the given maps.
+func isSystemElement(kind, id string, item py.Dict, indexes ...*ojson.Object) bool {
+	if kind == "edge" {
+		return item != nil && SystemRelations[py.Str(item.Value("relation"))]
+	}
+	for _, index := range indexes {
+		for p := Item(index, id); p != nil; p = Item(index, py.Str(p.Value("parent"))) {
+			if Str(p, "id") == SystemRoot {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withChanges is a copy of the map with the after values of the changes: added and changed elements replaced,
+// removed ones gone.
+func withChanges(data py.Dict, changes []py.Dict) py.Dict {
+	out := ojson.Clone(data).(py.Dict)
+	for _, table := range []string{"nodes", "edges"} {
+		kind := map[string]string{"nodes": "node", "edges": "edge"}[table]
+		items := List(out, table)
+		index := map[string]int{}
+		for i, item := range Dicts(items) {
+			index[Str(item, "id")] = i
+		}
+		gone := map[string]bool{}
+		for _, change := range changes {
+			if Str(change, "kind") != kind {
+				continue
+			}
+			id := Str(change, "id")
+			after, _ := change.Value("after").(py.Dict)
+			if after == nil {
+				gone[id] = true
+				continue
+			}
+			if i, ok := index[id]; ok {
+				items[i] = ojson.Clone(after)
+			} else {
+				index[id] = len(items)
+				items = append(items, ojson.Clone(after))
+			}
+		}
+		kept := []any{}
+		for _, item := range Dicts(items) {
+			if !gone[Str(item, "id")] {
+				kept = append(kept, item)
+			}
+		}
+		out.Set(table, kept)
+	}
+	return out
+}
+
+// systemChanges are the changes of a draft that touch the System, each with its address and what happened to it.
+func systemChanges(data, proposed py.Dict, changes []py.Dict) []any {
+	before := Index(List(data, "nodes"))
+	after := Index(List(proposed, "nodes"))
+	// The assumptions of the project are the top level of the System's assumptions, so their changes belong here too.
+	rules := map[string]bool{}
+	for _, doc := range []py.Dict{data, proposed} {
+		for _, rule := range Dicts(ProjectAssumptions(List(doc, "nodes"), List(doc, "edges"))) {
+			rules[Str(rule, "id")] = true
+		}
+	}
+	out := []any{}
+	for _, change := range changes {
+		kind, id := Str(change, "kind"), Str(change, "id")
+		old, _ := change.Value("before").(py.Dict)
+		item, _ := change.Value("after").(py.Dict)
+		look := item
+		if look == nil {
+			look = old
+		}
+		if !isSystemElement(kind, id, look, before, after) && !(kind == "node" && rules[id]) &&
+			!(kind == "node" && !py.Equal(systemLinks(old), systemLinks(item))) {
+			continue
+		}
+		what := "changed"
+		if old == nil {
+			what = "added"
+		} else if item == nil {
+			what = "removed"
+		}
+		fields := []any{}
+		if what == "changed" {
+			for _, key := range unionKeys(old, item) {
+				if !py.Equal(old.Value(key), item.Value(key)) {
+					fields = append(fields, key)
+				}
+			}
+		}
+		out = append(out, py.NewDict("address", id, "kind", kind, "type", look.Value("type"),
+			"relation", look.Value("relation"), "change", what, "label", look.Value("label"), "fields", fields,
+			"before", cloneOrNil(old), "after", cloneOrNil(item)))
+	}
+	return out
+}
+
+func unionKeys(a, b py.Dict) []string {
+	seen := map[string]bool{}
+	var keys []string
+	for _, d := range []py.Dict{a, b} {
+		for _, k := range d.Keys() {
+			if !seen[k] {
+				seen[k] = true
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
+}
+
+// draftSummary is what a list of drafts shows of one.
+func draftSummary(p py.Dict, changes []any) py.Dict {
+	return py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
+		"author", p.Value("author"), "reason", p.Value("reason"), "created_at", p.Value("created_at"),
+		"updated_at", p.Value("updated_at"), "base_revision", p.Value("base_revision"),
+		"feedback", p.Value("feedback"), "review", p.Value("review"), "changes", int64(len(changes)))
+}
+
+// UnitsDrafts are the open drafts of a project that change the System, newest first.
+func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	all, err := Proposals(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	drafts := []any{}
+	for _, p := range Dicts(all) {
+		if !openStates[py.Str(p.Value("status"))] {
+			continue
+		}
+		full, err := Proposal(ctx, p.Value("id"), nil, false)
+		if err != nil {
+			return nil, err
+		}
+		changes := Dicts(List(full, "changes"))
+		touched := systemChanges(data, withChanges(data, changes), changes)
+		if len(touched) > 0 {
+			drafts = append(drafts, draftSummary(full, touched))
+		}
+	}
+	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "drafts", drafts), nil
+}
+
+// UnitsDraft is the model by services as a version of a draft (nil: the newest) would leave it, with the changes
+// of the System by address and the numbers of all versions of the draft.
+func UnitsDraft(ctx context.Context, projectID string, proposalID, version any) (py.Dict, error) {
+	p, err := Proposal(ctx, proposalID, version, false)
+	if err != nil {
+		return nil, err
+	}
+	if py.Str(p.Value("project_id")) != projectID {
+		return nil, notFound(ctx, "Proposal {id} not found.", i18n.P{"id": proposalID})
+	}
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	changes := Dicts(List(p, "changes"))
+	proposed := withChanges(data, changes)
+	touched := systemChanges(data, proposed, changes)
+	latest, err := Proposal(ctx, proposalID, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	versions := []any{}
+	for n := int64(1); n <= py.IntOr(latest.Value("version"), 1); n++ {
+		versions = append(versions, n)
+	}
+	units := ElementsToUnits(List(proposed, "nodes"), List(proposed, "edges"))
+	if units == nil {
+		units = ojson.NewObject()
+	} else {
+		units.Set("features", productFeatures(List(proposed, "nodes")))
+	}
+	summary := draftSummary(p, touched)
+	summary.Set("latest", latest.Value("version"))
+	summary.Set("versions", versions)
+	summary.Set("rule_changes", ojson.Clone(getOr(p, "rule_changes", []any{})))
+	summary.Set("other_changes", int64(len(changes)-len(touched)))
+	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "proposal", summary,
+		"changes", touched, "units", units), nil
+}
+
+func cloneOrNil(d py.Dict) any {
+	if d == nil {
+		return nil
+	}
+	return ojson.Clone(d)
+}
+
+// UnitHistory is the history of a System element and of everything below it: each accepted change with who
+// proposed and approved it, when, in which draft and version, and the element before and after; then the open
+// drafts that would change it. Newest first.
+func UnitHistory(ctx context.Context, projectID, address string) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	nodes := Index(List(data, "nodes"))
+	within := func(id string) bool {
+		return id == address || contains(ancestors(nodes, id), address)
+	}
+	entries := []any{}
+	pick := func(p py.Dict, event py.Dict, state string) {
+		for _, change := range Dicts(List(p, "changes")) {
+			id := Str(change, "id")
+			if !within(id) {
+				continue
+			}
+			old, _ := change.Value("before").(py.Dict)
+			item, _ := change.Value("after").(py.Dict)
+			look := item
+			if look == nil {
+				look = old
+			}
+			what := "changed"
+			if old == nil {
+				what = "added"
+			} else if item == nil {
+				what = "removed"
+			}
+			fields := []any{}
+			if what == "changed" {
+				for _, key := range unionKeys(old, item) {
+					if !py.Equal(old.Value(key), item.Value(key)) {
+						fields = append(fields, key)
+					}
+				}
+			}
+			entry := py.NewDict("state", state, "address", id, "kind", change.Value("kind"), "label", look.Value("label"),
+				"change", what, "fields", fields, "before", cloneOrNil(old), "after", cloneOrNil(item),
+				"proposal_id", p.Value("id"), "version", p.Value("version"), "author", p.Value("author"),
+				"reason", p.Value("reason"))
+			if event != nil {
+				entry.Set("revision", event.Value("revision"))
+				entry.Set("time", event.Value("time"))
+				entry.Set("reviewer", event.Value("reviewer"))
+			} else {
+				entry.Set("time", p.Value("updated_at"))
+			}
+			entries = append(entries, entry)
+		}
+	}
+	history := Dicts(List(data, "history"))
+	for i := len(history) - 1; i >= 0; i-- {
+		event := history[i]
+		if event.Value("event") != "approved" || event.Value("proposal_id") == nil {
+			continue
+		}
+		p, err := Proposal(ctx, event.Value("proposal_id"), event.Value("version"), false)
+		if err != nil {
+			continue // a draft that is gone leaves only its event
+		}
+		pick(p, event, "approved")
+	}
+	all, err := Proposals(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	open := []any{}
+	for _, p := range Dicts(all) {
+		if !openStates[py.Str(p.Value("status"))] {
+			continue
+		}
+		full, err := Proposal(ctx, p.Value("id"), nil, false)
+		if err != nil {
+			return nil, err
+		}
+		before := len(entries)
+		pick(full, nil, py.Str(full.Value("status")))
+		// Open drafts come first, apart from the accepted history.
+		open = append(open, entries[before:]...)
+		entries = entries[:before]
+	}
+	return py.NewDict("project_id", projectID, "address", address, "revision", data.Value("revision"),
+		"open", open, "entries", entries), nil
+}
+
+// systemLinks are the System addresses a product function of the map is linked to (its unit.system), nil without.
+// A change of them is a change of the System: the page of product functions and the panel show it.
+func systemLinks(node py.Dict) any {
+	if node == nil {
+		return nil
+	}
+	if unit, ok := node.Value("unit").(py.Dict); ok {
+		if links := anyList(unit.Value("system")); len(links) > 0 {
+			return links
+		}
+	}
+	return nil
+}

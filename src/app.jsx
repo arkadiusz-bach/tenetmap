@@ -66,6 +66,7 @@ import { Sequence } from './NodeDetails.jsx';
 import NodeTags from './NodeTags.jsx';
 import MapFilters from './MapFilters.jsx';
 import SidebarMapTree from './SidebarMapTree.jsx';
+import { popstateAction } from './address.mjs';
 import TaskBoard from './TaskBoard.jsx';
 import TaskTimeline, { timelineEvents } from './TaskTimeline.jsx';
 import './sidebarExplorer.css';
@@ -81,13 +82,36 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
+import SystemPage, { SystemNav, showSystemDraft } from './SystemPage.jsx';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
 // Pages other than the map keep their name in the address (?page=board), so a refresh, a link and the
 // browser's back and forward buttons come back to the same view.
-const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions'];
-const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
+const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions', 'system'];
+// The System replaces the project map, its proposals and its history. The map stays only for a project that has
+// no System yet (no element "system" on its map); every address of the map in a project with a System opens the
+// System. Until the project is read the app takes it for one with a System.
+let mapOnlyProject = false;
+const readLegacyMap = () => mapOnlyProject;
+const homePage = () => (readLegacyMap() ? 'map' : 'system');
+// The pages of the old map. Without the setting an address of one of them opens its counterpart in the System:
+// the map and its history the System itself, a proposal or the list of proposals the System's Proposals.
+const LEGACY_PAGES = ['map', 'proposals', 'history'];
+const pageFor = (p) => (LEGACY_PAGES.includes(p) && !readLegacyMap() ? 'system' : p);
+const askedPage = PAGES.includes(query.get('page')) ? query.get('page') : query.has('proposal') ? 'map' : homePage();
+const entryPage = pageFor(askedPage);
+if (entryPage !== askedPage) {
+  if (query.get('project') && query.get('proposal')) showSystemDraft(query.get('project'), query.get('proposal'));
+  if (query.has('proposal') || askedPage === 'proposals') location.hash = 'proposals';
+}
+// The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
+// tell a move of the hash alone (the addresses of the System view) from a step back to another page.
+let shownSearch = location.search;
+function setAddress(method, href) {
+  history[method](null, '', href);
+  shownSearch = location.search;
+}
 const EMPTY_LIST = [];
 function readView(key, fallback) {
   try {
@@ -183,7 +207,39 @@ function Status({ value }) {
   );
 }
 // Pages where the agent panel opens beside the page instead of switching to the map.
-const AGENT_PAGES = ['board', 'work', 'deps'];
+const AGENT_PAGES = ['board', 'work', 'deps', 'system'];
+// What an export would write into the project's repository: each file with its change and diff, before any save.
+function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
+  const names = { added: t('New'), changed: t('Changed'), removed: t('Removed') };
+  const changes = plan.changes || [];
+  return (
+    <div className="export-preview">
+      <p>
+        {changes.length
+          ? t('Saving writes {count} files into {directory} ({total} in the export). Nothing is written until you confirm.',
+            { count: changes.length, directory: plan.directory, total: plan.files })
+          : t('{directory} already holds this export: nothing to write.', { directory: plan.directory })}
+      </p>
+      <ul className="export-files">
+        {changes.map((c) => (
+          <li key={c.path}>
+            <details>
+              <summary>
+                <span className={'export-chg ' + c.change}>{names[c.change] || c.change}</span> <code>{c.path}</code>
+              </summary>
+              <pre className="export-diff">{c.diff}</pre>
+            </details>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <Btn className="primary" disabled={busy || !changes.length} onClick={onSave}>{t('Save in the repository')}</Btn>
+        <Btn disabled={busy} onClick={onDownload}>{t('Download the zip instead')}</Btn>
+        <Btn disabled={busy} onClick={onCancel}>{t('Cancel')}</Btn>
+      </div>
+    </div>
+  );
+}
 // A docked window stays open beside the agent panel without blocking it.
 function Modal({ title, children, onClose, docked = false, actions = null }) {
   const ref = useRef(null);
@@ -321,6 +377,10 @@ function App() {
     [insideId, setInsideId] = useState(
       query.get('inside') ?? (query.get('view') === 'root' ? null : undefined),
     );
+  const legacyMap = Boolean(
+    snapshot?.project?.id === pid && !(snapshot.project.nodes || []).some((n) => n.id === 'system'),
+  );
+  mapOnlyProject = legacyMap;
   const [page, setPage] = useState(entryPage),
     [drawer, setDrawer] = useState(query.get('element') && query.get('detail') !== '0' ? 'details' : ''),
     [wideDetails, setWideDetails] = useState(false),
@@ -373,6 +433,7 @@ function App() {
     [feedback, setFeedback] = useState(''),
     [confirmRules, setConfirmRules] = useState(false),
     [taskDetail, setTaskDetail] = useState(null);
+  const [exportPlan, setExportPlan] = useState(null);
   const [newName, setNewName] = useState(''),
     [newSteps, setNewSteps] = useState(t('Start → Fulfilment → Completion'));
   const graph = useRef(null),
@@ -584,25 +645,45 @@ function App() {
     setNotice(m);
     setError('');
   }
-  // The Export item of the project menu: docs/export in the project's repository when the server has a checkout of
-  // it, otherwise the same files as a zip download.
+  // The Export item of the project menu: when the server has a checkout of the project's repository, first a preview
+  // of the files docs/export would get, with their diffs, and the save only after a confirmation; otherwise, or by
+  // choice, the same files as a zip download.
+  function downloadExport(id) {
+    const link = document.createElement('a');
+    link.href = '/api/project/export/zip?project=' + encodeURIComponent(id);
+    link.download = id + '-export.zip';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
   async function exportProject(id) {
     setBusy(true);
     try {
-      const res = await api('/api/project/export/repository', { project_id: id });
-      if (res.saved) {
-        msg(t('Exported to {directory}: {changed} of {count} files changed. Keep the directory out of git and hand it over as files.',
-          { directory: res.directory, changed: res.changed.length, count: res.files }));
+      const res = await api('/api/project/export/repository', { project_id: id, preview: true });
+      if (res.preview) {
+        setExportPlan({ ...res, project: id });
         return;
       }
-      const link = document.createElement('a');
-      link.href = '/api/project/export/zip?project=' + encodeURIComponent(id);
-      link.download = id + '-export.zip';
-      document.body.append(link);
-      link.click();
-      link.remove();
+      downloadExport(id);
       msg(t('{reason} The zip unpacks into docs/export.', { reason: res.reason }));
     } catch (e) {
+      setError(e.message || String(e));
+      setNotice('');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveExport() {
+    const plan = exportPlan;
+    setBusy(true);
+    try {
+      const res = await api('/api/project/export/repository', { project_id: plan.project, fingerprint: plan.fingerprint });
+      setExportPlan(null);
+      msg(t('Exported to {directory}: {changed} of {count} files changed. Keep the directory out of git and hand it over as files.',
+        { directory: res.directory, changed: res.changed.length, count: res.files }));
+    } catch (e) {
+      // For example the project changed after the preview: the message says so and Export shows the new one.
+      setExportPlan(null);
       setError(e.message || String(e));
       setNotice('');
     } finally {
@@ -665,11 +746,23 @@ function App() {
       clearInterval(timer);
     };
   }, [pid]);
+  // Once the project is read: a project without a System shows its map (and a draft asked for by the address opens
+  // there), a project with a System never shows the pages of the map.
+  useEffect(() => {
+    if (snapshot?.project?.id !== pid) return;
+    if (legacyMap && page === 'system') {
+      const asked = query.get('proposal');
+      setPage('map');
+      if (asked && query.get('project') === pid) fetchReview({ id: asked });
+    } else if (!legacyMap && LEGACY_PAGES.includes(page)) {
+      setPage('system');
+    }
+  }, [legacyMap, snapshot?.project?.id, pid]);
   useEffect(() => {
     (async () => {
       try {
         if (location.hash.startsWith('#reviewer='))
-          history.replaceState(null, '', location.pathname + location.search);
+          setAddress('replaceState', location.pathname + location.search);
         if (query.has('proposal'))
           showReview(await api('/api/proposal?id=' + encodeURIComponent(query.get('proposal'))), query);
       } catch (e) {
@@ -694,6 +787,8 @@ function App() {
   useEffect(() => {
     function key(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        // The search of the map; without the old map the shortcut is left to the page.
+        if (!readLegacyMap()) return;
         e.preventDefault();
         setPage('map');
         setTimeout(() => searchBox.current?.focus(), 20);
@@ -710,11 +805,18 @@ function App() {
     if (proposal) q.set('proposal', proposal);
     if (detail && element === detail) q.set('detail', '1');
     else if (element && detail === false) q.set('detail', '0');
-    history[push ? 'pushState' : 'replaceState'](null, '', '/?' + q);
+    setAddress(push ? 'pushState' : 'replaceState', '/?' + q);
   }
   useEffect(() => {
-    // Rehydrate the same deep link that also works in a fresh tab.
-    const restoreLocation = () => location.reload();
+    // Back and forward: a move of the hash alone stays in the page (the System view follows the hash itself), a step
+    // between pages of the same project only changes the page, and anything else rehydrates the deep link, which
+    // also works in a fresh tab.
+    const restoreLocation = () => {
+      const step = popstateAction(shownSearch, location.search, PAGES);
+      shownSearch = location.search;
+      if (step.action === 'page') setPage(pageFor(step.page));
+      else if (step.action === 'reload') location.reload();
+    };
     window.addEventListener('popstate', restoreLocation);
     return () => window.removeEventListener('popstate', restoreLocation);
   }, []);
@@ -871,7 +973,7 @@ function App() {
   // The address of a page other than the map; the map keeps its own address (see url()).
   function pageUrl(p, extra = {}, push = true) {
     const q = new URLSearchParams({ project: pid, ...(p === 'map' ? {} : { page: p }), ...extra });
-    history[push ? 'pushState' : 'replaceState'](null, '', '/?' + q);
+    setAddress(push ? 'pushState' : 'replaceState', '/?' + q);
   }
   function navigate(p) {
     if (p !== page || new URLSearchParams(location.search).get('page') !== (p === 'map' ? null : p)) {
@@ -897,15 +999,17 @@ function App() {
     setSelected(null);
     setDrawer('');
     setMenu(false);
-    setPage('map');
+    const home = homePage();
+    setPage(home);
     setScope('project');
     setOwner('');
     setSearch('');
     setModal('');
     fitNext.current = true;
-    history.replaceState(null, '', id ? '/?' + new URLSearchParams({ project: id }) : '/');
+    setAddress('replaceState', id ? '/?' + new URLSearchParams({ project: id, ...(home === 'map' ? {} : { page: home }) }) : '/');
   }
   function showReview(p, params = null) {
+    if (!readLegacyMap()) return showDraftInSystem(p.project_id, p.id);
     setMoveReplay(null);
     setEditProject(null);
     const nodeId = params?.get('element') || null;
@@ -927,6 +1031,28 @@ function App() {
     setError('');
     fitNext.current = true;
     url(p.project_id, nodeId, p.id, parentId, detail);
+  }
+  // Without the old map a draft opens over the System, on its Proposals page, where it is decided.
+  function showDraftInSystem(projectId, id) {
+    setModal('');
+    setMenu(false);
+    showSystemDraft(projectId, id);
+    if (projectId !== pid) {
+      switchProject(projectId);
+      setPage('system');
+      setTimeout(() => (location.hash = 'proposals'), 0);
+      return;
+    }
+    navigate('system');
+    location.hash = 'proposals';
+  }
+  // Without the old map an element of the map shows in the System: an assumption on the Assumptions page, any
+  // other element (a product function) on the page of product functions.
+  function showInSystem(id) {
+    setModal('');
+    navigate('system');
+    const node = elementBy(id);
+    location.hash = node?.type === 'assumption' ? 'assumptions?sel=' + encodeURIComponent('as:' + id) : 'features';
   }
   function closeReview() {
     setMoveReplay(null);
@@ -969,7 +1095,7 @@ function App() {
     if ((address.searchParams.get('task') || null) === open) return;
     if (open) address.searchParams.set('task', open);
     else address.searchParams.delete('task');
-    history.replaceState(null, '', address);
+    setAddress('replaceState', address);
   }, [modal, taskDetail?.id]);
   const entryTask = useRef(query.get('task'));
   useEffect(() => {
@@ -998,7 +1124,7 @@ function App() {
       // Another project loads with the page; the address says where to go and which task to open.
       const q = new URLSearchParams({ project: item.project_id, page: target });
       if (item.task_id) q.set('task', item.task_id);
-      history.pushState(null, '', '/?' + q);
+      setAddress('pushState', '/?' + q);
       location.reload();
       return;
     }
@@ -1006,7 +1132,15 @@ function App() {
     const task = item.task_id && publishedProject.tasks.find((each) => each.id === item.task_id);
     if (task) openTask(task);
   }
+  // An anchor unit:<address> names an element of the model by services: the System view shows it.
+  function showUnit(address) {
+    setModal('');
+    navigate('system');
+    location.hash = address;
+  }
   function showTaskAnchor(id) {
+    if (id.startsWith('unit:')) return showUnit(id.slice(5));
+    if (!readLegacyMap()) return showInSystem(id);
     if (!elementBy(id)) {
       msg(t('This element is not on the current map.'));
       return;
@@ -1034,6 +1168,8 @@ function App() {
   }
   // Agents' questions: the owner answers them here or turns an answer into a draft assumption.
   function showElement(id) {
+    if (id.startsWith('unit:')) return showUnit(id.slice(5));
+    if (!readLegacyMap()) return showInSystem(id);
     setPage('map');
     setModal('');
     setDrawer('details');
@@ -1370,6 +1506,7 @@ function App() {
         </div>
         <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
+        {legacyMap && (
         <div className="navgroup">
           <section className="sidebar-explorer" aria-label={t('Menu of the project map')}>
             <div className="sidebar-map-heading">
@@ -1413,6 +1550,16 @@ function App() {
             {t('History')}
           </Nav>
         </div>
+        )}
+        {!emptyWorkspace && (
+          <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
+            active={page === 'system'}
+            onOpen={(route) => {
+              if (page !== 'system') navigate('system');
+              setMenu(false);
+              if (location.hash.slice(1) !== route) location.hash = route;
+            }} />
+        )}
         <div className="navgroup">
           <small>{t('Work views').toLocaleUpperCase(language)}</small>
           <Nav icon={SquareKanban} active={page === 'board'} count={publishedProject.tasks.filter((task) => task.status !== 'done').length}
@@ -1491,6 +1638,7 @@ function App() {
                       people: t('Members'),
                       agents: t('Agent access'),
                       settings: t('Project settings'),
+                      system: t('System'),
                     }[page]
                   }
                 </h1>
@@ -2264,6 +2412,7 @@ function App() {
                           className="small"
                           icon={ArrowUpRight}
                           onClick={() => {
+                            if (!readLegacyMap()) return showInSystem(node.id);
                             initialFocus.current = node.id;
                             setPage('map');
                             const parent = levelFor(node.id);
@@ -2286,6 +2435,11 @@ function App() {
                     </div>
                   )}
                 </section>
+              )}
+              {page === 'system' && snapshot && (
+                <SystemPage pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)}
+                  onCreateTask={async (body) =>
+                    Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body }))} />
               )}
               {page === 'board' && (
                 <section className="listboard">
@@ -2321,7 +2475,11 @@ function App() {
                           (p) => p.status === 'pending' && p.source !== 'ui' && !isLocalReviewer(p.author),
                         ).length
                       }
-                      onDrafts={() => navigate('proposals')}
+                      onDrafts={() => {
+                        if (readLegacyMap()) return navigate('proposals');
+                        navigate('system');
+                        location.hash = 'proposals';
+                      }}
                       inbox={<QuestionList questions={ownerQuestions} {...questionProps} />}
                       inboxCount={ownerQuestions.length}
                       onOpen={(task) => openTask(task)}
@@ -2336,7 +2494,7 @@ function App() {
                   )}
                   {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
                   {item && (
-                    <Btn className="returnlink" icon={ArrowLeft} onClick={() => setPage('map')}>
+                    <Btn className="returnlink" icon={ArrowLeft} onClick={() => (readLegacyMap() ? setPage('map') : showInSystem(item.id))}>
                       {t('Back to the element “{label}”', { label: item.label || item.id })}
                     </Btn>
                   )}
@@ -2465,6 +2623,12 @@ function App() {
           }}
         />
       )}
+      {exportPlan && (
+        <Modal title={t('Export to the repository')} onClose={() => setExportPlan(null)}>
+          <ExportPreview plan={exportPlan} busy={busy} onSave={saveExport}
+            onDownload={() => { downloadExport(exportPlan.project); setExportPlan(null); }} onCancel={() => setExportPlan(null)} />
+        </Modal>
+      )}
       {modal && (
         <Modal
           key={modal === 'task' && agentOpen ? 'docked' : 'modal'}
@@ -2583,7 +2747,7 @@ function App() {
               <label className="field">
                 {t('Theme')}
                 <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                  <option value="system">{t('System')}</option>
+                  <option value="system">{t('Same as the system')}</option>
                   <option value="light">{t('Light')}</option>
                   <option value="dark">{t('Dark')}</option>
                 </select>

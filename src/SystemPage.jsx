@@ -1,0 +1,2277 @@
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+} from 'lucide-react';
+import { t } from './i18n.mjs';
+import Markdown from './Markdown.jsx';
+import {
+  assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
+  tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
+  unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
+  assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+} from './system.mjs';
+import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
+import { WorkLens, WorkMarks } from './WorkMarks.jsx';
+import { initials } from './team.mjs';
+import './system.css';
+
+// The System view: the project's model by services, from the overview of services and exchanges down to the
+// sequence of one step. The model comes from GET /api/projects/{id}/units; the place in it is the location hash
+// (#u-srv, #f-srv-http-claim, #k-srv-http-claim-2), so every element has its own address, and a task pinned to
+// it carries the anchor unit:<address>.
+
+// ---------- the model, shared by the menu and the page
+const cache = new Map();
+const listeners = new Set();
+const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+async function loadUnits(key, url) {
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    cache.set(key, res.ok ? { data } : { error: data.error || t('Connection error.') });
+  } catch (e) {
+    cache.set(key, { error: e.message });
+  }
+  listeners.forEach((fn) => fn());
+}
+// Forget what was read of a project, the model and its drafts, after a decision changed them.
+function forgetUnits(pid) {
+  for (const key of [...cache.keys()]) if (key === pid || key.startsWith(pid + '|')) cache.delete(key);
+  listeners.forEach((fn) => fn());
+  draftReaders.get(pid)?.();
+}
+
+// The draft shown over the model: {pid, id, version}, shared by the menu and the page, kept for the tab.
+let draftValue = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem('tenetmap.system.draft') || 'null');
+  } catch {
+    return null;
+  }
+})();
+const draftListeners = new Set();
+function setSystemDraft(next) {
+  draftValue = next;
+  try {
+    next ? sessionStorage.setItem('tenetmap.system.draft', JSON.stringify(next)) : sessionStorage.removeItem('tenetmap.system.draft');
+  } catch {
+    // the preview just does not outlive the page
+  }
+  for (const listener of draftListeners) listener(next);
+}
+/** Shows a draft of the map over the System, as a link to a draft from the inbox, a task or a question does. */
+export function showSystemDraft(pid, id) {
+  setSystemDraft({ pid, id, version: null });
+}
+function useSystemDraft() {
+  const [value, setValue] = useState(draftValue);
+  useEffect(() => {
+    draftListeners.add(setValue);
+    return () => draftListeners.delete(setValue);
+  }, []);
+  return [value, setSystemDraft];
+}
+
+export function useUnits(pid) {
+  const [draft] = useSystemDraft();
+  const shown = draft && draft.pid === pid ? draft : null;
+  const key = shown ? pid + '|' + shown.id + '|' + (shown.version || '') : pid;
+  const url = shown
+    ? unitsURL(pid) + '?' + new URLSearchParams({ draft: shown.id, ...(shown.version ? { version: shown.version } : {}) })
+    : unitsURL(pid);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const fn = () => tick((n) => n + 1);
+    listeners.add(fn);
+    if (pid && !cache.has(key)) {
+      cache.set(key, { loading: true });
+      loadUnits(key, url);
+    }
+    return () => listeners.delete(fn);
+  }, [key]);
+  const entry = cache.get(key) || { loading: true };
+  const ix = useMemo(() => indexUnits(entry.data?.units || {}), [entry.data]);
+  return { ...entry, ix, reload: () => loadUnits(key, url) };
+}
+
+// The open drafts of the map that change the System, read again every half minute.
+const drafts = new Map();
+const draftReaders = new Map();
+function useDrafts(pid) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!pid) return undefined;
+    const fn = () => tick((n) => n + 1);
+    listeners.add(fn);
+    let alive = true;
+    const read = async () => {
+      try {
+        const res = await fetch(unitsURL(pid) + '/drafts');
+        const data = await res.json();
+        if (alive && res.ok) {
+          drafts.set(pid, data.drafts || []);
+          listeners.forEach((f) => f());
+        }
+      } catch {
+        // the next round tries again
+      }
+    };
+    if (!drafts.has(pid)) read();
+    draftReaders.set(pid, read);
+    const timer = setInterval(read, 30000);
+    return () => {
+      alive = false;
+      if (draftReaders.get(pid) === read) draftReaders.delete(pid);
+      clearInterval(timer);
+      listeners.delete(fn);
+    };
+  }, [pid]);
+  return drafts.get(pid) || [];
+}
+
+export function useSystemRoute() {
+  const [route, setRoute] = useState(() => routeOf(location.hash));
+  useEffect(() => {
+    const on = () => setRoute(routeOf(location.hash));
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return route;
+}
+// The query after the route in the hash (#assumptions?in=u-srv&lv=k): the filters of a list, as a link to send.
+// Writing it replaces the address without a new entry and without a reload.
+function useHashQuery() {
+  const read = () => location.hash.split('?')[1] || '';
+  const [query, setQuery] = useState(read);
+  useEffect(() => {
+    const on = () => setQuery(read());
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  const write = (next) => {
+    const base = location.hash.split('?')[0] || '#overview';
+    history.replaceState(history.state, '', location.pathname + location.search + base + (next ? '?' + next : ''));
+    setQuery(next);
+  };
+  return [query, write];
+}
+
+const SCOPE_KINDS = { service: t('Service'), thread: t('Thread'), function: t('Function') };
+const LEVEL_NAMES = { project: t('Project'), service: t('Service'), step: t('Step') };
+
+// Filters of a list: the place in the tree with a search by name, levels, words and active tags, the count and Clear.
+function ListFilters({ ix, f, set, shown, total, levels = true, extra = null }) {
+  const choices = useMemo(() => scopeChoices(ix), [ix]);
+  const nameOf = (c) => c.label + ' · ' + SCOPE_KINDS[c.kind] + (c.within ? ' · ' + c.within : '');
+  const [typed, setTyped] = useState('');
+  const scope = choices.find((c) => c.address === f.scope);
+  const pickScope = (text) => {
+    setTyped(text);
+    const found = choices.find((c) => nameOf(c) === text);
+    if (found) {
+      set({ ...f, scope: found.address });
+      setTyped('');
+    }
+  };
+  const toggleLevel = (level) => {
+    const next = new Set(f.levels);
+    next.has(level) ? next.delete(level) : next.add(level);
+    set({ ...f, levels: next });
+  };
+  const dropTag = (tag) => {
+    const next = new Set(f.tags);
+    next.delete(tag);
+    set({ ...f, tags: next });
+  };
+  const busy = f.scope || f.levels.size || f.tags.size || f.q;
+  return (
+    <div className="sys-filters">
+      <div className="sys-filters-row">
+        <label className="sys-scope">
+          <span>{t('Where')}</span>
+          {scope ? (
+            <span className="sys-chip on">
+              {SCOPE_KINDS[scope.kind]}: {scope.label}
+              <button type="button" aria-label={t('The whole project')} onClick={() => set({ ...f, scope: '' })}><X size={12} /></button>
+            </span>
+          ) : (
+            <>
+              <input list="sys-scopes" value={typed} placeholder={t('The whole project · type a service, thread or function')}
+                onChange={(ev) => pickScope(ev.target.value)} />
+              <datalist id="sys-scopes">
+                {choices.map((c) => <option key={c.address} value={nameOf(c)} />)}
+              </datalist>
+            </>
+          )}
+        </label>
+        {levels && (
+          <span className="sys-levels" role="group" aria-label={t('Level')}>
+            {Object.entries(LEVEL_NAMES).map(([level, label]) => (
+              <button key={level} type="button" className={'btn small' + (f.levels.has(level) ? ' active' : '')}
+                aria-pressed={f.levels.has(level)} onClick={() => toggleLevel(level)}>{label}</button>
+            ))}
+          </span>
+        )}
+        <input className="sys-search" type="search" value={f.q} placeholder={t('Search in the text and the source')}
+          onChange={(ev) => set({ ...f, q: ev.target.value })} />
+        <span className="sys-count">{t('{shown} of {total}', { shown, total })}</span>
+        {busy ? <button type="button" className="btn small" onClick={() => set({ scope: '', levels: new Set(), tags: new Set(), q: '' })}>{t('Clear')}</button> : null}
+        {extra && <span className="sys-filters-extra">{extra}</span>}
+      </div>
+      {f.tags.size > 0 && (
+        <div className="sys-filters-row">
+          {[...f.tags].map((tag) => (
+            <span key={tag} className="sys-chip on">
+              {tag.replace(/^[a-z]+:/, '')}
+              <button type="button" aria-label={t('Remove the tag {tag}', { tag })} onClick={() => dropTag(tag)}><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const go = (route) => {
+  if (location.hash.slice(1) !== route) location.hash = route;
+};
+
+const SERVICE_COLORS = { srv: 'var(--sys-srv)', web: 'var(--sys-web)', hdr: 'var(--sys-hdr)', cli: 'var(--sys-cli)', db: 'var(--sys-db)' };
+const colorOf = (id) => SERVICE_COLORS[id] || 'var(--sys-ext)';
+const STATE_LABELS = {
+  kod: t('in the code'),
+  plan: t('from the plan'),
+  zal: t('assumed'),
+  brak: t('not in the code'),
+};
+const STATE_HINTS = {
+  kod: t('Confirmed in the code, with the file and line.'),
+  plan: t('From the plan, the roadmap or decisions; to check against the code.'),
+  zal: t('Assumed in the model; to check against the code.'),
+  brak: t('In the plan, not in the code yet.'),
+};
+function StateBadge({ v }) {
+  if (!STATE_LABELS[v]) return null;
+  return <span className={'sys-badge s-' + v} title={STATE_HINTS[v]}>{STATE_LABELS[v]}</span>;
+}
+// The status of an assumption of the project on the map: it binds, is proposed, or is superseded.
+const RULE_LABELS = { accepted: t('Binding'), proposed: t('Proposal'), superseded: t('Superseded') };
+function RuleBadge({ status }) {
+  return <span className={'sys-badge r-' + status}>{RULE_LABELS[status] || status}</span>;
+}
+const KIND_LABELS = {
+  'service:usluga': t('Service'),
+  'service:dane': t('Data store'),
+  'service:lib': t('Shared part'),
+  'service:zewn': t('External system'),
+  thread: t('Thread'),
+  function: t('Function'),
+  exchange: t('Exchange between services'),
+  scenario: t('Exchange step by step'),
+  meeting: t('Meeting point of threads'),
+};
+const kindLabel = (d) =>
+  d.kind === 'step' ? t('Step {number} of {count}', { number: d.number, count: d.of }) : KIND_LABELS[d.kind] || d.kind;
+const CHECKS = {
+  service: t('Name the folder and the entry point of the program; confirm that every file of code belongs to this one service.'),
+  library: t('List the shared packages and the programs that compile them in.'),
+  thread: t('Name the place where the thread starts (go …, a loop, a handler) with the file and line.'),
+  function: t('Confirm the entry point and the order of the steps in the code.'),
+  step: t('Name the function and the lines of this step; check that its calls match the sequence.'),
+  exchange: t('Name the client and the handler on both sides (route, MCP tool, command).'),
+  scenario: t('Go through the scenario in the application and compare the order of the calls.'),
+  meeting: t('Name the channel, lock or write through which the threads meet.'),
+};
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// ---------- a diagram that pans and zooms
+const READABLE = 0.72;
+// A page that is one big diagram gives it the whole middle; the description and the legend wait behind ⓘ.
+const FullPage = createContext(null);
+
+function InfoButton({ children }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const down = (ev) => {
+      if (!root.current?.contains(ev.target)) setOpen(false);
+    };
+    addEventListener('keydown', key, true);
+    addEventListener('pointerdown', down, true);
+    return () => {
+      removeEventListener('keydown', key, true);
+      removeEventListener('pointerdown', down, true);
+    };
+  }, [open]);
+  return (
+    <span className="sys-info" ref={root}>
+      <button type="button" className={'btn small' + (open ? ' active' : '')} aria-expanded={open}
+        aria-label={t('About this diagram')} title={t('About this diagram')} onClick={() => setOpen(!open)}>
+        <Info size={14} />
+      </button>
+      {open && <div className="sys-info-pop" role="dialog" aria-label={t('About this diagram')}>{children}</div>}
+    </span>
+  );
+}
+
+function PanCanvas({ width, height, overview = false, resetKey, children }) {
+  const page = useContext(FullPage);
+  const full = Boolean(page);
+  const box = useRef(null);
+  const svg = useRef(null);
+  const z = useRef({ s: 1, tx: 0, ty: 0, fit: true });
+  const drag = useRef(null);
+  const moved = useRef(false);
+  const [label, setLabel] = useState('100%');
+  const apply = () => {
+    const cv = box.current;
+    const el = svg.current;
+    if (!cv || !el) return;
+    const v = z.current;
+    if (v.fit) {
+      const cw = cv.clientWidth;
+      if (!overview && !full) {
+        // A wide diagram keeps a readable size and pans sideways instead of shrinking to fit.
+        const k0 = Math.min(1, Math.max(READABLE, (cw - 24) / width));
+        cv.style.height = Math.round(Math.max(220, Math.min(height * k0 + 56, innerHeight * 0.78))) + 'px';
+      }
+      const ch = cv.clientHeight;
+      const k = overview
+        ? Math.min(cw / (width + 20), (ch - (full ? 60 : 0)) / (height + 20))
+        : Math.min(1, Math.max(READABLE, Math.min((cw - 24) / width, (ch - (full ? 80 : 56)) / height)));
+      v.s = k;
+      v.tx = overview ? (cw - width * k) / 2 : Math.max(12, (cw - width * k) / 2);
+      // On a full page the title and the tools float at the top; the diagram starts below them.
+      v.ty = overview ? Math.max(full ? 52 : 0, (ch - height * k) / 2) : full ? 56 : 12;
+      v.fit = false;
+    }
+    el.style.transform = `translate(${v.tx}px,${v.ty}px) scale(${v.s})`;
+    if (overview) {
+      el.classList.toggle('far', v.s < 0.5);
+      el.style.setProperty('--fs', (15 / v.s).toFixed(1));
+    }
+    setLabel(Math.round(v.s * 100) + '%');
+  };
+  const zoomBy = (f, cx, cy) => {
+    const cv = box.current;
+    const v = z.current;
+    if (cx == null) {
+      cx = cv.clientWidth / 2;
+      cy = cv.clientHeight / 2;
+    }
+    const ns = Math.min(3, Math.max(0.1, v.s * f));
+    v.tx = cx - ((cx - v.tx) * ns) / v.s;
+    v.ty = cy - ((cy - v.ty) * ns) / v.s;
+    v.s = ns;
+    apply();
+  };
+  const fit = () => {
+    z.current.fit = true;
+    apply();
+  };
+  useLayoutEffect(fit, [resetKey, width, height]);
+  useEffect(() => {
+    const cv = box.current;
+    const wheel = (ev) => {
+      if (!overview && !ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      const r = cv.getBoundingClientRect();
+      zoomBy(ev.deltaY < 0 ? 1.12 : 0.89, ev.clientX - r.left, ev.clientY - r.top);
+    };
+    const resize = () => fit();
+    cv.addEventListener('wheel', wheel, { passive: false });
+    const observer = new ResizeObserver(resize);
+    observer.observe(cv);
+    return () => {
+      cv.removeEventListener('wheel', wheel);
+      observer.disconnect();
+    };
+  }, [overview]);
+  return (
+    <div
+      ref={box}
+      className={'sys-canvas' + (overview ? ' overview' : '') + (full ? ' full' : '')}
+      onPointerDown={(ev) => {
+        if (ev.target.closest('.sys-zoom') || ev.button !== 0) return;
+        moved.current = false;
+        drag.current = { x: ev.clientX, y: ev.clientY, tx: z.current.tx, ty: z.current.ty };
+      }}
+      onPointerMove={(ev) => {
+        const d = drag.current;
+        if (!d) return;
+        const dx = ev.clientX - d.x;
+        const dy = ev.clientY - d.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) {
+          if (!moved.current) box.current.setPointerCapture?.(ev.pointerId);
+          moved.current = true;
+        }
+        if (moved.current) {
+          z.current.tx = d.tx + dx;
+          z.current.ty = d.ty + dy;
+          apply();
+        }
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onClickCapture={(ev) => {
+        if (moved.current) {
+          ev.stopPropagation();
+          moved.current = false;
+        }
+      }}
+    >
+      <svg ref={svg} viewBox={`0 0 ${width} ${height}`} width={width} height={height}>
+        {children}
+      </svg>
+      <div className="sys-zoom">
+        <button type="button" className="btn small" aria-label={t('Zoom out')} onClick={() => zoomBy(0.8)}>
+          <Minus size={14} />
+        </button>
+        <button type="button" className="btn small" onClick={fit} title={t('Fit the whole diagram')}>
+          <Maximize2 size={14} /> {label}
+        </button>
+        <button type="button" className="btn small" aria-label={t('Zoom in')} onClick={() => zoomBy(1.25)}>
+          <Plus size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const Arrowhead = ({ id, fill = 'var(--muted)' }) => (
+  <defs>
+    <marker id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0L10,5L0,10z" fill={fill} />
+    </marker>
+  </defs>
+);
+const stateClass = (v) => (v === 'zal' ? ' zal' : v === 'brak' ? ' brak' : '');
+// One click selects an element and shows it in the panel; a double click opens its page.
+const pick = (address, ctx) => ({
+  'data-a': address,
+  className: 'clk' + (ctx.sel === address ? ' sel' : '') + (ctx.lit ? (ctx.lit.has(address) ? ' lit' : ' dim') : '') +
+    (ctx.marks?.has(address) ? ' d-' + ctx.marks.get(address) : ''),
+  onClick: (ev) => {
+    ev.stopPropagation();
+    ctx.select(ctx.sel === address ? null : address);
+  },
+  onDoubleClick: ctx.open ? () => ctx.open(address) : undefined,
+});
+
+// ---------- work on the model: tasks, results to accept, blockers and questions, counted once up the tree
+let lensValue = '';
+const lensListeners = new Set();
+// The work filter is shared by the page and the Structure tree, so both light the same elements.
+function useSystemLens() {
+  const [value, setValue] = useState(lensValue);
+  useEffect(() => {
+    lensListeners.add(setValue);
+    return () => lensListeners.delete(setValue);
+  }, []);
+  const set = (next) => {
+    lensValue = next;
+    for (const listener of lensListeners) listener(next);
+  };
+  return [value, set];
+}
+
+function useSystemWork({ ix, tasks, questions, members, me }) {
+  return useMemo(() => {
+    const work = workIndex({
+      tasks: withUnitPlaces(ix, tasks), questions: unitQuestions(questions), anchors: unitPlaces(ix), members: members || [],
+    });
+    const lenses = Object.fromEntries(WORK_LENSES.map(([key]) => [key, workLens(work, key, { me })]));
+    return { work, lenses };
+  }, [ix, tasks, questions, members, me]);
+}
+
+// The marks of an element and the people working on it: a robot for an agent, a person for a human, with initials.
+function SysWork({ entry, max = 2 }) {
+  if (!workMarks(entry).length) return null;
+  return (
+    <span className="sys-workline">
+      <WorkMarks entry={entry} className="sys-marks" />
+      {workPeople(entry, max).map((p) => (
+        <span key={p.name} className={'sys-person' + (p.agent ? ' agent' : '')} title={p.name + ' · ' + p.tasks.join(', ')}>
+          {p.agent ? <Bot size={11} aria-hidden="true" /> : <UserRound size={11} aria-hidden="true" />}
+          {initials(p.name)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// The same in a diagram, right-aligned at (x, y).
+function SvgWork({ x, y, entry, w = 190 }) {
+  if (!workMarks(entry).length) return null;
+  return (
+    <foreignObject x={x - w} y={y} width={w} height="22" className="sys-fo">
+      <div className="sys-fo-in"><SysWork entry={entry} /></div>
+    </foreignObject>
+  );
+}
+
+// ---------- the overview: services as blocks, exchanges as arrows
+function Overview({ ix, ctx }) {
+  const exchanges = ix.exchanges.map((x) => {
+    const pts = x.pts || [];
+    if (pts.length < 2) return null;
+    const d = 'M' + pts.map((p) => p.join(',')).join('L');
+    const lp = x.lp || [(pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2];
+    const w1 = x.pr || '';
+    const w2 = short(x.w || '', 30);
+    const W = Math.max(w1.length, w2.length) * 6.1 + 16;
+    return (
+      <g key={x.id} {...pick(x.id, { ...ctx, open: null })}>
+        <path d={d} className="arr" markerEnd="url(#sys-ah)" markerStart={x.both ? 'url(#sys-ah)' : undefined} />
+        <path d={d} stroke="transparent" strokeWidth="14" fill="none" />
+        <g className="near">
+          <rect className="lbl" x={lp[0] - W / 2} y={lp[1] - 17} width={W} height="34" rx="6" />
+          <text x={lp[0]} y={lp[1] - 3} textAnchor="middle" fontSize="11" fontWeight="600">{w1}</text>
+          <text x={lp[0]} y={lp[1] + 11} textAnchor="middle" fontSize="10.5" className="mut">{w2}</text>
+          <SvgWork x={lp[0] + W / 2 + 4} y={lp[1] - 30} entry={ctx.work?.get(x.id)} />
+        </g>
+      </g>
+    );
+  });
+  const blocks = ix.services.map((s) => {
+    if (s.x == null) return null;
+    const ext = s.k === 'zewn';
+    const lib = s.k === 'lib';
+    const count = tasksAt(ix, ctx.tasks, 'u-' + s.id, true).length;
+    const procs = [];
+    let y = s.y + 62;
+    for (const p of s.procs || []) {
+      const threads = p.threads || [];
+      procs.push(<text key={p.id + 'n'} x={s.x + 18} y={y + 4} fontSize="11" className="mut mono near">{p.n}</text>);
+      y += 12;
+      const ph = threads.length * (s.id === 'srv' ? 70 : Math.min(52, (s.h - 90) / Math.max(1, threads.length)));
+      procs.push(<rect key={p.id + 'r'} x={s.x + 14} y={y} width={s.w - 28} height={ph + 8} rx="8" fill="none" stroke="var(--line)" className="near" />);
+      y += 6;
+      const rh = ph / Math.max(1, threads.length);
+      for (const th of threads) {
+        const names = (th.f || []).map((f) => ix.fn.get(f)?.n || f).join(' · ');
+        const a = 't-' + s.id + '-' + th.id;
+        procs.push(
+          <g key={a} {...pick(a, { ...ctx, open: null })}>
+            <rect className="box soft near" x={s.x + 20} y={y} width={s.w - 40} height={rh - 6} rx="6" />
+            <text className="near" x={s.x + 30} y={y + 17} fontSize="12.5" fontWeight="600">{th.n}{th.par ? ' ⫴' : ''}</text>
+            <text className="near mut" x={s.x + s.w - 30} y={y + 17} fontSize="11" textAnchor="end">
+              {t('{count} functions', { count: (th.f || []).length })}
+            </text>
+            {rh > 40 && <text className="near mut" x={s.x + 30} y={y + 34} fontSize="10.5">{short(names, Math.floor(s.w / 5.6))}</text>}
+            <SvgWork x={s.x + s.w - 24} y={y - 10} entry={ctx.work?.get(a)} />
+          </g>,
+        );
+        y += rh;
+      }
+      y += 10;
+    }
+    const threads = threadsOf(s);
+    const functions = threads.reduce((n, th) => n + (th.f || []).length, 0);
+    return (
+      <g key={s.id} {...pick('u-' + s.id, { ...ctx, open: isProgram(s) ? ctx.open : null })}>
+        <rect className={'box' + stateClass(s.v)} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
+          strokeDasharray={ext || lib ? '6 5' : undefined} style={ext ? { fill: 'var(--soft)' } : undefined} />
+        {!ext && <rect x={s.x} y={s.y} width="6" height={s.h} rx="3" fill={colorOf(s.id)} />}
+        <text className="near" x={s.x + 18} y={s.y + 28} fontSize={ext ? 15 : 17} fontWeight="700">{s.n}</text>
+        <text className="near mut" x={s.x + 18} y={s.y + 46} fontSize="11.5">{short(s.tech || '', Math.floor(s.w / 6.2))}</text>
+        <text className="farv" x={s.x + 12} y={s.y + Math.min(s.h / 2, 70)} style={{ fontSize: `calc(var(--fs, 30) * ${ext ? 0.8 : 1}px)` }} fontWeight="700">
+          {s.sh || s.n}
+        </text>
+        {threads.length > 0 && (
+          <text className="farv mut" x={s.x + 12} y={s.y + Math.min(s.h / 2, 70)} dy="1.4em" style={{ fontSize: 'calc(var(--fs, 30) * 0.7px)' }}>
+            {t('{threads} threads · {functions} functions', { threads: threads.length, functions })}
+          </text>
+        )}
+        {ctx.work?.get('u-' + s.id) ? <SvgWork x={s.x + s.w - 8} y={s.y - 11} entry={ctx.work.get('u-' + s.id)} />
+          : count > 0 && <text className="near acc" x={s.x + s.w - 12} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
+        {procs}
+      </g>
+    );
+  });
+  const W = Math.max(400, ...ix.services.filter((s) => s.x != null).map((s) => s.x + s.w + 40));
+  const H = Math.max(300, ...ix.services.filter((s) => s.x != null).map((s) => s.y + s.h + 60));
+  return (
+    <PanCanvas width={W} height={H} overview resetKey="overview">
+      <Arrowhead id="sys-ah" />
+      <g style={{ color: 'var(--muted)' }}>{exchanges}</g>
+      {blocks}
+    </PanCanvas>
+  );
+}
+
+// ---------- a service: threads side by side (parallel goroutines) or one thread in order
+function ServiceDiagram({ ix, s, ctx }) {
+  const threads = threadsOf(s);
+  if (!threads.length) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
+  const CW = 230, GAP = 56, CH = 70, CG = 26, TOP = 70, L = 30;
+  const pos = {};
+  let maxY = 0;
+  threads.forEach((th, i) =>
+    (th.f || []).forEach((f, j) => {
+      pos[th.id + '|' + f] = { x: L + i * (CW + GAP), y: TOP + j * (CH + CG) };
+      maxY = Math.max(maxY, TOP + j * (CH + CG) + CH);
+    }),
+  );
+  const W = L * 2 + threads.length * CW + (threads.length - 1) * GAP;
+  const H = maxY + (threads.length > 1 ? 150 : 40);
+  const meetings = s.id === 'srv' ? ix.sync : [];
+  return (
+    <PanCanvas width={W} height={H} resetKey={'u-' + s.id}>
+      <Arrowhead id="sys-ah2" />
+      <rect x="8" y="8" width={W - 16} height={H - 16} rx="12" fill="none" stroke="var(--line)" strokeDasharray="5 5" />
+      <text x="20" y="28" fontSize="12" className="mut mono">{s.procs?.[0]?.n}</text>
+      {threads.map((th, i) => {
+        const x = L + i * (CW + GAP);
+        const a = 't-' + s.id + '-' + th.id;
+        return (
+          <g key={th.id}>
+            <g {...pick(a, { ...ctx, open: null })}>
+              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
+              <text x={x} y="58" fontSize="14" fontWeight="700">{th.n}{th.par ? ' ⫴' : ''}</text>
+              <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
+            </g>
+            {(th.f || []).map((f, j) => {
+              const F = ix.fn.get(f);
+              const p = pos[th.id + '|' + f];
+              if (!F) return null;
+              const count = tasksAt(ix, ctx.tasks, 'f-' + f, true).length;
+              return (
+                <g key={f}>
+                  {j > 0 && !th.par && <path d={`M${p.x + CW / 2},${p.y - CG + 2}V${p.y - 3}`} className="arr" markerEnd="url(#sys-ah2)" />}
+                  <g {...pick('f-' + f, ctx)}>
+                    <rect className={'box' + stateClass(F.v)} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
+                    <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
+                    <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, 30)}</text>
+                    <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', 34)}</text>
+                    <text x={p.x + 14} y={p.y + 59} fontSize="11" className="mut">
+                      {t('{count} steps', { count: (F.steps || []).length })}
+                      {count > 0 && <tspan className="acc">{' · ' + t('{count} tasks', { count })}</tspan>}
+                    </text>
+                    <SvgWork x={p.x + CW - 6} y={p.y - 11} entry={ctx.work?.get('f-' + f)} />
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+      {meetings.map((y, k) => {
+        const pa = pos[y.a[0] + '|' + y.a[1]];
+        const pb = pos[y.b[0] + '|' + y.b[1]];
+        if (!pa || !pb) return null;
+        const [A, B] = pa.x < pb.x ? [pa, pb] : [pb, pa];
+        const ya = A.y + CH / 2 + 8, yb = B.y + CH / 2 - 8, mx = (A.x + CW + B.x) / 2, my = (ya + yb) / 2;
+        return (
+          <g key={y.id} {...pick('s-' + y.id, { ...ctx, open: null })}>
+            <path className="sys-sync" d={`M${A.x + CW},${ya}H${mx}V${yb}H${B.x}`} />
+            <rect className="syncd" x={mx - 11} y={my - 11} width="22" height="22" transform={`rotate(45 ${mx} ${my})`} />
+            <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fontWeight="700" className="red">{k + 1}</text>
+            <SvgWork x={mx + 200} y={my - 30} entry={ctx.work?.get('s-' + y.id)} />
+          </g>
+        );
+      })}
+      <text x={L} y={threads.length > 1 ? H - 60 : H - 14} fontSize="12" className="mut">
+        {threads.length > 1
+          ? t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.')
+          : t('One thread: the functions in order, as a user or a command goes through them.')}
+      </text>
+    </PanCanvas>
+  );
+}
+
+// ---------- a function as an activity: steps in the lanes of their participants
+function Activity({ ix, f, focus, ctx }) {
+  const lanes = f.lanes || [];
+  const LW = 168, TOP = 58, RH = 84, BW = 150, BH = 58, L = 46;
+  const W = L + lanes.length * LW + 16;
+  const H = TOP + (f.steps || []).length * RH + 14;
+  const cx = (i) => L + Math.max(0, lanes.indexOf(f.steps[i].lane)) * LW + LW / 2;
+  return (
+    <PanCanvas width={W} height={H} resetKey={'a-' + f.id + '-' + (focus || 0)}>
+      <Arrowhead id="sys-ah3" />
+      {lanes.map((l, i) => {
+        const x = L + i * LW;
+        const p = ix.participants[l] || { n: l };
+        return (
+          <g key={l}>
+            <rect className={i % 2 ? 'lane2' : 'lane'} x={x} y="6" width={LW} height={H - 12} rx="6" />
+            <text x={x + LW / 2} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{p.n}</text>
+            <text x={x + LW / 2} y="42" textAnchor="middle" fontSize="10.5" className="mut">{p.s}</text>
+          </g>
+        );
+      })}
+      {f.steps.map((s, i) => {
+        if (!i) return null;
+        const x1 = cx(i - 1), y1 = TOP + (i - 1) * RH + BH, x2 = cx(i), y2 = TOP + i * RH;
+        return <path key={'e' + i} className="arr" d={`M${x1},${y1}V${(y1 + y2) / 2}H${x2}V${y2 - 2}`} markerEnd="url(#sys-ah3)" />;
+      })}
+      {f.steps.map((s, i) => {
+        const a = stepAddress(f, i);
+        const x = cx(i) - BW / 2, y = TOP + i * RH;
+        const count = tasksAt(ix, ctx.tasks, a).length;
+        const on = ctx.sel === a || focus === i + 1;
+        const cut = s.n.length > 21 ? s.n.lastIndexOf(' ', 21) : -1;
+        const name = cut > 0 ? [s.n.slice(0, cut), short(s.n.slice(cut + 1), 22)] : [short(s.n, 22)];
+        const props = pick(a, ctx);
+        return (
+          <g key={a} {...props} className={props.className + (on ? ' sel' : '')} opacity={focus && focus !== i + 1 ? 0.45 : 1}>
+            <rect className={'box' + stateClass(s.v || 'zal') + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
+            <text x={x + 10} y={y + 16} fontSize="10.5" className="mut">
+              {i + 1}{s.dec ? ' · ◇ ' + short(s.dec, 16) : ''}{s.sync ? ' · ◆' : ''}
+            </text>
+            {name.map((line, j) => (
+              <text key={j} x={x + 10} y={y + 32 + j * 14} fontSize="12.5" fontWeight="600">{line}</text>
+            ))}
+            {ctx.work?.get(a) ? <SvgWork x={x + BW - 4} y={y - 11} entry={ctx.work.get(a)} />
+              : count > 0 && <text x={x + BW - 8} y={y + BH - 6} textAnchor="end" fontSize="10.5" className="acc">{t('{count} tasks', { count })}</text>}
+          </g>
+        );
+      })}
+    </PanCanvas>
+  );
+}
+
+// ---------- a sequence: a lane for each participant, the calls grouped by the step that makes them
+function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }) {
+  const G = 140, TOP = 64, RH = 40;
+  const LW = Math.max(140, Math.min(lw, (ctx.width - 60 - G - 20) / Math.max(1, lanes.length)));
+  const xi = Object.fromEntries(lanes.map((l, i) => [l, G + i * LW + LW / 2]));
+  const W = G + lanes.length * LW + 20;
+  const H = TOP + messages.length * RH + 30;
+  const groups = [];
+  for (let i = 0; i < messages.length; ) {
+    let j = i;
+    while (j + 1 < messages.length && messages[j + 1].group === messages[i].group) j++;
+    groups.push([i, j]);
+    i = j + 1;
+  }
+  return (
+    <PanCanvas width={W} height={H} resetKey={resetKey}>
+      <Arrowhead id="sys-ah4" fill="var(--ink)" />
+      {lanes.map((l) => {
+        const x = xi[l];
+        const p = ix.participants[l] || { n: l };
+        return (
+          <g key={l}>
+            <line className="life" x1={x} y1={TOP - 12} x2={x} y2={H - 8} />
+            <rect className="box" x={x - LW / 2 + 8} y="8" width={LW - 16} height="42" rx="8" style={{ stroke: colorOf(p.svc) }} />
+            <text x={x} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{short(p.n, Math.floor(LW / 7.5))}</text>
+            <text x={x} y="41" textAnchor="middle" fontSize="10.5" className="mut">{short(p.s || '', Math.floor(LW / 6))}</text>
+          </g>
+        );
+      })}
+      {groups.map(([a, b]) => {
+        const m = messages[a];
+        const y1 = TOP + a * RH - 4, y2 = TOP + (b + 1) * RH - 8;
+        const on = ctx.sel === m.group;
+        const dim = link && ctx.sel?.startsWith('k-') && !on;
+        const props = pick(m.group, ctx);
+        return (
+          <g key={a} {...props} className={props.className + ' grp' + (on ? ' hi' : '') + (dim ? ' dim' : '')}>
+            <rect className="grpbox" x="6" y={y1} width={W - 12} height={y2 - y1} rx="8" />
+            <text x="16" y={y1 + 18} fontSize="11.5" fontWeight="700">
+              {typeof m.groupTitle === 'number' ? t('Step {number}', { number: m.groupTitle }) : short(String(m.groupTitle), 18)}
+            </text>
+            <text x="16" y={y1 + 33} fontSize="10.5" className="mut">{short(m.groupNote || '', 20)}</text>
+            {messages.slice(a, b + 1).map((q, r) => {
+              const y = TOP + (a + r) * RH + 14;
+              const x1 = xi[q.from], x2 = xi[q.to];
+              if (x1 == null || x2 == null) return null;
+              if (q.from === q.to)
+                return (
+                  <g key={r}>
+                    <path className="arr ink" d={`M${x1},${y - 6}h34v14h-30`} markerEnd="url(#sys-ah4)" />
+                    <text x={x1 + 40} y={y + 4} fontSize="11.5" className="mono">{q.label}</text>
+                  </g>
+                );
+              const max = Math.abs(x2 - x1) / 6.6;
+              return (
+                <g key={r}>
+                  <path className={'arr ink' + (q.reply ? ' ret' : '')} d={`M${x1},${y}H${x2 + (x2 > x1 ? -3 : 3)}`} markerEnd="url(#sys-ah4)" />
+                  <text x={(x1 + x2) / 2} y={y - 5} textAnchor="middle" fontSize="11.5" className={'mono' + (q.alt ? ' alt' : '')}>
+                    <title>{q.label}</title>
+                    {(q.alt ? t('[no]') + ' ' : '') + (q.label.length > max ? q.label.slice(0, Math.max(6, max - 1)) + '…' : q.label)}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </PanCanvas>
+  );
+}
+
+// The address of a page of the System view, for a new tab.
+const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
+
+// ---------- the menu of the System section, in the sidebar of the project
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
+  const { ix, data } = useUnits(pid);
+  const openDrafts = useDrafts(pid);
+  const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
+  const [lens] = useSystemLens();
+  const lit = lens && lenses[lens] ? lenses[lens].ids : null;
+  const route = useSystemRoute();
+  const [open, setOpen] = useState(() => new Set(['u:srv']));
+  const [structure, setStructure] = useState(true);
+  const c = counts(ix);
+  const cur = active ? route : null;
+  // A click stays in the app; Ctrl, Cmd or the middle button opens the address in a new tab.
+  const follow = (route) => ({
+    onClick: (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        window.open(systemHref(pid, route), '_blank', 'noopener');
+        return;
+      }
+      onOpen(route);
+    },
+    onAuxClick: (ev) => {
+      if (ev.button === 1) window.open(systemHref(pid, route), '_blank', 'noopener');
+    },
+  });
+  const item = (r, Icon, label, n) => (
+    <button key={r} type="button" className={'nav sys-nav' + (cur === r ? ' active' : '')} title={label} aria-label={label} {...follow(r)}>
+      <Icon size={18} />
+      <span>{label}</span>
+      {n > 0 && <b>{n}</b>}
+    </button>
+  );
+  const rows = useMemo(() => structureRows(ix), [ix]);
+  const current = currentRow(rows, cur);
+  // The branches above the open page open with it; a branch closed by hand stays closed until the page changes.
+  useEffect(() => {
+    if (!current) return;
+    setOpen((o) => {
+      const n = new Set(o);
+      for (let r = rows.find((x) => x.key === current)?.parent; r; r = rows.find((x) => x.key === r)?.parent) n.add(r);
+      return n.size === o.size ? o : n;
+    });
+  }, [current, rows]);
+  const visible = rows.filter((r) => {
+    for (let p = r.parent; p; p = rows.find((x) => x.key === p)?.parent) if (!open.has(p)) return false;
+    return true;
+  });
+  const toggle = (key) => setOpen((o) => {
+    const n = new Set(o);
+    n.has(key) ? n.delete(key) : n.add(key);
+    return n;
+  });
+  return (
+    <section className="navgroup sys-navgroup" aria-label={t('System')}>
+      <small>{t('System').toLocaleUpperCase()}</small>
+      {item('overview', LayoutGrid, t('Overview of services'))}
+      {item('services', Boxes, t('Services'), c.services)}
+      {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
+      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+      {(data?.units?.features || []).length > 0 && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
+      {data && rows.length > 0 && (
+        <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
+          <div className="sidebar-map-heading">
+            <button type="button" className="nav" title={t('Structure')} aria-label={t('Structure')} onClick={() => setStructure(!structure)}>
+              <FolderTree size={18} />
+              <span>{t('Structure')}</span>
+            </button>
+            <button type="button" className="sidebar-map-toggle" aria-controls="sys-structure-children" aria-expanded={structure}
+              aria-label={structure ? t('Collapse') : t('Expand')} onClick={() => setStructure(!structure)}>
+              {structure ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
+          </div>
+          <div id="sys-structure-children" className="sidebar-tree-children" hidden={!structure}>
+            <div className="sidebar-map-tree">
+              <div className="sidebar-explorer-panel">
+                <ul aria-label={t('Structure')}>
+                  {visible.map((r) => {
+                    const hasChildren = rows.some((x) => x.parent === r.key);
+                    const expanded = open.has(r.key);
+                    const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
+                    const entry = r.address ? work.get(r.address)
+                      : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
+                    const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
+                    const Icon = r.icon;
+                    return (
+                      <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
+                        <div className="sidebar-tree-row">
+                          {hasChildren ? (
+                            <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
+                              aria-label={(expanded ? t('Collapse') : t('Expand')) + ' · ' + r.label} onClick={() => toggle(r.key)}>
+                              {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                            </button>
+                          ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
+                          <button type="button" className="sidebar-tree-name" title={r.label}
+                            aria-current={current === r.key ? 'location' : undefined}
+                            {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
+                            {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
+                            <span>{r.label}</span>
+                          </button>
+                          {workMarks(entry).length > 0 ? <SysWork entry={entry} max={1} /> : taskCount > 0 ? (
+                            <span className="sidebar-node-tasks" title={t('Tasks')}>
+                              <ListChecks size={13} aria-hidden="true" />{taskCount}
+                            </span>
+                          ) : r.count > 0 ? <span className="sidebar-node-tasks sys-count" title={r.countTitle}>{r.count}</span> : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+    </section>
+  );
+}
+
+// The rows of the Structure tree in order: services, their threads and functions, then the exchanges step by step.
+function structureRows(ix) {
+  const rows = [];
+  for (const s of ix.services.filter(isProgram)) {
+    const sk = 'u:' + s.id;
+    rows.push({ key: sk, depth: 0, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
+    for (const th of threadsOf(s)) {
+      const tk = 't:' + s.id + ':' + th.id;
+      rows.push({ key: tk, parent: sk, depth: 1, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
+      for (const f of th.f || []) {
+        const F = ix.fn.get(f);
+        if (F) rows.push({ key: 'f:' + f, parent: tk, depth: 2, label: F.n, icon: SquareFunction, address: 'f-' + f,
+          count: (F.steps || []).length, countTitle: t('Steps') });
+      }
+    }
+  }
+  if (ix.scenarios.length) {
+    rows.push({ key: 'w:', depth: 0, label: t('Exchanges step by step'), icon: ArrowLeftRight });
+    for (const w of ix.scenarios)
+      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 1, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
+        count: (w.m || []).length, countTitle: t('Steps') });
+  }
+  return rows;
+}
+
+// The row of the open page: a step belongs to its function, a meeting point to its service.
+function currentRow(rows, route) {
+  if (!route) return null;
+  const m = /^([a-z])-(.*)$/.exec(route);
+  if (!m) return null;
+  const [, k, id] = m;
+  if (k === 'k') return 'f:' + id.replace(/-\d+$/, '');
+  if (k === 'f' || k === 'w' || k === 'u') return rows.find((r) => r.address === route)?.key || null;
+  if (k === 't') return rows.find((r) => r.address === route)?.key || null;
+  return null;
+}
+
+// ---------- the panel at the right: the selected element or the page, its assumptions and tasks
+// The width of the panel: dragged at its left edge, kept in the browser; Enlarge widens it to 60% of the window.
+const PANEL_MIN = 300;
+const clampPanel = (w) => Math.round(Math.min(Math.max(w, PANEL_MIN), Math.max(PANEL_MIN, innerWidth * 0.7)));
+function usePanelWidth() {
+  const [state, setState] = useState(() => readJSON('tenetmap.system.panelwidth', { width: 380, before: null }));
+  const save = (next) => {
+    setState(next);
+    saveJSON('tenetmap.system.panelwidth', next);
+  };
+  const startDrag = (ev) => {
+    ev.preventDefault();
+    const handle = ev.currentTarget;
+    handle.setPointerCapture?.(ev.pointerId);
+    document.body.classList.add('agentrail-resizing');
+    const move = (e) => setState((s) => ({ ...s, width: clampPanel(innerWidth - e.clientX) }));
+    const stop = (e) => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+      document.body.classList.remove('agentrail-resizing');
+      save({ width: clampPanel(innerWidth - e.clientX), before: null });
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  };
+  const nudge = (ev) => {
+    if (ev.key === 'ArrowLeft') save({ width: clampPanel(state.width + 40), before: null });
+    else if (ev.key === 'ArrowRight') save({ width: clampPanel(state.width - 40), before: null });
+    else return;
+    ev.preventDefault();
+  };
+  const enlarged = state.before != null;
+  const toggleLarge = () =>
+    save(enlarged ? { width: state.before, before: null } : { width: clampPanel(innerWidth * 0.6), before: state.width });
+  return { width: clampPanel(state.width), enlarged, toggleLarge, startDrag, nudge, reset: () => save({ width: 380, before: null }) };
+}
+
+// The history of an element: accepted changes with who, when, in which draft and the values before and after,
+// and the open drafts that would change it. Read when the panel shows the element.
+function ElementHistory({ pid, address, revision }) {
+  const [state, setState] = useState({ loading: true });
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setState({ loading: true });
+    setAll(false);
+    fetch(unitsURL(pid) + '/history?' + new URLSearchParams({ address }))
+      .then((res) => res.json().then((data) => (res.ok ? data : Promise.reject(Error(data.error)))))
+      .then((data) => alive && setState({ data }), (e) => alive && setState({ error: e.message }));
+    return () => {
+      alive = false;
+    };
+  }, [pid, address, revision]);
+  if (state.loading) return <div className="sys-place">{t('Loading…')}</div>;
+  if (state.error) return <div className="sys-err">{state.error}</div>;
+  const { open = [], entries = [] } = state.data;
+  if (!open.length && !entries.length) return <div className="sys-place">{t('No change of this element has been recorded yet.')}</div>;
+  const shown = all ? entries : entries.slice(0, 5);
+  const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+  const Entry = ({ h }) => {
+    const lines = h.change === 'changed' ? changeLines(h) : [];
+    return (
+      <li className={'sys-hist d-' + h.change}>
+        <div className="sys-hist-head">
+          <span className={'sys-chg d-' + h.change}>{CHANGE_NAMES[h.change]}</span>
+          {h.state !== 'approved' && <span className={'sys-status s-' + h.state}>{STATUS_NAMES[h.state] || h.state}</span>}
+          {h.address !== address && <span className="sys-hist-el">{h.label || h.address}</span>}
+          <span className="sys-draft-meta">{when(h.time)}{h.revision ? ' · ' + t('revision {revision}', { revision: h.revision }) : ''}</span>
+        </div>
+        <div className="sys-draft-meta">
+          {h.reviewer && h.reviewer !== h.author
+            ? t('{author} proposed, {reviewer} approved', { author: h.author, reviewer: h.reviewer })
+            : h.author}
+          {' · '}{t('draft “{reason}”, version {version}', { reason: h.reason, version: h.version })}
+        </div>
+        {lines.length > 0 && (
+          <dl className="sys-diff">
+            {lines.map((l) => (
+              <React.Fragment key={l.field}>
+                <dt>{l.field}</dt>
+                <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        )}
+      </li>
+    );
+  };
+  return (
+    <ol className="sys-history">
+      {open.map((h, i) => <Entry key={'o' + i} h={{ ...h, reviewer: null }} />)}
+      {shown.map((h, i) => <Entry key={i} h={h} />)}
+      {entries.length > shown.length && (
+        <li><button type="button" className="btn small" onClick={() => setAll(true)}>{t('Show older entries ({count})', { count: entries.length - shown.length })}</button></li>
+      )}
+    </ol>
+  );
+}
+
+// One assumption in the panel: the whole text, why, its state and level, where it stands, its tasks and history.
+function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }) {
+  const place = a.at !== 'overview' ? describe(ix, a.at) : null;
+  const pinned = (tasks || []).filter((task) =>
+    (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : x === unitAnchor(a.at))));
+  const historyAt = a.level === 'project' ? a.id : a.at;
+  const successor = a.supersededBy && (ix.project.assumptions || []).find((x) => x.id === a.supersededBy);
+  return (
+    <>
+      <div className="sys-kind">
+        {t('Assumption')} · {LEVEL_NAMES[a.level]} {a.status ? <RuleBadge status={a.status} /> : <StateBadge v={a.v} />}
+      </div>
+      <h3>{a.text}</h3>
+      {a.source && <div className="sys-place">{a.source}</div>}
+      <h5>{t('Description')}</h5>
+      {a.description ? (
+        <Markdown className="sys-desc sys-md">{a.description}</Markdown>
+      ) : (
+        <div className="sys-desc">{a.step ? t('Step: {name}', { name: a.step }) : t('No description beyond the title.')}</div>
+      )}
+      {a.why && !(a.description || '').includes(a.why) && (
+        <>
+          <h5>{t('Why')}</h5>
+          <Markdown className="sys-desc sys-md">{a.why}</Markdown>
+        </>
+      )}
+      {(a.decided || successor) && (
+        <div className="sys-place">
+          {a.decided && t('Decided on {date}', { date: a.decided })}
+          {a.decided && successor && ' · '}
+          {successor && (
+            <>
+              {t('Replaced by:')}{' '}
+              <button type="button" className="linkish" onClick={() => onSelect('as:' + successor.id)}>{successor.t}</button>
+            </>
+          )}
+        </div>
+      )}
+      <h5>{t('Where it applies')}</h5>
+      <div className="sys-place">
+        {place ? (
+          <a href={'#' + (place.open || 'overview')} onClick={(ev) => { ev.preventDefault(); onSelect(a.at, place.open || 'overview'); }}>
+            {kindLabel(place)}: {place.title}
+          </a>
+        ) : (
+          t('The whole project')
+        )}
+        {a.id ? <> · <code>{a.id}</code></> : null}
+      </div>
+      <h5>{t('Tasks')}</h5>
+      {pinned.length ? (
+        pinned.map((task) => (
+          <button key={task.id} type="button" className="sys-task" onClick={() => onOpenTask(task)}>
+            <b>{task.label}</b>
+            <small>{task.id}</small>
+          </button>
+        ))
+      ) : (
+        <div className="sys-place">{t('No tasks are pinned here.')}</div>
+      )}
+      {revision != null && (
+        <details className="sys-history-box" open>
+          <summary>{a.level === 'project' ? t('History of the assumption') : t('History of the element')}</summary>
+          <ElementHistory pid={pid} address={historyAt} revision={revision} />
+        </details>
+      )}
+    </>
+  );
+}
+
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
+  const size = usePanelWidth();
+  const e = (sel && describe(ix, sel)) || page;
+  const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
+  // The product functions an element carries out: its own links and those of the places above it.
+  const features = e.address
+    ? [...new Map([e.address, ...unitParents(ix, e.address)].flatMap((a) => (featuresAt.get(a) || []).map((f) => [f.id, f]))).values()]
+    : [];
+  const [form, setForm] = useState(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setForm(null);
+    setCopied(false);
+  }, [e?.address]);
+  // The lists step aside for the open panel, so a chosen row keeps its tags and chevron in view.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sys-panel-w', size.width + 'px');
+    return () => document.documentElement.style.removeProperty('--sys-panel-w');
+  }, [size.width]);
+  const picked = sel?.startsWith('as:') ? assumptionRows(ix).find((r) => r.key === sel) : null;
+  if (picked) {
+    return (
+      <aside className="sys-panel" aria-label={t('Details')} style={{ width: size.width + 'px' }}>
+        <div className="agentrail-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+          aria-label={t('Change the width of the panel')}
+          title={t('Drag to change the width. A double click restores the default.')}
+          onPointerDown={size.startDrag} onDoubleClick={size.reset} onKeyDown={size.nudge} />
+        <div className="sys-panel-body">
+          <div className="sys-panel-tools">
+            <button type="button" className={'btn small' + (size.enlarged ? ' active' : '')} aria-pressed={size.enlarged}
+              onClick={size.toggleLarge} title={size.enlarged ? t('Back to the previous width') : t('Widen the panel')}>
+              <Maximize2 size={14} /> {size.enlarged ? t('Narrower') : t('Enlarge')}
+            </button>
+            <button type="button" className="btn small" onClick={onClose} title={t('Close (Esc or \\)')} aria-label={t('Close')}>
+              <X size={15} />
+            </button>
+          </div>
+          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} />
+        </div>
+      </aside>
+    );
+  }
+  if (!e) return null;
+  const isPage = !sel || sel === page?.address;
+  const service = e.service && ix.service.get(e.service);
+  const stepAs = e.step ? e.step.as || [] : [];
+  const own = e.address && /^[uftkxws]-/.test(e.address) ? tasksAt(ix, tasks, e.address) : [];
+  const below = e.address && /^[utf]-/.test(e.address) ? tasksAt(ix, tasks, e.address, true).filter((task) => !own.includes(task)) : [];
+  const Assumption = ({ a, go }) => {
+    const cls = 'sys-as' + (a.status ? ' r-' + a.status : stateClass(a.v) + (a.v === 'plan' ? ' plan' : ''));
+    const body = (
+      <>
+        {a.t}
+        <small>{a.status && <RuleBadge status={a.status} />} {[a.id, a.src].filter(Boolean).join(' · ')}</small>
+      </>
+    );
+    return go ? (
+      <button type="button" className={cls + ' clk'} onClick={go} title={t('Open the assumption')}>{body}</button>
+    ) : (
+      <div className={cls}>{body}</div>
+    );
+  };
+  const TaskItem = ({ task }) => {
+    const agent = (members || []).some((m) => m.name === task.owner && m.kind === 'agent');
+    const revision = task.rules_revision || task.claimed_revision;
+    return (
+      <button type="button" className="sys-task" onClick={() => onOpenTask(task)}>
+        <b>{task.label}</b>
+        <span className="sys-task-meta">
+          <span className={'sys-status s-' + task.status}>
+            {{ todo: t('To do'), in_progress: t('In progress'), blocked: t('Blocked'), review: t('To review'), done: t('Done') }[task.status] || task.status}
+          </span>
+          {task.owner && (
+            <span className={'sys-person' + (agent ? ' agent' : '')} title={task.owner}>
+              {agent ? <Bot size={11} aria-hidden="true" /> : <UserRound size={11} aria-hidden="true" />}
+              {task.owner}
+            </span>
+          )}
+          {revision ? <span className="sys-rev" title={t('Assumptions')}>{'r' + revision}</span> : null}
+          {task.rules_drift?.length > 0 && (
+            <span className="sys-drift" title={t('The assumptions this task builds on changed after it was claimed')}>{t('To check again')}</span>
+          )}
+        </span>
+        <small>{task.id}</small>
+      </button>
+    );
+  };
+  const submit = async (ev) => {
+    ev.preventDefault();
+    const f = form;
+    if (![f.label, f.goal, f.scope, f.criteria].every((v) => v.trim())) {
+      setForm({ ...f, error: t('A task needs a title, a goal, a scope and an acceptance criterion.') });
+      return;
+    }
+    const description = '**' + t('Goal.') + '** ' + f.goal.trim() + '\n\n**' + t('Scope.') + '** ' + f.scope.trim();
+    const ok = await onCreateTask({ label: f.label.trim(), anchors: [unitAnchor(e.address)], description, criteria: f.criteria.trim() });
+    if (ok !== false) setForm(null);
+  };
+  return (
+    <aside className="sys-panel" aria-label={t('Details')} style={{ width: size.width + 'px' }}>
+      <div className="agentrail-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+        aria-label={t('Change the width of the panel')}
+        title={t('Drag to change the width. A double click restores the default.')}
+        onPointerDown={size.startDrag} onDoubleClick={size.reset} onKeyDown={size.nudge} />
+      <div className="sys-panel-body">
+      <div className="sys-panel-tools">
+        <button type="button" className={'btn small' + (size.enlarged ? ' active' : '')} aria-pressed={size.enlarged}
+          onClick={size.toggleLarge} title={size.enlarged ? t('Back to the previous width') : t('Widen the panel')}>
+          <Maximize2 size={14} /> {size.enlarged ? t('Narrower') : t('Enlarge')}
+        </button>
+        <button type="button" className="btn small" onClick={onClose} title={t('Close (Esc or \\)')} aria-label={t('Close')}>
+          <X size={15} />
+        </button>
+      </div>
+      <div className="sys-kind">
+        {isPage && t('About the page') + ' · '}
+        {e.kindText || kindLabel(e)} <StateBadge v={e.v} />
+      </div>
+      <h3>{e.title}</h3>
+      {e.place && (
+        <div className="sys-place">
+          {e.place.map(([r, label], i) => (
+            <span key={i}>
+              {i > 0 && ' › '}
+              {r ? <a href={'#' + r}>{r === 'overview' ? t('Overview of services') : label}</a> : label}
+            </span>
+          ))}
+        </div>
+      )}
+      <h5>{t('Description')}</h5>
+      <div className="sys-desc">{e.text}</div>
+      {e.run && <div className="sys-place">{t('Runs as: {where}', { where: e.run })}</div>}
+      {e.where && <div className="sys-place">{t('Where: {where}', { where: e.where })}</div>}
+      {e.entry && <div className="sys-place">{t('Entry point:')} <code>{e.entry}</code></div>}
+      {e.ref && <div className="sys-place">{t('In the code:')} <code>{e.ref}</code></div>}
+      {e.note && <div className="sys-place">{e.note}</div>}
+      {e.mechanism && <div className="sys-place">{t('Mechanism: {name}', { name: e.mechanism })}</div>}
+      {(e.code || e.tests) && (
+        <div className="sys-place">
+          {t('Code:')} <code>{[...(e.code || []), ...(e.tests || [])].join(', ')}</code>
+        </div>
+      )}
+      {e.open && e.open !== page?.address && (
+        <p>
+          <a className="btn primary small" href={'#' + e.open}>{t('Open the page')}</a>
+        </p>
+      )}
+      {e.exchange && (
+        <>
+          <h5>{t('Sequence diagrams with this exchange')}</h5>
+          {(e.exchange.sc || []).length ? (
+            e.exchange.sc.map((s) => <div key={s}><a href={'#w-' + s}>{ix.scenario.get(s)?.n || s}</a></div>)
+          ) : (
+            <div className="sys-place">{t('No scenario yet.')}</div>
+          )}
+        </>
+      )}
+      {e.meeting && ix.meeting.get(e.meeting) && e.kind === 'step' && (
+        <>
+          <h5>{t('Meeting point')}</h5>
+          <div className="sys-desc">
+            <button type="button" className="linkish" onClick={() => onSelect('s-' + e.meeting, 'u-' + e.service)}>
+              {describe(ix, 's-' + e.meeting)?.title}
+            </button>
+            : {ix.meeting.get(e.meeting).t}
+          </div>
+        </>
+      )}
+      {e.step && (
+        <>
+          <h5>{t('Part of the sequence')}</h5>
+          <div className="sys-place">
+            {functionMessages(e.fn, e.number).map((q, i) => (
+              <div key={i}>
+                {(ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to) + ': '}
+                <code>{q.label}</code>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <h5>{t('Assumptions')}</h5>
+      {e.step && (
+        <>
+          <div className="sys-kind">{t('Step ({count})', { count: stepAs.length })}</div>
+          {stepAs.length ? stepAs.map((text, i) => <Assumption key={i} a={{ t: text, v: e.step.v, src: '' }} go={() => onSelect('as:' + e.address + ':' + i, 'assumptions')} />) : (
+            <div className="sys-place">{t('The step has no assumptions of its own.')}</div>
+          )}
+        </>
+      )}
+      {service && (service.as || []).length > 0 && (
+        <details open={!e.step}>
+          <summary>{t('Service: {name} ({count})', { name: service.n, count: service.as.length })}</summary>
+          {service.as.map((a, i) => <Assumption key={i} a={a} go={() => onSelect('as:u-' + service.id + ':' + (a.id || i), 'assumptions')} />)}
+        </details>
+      )}
+      <details open={!service}>
+        <summary>{t('Project ({count})', { count: (ix.project.assumptions || []).length })}</summary>
+        {(ix.project.assumptions || []).map((a, i) => <Assumption key={i} a={a} go={a.id ? () => onSelect('as:' + a.id, 'assumptions') : null} />)}
+      </details>
+      {e.address && /^[uftkxws]-/.test(e.address) && (
+        <>
+          <h5>
+            {t('Tasks')}
+            <button type="button" className="btn small" disabled={busy}
+              onClick={() => setForm(form ? null : { label: '', goal: '', scope: '', criteria: '' })}>
+              {t('Pin a task')}
+            </button>
+          </h5>
+          {form && (
+            <form className="sys-form" onSubmit={submit}>
+              <label>{t('Title')}<input value={form.label} onChange={(ev) => setForm({ ...form, label: ev.target.value })} required /></label>
+              <label>{t('Goal')}<textarea value={form.goal} onChange={(ev) => setForm({ ...form, goal: ev.target.value })} required /></label>
+              <label>{t('Scope')}<textarea value={form.scope} onChange={(ev) => setForm({ ...form, scope: ev.target.value })} required /></label>
+              <label>{t('Acceptance criterion')}<textarea value={form.criteria} onChange={(ev) => setForm({ ...form, criteria: ev.target.value })} required /></label>
+              {form.error && <div className="sys-err">{form.error}</div>}
+              <div className="sys-row">
+                <button type="submit" className="btn primary small" disabled={busy}>{t('Save')}</button>
+                <button type="button" className="btn small" onClick={() => setForm(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          )}
+          {own.map((task) => <TaskItem key={task.id} task={task} />)}
+          {!own.length && !form && <div className="sys-place">{t('No tasks are pinned here.')}</div>}
+          {below.length > 0 && (
+            <details>
+              <summary>{t('Tasks further down ({count})', { count: below.length })}</summary>
+              {below.map((task) => <TaskItem key={task.id} task={task} />)}
+            </details>
+          )}
+        </>
+      )}
+      {e.check && e.v !== 'kod' && CHECKS[e.check] && (
+        <>
+          <h5>{t('To verify with the code')}</h5>
+          <div className="sys-as zal">{CHECKS[e.check]}</div>
+        </>
+      )}
+      {features.length > 0 && (
+        <>
+          <h5>{t('Product functions')}</h5>
+          {features.map((f) => (
+            <div key={f.id} className="sys-as">
+              {f.label}
+              <small>{f.path.join(' › ')}</small>
+            </div>
+          ))}
+        </>
+      )}
+      {e.address && /^[uftkxws]-/.test(e.address) && revision != null && (
+        <details className="sys-history-box">
+          <summary>{t('History of the element')}</summary>
+          <ElementHistory pid={pid} address={e.address} revision={revision} />
+        </details>
+      )}
+      {e.address && /^[uftkxws]-/.test(e.address) && (
+        <>
+          <h5>{t('Fixed address (task anchor)')}</h5>
+          <div className="sys-addr">
+            <code>{unitAnchor(e.address)}</code>
+            <button type="button" className="btn small" onClick={() => {
+              try {
+                navigator.clipboard.writeText(unitAnchor(e.address)).then(() => setCopied(true), () => {});
+              } catch {}
+            }}>
+              <Copy size={13} /> {copied ? t('Copied') : t('Copy')}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+    </aside>
+  );
+}
+
+// ---------- the floating window with the steps of the page
+function readJSON(key, fallback) {
+  try {
+    return { ...fallback, ...(JSON.parse(localStorage.getItem(key)) || {}) };
+  } catch {
+    return fallback;
+  }
+}
+function saveJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+function StepWindow({ title, steps, sel, win, setWin, onPick }) {
+  const ref = useRef(null);
+  if (!win.open || !steps.length) return null;
+  const x = win.x == null ? Math.max(10, innerWidth - 740) : Math.min(win.x, innerWidth - 120);
+  const y = Math.min(win.y, innerHeight - 60);
+  return (
+    <div ref={ref} className="sys-win" style={{ left: x, top: y }} role="dialog" aria-label={title}>
+      <div
+        className="sys-win-head"
+        onPointerDown={(ev) => {
+          if (ev.target.closest('button')) return;
+          const el = ref.current;
+          const ox = ev.clientX - el.offsetLeft, oy = ev.clientY - el.offsetTop;
+          let last = { x: el.offsetLeft, y: el.offsetTop };
+          const move = (e) => {
+            last = { x: Math.max(0, e.clientX - ox), y: Math.max(52, e.clientY - oy) };
+            el.style.left = last.x + 'px';
+            el.style.top = last.y + 'px';
+          };
+          const up = () => {
+            removeEventListener('pointermove', move);
+            removeEventListener('pointerup', up);
+            setWin((w) => ({ ...w, ...last }));
+          };
+          addEventListener('pointermove', move);
+          addEventListener('pointerup', up);
+        }}
+      >
+        <b>{title}</b>
+        <button type="button" className={win.pin ? 'on' : ''} title={t('A pinned window stays when you go to other pages')}
+          onClick={() => setWin((w) => ({ ...w, pin: !w.pin }))}>
+          {win.pin ? <Pin size={13} /> : <PinOff size={13} />} {win.pin ? t('Pinned') : t('Pin')}
+        </button>
+        <button type="button" aria-label={t('Close')} onClick={() => setWin((w) => ({ ...w, open: false }))}>
+          <X size={14} />
+        </button>
+      </div>
+      <ol>
+        {steps.map((s, i) => (
+          <li key={i} className={s.sel && sel === s.sel ? 'cur' : ''} onClick={() => onPick(s)}>
+            {s.title}
+            <br />
+            <small>{s.sub}</small>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+// ---------- the link of a product function to the System, chosen on the page of product functions
+const TARGET_KINDS = { service: t('Service'), function: t('Function'), step: t('Step') };
+
+async function proposeFeatureLink(body) {
+  const res = await fetch('/api/feature/link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || t('Connection error.'));
+  return data;
+}
+
+function FeatureLink({ pid, f, targets, name, onDraft }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const root = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const down = (ev) => {
+      if (!root.current?.contains(ev.target)) setOpen(false);
+    };
+    addEventListener('keydown', key, true);
+    addEventListener('pointerdown', down, true);
+    return () => {
+      removeEventListener('keydown', key, true);
+      removeEventListener('pointerdown', down, true);
+    };
+  }, [open]);
+  const linked = (f.system || []).length > 0;
+  const save = async (system) => {
+    setBusy(true);
+    setError('');
+    try {
+      const reason = system.length
+        ? t('Link the product function {name} to {target}', { name: f.label, target: system.map(name).join(', ') })
+        : t('Unlink the product function {name} from the System', { name: f.label });
+      const draft = await proposeFeatureLink({ project_id: pid, id: f.id, system, reason });
+      setOpen(false);
+      setQuery('');
+      onDraft(draft);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hits = open ? findTargets(targets, query) : [];
+  return (
+    <span className="sys-flink" ref={root}>
+      <button type="button" className={'btn small' + (open ? ' active' : '')} disabled={busy} aria-expanded={open}
+        onClick={() => setOpen(!open)}>
+        <Link2 size={14} />{linked ? t('Change the link') : t('Assign to…')}
+      </button>
+      {linked && (
+        <button type="button" className="btn small" disabled={busy} onClick={() => save([])} title={t('Unlink from the System')}
+          aria-label={t('Unlink from the System')}>
+          <Unlink size={14} />
+        </button>
+      )}
+      {error && <span className="sys-flink-err" role="alert">{error}</span>}
+      {open && (
+        <div className="sys-flink-pop">
+          <label className="sys-flink-search">
+            <Search size={14} />
+            <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)}
+              placeholder={t('Service, function or step')} aria-label={t('Find an element of the System')} />
+          </label>
+          <ul role="listbox" aria-label={t('Elements of the System')}>
+            {hits.map((x) => (
+              <li key={x.address}>
+                <button type="button" disabled={busy} className={(f.system || []).includes(x.address) ? 'cur' : ''}
+                  onClick={() => save([x.address])}>
+                  <span className="sys-flink-kind">{TARGET_KINDS[x.kind]}</span>
+                  <span className="sys-flink-title">{x.title}{x.where && <small>{x.where}</small>}</span>
+                </button>
+              </li>
+            ))}
+            {!hits.length && <li className="sys-none">{t('No element of the System matches.')}</li>}
+          </ul>
+          <p className="sys-flink-note">{t('The choice makes a draft of the map, which opens for a decision.')}</p>
+        </div>
+      )}
+    </span>
+  );
+}
+
+// ---------- a draft of the map shown over the model, decided here like on the old Proposals page
+const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
+const TYPE_NAMES = {
+  service: t('Service'), process: t('Process'), thread: t('Thread'), function: t('Function'), action: t('Step'),
+  diagram: t('Exchange step by step'), group: t('System'), assumption: t('Assumption'),
+};
+const changeKind = (c) =>
+  c.kind === 'edge' ? (c.relation === 'sync' ? t('Meeting point of threads') : t('Exchange between services')) : TYPE_NAMES[c.type] || c.type;
+
+async function decideDraft(body) {
+  const res = await fetch('/api/decision', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || t('Connection error.'));
+  return data;
+}
+
+function DraftBar({ pid, data, draft, setDraft }) {
+  const p = data.proposal;
+  const [feedback, setFeedback] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setConfirm(false);
+    setError('');
+  }, [p.id, p.version]);
+  const latest = p.version === p.latest;
+  const pending = latest && p.status === 'pending';
+  const open = latest && (p.status === 'pending' || p.status === 'changes_requested');
+  const outdated = p.base_revision !== data.revision;
+  const rules = p.rule_changes?.length || 0;
+  const decide = async (action) => {
+    setBusy(true);
+    setError('');
+    try {
+      await decideDraft({ id: p.id, version: p.version, action, feedback, confirm_rules: action === 'approve' && confirm });
+      setFeedback('');
+      if (action === 'rebase') {
+        setDraft({ ...draft, version: null });
+      } else {
+        setDraft(null);
+      }
+      forgetUnits(pid);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sys-draftbar" role="region" aria-label={t('A draft of the map')}>
+      <div className="sys-draftbar-row">
+        <GitPullRequest size={16} />
+        <b>{t('Draft')}</b>
+        <span className="sys-draft-reason" title={p.reason}>{p.reason}</span>
+        <span className="sys-draft-meta">{p.author} · {t('{count} changes of the System', { count: p.changes })}</span>
+        {p.versions?.length > 1 ? (
+          <select aria-label={t('Version')} value={p.version}
+            onChange={(ev) => setDraft({ ...draft, version: Number(ev.target.value) === p.latest ? null : Number(ev.target.value) })}>
+            {p.versions.map((v) => <option key={v} value={v}>{t('Version {version}', { version: v })}</option>)}
+          </select>
+        ) : (
+          <span className="sys-draft-meta">{t('Version {version}', { version: p.version })}</span>
+        )}
+        <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
+        <a className="btn small" href="#proposals">{t('Changes of the System')}</a>
+        <button type="button" className="btn small sys-draft-close" onClick={() => setDraft(null)} title={t('Close the preview')}
+          aria-label={t('Close the preview')}><X size={14} /></button>
+      </div>
+      {open && (
+        <div className="sys-draftbar-row">
+          {!pending ? null : outdated ? (
+            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current map')}</button>
+          ) : (
+            <>
+              {rules > 0 && (
+                <label className="sys-draft-confirm">
+                  <input type="checkbox" checked={confirm} onChange={(ev) => setConfirm(ev.target.checked)} />
+                  {t('I understand that approval changes the binding assumptions ({count}). Agents will get the new version.', { count: rules })}
+                </label>
+              )}
+              <button type="button" className="btn small primary" disabled={busy || (rules > 0 && !confirm)} onClick={() => decide('approve')}>
+                <Check size={14} /> {t('Approve version {version}', { version: p.version })}
+              </button>
+            </>
+          )}
+          {pending && (
+            <>
+              <input className="sys-draft-feedback" value={feedback} placeholder={t('Feedback for the author…')}
+                aria-label={t('Feedback for the author')} onChange={(ev) => setFeedback(ev.target.value)} />
+              <button type="button" className="btn small" disabled={busy || !feedback.trim()} onClick={() => decide('request_changes')}>
+                {t('Request changes')}
+              </button>
+            </>
+          )}
+          <button type="button" className="btn small danger" disabled={busy} onClick={() => decide('reject')}>{t('Reject the draft')}</button>
+        </div>
+      )}
+      {!latest && <div className="sys-draftbar-row sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
+      {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
+      {error && <div className="sys-draftbar-row sys-err">{error}</div>}
+    </div>
+  );
+}
+const STATUS_NAMES = {
+  pending: t('Waiting for a decision'), changes_requested: t('Changes requested'), approved: t('Approved'),
+  rejected: t('Rejected'), superseded: t('Older version'),
+};
+
+const shortValue = (v) => {
+  if (v === undefined || v === null || v === '') return '—';
+  const text = typeof v === 'string' ? v : JSON.stringify(v);
+  return text.length > 160 ? text.slice(0, 159) + '…' : text;
+};
+
+// The changes of a draft to the System, by element, with before and after.
+function DraftChanges({ ix, changes, onPick }) {
+  if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
+  return (
+    <table className="sys-table sys-changes">
+      <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th><th>{t('Before')}</th><th>{t('After')}</th></tr></thead>
+      <tbody>
+        {changes.map((c) => {
+          const lines = c.change === 'changed' ? changeLines(c) : [];
+          // An assumption of the project opens in its own panel on the Assumptions page.
+          const rule = c.type === 'assumption' && c.change !== 'removed';
+          const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
+          const pick = rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
+          return (
+            <tr key={c.kind + c.address} className={'d-row d-' + c.change + (pick ? ' clk' : '')} onClick={() => pick && pick()}>
+              <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
+              <td>{changeKind(c)}</td>
+              <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
+              <td colSpan={lines.length ? 2 : 1}>
+                {lines.length ? (
+                  <dl className="sys-diff">
+                    {lines.map((l) => (
+                      <React.Fragment key={l.field}>
+                        <dt>{l.field}</dt>
+                        <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                ) : c.change === 'removed' ? shortValue(c.before?.description || c.before?.label) : '—'}
+              </td>
+              {!lines.length && <td>{c.change === 'added' ? shortValue(c.after?.description || c.after?.label) : '—'}</td>}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+// ---------- the page
+export default function SystemPage({ pid, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
+  const { ix, data, error, loading } = useUnits(pid);
+  const [draft, setDraft] = useSystemDraft();
+  const openDrafts = useDrafts(pid);
+  const marks = useMemo(() => (data?.proposal ? draftMarks(ix, data.changes) : null), [ix, data]);
+  const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
+  const [lens, setLens] = useSystemLens();
+  const route = useSystemRoute();
+  const [hashQuery, setHashQuery] = useHashQuery();
+  const filters = useMemo(() => readFilters(hashQuery), [hashQuery]);
+  // On the lists (Assumptions, Verification) the chosen row stays in the address (?sel=…), so a link opens it again.
+  const listed = route === 'assumptions' || route === 'verification';
+  const selParam = new URLSearchParams(hashQuery).get('sel');
+  const withSel = (query, address) => {
+    const q = new URLSearchParams(query);
+    if (address) q.set('sel', address);
+    else q.delete('sel');
+    return q.toString();
+  };
+  const setFilters = (next) => setHashQuery(withSel(writeFilters(next), listed ? selParam : null));
+  // The panel slides over the page, closed on every new page; choosing an element opens it, the empty background
+  // of a diagram closes it.
+  const [sel, setSelected] = useState(() => (listed ? selParam : null));
+  const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || (listed && selParam)));
+  const setSel = (address) => {
+    setSelected(address);
+    setPanel(Boolean(address));
+    if (listed && (address || null) !== (selParam || null)) setHashQuery(withSel(hashQuery, address));
+  };
+  // A row of a list opens its details; the same row again closes them.
+  const toggleSel = (address) => setSel(sel === address && panel ? null : address);
+  const [win, setWinState] = useState(() => readJSON('tenetmap.system.steps', { open: false, pin: false, x: null, y: 140 }));
+  const main = useRef(null);
+  const [width, setWidth] = useState(1100);
+  const setWin = (fn) => setWinState((w) => {
+    const next = typeof fn === 'function' ? fn(w) : fn;
+    saveJSON('tenetmap.system.steps', next);
+    return next;
+  });
+  const togglePanel = () => setPanel((open) => !open);
+  const previous = useRef(route);
+  useEffect(() => {
+    if (previous.current === route) return;
+    previous.current = route;
+    const pre = sessionStorage.getItem('tenetmap.system.preselect');
+    sessionStorage.removeItem('tenetmap.system.preselect');
+    const next = pre || (listed ? selParam : null) || null;
+    setSelected(next);
+    setPanel(Boolean(next));
+    if (pre && listed) setHashQuery(withSel(hashQuery, pre));
+    if (!win.pin && win.open) setWin((w) => ({ ...w, open: false }));
+  }, [route]);
+  useEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [data]);
+  useEffect(() => {
+    const key = (ev) => {
+      if (ev.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (ev.key === '\\') togglePanel();
+      else if (ev.key === 'Escape' && !document.querySelector('.modal, [role="dialog"]')) setPanel(false);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
+
+  if (loading) return <section className="sys-empty"><p>{t('Loading…')}</p></section>;
+  if (error)
+    return (
+      <section className="sys-empty">
+        <p className="sys-err">{error}</p>
+        {draft && <button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button>}
+      </section>
+    );
+  if (!ix.services.length)
+    return (
+      <section className="sys-empty">
+        <Boxes size={28} />
+        <h3>{t('The project has no model of services yet')}</h3>
+        <p>{t('An agent writes it with the MCP tool put_units, or a person with PUT /api/projects/{id}/units. It describes the services of the code, their threads, functions and steps.', { id: pid })}</p>
+      </section>
+    );
+
+  const lit = lens && lenses[lens] ? lenses[lens].ids : null;
+  const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
+  const selectAt = (address, pageRoute) => {
+    if (pageRoute && pageRoute !== route) {
+      sessionStorage.setItem('tenetmap.system.preselect', address);
+      go(pageRoute);
+    } else setSel(address);
+  };
+  const c = counts(ix);
+  let pg = null;
+  const listPage = (address, title, text, kind = t('List')) => ({ address, title, text, kindText: kind });
+  if (route === 'overview') {
+    pg = {
+      title: t('Services and exchanges'),
+      lead: t('Services are programs that run on their own; arrows say what flows between them. Click a block, a thread or an arrow; a double click opens the page of a service. Zoom out to keep only titles and numbers.'),
+      full: true,
+      body: <Overview ix={ix} ctx={ctx} />,
+      steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
+      stepsTitle: t('Exchanges step by step'),
+      page: listPage('overview', t('Overview of services'),
+        t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
+    };
+  } else if (route.startsWith('u-')) {
+    const s = ix.service.get(route.slice(2));
+    if (s) {
+      const multi = threadsOf(s).length > 1;
+      pg = {
+        title: s.n,
+        lead: [s.tech, s.run].filter(Boolean).join(' · ') + '. ' +
+          (multi ? t('Many threads run in parallel; red diamonds are where they meet.') : t('One thread: the functions in order.')) +
+          ' ' + t('A double click opens a function.'),
+        crumbs: [['overview', t('Overview of services')]],
+        full: true,
+        body: <ServiceDiagram ix={ix} s={s} ctx={ctx} />,
+        steps: threadsOf(s).flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: th.n, go: 'f-' + f }))),
+        stepsTitle: t('Functions in order'),
+        page: describe(ix, route),
+      };
+    }
+  } else if (route.startsWith('f-')) {
+    const f = ix.fn.get(route.slice(2));
+    if (f) {
+      const messages = functionMessages(f);
+      const th = threadOf(ix, f.svc, f.th);
+      pg = {
+        title: f.n,
+        lead: f.goal,
+        entry: f.entry,
+        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
+        body: (
+          <>
+            <div className="sys-sec"><h2>{t('Activity')}</h2><span>{t('steps in the lanes of their participants; a click marks the step and its part of the sequence, a double click opens the step')}</span></div>
+            <Activity ix={ix} f={f} ctx={ctx} />
+            <div className="sys-sec"><h2>{t('Sequence, step by step')}</h2><span>{t('the same steps as the activity; each step is one part')}</span></div>
+            <Sequence ix={ix} lanes={lanesOf(f.lanes, messages)} messages={messages} ctx={ctx} link resetKey={'s-' + f.id} />
+          </>
+        ),
+        steps: f.steps.map((s, i) => ({ title: s.n, sub: ix.participants[s.lane]?.n || s.lane, sel: stepAddress(f, i) })),
+        stepsTitle: t('What happens step by step'),
+        page: describe(ix, route),
+      };
+    }
+  } else if (route.startsWith('k-')) {
+    const d = describe(ix, route);
+    if (d) {
+      const f = d.fn, n = d.number;
+      const messages = functionMessages(f, n);
+      pg = {
+        title: t('Step {number}. {name}', { number: n, name: d.title }),
+        lead: t('The description of the step is in the panel. Here are its part of the sequence and its place in the function.'),
+        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
+        body: (
+          <>
+            <div className="sys-stepnav">
+              {n > 1 && <a className="btn small" href={'#' + stepAddress(f, n - 2)}>← {t('Step {number}', { number: n - 1 })}</a>}
+              {n < f.steps.length && <a className="btn small" href={'#' + stepAddress(f, n)}>{t('Step {number}', { number: n + 1 })} →</a>}
+              <a className="btn small" href={'#f-' + f.id}>{t('The whole function')}</a>
+            </div>
+            <div className="sys-sec"><h2>{t('Sequence of the step')}</h2><span>{t('{count} calls', { count: messages.length })}{d.decision ? ' · ' + t('decision: {name}', { name: d.decision }) : ''}</span></div>
+            <Sequence ix={ix} lanes={lanesOf([], messages)} messages={messages} ctx={ctx} resetKey={route} />
+            <div className="sys-sec"><h2>{t('Place in the function')}</h2><span>{f.n}</span></div>
+            <Activity ix={ix} f={f} focus={n} ctx={ctx} />
+          </>
+        ),
+        steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to) })),
+        stepsTitle: t('Step {number}: the calls in order', { number: n }),
+        page: d,
+      };
+    }
+  } else if (route.startsWith('w-')) {
+    const s = ix.scenario.get(route.slice(2));
+    if (s) {
+      const messages = scenarioMessages(ix, s);
+      pg = {
+        title: s.n,
+        lead: s.d + ' ' + t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.'),
+        crumbs: [['overview', t('Overview of services')]],
+        full: true,
+        body: <Sequence ix={ix} lanes={s.lanes} messages={messages} ctx={ctx} link lw={190} resetKey={route} />,
+        steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group })),
+        stepsTitle: t('The exchange in order'),
+        page: describe(ix, route),
+      };
+    }
+  } else if (route === 'services') {
+    const row = (s) => {
+      const threads = threadsOf(s);
+      const n = threads.reduce((k, th) => k + (th.f || []).length, 0);
+      const rel = ix.exchanges.filter((x) => x.a === s.id || x.b === s.id).length;
+      const count = tasksAt(ix, tasks, 'u-' + s.id, true).length;
+      return (
+        <tr key={s.id} className={'clk' + (sel === 'u-' + s.id ? ' selr' : '')} onClick={() => setSel('u-' + s.id)}>
+          <td><i className="sys-dot" style={{ background: colorOf(s.id) }} /><b>{s.n}</b>{isProgram(s) && <> · <a href={'#u-' + s.id} onClick={(ev) => ev.stopPropagation()}>{t('open')}</a></>}</td>
+          <td>{s.tech}</td>
+          <td className="num">{threads.length || ''}</td>
+          <td className="num">{n || ''}</td>
+          <td className="num">{rel}</td>
+          <td className="num">{(s.as || []).length || ''}</td>
+          <td className="num">{count || ''}</td>
+          <td><StateBadge v={s.v} /></td>
+        </tr>
+      );
+    };
+    const group = (label, list) => [
+      <tr key={label} className="grp"><td colSpan="8">{label}</td></tr>,
+      ...list.map(row),
+    ];
+    pg = {
+      title: t('Services'),
+      lead: t('Programs that run on their own and what they talk to. Click a row to see it in the panel.'),
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('Service')}</th><th>{t('Technology')}</th><th className="num">{t('Threads')}</th><th className="num">{t('Functions')}</th><th className="num">{t('Relations')}</th><th className="num">{t('Assumptions')}</th><th className="num">{t('Tasks')}</th><th>{t('State')}</th></tr></thead>
+          <tbody>
+            {group(t('Services'), ix.services.filter(isProgram))}
+            {group(t('Data and shared parts'), ix.services.filter((s) => s.k === 'dane' || s.k === 'lib'))}
+            {group(t('Outside the system'), ix.services.filter((s) => s.k === 'zewn'))}
+          </tbody>
+        </table>
+      ),
+      steps: ix.services.filter(isProgram).map((s) => ({ title: s.n, sub: s.tech, go: 'u-' + s.id })),
+      stepsTitle: t('Services'),
+      page: listPage('services', t('Services'), t('All services, data stores, shared parts and external systems.')),
+    };
+  } else if (route === 'relations') {
+    pg = {
+      title: t('Relations between services'),
+      lead: t('Every arrow of the overview as a row: who talks to whom, with which protocol and what it sends.'),
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Step by step')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+          <tbody>
+            {ix.exchanges.map((x) => (
+              <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
+                <td><i className="sys-dot" style={{ background: colorOf(x.a) }} />{ix.service.get(x.a)?.n || x.a}</td>
+                <td>{x.both ? '⇄' : '→'}</td>
+                <td><i className="sys-dot" style={{ background: colorOf(x.b) }} />{ix.service.get(x.b)?.n || x.b}</td>
+                <td><code>{x.pr}</code></td>
+                <td>{x.w}</td>
+                <td>{(x.sc || []).map((s) => <div key={s}><a href={'#w-' + s} onClick={(ev) => ev.stopPropagation()}>{ix.scenario.get(s)?.n || s}</a></div>)}{!(x.sc || []).length && '—'}</td>
+                <td className="num">{tasksAt(ix, tasks, x.id).length || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ),
+      steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
+      stepsTitle: t('Exchanges step by step'),
+      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} exchanges described step by step.', c)),
+    };
+  } else if (route === 'assumptions') {
+    const all = assumptionRows(ix);
+    const rows = filterAssumptions(ix, all, filters);
+    const groups = groupAssumptions(ix, rows);
+    const addTag = (tag) => setFilters({ ...filters, tags: new Set([...filters.tags, tag]) });
+    pg = {
+      title: t('Assumptions on three levels'),
+      lead: t('Project, service and step. Choose a place in the tree to see its assumptions with those of everything inside it; a tag narrows the list.'),
+      tools: (
+        <ListFilters ix={ix} f={filters} set={setFilters} shown={rows.length} total={all.length}
+          extra={
+            <button type="button" className="btn small" disabled={!rows.length} title={t('Download the listed assumptions as one Markdown file')}
+              onClick={() => {
+                const text = assumptionsMarkdown(ix, groups, {
+                  title: t('Assumptions of {name}', { name: ix.units.project?.name || pid }),
+                  filter: rows.length < all.length ? t('{shown} of {total} assumptions, as filtered on the page.', { shown: rows.length, total: all.length }) : '',
+                  labels: {
+                    project: t('Project'), levels: LEVEL_NAMES, status: RULE_LABELS, decided: t('decided'),
+                    replaced: t('Replaced by:'), why: t('Why') + ':', step: t('Step:'),
+                  },
+                });
+                const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+                const link = Object.assign(document.createElement('a'), { href: url, download: 'assumptions-' + pid + '.md' });
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}>
+              <Download size={14} /> {t('Export .md')}
+            </button>
+          } />
+      ),
+      body: (
+        <div className="sys-aslist" role="list">
+          {groups.map((g) => (
+            <section key={g.key} className={'sys-asgroup' + (g.depth ? ' sub' : '')} role="group" aria-label={g.title || t('Project')}>
+              <div className="sys-asgroup-head">
+                {g.key === 'project' ? t('Project') : <a href={'#' + g.address}>{g.title}</a>}
+                <span className="sys-grpcount">{g.count}</span>
+              </div>
+              {g.rows.map((r) => {
+                const open = sel === r.key && panel;
+                return (
+                  <div key={r.key} role="listitem" className={'sys-asrow' + (open ? ' on' : '') + (r.level === 'project' && marks?.get(r.id) ? ' d-' + marks.get(r.id) : '')}>
+                    <button type="button" className="sys-asrow-main" aria-expanded={open} onClick={() => toggleSel(r.key)}>
+                      <span className="sys-asrow-title">{r.text}</span>
+                      {(r.description || r.step) && <span className="sys-asrow-desc">{r.description ? leadText(r.description) : t('Step: {name}', { name: r.step })}</span>}
+                      <small className="sys-where">
+                        {LEVEL_NAMES[r.level]}{r.level !== 'project' && r.where ? ' · ' + r.where : ''}{r.id ? ' · ' + r.id : ''}
+                      </small>
+                    </button>
+                    <span className="sys-asrow-side">
+                      <span className="sys-tags">
+                        {assumptionTags(ix, r).filter((tag) => tag.kind !== 'state' && tag.kind !== 'level').map((tag) => (
+                          <button key={tag.key} type="button" className={'sys-chip' + (filters.tags.has(tag.key) ? ' on' : '')}
+                            onClick={() => addTag(tag.key)} title={t('Show only this tag')}>{tag.label}</button>
+                        ))}
+                      </span>
+                      <button type="button" className="sys-tagbtn" onClick={() => addTag(r.status ? 'st:' + r.status : 'v:' + r.v)}
+                        title={t('Show only this state')}>{r.status ? <RuleBadge status={r.status} /> : <StateBadge v={r.v} />}</button>
+                      <button type="button" className="sys-asrow-chev" aria-label={open ? t('Close') : t('Details')} onClick={() => toggleSel(r.key)}>
+                        <ChevronRight size={16} />
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+          ))}
+          {!rows.length && <div className="sys-none">{t('No assumption matches the filters.')}</div>}
+        </div>
+      ),
+      steps: [],
+      page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
+    };
+  } else if (route === 'features') {
+    const links = featureLinks(data.units);
+    const name = (address) => describe(ix, address)?.title || address;
+    const targets = systemTargets(ix);
+    const onDraft = (d) => {
+      forgetUnits(pid);
+      setDraft({ pid, id: d.id, version: null });
+    };
+    const row = (f) => (
+      <tr key={f.id}>
+        <td>{f.label}<small className="sys-where">{f.id}</small></td>
+        <td>{f.path.join(' › ')}</td>
+        <td className="sys-tags">
+          {(f.system || []).map((a) => (
+            <a key={a} className="sys-chip" href={'#' + (describe(ix, a)?.open || 'overview')}
+              onClick={(ev) => { ev.preventDefault(); selectAt(a, describe(ix, a)?.open); }}>{name(a)}</a>
+          ))}
+        </td>
+        <td className="sys-flink-cell">{!data.proposal && <FeatureLink pid={pid} f={f} targets={targets} name={name} onDraft={onDraft} />}</td>
+      </tr>
+    );
+    pg = {
+      title: t('Product functions'),
+      lead: t('The steps and groups of the map that say what the product does. Each is linked to the services, functions or steps of the System that carry it out; the ones without a link wait to be assigned. A link is a change of the map: the field unit.system of the element.'),
+      body: (
+        <>
+          <div className="sys-sec"><h2>{t('To assign')}</h2><span>{t('{count} without a place in the System', { count: links.unassigned.length })}</span></div>
+          <table className="sys-table">
+            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th><th>{t('Link')}</th></tr></thead>
+            <tbody>
+              {links.unassigned.map(row)}
+              {!links.unassigned.length && <tr><td colSpan={4} className="sys-none">{t('Every function of the product has its place in the System.')}</td></tr>}
+            </tbody>
+          </table>
+          <div className="sys-sec"><h2>{t('Assigned')}</h2><span>{t('{count} linked', { count: links.assigned.length })}</span></div>
+          <table className="sys-table">
+            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th><th>{t('Link')}</th></tr></thead>
+            <tbody>{links.assigned.map(row)}</tbody>
+          </table>
+        </>
+      ),
+      steps: [],
+      page: listPage('features', t('Product functions'), t('What the product does, from the map, and where it lives in the System.'), t('Page')),
+    };
+  } else if (route === 'proposals') {
+    const p = data.proposal;
+    const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+    pg = {
+      title: p ? t('Draft: {reason}', { reason: p.reason }) : t('Proposals'),
+      lead: p
+        ? t('The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.') +
+          (p.other_changes ? ' ' + t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes }) : '')
+        : t('Drafts of the map that change the System and wait for a decision. Open one to see it on the diagrams.'),
+      body: (
+        <>
+          {p && <DraftChanges ix={ix} changes={data.changes || []} onPick={(address, page) => selectAt(address, page)} />}
+          <div className="sys-sec"><h2>{t('Waiting for a decision')}</h2><span>{t('{count} drafts', { count: openDrafts.length })}</span></div>
+          <table className="sys-table">
+            <thead><tr><th>{t('Draft')}</th><th>{t('Author')}</th><th className="num">{t('Changes of the System')}</th><th>{t('State')}</th><th>{t('Updated')}</th></tr></thead>
+            <tbody>
+              {openDrafts.map((d) => (
+                <tr key={d.id} className={'clk' + (p?.id === d.id ? ' selr' : '')} onClick={() => setDraft({ pid, id: d.id, version: null })}>
+                  <td>{d.reason}<small className="sys-where">{t('Version {version}', { version: d.version })}</small></td>
+                  <td>{d.author}</td>
+                  <td className="num">{d.changes}</td>
+                  <td><span className={'sys-status s-' + d.status}>{STATUS_NAMES[d.status] || d.status}</span></td>
+                  <td>{when(d.updated_at)}</td>
+                </tr>
+              ))}
+              {!openDrafts.length && <tr><td colSpan={5} className="sys-none">{t('No draft waits for a decision.')}</td></tr>}
+            </tbody>
+          </table>
+        </>
+      ),
+      steps: [],
+      page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
+    };
+  } else if (route === 'verification') {
+    const every = verificationList(ix);
+    const words = filters.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const list = every.filter((e) => inScope(ix, e.address, filters.scope) &&
+      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w)));
+    const done = list.filter((e) => e.v === 'kod').length;
+    pg = {
+      title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
+      lead: t('“In the code” has a file and line; “not in the code” is only planned; “from the plan” and “assumed” wait for a check.') +
+        (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
+      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length} total={every.length} levels={false} />,
+      body: (
+        <table className="sys-table">
+          <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
+          <tbody>
+            {list.map((e) => (
+              <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
+                <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
+                <td>{kindLabel(e)}</td>
+                <td><StateBadge v={e.v} /></td>
+                <td>{e.ref ? <code>{e.ref}</code> : CHECKS[e.check] || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ),
+      steps: [],
+      page: listPage('verification', t('Verification with the code'), t('The elements of the model to confirm in the code.'), t('Page')),
+    };
+  }
+  if (!pg) {
+    return (
+      <section className="sys-empty">
+        <h3>{t('This element is not in the model')}</h3>
+        <p><code>{route}</code></p>
+        <p><a className="btn small" href="#overview">{t('Overview of services')}</a></p>
+      </section>
+    );
+  }
+  const lead = (
+    <>
+      {pg.lead}
+      {pg.entry && <> {t('Entry point:')} <code>{pg.entry}</code>.</>}
+    </>
+  );
+  const legend = (
+    <div className="sys-legend">
+      <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
+      <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
+    </div>
+  );
+  const toolButtons = (
+    <>
+      {pg.steps.length > 0 && (
+        <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open}
+          title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
+          <ListOrdered size={15} /> {t('Step by step')}
+        </button>
+      )}
+      {!panel && (
+        <button type="button" className="btn small" onClick={() => setPanel(true)} title={t('Show the panel (key \\)')}>
+          <PanelRightOpen size={15} /> {t('Panel')}
+        </button>
+      )}
+    </>
+  );
+  return (
+    <div className="sys-page">
+      <main ref={main} className={'sys-main' + (pg.full ? ' full' : '') + (data.proposal ? ' drafting' : '') + (listed && panel ? ' aside' : '')} onClick={(ev) => {
+        // The empty background of a diagram or of the page clears the choice and closes the panel.
+        const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
+          (ev.target.closest('svg') && !ev.target.closest('.clk'));
+        if (empty) setSel(null);
+      }}>
+        {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
+        {pg.full ? (
+          <div className="sys-fullbody">
+            <div className="sys-fullhead">
+              <div className="sys-headleft">
+              <div className="sys-corner">
+                {pg.crumbs && (
+                  <nav className="sys-crumbs" aria-label={t('Where you are')}>
+                    {pg.crumbs.map(([r, label], i) => (
+                      <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
+                    ))}
+                  </nav>
+                )}
+                <h2 className="sys-title">{pg.title}</h2>
+              </div>
+              <InfoButton><p>{lead}</p>{legend}</InfoButton>
+              </div>
+              <div className="sys-tools float">
+                <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+                {toolButtons}
+              </div>
+            </div>
+            <FullPage.Provider value={{ full: true }}>{pg.body}</FullPage.Provider>
+          </div>
+        ) : (
+          <>
+            <div className="sys-head">
+              <div>
+                {pg.crumbs && (
+                  <nav className="sys-crumbs" aria-label={t('Where you are')}>
+                    {pg.crumbs.map(([r, label], i) => (
+                      <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
+                    ))}
+                  </nav>
+                )}
+                <h2 className="sys-title">{pg.title}</h2>
+                <p className="sys-lead">{lead}</p>
+              </div>
+              <div className="sys-tools">{toolButtons}</div>
+            </div>
+            {pg.tools}
+            <div className="sys-lens">
+              <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+            </div>
+            {legend}
+            {pg.body}
+          </>
+        )}
+      </main>
+      {panel && (
+        <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
+          onOpenTask={onOpenTask} onCreateTask={onCreateTask} />
+      )}
+      <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
+        onPick={(s) => (s.go ? go(s.go) : s.sel && setSel(s.sel))} />
+    </div>
+  );
+}

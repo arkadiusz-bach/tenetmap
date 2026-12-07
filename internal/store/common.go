@@ -25,14 +25,15 @@ func fieldOf(kind string) string {
 }
 
 var (
-	NodeTypes        = set("action", "start", "end", "blocked_end", "decision", "group", "note", "assumption", "diagram")
+	NodeTypes        = set("action", "start", "end", "blocked_end", "decision", "group", "note", "assumption", "diagram",
+		"service", "process", "thread", "function")
 	DiagramKinds     = set("flow", "assumptions", "sequence")
 	TaskStates       = set("todo", "in_progress", "blocked", "review", "done")
 	TaskCommentKinds = set("comment", "progress", "summary", "finding", "decision")
 	FinalStates      = set("approved", "rejected")
 	NodeFields       = set("label", "type", "x", "y", "description", "assumptions", "parent", "owner", "sequence",
-		"diagram_kind", "tags", "actors", "status", "superseded_by", "rationale", "decided")
-	EdgeFields = set("label", "source", "target", "condition", "description", "assumptions", "relation")
+		"diagram_kind", "tags", "actors", "status", "superseded_by", "rationale", "decided", "unit")
+	EdgeFields = set("label", "source", "target", "condition", "description", "assumptions", "relation", "unit")
 )
 
 // TaskPriorities, most pressing first. A task without one has none.

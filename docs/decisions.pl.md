@@ -2,6 +2,8 @@
 
 [English](decisions.md) · Polski
 
+> **Źródłem prawdy są założenia w Tenetmap** (projekt `tenetmap`, System → Założenia). Każde założenie ma tam pełny opis. Ten plik zostaje jako dotychczasowe omówienie i będzie generowany eksportem (`tenetmap export --md`, pliki `assumptions/*.md`). Zmiany wprowadzaj w aplikacji, nie tutaj.
+
 ## Decyzje dotyczące produktu
 
 - Tenetmap jest działającym prototypem wspólnej mapy projektu. Powiązania kodu i pull requestów z mapą są odłożone na później. Miejsce GitHuba opisuje osobny punkt niżej.

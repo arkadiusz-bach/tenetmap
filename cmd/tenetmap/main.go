@@ -58,6 +58,15 @@ func run(argv []string) int {
 			server(),
 			{name: "--dir", dest: "dir", def: ".", help: tr("the repository directory (default: the current one)")},
 		}},
+		{name: "rules", help: tr("print the project's assumptions, as agents get them (read only)"), options: []*option{
+			{name: "--project", dest: "project", help: projectHelp},
+			server(),
+			{name: "--dir", dest: "dir", def: ".", help: tr("the repository directory (default: the current one)")},
+			{name: "--ids", dest: "ids", metavar: "ID,ID", help: tr("the whole text of these assumptions or groups")},
+			{name: "--query", short: "-q", dest: "q", help: tr("search in the names and texts of the assumptions")},
+			{name: "--since", dest: "since", metavar: "REVISION", help: tr("only what changed after this revision of the map")},
+			{name: "--full", dest: "full", flag: true, help: tr("the whole text of everything chosen")},
+		}},
 		{name: "export", help: tr("save a project with its drafts and history to a JSON file"), options: []*option{
 			{name: "--project", dest: "project", required: true, help: projectHelp},
 			server(),
@@ -76,7 +85,7 @@ func run(argv []string) int {
 	}
 	a := parseArgs(commands, argv, description)
 	actions := map[string]func(*args) (int, error){
-		"connect": connect, "doctor": doctor, "export": export, "import": importFile,
+		"connect": connect, "doctor": doctor, "rules": rules, "export": export, "import": importFile,
 	}
 	code, err := actions[a.command](a)
 	if err != nil {

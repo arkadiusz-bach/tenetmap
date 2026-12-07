@@ -104,6 +104,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 	}
 	memberSet := set(members...)
 	var wanted map[string]bool
+	placed := []any{} // assumptions of System elements asked for by address
 	if q.IDs != nil {
 		wanted = map[string]bool{}
 		ids, err := IDs(ctx, q.IDs)
@@ -117,6 +118,10 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 					wanted[rule] = true
 					covered = true
 				}
+			}
+			if !covered && isSystemElement("node", key, nil, nodes) {
+				placed = append(placed, systemAssumptions(List(data, "nodes"), nodes, key)...)
+				continue
 			}
 			if !covered {
 				return nil, notFound(ctx, "“{id}” is neither an assumption of the project nor a group of assumptions.",
@@ -207,6 +212,12 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 	}
 	out := py.NewDict("project_id", data.Value("id"), "name", data.Value("name"), "revision", data.Value("revision"),
 		"total", total, "count", len(result), "rules", result)
+	if Item(nodes, SystemRoot) != nil {
+		out.Set("system_assumptions", len(systemAssumptions(List(data, "nodes"), nodes, SystemRoot)))
+	}
+	if len(placed) > 0 {
+		out.Set("system", placed)
+	}
 	if hasSince {
 		out.Set("since_revision", q.SinceRevision)
 		gone := []any{}
@@ -328,6 +339,12 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 		if py.Truthy(rules.Value("not_binding")) {
 			line += " " + t(ctx, "The proposals and superseded assumptions in the list at the end are not binding.")
 		}
+		if n := py.IntOr(rules.Value("system_assumptions"), 0); n > 0 {
+			line += "\n\n" + t(ctx, "The System of the project (services, threads, functions and steps) holds {count} assumptions "+
+				"of services and steps, binding like these. Read those of a place with `get_rules` and `ids` = [its address, "+
+				"for example u-srv or f-srv-http-claim]; `check_change` with `element_ids` lists them on the way up.",
+				i18n.P{"count": n})
+		}
 		head = []string{
 			"# " + t(ctx, "Assumptions of the project “{name}” · Tenetmap, revision {revision}",
 				i18n.P{"name": rules.Value("name"), "revision": rules.Value("revision")}),
@@ -437,6 +454,16 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 			all = append(all, p...)
 		}
 		return strings.TrimRightFunc(strings.Join(all, "\n"), py.IsSpace) + "\n"
+	}
+	if placed := Dicts(anyList(rules.Value("system"))); len(placed) > 0 {
+		var lines []string
+		for _, item := range placed {
+			lines = append(lines, "", "## System › "+strings.Join(StrList(item.Value("path")), " › ")+" · `"+Str(item, "address")+"`")
+			for _, text := range anyList(item.Value("assumptions")) {
+				lines = append(lines, "- "+py.Str(text))
+			}
+		}
+		head = append(head, lines...)
 	}
 	text := render(head, body(full, true))
 	if limit <= 0 || py.Len(text) <= limit {
@@ -618,4 +645,35 @@ func TaskDrift(ctx context.Context, data, task py.Dict) ([]any, error) {
 		return nil, nil
 	}
 	return ruleDrift(ctx, data, task, baseline)
+}
+
+// systemAssumptions are the element assumptions of a System element and of everything below it, in the order of the
+// document: services and steps carry them, each with its address, level and path from the service down.
+func systemAssumptions(list []any, nodes *ojson.Object, key string) []any {
+	out := []any{}
+	for _, node := range Dicts(list) {
+		id := Str(node, "id")
+		up := ancestors(nodes, id)
+		if id != key && !contains(up, key) {
+			continue
+		}
+		texts := anyList(getOr(node, "assumptions", []any{}))
+		if len(texts) == 0 || !isSystemElement("node", id, nil, nodes) {
+			continue
+		}
+		level := map[string]string{"service": "service", "action": "step"}[Str(node, "type")]
+		if level == "" {
+			level = Str(node, "type")
+		}
+		path := []any{}
+		for _, parent := range up { // from the root down
+			if parent != SystemRoot {
+				path = append(path, Get(Item(nodes, parent), "label"))
+			}
+		}
+		path = append(path, node.Value("label"))
+		out = append(out, py.NewDict("address", id, "label", node.Value("label"), "level", level, "path", path,
+			"assumptions", ojson.Clone(texts)))
+	}
+	return out
 }

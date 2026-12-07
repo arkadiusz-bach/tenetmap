@@ -1,0 +1,585 @@
+// The model by services of a project (GET /api/projects/{id}/units) as the System view reads it: indexes, the
+// fixed addresses of its elements and what each address shows. Pure functions, so the view and the tests share
+// them.
+//
+// Addresses: u-<service>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id; k-<function>-<n> for a
+// step that has none yet, so the address stays when the steps move), x-<exchange> (its own id,
+// which starts with x-), w-<scenario>, s-<meeting point of threads>. A task pins to one with the anchor
+// unit:<address>; the lists of the view have their own routes (overview, services, relations, assumptions,
+// verification).
+
+export const UNIT_ANCHOR = 'unit:';
+export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features'];
+export const STATES = ['brak', 'zal', 'plan', 'kod'];
+
+export const unitAnchor = (address) => UNIT_ANCHOR + address;
+export const isUnitAnchor = (anchor) => typeof anchor === 'string' && /^unit:[uftkxws]-[A-Za-z0-9_.-]+$/.test(anchor);
+
+/** The address of the step at place i (0-based) of a function. */
+export const stepAddress = (f, i) => f?.steps?.[i]?.id || 'k-' + f?.id + '-' + (i + 1);
+
+/** Indexes of a model; a missing list counts as empty. */
+export function indexUnits(units = {}) {
+  const services = units.services || [];
+  const functions = units.functions || [];
+  const scenarios = units.scenarios || [];
+  const exchanges = units.exchanges || [];
+  const sync = units.sync || [];
+  return {
+    units,
+    participants: units.participants || {},
+    project: units.project || { assumptions: [] },
+    services,
+    functions,
+    scenarios,
+    exchanges,
+    sync,
+    service: new Map(services.map((s) => [s.id, s])),
+    fn: new Map(functions.map((f) => [f.id, f])),
+    scenario: new Map(scenarios.map((s) => [s.id, s])),
+    exchange: new Map(exchanges.map((x) => [x.id, x])),
+    meeting: new Map(sync.map((s) => [s.id, s])),
+    step: new Map(functions.flatMap((f) => (f.steps || []).map((step, i) => [stepAddress(f, i), { f, n: i + 1 }]))),
+  };
+}
+
+export const threadsOf = (service) => (service?.procs || []).flatMap((p) => (p.threads || []).map((t) => ({ ...t, proc: p })));
+export const threadOf = (ix, serviceId, threadId) => threadsOf(ix.service.get(serviceId)).find((t) => t.id === threadId);
+export const isProgram = (service) => service?.k === 'usluga';
+
+/** The route of the view from a location hash: a list route or an address; the overview when unknown. */
+export function routeOf(hash) {
+  let h = '';
+  try {
+    h = decodeURIComponent(String(hash || '').replace(/^#/, ''));
+  } catch {
+    h = '';
+  }
+  if (h.startsWith(UNIT_ANCHOR)) h = h.slice(UNIT_ANCHOR.length);
+  h = h.split('?')[0];
+  return LIST_ROUTES.includes(h) || /^[uftkxws]-./.test(h) ? h : 'overview';
+}
+
+/** The messages of a function's steps for a sequence diagram; only names one step (1-based). */
+export function functionMessages(f, only) {
+  return (f?.steps || []).flatMap((s, i) =>
+    only && only !== i + 1
+      ? []
+      : (s.seq || []).map((q) => ({
+          from: q[0], to: q[1], label: q[2], reply: q[3] === 1, alt: q[4] === 'alt',
+          group: stepAddress(f, i), groupTitle: i + 1, groupNote: s.n,
+        })),
+  );
+}
+
+/** The messages of a scenario, each in the group of the step that handles it. */
+export function scenarioMessages(ix, scenario) {
+  return (scenario?.m || []).map((q) => {
+    const f = ix.fn.get(q[3]);
+    return {
+      from: q[0], to: q[1], label: q[2], reply: q[5] === 1, alt: false,
+      group: f ? stepAddress(f, q[4] - 1) : 'k-' + q[3] + '-' + q[4], groupTitle: f ? f.n : q[3], groupNote: f?.steps?.[q[4] - 1]?.n || '',
+    };
+  });
+}
+
+/** The lanes of a sequence: the given order first, then any participant the messages add. */
+export function lanesOf(order, messages) {
+  const used = [...new Set(messages.flatMap((m) => [m.from, m.to]))];
+  return (order || []).filter((l) => used.includes(l)).concat(used.filter((l) => !(order || []).includes(l)));
+}
+
+/** What an address shows: its kind, title, state, description, place and links; null for an unknown address. */
+export function describe(ix, address) {
+  const m = /^([a-z])-(.*)$/.exec(address || '');
+  if (!m) return null;
+  const [, k, id] = m;
+  const overview = ['overview'];
+  if (k === 'u') {
+    const s = ix.service.get(id);
+    if (!s) return null;
+    const threads = threadsOf(s);
+    return {
+      address, kind: 'service:' + s.k, title: s.n, v: s.v, service: isProgram(s) ? id : null, ref: s.ref,
+      text: s.tech, run: s.run, where: s.where, code: s.code, tests: s.tests, threads: threads.length,
+      functions: threads.reduce((n, t) => n + (t.f || []).length, 0), place: [overview], open: isProgram(s) ? address : null,
+      check: isProgram(s) ? 'service' : s.k === 'lib' ? 'library' : '',
+    };
+  }
+  if (k === 't') {
+    for (const s of ix.services) {
+      if (!id.startsWith(s.id + '-')) continue;
+      const t = threadOf(ix, s.id, id.slice(s.id.length + 1));
+      if (!t) continue;
+      return {
+        address, kind: 'thread', title: t.n, v: t.v || 'zal', ref: t.ref, service: s.id, text: t.d, note: t.note,
+        parallel: Boolean(t.par), functions: (t.f || []).length, features: t.features,
+        place: [overview, ['u-' + s.id, s.n], [null, t.proc.n]], open: 'u-' + s.id, check: 'thread',
+      };
+    }
+    return null;
+  }
+  if (k === 'f') {
+    const f = ix.fn.get(id);
+    if (!f) return null;
+    const s = ix.service.get(f.svc);
+    const t = threadOf(ix, f.svc, f.th);
+    return {
+      address, kind: 'function', title: f.n, v: f.v, service: f.svc, text: f.goal, entry: f.entry, ref: f.ref,
+      steps: (f.steps || []).length, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th]], open: address,
+      check: 'function',
+    };
+  }
+  if (k === 'k') {
+    const at = ix.step?.get(address);
+    const f = at?.f;
+    const n = at?.n || 0;
+    const step = f?.steps?.[n - 1];
+    if (!step) return null;
+    const s = ix.service.get(f.svc);
+    const t = threadOf(ix, f.svc, f.th);
+    return {
+      address, kind: 'step', number: n, of: f.steps.length, title: step.n, v: step.v || 'zal',
+      ref: step.v === 'kod' ? f.ref || null : null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
+      decision: step.dec, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th], ['f-' + f.id, f.n]],
+      open: address, check: 'step',
+    };
+  }
+  if (k === 'x') {
+    const x = ix.exchange.get(address);
+    if (!x) return null;
+    const a = ix.service.get(x.a);
+    const b = ix.service.get(x.b);
+    return {
+      address, kind: 'exchange', title: (a?.n || x.a) + (x.both ? ' ⇄ ' : ' → ') + (b?.n || x.b), v: x.v || 'zal',
+      text: x.pr + ': ' + x.w + '.', exchange: x, place: [overview], check: 'exchange',
+    };
+  }
+  if (k === 'w') {
+    const s = ix.scenario.get(id);
+    if (!s) return null;
+    return { address, kind: 'scenario', title: s.n, v: s.v || 'zal', text: s.d, place: [overview], open: address, check: 'scenario' };
+  }
+  if (k === 's') {
+    const y = ix.meeting.get(id);
+    if (!y) return null;
+    const svc = ix.services.find((s) => threadOf(ix, s.id, y.a[0])) || ix.service.get('srv');
+    const a = threadOf(ix, svc?.id, y.a[0]);
+    const b = threadOf(ix, svc?.id, y.b[0]);
+    return {
+      address, kind: 'meeting', title: (a?.n || y.a[0]) + ' ↔ ' + (b?.n || y.b[0]), v: y.v || 'zal', service: svc?.id,
+      text: y.t, mechanism: y.k, meeting: y, place: [overview, ['u-' + svc?.id, svc?.n]], open: svc ? 'u-' + svc.id : null,
+      check: 'meeting',
+    };
+  }
+  return null;
+}
+
+/** The addresses directly below one: threads of a service, functions of a thread, steps of a function. */
+export function childrenOf(ix, address) {
+  const m = /^([a-z])-(.*)$/.exec(address || '');
+  if (!m) return [];
+  const [, k, id] = m;
+  if (k === 'u') return threadsOf(ix.service.get(id)).map((t) => 't-' + id + '-' + t.id);
+  if (k === 't') {
+    const d = describe(ix, address);
+    const t = d && threadOf(ix, d.service, id.slice(d.service.length + 1));
+    return (t?.f || []).map((f) => 'f-' + f);
+  }
+  if (k === 'f') return (ix.fn.get(id)?.steps || []).map((_, i) => stepAddress(ix.fn.get(id), i));
+  return [];
+}
+
+/** Tasks pinned to an address; with deep also those pinned below it. */
+export function tasksAt(ix, tasks, address, deep = false) {
+  const wanted = new Set([unitAnchor(address)]);
+  if (deep) {
+    const walk = (a) => {
+      for (const c of childrenOf(ix, a)) {
+        wanted.add(unitAnchor(c));
+        walk(c);
+      }
+    };
+    walk(address);
+  }
+  return (tasks || []).filter((task) => (task.anchors || []).some((a) => wanted.has(a)));
+}
+
+/** Every element of the model with its state, for the verification list: least certain first. */
+export function verificationList(ix) {
+  const list = [];
+  for (const s of ix.services) if (s.k !== 'zewn') list.push(describe(ix, 'u-' + s.id));
+  for (const s of ix.services) for (const t of threadsOf(s)) list.push(describe(ix, 't-' + s.id + '-' + t.id));
+  for (const y of ix.sync) list.push(describe(ix, 's-' + y.id));
+  for (const f of ix.functions) {
+    list.push(describe(ix, 'f-' + f.id));
+    (f.steps || []).forEach((_, i) => list.push(describe(ix, stepAddress(f, i))));
+  }
+  for (const x of ix.exchanges) list.push(describe(ix, x.id));
+  for (const s of ix.scenarios) list.push(describe(ix, 'w-' + s.id));
+  const rank = (v) => (STATES.includes(v) ? STATES.indexOf(v) : 1);
+  return list.filter(Boolean).sort((a, b) => rank(a.v) - rank(b.v));
+}
+
+/** Assumptions on their three levels: project, service and step, each with where it stands. */
+export function assumptionRows(ix) {
+  // The assumptions of the project come from the map with their status (accepted, proposed, superseded); a model
+  // read before the System moved into the map still has its own, with a state like the rest. Each row has a key of
+  // its own (as:<id>, as:<service>:<id>, as:<step>:<n>) that opens it in the panel and stays in the address.
+  const rows = (ix.project.assumptions || []).map((a) => ({
+    key: 'as:' + a.id, level: 'project', text: a.t, description: a.d, why: a.why, decided: a.decided,
+    supersededBy: a.superseded_by, source: a.src, v: a.status ? null : a.v, status: a.status, id: a.id, at: 'overview',
+  }));
+  for (const s of ix.services)
+    (s.as || []).forEach((a, i) =>
+      rows.push({
+        key: 'as:u-' + s.id + ':' + (a.id || i), level: 'service', text: a.t, description: a.d, why: a.why, source: a.src,
+        v: a.v, id: a.id, at: 'u-' + s.id, where: s.n, tags: a.tags,
+      }),
+    );
+  for (const f of ix.functions)
+    (f.steps || []).forEach((step, i) =>
+      (step.as || []).forEach((text, j) =>
+        rows.push({
+          key: 'as:' + stepAddress(f, i) + ':' + j, level: 'step', text, v: step.v || 'zal', at: stepAddress(f, i),
+          where: f.n + ' / ' + (i + 1), step: step.n,
+        }),
+      ),
+    );
+  return rows;
+}
+
+/** The first paragraph of a Markdown description as plain text, for a short preview in a list. */
+export function leadText(markdown) {
+  const text = String(markdown || '').trim();
+  const first = text.split(/\n\s*\n|\n(?=#)/)[0];
+  return first
+    .replace(/^#+\s*/, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Markdown with its headings moved so the highest of them has the given level; fenced code stays as it is. */
+export function headingLevels(markdown, top) {
+  const lines = String(markdown || '').split('\n');
+  const level = (l) => {
+    const m = /^(#{1,6}) /.exec(l);
+    return m ? m[1].length : 0;
+  };
+  let fence = false;
+  let least = 7;
+  for (const l of lines) {
+    if (l.trim().startsWith('```')) fence = !fence;
+    else if (!fence && level(l)) least = Math.min(least, level(l));
+  }
+  if (least === 7) return lines.join('\n');
+  fence = false;
+  return lines
+    .map((l) => {
+      if (l.trim().startsWith('```')) {
+        fence = !fence;
+        return l;
+      }
+      const n = fence ? 0 : level(l);
+      return n ? '#'.repeat(Math.min(6, n - least + top)) + l.slice(n) : l;
+    })
+    .join('\n');
+}
+
+/**
+ * The listed assumptions as one Markdown file, grouped as on the page: each with its id, level, state and place,
+ * the whole description and the reason. The same list gives the same text.
+ */
+export function assumptionsMarkdown(ix, groups, { title, filter, labels }) {
+  const out = ['# ' + title, ''];
+  if (filter) out.push(filter, '');
+  for (const g of groups) {
+    out.push('## ' + (g.key === 'project' ? labels.project : g.title), '');
+    for (const r of g.rows) {
+      out.push('### ' + r.text, '');
+      const meta = [r.id && '`' + r.id + '`', labels.levels[r.level], r.status ? labels.status[r.status] || r.status : r.v,
+        r.level !== 'project' && r.where, r.source, r.decided && labels.decided + ' ' + r.decided].filter(Boolean);
+      out.push(meta.join(' · '), '');
+      if (r.supersededBy) out.push(labels.replaced + ' `' + r.supersededBy + '`', '');
+      if (r.description) out.push(headingLevels(r.description.trim(), 4), '');
+      else if (r.step) out.push(labels.step + ' ' + r.step, '');
+      if (r.why && !(r.description || '').includes(r.why)) out.push('**' + labels.why + '** ' + r.why.trim(), '');
+    }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+}
+
+/** Counts for the menu and the overview. */
+export function counts(ix) {
+  const programs = ix.services.filter(isProgram);
+  return {
+    services: programs.length,
+    external: ix.services.filter((s) => s.k === 'zewn').length,
+    exchanges: ix.exchanges.length,
+    scenarios: ix.scenarios.length,
+    assumptions: assumptionRows(ix).length,
+    unverified: verificationList(ix).filter((e) => e.v !== 'kod').length,
+    steps: ix.functions.reduce((n, f) => n + (f.steps || []).length, 0),
+  };
+}
+
+/** The addresses above one, nearest first: a step's function, thread and service; a meeting point's service. */
+export function unitParents(ix, address) {
+  const d = describe(ix, address);
+  if (!d) return [];
+  if (d.kind === 'step') return ['f-' + d.fn.id, ...unitParents(ix, 'f-' + d.fn.id)];
+  if (d.kind === 'function') {
+    const f = ix.fn.get(address.slice(2));
+    return ['t-' + f.svc + '-' + f.th, 'u-' + f.svc];
+  }
+  if (d.kind === 'thread' || d.kind === 'meeting') return d.service ? ['u-' + d.service] : [];
+  return [];
+}
+
+/**
+ * Tasks with their places in the model: each unit anchor and every address above it, once. A task pinned to two
+ * steps of one function counts once on the function, the thread and the service. Anchors outside the model stay out.
+ */
+export function withUnitPlaces(ix, tasks) {
+  return (tasks || []).map((task) => {
+    const places = new Set();
+    for (const anchor of task.anchors || []) {
+      if (!isUnitAnchor(anchor)) continue;
+      const address = anchor.slice(UNIT_ANCHOR.length);
+      if (!describe(ix, address)) continue;
+      places.add(address);
+      for (const p of unitParents(ix, address)) places.add(p);
+    }
+    return { ...task, anchors: [...places] };
+  });
+}
+
+/** Questions about an element of the model, pinned to its address. */
+export function unitQuestions(questions) {
+  return (questions || []).map((q) =>
+    isUnitAnchor(q.element_id) ? { ...q, element_id: q.element_id.slice(UNIT_ANCHOR.length) } : q,
+  );
+}
+
+/** Every address of the model, each mapped to itself: the places work can show on. */
+export function unitPlaces(ix) {
+  const places = new Map();
+  for (const e of verificationList(ix)) places.set(e.address, e.address);
+  for (const s of ix.services) places.set('u-' + s.id, 'u-' + s.id);
+  return places;
+}
+
+/** The people working on an entry of the work index: the owners of tasks under way, blocked or waiting for review. */
+export function workPeople(entry, max = 3) {
+  if (!entry) return [];
+  const people = new Map();
+  for (const task of entry.tasks.values()) {
+    if (!task.owner || !['in_progress', 'review', 'blocked'].includes(task.status)) continue;
+    if (!people.has(task.owner)) people.set(task.owner, { name: task.owner, agent: entry.agents.has(task.id), tasks: [] });
+    people.get(task.owner).tasks.push(task.id);
+  }
+  return [...people.values()].slice(0, max);
+}
+
+
+// ---------- filters of the lists: a place in the tree, levels, tags and words, kept in the hash
+
+const LEVEL_CODES = { project: 'p', service: 's', step: 'k' };
+const CODE_LEVELS = { p: 'project', s: 'service', k: 'step' };
+
+/** The address and every address above it. */
+export const placeChain = (ix, address) => [address, ...unitParents(ix, address)];
+
+/** Is the element at an address inside a scope (a service, thread or function); everything is in no scope. */
+export const inScope = (ix, address, scope) => !scope || placeChain(ix, address).includes(scope);
+
+/** The places a list can narrow to: services, their threads and functions, in the order of the tree. */
+export function scopeChoices(ix) {
+  const out = [];
+  for (const s of ix.services) {
+    if (!threadsOf(s).length && s.k === 'zewn') continue;
+    out.push({ address: 'u-' + s.id, label: s.n, kind: 'service', depth: 0 });
+    for (const th of threadsOf(s)) {
+      out.push({ address: 't-' + s.id + '-' + th.id, label: th.n, kind: 'thread', depth: 1, within: s.n });
+      for (const f of th.f || []) {
+        const F = ix.fn.get(f);
+        if (F) out.push({ address: 'f-' + f, label: F.n, kind: 'function', depth: 2, within: s.n });
+      }
+    }
+  }
+  return out;
+}
+
+/** The tags of an assumption: its service, function, state and source, then its own tags. Keys are stable. */
+export function assumptionTags(ix, row) {
+  const tags = [];
+  const chain = row.at === 'overview' ? [] : placeChain(ix, row.at);
+  const service = chain.find((a) => a.startsWith('u-'));
+  const fn = chain.find((a) => a.startsWith('f-'));
+  if (service) tags.push({ key: 'u:' + service.slice(2), label: ix.service.get(service.slice(2))?.n || service, kind: 'service' });
+  else tags.push({ key: 'project', label: 'project', kind: 'level' });
+  if (fn) tags.push({ key: 'f:' + fn.slice(2), label: ix.fn.get(fn.slice(2))?.n || fn, kind: 'function' });
+  if (row.v) tags.push({ key: 'v:' + row.v, label: row.v, kind: 'state' });
+  if (row.status) tags.push({ key: 'st:' + row.status, label: row.status, kind: 'state' });
+  if (row.source) tags.push({ key: 'src:' + row.source, label: row.source, kind: 'source' });
+  for (const own of row.tags || []) tags.push({ key: 't:' + own, label: own, kind: 'own' });
+  return tags;
+}
+
+/** Filters from the query of the hash (in, lv, tag, q); unknown values drop out. */
+export function readFilters(query) {
+  const q = new URLSearchParams(query || '');
+  const levels = new Set((q.get('lv') || '').split(',').map((c) => CODE_LEVELS[c]).filter(Boolean));
+  return { scope: q.get('in') || '', levels, tags: new Set(q.getAll('tag').filter(Boolean)), q: q.get('q') || '' };
+}
+
+/** The query of the hash for filters; empty when nothing narrows the list. */
+export function writeFilters(f) {
+  const q = new URLSearchParams();
+  if (f.scope) q.set('in', f.scope);
+  const lv = [...(f.levels || [])].map((l) => LEVEL_CODES[l]).filter(Boolean).sort();
+  if (lv.length) q.set('lv', lv.join(','));
+  for (const tag of f.tags || []) q.append('tag', tag);
+  if (f.q) q.set('q', f.q);
+  return q.toString();
+}
+
+const fold = (s) => String(s || '').toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Assumptions that pass the filters: inside the scope, on a chosen level, with every chosen tag and the words. */
+export function filterAssumptions(ix, rows, f) {
+  const words = fold(f.q).split(/\s+/).filter(Boolean);
+  return rows.filter((row) => {
+    if (f.scope && (row.at === 'overview' || !inScope(ix, row.at, f.scope))) return false;
+    if (f.levels?.size && !f.levels.has(row.level)) return false;
+    if (f.tags?.size) {
+      const keys = new Set(assumptionTags(ix, row).map((tag) => tag.key));
+      for (const tag of f.tags) if (!keys.has(tag)) return false;
+    }
+    if (words.length) {
+      const text = fold(row.text + ' ' + (row.description || '') + ' ' + (row.why || '') + ' ' + (row.source || '') + ' ' + (row.id || ''));
+      if (!words.every((w) => text.includes(w))) return false;
+    }
+    return true;
+  });
+}
+
+/** Rows grouped by their place: the project, then each service, its functions and their steps, with counts. */
+export function groupAssumptions(ix, rows) {
+  const groups = new Map();
+  const add = (key, title, address, depth, row) => {
+    if (!groups.has(key)) groups.set(key, { key, title, address, depth, rows: [], count: 0 });
+    if (row) groups.get(key).rows.push(row);
+  };
+  for (const row of rows) {
+    if (row.at === 'overview') {
+      add('project', null, 'overview', 0, row);
+      continue;
+    }
+    const chain = placeChain(ix, row.at);
+    const sid = chain.find((a) => a.startsWith('u-'));
+    const fid = chain.find((a) => a.startsWith('f-'));
+    add(sid, ix.service.get(sid?.slice(2))?.n || sid, sid, 0, fid ? null : row);
+    if (fid) add(fid, ix.fn.get(fid.slice(2))?.n || fid, fid, 1, row);
+  }
+  const rank = new Map([['project', -1]]);
+  ix.services.forEach((sv, i) => rank.set('u-' + sv.id, i * 1000));
+  ix.functions.forEach((fn, i) => rank.set('f-' + fn.id, ix.services.findIndex((sv) => sv.id === fn.svc) * 1000 + 1 + i));
+  const out = [...groups.values()].sort((x, y) => (rank.get(x.key) ?? 1e9) - (rank.get(y.key) ?? 1e9));
+  for (const g of out) g.count = g.depth === 0 && g.key !== 'project'
+    ? out.filter((x) => x.key === g.key || (x.depth === 1 && placeChain(ix, x.address).includes(g.address))).reduce((n, x) => n + x.rows.length, 0)
+    : g.rows.length;
+  return out;
+}
+
+/**
+ * Marks of a draft on the model it would leave: each added or changed address, and 'inside' on every element
+ * above one, so a diagram shows where to look. Removed elements are gone from that model and stay in the list.
+ */
+export function draftMarks(ix, changes) {
+  const marks = new Map();
+  for (const c of changes || []) {
+    if (c.change === 'removed') continue;
+    marks.set(c.address, c.change);
+  }
+  for (const c of changes || []) {
+    if (c.change === 'removed') continue;
+    for (const p of unitParents(ix, c.address)) if (!marks.has(p)) marks.set(p, 'inside');
+  }
+  return marks;
+}
+
+// The fields of a change worth a line in the list, in the words of the model; unit holds the rest.
+const CHANGE_FIELDS = ['label', 'description', 'rationale', 'status', 'superseded_by', 'decided', 'parent', 'source', 'target', 'assumptions', 'type', 'relation'];
+
+/** What changed in one element: the fields of the map and the keys of its unit object, each with before and after. */
+export function changeLines(change) {
+  const before = change.before || {};
+  const after = change.after || {};
+  const lines = [];
+  for (const f of CHANGE_FIELDS) {
+    if ((change.fields || []).includes(f)) lines.push({ field: f, before: before[f], after: after[f] });
+  }
+  if ((change.fields || []).includes('unit')) {
+    const a = before.unit || {};
+    const b = after.unit || {};
+    for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+      if (k === 'i' || k === 'o') continue;
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) lines.push({ field: k, before: a[k], after: b[k] });
+    }
+  }
+  return lines;
+}
+
+/**
+ * The product functions of the map beside the System (units.features): which are linked to each System address,
+ * and which still wait to be assigned. Groups are only headings.
+ */
+export function featureLinks(units) {
+  const features = units?.features || [];
+  const byAddress = new Map();
+  const unassigned = [];
+  const assigned = [];
+  for (const f of features) {
+    if (f.type === 'group') continue;
+    const links = f.system || [];
+    if (!links.length) unassigned.push(f);
+    else assigned.push(f);
+    for (const a of links) {
+      if (!byAddress.has(a)) byAddress.set(a, []);
+      byAddress.get(a).push(f);
+    }
+  }
+  return { byAddress, unassigned, assigned, total: unassigned.length + assigned.length };
+}
+
+/**
+ * The elements of the System a product function can be linked to: services, their functions and the steps of
+ * those functions, in the order of the model. Each has a kind, a title and where it is, for the search of the
+ * page of product functions.
+ */
+export function systemTargets(ix) {
+  const out = [];
+  for (const s of ix.services) {
+    out.push({ address: 'u-' + s.id, kind: 'service', title: s.n, where: '' });
+    for (const f of ix.functions.filter((fn) => fn.svc === s.id)) {
+      out.push({ address: 'f-' + f.id, kind: 'function', title: f.n, where: s.n });
+      (f.steps || []).forEach((step, i) => {
+        out.push({ address: stepAddress(f, i), kind: 'step', title: (i + 1) + '. ' + step.n, where: s.n + ' › ' + f.n });
+      });
+    }
+  }
+  return out;
+}
+
+/** The targets whose title, place or address hold every word of the query, ignoring case and Polish marks. */
+export function findTargets(targets, query, limit = 200) {
+  const words = fold(query).replace(/ł/g, 'l').split(/\s+/).filter(Boolean);
+  const hits = targets.filter((x) => {
+    const text = fold(x.title + ' ' + x.where + ' ' + x.address).replace(/ł/g, 'l');
+    return words.every((w) => text.includes(w));
+  });
+  return hits.slice(0, limit);
+}

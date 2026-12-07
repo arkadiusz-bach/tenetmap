@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,6 +17,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/pydiff"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
@@ -180,6 +183,117 @@ func Checkout(ctx context.Context, projectID, ownCheckout string) (string, error
 		}
 	}
 	return "", nil
+}
+
+// Plan is what Write would do in a directory, without writing: each file that it would add, change or remove, with a
+// unified diff, in the order of Write. The same check of the directory applies.
+func Plan(ctx context.Context, directory string, contents *ojson.Object) ([]any, error) {
+	entries, err := os.ReadDir(directory)
+	exists := err == nil
+	if exists && len(entries) > 0 {
+		if info, err := os.Stat(filepath.Join(directory, Marker)); err != nil || !info.Mode().IsRegular() {
+			return nil, apperr.Conflictf(i18n.T(ctx, "{path} already holds other files. Export into an empty directory or "+
+				"into an earlier export.", i18n.P{"path": directory}))
+		}
+	}
+	plan := []any{}
+	for _, name := range sortedNames(contents) {
+		data := contents.Value(name).(string)
+		current, err := os.ReadFile(filepath.Join(directory, filepath.FromSlash(name)))
+		change, before := "added", ""
+		if err == nil {
+			if string(current) == data {
+				continue
+			}
+			change, before = "changed", string(current)
+		}
+		plan = append(plan, py.NewDict("path", name, "change", change, "diff", shortDiff(before, data, name)))
+	}
+	var gone []string
+	if exists {
+		filepath.WalkDir(directory, func(path string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(d.Name(), ".md") {
+				rel, _ := filepath.Rel(directory, path)
+				name := filepath.ToSlash(rel)
+				if _, ok := contents.Get(name); !ok && strings.Count(name, "/") <= 1 {
+					gone = append(gone, name)
+				}
+			}
+			return nil
+		})
+	}
+	sort.Strings(gone)
+	for _, name := range gone {
+		current, _ := os.ReadFile(filepath.Join(directory, filepath.FromSlash(name)))
+		plan = append(plan, py.NewDict("path", name, "change", "removed", "diff", shortDiff(string(current), "", name)))
+	}
+	return plan, nil
+}
+
+// diffLimit keeps a preview readable: a longer diff of one file is cut.
+const diffLimit = 20000
+
+func shortDiff(before, after, name string) string {
+	diff := pydiff.UnifiedDiff(pydiff.SplitLinesKeepEnds(before), pydiff.SplitLinesKeepEnds(after), "a/"+name, "b/"+name)
+	if len(diff) > diffLimit {
+		cut := strings.LastIndex(diff[:diffLimit], "\n")
+		diff = diff[:cut+1] + "…\n"
+	}
+	return diff
+}
+
+// Fingerprint names the contents of an export, so a save can insist on the version its preview showed.
+func Fingerprint(contents *ojson.Object) string {
+	hash := sha256.New()
+	for _, name := range sortedNames(contents) {
+		hash.Write([]byte(name + "\x00" + contents.Value(name).(string) + "\x00"))
+	}
+	return hex.EncodeToString(hash.Sum(nil))[:16]
+}
+
+// PreviewRepository is what SaveToRepository would write, with the fingerprint a save has to send back. Without a
+// checkout it says so, like SaveToRepository.
+func PreviewRepository(ctx context.Context, projectID any, ownCheckout string) (py.Dict, error) {
+	id, err := store.ID(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := Files(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	path, err := Checkout(ctx, id, ownCheckout)
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return py.NewDict("saved", false, "reason", i18n.T(ctx, "The server has no checkout of the project's repository, so the "+
+			"browser downloads the export.")), nil
+	}
+	directory := filepath.Join(path, filepath.FromSlash(Directory))
+	plan, err := Plan(ctx, directory, contents)
+	if err != nil {
+		return nil, err
+	}
+	return py.NewDict("saved", false, "preview", true, "directory", directory, "files", int64(contents.Len()),
+		"changes", plan, "fingerprint", Fingerprint(contents)), nil
+}
+
+// SaveToRepositoryAsPreviewed writes the export only when it is still the one the preview showed (the fingerprint).
+func SaveToRepositoryAsPreviewed(ctx context.Context, projectID any, ownCheckout, fingerprint string) (py.Dict, error) {
+	id, err := store.ID(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := Files(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if fingerprint == "" || Fingerprint(contents) != fingerprint {
+		return nil, apperr.Conflictf(i18n.T(ctx, "The project changed after the preview of the export. Look at the "+
+			"changes again before saving."))
+	}
+	return SaveToRepository(ctx, id, ownCheckout)
 }
 
 // SaveToRepository writes the export into docs/export of the project's repository on this machine. Without one,

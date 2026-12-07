@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -323,6 +324,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet, http.MethodPost:
 		a = s.dispatch(ctx, r, r.Method == http.MethodPost)
+	case http.MethodPut:
+		// Only the model of services takes PUT; route answers every other path with 405.
+		a = s.dispatch(ctx, r, true)
 	case http.MethodDelete:
 		// The MCP endpoint keeps no sessions to end (2026-07-28 answers GET and DELETE with 405), and the API has
 		// no DELETE routes.
@@ -392,7 +396,31 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 			"the Authorization header: run tenetmap connect in the repository or issue a token in the Members view.")), nil
 	}
 	if path == "/mcp" {
+		if r.Method == http.MethodPut {
+			return unsupported(r.Method), nil
+		}
 		return s.mcp(ctx, r, post)
+	}
+	if m := unitsPath.FindStringSubmatch(path); m != nil {
+		return s.units(ctx, r, m[1], q)
+	}
+	if m := unitsMigratePath.FindStringSubmatch(path); m != nil {
+		return s.migrateUnits(ctx, r, m[1])
+	}
+	if m := unitsHistoryPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		return answerOf(store.UnitHistory(ctx, m[1], q.must("address")))
+	}
+	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		return answerOf(store.UnitsDrafts(ctx, m[1]))
+	}
+	if r.Method == http.MethodPut { // as before the model of services took PUT
+		return unsupported(r.Method), nil
 	}
 	if !post {
 		return s.get(ctx, r, path, q)
@@ -418,6 +446,84 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
 	}
 	return s.post(ctx, path, q, d)
+}
+
+// unitsPath is the address of a project's model of services: GET reads it, PUT replaces it.
+var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
+
+// unitsDraftsPath lists the open drafts of the map that change the System.
+var unitsDraftsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/drafts$`)
+
+// unitsMigratePath moves a project into the System (POST, from the local map interface only).
+var unitsMigratePath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/migrate$`)
+
+// migrateUnits moves a project into the System: {links: {map element: [System addresses]}, approve, reason,
+// units (optional, else the project's model)}. See team.MigrateToSystem.
+func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project string) (*answer, error) {
+	if r.Method != http.MethodPost {
+		return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "POST"}), nil
+	}
+	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	value, err := body(ctx, r, store.UnitsMaxBytes+500_000)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := value.(py.Dict)
+	if !ok {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+	}
+	links := map[string][]string{}
+	if l, ok := d.Value("links").(py.Dict); ok {
+		for _, key := range l.Keys() {
+			links[key] = store.StrList(l.Value(key))
+		}
+	}
+	reason := d.Value("reason")
+	if !py.Truthy(reason) {
+		reason = "System"
+	}
+	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
+		py.Truthy(d.Value("approve"))))
+}
+
+// unitsHistoryPath is the history of one element of the System (?address=<address>).
+var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/history$`)
+
+// units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
+// machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.
+// Agents use get_units and put_units over MCP. A new model is a draft of the map; approve accepts it at once.
+// ?draft=<id>&version=<n> reads the model as that draft would leave it.
+func (s *Server) units(ctx context.Context, r *http.Request, project string, q query) (*answer, error) {
+	switch r.Method {
+	case http.MethodGet:
+		if draft, ok := q.get("draft"); ok {
+			// The model as a version of a draft would leave it (?draft=<id>&version=<n>), with its changes.
+			var version any
+			if v, ok := q.get("version"); ok {
+				n, _ := strconv.ParseInt(v, 10, 64) // not a number: version 0, which no draft has
+				version = n
+			}
+			return answerOf(store.UnitsDraft(ctx, project, draft, version))
+		}
+		return answerOf(store.Units(ctx, project))
+	case http.MethodPut:
+		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		}
+		value, err := body(ctx, r, store.UnitsMaxBytes+100_000)
+		if err != nil {
+			return nil, err
+		}
+		d, ok := value.(py.Dict)
+		if !ok {
+			return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+		}
+		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
+			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))
+	}
+	return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET, PUT"}), nil
 }
 
 // body is the request's JSON.
@@ -859,6 +965,16 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		result, err = store.Propose(ctx, field(d, "project_id"), field(d, "base_revision"), field(d, "operations"),
 			ownerName(ctx), field(d, "reason"), store.ProposeArgs{ProposalID: d.Value("proposal_id"),
 				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true})
+	case "/api/feature/link":
+		// The page of product functions: link one function to elements of the System, or unlink it, by a draft.
+		addresses := []string{}
+		if list, ok := d.Value("system").([]any); ok {
+			for _, a := range list {
+				addresses = append(addresses, py.Str(a))
+			}
+		}
+		result, err = store.ProposeFeatureLink(ctx, py.Str(field(d, "project_id")), py.Str(field(d, "id")), addresses,
+			ownerName(ctx), getOr(d, "reason", ""))
 	case "/api/project/delete":
 		project := field(d, "project_id")
 		result, err = store.DeleteProject(ctx, project, field(d, "expected_revision"), field(d, "confirmed_name"))
@@ -877,7 +993,12 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		result, err = transfer.Import(ctx, d, q.opt("as"), q.opt("name"), dry == "1")
 	case "/api/project/export/repository":
 		// The Export button: docs/export in the project's repository on this machine, if the server has one.
-		result, err = repoexport.SaveToRepository(ctx, field(d, "project_id"), s.Root)
+		// First a preview of the files and their diffs; the save only with the fingerprint of that preview.
+		if d.Value("preview") == true {
+			result, err = repoexport.PreviewRepository(ctx, field(d, "project_id"), s.Root)
+		} else {
+			result, err = repoexport.SaveToRepositoryAsPreviewed(ctx, field(d, "project_id"), s.Root, py.Str(getOr(d, "fingerprint", "")))
+		}
 	case "/api/task":
 		result, err = s.task(ctx, d)
 	case "/api/members":
