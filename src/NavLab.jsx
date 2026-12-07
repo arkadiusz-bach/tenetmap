@@ -45,7 +45,7 @@ function setNavVariant(v) {
 
 /** The strip that names the prototype and switches between A, B, C and the usual pages. */
 function Switch({ variant }) {
-  const names = { a: t('A · zoom in one canvas'), b: t('B · unfold in place'), c: t('C · tree and diagram') };
+  const names = { a: t('A · zoom in one canvas'), b: t('B · unfold in place'), c: t('C · tree and diagram'), d: t('D · tree and zoom') };
   return (
     <div className="nl-switch" role="group" aria-label={t('Prototypes of moving between diagrams')}>
       <span>{t('Prototype (T-32)')}</span>
@@ -137,14 +137,16 @@ function Crumbs({ ix, route, onGo }) {
   );
 }
 
-// ---------- A: one canvas; a click on a block zooms into it, Back or Esc zooms out
-function VariantA({ ix, parts, route, ctx, go }) {
+// The zoom of A and D: a click on a block zooms into it from where it is, a step up zooms out; a step of the same
+// function only opens its card over the diagram.
+function useZoom(ix, route, go) {
   const box = useRef(null);
   const [phase, setPhase] = useState(null); // {kind: 'out'|'in', dir: 'down'|'up', origin}
-  const level = route.startsWith('k-') ? describe(ix, route)?.fn && 'f-' + describe(ix, route).fn.id : route;
-  const step = route.startsWith('k-') ? route : null;
+  const level = route.startsWith('k-') ? 'f-' + describe(ix, route)?.fn?.id : route;
+  const depth = (address) => navLevels(ix, address).length;
   const move = (address, dir) => {
     if (!address || address === route) return;
+    dir = dir || (depth(address) > depth(route) ? 'down' : 'up');
     const el = box.current?.querySelector(`[data-a="${CSS.escape(address)}"]`);
     const outer = box.current?.getBoundingClientRect();
     let origin = '50% 50%';
@@ -152,9 +154,8 @@ function VariantA({ ix, parts, route, ctx, go }) {
       const r = el.getBoundingClientRect();
       origin = `${r.left + r.width / 2 - outer.left}px ${r.top + r.height / 2 - outer.top}px`;
     }
-    // A step opens its card over the same diagram; only a new level zooms.
-    const sameLevel = address.startsWith('k-') && level && describe(ix, address)?.fn && 'f-' + describe(ix, address).fn.id === level;
-    if (sameLevel || (route.startsWith('k-') && address === level)) return go(address);
+    const target = address.startsWith('k-') ? 'f-' + describe(ix, address)?.fn?.id : address;
+    if (target === level) return go(address);
     setPhase({ kind: 'out', dir, origin });
     setTimeout(() => {
       go(address);
@@ -164,31 +165,38 @@ function VariantA({ ix, parts, route, ctx, go }) {
   };
   useEffect(() => {
     const key = (ev) => {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('.sys-panel.open')) return;
+      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
       const up = navParent(ix, route);
       if (up) move(up, 'up');
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
-  const ctxA = {
+  const wrap = (ctx) => ({
     ...ctx,
-    select: (address) => {
-      if (address && drillable(ix, address)) move(address, 'down');
-      else ctx.select(address);
-    },
+    select: (address) => (address && drillable(ix, address) ? move(address, 'down') : ctx.select(address)),
     open: (address) => (drillable(ix, address) ? move(address, 'down') : ctx.open(address)),
+  });
+  const stage = {
+    ref: box,
+    className: 'nl-stage' + (phase ? ' nl-' + phase.kind + '-' + phase.dir : ''),
+    style: phase ? { transformOrigin: phase.origin } : undefined,
   };
-  const cls = phase ? ' nl-' + phase.kind + '-' + phase.dir : '';
+  return { move, wrap, stage, level };
+}
+
+// ---------- A: one canvas; a click on a block zooms into it, Back or Esc zooms out
+function VariantA({ ix, parts, route, ctx, go }) {
+  const z = useZoom(ix, route, go);
   return (
     <div className="nl-a">
-      <Crumbs ix={ix} route={route} onGo={(a) => move(a, 'up')} />
+      <Crumbs ix={ix} route={route} onGo={(a) => z.move(a, 'up')} />
       <p className="nl-hint">{t('A click on a service, a function or a step goes into it in the same place; Back or Esc goes one level up.')}</p>
-      <div ref={box} className={'nl-stage' + cls} style={phase ? { transformOrigin: phase.origin } : undefined}>
-        <LevelDiagram ix={ix} parts={parts} route={level || route} ctx={ctxA} />
+      <div {...z.stage}>
+        <LevelDiagram ix={ix} parts={parts} route={z.level} ctx={z.wrap(ctx)} />
       </div>
-      {step && (
-        <StepCard ix={ix} address={step} onGo={(a) => go(a)} onDetails={(a) => ctx.select(a)} onClose={() => go(level)} />
+      {route.startsWith('k-') && (
+        <StepCard ix={ix} address={route} onGo={(a) => go(a)} onDetails={(a) => ctx.select(a)} onClose={() => go(z.level)} />
       )}
     </div>
   );
@@ -266,7 +274,9 @@ function VariantB({ ix, route, ctx, go }) {
 }
 
 // ---------- C: the tree on the left, the diagram on the right, a preview of whatever the pointer rests on
-function VariantC({ ix, parts, route, ctx, go }) {
+function VariantC({ ix, parts, route, ctx, go: plainGo, zoom = false }) {
+  const z = useZoom(ix, route, plainGo);
+  const go = zoom ? (a) => z.move(a) : plainGo;
   const tree = useMemo(() => navTree(ix), [ix]);
   const along = useMemo(() => new Set(navLevels(ix, route).map((l) => l.address)), [ix, route]);
   const [peek, setPeek] = useState(null); // {address, x, y}
@@ -289,7 +299,7 @@ function VariantC({ ix, parts, route, ctx, go }) {
       </li>
     );
   };
-  const ctxC = {
+  const ctxC = zoom ? z.wrap(ctx) : {
     ...ctx,
     select: (address) => {
       if (address && drillable(ix, address)) go(address);
@@ -325,8 +335,13 @@ function VariantC({ ix, parts, route, ctx, go }) {
         }}
         onMouseLeave={() => setPeek(null)}>
         <Crumbs ix={ix} route={route} onGo={go} />
+        {zoom && <p className="nl-hint">{t('A click on a block zooms into it; the crumbs, Back or Esc zoom out. The tree goes straight to any level.')}</p>}
         <div className="nl-cdiagram">
-          <LevelDiagram ix={ix} parts={parts} route={level} ctx={ctxC} />
+          {zoom ? (
+            <div {...z.stage}><LevelDiagram ix={ix} parts={parts} route={level} ctx={ctxC} /></div>
+          ) : (
+            <LevelDiagram ix={ix} parts={parts} route={level} ctx={ctxC} />
+          )}
         </div>
         {route.startsWith('k-') && (
           <StepCard ix={ix} address={route} onGo={go} onDetails={(a) => ctx.select(a)} onClose={() => go(level)} />
@@ -351,6 +366,7 @@ export default function NavLab({ ix, variant, parts, route, ctx, go }) {
       {variant === 'a' && <VariantA ix={ix} parts={parts} route={route} ctx={ctx} go={go} />}
       {variant === 'b' && <VariantB ix={ix} route={route} ctx={ctx} go={go} />}
       {variant === 'c' && <VariantC ix={ix} parts={parts} route={route} ctx={ctx} go={go} />}
+      {variant === 'd' && <VariantC ix={ix} parts={parts} route={route} ctx={ctx} go={go} zoom />}
     </div>
   );
 }

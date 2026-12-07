@@ -1,7 +1,7 @@
 // The plain data behind the prototypes of moving between diagrams (task T-32): levels, the parent, the tree.
 import { describe, isProgram, stepAddress, threadsOf } from './system.mjs';
 
-export const NAV_VARIANTS = ['a', 'b', 'c'];
+export const NAV_VARIANTS = ['a', 'b', 'c', 'd'];
 
 /** The levels from the overview down to an address: overview, service, function, step. */
 export function navLevels(ix, route) {
