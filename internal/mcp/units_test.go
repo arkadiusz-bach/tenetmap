@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -94,5 +95,118 @@ func TestAnAgentProposesTheSystem(t *testing.T) {
 	last := history[len(history)-1]
 	if last.Value("event") != "approved" || last.Value("reviewer") != "Claude" || last.Value("author") != "Claude" {
 		t.Fatalf("the history names who proposed and approved: %v", store.JSON(last))
+	}
+}
+
+// An agent works on one element: it reads the outline in place of the whole model, then one step, and sends a change
+// of that step that is a fraction of the model. The change is a draft that waits for a person; this tool has no way
+// to approve. The task the change was sent for shows the draft.
+func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
+	store.Close()
+	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
+	t.Cleanup(store.Close)
+	ctx := context.Background()
+	projects, err := store.Projects(ctx)
+	if err != nil || len(projects) == 0 {
+		t.Fatalf("projects: %v %v", projects, err)
+	}
+	id := py.Str(projects[0].Value("id"))
+	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	units, err := ojson.Loads(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ProposeUnits(ctx, id, units, "Ola", "Model", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateTask(ctx, id, "t-step", "Describe the step", "Claude",
+		store.NewTask{Anchors: []any{"unit:k-srv-http-claim-2"}, Description: "Goal.", Criteria: "A test."}); err != nil {
+		t.Fatal(err)
+	}
+	// call sends the arguments as a client would, as JSON text, and returns the answer and whether it is an error.
+	call := func(name, arguments string) (py.Dict, string, bool) {
+		t.Helper()
+		args, err := ojson.LoadsPy([]byte(arguments))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+			"params", py.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if failure, ok := body.Value("error").(py.Dict); ok {
+			return nil, py.Str(failure.Value("message")), true
+		}
+		result := body.Value("result").(py.Dict)
+		text := py.Str(result.Value("content").([]any)[0].(py.Dict).Value("text"))
+		answer, _ := ojson.LoadsPy([]byte(text))
+		parsed, _ := answer.(py.Dict)
+		return parsed, text, py.Truthy(result.Value("isError"))
+	}
+	project := `"project_id": "` + id + `"`
+
+	whole, wholeText, _ := call("get_units", `{`+project+`}`)
+	outline, outlineText, failed := call("get_units", `{`+project+`, "outline": true}`)
+	if failed || outline.Value("outline") == nil || outline.Value("units") != nil || whole.Value("units") == nil ||
+		len(outlineText) > 50_000 || len(outlineText)*3 > len(wholeText) {
+		t.Fatalf("the outline: %d characters, the model %d: %.300s", len(outlineText), len(wholeText), outlineText)
+	}
+	list, text, failed := call("list_units", `{`+project+`, "kind": "step", "under": "f-srv-http-claim"}`)
+	if failed || !py.Equal(list.Value("total"), int64(4)) {
+		t.Fatalf("the steps of a function: %s", text)
+	}
+	step, text, failed := call("get_unit", `{`+project+`, "address": "k-srv-http-claim-2"}`)
+	if failed || step.Value("unit").(py.Dict).Value("fields").(py.Dict).Value("n") != "Zajmij zadanie atomowo" {
+		t.Fatalf("one step: %s", text)
+	}
+	revision := py.Str(step.Value("revision"))
+
+	change := `{` + project + `, "expected_revision": ` + revision + `, "reason": "A clearer description of the step", ` +
+		`"task_id": "t-step", "operations": [{"op": "update", "address": "k-srv-http-claim-2", "values": ` +
+		`{"d": "One UPDATE with the condition that nobody has claimed the task; of two agents exactly one wins."}}]}`
+	if len(change) > 2000 {
+		t.Fatalf("the change of one step takes %d characters", len(change))
+	}
+	// There is no approve here: the argument is unknown, and nothing is written.
+	if _, message, failed := call("propose_unit_change", strings.Replace(change, `{`+project, `{"approve": true, `+project, 1)); !failed ||
+		!strings.Contains(message, "approve") {
+		t.Fatalf("approve passed: %s", message)
+	}
+	answer, text, failed := call("propose_unit_change", change)
+	if failed {
+		t.Fatal(text)
+	}
+	proposal := answer.Value("proposal").(py.Dict)
+	if proposal.Value("status") != "pending" || !strings.HasPrefix(py.Str(proposal.Value("review_url")), "http://127.0.0.1:8765/?proposal=") {
+		t.Fatalf("the change is no draft waiting for a person: %s", text)
+	}
+	after, _, _ := call("get_unit", `{`+project+`, "address": "k-srv-http-claim-2"}`)
+	if py.Str(after.Value("revision")) != revision || len(store.List(after, "drafts")) != 1 ||
+		store.JSON(after.Value("unit")) != store.JSON(step.Value("unit")) {
+		t.Fatalf("the step before the approval: %s", store.JSON(after))
+	}
+	task, text, failed := call("get_task", `{`+project+`, "task_id": "t-step"}`)
+	drafts := store.Dicts(store.List(task, "drafts"))
+	if failed || len(drafts) != 1 || !py.Equal(drafts[0].Value("id"), proposal.Value("id")) || drafts[0].Value("status") != "pending" {
+		t.Fatalf("the drafts of the task: %s", text)
+	}
+	// A person approves it; the step holds the new text, and the element says which revision changed it.
+	if _, err := store.Decide(ctx, proposal.Value("id"), proposal.Value("version"), "approve", "Ola", "", true); err != nil {
+		t.Fatal(err)
+	}
+	after, text, _ = call("get_unit", `{`+project+`, "address": "unit:k-srv-http-claim-2", "depth": 0}`)
+	unit := after.Value("unit").(py.Dict)
+	if !strings.HasPrefix(py.Str(unit.Value("fields").(py.Dict).Value("d")), "One UPDATE") ||
+		py.Str(unit.Value("changed_revision")) != py.Str(after.Value("revision")) || len(store.List(after, "drafts")) != 0 {
+		t.Fatalf("the step after the approval: %s", text)
+	}
+	// A change written for the revision before, of the same step, names the step and the revision that changed it.
+	_, text, failed = call("propose_unit_change", strings.Replace(change, "One UPDATE", "Another UPDATE", 1))
+	if !failed || !strings.Contains(text, "k-srv-http-claim-2") || !strings.Contains(text, "revision "+py.Str(after.Value("revision"))) {
+		t.Fatalf("a change of a step changed since: %s", text)
 	}
 }

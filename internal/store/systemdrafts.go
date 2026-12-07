@@ -138,10 +138,31 @@ func unionKeys(a, b py.Dict) []string {
 
 // draftSummary is what a list of drafts shows of one.
 func draftSummary(p py.Dict, changes []any) py.Dict {
-	return py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
+	out := py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
 		"author", p.Value("author"), "reason", p.Value("reason"), "created_at", p.Value("created_at"),
 		"updated_at", p.Value("updated_at"), "base_revision", p.Value("base_revision"),
 		"feedback", p.Value("feedback"), "review", p.Value("review"), "changes", int64(len(changes)))
+	if task := p.Value("task_id"); task != nil {
+		out.Set("task_id", task) // the task a change of single elements was sent for
+	}
+	return out
+}
+
+// TaskDrafts are the drafts sent for a task (a change of single elements with its task), newest first, each with its
+// state, so the task shows what became of the changes made for it.
+func TaskDrafts(ctx context.Context, projectID string, taskID any) ([]any, error) {
+	all, err := Proposals(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	out := []any{}
+	for _, p := range Dicts(all) {
+		if task := p.Value("task_id"); task != nil && py.Equal(task, taskID) {
+			out = append(out, py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
+				"author", p.Value("author"), "reason", p.Value("reason"), "updated_at", p.Value("updated_at")))
+		}
+	}
+	return out, nil
 }
 
 // UnitsDrafts are the open drafts of a project that change the System, newest first.
