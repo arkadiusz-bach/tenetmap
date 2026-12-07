@@ -165,14 +165,25 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 		if err := state(f, "f-"+fn); err != nil {
 			return err
 		}
-		lanes, hasLanes := f.Value("lanes").([]any)
+		given, hasLanes := f.Get("lanes")
+		hasLanes = hasLanes && given != nil
+		lanes, isList := given.([]any)
+		if hasLanes && !isList {
+			return invalid(ctx, "The lanes of function {function} are {value}; give the list of its participants.",
+				i18n.P{"function": "f-" + fn, "value": JSON(given)})
+		}
 		for i, step := range Dicts(List(f, "steps")) {
 			if err := state(step, stepAddress(fn, step, i)); err != nil {
 				return err
 			}
 			lane, has := step.Get("lane")
-			if !hasLanes || !has || lane == nil || containsValue(lanes, lane) {
+			if !has || lane == nil || containsValue(lanes, lane) {
 				continue
+			}
+			if !hasLanes {
+				return invalid(ctx, "Step {step} runs on the lane {lane}, but function {function} has no lanes; give "+
+					"the function the list of its participants.", i18n.P{"step": stepAddress(fn, step, i),
+					"lane": JSON(lane), "function": "f-" + fn})
 			}
 			return invalid(ctx, "Step {step} runs on the lane {lane}, which function {function} does not have; its "+
 				"lanes are {lanes}.", i18n.P{"step": stepAddress(fn, step, i), "lane": JSON(lane), "function": "f-" + fn,
@@ -198,9 +209,11 @@ func containsValue(values []any, v any) bool {
 	return false
 }
 
-// keepMissingParts fills in the parts of the model a writer left out (a key absent or null) with those of the map, so
-// a model sent without its scenarios does not remove them. An empty list still removes every element of a list. It
-// returns a copy and the keys it kept.
+// keepMissingParts fills in what a writer left out (a key absent or null) with what the map has, so a write does not
+// remove it by accident: a part of the model, such as the scenarios, and a list of an element the map has, such as
+// the assumptions of a service or of a step, the steps of a function or the processes of a service. An empty list
+// still removes every element of a list. It returns a copy and what it kept: a part by its key, a list of an element
+// as <element>.<key>.
 func keepMissingParts(units py.Dict, data py.Dict) (py.Dict, []any) {
 	current := ElementsToUnits(List(data, "nodes"), List(data, "edges"))
 	if current == nil {
@@ -213,6 +226,71 @@ func keepMissingParts(units py.Dict, data py.Dict) (py.Dict, []any) {
 			out.Set(key, ojson.Clone(current.Value(key)))
 			kept = append(kept, key)
 		}
+	}
+	// The lists of one element: item as the writer sent it, there as the map has it.
+	lists := func(item, there py.Dict, name string, but ...string) {
+		for _, key := range there.Keys() {
+			if _, list := there.Value(key).([]any); !list || contains(but, key) {
+				continue
+			}
+			if v, has := item.Get(key); !has || v == nil {
+				item.Set(key, ojson.Clone(there.Value(key)))
+				kept = append(kept, name+"."+key)
+			}
+		}
+	}
+	// pairs calls with for every element the writer sent that the map has under the same id.
+	pairs := func(sent, onMap any, id func(item py.Dict, i int) string, with func(item, there py.Dict, id string)) {
+		index := map[string]py.Dict{}
+		for i, there := range Dicts(anyList(onMap)) {
+			index[id(there, i)] = there
+		}
+		for i, item := range Dicts(anyList(sent)) {
+			if key := id(item, i); key != "" && index[key] != nil {
+				with(item, index[key], key)
+			}
+		}
+	}
+	own := func(item py.Dict, _ int) string { return Str(item, "id") }
+	if project, ok := out.Value("project").(py.Dict); ok {
+		if there, ok := current.Value("project").(py.Dict); ok {
+			// The assumptions of the project live on the map and are not written from the model. The earlier ones
+			// stay when the writer left them out, unless the model brings assumptions of its own: those become the
+			// earlier ones (rootUnit), as when the model first came.
+			own := false
+			for _, a := range anyList(project.Value("assumptions")) {
+				if d, isDict := a.(py.Dict); !isDict || d.Value("from") != "map" {
+					own = true
+				}
+			}
+			if own {
+				lists(project, there, "project", "assumptions", "earlier_assumptions")
+			} else {
+				lists(project, there, "project", "assumptions")
+			}
+		}
+	}
+	pairs(out.Value("services"), current.Value("services"), own, func(s, there py.Dict, sid string) {
+		lists(s, there, "u-"+sid)
+		pairs(s.Value("procs"), there.Value("procs"), own, func(p, there py.Dict, pid string) {
+			lists(p, there, "p-"+sid+"-"+pid)
+			pairs(p.Value("threads"), there.Value("threads"), own, func(th, there py.Dict, tid string) {
+				lists(th, there, "t-"+sid+"-"+tid)
+			})
+		})
+	})
+	pairs(out.Value("functions"), current.Value("functions"), own, func(f, there py.Dict, fn string) {
+		lists(f, there, "f-"+fn)
+		address := func(step py.Dict, i int) string { return stepAddress(fn, step, i) }
+		pairs(f.Value("steps"), there.Value("steps"), address, func(step, there py.Dict, id string) {
+			lists(step, there, id)
+		})
+	})
+	for _, part := range []struct{ key, prefix string }{{"scenarios", "w-"}, {"exchanges", ""}, {"sync", "s-"},
+		{"areas", "areas/"}, {"code_exchanges", "code_exchanges/"}} {
+		pairs(out.Value(part.key), current.Value(part.key), own, func(item, there py.Dict, id string) {
+			lists(item, there, part.prefix+id)
+		})
 	}
 	return out, kept
 }
