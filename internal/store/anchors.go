@@ -104,16 +104,63 @@ func systemScope(list []any, nodes *ojson.Object, key string) []py.Dict {
 	return out
 }
 
+// assumptionsChanged tells whether a change of an element changed the assumptions written on it. An element that
+// comes or goes without assumptions changes none.
+func assumptionsChanged(change py.Dict) bool {
+	before, _ := change.Value("before").(py.Dict)
+	after, _ := change.Value("after").(py.Dict)
+	was, is := anyList(Get(before, "assumptions")), anyList(Get(after, "assumptions"))
+	return (len(was) > 0 || len(is) > 0) && !py.Equal(was, is)
+}
+
 // assumptionRevisions is, for every element, the last revision that changed the assumptions written on it (as
 // elementAssumptions finds it for one element).
 func assumptionRevisions(data py.Dict) map[string]any {
 	out := map[string]any{}
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
+			if assumptionsChanged(change) {
+				out[Str(change, "id")] = event.Value("revision")
+			}
+		}
+	}
+	return out
+}
+
+// removedBelow lists the nodes with assumptions that stood below the node key and left the map after the revision
+// baseline: their assumptions bound work on key and no longer do. Each entry has the id and the label of the node
+// and the revision that removed it.
+func removedBelow(data py.Dict, nodes *ojson.Object, key string, baseline int64) []py.Dict {
+	parent := map[string]string{} // where a removed node stood
+	var gone []py.Dict
+	for _, event := range Dicts(List(data, "history")) {
+		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
 			before, _ := change.Value("before").(py.Dict)
 			after, _ := change.Value("after").(py.Dict)
-			if !py.Equal(Get(before, "assumptions"), Get(after, "assumptions")) {
-				out[Str(change, "id")] = event.Value("revision")
+			id := Str(change, "id")
+			if change.Value("kind") != "node" || before == nil || after != nil || Has(nodes, id) {
+				continue // not a removal, or the node is back on the map
+			}
+			parent[id] = py.Str(getOr(before, "parent", ""))
+			if r, _ := py.Number(event.Value("revision")); r > float64(baseline) &&
+				len(anyList(before.Value("assumptions"))) > 0 {
+				gone = append(gone, py.NewDict("id", id, "label", getOr(before, "label", ""),
+					"revision", event.Value("revision")))
+			}
+		}
+	}
+	var out []py.Dict
+	for _, item := range gone {
+		at := parent[Str(item, "id")]
+		for depth := 0; at != "" && depth < 64; depth++ {
+			if at == key {
+				out = append(out, item)
+				break
+			}
+			if node := Item(nodes, at); node != nil {
+				at = py.Str(getOr(node, "parent", ""))
+			} else {
+				at = parent[at]
 			}
 		}
 	}

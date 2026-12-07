@@ -851,7 +851,12 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 				if i == 10 {
 					break
 				}
-				parts = append(parts, py.Str(d.Value("label"))+" ("+py.Str(d.Value("id"))+", r"+py.Str(d.Value("changed_revision"))+")")
+				part := py.Str(d.Value("label")) + " (" + py.Str(d.Value("id")) + ", r" + py.Str(d.Value("changed_revision")) + ")"
+				if d.Value("removed") == true {
+					part = t(ctx, "{label} ({id}, removed in r{revision})", i18n.P{"label": d.Value("label"),
+						"id": d.Value("id"), "revision": d.Value("changed_revision")})
+				}
+				parts = append(parts, part)
 			}
 			listed := strings.Join(parts, "; ")
 			if len(drift) > 10 {

@@ -233,6 +233,93 @@ func TestAResultWaitsWhenAssumptionsAroundItsElementChange(t *testing.T) {
 	}
 }
 
+func TestOnlyAChangeOfAssumptionsAroundAnElementHoldsAResult(t *testing.T) {
+	steps := func(m py.Dict) (py.Dict, []any) {
+		f := byID(List(m, "functions"), "srv-main-start")
+		return f, List(f, "steps")
+	}
+	cases := []struct {
+		name   string
+		change func(m py.Dict)
+		// The step the drift names for the tasks pinned to the function and to the service; "" when no result waits.
+		step string
+	}{
+		{"a new step without assumptions", func(m py.Dict) {
+			f, list := steps(m)
+			f.Set("steps", append(list, py.NewDict("n", "A step without assumptions", "lane", "main", "d", "x",
+				"as", []any{}, "v", "plan")))
+		}, ""},
+		{"a new step with an assumption", func(m py.Dict) {
+			f, list := steps(m)
+			f.Set("steps", append(list, py.NewDict("n", "A step with an assumption", "lane", "main", "d", "x",
+				"as", []any{"A new rule of the start."}, "v", "plan")))
+		}, "k-srv-main-start-6"},
+		{"a step with an assumption removed", func(m py.Dict) {
+			f, list := steps(m)
+			if len(anyList(Dicts(list)[len(list)-1].Value("as"))) == 0 {
+				t.Fatal("the last step of srv-main-start has no assumption")
+			}
+			f.Set("steps", list[:len(list)-1])
+		}, "k-srv-main-start-5"},
+		{"another function of the service renamed", func(m py.Dict) {
+			byID(List(m, "functions"), "srv-http-wiki").Set("n", "Renamed")
+		}, ""},
+	}
+	for _, c := range cases {
+		ctx, id := systemProject(t)
+		tasks := []struct{ task, anchor string }{
+			{"t-fn", "unit:f-srv-main-start"}, {"t-svc", "unit:u-srv"}, {"t-step", "unit:k-srv-main-start-2"}}
+		for _, task := range tasks {
+			if _, err := CreateTask(ctx, id, task.task, "Task "+task.task, "agent-"+task.task,
+				NewTask{Anchors: []any{task.anchor}, Description: "Goal.", Criteria: "A test."}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ClaimTask(ctx, id, task.task, "agent-"+task.task); err != nil {
+				t.Fatal(err)
+			}
+		}
+		model, revision := currentModel(t, ctx, id)
+		c.change(model)
+		if _, err := ProposeUnits(ctx, id, model, "Ola", c.name, revision, true); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		for _, task := range tasks {
+			data, _ := MapData(ctx, id)
+			drift, err := TaskDrift(ctx, data, readTask(t, ctx, id, task.task))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var changed []string
+			for _, d := range Dicts(drift) {
+				changed = append(changed, Str(d, "id"))
+			}
+			_, recorded := RecordResult(ctx, id, task.task, "agent-"+task.task, "Done.", "req-"+task.task, nil, nil)
+			// The step is a sibling of the one t-step is pinned to, so that task never waits.
+			if c.step == "" || task.task == "t-step" {
+				if recorded != nil || len(changed) > 0 {
+					t.Fatalf("%s: %s waits: %v %v", c.name, task.task, changed, recorded)
+				}
+				continue
+			}
+			if strings.Join(changed, ",") != c.step || recorded == nil || !strings.Contains(recorded.Error(), c.step) {
+				t.Fatalf("%s: %s: rules_drift %v, record_result: %v", c.name, task.task, changed, recorded)
+			}
+			if gone := strings.Contains(recorded.Error(), "removed in r"); gone != strings.Contains(c.name, "removed") {
+				t.Fatalf("%s: %s: the refusal names a removed step only when one was removed: %v", c.name, task.task, recorded)
+			}
+			// Checked against the new set of assumptions, the result goes through.
+			if _, err := RecordResult(ctx, id, task.task, "agent-"+task.task, "Done.", "req-"+task.task, data.Value("revision"),
+				nil); err != nil {
+				t.Fatalf("%s: %s with rules_revision: %v", c.name, task.task, err)
+			}
+			data, _ = MapData(ctx, id)
+			if drift, _ := TaskDrift(ctx, data, readTask(t, ctx, id, task.task)); len(drift) > 0 {
+				t.Fatalf("%s: %s still waits after the check: %s", c.name, task.task, JSON(drift))
+			}
+		}
+	}
+}
+
 func TestAnElementWithOpenWorkIsNotRemovedInEitherForm(t *testing.T) {
 	withoutWiki := func(t *testing.T, ctx context.Context, id string) (py.Dict, any) {
 		model, revision := currentModel(t, ctx, id)
