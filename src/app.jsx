@@ -604,7 +604,7 @@ function App() {
         aria-label={t('Navigation of the project')}
         className={'sidebar ' + (menu ? 'mobile-open' : '')}
       >
-        <a className="brand" href={'/?' + new URLSearchParams({ project: pid }) + '#overview'} title={t('Overview of services')}
+        <a className="brand" href={'/?' + new URLSearchParams({ project: pid }) + '#overview'} title={t('Architecture')}
           onClick={(ev) => {
             if (ev.ctrlKey || ev.metaKey || ev.shiftKey || emptyWorkspace) return;
             ev.preventDefault();

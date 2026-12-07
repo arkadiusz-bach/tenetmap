@@ -233,7 +233,7 @@ func systemOverview(project py.Dict, units py.Dict) string {
 		"The model of the project by services, at map revision " + py.Str(project.Value("revision")) + ": the services " +
 			"of the code and what flows between them, then each exchange step by step. A program links to the page of " +
 			"its functions. GitHub draws the diagrams; the tables say the same.", "",
-		"## Overview of services", ""}
+		"## Architecture", ""}
 	lines = append(lines, overviewChart(units)...)
 	lines = append(lines, "", "| Service | Kind | Technology | Functions | State |", "|---|---|---|---:|---|")
 	for _, s := range servicesOf(units) {

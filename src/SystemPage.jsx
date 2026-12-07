@@ -972,7 +972,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
 // the services, their threads, functions and steps under it, then the exchanges step by step. It is the first part of
 // the System's menu and the one tree of its canvas.
 function structureRows(ix) {
-  const rows = [{ key: 'root', depth: 0, label: t('Overview of services'), icon: LayoutGrid, address: 'overview' }];
+  const rows = [{ key: 'root', depth: 0, label: t('Architecture'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
     rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
@@ -1318,7 +1318,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           {e.place.map(([r, label], i) => (
             <span key={i}>
               {i > 0 && ' › '}
-              {r ? <a href={'#' + r}>{r === 'overview' ? t('Overview of services') : label}</a> : label}
+              {r ? <a href={'#' + r}>{r === 'overview' ? t('Architecture') : label}</a> : label}
             </span>
           ))}
         </div>
@@ -1924,7 +1924,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       body: <Overview ix={ix} ctx={ctx} />,
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
       stepsTitle: t('Exchanges step by step'),
-      page: listPage('overview', t('Overview of services'),
+      page: listPage('overview', t('Architecture'),
         t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
     };
   } else if (route.startsWith('u-')) {
@@ -1936,7 +1936,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         lead: [s.tech, s.run].filter(Boolean).join(' · ') + '. ' +
           (multi ? t('Many threads run in parallel; red diamonds are where they meet.') : t('One thread: the functions in order.')) +
           ' ' + t('A double click opens a function.'),
-        crumbs: [['overview', t('Overview of services')]],
+        crumbs: [['overview', t('Architecture')]],
         full: true,
         body: <ServiceDiagram ix={ix} s={s} ctx={ctx} />,
         steps: threadsOf(s).flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: th.n, go: 'f-' + f }))),
@@ -1953,7 +1953,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         title: f.n,
         lead: f.goal,
         entry: f.entry,
-        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
+        crumbs: [['overview', t('Architecture')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
         body: (
           <>
             <div className="sys-sec"><h2>{t('Activity')}</h2><span>{t('steps in the lanes of their participants; a click marks the step and its part of the sequence, a double click opens the step')}</span></div>
@@ -1975,7 +1975,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: t('Step {number}. {name}', { number: n, name: d.title }),
         lead: t('The description of the step is in the panel. Here are its part of the sequence and its place in the function.'),
-        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
+        crumbs: [['overview', t('Architecture')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
         body: (
           <>
             <div className="sys-stepnav">
@@ -2001,7 +2001,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: s.n,
         lead: s.d + ' ' + t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.'),
-        crumbs: [['overview', t('Overview of services')]],
+        crumbs: [['overview', t('Architecture')]],
         full: true,
         body: <Sequence ix={ix} lanes={s.lanes} messages={messages} ctx={ctx} link lw={190} resetKey={route} />,
         steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group })),
@@ -2052,7 +2052,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   } else if (route === 'relations') {
     pg = {
       title: t('Relations between services'),
-      lead: t('Every arrow of the overview as a row: who talks to whom, with which protocol and what it sends.'),
+      lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
       body: (
         <table className="sys-table">
           <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Step by step')}</th><th className="num">{t('Tasks')}</th></tr></thead>
@@ -2300,7 +2300,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       <section className="sys-empty">
         <h3>{t('This element is not in the model')}</h3>
         <p><code>{route}</code></p>
-        <p><a className="btn small" href="#overview">{t('Overview of services')}</a></p>
+        <p><a className="btn small" href="#overview">{t('Architecture')}</a></p>
       </section>
     );
   }
