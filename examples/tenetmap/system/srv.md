@@ -45,7 +45,7 @@ Init, pętla GitHuba, Serve
 <a id="f-srv-main-start"></a>
 ### Start serwera
 
-`f-srv-main-start` · in the code · entry: main() w cmd/tenetmap
+`f-srv-main-start` · in the code · entry: main() w cmd/tenetmap-server
 
 Serwer gotowy do przyjmowania żądań z aplikacji, agentów i CLI.
 
@@ -70,10 +70,10 @@ sequenceDiagram
 ```
 
 1. **Wczytaj ustawienia**: Serwer czyta adres nasłuchu, katalog danych i tokeny z flag oraz zmiennych środowiska.
-2. **Otwórz bazę i migruj**: s.Init (main.go:59) otwiera SQLite (modernc.org/sqlite) w wolumenie danych; do sprawdzenia, jak działają migracje.
+2. **Otwórz bazę i migruj**: s.Init (w main, cmd/tenetmap-server/main.go) otwiera SQLite (modernc.org/sqlite) w wolumenie danych; do sprawdzenia, jak działają migracje.
 3. **Zarejestruj trasy**: Router dostaje /api dla aplikacji, /mcp dla agentów i pliki zbudowanej aplikacji React.
-4. **Uruchom pętlę GitHuba**: pulls.Start (main.go:68) uruchamia gorutynę pętli; rozmowy asystenta startują dopiero na żądanie (assistant.go:551). To punkt styku.
-5. **Nasłuchuj**: httpServer.Serve (main.go:78); każde żądanie dostaje własną gorutynę na torze „Żądania HTTP”.
+4. **Uruchom pętlę GitHuba**: pulls.Start (w main, cmd/tenetmap-server/main.go) uruchamia gorutynę pętli; rozmowy asystenta startują dopiero na żądanie (go drive w StartAssistant, internal/agents/assistant.go). To punkt styku.
+5. **Nasłuchuj**: httpServer.Serve (w main, cmd/tenetmap-server/main.go); każde żądanie dostaje własną gorutynę na torze „Żądania HTTP”.
 
 ## Pętla GitHuba
 
@@ -121,9 +121,9 @@ gorutyna na żądanie, /api i /mcp
 <a id="f-srv-http-api"></a>
 ### API mapy dla aplikacji
 
-`f-srv-http-api` · in the code · entry: handler GET /api/…/map
+`f-srv-http-api` · in the code · entry: GET /api/state
 
-Aplikacja dostaje mapę z pracą (zadania, szkice, pytania) i widzi zmiany na żywo.
+Aplikacja dostaje mapę z pracą (zadania, szkice, pytania) i widzi zmiany przy kolejnym odpytaniu.
 
 ```mermaid
 sequenceDiagram
@@ -133,7 +133,7 @@ sequenceDiagram
   participant p3 as SQLite
   participant p4 as Odpytywanie
   Note over p0,p4: 1. Sprawdź Host i Origin
-  p0->>p1: GET /api/projects/{id}/map
+  p0->>p1: GET /api/state?project=…
   p1->>p1: Host i Origin lokalne?
   Note over p0,p4: 2. Wczytaj dokument mapy
   p1->>p2: loadMap(projekt)
@@ -296,6 +296,97 @@ sequenceDiagram
 2. **Dopasuj zmianę**: check_change porównuje słowa opisu zmiany z założeniami; synonimów nie łączy.
 3. **Wskaż elementy wiki**: Plan: odpowiedź check_change poda też elementy wiki, których dotyczy zmiana. Dziś tego nie ma.
 
+<a id="f-hdr-start"></a>
+### Spis założeń na starcie sesji
+
+`f-hdr-start` · in the code · entry: hook SessionStart: curl → POST /api/hook/session-start
+
+Agent zaczyna sesję ze spisem wiążących założeń i z tym, co na niego czeka.
+
+```mermaid
+sequenceDiagram
+  participant p0 as Agent
+  participant p1 as Żądania HTTP · API
+  participant p2 as Warstwa zapisu
+  participant p3 as SQLite
+  Note over p0,p3: 1. Przyjmij zdarzenie hooka
+  p0->>p1: POST /api/hook/session-start
+  p1->>p1: Origin lokalny, token agenta?
+  Note over p0,p3: 2. Zbierz spis i zapamiętaj sesję
+  p1->>p2: ProjectRules(projekt)
+  p2-->>p1: założenia + rewizja
+  p1->>p3: zapis sesji w hook_sessions
+  p1->>p2: skrzynka albo @wzmianki
+  Note over p0,p3: 3. Odeślij spis jako kontekst
+  p1->>p2: RulesMarkdown(limit)
+  p1-->>p0: spis założeń i to, co czeka
+```
+
+1. **Przyjmij zdarzenie hooka**: Na starcie sesji Claude Code albo Codex uruchamia polecenie curl zapisane przez tenetmap connect: wysyła ono JSON zdarzenia do serwera. Serwer przyjmuje żądanie tylko z nagłówkiem Origin równym własnemu adresowi: bez tokenu, tak jak z lokalnego interfejsu, albo z ważnym tokenem agenta.
+2. **Zbierz spis i zapamiętaj sesję**: Serwer czyta wiążące założenia z bieżącą rewizją, zapisuje w tabeli hook_sessions, którą rewizję dostała ta sesja (wiersze starsze niż 30 dni usuwa), i dobiera to, co czeka na agenta: jego skrzynkę, gdy hook wysłał token, a bez tokenu otwarte wzmianki @agent.
+3. **Odeślij spis jako kontekst**: Odpowiedź to zwykły tekst: spis założeń i to, co czeka, razem najwyżej 9000 znaków, bo Claude Code zachowuje pierwsze 10 000 znaków wyjścia hooka. Program agenta dodaje go do kontekstu sesji. Gdy serwer nie odpowiada, polecenie wypisuje ostrzeżenie, że założeń nie wczytano.
+
+<a id="f-hdr-prompt"></a>
+### Podpowiedź przy poleceniu
+
+`f-hdr-prompt` · in the code · entry: hook UserPromptSubmit: curl → POST /api/hook/prompt
+
+Agent widzi pasujące założenia i zmianę rewizji przy każdym poleceniu.
+
+```mermaid
+sequenceDiagram
+  participant p0 as Agent
+  participant p1 as Żądania HTTP · API
+  participant p2 as Warstwa zapisu
+  participant p3 as SQLite
+  Note over p0,p3: 1. Przyjmij polecenie
+  p0->>p1: POST /api/hook/prompt
+  p1->>p3: SELECT hook_sessions: rewizja, czas
+  p1->>p2: nowości od ostatniego polecenia
+  Note over p0,p3: 2. Ostrzeż o nowej rewizji
+  p1->>p2: ProjectRules(od rewizji)
+  p2-->>p1: zmienione założenia
+  p1->>p3: UPDATE hook_sessions: nowa rewizja
+  Note over p0,p3: 3. Dopasuj założenia
+  p1->>p2: CheckChange(polecenie)
+  p2-->>p1: pasujące założenia
+  Note over p0,p3: 4. Odeślij podpowiedź
+  p1-->>p0: ostrzeżenie, pasujące założenia, nowości
+```
+
+1. **Przyjmij polecenie**: Przed każdym poleceniem użytkownika program agenta wysyła jego treść z identyfikatorem sesji. Serwer sprawdza żądanie tak jak przy starcie, czyta z hook_sessions, którą rewizję założeń ta sesja już widziała i kiedy pytała ostatnio, i zbiera to, co przyszło do agenta od tamtej chwili.
+2. **Ostrzeż o nowej rewizji**: Gdy założenia zmieniły się od rewizji, którą sesja widziała, odpowiedź zaczyna się ostrzeżeniem i pełną treścią zmienionych założeń, a sesja dostaje nową rewizję. Sesja, która nie dostała spisu na starcie (serwer nie działał albo repozytorium podłączono później), dostaje teraz cały spis.
+3. **Dopasuj założenia**: Słowa polecenia (pierwsze 1500 znaków) są porównywane z założeniami tak jak w check_change. Do odpowiedzi trafiają najwyżej 4 założenia i tylko przy wyraźnym dopasowaniu, więc polecenie bez związku z założeniami zostaje bez podpowiedzi. Parametr relevant w adresie hooka zmienia tę liczbę, a 0 wyłącza dopasowanie.
+4. **Odeślij podpowiedź**: Odpowiedź łączy ostrzeżenie o zmianie, pasujące założenia i to, co przyszło do agenta od poprzedniego polecenia, razem najwyżej 9000 znaków. Gdy nic z tego nie ma, jest pusta i agent nie dostaje nic. Polecenie hooka zawsze kończy się kodem 0, więc nie blokuje polecenia użytkownika.
+
+<a id="f-srv-http-stop"></a>
+### Nowości przy zatrzymaniu
+
+`f-srv-http-stop` · in the code · entry: hook Stop: curl → POST /api/hook/stop
+
+Agent nie kończy tury, gdy w jej trakcie przyszło coś do niego: uwagi do wyniku, wzmianka albo nowe zadanie.
+
+```mermaid
+sequenceDiagram
+  participant p0 as Agent
+  participant p1 as Żądania HTTP · API
+  participant p2 as Warstwa zapisu
+  participant p3 as SQLite
+  Note over p0,p3: 1. Przyjmij zdarzenie zatrzymania
+  p0->>p1: POST /api/hook/stop
+  p1->>p1: token agenta? stop_hook_active?
+  Note over p0,p3: 2. Sprawdź, co przyszło w trakcie tury
+  p1->>p3: SELECT hook_sessions: rewizja, czas
+  p1->>p2: skrzynka agenta od tego czasu
+  p1->>p3: UPDATE hook_sessions: czas
+  Note over p0,p3: 3. Każ agentowi pracować dalej
+  p1-->>p0: decision: block + to, co czeka
+```
+
+1. **Przyjmij zdarzenie zatrzymania**: Gdy agent ma skończyć turę, jego program wysyła zdarzenie Stop. Bez tokenu agenta albo gdy tura trwa już z powodu tego hooka (stop_hook_active), serwer odpowiada pusto: hook wstrzymuje agenta najwyżej raz na każdą nowość.
+2. **Sprawdź, co przyszło w trakcie tury**: Serwer bierze ze skrzynki agenta tylko to, co przyszło po ostatnim kontakcie tej sesji, i zapisuje nowy czas, więc ta sama rzecz nie wstrzyma agenta drugi raz. Sesja, która nie dostała spisu na starcie, zostaje bez odpowiedzi: wszystko dostanie przy następnym poleceniu.
+3. **Każ agentowi pracować dalej**: Gdy coś przyszło, odpowiedź to decyzja „block” z treścią tego, co czeka, i dopiskiem, że prośba użytkownika o zatrzymanie ma pierwszeństwo. Program agenta kontynuuje wtedy turę z tą treścią.
+
 <a id="f-srv-http-wiki"></a>
 ### Strona wiki dla agenta
 
@@ -375,7 +466,7 @@ tor na żądanie
 <a id="f-srv-login-codex"></a>
 ### Logowanie Codex
 
-`f-srv-login-codex` · in the code · entry: POST /api/codex/login
+`f-srv-login-codex` · in the code · entry: POST /api/agents/login
 
 Codex jest zalogowany, zanim panel go uruchomi.
 

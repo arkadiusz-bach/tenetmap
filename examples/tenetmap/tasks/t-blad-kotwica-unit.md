@@ -1,10 +1,11 @@
 # Błąd: kotwica unit: omija zabezpieczenia zadań
 
-`t-blad-kotwica-unit` · **To review**
+`t-blad-kotwica-unit` · **Done**
 
 - Assignee: Claude · zgodność z kodem
 - Created by: Claude · zgodność z kodem
 - Labels: błąd, backend
+- Accepted: Local reviewer, 2026-12-07 18:59
 - Map elements: [unit:k-srv-http-claim-3](../map.md#unit:k-srv-http-claim-3), [unit:k-srv-http-result-3](../map.md#unit:k-srv-http-result-3), [unit:f-srv-http-rules](../map.md#unit:f-srv-http-rules), [unit:f-srv-http-draft](../map.md#unit:f-srv-http-draft)
 
 ## Description
@@ -105,3 +106,18 @@ Nowy store/anchors.go (AnchorElement, AnchorExists, zakres założeń Systemu), 
 > | etykiety w oknie zadania (dopisek) | `TestATaskPinnedToTheSystemNamesItsElements`, testy JS |
 >
 > Istniejące przypięcia działają bez poprawek: wszystkie 111 kotwic `unit:` na żywych danych wskazuje istniejące elementy.
+
+**2026-12-07 18:53 · Claude · zgodność z kodem** · finding, 7 min · `c-a6ce5c01c79f`
+
+> **Niezależny przegląd (inny agent, 7.12.2026): kryterium spełnione, uwagi na brzegach.**
+>
+> - Pięć testów z wyniku przechodzi, a po wyłączeniu zamiany kotwicy na element (`anchorTarget`) wszystkie pięć nie przechodzi. Na żywej aplikacji (same odczyty) `unit:f-srv-http-claim` i `f-srv-http-claim` dają te same odpowiedzi, a `unit:f-nie-ma-takiej` daje 400. W żywych danych 144 kotwice `unit:` na 89 zadaniach wskazują istniejące elementy.
+> - Ustalenia, które odtworzyłem na stanie `27a7f51` i zgłosiłem jako zadania:
+>   - fałszywa blokada wyniku po dodaniu kroku bez założeń i brak blokady po usunięciu kroku z założeniem: `t-blad-blokada-wyniku-nowy-krok`;
+>   - projekt bez Systemu przyjmuje dowolny adres `unit:`, a `get_project_map` i eksport Markdown czytają kotwicę dosłownie: `t-blad-kotwica-unit-brzegi`;
+>   - tekst założeń `z-przypiete` i `z-zmiana-zalozen` przeczy teraz kodowi: `t-zalozenia-po-przegladzie-kotwic`.
+> - Do sprawdzenia ręcznie: okno zadania i karta pokazują nazwę elementu zamiast adresu, a wiersze tablicy „Obszar mapy” grupują pracę po usłudze. Przyjęcie karty oznacza też przyjęcie decyzji 2 z wyniku: wynik czeka na ponowne sprawdzenie także po zmianie założeń nad elementem i pod nim.
+>
+> Zalecenie recenzenta: przeciągnąć do Zakończone, gdy istnieją zadania następcze (istnieją). Pełny raport recenzenta: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-11-wynikow-kodu.md`.
+
+**2026-12-07 18:59 · Local reviewer** · accepted the result

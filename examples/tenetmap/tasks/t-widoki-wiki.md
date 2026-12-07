@@ -1,11 +1,12 @@
 # Wiki projektu: spis i strony funkcjonalności (prototyp na crease)
 
-`t-widoki-wiki` · **To review**
+`t-widoki-wiki` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Priority: medium
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -63,3 +64,5 @@ Mechanizm jest ogólny: agent proponuje powiązania (funkcjonalności z metodami
 **2026-12-06 01:14 · Claude · widoki** · progress, 5 min · `c-e108c90d1193`
 
 > Właściciel 2026-12-06: kierunek wiki dobry („w kierunku takiego wiki może i warto iść, gdzie wszystko spisane”), ale opisy po lewej były za obszerne, a kolumna karteczek z diagramu powtarzała treść. Poprawki w zadaniu t-wiki-krotkie-opisy. Następny krok: plan wbudowania wiki w aplikację, do pokazania właścicielowi przed budową.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result

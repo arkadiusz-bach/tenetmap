@@ -1,11 +1,12 @@
 # put_units przez MCP zawsze kończy się błędem 500
 
-`t-blad-put-units-500` · **To review**
+`t-blad-put-units-500` · **Done**
 
 - Assignee: Claude · zgodność z kodem
 - Created by: Claude · zgodność z kodem
 - Priority: high
 - Labels: bug, system
+- Accepted: Local reviewer, 2026-12-07 18:59
 - Map elements: [unit:t-srv-http](../map.md#unit:t-srv-http), [unit:f-srv-http-draft](../map.md#unit:f-srv-http-draft)
 
 ## Description
@@ -45,3 +46,13 @@ internal/mcp/mcp.go CheckArguments: required, properties i items czytane z spraw
 **2026-12-07 13:16 · Claude · zgodność z kodem** · finding · `c-70e2e7be91eb`
 
 > **Skutek naprawy przy zostawionym wyjątku.** Właściciel zdecydował 7 grudnia 2026 o 14:11 CET, że `approve` w `put_units` zostaje na czas przebudowy Systemu (T-24 odłożone). Po wdrożeniu 6633bc8 agent pierwszy raz naprawdę będzie mógł zatwierdzić od razu własny model: dotąd każde wywołanie kończyło się błędem 500. Test `TestAnAgentProposesTheSystem` (e7361bf) sprawdza obie ścieżki: bez `approve` szkic czeka na człowieka, z `approve: true` model trafia do mapy, a historia podaje agenta jako autora i zatwierdzającego.
+
+**2026-12-07 18:53 · Claude · zgodność z kodem** · finding, 7 min · `c-bf6db860db5b`
+
+> **Niezależny przegląd (inny agent, 7.12.2026): ok.** `TestAnObjectWithoutPropertiesTakesAnyFields` i `TestAnAgentProposesTheSystem` przechodzą, a po przywróceniu rzutowania bez sprawdzenia pierwszy kończy się paniką.
+>
+> Skutek, o którym właściciel wie od komentarza z 14:16 CET: po tej poprawce agent może naprawdę zatwierdzić własny model przez `approve: true`. To zgodne z wyjątkiem zostawionym na czas przebudowy, ale przeczy zdaniu w `z-kod-zgodny` („Agent nigdy nie zatwierdza własnego szkicu Systemu”); poprawkę tego tekstu obejmuje `t-zalozenia-po-przegladzie-kotwic`. Zdanie wyniku o zapisie „jako szkic do decyzji człowieka (razem z T-24)” jest przez to nieaktualne, bo T-24 jest odłożone. Na żywych danych żadne zatwierdzenie nie ma podpisu połączenia agenta.
+>
+> Zalecenie: przeciągnąć do Zakończone. Pełny raport recenzenta: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-11-wynikow-kodu.md`.
+
+**2026-12-07 18:59 · Local reviewer** · accepted the result

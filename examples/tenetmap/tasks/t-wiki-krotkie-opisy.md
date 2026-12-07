@@ -1,11 +1,12 @@
 # Wiki: krótkie opisy przy krokach, karteczki z diagramu przy bloczkach
 
-`t-wiki-krotkie-opisy` · **To review**
+`t-wiki-krotkie-opisy` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Priority: medium
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -59,3 +60,5 @@ Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `‹laboratorium 
 > Lewa kolumna wiki jest krótka: przy każdym kroku nagłówek i 1–4 punkty z odnośnikami do źródeł, a pełne założenia kroku rozwija w miejscu „Pokaż szczegóły”. Kolumny karteczek z diagramu nie ma: karteczka jest przy swoim bloczku, a w szczegółach kroku zostaje tylko to, czego dokumenty nie mówią (14 z 63 zdań). Streszczenia sprawdza ekstraktor: źródła istnieją, punkty są krótkie, a po zmianie dokumentu krok dostaje znak „do odświeżenia”.
 >
 > Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result

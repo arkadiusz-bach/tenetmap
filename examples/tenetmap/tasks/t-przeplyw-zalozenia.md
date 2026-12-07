@@ -1,11 +1,12 @@
 # Przepływ: wszystkie założenia crease przy krokach
 
-`t-przeplyw-zalozenia` · **To review**
+`t-przeplyw-zalozenia` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Priority: medium
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -51,3 +52,5 @@ Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverag
 > Powiększanie kółkiem bez zacięć mimo tysięcy zdań: zero długich zadań (wcześniej 0,2–0,4 s na krok kółka).
 >
 > Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverage`, `zal=0`). Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/zal-final/`. Kompromis: pasy są tak wysokie jak dokumenty (cały przepływ ma ok. 27 tys. px wysokości), więc z daleka widok działa jak spis treści z paskiem kroków. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result

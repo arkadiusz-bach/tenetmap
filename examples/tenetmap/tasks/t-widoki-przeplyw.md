@@ -1,10 +1,11 @@
 # Prototyp: przepływ procesu z kodem i danymi (crease)
 
-`t-widoki-przeplyw` · **To review**
+`t-widoki-przeplyw` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -94,3 +95,5 @@ Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok
 > Ocena jako mechanizm ogólny: przepływ to nowy rodzaj diagramu na mapie (import z PlantUML albo Mermaid, albo rysowany w Tenetmap). Kroki są elementami, do których przypina się zadania, pytania do właściciela i założenia. Powiązania krok → kod proponuje agent przez MCP, a aplikacja sprawdza je analizą kodu i zgłasza, gdy symbol zniknie. Dane między krokami bierze z kodu (klucze zapisów, tabele) i oznacza, które mają dowód. Skaner C# z tej próby dochodzi do Go, Pythona i JS z laboratorium.
 >
 > Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok (sprawdzane jest tylko istnienie symbolu), automatycznego doboru tabelek w klockach (tu reguły pod crease) i sekwencji kodu dla kroku. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/final/`. Właściciel wybiera kierunek przed budową w aplikacji.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result
