@@ -10,6 +10,7 @@ import {
   tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  wrapWords,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
@@ -664,7 +665,18 @@ function ServiceDiagram({ ix, s, ctx }) {
     }),
   );
   const W = L * 2 + threads.length * CW + (threads.length - 1) * GAP;
-  const H = maxY + (threads.length > 1 ? 150 : 40);
+  // The note under the threads is cut into lines that fit the frame of the process: with one thread the frame is
+  // narrower than the sentence.
+  const single = threads.length === 1;
+  const note = wrapWords(
+    single
+      ? t('One thread: the functions in order, as a user or a command goes through them.')
+      : t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.'),
+    Math.floor((W - 40) / 6.2),
+  );
+  // With one thread the note stands under the thread, inside the frame: under is the room it takes there.
+  const NL = 15, under = single ? (note.length - 1) * NL + 14 : 0;
+  const H = maxY + (single ? 40 : 150) + under;
   const meetings = s.id === 'srv' ? ix.sync : [];
   return (
     <PanCanvas width={W} height={H} resetKey={'u-' + s.id}>
@@ -677,7 +689,7 @@ function ServiceDiagram({ ix, s, ctx }) {
         return (
           <g key={th.id}>
             <g {...pick(a, { ...ctx, open: null })}>
-              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
+              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56 - under} rx="10" />
               <text x={x} y="58" fontSize="14" fontWeight="700">{th.n}{th.par ? ' ⫴' : ''}</text>
               <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
             </g>
@@ -722,11 +734,9 @@ function ServiceDiagram({ ix, s, ctx }) {
           </g>
         );
       })}
-      <text x={L} y={threads.length > 1 ? H - 60 : H - 14} fontSize="12" className="mut">
-        {threads.length > 1
-          ? t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.')
-          : t('One thread: the functions in order, as a user or a command goes through them.')}
-      </text>
+      {note.map((line, j) => (
+        <text key={j} x={single ? 20 : L} y={(single ? H - 3 - under : H - 60) + j * NL} fontSize="12" className="mut">{line}</text>
+      ))}
     </PanCanvas>
   );
 }

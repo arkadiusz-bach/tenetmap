@@ -10,3 +10,25 @@ export function popstateAction(shown, landed, pages) {
     return { action: 'page', page: after.get('page') };
   return { action: 'reload' };
 }
+
+// The query of a read of the state. id is the open project, or null while the address names none: the server then
+// answers with the list of projects and no project. received is the last answer; its generation goes back when it
+// answered the same question, so an unchanged state comes back short.
+export function stateQuery(id, received) {
+  const params = new URLSearchParams(id ? { project: id } : {});
+  if (received && received.requested_id === (id ?? '')) params.set('since', received.generation);
+  return params.toString();
+}
+
+// The project to open after a read of the state that holds no project for id (none was asked, or it is gone): the
+// first of the list, null when the list is empty. undefined: nothing changes. The project stays when a draft of a new
+// project is open under id (the project exists once the draft is approved), and when the address is a link to a draft
+// the state knows: the draft's own project opens next.
+export function projectToOpen(data, id, linkedDraft) {
+  if (id && data.project) return undefined;
+  const drafts = data.proposals || [];
+  if (id && drafts.some((p) => p.project_id === id && ['pending', 'changes_requested'].includes(p.status))) return undefined;
+  if (!id && linkedDraft && drafts.some((p) => p.id === linkedDraft)) return undefined;
+  const next = data.projects?.[0]?.id ?? null;
+  return next === id ? undefined : next;
+}

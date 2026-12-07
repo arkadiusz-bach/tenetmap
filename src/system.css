@@ -973,12 +973,23 @@ main:has(> .sys-page) {
 /* a draft of the map shown over the model */
 .sys-draftbar {
   display: grid;
+  /* The rows take the width of the bar and no more: a long reason is cut with an ellipsis and does not push the
+     buttons out of the window. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px 10px !important;
   background: var(--sys-hi);
   border-bottom: 1px solid var(--line);
   position: relative;
   z-index: 4;
+}
+/* The open panel lies over the right side of the page. The bar ends where the panel starts, so every button of the
+   draft stays in view. On a phone the panel is a drawer over nearly the whole page; the bar keeps its width there
+   and is back once the drawer closes. */
+@media (min-width: 801px) {
+  .sys-page:has(> .sys-panel) .sys-draftbar {
+    margin-right: var(--sys-panel-w, 0px);
+  }
 }
 .sys-draftbar-row {
   display: flex;

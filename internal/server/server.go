@@ -864,10 +864,8 @@ func answerOrNotFound(value py.Dict, err error) (*answer, error) {
 }
 
 func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, error) {
-	project, ok := q.get("project")
-	if !ok {
-		project = "orders"
-	}
+	// Without a project the answer lists the projects and holds none; the app then opens the first of them.
+	project, _ := q.get("project")
 	since, hasSince := q.get("since")
 	snapshot, err := store.UISnapshot(ctx, project, since, hasSince)
 	if err != nil {

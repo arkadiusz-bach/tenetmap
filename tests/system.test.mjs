@@ -335,3 +335,17 @@ test('the filters of the history live in the address', async () => {
   assert.deepEqual(readHistoryFilters('from=yesterday&open=x'), { q: '', who: '', from: '', to: '', tasks: false, open: [] });
   assert.equal(writeHistoryFilters(readHistoryFilters('')), '');
 });
+
+test('a note under a diagram is cut into lines that fit the frame, at spaces', async () => {
+  const { wrapWords } = await import('../src/system.mjs');
+  const note = 'Jeden wątek: funkcjonalności po kolei, tak jak przechodzi je użytkownik albo polecenie.';
+  const lines = wrapWords(note, 40);
+  assert.deepEqual(lines, ['Jeden wątek: funkcjonalności po kolei,', 'tak jak przechodzi je użytkownik albo', 'polecenie.']);
+  assert.ok(lines.every((line) => line.length <= 40));
+  assert.equal(lines.join(' '), note);
+  // A text that fits stays one line, a word longer than the limit keeps a line of its own, an empty text gives none.
+  assert.deepEqual(wrapWords('One thread.', 40), ['One thread.']);
+  assert.deepEqual(wrapWords('a internationalisation b', 6), ['a', 'internationalisation', 'b']);
+  assert.deepEqual(wrapWords('', 40), []);
+  assert.deepEqual(wrapWords(null, 40), []);
+});
