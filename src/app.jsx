@@ -583,10 +583,17 @@ function App() {
         aria-label={t('Navigation of the project')}
         className={'sidebar ' + (menu ? 'mobile-open' : '')}
       >
-        <div className="brand" title="Tenetmap">
+        <a className="brand" href={'/?' + new URLSearchParams({ project: pid }) + '#overview'} title={t('Overview of services')}
+          onClick={(ev) => {
+            if (ev.ctrlKey || ev.metaKey || ev.shiftKey || emptyWorkspace) return;
+            ev.preventDefault();
+            if (page !== 'system') navigate('system');
+            setMenu(false);
+            if (location.hash.slice(1) !== 'overview') location.hash = 'overview';
+          }}>
           <img src="/mark.svg" alt="Tenetmap" />
           <span aria-hidden="true">Tenetmap</span>
-        </div>
+        </a>
         <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
         {!emptyWorkspace && (

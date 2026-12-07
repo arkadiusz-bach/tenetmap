@@ -861,7 +861,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
-  const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
+  const [open, setOpen] = useState(() => new Set(['u:srv']));
   const [structure, setStructure] = useState(true);
   const c = counts(ix);
   const cur = active ? route : null;
@@ -913,6 +913,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   return (
     <section className="navgroup sys-navgroup" aria-label={t('System')}>
       <small>{t('System').toLocaleUpperCase()}</small>
+      {item('overview', LayoutGrid, t('Overview of services'))}
       {item('services', Boxes, t('Services'), c.services)}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
@@ -978,24 +979,24 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   );
 }
 
-// The rows of the Structure tree in order: the overview of services as its root, the services with their threads,
-// functions and steps under it, then the exchanges step by step. It is the one tree of the System's canvas.
+// The rows of the Structure tree in order: the services with their threads, functions and steps, then the exchanges
+// step by step. The overview of services, the main view of the System, is the first item of the menu above the tree.
 function structureRows(ix) {
-  const rows = [{ key: 'root', depth: 0, label: t('Overview of services'), icon: LayoutGrid, address: 'overview' }];
+  const rows = [];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
-    rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
+    rows.push({ key: sk, depth: 0, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
     for (const th of threadsOf(s)) {
       const tk = 't:' + s.id + ':' + th.id;
-      rows.push({ key: tk, parent: sk, depth: 2, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
+      rows.push({ key: tk, parent: sk, depth: 1, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
       for (const f of th.f || []) {
         const F = ix.fn.get(f);
         if (!F) continue;
-        rows.push({ key: 'f:' + f, parent: tk, depth: 3, label: F.n, icon: SquareFunction, address: 'f-' + f,
+        rows.push({ key: 'f:' + f, parent: tk, depth: 2, label: F.n, icon: SquareFunction, address: 'f-' + f,
           count: (F.steps || []).length, countTitle: t('Steps') });
         (F.steps || []).forEach((step, i) => {
           const a = stepAddress(F, i);
-          rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: 4, label: step.n, icon: ChevronRight, address: a });
+          rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: 3, label: step.n, icon: ChevronRight, address: a });
         });
       }
     }
@@ -1012,7 +1013,6 @@ function structureRows(ix) {
 // The row of the open page: a step belongs to its function, a meeting point to its service.
 function currentRow(rows, route) {
   if (!route) return null;
-  if (route === 'overview') return 'root';
   const m = /^([a-z])-(.*)$/.exec(route);
   if (!m) return null;
   const [, k, id] = m;

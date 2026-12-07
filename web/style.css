@@ -130,6 +130,7 @@ pre {
   font-weight: 650;
   letter-spacing: -0.3px;
   padding: 0 8px 10px;
+  text-decoration: none;
 }
 .brand img {
   width: 22px;
