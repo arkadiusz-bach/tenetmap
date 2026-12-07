@@ -238,3 +238,264 @@ func TestAStepOnALaneNeedsTheLanesOfItsFunction(t *testing.T) {
 		}
 	}
 }
+
+// modelElement is an element of a model, with its kind and the address the answers name it by.
+type modelElement struct {
+	kind, name string
+	item       py.Dict
+}
+
+// modelElements are the elements of a model that a whole-model write pairs with the map, in the order of the model.
+func modelElements(m py.Dict) []modelElement {
+	var out []modelElement
+	for _, s := range Dicts(List(m, "services")) {
+		sid := Str(s, "id")
+		out = append(out, modelElement{"service", "u-" + sid, s})
+		for _, p := range Dicts(List(s, "procs")) {
+			out = append(out, modelElement{"process", "p-" + sid + "-" + Str(p, "id"), p})
+			for _, th := range Dicts(List(p, "threads")) {
+				out = append(out, modelElement{"thread", "t-" + sid + "-" + Str(th, "id"), th})
+			}
+		}
+	}
+	for _, f := range Dicts(List(m, "functions")) {
+		fn := Str(f, "id")
+		out = append(out, modelElement{"function", "f-" + fn, f})
+		for i, step := range Dicts(List(f, "steps")) {
+			out = append(out, modelElement{"step", stepAddress(fn, step, i), step})
+		}
+	}
+	for _, part := range []struct{ key, kind, prefix string }{{"scenarios", "scenario", "w-"}, {"exchanges", "exchange", ""},
+		{"sync", "meeting point", "s-"}, {"areas", "area", "areas/"}, {"code_exchanges", "exchange in the code", "code_exchanges/"}} {
+		for _, item := range Dicts(List(m, part.key)) {
+			out = append(out, modelElement{part.kind, part.prefix + Str(item, "id"), item})
+		}
+	}
+	return out
+}
+
+// A whole-model write never empties a list by accident, whatever kind of element holds it: a list the writer left
+// out stays as the map has it, and a value that is no list in its place is refused. A reader of the model takes such
+// a value for an empty list, so a text in the place of the assumptions of a service took them all off the map, at
+// once when the writer approved. The test puts a text in the place of every list of every element that holds
+// something; for the first element of each kind with a given list it also tries other values and leaves the list out.
+func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
+	ctx, id := systemProject(t)
+	model, revision := currentModel(t, ctx, id)
+	full := JSON(model)
+	tried, kinds, refused := map[string]bool{}, map[string]int{}, 0
+	for n, element := range modelElements(model) {
+		for _, key := range element.item.Keys() {
+			list, isList := element.item.Value(key).([]any)
+			if !isList || len(list) == 0 {
+				continue
+			}
+			want := element.name + "." + key
+			first := !tried[element.kind+" "+key]
+			values := []any{"x"}
+			if first {
+				values = append(values, py.NewDict("id", "x"), false, int64(0))
+			}
+			for _, value := range values {
+				sent := ojson.Clone(model).(py.Dict)
+				modelElements(sent)[n].item.Set(key, value)
+				_, err := ProposeUnits(ctx, id, sent, "agent-a", "No list", revision, true)
+				if err == nil || !strings.Contains(err.Error(), "The list "+key+" of "+element.name+" is "+JSON(value)) {
+					t.Fatalf("%s as %s: %v", want, JSON(value), err)
+				}
+				refused++
+			}
+			if !first {
+				continue
+			}
+			tried[element.kind+" "+key] = true
+			kinds[element.kind]++
+			for _, left := range []string{"a missing key", "null"} {
+				sent := ojson.Clone(model).(py.Dict)
+				if item := modelElements(sent)[n].item; left == "null" {
+					item.Set(key, nil)
+				} else {
+					item.Delete(key)
+				}
+				out, err := ProposeUnits(ctx, id, sent, "agent-a", "One list left out", revision, true)
+				if err != nil {
+					t.Fatalf("%s as %s: %v", want, left, err)
+				}
+				if kept := StrList(out.Value("kept")); out.Value("proposal") != nil || len(kept) != 1 || kept[0] != want {
+					t.Fatalf("%s as %s: kept %v, the draft %s", want, left, kept, JSON(out.Value("proposal")))
+				}
+			}
+		}
+	}
+	if refused < 200 {
+		t.Fatalf("the model of the test has %d lists with something in them: too few to say every list", refused)
+	}
+	// The model of the test has every kind of element with a list, so none is left without its guard.
+	for kind, lists := range map[string]int{"service": 5, "process": 1, "thread": 3, "function": 2, "step": 2, "scenario": 2,
+		"exchange": 3, "meeting point": 2, "exchange in the code": 1} {
+		if kinds[kind] != lists {
+			t.Fatalf("the lists of a %s the test tried: %d, not %d (%v)", kind, kinds[kind], lists, tried)
+		}
+	}
+	// A part of the model itself keeps its kind too: its areas stay a list, and the project, which holds the earlier
+	// assumptions, and the participants stay objects.
+	parts := map[string]int{}
+	for _, key := range model.Keys() {
+		kind, others := "", []any{"x", false}
+		switch model.Value(key).(type) {
+		case []any:
+			kind, others = "a list", append(others, py.NewDict())
+		case py.Dict:
+			kind, others = "an object", append(others, []any{})
+		}
+		if kind == "" || key == "features" {
+			continue
+		}
+		parts[kind]++
+		for _, value := range others {
+			sent := ojson.Clone(model).(py.Dict)
+			sent.Set(key, value)
+			if _, err := ProposeUnits(ctx, id, sent, "agent-a", "Another value", revision, true); err == nil ||
+				!strings.Contains(err.Error(), "The field "+key+" of the model must be "+kind) {
+				t.Fatalf("the part %s as %s: %v", key, JSON(value), err)
+			}
+		}
+	}
+	if parts["a list"] != 7 || parts["an object"] != 2 {
+		t.Fatalf("the parts of the model the test tried: %v", parts)
+	}
+	if now, after := currentModel(t, ctx, id); JSON(now) != full || !py.Equal(after, revision) {
+		t.Fatalf("the model changed: revision %v -> %v", revision, after)
+	}
+}
+
+// An element is the one of the map with its address, wherever the writer put it. A step sent in another function
+// without its assumptions, and a thread sent in another process without its lists, used to lose them: the lists of
+// an element were kept only while it stayed under the same parent.
+func TestAnElementTheWriterMovedKeepsItsLists(t *testing.T) {
+	ctx, id := systemProject(t)
+	model, revision := currentModel(t, ctx, id)
+	thread := func(m py.Dict) (py.Dict, string) {
+		for _, p := range Dicts(List(byID(List(m, "services"), "srv"), "procs")) {
+			if th := byID(List(p, "threads"), "main"); th != nil {
+				return th, Str(p, "id")
+			}
+		}
+		return nil, ""
+	}
+	// moveThread takes the thread main out of its process and puts it in the process to, a new one when it is not there.
+	moveThread := func(m py.Dict, to string) py.Dict {
+		srv := byID(List(m, "services"), "srv")
+		moved, from := thread(m)
+		source := byID(List(srv, "procs"), from)
+		source.Set("threads", drop(List(source, "threads"), isItem(moved)))
+		if target := byID(List(srv, "procs"), to); target != nil {
+			target.Set("threads", append(List(target, "threads"), moved))
+		} else {
+			srv.Set("procs", append(List(srv, "procs"), py.NewDict("id", to, "n", "Start", "threads", []any{moved})))
+		}
+		return moved
+	}
+	from, to := byID(List(model, "functions"), "srv-main-start"), byID(List(model, "functions"), "srv-stop")
+	steps := List(from, "steps")
+	step := steps[len(steps)-1].(py.Dict)
+	address, assumptions := Str(step, "id"), JSON(step.Value("as"))
+	step.Delete("as")
+	from.Set("steps", steps[:len(steps)-1])
+	to.Set("steps", append(List(to, "steps"), step))
+	moved := moveThread(model, "boot")
+	sources, features := JSON(moved.Value("src")), JSON(moved.Value("features"))
+	if assumptions == "[]" || sources == "[]" || features == "[]" || address != "k-srv-main-start-5" {
+		t.Fatalf("the model of the test changed: step %s with %s, thread with %s and %s", address, assumptions, sources, features)
+	}
+	moved.Delete("src")
+	moved.Set("features", nil)
+	// The writer approves at once, so nothing stands between the write and the map.
+	out, err := ProposeUnits(ctx, id, model, "agent-a", "A step and a thread move", revision, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := StrList(out.Value("kept"))
+	sort.Strings(kept)
+	if strings.Join(kept, ",") != "k-srv-main-start-5.as,t-srv-main.features,t-srv-main.src" {
+		t.Fatalf("the lists kept: %v", kept)
+	}
+	now, revision := currentModel(t, ctx, id)
+	there := byID(List(byID(List(now, "functions"), "srv-stop"), "steps"), address)
+	if there == nil || JSON(there.Value("as")) != assumptions || byID(List(byID(List(now, "functions"), "srv-main-start"), "steps"), address) != nil {
+		t.Fatalf("the step after the move: %s", JSON(there))
+	}
+	if th, process := thread(now); process != "boot" || JSON(th.Value("src")) != sources || JSON(th.Value("features")) != features {
+		t.Fatalf("the thread after the move: in %s, %s", process, JSON(th))
+	}
+	// A list sent empty with a move still removes what it held.
+	back := moveThread(now, "serve")
+	back.Set("src", []any{})
+	back.Delete("features")
+	out, err = ProposeUnits(ctx, id, now, "agent-a", "The thread moves back without its sources", revision, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept := StrList(out.Value("kept")); len(kept) != 1 || kept[0] != "t-srv-main.features" {
+		t.Fatalf("the lists kept on the way back: %v", kept)
+	}
+	now, _ = currentModel(t, ctx, id)
+	if th, process := thread(now); process != "serve" || JSON(th.Value("src")) != "[]" || JSON(th.Value("features")) != features {
+		t.Fatalf("the thread after the way back: in %s, %s", process, JSON(th))
+	}
+}
+
+// The lists the server reads itself are lists in every model, also in one that brings new elements or comes first,
+// when the map has nothing to compare with; and the elements below an element are objects, not their ids.
+func TestTheListsTheServerReadsAreListsOfObjects(t *testing.T) {
+	ctx := unitsDB(t)
+	model := func(change func(service, process, thread, function, step, scenario py.Dict)) py.Dict {
+		step := py.NewDict("id", "k-one-1", "n", "A step", "as", []any{"An assumption."})
+		function := py.NewDict("id", "one", "n", "A function", "steps", []any{step})
+		thread := py.NewDict("id", "main", "n", "Main", "f", []any{"one"})
+		process := py.NewDict("id", "run", "n", "Run", "threads", []any{thread})
+		service := py.NewDict("id", "srv", "n", "Server", "as", []any{py.NewDict("id", "U1", "t", "An assumption.")},
+			"procs", []any{process})
+		scenario := py.NewDict("id", "start", "n", "Start", "m", []any{})
+		change(service, process, thread, function, step, scenario)
+		return py.NewDict("services", []any{service}, "functions", []any{function}, "scenarios", []any{scenario})
+	}
+	if err := checkUnitLists(ctx, model(func(_, _, _, _, _, _ py.Dict) {})); err != nil {
+		t.Fatalf("a model with its lists: %v", err)
+	}
+	for _, c := range []struct {
+		name, want string
+		change     func(service, process, thread, function, step, scenario py.Dict)
+	}{
+		{"assumptions of a service as a text", "The list as of u-srv is \"One text.\"", func(s, _, _, _, _, _ py.Dict) { s.Set("as", "One text.") }},
+		{"processes as an object", "The list procs of u-srv is {}", func(s, _, _, _, _, _ py.Dict) { s.Set("procs", py.NewDict()) }},
+		{"processes by their ids", "The list procs of u-srv holds \"run\"", func(s, _, _, _, _, _ py.Dict) { s.Set("procs", []any{"run"}) }},
+		{"threads as a text", "The list threads of p-srv-run is \"main\"", func(_, p, _, _, _, _ py.Dict) { p.Set("threads", "main") }},
+		{"threads by their ids", "The list threads of p-srv-run holds \"main\"", func(_, p, _, _, _, _ py.Dict) { p.Set("threads", []any{"main"}) }},
+		{"functions of a thread as a text", "The list f of t-srv-main is \"one\"", func(_, _, th, _, _, _ py.Dict) { th.Set("f", "one") }},
+		{"steps as a number", "The list steps of f-one is 3", func(_, _, _, f, _, _ py.Dict) { f.Set("steps", int64(3)) }},
+		{"steps by their ids", "The list steps of f-one holds \"k-one-1\"", func(_, _, _, f, _, _ py.Dict) { f.Set("steps", []any{"k-one-1"}) }},
+		{"assumptions of a step as a text", "The list as of k-one-1 is \"One text.\"", func(_, _, _, _, k, _ py.Dict) { k.Set("as", "One text.") }},
+		{"messages of a scenario as false", "The list m of w-start is false", func(_, _, _, _, _, w py.Dict) { w.Set("m", false) }},
+	} {
+		if err := checkUnitLists(ctx, model(c.change)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+	}
+	// A long value is named by its start.
+	long := checkUnitLists(ctx, model(func(s, _, _, _, _, _ py.Dict) { s.Set("as", strings.Repeat("Long. ", 100)) }))
+	if long == nil || len(long.Error()) > 400 || !strings.Contains(long.Error(), "…") {
+		t.Fatalf("a long value in the message: %v", long)
+	}
+	// The first model of a project, with nothing on the map to keep: the same check stands in the way.
+	projects, err := Projects(ctx)
+	if err != nil || len(projects) == 0 {
+		t.Fatalf("projects: %v %v", projects, err)
+	}
+	first := tenetmapUnits(t)
+	byID(List(first, "functions"), "srv-main-start").Set("steps", "k-srv-main-start-1")
+	if _, err := ProposeUnits(ctx, py.Str(projects[0].Value("id")), first, "Ola", "Model", nil, true); err == nil ||
+		!strings.Contains(err.Error(), "The list steps of f-srv-main-start is") {
+		t.Fatalf("the first model with steps as a text: %v", err)
+	}
+}
