@@ -66,7 +66,7 @@ func run(argv []string) int {
 			{name: "--query", short: "-q", dest: "q", help: tr("search in the names and texts of the assumptions")},
 			{name: "--since", dest: "since", metavar: "REVISION", help: tr("only what changed after this revision of the map")},
 			{name: "--full", dest: "full", flag: true, help: tr("the whole text of everything chosen")},
-		}},
+		}, positional: &option{dest: "ID", many: true, help: tr("the whole text of these assumptions or groups (as --ids)")}},
 		{name: "export", help: tr("save a project with its drafts and history to a JSON file"), options: []*option{
 			{name: "--project", dest: "project", required: true, help: projectHelp},
 			server(),

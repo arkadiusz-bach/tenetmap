@@ -36,3 +36,25 @@ func TestRulesPrintsTheAssumptionsTheServerGivesAgents(t *testing.T) {
 		t.Fatalf("printed %q", out[:n])
 	}
 }
+
+func TestRulesTakesTheIDsAsArguments(t *testing.T) {
+	var asked string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.String()
+		w.Write([]byte("text"))
+	}))
+	defer srv.Close()
+	read, write, _ := os.Pipe()
+	stdout := os.Stdout
+	os.Stdout = write
+	code := run([]string{"rules", "z-status", "--project", "shop", "--server", srv.URL, "z-token"})
+	write.Close()
+	os.Stdout = stdout
+	read.Close()
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(asked, "ids=z-status%2Cz-token") {
+		t.Fatalf("asked %s", asked)
+	}
+}

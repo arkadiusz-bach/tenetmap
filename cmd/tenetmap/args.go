@@ -19,6 +19,7 @@ type option struct {
 	def      string
 	metavar  string
 	help     string
+	many     bool // a positional argument that takes any number of values, joined with commas, and may be left out
 }
 
 type command struct {
@@ -60,7 +61,11 @@ func (c *command) usage() string {
 	}
 	var pos []string
 	if c.positional != nil {
-		pos = append(pos, c.positional.dest)
+		if c.positional.many {
+			pos = append(pos, "["+c.positional.dest+" ...]")
+		} else {
+			pos = append(pos, c.positional.dest)
+		}
 	}
 	return wrapUsage("tenetmap "+c.name, opts, pos)
 }
@@ -211,7 +216,12 @@ func parseArgs(commands []*command, argv []string, description string) *args {
 	for i := 0; i < len(rest); i++ {
 		arg := rest[i]
 		if onlyPositional || !strings.HasPrefix(arg, "-") || arg == "-" {
-			if cmd.positional != nil && !result.has(cmd.positional.dest) {
+			if cmd.positional != nil && cmd.positional.many {
+				if result.has(cmd.positional.dest) {
+					arg = result.values[cmd.positional.dest] + "," + arg
+				}
+				result.values[cmd.positional.dest] = arg
+			} else if cmd.positional != nil && !result.has(cmd.positional.dest) {
 				result.values[cmd.positional.dest] = arg
 			} else {
 				extra = append(extra, arg)
@@ -301,7 +311,7 @@ func parseArgs(commands []*command, argv []string, description string) *args {
 			missing = append(missing, o.name)
 		}
 	}
-	if cmd.positional != nil && !result.has(cmd.positional.dest) {
+	if cmd.positional != nil && !cmd.positional.many && !result.has(cmd.positional.dest) {
 		missing = append(missing, cmd.positional.dest)
 	}
 	if len(missing) > 0 {

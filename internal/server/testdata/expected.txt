@@ -1787,6 +1787,7 @@
   "the token goes to {file} (readable only by you), not to the repository": "token trafi do {file} (dostęp tylko dla Ciebie), nie do repozytorium",
   "the whole text of everything chosen": "pełna treść wszystkiego, co wybrano",
   "the whole text of these assumptions or groups": "pełna treść tych założeń albo grup",
+  "the whole text of these assumptions or groups (as --ids)": "pełna treść tych założeń albo grup (jak --ids)",
   "title": "tytuł",
   "to confirm": "do potwierdzenia",
   "today {time}": "dziś {time}",
