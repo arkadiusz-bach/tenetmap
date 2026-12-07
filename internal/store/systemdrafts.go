@@ -212,23 +212,78 @@ func cloneOrNil(d py.Dict) any {
 	return ojson.Clone(d)
 }
 
-// UnitHistory is the history of a System element and of everything below it: each accepted change with who
-// proposed and approved it, when, in which draft and version, and the element before and after; then the open
-// drafts that would change it. Newest first.
+// UnitHistory is the history of a System element and of everything below it, removed elements included: each
+// accepted change with who proposed and approved it, when, in which draft and version, and the element before and
+// after; then the open drafts that would change it. Newest first.
 func UnitHistory(ctx context.Context, projectID, address string) (py.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	nodes := Index(List(data, "nodes"))
-	within := func(id string) bool {
-		return id == address || contains(ancestors(nodes, id), address)
+	type accepted struct{ draft, event py.Dict }
+	var done []accepted // newest first
+	history := Dicts(List(data, "history"))
+	for i := len(history) - 1; i >= 0; i-- {
+		event := history[i]
+		if event.Value("event") != "approved" || event.Value("proposal_id") == nil {
+			continue
+		}
+		p, err := Proposal(ctx, event.Value("proposal_id"), event.Value("version"), false)
+		if err != nil {
+			continue // a draft that is gone leaves only its event
+		}
+		done = append(done, accepted{p, event})
+	}
+	// An element that is gone stays under the parent its last change left it, so the removal of a step stays in the
+	// history of its function, thread and service.
+	gone := map[string]string{}
+	for i := len(done) - 1; i >= 0; i-- {
+		for _, change := range Dicts(List(done[i].draft, "changes")) {
+			id := Str(change, "id")
+			if change.Value("kind") != "node" || Item(nodes, id) != nil {
+				continue
+			}
+			for _, side := range []string{"before", "after"} {
+				if state, ok := change.Value(side).(py.Dict); ok && Str(state, "parent") != "" {
+					gone[id] = Str(state, "parent")
+				}
+			}
+		}
+	}
+	parentOf := func(id string) string {
+		if node := Item(nodes, id); node != nil {
+			return Str(node, "parent")
+		}
+		return gone[id]
+	}
+	under := func(parent string) bool {
+		for depth := 0; parent != "" && depth < 64; depth++ {
+			if parent == address {
+				return true
+			}
+			parent = parentOf(parent)
+		}
+		return false
+	}
+	// within: the change is of the element or of one below it, now or, for an element that moved, before the change.
+	within := func(change py.Dict) bool {
+		id := Str(change, "id")
+		if id == address || under(parentOf(id)) {
+			return true
+		}
+		for _, side := range []string{"before", "after"} {
+			if state, ok := change.Value(side).(py.Dict); ok && under(Str(state, "parent")) {
+				return true
+			}
+		}
+		return false
 	}
 	entries := []any{}
 	pick := func(p py.Dict, event py.Dict, state string) {
 		for _, change := range Dicts(List(p, "changes")) {
 			id := Str(change, "id")
-			if !within(id) {
+			if !within(change) {
 				continue
 			}
 			old, _ := change.Value("before").(py.Dict)
@@ -265,17 +320,8 @@ func UnitHistory(ctx context.Context, projectID, address string) (py.Dict, error
 			entries = append(entries, entry)
 		}
 	}
-	history := Dicts(List(data, "history"))
-	for i := len(history) - 1; i >= 0; i-- {
-		event := history[i]
-		if event.Value("event") != "approved" || event.Value("proposal_id") == nil {
-			continue
-		}
-		p, err := Proposal(ctx, event.Value("proposal_id"), event.Value("version"), false)
-		if err != nil {
-			continue // a draft that is gone leaves only its event
-		}
-		pick(p, event, "approved")
+	for _, a := range done {
+		pick(a.draft, a.event, "approved")
 	}
 	all, err := Proposals(ctx, projectID)
 	if err != nil {
