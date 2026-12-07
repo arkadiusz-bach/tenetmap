@@ -22,6 +22,13 @@ test('every kind of element of the System has its form, with the states at the e
   const life = unitForm('step').find((f) => f.key === 'life');
   assert.deepEqual(life.choices, ['', ...LIVES]);
   assert.deepEqual(unitForm('step').find((f) => f.key === 'v').choices, ['', 'kod', 'plan', 'zal', 'brak']);
+  // The model holds no line numbers: a place in the code is a file and a symbol, and the form says so.
+  for (const kind of ['service', 'thread', 'function', 'step', 'exchange', 'meeting', 'scenario']) {
+    const ref = unitForm(kind).find((f) => f.key === 'ref');
+    assert.match(ref.label, /path:symbol/, kind);
+    assert.match(ref.hint, /without a line number/, kind);
+    assert.doesNotMatch(ref.label + ref.hint, /file:line/, kind);
+  }
   // No form touches what an element consists of or where it stands.
   for (const kind of ['service', 'thread', 'function', 'step', 'exchange', 'meeting', 'scenario'])
     for (const key of keys(kind)) assert.ok(!['id', 'procs', 'threads', 'f', 'steps', 'svc', 'th', 'a', 'b', 'seq', 'as', 'm', 'lanes'].includes(key), kind + '.' + key);

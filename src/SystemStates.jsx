@@ -26,7 +26,7 @@ export const CHECK_LABELS = {
   not_in_code: t('not found in the code'),
 };
 const CHECK_HINTS = {
-  confirmed: t('Confirmed in the code, with its own file and line.'),
+  confirmed: t('Confirmed in the code, with its own file and symbol.'),
   anchored: t('Names a place in the code that nobody confirmed yet.'),
   unanchored: t('Described without its own place in the code.'),
   not_in_code: t('Said to work, but looked for in the code and not found.'),

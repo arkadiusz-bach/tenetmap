@@ -7,7 +7,7 @@ package store
 //
 // Until the code index of the scan exists, the verification state comes from what the model says by hand: the state v
 // (kod: confirmed in the code, plan: from plans, zal: assumed, brak: not in the code) and the element's own reference
-// ref (file:line).
+// ref (path:symbol).
 
 import (
 	"strings"

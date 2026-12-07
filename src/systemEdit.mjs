@@ -67,7 +67,8 @@ export function unitForm(kind) {
     { key: 'life', label: t('Life state'), type: 'choice', choices: ['', ...LIVES],
       hint: t('Not set: planned when it is not in the code, the state of an element above it that is not built, live otherwise.') },
     { key: 'v', label: t('State of the description'), type: 'choice', choices: ['', ...[...STATES].reverse()] },
-    line('ref', t('In the code (file:line)')),
+    line('ref', t('In the code (path:symbol)'),
+      { hint: t('The file and the function or type, without a line number, e.g. internal/server/server.go:Server.route. Separate several places with a semicolon.') }),
   ];
 }
 
