@@ -1,0 +1,247 @@
+package mcp
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/transfer"
+)
+
+// What a read tool answers has to fit the context of an agent (store.ReadBudget), however large the project is. The
+// test keeps that on a real project: the export of Tenetmap itself (examples/tenetmap), with a System of twelve
+// services, over a hundred tasks with long work logs and thirty drafts, close to two million characters when read
+// whole. It calls every read tool the way an agent does: with its default arguments, through all the pages of every
+// list, and for every id the project holds (every tenth with -short). A read tool without a call here fails the
+// test, so a new one cannot come without its budget.
+func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
+	store.Close()
+	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
+	t.Cleanup(store.Close)
+	ctx := context.Background()
+	raw, err := os.ReadFile("../../examples/tenetmap/project.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := ojson.LoadsPy(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := transfer.Import(ctx, document, nil, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	const project = "tenetmap"
+	whole, err := store.MapData(ctx, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size := store.Size(whole); size < 30*store.ReadBudget {
+		t.Fatalf("the example project takes %d characters: too small to keep the budget on", size)
+	}
+
+	calls, largest := map[string]int{}, map[string]int{}
+	// read calls one tool as an agent and checks its answer against the budget.
+	read := func(name string, pairs ...any) py.Dict {
+		t.Helper()
+		args := py.NewDict(pairs...)
+		_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+			"params", py.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if failure, ok := body.Value("error").(py.Dict); ok {
+			t.Fatalf("%s %s: %v", name, store.JSON(args), failure.Value("message"))
+		}
+		result := body.Value("result").(py.Dict)
+		text := py.Str(result.Value("content").([]any)[0].(py.Dict).Value("text"))
+		if py.Truthy(result.Value("isError")) {
+			t.Fatalf("%s %s: %s", name, store.JSON(args), text)
+		}
+		size := utf8.RuneCountInString(text)
+		calls[name]++
+		largest[name] = max(largest[name], size)
+		if size > store.ReadBudget {
+			t.Errorf("%s %s answers %d characters, over the budget of %d", name, store.JSON(args), size, store.ReadBudget)
+		}
+		answer, err := ojson.LoadsPy([]byte(text))
+		if err != nil {
+			t.Fatalf("%s %s: %v", name, store.JSON(args), err)
+		}
+		parsed, isObject := answer.(py.Dict)
+		if !isObject {
+			t.Fatalf("%s answers a bare list: a list comes in a page with total, count and next_cursor", name)
+		}
+		return parsed
+	}
+	// pages reads a list through all its pages, under the given keys, and returns its rows: every page within the
+	// budget, the rows adding up to total.
+	pages := func(name string, keys []string, pairs ...any) []py.Dict {
+		t.Helper()
+		var rows []py.Dict
+		args := pairs
+		for n := 0; ; n++ {
+			page := read(name, args...)
+			count := 0
+			for _, key := range keys {
+				count += len(store.List(page, key))
+				rows = append(rows, store.Dicts(store.List(page, key))...)
+			}
+			next, more := page.Get("next_cursor")
+			if !py.Equal(page.Value("count"), int64(count)) || n > 400 {
+				t.Fatalf("%s %s, page %d: count %v, %d rows", name, store.JSON(py.NewDict(pairs...)), n, page.Value("count"), count)
+			}
+			if !more {
+				if total := py.IntOr(page.Value("total"), -1); total != int64(len(rows)) {
+					t.Fatalf("%s %s: %d rows on %d pages, total %d", name, store.JSON(py.NewDict(pairs...)), len(rows), n+1, total)
+				}
+				return rows
+			}
+			args = append(append([]any{}, pairs...), "cursor", next)
+		}
+	}
+	ids := func(rows []py.Dict, key string) []string {
+		out := make([]string, len(rows))
+		for i, row := range rows {
+			out[i] = py.Str(row.Value(key))
+		}
+		return out
+	}
+	p := []any{"project_id", project}
+	with := func(pairs ...any) []any { return append(append([]any{}, p...), pairs...) }
+	// every is each row a sweep by id calls: all of them, or every tenth with -short.
+	every := func(rows []py.Dict) []py.Dict {
+		if !testing.Short() {
+			return rows
+		}
+		var some []py.Dict
+		for i := 0; i < len(rows); i += 10 {
+			some = append(some, rows[i])
+		}
+		return some
+	}
+
+	// The lists, each through all its pages.
+	pages("list_projects", []string{"projects"})
+	pages("list_project_diagrams", []string{"diagrams"}, p...)
+	outline := pages("get_project_map", []string{"nodes", "edges"}, p...)
+	pages("get_project_map", []string{"nodes", "edges"}, with("max_depth", int64(1))...)
+	rules := pages("get_rules", []string{"rules", "not_binding"}, p...)
+	pages("get_rules", []string{"rules", "not_binding"}, with("full", true)...)
+	pages("get_rules", []string{"rules", "removed"}, with("since_revision", int64(1), "full", true)...)
+	pages("get_rules", []string{"rules"}, with("query", "zadanie")...)
+	units := pages("list_units", []string{"units"}, with("limit", int64(200))...)
+	pages("list_units", []string{"units"}, p...)
+	tasks := pages("list_work", []string{"tasks"}, p...)
+	pages("list_work", []string{"tasks"}, with("full", true)...)
+	pages("list_work", []string{"tasks"}, with("status", "done")...)
+	pages("list_work", []string{"tasks"}, with("mine", true)...)
+	drafts := pages("list_change_proposals", []string{"proposals"}, p...)
+	pages("list_change_proposals", []string{"proposals"})
+	questions := pages("list_questions", []string{"questions"}, p...)
+	pages("list_mentions", []string{"mentions"})
+	pages("list_mentions", []string{"mentions"}, with("all", true)...)
+	pages("get_inbox", []string{"items"}, p...)
+	pages("list_reviews", []string{"items"})
+	pages("list_reviews", []string{"items"}, p...)
+	if len(outline) < 250 || len(rules) < 30 || len(units) < 100 || len(tasks) < 100 || len(drafts) < 20 {
+		t.Fatalf("the example project: %d nodes and edges, %d assumptions, %d units, %d tasks, %d drafts", len(outline),
+			len(rules), len(units), len(tasks), len(drafts))
+	}
+
+	// The map: every level, and every node and edge with what is around it.
+	levels := map[string]bool{}
+	for _, row := range every(outline) {
+		read("get_element_context", with("element_id", row.Value("id"))...)
+		if parent := row.Value("parent"); parent != nil { // only a node has one
+			levels[py.Str(parent)] = true
+		}
+	}
+	pages("get_submap", []string{"nodes", "edges", "boundary_edges"}, p...)
+	for level := range levels {
+		pages("get_submap", []string{"nodes", "edges", "boundary_edges"}, with("parent_id", level)...)
+	}
+
+	// The assumptions: each by its id, and those around every service, thread and function of the System.
+	for _, id := range ids(every(rules), "id") {
+		read("get_rules", with("ids", []any{id})...)
+	}
+	read("check_change", with("description", "Zmiana odpowiedzi narzędzi do czytania zadań, mapy i założeń")...)
+	read("check_change", with("description", "Zmiana odpowiedzi narzędzi do czytania zadań, mapy i założeń", "limit", int64(30))...)
+
+	// The System: its outline, every element by its address, alone and with two levels below it.
+	read("get_units", p...)
+	read("get_unit", with("address", "system")...)
+	for _, unit := range every(units) {
+		address := py.Str(unit.Value("address"))
+		read("get_unit", with("address", address)...)
+		kind := py.Str(unit.Value("kind"))
+		if kind == store.UnitService || kind == store.UnitProcess || kind == store.UnitThread || kind == store.UnitFunction {
+			read("get_unit", with("address", address, "depth", int64(2))...)
+			pages("list_units", []string{"units"}, with("under", address, "limit", int64(200))...)
+		}
+		if kind == store.UnitService || kind == store.UnitThread || kind == store.UnitFunction {
+			pages("get_rules", []string{"rules", "system"}, with("ids", []any{"unit:" + address})...)
+			read("check_change", with("description", "Zmiana kroku", "element_ids", []any{address})...)
+			pages("list_work", []string{"tasks"}, with("anchor", "unit:"+address)...)
+		}
+	}
+
+	// The tasks: each with the end of its work log, the whole log of each through its earlier parts, and the brief
+	// of each for a reviewer.
+	for _, id := range ids(every(tasks), "id") {
+		task := read("get_task", with("task_id", id)...)
+		entries := len(store.List(task, "history"))
+		for earlier, more := task.Get("earlier_cursor"); more; {
+			part := read("get_task", with("task_id", id, "earlier_cursor", earlier)...)
+			entries += len(store.List(part, "history"))
+			earlier, more = part.Get("earlier_cursor")
+		}
+		if total := py.IntOr(task.Value("history_total"), -1); total != int64(entries) {
+			t.Fatalf("get_task %s: %d entries of the work log, history_total %d", id, entries, total)
+		}
+		read("get_review_brief", with("task_id", id)...)
+	}
+
+	// The drafts: each with its head, and each of its long lists through all its pages.
+	for _, draft := range every(drafts) {
+		id := draft.Value("id")
+		head := read("get_change_proposal", "proposal_id", id)
+		for _, part := range store.DraftParts {
+			rows := pages("get_change_proposal", []string{part}, "proposal_id", id, "part", part)
+			if part == "changes" && int64(len(rows)) != py.IntOr(draft.Value("changes"), -1) {
+				t.Fatalf("the draft %v: %d changes on its pages, the list says %v", id, len(rows), draft.Value("changes"))
+			}
+		}
+		if head.Value("status") != draft.Value("status") {
+			t.Fatalf("the draft %v: status %v, the list says %v", id, head.Value("status"), draft.Value("status"))
+		}
+	}
+	for _, id := range ids(questions, "id") {
+		read("get_question", with("question_id", id)...)
+	}
+	pages("list_questions", []string{"questions"}, with("element_id", "unit:t-srv-http")...)
+
+	// Every read tool of the server has been called.
+	for _, tool := range Tools {
+		tool := tool.(py.Dict)
+		name := py.Str(tool.Value("name"))
+		if hints, _ := tool.Value("annotations").(py.Dict); hints != nil && py.Truthy(hints.Value("readOnlyHint")) && calls[name] == 0 {
+			t.Errorf("the read tool %s has no call in this test: add it with its default arguments, its pages and its ids", name)
+		}
+	}
+	var report []string
+	total := 0
+	for _, tool := range Tools {
+		if name := py.Str(tool.(py.Dict).Value("name")); calls[name] > 0 {
+			report = append(report, name+" "+py.Str(int64(largest[name])))
+			total += calls[name]
+		}
+	}
+	t.Logf("%d calls; the largest answer of each tool, in characters: %s", total, strings.Join(report, ", "))
+}

@@ -74,13 +74,16 @@ func init() {
 const Instructions = "The project map is the source of truth for project assumptions. Before planning or changing code, " +
 	"call get_rules for the project and follow those rules; before a specific change, call check_change " +
 	"with a short description to see which rules it may touch. Never change or work around rules silently. " +
-	"Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through " +
+	"Discover projects with list_projects and diagrams with list_project_diagrams; get_project_map gives the " +
+	"outline of a map, get_submap one level of it and get_element_context one element. Map edits go through " +
 	"propose_map_change and human review in the browser. A project moved into the System also has a model by " +
-	"services: read it before work on a service. The whole model (get_units) is large, so start from its outline " +
-	"(get_units with outline: true), read single elements with get_unit and list_units, and change them with " +
-	"propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units " +
-	"replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor " +
-	"unit:<address>, which get_rules, check_change and get_element_context take like an element id. " +
+	"services: read it before work on a service. get_units gives its outline; read single elements with get_unit " +
+	"and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map " +
+	"for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task " +
+	"pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take " +
+	"like an element id. Every answer is sized for your context: a list comes as rows in pages (total, count " +
+	"and next_cursor, which you pass as cursor), a work log from its end, and one thing whole by its id; ask " +
+	"for full: true only when a program needs everything at once. " +
 	"Choose tools according to the user's request. " +
 	"Use list_work for questions about tasks. When asked to take on existing work, claim the matching task " +
 	"with claim_task before starting, keep its status current with update_task, log each meaningful step " +
@@ -345,7 +348,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 				out = append(out, item)
 			}
 		}
-		return out, nil
+		return rows(a).Paged(ctx, py.NewDict(), "projects", out, store.PageBudget)
 	case "list_project_diagrams":
 		directory, err := store.ListProjectDiagrams(ctx, project)
 		if err != nil {
@@ -354,21 +357,30 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		out := py.NewDict("project_id", directory.Value("project_id"), "main_diagram_id", directory.Value("main_diagram_id"))
 		return rows(a).Paged(ctx, out, "diagrams", store.List(directory, "diagrams"), store.PageBudget)
 	case "get_project_map":
-		return ShallowMap(ctx, project, arg("max_depth"))
+		if py.Truthy(arg("full")) { // the whole map with its tasks and its history, for a program
+			return ShallowMap(ctx, project, arg("max_depth"))
+		}
+		return store.MapOutline(ctx, project, store.MapRead{MaxDepth: arg("max_depth"), Page: rows(a)})
 	case "get_submap":
-		return store.Submap(ctx, project, arg("parent_id"))
+		return store.Submap(ctx, project, arg("parent_id"), rows(a))
 	case "get_rules":
-		return store.ProjectRules(ctx, project, store.RulesQuery{IDs: arg("ids"), SinceRevision: arg("since_revision"),
-			Query: arg("query"), Full: py.Truthy(arg("full"))})
+		return store.RulesPage(ctx, project, store.RulesQuery{IDs: arg("ids"), SinceRevision: arg("since_revision"),
+			Query: arg("query"), Full: py.Truthy(arg("full"))}, rows(a))
 	case "check_change":
 		limit := or(a, "limit", int64(8))
-		return store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
+		found, err := store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
 			Limit: limit, MinScore: 0.45, MinTerms: int64(1)})
-	case "get_units":
-		if py.Truthy(arg("outline")) {
-			return store.UnitsOutline(ctx, project)
+		if err != nil {
+			return nil, err
 		}
-		return store.Units(ctx, project)
+		return store.CheckFit(found), nil
+	case "get_units":
+		// The outline, unless the caller asks for the whole model: with full, or with outline: false as before the
+		// outline became the default.
+		if outline, given := a.Get("outline"); py.Truthy(arg("full")) || (given && !py.Truthy(outline)) {
+			return store.Units(ctx, project)
+		}
+		return store.UnitsOutline(ctx, project)
 	case "list_units":
 		return store.ListUnits(ctx, project, store.UnitQuery{Kind: arg("kind"), Under: arg("under"), Life: arg("life"),
 			Verification: arg("verification"), Query: arg("query"), Limit: arg("limit"), Cursor: arg("cursor")})
@@ -394,7 +406,8 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		return result.Set("questions", questions), nil
+		store.Shorten(result, "questions", questions, store.PageBudget/8) // the rest: list_questions with element_id
+		return result, nil
 	case "list_work":
 		owner := arg("owner")
 		if py.Truthy(arg("mine")) {
@@ -509,7 +522,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if py.Truthy(arg("mine")) {
 			askedBy = actor
 		}
-		items, err := team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
+		items, err := team.ListQuestions(ctx, project, arg("status"), askedBy, arg("element_id"), nil)
 		if err != nil {
 			return nil, err
 		}

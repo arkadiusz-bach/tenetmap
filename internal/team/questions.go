@@ -216,6 +216,12 @@ func ListQuestions(ctx context.Context, projectID string, status, askedBy, eleme
 	if err != nil {
 		return nil, err
 	}
+	// An element of the System also by its anchor unit:<address>: a question keeps the id of the element on the map.
+	if given, ok := elementID.(string); ok && store.IsUnitAnchor(given) {
+		if key := store.AnchorElement(elementsOf(data), given); key != "" {
+			elementID = key
+		}
+	}
 	match := func(want, have any) bool { return want == nil || py.Equal(want, have) }
 	out := []any{}
 	for _, item := range store.Dicts(anyList(getOr(data, "questions", []any{}))) {

@@ -2025,74 +2025,27 @@
     "id": "authorize",
     "label": "Authorization",
     "type": "action",
-    "x": 570,
-    "y": 184,
     "owner": "Claude",
-    "parent": null,
-    "description": "The payment operator returns the result of the authorization.",
-    "assumptions": [],
-    "sequence": {
-     "participants": [
-      "Shop",
-      "Operator",
-      "Bank"
-     ],
-     "messages": [
-      {
-       "from": "Shop",
-       "to": "Operator",
-       "label": "Request authorization"
-      },
-      {
-       "from": "Operator",
-       "to": "Bank",
-       "label": "Check the payment"
-      },
-      {
-       "from": "Bank",
-       "to": "Operator",
-       "label": "Pass on the decision"
-      },
-      {
-       "from": "Operator",
-       "to": "Shop",
-       "label": "Return the result"
-      }
-     ]
-    }
+    "children": 3
    },
    {
     "id": "declined",
     "label": "Refusal message",
     "type": "action",
-    "x": 30,
-    "y": 184,
-    "owner": "Claude",
-    "parent": null,
-    "description": "Show the customer the reason for the refusal and the next steps.",
-    "assumptions": []
+    "owner": "Claude"
    },
    {
     "id": "fulfill",
     "label": "Fulfillment",
     "type": "action",
-    "x": 300,
-    "y": 348,
-    "owner": "Marek",
-    "parent": null,
-    "description": "Pass the paid order on to fulfillment.",
-    "assumptions": []
+    "owner": "Marek"
    }
   ],
   "edges": [
    {
     "id": "e-payment",
     "source": "authorize",
-    "target": "payment",
-    "label": "",
-    "condition": "",
-    "description": "",
-    "assumptions": []
+    "target": "payment"
    },
    {
     "id": "e-declined",
@@ -2100,19 +2053,14 @@
     "target": "declined",
     "label": "Declined",
     "condition": "The operator declined the authorization",
-    "description": "",
-    "assumptions": [
-     "Klient widzi powód odmowy"
-    ]
+    "assumptions": 1
    },
    {
     "id": "e-accepted",
     "source": "payment",
     "target": "fulfill",
     "label": "Accepted",
-    "condition": "The operator approved the payment",
-    "description": "",
-    "assumptions": []
+    "condition": "The operator approved the payment"
    }
   ],
   "assumptions": {
@@ -2125,35 +2073,29 @@
   "project_assumptions": [
    {
     "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
+    "label": "Decyzja w diagramie"
    },
    {
     "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
+    "label": "Płatność kartą wymaga autoryzacji"
    },
    {
     "id": "a-ship",
     "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
     "status": "proposed"
    },
    {
     "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
+    "label": "Tokens are hashed"
    },
    {
     "id": "a-old",
     "label": "Karta bez autoryzacji",
-    "description": "",
     "status": "superseded"
    },
    {
     "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
+    "label": "Free-standing rule"
    }
   ],
   "tasks": [
@@ -2165,8 +2107,7 @@
     "anchors": [
      "payment",
      "e-declined"
-    ],
-    "depends": []
+    ]
    },
    {
     "id": "t-auth",
@@ -2176,8 +2117,7 @@
     "anchors": [
      "payment",
      "authorize"
-    ],
-    "depends": []
+    ]
    }
   ]
  }
@@ -2206,63 +2146,21 @@
     "id": "method",
     "label": "Payment method",
     "type": "action",
-    "x": 570,
-    "y": 20,
-    "owner": "Anna",
-    "parent": null,
-    "description": "The customer chooses one of the available payment methods.",
-    "assumptions": []
+    "owner": "Anna"
    },
    {
     "id": "authorize",
     "label": "Authorization",
     "type": "action",
-    "x": 570,
-    "y": 184,
     "owner": "Claude",
-    "parent": null,
-    "description": "The payment operator returns the result of the authorization.",
-    "assumptions": [],
-    "sequence": {
-     "participants": [
-      "Shop",
-      "Operator",
-      "Bank"
-     ],
-     "messages": [
-      {
-       "from": "Shop",
-       "to": "Operator",
-       "label": "Request authorization"
-      },
-      {
-       "from": "Operator",
-       "to": "Bank",
-       "label": "Check the payment"
-      },
-      {
-       "from": "Bank",
-       "to": "Operator",
-       "label": "Pass on the decision"
-      },
-      {
-       "from": "Operator",
-       "to": "Shop",
-       "label": "Return the result"
-      }
-     ]
-    }
+    "children": 3
    }
   ],
   "edges": [
    {
     "id": "e-auth",
     "source": "method",
-    "target": "authorize",
-    "label": "",
-    "condition": "",
-    "description": "",
-    "assumptions": []
+    "target": "authorize"
    }
   ],
   "assumptions": {
@@ -2272,35 +2170,29 @@
   "project_assumptions": [
    {
     "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
+    "label": "Decyzja w diagramie"
    },
    {
     "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
+    "label": "Płatność kartą wymaga autoryzacji"
    },
    {
     "id": "a-ship",
     "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
     "status": "proposed"
    },
    {
     "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
+    "label": "Tokens are hashed"
    },
    {
     "id": "a-old",
     "label": "Karta bez autoryzacji",
-    "description": "",
     "status": "superseded"
    },
    {
     "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
+    "label": "Free-standing rule"
    }
   ],
   "tasks": []
@@ -2333,23 +2225,15 @@
     "id": "authorize-request",
     "label": "Authorization request",
     "type": "start",
-    "x": 30,
-    "y": 30,
-    "owner": "Codex",
     "parent": "authorize",
-    "description": "The shop sends the operator the ID of the order and the amount.",
-    "assumptions": []
+    "owner": "Codex"
    },
    {
     "id": "authorize-result",
     "label": "Result saved",
     "type": "end",
-    "x": 630,
-    "y": 30,
-    "owner": "Codex",
     "parent": "authorize",
-    "description": "The shop attaches the decision to the order.",
-    "assumptions": []
+    "owner": "Codex"
    }
   ],
   "edges": [
@@ -2357,19 +2241,13 @@
     "id": "e-authorize-check",
     "source": "authorize-request",
     "target": "authorize-check",
-    "label": "Request",
-    "condition": "",
-    "description": "",
-    "assumptions": []
+    "label": "Request"
    },
    {
     "id": "e-authorize-result",
     "source": "authorize-check",
     "target": "authorize-result",
-    "label": "Decision",
-    "condition": "",
-    "description": "",
-    "assumptions": []
+    "label": "Decision"
    }
   ],
   "assumptions": {
@@ -2379,35 +2257,29 @@
   "project_assumptions": [
    {
     "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
+    "label": "Decyzja w diagramie"
    },
    {
     "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
+    "label": "Płatność kartą wymaga autoryzacji"
    },
    {
     "id": "a-ship",
     "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
     "status": "proposed"
    },
    {
     "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
+    "label": "Tokens are hashed"
    },
    {
     "id": "a-old",
     "label": "Karta bez autoryzacji",
-    "description": "",
     "status": "superseded"
    },
    {
     "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
+    "label": "Free-standing rule"
    }
   ],
   "tasks": []
@@ -2452,35 +2324,29 @@
   "project_assumptions": [
    {
     "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
+    "label": "Decyzja w diagramie"
    },
    {
     "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
+    "label": "Płatność kartą wymaga autoryzacji"
    },
    {
     "id": "a-ship",
     "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
     "status": "proposed"
    },
    {
     "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
+    "label": "Tokens are hashed"
    },
    {
     "id": "a-old",
     "label": "Karta bez autoryzacji",
-    "description": "",
     "status": "superseded"
    },
    {
     "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
+    "label": "Free-standing rule"
    }
   ],
   "tasks": []
@@ -2503,6 +2369,8 @@
   "revision": 2,
   "parent_id": null,
   "breadcrumbs": [],
+  "total": 19,
+  "count": 19,
   "nodes": [
    {
     "id": "order",
@@ -2752,41 +2620,7 @@
    "rules": 4,
    "ad": 1,
    "a-free": 0
-  },
-  "project_assumptions": [
-   {
-    "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
-   },
-   {
-    "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
-   },
-   {
-    "id": "a-ship",
-    "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
-    "status": "proposed"
-   },
-   {
-    "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
-   },
-   {
-    "id": "a-old",
-    "label": "Karta bez autoryzacji",
-    "description": "",
-    "status": "superseded"
-   },
-   {
-    "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
-   }
-  ]
+  }
  }
 }
 ### step 59
@@ -2801,6 +2635,8 @@
     "label": "Authorization"
    }
   ],
+  "total": 5,
+  "count": 5,
   "nodes": [
    {
     "id": "authorize-request",
@@ -2861,41 +2697,7 @@
    "authorize-request": 0,
    "authorize-check": 0,
    "authorize-result": 0
-  },
-  "project_assumptions": [
-   {
-    "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
-   },
-   {
-    "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
-   },
-   {
-    "id": "a-ship",
-    "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
-    "status": "proposed"
-   },
-   {
-    "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
-   },
-   {
-    "id": "a-old",
-    "label": "Karta bez autoryzacji",
-    "description": "",
-    "status": "superseded"
-   },
-   {
-    "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
-   }
-  ]
+  }
  }
 }
 ### step 60
@@ -2910,6 +2712,8 @@
     "label": "Założenia"
    }
   ],
+  "total": 4,
+  "count": 4,
   "nodes": [
    {
     "id": "a-pay",
@@ -2971,41 +2775,7 @@
    "a-ship": 0,
    "g-sec": 1,
    "a-old": 0
-  },
-  "project_assumptions": [
-   {
-    "id": "a-dec",
-    "label": "Decyzja w diagramie",
-    "description": "Krótko."
-   },
-   {
-    "id": "a-pay",
-    "label": "Płatność kartą wymaga autoryzacji",
-    "description": "Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak."
-   },
-   {
-    "id": "a-ship",
-    "label": "Shipping only after payment",
-    "description": "Fulfillment starts after the payment is accepted.",
-    "status": "proposed"
-   },
-   {
-    "id": "a-sec",
-    "label": "Tokens are hashed",
-    "description": "Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. "
-   },
-   {
-    "id": "a-old",
-    "label": "Karta bez autoryzacji",
-    "description": "",
-    "status": "superseded"
-   },
-   {
-    "id": "a-free",
-    "label": "Free-standing rule",
-    "description": "Outside any collection."
-   }
-  ]
+  }
  }
 }
 ### step 61

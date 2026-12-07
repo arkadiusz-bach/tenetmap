@@ -6,7 +6,7 @@ Tenetmap planuje się i buduje w Tenetmap: projekt `tenetmap` zawiera jego Syste
 
 ## Gdzie jest kontekst
 
-1. **Twoje Tenetmap, przez MCP.** Raz wczytaj przykład (`examples/README.pl.md`), potem `tenetmap connect --project tenetmap` w tym repozytorium. Używaj `get_rules` dla obowiązujących założeń, `get_units` z `outline: true`, `list_units` i `get_unit` dla Systemu, `list_work` i `get_task` dla zadań oraz `check_change` przed zmianą. Zmiany mapy proponuj jako szkice (`propose_unit_change` dla elementów Systemu); zatwierdza je człowiek.
+1. **Twoje Tenetmap, przez MCP.** Raz wczytaj przykład (`examples/README.pl.md`), potem `tenetmap connect --project tenetmap` w tym repozytorium. Używaj `get_rules` dla obowiązujących założeń, `get_units`, `list_units` i `get_unit` dla Systemu, `list_work` i `get_task` dla zadań oraz `check_change` przed zmianą. Zmiany mapy proponuj jako szkice (`propose_unit_change` dla elementów Systemu); zatwierdza je człowiek.
 2. **Bez Tenetmap, pliki.** `examples/tenetmap/` to kopia tylko do odczytu: najpierw `assumptions.md` (stan *accepted* wiąże pracę), potem `tasks.md` i plik zadania, a dla Systemu `system.md` z `system/` (diagramy usług, wymian i funkcji), `map.md` albo `project.json`. Pierwsza linia jej `README.md` podaje rewizję; kopia może być starsza niż kod.
 
 ## Zasady repozytorium

@@ -11,60 +11,6 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-// Submap is one level of the accepted flow, with project IDs and local coordinates.
-func Submap(ctx context.Context, projectID string, parentID any) (py.Dict, error) {
-	data, err := MapData(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	all := Index(List(data, "nodes"))
-	if parentID != nil {
-		key, err := ID(ctx, parentID)
-		if err != nil {
-			return nil, err
-		}
-		if !Has(all, key) {
-			return nil, notFound(ctx, "Parent node {id} not found.", i18n.P{"id": parentID})
-		}
-	}
-	nodes := []any{}
-	childCounts := ojson.NewObject()
-	for _, k := range all.Keys() {
-		node := Item(all, k)
-		if py.Equal(node.Value("parent"), parentID) {
-			nodes = append(nodes, node)
-			childCounts.Set(k, int64(0))
-		}
-	}
-	for _, k := range all.Keys() {
-		if parent, ok := Item(all, k).Value("parent").(string); ok && Has(childCounts, parent) {
-			childCounts.Set(parent, childCounts.Value(parent).(int64)+1)
-		}
-	}
-	edges, boundary := []any{}, []any{}
-	for _, edge := range Dicts(List(data, "edges")) {
-		hasSource, hasTarget := Has(childCounts, Str(edge, "source")), Has(childCounts, Str(edge, "target"))
-		if hasSource && hasTarget {
-			edges = append(edges, edge)
-		} else if hasSource || hasTarget {
-			boundary = append(boundary, edge)
-		}
-	}
-	breadcrumbs := []any{}
-	key := parentID
-	for key != nil {
-		node := Item(all, py.Str(key))
-		breadcrumbs = append(breadcrumbs, py.NewDict("id", key, "label", node.Value("label")))
-		key = node.Value("parent")
-	}
-	for i, j := 0, len(breadcrumbs)-1; i < j; i, j = i+1, j-1 {
-		breadcrumbs[i], breadcrumbs[j] = breadcrumbs[j], breadcrumbs[i]
-	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "parent_id", parentID,
-		"breadcrumbs", breadcrumbs, "nodes", nodes, "edges", edges, "boundary_edges", boundary,
-		"child_counts", childCounts, "project_assumptions", data.Value("project_assumptions")), nil
-}
-
 func rankOf(task py.Dict, index int) float64 {
 	if v, ok := task.Get("rank"); ok {
 		if f, ok := py.Number(v); ok {
@@ -265,6 +211,17 @@ func WholeTask(task py.Dict) py.Dict {
 	return out
 }
 
+// byColumn puts tasks in the order of the columns of the board; within a column they keep their order.
+func byColumn(tasks []py.Dict) {
+	column := map[string]int{}
+	for i, state := range TaskColumns {
+		column[state] = i
+	}
+	sort.SliceStable(tasks, func(i, j int) bool {
+		return column[Str(tasks[i], "status")] < column[Str(tasks[j], "status")]
+	})
+}
+
 // ListWork lists the tasks of a project as the board shows them: column by column (TaskColumns), each column in the
 // order the owner set, so the queue of To do comes first. The answer is a page of rows (TaskRow), or of whole tasks
 // with Full, with total, the number of tasks in each state as by_status (of the tasks that pass every filter but
@@ -346,10 +303,6 @@ func ListWork(ctx context.Context, projectID string, q WorkQuery) (py.Dict, erro
 		}
 		return true
 	}
-	column := map[string]int{}
-	for i, state := range TaskColumns {
-		column[state] = i
-	}
 	byStatus := ojson.NewObject()
 	for _, state := range TaskColumns {
 		byStatus.Set(state, int64(0))
@@ -366,9 +319,7 @@ func ListWork(ctx context.Context, projectID string, q WorkQuery) (py.Dict, erro
 			found = append(found, task)
 		}
 	}
-	sort.SliceStable(found, func(i, j int) bool {
-		return column[Str(found[i], "status")] < column[Str(found[j], "status")]
-	})
+	byColumn(found)
 	items := make([]any, len(found))
 	for i, task := range found {
 		if q.Full {

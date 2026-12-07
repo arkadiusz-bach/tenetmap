@@ -256,6 +256,36 @@ func ProjectRules(ctx context.Context, projectID string, q RulesQuery) (py.Dict,
 	return rules(ctx, data, q)
 }
 
+// RulesPage is ProjectRules as a read tool answers it, in pages. The rules the query selects come first, then what
+// else it found: the assumptions of the System it asked for by address (system) and the assumptions that do not
+// bind (not_binding, or removed with SinceRevision); all of them are read together as one list (Page.Split), so an
+// answer with full texts stays within the budget and the next page follows by cursor. binding is the number of
+// binding assumptions of the project; total counts the rows the query found and count those given.
+func RulesPage(ctx context.Context, projectID string, q RulesQuery, page Page) (py.Dict, error) {
+	found, err := ProjectRules(ctx, projectID, q)
+	if err != nil {
+		return nil, err
+	}
+	out := py.NewDict("project_id", found.Value("project_id"), "name", found.Value("name"),
+		"revision", found.Value("revision"), "binding", found.Value("total"))
+	for _, key := range []string{"system_assumptions", "since_revision"} {
+		if Has(found, key) {
+			out.Set(key, found.Value(key))
+		}
+	}
+	entries := []Entry{}
+	keys := []string{"rules"}
+	for _, key := range []string{"rules", "system", "removed", "not_binding"} {
+		for _, item := range List(found, key) {
+			entries = append(entries, Entry{key, item})
+		}
+		if key == "removed" && Has(found, key) {
+			keys = append(keys, key)
+		}
+	}
+	return page.Split(ctx, out, entries, PageBudget, keys...)
+}
+
 var (
 	statusNotes = map[string]string{"proposed": i18n.N_("proposal, not binding"), "superseded": i18n.N_("superseded")}
 	statusHeads = map[string]string{"proposed": i18n.N_("PROPOSAL"), "superseded": i18n.N_("SUPERSEDED")}

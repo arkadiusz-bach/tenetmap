@@ -149,11 +149,19 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 	}
 	project := `"project_id": "` + id + `"`
 
-	whole, wholeText, _ := call("get_units", `{`+project+`}`)
-	outline, outlineText, failed := call("get_units", `{`+project+`, "outline": true}`)
+	// The outline is what get_units answers; the whole model comes only when the caller asks for it.
+	whole, wholeText, _ := call("get_units", `{`+project+`, "full": true}`)
+	outline, outlineText, failed := call("get_units", `{`+project+`}`)
 	if failed || outline.Value("outline") == nil || outline.Value("units") != nil || whole.Value("units") == nil ||
-		len(outlineText) > 50_000 || len(outlineText)*3 > len(wholeText) {
+		len(outlineText) > store.ReadBudget || len(outlineText)*3 > len(wholeText) {
 		t.Fatalf("the outline: %d characters, the model %d: %.300s", len(outlineText), len(wholeText), outlineText)
+	}
+	// A caller from before the outline became the default names its choice with outline.
+	if _, text, _ := call("get_units", `{`+project+`, "outline": true}`); text != outlineText {
+		t.Fatalf("outline: true differs from the default answer: %.300s", text)
+	}
+	if _, text, _ := call("get_units", `{`+project+`, "outline": false}`); text != wholeText {
+		t.Fatalf("outline: false does not give the whole model: %.300s", text)
 	}
 	list, text, failed := call("list_units", `{`+project+`, "kind": "step", "under": "f-srv-http-claim"}`)
 	if failed || !py.Equal(list.Value("total"), int64(4)) {

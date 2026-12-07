@@ -315,8 +315,20 @@ func TestDraftsListAsRowsAndOneDraftReadsInPages(t *testing.T) {
 			cursor = next
 		}
 		whole, err := ReadDraft(ctx, big.Value("id"), DraftRead{Full: true})
-		if err != nil || !py.Equal(got, List(whole, part)) {
-			t.Fatalf("the pages of %s hold %d items, the draft %d: %v", part, len(got), len(List(whole, part)), err)
+		stored := List(whole, part)
+		if err != nil || len(got) != len(stored) {
+			t.Fatalf("the pages of %s hold %d items, the draft %d: %v", part, len(got), len(stored), err)
+		}
+		for i, item := range Dicts(got) {
+			was := stored[i].(py.Dict)
+			if part == "operations" && !py.Equal(item, was) {
+				t.Fatalf("operation %d differs from the one sent: %v", i, JSON(item))
+			}
+			// An added element comes whole, with what the row of the change says of it.
+			if part == "changes" && (item.Value("action") != "added" || Has(item, "before") || !py.Equal(item.Value("after"), was.Value("after")) ||
+				item.Value("id") != was.Value("id")) {
+				t.Fatalf("change %d: %v", i, JSON(item))
+			}
 		}
 	}
 	// A draft of elements of the System gives the operations on elements first, with what the reviewer wrote whole.
@@ -330,6 +342,32 @@ func TestDraftsListAsRowsAndOneDraftReadsInPages(t *testing.T) {
 	}
 	if fields := changedRow(unit, "k-srv-http-claim-1"); fields == nil || len(List(fields, "fields")) == 0 {
 		t.Fatalf("the row of the changed step: %v", JSON(unit.Value("changed")))
+	}
+	// Of an element a draft updates, the changes hold only the fields that change, before and after: the change of
+	// one field of a large element is as short as the change.
+	detail, err := ReadDraft(ctx, smallID, DraftRead{Part: "changes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var step py.Dict
+	for _, change := range Dicts(List(detail, "changes")) {
+		if change.Value("id") == "k-srv-http-claim-1" {
+			step = change
+		}
+	}
+	stored, _ := ReadDraft(ctx, smallID, DraftRead{Full: true})
+	var whole py.Dict
+	for _, change := range Dicts(List(stored, "changes")) {
+		if change.Value("id") == "k-srv-http-claim-1" {
+			whole = change
+		}
+	}
+	before, _ := step.Value("before").(py.Dict)
+	after, _ := step.Value("after").(py.Dict)
+	if step == nil || step.Value("action") != "updated" || before == nil || after == nil ||
+		!py.Equal(py.Strings(after.Keys()), []any{"unit"}) || Get(after.Value("unit").(py.Dict), "note") != "A note." ||
+		Has(after, "label") || Size(step) >= Size(whole) {
+		t.Fatalf("the change of the step: %v (stored: %d characters)", JSON(step), Size(whole))
 	}
 	if _, err := ReadDraft(ctx, smallID, DraftRead{Part: "everything"}); err == nil {
 		t.Fatal("an unknown part was accepted")

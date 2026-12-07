@@ -2,10 +2,19 @@
  "tools": [
   {
    "name": "list_projects",
-   "description": "List published projects and their revisions.",
+   "description": "List published projects and their revisions. The answer is a page: projects (id, name, revision) with total, count and, when more follow, next_cursor to pass as cursor.",
    "inputSchema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
+     }
+    },
     "required": [],
     "additionalProperties": false
    },
@@ -44,7 +53,7 @@
   },
   {
    "name": "get_project_map",
-   "description": "Read the accepted project map, including node actors, project_assumptions, diagrams and main_diagram_id. Optional max_depth starts at 0 for root nodes; edges with either endpoint hidden are omitted.",
+   "description": "Read the outline of the accepted project map, to find your way in it: a row for each node (id, label, type, parent, children: the number of nodes right below it, and owner, status or diagram_kind when it has them) in the order of the tree, and a row for each edge (id, source, target, label, condition, relation), which comes right after the later of its two ends. counts gives the numbers of what the project holds: nodes, edges, tasks, project_assumptions, questions and entries of the history. Nodes and edges are read together, in pages: total and count number the rows of both, and next_cursor, when more follow, is what to pass as cursor; the answer is then only the next page. Optional max_depth starts at 0 for root nodes; edges with either endpoint hidden are omitted. The rows hold no texts: read one level with its whole elements with get_submap, one element with get_element_context, the assumptions with get_rules, the tasks with list_work and the model by services with get_units. full: true gives the whole map in one answer, with every text, the tasks and the history; it can take over a million characters: a program asks for it, an agent reads the outline.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -54,6 +63,17 @@
      "max_depth": {
       "type": "integer",
       "minimum": 0
+     },
+     "full": {
+      "type": "boolean"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
      }
     },
     "required": [
@@ -68,7 +88,7 @@
   },
   {
    "name": "get_submap",
-   "description": "Read the direct children of any node, or the root level when parent_id is omitted. Returns local coordinates, child counts, ancestor breadcrumbs, internal edges, edges that cross this level and project_assumptions.",
+   "description": "Read one level of the map with its whole elements: the direct children of any node, or the root level when parent_id is omitted, with local coordinates; the edges between them (edges) and the edges that cross this level (boundary_edges), each right after the later of its ends at this level; child_counts for the nodes given and, on the first page, the ancestor breadcrumbs. Nodes and edges are read together, in pages that fit an agent's context: total and count number the elements of the three lists, and next_cursor, when more follow, is what to pass as cursor. The assumptions of the project are not repeated here: read them with get_rules.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -80,6 +100,14 @@
        "string",
        "null"
       ]
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
      }
     },
     "required": [
@@ -94,7 +122,7 @@
   },
   {
    "name": "get_rules",
-   "description": "Read the binding project assumptions (rules). Call this before planning or changing code. Without filters it returns a compact index: id, label, group_id, path and changed_revision of every rule. ids accepts rule ids or group ids (any node that contains rules) and returns the full text (description, assumptions); it also accepts the address of an element of the System (u-<service>, t-<service>-<thread>, f-<function>, k-<step>), with or without the prefix unit:, and then returns, under system, the assumptions that bind work there: those of that element, of the elements above it and of everything below it, each with its level (service or step) and path. query searches the rule text and returns full text of matches. full returns full text for the whole selection. since_revision lists only rules whose text changed after that revision, plus removed rules; use it with the revision you started from to see what changed while you worked. Never change or work around a rule on your own: ask a human or submit propose_map_change.",
+   "description": "Read the binding project assumptions (rules). Call this before planning or changing code. Without filters it returns a compact index: id, label, group_id, path and changed_revision of every rule. ids accepts rule ids or group ids (any node that contains rules) and returns the full text (description, assumptions); it also accepts the address of an element of the System (u-<service>, t-<service>-<thread>, f-<function>, k-<step>), with or without the prefix unit:, and then returns, under system, the assumptions that bind work there: those of that element, of the elements above it and of everything below it, each with its level (service or step) and path. query searches the rule text and returns full text of matches. full returns full text for the whole selection. since_revision lists only rules whose text changed after that revision, plus removed rules; use it with the revision you started from to see what changed while you worked. The answer is a page: binding is the number of binding assumptions of the project, total the number of rows the request found (rules, then system, then not_binding or removed, read together) and count those given; when more follow, pass next_cursor as cursor with the same filters. A page of full texts holds what fits an agent's context, so the full text of every rule takes several pages: prefer ids for the rules you need. Never change or work around a rule on your own: ask a human or submit propose_map_change.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -116,6 +144,14 @@
      },
      "full": {
       "type": "boolean"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
      }
     },
     "required": [
@@ -130,7 +166,7 @@
   },
   {
    "name": "check_change",
-   "description": "Before you change code or the map, describe the planned change in a sentence or two. Returns the binding rules it may touch, ranked, with the matching fragments, and the assumptions written on the map elements you pass in element_ids (for example a task's anchors, or System addresses such as k-<step> or unit:k-<step>) and on the elements above them; for an element of the System also on the elements below it. Rule ids quoted in the description are always included. It matches words; it does not judge compliance: read the listed rules with get_rules (ids) and check your plan against them. If the plan contradicts a rule, stop and ask a human or submit propose_map_change. limit caps the number of rules (default 8, at most 30).",
+   "description": "Before you change code or the map, describe the planned change in a sentence or two. Returns the binding rules it may touch, ranked, with the matching fragments, and the assumptions written on the map elements you pass in element_ids (for example a task's anchors, or System addresses such as k-<step> or unit:k-<step>) and on the elements above them; for an element of the System also on the elements below it. Rule ids quoted in the description are always included. It matches words; it does not judge compliance: read the listed rules with get_rules (ids) and check your plan against them. If the plan contradicts a rule, stop and ask a human or submit propose_map_change. limit caps the number of rules (default 8, at most 30). The lists keep within an agent's context: when one is cut, rules_total or element_assumptions_total says how many it holds; a narrower description or a deeper element brings the rest.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -164,15 +200,19 @@
   },
   {
    "name": "get_units",
-   "description": "Read the project's model by services: services (programs that run on their own) with their processes, threads and functions, the steps of each function with their calls, the exchanges between services, the scenarios that cross them and the points where threads meet. Every element has a fixed address used as a task anchor unit:<address>: u-<service>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id, which stays when steps move; k-<function>-<n> at first), x-<exchange>, w-<scenario>, s-<meeting point>. The assumptions of the project come from the map (from: map, with their status) and change only through propose_map_change; those of services and steps are binding like them. Fields v say how sure an element is (kod: confirmed in the code, with ref path:Symbol, e.g. internal/server/server.go:Server.route, no line numbers, several places separated by \"; \"; plan: from plans; zal: assumed; brak: planned, not in the code). Read it before work on a service and keep it in step with the code you change. A whole model is large: with outline: true the answer holds outline instead of units, the services with their threads and functions, the exchanges, the meeting points and the scenarios, each with its address, name and states, and the number of elements of each kind; then read single elements with get_unit and list_units and change them with propose_unit_change.",
+   "description": "Read the outline of the project's model by services: the services (programs that run on their own) with their threads and functions, the exchanges between services, the points where threads meet and the scenarios that cross them, each with its address, name and states, and counts with the number of elements of each kind. Every element has a fixed address used as a task anchor unit:<address>: u-<service>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id, which stays when steps move; k-<function>-<n> at first), x-<exchange>, w-<scenario>, s-<meeting point>. Read it before work on a service, then read single elements with get_unit and list_units, change them with propose_unit_change and keep them in step with the code you change. The outline of a model that outgrows an answer leaves out the functions, then the threads (left_out names the kinds; a thread then says functions_total, a service threads_total): list_units lists them in pages. full: true gives the whole model instead (units: also the processes, the steps of each function with their calls and every text), which is large: put_units and programs need it, an agent reads elements. In the whole model the assumptions of the project come from the map (from: map, with their status) and change only through propose_map_change; those of services and steps are binding like them. Fields v say how sure an element is (kod: confirmed in the code, with ref path:Symbol, e.g. internal/server/server.go:Server.route, no line numbers, several places separated by \"; \"; plan: from plans; zal: assumed; brak: planned, not in the code).",
    "inputSchema": {
     "type": "object",
     "properties": {
      "project_id": {
       "type": "string"
      },
-     "outline": {
+     "full": {
       "type": "boolean"
+     },
+     "outline": {
+      "type": "boolean",
+      "description": "Kept for callers from before the outline became the default: false gives the whole model, like full."
      }
     },
     "required": [
@@ -187,7 +227,7 @@
   },
   {
    "name": "put_units",
-   "description": "Propose a new version of the project's model by services, for example after you confirmed elements in the code (v: kod with ref path:Symbol) or after a change of the code moved them. The model lives in the map, so the call creates a draft of the map with the changed elements, reviewed like any proposal; approve: true accepts it at once while the owner allows that during the rebuild of the System. Send the model as get_units returned it, with your changes, expected_revision set to the revision you read and a short reason; a map changed by someone else in the meantime is rejected, then read it again and repeat your change. A part you leave out (a list such as scenarios, or a field such as participants) stays as the map has it, and so does a list you leave out of an element the map has (the assumptions as of a service or of a step, the steps and lanes of a function, the procs of a service); the answer names both under kept, a list of an element as <address>.<key>. An empty list removes every element of that list. Keep the addresses (ids) of existing elements, steps included: tasks are pinned to them. Give a new step its own id k-<function>-<word>; a step without an id takes k-<function>-<place> only when no other step has that address. States v are kod, plan, zal or brak, the lane of a step is one of its function's lanes, and commit is the hash of the commit the model describes. The assumptions of services and steps (as) are binding like those of the project, and put_units changes them as part of the model; the project's assumptions are not written from the model: change those with propose_map_change. To change single elements, use propose_unit_change: it sends only the change and does not collide with other writers.",
+   "description": "Propose a new version of the project's model by services, for example after you confirmed elements in the code (v: kod with ref path:Symbol) or after a change of the code moved them. The model lives in the map, so the call creates a draft of the map with the changed elements, reviewed like any proposal; approve: true accepts it at once while the owner allows that during the rebuild of the System. Send the model as get_units with full: true returned it, with your changes, expected_revision set to the revision you read and a short reason; a map changed by someone else in the meantime is rejected, then read it again and repeat your change. A part you leave out (a list such as scenarios, or a field such as participants) stays as the map has it, and so does a list you leave out of an element the map has (the assumptions as of a service or of a step, the steps and lanes of a function, the procs of a service); the answer names both under kept, a list of an element as <address>.<key>. An empty list removes every element of that list. Keep the addresses (ids) of existing elements, steps included: tasks are pinned to them. Give a new step its own id k-<function>-<word>; a step without an id takes k-<function>-<place> only when no other step has that address. States v are kod, plan, zal or brak, the lane of a step is one of its function's lanes, and commit is the hash of the commit the model describes. The assumptions of services and steps (as) are binding like those of the project, and put_units changes them as part of the model; the project's assumptions are not written from the model: change those with propose_map_change. To change single elements, use propose_unit_change: it sends only the change and does not collide with other writers.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -202,7 +242,8 @@
       "minimum": 0
      },
      "reason": {
-      "type": "string"
+      "type": "string",
+      "description": "What changes and why, in a sentence: lists of drafts show its start."
      },
      "approve": {
       "type": "boolean"
@@ -222,7 +263,7 @@
   },
   {
    "name": "list_units",
-   "description": "List elements of the project's model by services as rows, without their texts: address, kind, title, parent, life, verification, v, ref, and the number of elements below. The rows come in the order of the tree: each service with its processes, threads, functions and steps, then the exchanges, the meeting points and the scenarios. Narrow the list with kind, with under (an address: only the elements below it), with life (idea, planned, building, live, retired: whether the element exists; an element that names none is planned when its v is brak, takes the state of an element above it that is not built, and is live otherwise), with verification (confirmed: in the code with its own ref; anchored: names a place in the code nobody confirmed; unanchored: described without a place in the code; not_in_code: looked for and not found; ideas, planned and retired elements and external systems, where there is nothing to check, have null) and with query (words looked for in the address, the name and the texts of an element; all of them have to be there). The assumptions of services come only with kind assumption. The answer holds up to limit rows (50 by default, at most 200), total and, when more rows follow, next_cursor to pass as cursor. revision is the one to give as expected_revision when you change what you read.",
+   "description": "List elements of the project's model by services as rows, without their texts: address, kind, title, parent, life, verification, v, ref, and the number of elements below. The rows come in the order of the tree: each service with its processes, threads, functions and steps, then the exchanges, the meeting points and the scenarios. Narrow the list with kind, with under (an address: only the elements below it), with life (idea, planned, building, live, retired: whether the element exists; an element that names none is planned when its v is brak, takes the state of an element above it that is not built, and is live otherwise), with verification (confirmed: in the code with its own ref; anchored: names a place in the code nobody confirmed; unanchored: described without a place in the code; not_in_code: looked for and not found; ideas, planned and retired elements and external systems, where there is nothing to check, have null) and with query (words looked for in the address, the name and the texts of an element; all of them have to be there). The assumptions of services come only with kind assumption. The answer is a page: up to limit rows (50 by default, at most 200), fewer when they would not fit an agent's context, with total, count and, when more rows follow, next_cursor to pass as cursor. revision is the one to give as expected_revision when you change what you read.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -289,7 +330,7 @@
   },
   {
    "name": "get_unit",
-   "description": "Read one element of the project's model by services by its address: u-<service>, u-<service>/<id> (an assumption of a service), p-<service>-<process>, t-<service>-<thread>, f-<function>, k-<step>, x-<exchange>, s-<meeting point>, w-<scenario>, or system for what the model keeps beside its elements; the prefix unit: of a task anchor is accepted. The answer holds unit with its own fields (fields, as propose_unit_change takes them), its life and verification states and the revision that last changed it, the elements above it (path), the elements below it down to depth levels (0 to 2, 1 by default; deeper ones by address as child_addresses), the assumptions around it (the number of binding assumptions of the project, the assumptions of its service by title, the number written on its steps; get_rules returns their text), the open drafts that change it and the open tasks pinned to it or below it: up to 20 of each, those at the element itself first, with drafts_total and tasks_total when a list is cut. For an assumption of a service these are the drafts that change the assumptions of its service and the tasks pinned to the service itself. revision is the one to give as expected_revision when you change the element.",
+   "description": "Read one element of the project's model by services by its address: u-<service>, u-<service>/<id> (an assumption of a service), p-<service>-<process>, t-<service>-<thread>, f-<function>, k-<step>, x-<exchange>, s-<meeting point>, w-<scenario>, or system for what the model keeps beside its elements; the prefix unit: of a task anchor is accepted. The answer holds unit with its own fields (fields, as propose_unit_change takes them), its life and verification states and the revision that last changed it, the elements above it (path), the elements below it down to depth levels (0 to 2, 1 by default; deeper ones by address as child_addresses), the assumptions around it (the number of binding assumptions of the project, the assumptions of its service by title, the number written on its steps; get_rules returns their text), the open drafts that change it and the open tasks pinned to it or below it: up to 20 of each, those at the element itself first, with drafts_total and tasks_total when a list is cut. For an assumption of a service these are the drafts that change the assumptions of its service and the tasks pinned to the service itself. revision is the one to give as expected_revision when you change the element. depth in the answer is the number of levels it holds: when the levels asked for would not fit an agent's context, it holds fewer and a note says so. A draft comes with the start of its reason and up to 20 of the addresses it touches (addresses_total when there are more).",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -330,7 +371,8 @@
       "minimum": 0
      },
      "reason": {
-      "type": "string"
+      "type": "string",
+      "description": "What changes and why, in a sentence: lists of drafts show its start."
      },
      "task_id": {
       "type": "string"
@@ -395,7 +437,7 @@
   },
   {
    "name": "get_element_context",
-   "description": "Read a node or edge with its group path, node actors, neighbors, element assumptions, project_assumptions and linked work: tasks and questions to the owner. An element of the System can be named by its anchor unit:<address>; the tasks are those pinned to it in either form.",
+   "description": "Read a node or an edge whole with what is around it: its group path, its own assumptions and, as rows, the nodes it connects to (neighbors: id, label, type, parent, children), its edges (edges: id, source, target, label, condition, relation, the start of the description as note and the number of assumptions), the tasks pinned to it (tasks: the rows of list_work, in the order of the board), the assumptions of the project as an index (project_assumptions: id and label; get_rules with ids returns their text) and the questions to the owner about it. For an edge, neighbors are its two ends. Each of these lists keeps to its share of the answer; when one is cut, <list>_total says how many it holds: read a neighbour as its own element, the tasks with list_work and anchor, the questions with list_questions and element_id. An element of the System can be named by its anchor unit:<address>; the tasks are those pinned to it in either form.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1192,7 +1234,7 @@
   },
   {
    "name": "list_questions",
-   "description": "List questions to the project owner, oldest first, optionally by status. mine lists only the questions you asked. Questions pinned to a map element also appear in get_element_context. The answer is a page: questions with total, count and, when more follow, next_cursor to pass as cursor; limit sets the number of rows (50 by default, at most 200), and a page ends earlier when it would not fit an agent's context.",
+   "description": "List questions to the project owner, oldest first, optionally by status. mine lists only the questions you asked. element_id narrows the list to the questions about one map element (its id or unit:<address>); they also appear in get_element_context. The answer is a page: questions with total, count and, when more follow, next_cursor to pass as cursor; limit sets the number of rows (50 by default, at most 200), and a page ends earlier when it would not fit an agent's context.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1209,6 +1251,9 @@
      },
      "mine": {
       "type": "boolean"
+     },
+     "element_id": {
+      "type": "string"
      },
      "limit": {
       "type": "integer",
@@ -1471,7 +1516,8 @@
       }
      },
      "reason": {
-      "type": "string"
+      "type": "string",
+      "description": "What changes and why, in a sentence: lists of drafts show its start."
      },
      "proposal_id": {
       "type": "string"
@@ -1496,7 +1542,7 @@
   },
   {
    "name": "get_change_proposal",
-   "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, what it does to the assumptions (rule_changes), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), or with part changes each element before and after. total counts that list, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
+   "description": "Read one draft of the map: its latest version with the reason, the state, the review feedback and the decision, what it does to the assumptions (rule_changes), a row for each element it changes (changed: kind, id, action added, updated or removed, label and the changed fields; changed_total when the rows are cut) and a page of one of its long lists, named by part: the operations its author sent, which a new version is sent from (unit_operations for a draft of propose_unit_change), or with part changes what each change does: an added or removed element whole, and of an updated one only the fields that change, before and after. total counts that list, and next_cursor, when more follow, is what to pass as cursor with the same part; the answer is then only the next page. full: true gives the whole draft in one answer, every changed element whole before and after, which can take hundreds of thousands of characters: a program asks for it, an agent reads the pages.",
    "inputSchema": {
     "type": "object",
     "properties": {

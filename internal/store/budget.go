@@ -51,27 +51,36 @@ func (p Page) bounds(ctx context.Context, def, most int64) (limit int64, start i
 	return limit, start, nil
 }
 
+// span is the part of items a page holds: from the cursor, at most the limit of them and at most budget characters,
+// but always one, so a single large item still comes.
+func (p Page) span(ctx context.Context, items []any, budget int) (start, end int, err error) {
+	limit, start, err := p.bounds(ctx, PageLimit, PageMax)
+	if err != nil {
+		return 0, 0, err
+	}
+	start = min(start, len(items))
+	size := 0
+	for end = start; end < len(items) && int64(end-start) < limit; end++ {
+		n := Size(items[end]) + 2 // with the comma and the space after it
+		if end > start && size+n > budget {
+			break
+		}
+		size += n
+	}
+	return start, end, nil
+}
+
 // Cut gives one page of items: from the cursor, at most the limit of them and at most budget characters, but always
 // one, so a single large item still comes. next is the cursor of the page after it, empty at the end.
 func (p Page) Cut(ctx context.Context, items []any, budget int) (page []any, next string, err error) {
-	limit, start, err := p.bounds(ctx, PageLimit, PageMax)
+	start, end, err := p.span(ctx, items, budget)
 	if err != nil {
 		return nil, "", err
 	}
-	page = []any{}
-	size := 0
-	for i := start; i < len(items) && int64(len(page)) < limit; i++ {
-		n := Size(items[i]) + 2 // with the comma and the space after it
-		if len(page) > 0 && size+n > budget {
-			break
-		}
-		page = append(page, items[i])
-		size += n
-	}
-	if end := start + len(page); end < len(items) {
+	if end < len(items) {
 		next = strconv.Itoa(end)
 	}
-	return page, next, nil
+	return append([]any{}, items[start:end]...), next, nil
 }
 
 // Paged puts one page of items into an answer under key, with the number of all of them as total, the number given
@@ -88,6 +97,66 @@ func (p Page) Paged(ctx context.Context, out py.Dict, key string, items []any, b
 		out.Set("next_cursor", next)
 	}
 	return out, nil
+}
+
+// Entry is an item of an answer that holds several lists: Key names the list the item belongs to.
+type Entry struct {
+	Key  string
+	Item any
+}
+
+// Split puts one page of entries into an answer, each into the list its key names. The lists of such an answer are
+// read together, as one list in pages: total counts the entries of all of them, count those given, and next_cursor
+// follows when more remain. keys are the lists the answer holds also when the page has none of their entries;
+// another list comes only with the page that has entries of it.
+func (p Page) Split(ctx context.Context, out py.Dict, rows []Entry, budget int, keys ...string) (py.Dict, error) {
+	items := make([]any, len(rows))
+	for i, row := range rows {
+		items[i] = row.Item
+	}
+	start, end, err := p.span(ctx, items, budget)
+	if err != nil {
+		return nil, err
+	}
+	lists := map[string][]any{}
+	for _, key := range keys {
+		lists[key] = []any{}
+	}
+	order := append([]string{}, keys...)
+	for _, row := range rows[start:end] {
+		if _, known := lists[row.Key]; !known {
+			order = append(order, row.Key)
+		}
+		lists[row.Key] = append(lists[row.Key], row.Item)
+	}
+	out.Set("total", int64(len(rows)))
+	out.Set("count", int64(end-start))
+	for _, key := range order {
+		out.Set(key, lists[key])
+	}
+	if end < len(rows) {
+		out.Set("next_cursor", strconv.Itoa(end))
+	}
+	return out, nil
+}
+
+// Shorten puts a list that has no pages of its own into an answer: the items that fit budget characters, but always
+// one, and under <key>_total the number of all of them when some were left out. The answer says elsewhere how to
+// read the rest. It returns the characters the items given take.
+func Shorten(out py.Dict, key string, items []any, budget int) int {
+	size, end := 0, 0
+	for ; end < len(items); end++ {
+		n := Size(items[end]) + 2
+		if end > 0 && size+n > budget {
+			break
+		}
+		size += n
+	}
+	out.Set(key, append([]any{}, items[:end]...))
+	if end < len(items) {
+		out.Set(key+"_total", int64(len(items)))
+	}
+	return size
 }
 
 // brief cuts a text for a row to limit characters; a cut text ends with an ellipsis.

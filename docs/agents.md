@@ -32,6 +32,8 @@ The server records the map revision each session saw in the `hook_sessions` tabl
 
 The HTTP response has the headers `X-Tenetmap-Revision` and `X-Tenetmap-Count`. Assumptions with the status proposal or superseded do not go into `rules`, and the index lists them in `not_binding`. In `since` mode, the ones that changed after revision N are in `removed` with their status.
 
+Over MCP the answer is a page (see [Answers that fit an agent's context](#answers-that-fit-an-agents-context)): `binding` is the number of binding assumptions of the project, `total` the number of rows the request found and `count` those in this answer; `limit` and `cursor` move through the pages. Full texts of a whole project take several pages, so an agent asks for the assumptions it needs with `ids`. The HTTP answer is not paged: there `total` counts the binding assumptions.
+
 ### `check_change` and `/api/check`
 
 An agent describes a planned change in plain text, e.g. the user's command or the description of a pull request. Tenetmap returns the binding assumptions that this change may concern, with fragments of their text. The result shows what to read before the work. It does not judge whether the change follows the assumptions.
@@ -51,13 +53,41 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Retry a payment declined by the card once more'
 ```
 
+## Answers that fit an agent's context
+
+A project grows. The map of Tenetmap itself takes close to two million characters with its tasks, drafts and history, and before this rule a list of its tasks alone took over three hundred thousand. An agent cannot hold that, and its client cuts long tool output. So what a read tool answers by default takes at most **30,000 characters**, about ten thousand tokens, however large the project is.
+
+| Rule | How it shows |
+|---|---|
+| A list comes as rows in pages | Every list answers `total`, `count`, its rows and, when more follow, `next_cursor`, which the next call passes as `cursor`. `limit` sets the number of rows, at most 200, and a page ends earlier when it would not fit. A row holds what tells items apart, not their texts |
+| The whole of one thing comes by its id | `get_task`, `get_change_proposal`, `get_element_context`, `get_unit` and `get_rules` with `ids` give one task, draft, element or assumption whole |
+| A log comes from its end | `get_task` holds the last entries of the work log that fit, with `history_total` and `earlier_cursor` for the entries before them |
+| A list beside the main thing is cut and says so | `<list>_total` gives the number of all its rows, and the description of the tool names the list tool that has them in pages |
+
+| Tool | Default answer | The rest |
+|---|---|---|
+| `get_project_map` | The outline of the map: a row for each node and each edge, and `counts` of what the project holds | `get_submap` and `get_element_context` |
+| `get_submap` | One level with its whole nodes and edges, in pages | |
+| `get_element_context` | The element whole; its neighbors, edges and tasks as rows; the assumptions of the project as an index of ids and titles | `list_work` with `anchor`, `list_questions` with `element_id`, `get_rules` with `ids` |
+| `get_rules` | The index, in pages; with `ids`, `query` or `full` the texts, in pages | |
+| `get_units` | The outline of the model by services | `list_units` and `get_unit` |
+| `get_unit` | One element with the levels below it that fit; `depth` says how many | `list_units` with `under` |
+| `list_work` | Rows of tasks, 50 on a page, with `by_status` | `get_task`; the filters `status`, `owner`, `mine`, `label`, `anchor` and `query` |
+| `get_task` | The task with the end of its work log | `earlier_cursor` |
+| `list_change_proposals` | Rows of drafts with the numbers of what each holds | `get_change_proposal` |
+| `get_change_proposal` | The head of the draft, a row for each change and a page of its operations | `part`: `operations`, `unit_operations` or `changes` |
+
+`get_project_map`, `get_units`, `get_change_proposal` and `list_work` take `full: true` for a program that needs everything at once, such as the assistant panel; that answer has no limit. One thing is always given whole, so the only answer that can pass the budget is one whose single item is itself larger: a text of the map takes at most 16,000 characters.
+
+The Go test `TestReadToolsAnswerWithinAnAgentsContext` (`internal/mcp/budget_test.go`) keeps the budget on the exported Tenetmap project in `examples/tenetmap`. It calls every read tool with its default arguments, through all the pages of every list and for every id of the project. A read tool without a call there fails the test, so a new tool comes with its budget.
+
 ## The System, one element at a time
 
-A project moved into the System keeps a model by services: services with their processes, threads, functions and steps, the exchanges between services, the points where threads meet and the scenarios. The whole model (`get_units`) can take a few hundred thousand characters, so an agent works on single elements.
+A project moved into the System keeps a model by services: services with their processes, threads, functions and steps, the exchanges between services, the points where threads meet and the scenarios. The whole model (`get_units` with `full: true`) can take a few hundred thousand characters, so an agent works on single elements.
 
 | Tool | What it returns or does |
 |---|---|
-| `get_units` with `outline: true` | The outline: services with their threads and functions, exchanges, meeting points and scenarios, each with its address, name and states, and the number of elements of each kind |
+| `get_units` | The outline: services with their threads and functions, exchanges, meeting points and scenarios, each with its address, name and states, and the number of elements of each kind. The outline of a model that outgrows an answer leaves out the functions, then the threads, and names what it left out |
 | `list_units` | Rows of elements (address, kind, title, states), narrowed by `kind`, `under` (an address), `life`, `verification` and `query`, in pages |
 | `get_unit` | One element by its address: its own fields, the elements above and below it, the assumptions around it, the open drafts that change it and the open tasks pinned to it or below it |
 | `propose_unit_change` | A change of single elements: operations `update`, `add`, `remove` and `move` by address. The result is a draft of the map that a person approves; the tool has no way to approve |

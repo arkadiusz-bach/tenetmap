@@ -93,7 +93,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		}
 		return CheckMarkdown(ctx, result, py.Str(getOr(a, "base_url", "")), limitOf(a)), nil
 	case "get_submap":
-		return Submap(ctx, str(a, "project_id"), arg(a, "parent_id"))
+		return Submap(ctx, str(a, "project_id"), arg(a, "parent_id"), Page{})
 	case "list_work":
 		return ListWork(ctx, str(a, "project_id"), WorkQuery{Status: arg(a, "status"), Owner: arg(a, "owner")})
 	case "create_task":

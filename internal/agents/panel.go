@@ -466,7 +466,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	if py.Truthy(data.Value("project_name")) {
 		project = py.NewDict("id", pid, "revision", int64(0), "nodes", []any{}, "edges", []any{})
 	} else {
-		value, err := call("get_project_map", py.NewDict("project_id", pid))
+		value, err := call("get_project_map", py.NewDict("project_id", pid, "full", true))
 		if err != nil {
 			return nil, err
 		}

@@ -34,6 +34,8 @@ Rewizję mapy, którą widziała każda sesja, serwer zapisuje w tabeli `hook_se
 
 Odpowiedź HTTP ma nagłówki `X-Tenetmap-Revision` i `X-Tenetmap-Count`. Założenia ze statusem propozycji albo nieaktualne nie trafiają do `rules`. Indeks wymienia je w `not_binding`. W trybie `since` te, które zmieniły się po rewizji N, są w `removed` ze statusem.
 
+Przez MCP odpowiedź jest stroną (zob. [Odpowiedzi w limicie kontekstu agenta](#odpowiedzi-w-limicie-kontekstu-agenta)): `binding` to liczba wiążących założeń projektu, `total` liczba wierszy, które znalazło zapytanie, a `count` liczba wierszy w tej odpowiedzi; po stronach przechodzi się przez `limit` i `cursor`. Pełna treść założeń całego projektu zajmuje kilka stron, dlatego agent prosi o potrzebne założenia przez `ids`. Odpowiedź HTTP nie ma stron: tam `total` liczy wiążące założenia.
+
 ### `check_change` i `/api/check`
 
 Agent opisuje planowaną zmianę zwykłym tekstem, np. treścią polecenia albo opisem PR. Tenetmap zwraca wiążące założenia, których ta zmiana może dotyczyć, z fragmentami ich treści. Wynik wskazuje, co przeczytać przed pracą. Nie ocenia, czy zmiana jest zgodna z założeniami.
@@ -53,13 +55,41 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Ponów płatność odrzuconą kartą jeszcze raz'
 ```
 
+## Odpowiedzi w limicie kontekstu agenta
+
+Projekt rośnie. Mapa samego Tenetmap z zadaniami, szkicami i historią ma blisko dwa miliony znaków, a przed tą zasadą sama lista jego zadań miała ponad trzysta tysięcy. Agent tyle nie pomieści, a jego klient obcina długie odpowiedzi narzędzi. Dlatego domyślna odpowiedź narzędzia do czytania ma najwyżej **30 000 znaków**, czyli około dziesięciu tysięcy tokenów, bez względu na wielkość projektu.
+
+| Zasada | Jak to widać |
+|---|---|
+| Lista przychodzi jako wiersze na stronach | Każda lista podaje `total`, `count`, wiersze i, gdy są dalsze, `next_cursor`, który następne wywołanie przekazuje jako `cursor`. `limit` ustawia liczbę wierszy, najwyżej 200, a strona kończy się wcześniej, gdy nie zmieściłaby się w limicie. Wiersz zawiera to, co odróżnia pozycje, bez ich tekstów |
+| Całość jednej rzeczy przychodzi po identyfikatorze | `get_task`, `get_change_proposal`, `get_element_context`, `get_unit` i `get_rules` z `ids` dają jedno zadanie, szkic, element albo założenie w całości |
+| Dziennik przychodzi od końca | `get_task` zawiera ostatnie wpisy dziennika pracy, które się mieszczą, oraz `history_total` i `earlier_cursor` do wpisów wcześniejszych |
+| Lista obok głównej rzeczy jest ucięta i to mówi | `<lista>_total` podaje liczbę wszystkich jej wierszy, a opis narzędzia wskazuje narzędzie, które daje je stronami |
+
+| Narzędzie | Odpowiedź domyślna | Reszta |
+|---|---|---|
+| `get_project_map` | Zarys mapy: wiersz dla każdego węzła i każdej krawędzi oraz `counts`, czyli liczby tego, co ma projekt | `get_submap` i `get_element_context` |
+| `get_submap` | Jeden poziom z całymi węzłami i krawędziami, stronami | |
+| `get_element_context` | Element w całości; sąsiedzi, krawędzie i zadania jako wiersze; założenia projektu jako indeks identyfikatorów i tytułów | `list_work` z `anchor`, `list_questions` z `element_id`, `get_rules` z `ids` |
+| `get_rules` | Indeks, stronami; z `ids`, `query` albo `full` pełna treść, stronami | |
+| `get_units` | Zarys modelu usług | `list_units` i `get_unit` |
+| `get_unit` | Jeden element z tyloma poziomami pod nim, ile się mieści; `depth` mówi, ile ich jest | `list_units` z `under` |
+| `list_work` | Wiersze zadań, 50 na stronie, z `by_status` | `get_task`; filtry `status`, `owner`, `mine`, `label`, `anchor` i `query` |
+| `get_task` | Zadanie z końcem dziennika pracy | `earlier_cursor` |
+| `list_change_proposals` | Wiersze szkiców z liczbami tego, co każdy zawiera | `get_change_proposal` |
+| `get_change_proposal` | Nagłówek szkicu, wiersz dla każdej zmiany i strona jego operacji | `part`: `operations`, `unit_operations` albo `changes` |
+
+`get_project_map`, `get_units`, `get_change_proposal` i `list_work` przyjmują `full: true` dla programu, który potrzebuje wszystkiego naraz, na przykład panelu asystenta; taka odpowiedź nie ma limitu. Jedna rzecz przychodzi zawsze w całości, więc limit może przekroczyć tylko odpowiedź, której pojedyncza pozycja sama jest większa: jeden tekst mapy ma najwyżej 16 000 znaków.
+
+Test w Go `TestReadToolsAnswerWithinAnAgentsContext` (`internal/mcp/budget_test.go`) pilnuje limitu na wyeksportowanym projekcie Tenetmap z `examples/tenetmap`. Wywołuje każde narzędzie do czytania z argumentami domyślnymi, przez wszystkie strony każdej listy i dla każdego identyfikatora w projekcie. Narzędzie do czytania bez wywołania w tym teście go nie przechodzi, więc nowe narzędzie przychodzi razem ze swoim limitem.
+
 ## System element po elemencie
 
-Projekt przeniesiony do Systemu ma model usług: usługi z ich procesami, wątkami, funkcjonalnościami i krokami, wymiany między usługami, punkty styku wątków i scenariusze. Cały model (`get_units`) potrafi mieć kilkaset tysięcy znaków, dlatego agent pracuje na pojedynczych elementach.
+Projekt przeniesiony do Systemu ma model usług: usługi z ich procesami, wątkami, funkcjonalnościami i krokami, wymiany między usługami, punkty styku wątków i scenariusze. Cały model (`get_units` z `full: true`) potrafi mieć kilkaset tysięcy znaków, dlatego agent pracuje na pojedynczych elementach.
 
 | Narzędzie | Co zwraca albo robi |
 |---|---|
-| `get_units` z `outline: true` | Zarys: usługi z wątkami i funkcjonalnościami, wymiany, punkty styku i scenariusze, każdy element z adresem, nazwą i stanami, oraz liczba elementów każdego rodzaju |
+| `get_units` | Zarys: usługi z wątkami i funkcjonalnościami, wymiany, punkty styku i scenariusze, każdy element z adresem, nazwą i stanami, oraz liczba elementów każdego rodzaju. Zarys modelu, który nie mieści się w odpowiedzi, pomija funkcjonalności, potem wątki, i mówi, co pominął |
 | `list_units` | Wiersze elementów (adres, rodzaj, tytuł, stany), zawężone przez `kind`, `under` (adres), `life`, `verification` i `query`, stronami |
 | `get_unit` | Jeden element po adresie: jego własne pola, elementy nad nim i pod nim, założenia wokół niego, otwarte szkice, które go zmieniają, i otwarte zadania przypięte do niego albo niżej |
 | `propose_unit_change` | Zmiana pojedynczych elementów: operacje `update`, `add`, `remove` i `move` po adresie. Wynikiem jest szkic mapy, który zatwierdza człowiek; narzędzie nie ma jak zatwierdzić |

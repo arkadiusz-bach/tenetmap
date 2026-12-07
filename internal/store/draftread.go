@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
@@ -104,6 +105,51 @@ func changeRow(change py.Dict) py.Dict {
 	return row
 }
 
+// changeDetail is one change of a draft as its reader needs it: an element the draft adds or removes whole, and of
+// an element it updates only the fields that change, before and after. An update of one field of a large element is
+// then as short as the change itself.
+func changeDetail(change py.Dict) py.Dict {
+	row := changeRow(change)
+	before, _ := change.Value("before").(py.Dict)
+	after, _ := change.Value("after").(py.Dict)
+	switch {
+	case before == nil:
+		row.Set("after", change.Value("after"))
+	case after == nil:
+		row.Set("before", before)
+	default:
+		fields := List(row, "fields")
+		row.Set("before", pick(before, fields))
+		row.Set("after", pick(after, fields))
+	}
+	return row
+}
+
+// pick are the named fields of an element; a field kept in its unit object is named unit.<key>.
+func pick(item py.Dict, fields []any) py.Dict {
+	out := ojson.NewObject()
+	for _, field := range fields {
+		name, _ := field.(string)
+		key, inUnit := strings.CutPrefix(name, "unit.")
+		if !inUnit {
+			if value, has := item.Get(name); has {
+				out.Set(name, value)
+			}
+			continue
+		}
+		unit, _ := item.Value("unit").(py.Dict)
+		if value, has := Get(unit, key), Has(unit, key); has {
+			part, _ := out.Value("unit").(py.Dict)
+			if part == nil {
+				part = ojson.NewObject()
+				out.Set("unit", part)
+			}
+			part.Set(key, value)
+		}
+	}
+	return out
+}
+
 // DraftRead says which part of a draft ReadDraft gives. Nil fields are not given.
 type DraftRead struct {
 	Part any  // one of DraftParts; nil: the operations of its author
@@ -114,8 +160,8 @@ type DraftRead struct {
 // ReadDraft is a draft within the budget of an answer: its head (reason, state, review), what it does to the
 // assumptions (rule_changes), a row for each change (changed, with changed_total when cut) and a page of one of its
 // long lists, named by part: the operations its author sent, to send a new version from, or with Part "changes"
-// each element before and after. With a cursor the answer is only the next page of that list. Full gives the whole
-// draft as it is stored.
+// what each change does (changeDetail). With a cursor the answer is only the next page of that list. Full gives the
+// whole draft as it is stored, every changed element whole before and after.
 func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
 	part, err := choice(ctx, q.Part, "part", DraftParts)
 	if err != nil {
@@ -149,16 +195,16 @@ func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
 		for _, change := range Dicts(List(item, "changes")) {
 			rows = append(rows, changeRow(change))
 		}
-		shown, _, err := Page{Limit: int64(PageMax)}.Cut(ctx, rows, ChangedBudget)
-		if err != nil {
-			return nil, err
-		}
-		out.Set("changed", shown)
-		if len(shown) < len(rows) {
-			out.Set("changed_total", int64(len(rows)))
-		}
+		Shorten(out, "changed", rows, ChangedBudget)
 	}
 	out.Set("part", part)
+	items := List(item, part)
+	if part == "changes" {
+		items = make([]any, 0, len(items))
+		for _, change := range Dicts(List(item, part)) {
+			items = append(items, changeDetail(change))
+		}
+	}
 	budget := max(PageBudget-Size(out), PageBudget/6)
-	return q.Page.Paged(ctx, out, part, List(item, part), budget)
+	return q.Page.Paged(ctx, out, part, items, budget)
 }

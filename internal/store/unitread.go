@@ -6,7 +6,6 @@ package store
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -152,6 +151,10 @@ func noSystem(ctx context.Context, address string) error {
 // UnitWorkMax, those at the element itself first, with drafts_total and tasks_total when a list is cut. An
 // assumption of a service lives on its service: its drafts are those that change the assumptions of the service,
 // its tasks those pinned to the service itself. The address may carry the prefix unit:.
+//
+// The answer keeps within ReadBudget: when the levels asked for would not fit, it holds fewer of them, the elements
+// below the last one by address only. depth is the number of levels it holds, and a note says when that is fewer
+// than asked.
 func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict, error) {
 	given, ok := address.(string)
 	if !ok || given == "" {
@@ -182,8 +185,8 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 	for _, above := range tree.path(ref.address) {
 		path = append(path, py.NewDict("address", above.address, "kind", above.kind, "title", above.title()))
 	}
-	out := py.NewDict("project_id", projectID, "revision", revision, "source", source,
-		"unit", unitView(tree, ref, int(levels), changed), "path", path)
+	out := py.NewDict("project_id", projectID, "revision", revision, "source", source, "depth", levels,
+		"unit", nil, "path", path)
 
 	// The assumptions that bind work here: those of the project by number, those of the service by title, and the
 	// number of those written on the steps at and below the element. get_rules returns their text.
@@ -234,8 +237,8 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 			if task.Value("status") == "done" {
 				continue
 			}
-			row := py.NewDict("id", task.Value("id"), "label", task.Value("label"), "status", task.Value("status"),
-				"owner", task.Value("owner"), "anchors", task.Value("anchors"))
+			row := py.NewDict("id", task.Value("id"), "label", brief(Str(task, "label"), rowText),
+				"status", task.Value("status"), "owner", task.Value("owner"), "anchors", task.Value("anchors"))
 			at, under := false, false
 			for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
 				target := anchorTarget(find, anchor)
@@ -261,6 +264,18 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 		} else {
 			out.Set(list.name, list.rows)
 		}
+	}
+	// The element with the levels below it, as many of them as the answer can hold.
+	asked := levels
+	for out.Set("unit", unitView(tree, ref, int(levels), changed)); levels > 0 && Size(out) > ReadBudget; {
+		levels--
+		out.Set("depth", levels)
+		out.Set("unit", unitView(tree, ref, int(levels), changed))
+	}
+	if levels < asked {
+		out.Set("note", t(ctx, "The element with {asked} levels below it does not fit an answer, so this one holds {given}. "+
+			"Read the elements below by their addresses (child_addresses) or list them with list_units and under.",
+			i18n.P{"asked": asked, "given": levels}))
 	}
 	return out, nil
 }
@@ -324,8 +339,14 @@ func unitDrafts(ctx context.Context, projectID string, tree *unitTree, at string
 			continue
 		}
 		draft := py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
-			"author", p.Value("author"), "reason", p.Value("reason"), "base_revision", p.Value("base_revision"),
-			"addresses", addresses)
+			"author", p.Value("author"), "reason", brief(py.Str(getOr(p, "reason", "")), 240),
+			"base_revision", p.Value("base_revision"))
+		if len(addresses) > UnitWorkMax { // a draft of a whole service touches hundreds of elements
+			draft.Set("addresses", addresses[:UnitWorkMax])
+			draft.Set("addresses_total", int64(len(addresses)))
+		} else {
+			draft.Set("addresses", addresses)
+		}
 		if task := p.Value("task_id"); task != nil {
 			draft.Set("task_id", task)
 		}
@@ -373,7 +394,8 @@ func unitText(ref *unitRef) string {
 
 // ListUnits lists the elements of the model by services as rows, in the order of the tree: services with their
 // processes, threads, functions and steps, then exchanges, meeting points and scenarios. The assumptions of services
-// come only when the kind asks for them. The answer holds up to Limit rows and next_cursor when more follow.
+// come only when the kind asks for them. The answer is a page (Page.Paged): up to Limit rows, fewer when they would
+// not fit PageBudget, and next_cursor when more follow.
 func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, error) {
 	kind, err := choice(ctx, q.Kind, "kind", UnitKinds)
 	if err != nil {
@@ -387,8 +409,8 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 	if err != nil {
 		return nil, err
 	}
-	limit, start, err := Page{Limit: q.Limit, Cursor: q.Cursor}.bounds(ctx, UnitsListLimit, UnitsListMax)
-	if err != nil {
+	page := Page{Limit: q.Limit, Cursor: q.Cursor}
+	if _, _, err := page.bounds(ctx, UnitsListLimit, UnitsListMax); err != nil {
 		return nil, err
 	}
 	var words []string
@@ -430,7 +452,6 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 		candidates = own
 	}
 	rows := []any{}
-	total := 0
 	for _, address := range candidates {
 		ref := tree.refs[address]
 		if kind != "" && ref.kind != kind {
@@ -452,22 +473,19 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 				continue
 			}
 		}
-		if total >= start && int64(len(rows)) < limit {
-			rows = append(rows, unitRow(tree, ref))
-		}
-		total++
+		rows = append(rows, unitRow(tree, ref))
 	}
-	out := py.NewDict("project_id", projectID, "revision", revision, "source", source, "total", int64(total),
-		"count", int64(len(rows)), "units", rows)
-	if next := start + len(rows); next < total {
-		out.Set("next_cursor", strconv.Itoa(next))
-	}
-	return out, nil
+	out := py.NewDict("project_id", projectID, "revision", revision, "source", source)
+	return page.Paged(ctx, out, "units", rows, PageBudget)
 }
 
 // UnitsOutline is the model by services without its texts: the services with their threads and functions, the
 // exchanges, the meeting points and the scenarios, each with its address, name and states, and the numbers of the
-// rest. It is what get_units answers with outline, for a model too large to read whole.
+// rest. It is what get_units answers, for a model too large to read whole.
+//
+// The outline keeps within PageBudget as the model grows: first it leaves out the functions (a thread then says how
+// many it has, as functions_total), then the threads (threads_total), and at last it cuts its lists, each with the
+// number of all its rows (<list>_total). left_out names the kinds it left out; ListUnits lists them in pages.
 func UnitsOutline(ctx context.Context, projectID string) (py.Dict, error) {
 	_, model, revision, source, err := systemModel(ctx, projectID)
 	if err != nil {
@@ -483,7 +501,7 @@ func UnitsOutline(ctx context.Context, projectID string) (py.Dict, error) {
 			counts.Set(ref.kind, py.IntOr(counts.Value(ref.kind), 0)+1)
 		}
 	}
-	brief := func(ref *unitRef, fields ...string) py.Dict {
+	row := func(ref *unitRef, fields ...string) py.Dict {
 		row := py.NewDict("address", ref.address, "title", ref.title())
 		tree.setStates(ref, row)
 		for _, field := range fields {
@@ -493,49 +511,89 @@ func UnitsOutline(ctx context.Context, projectID string) (py.Dict, error) {
 		}
 		return row
 	}
-	services, exchanges, meetings, scenarios := []any{}, []any{}, []any{}, []any{}
-	for _, address := range tree.refs[SystemRoot].children {
-		ref := tree.refs[address]
-		switch ref.kind {
-		case UnitService:
-			service := brief(ref, "k")
-			if n := len(ref.assumptions); n > 0 {
-				service.Set("assumptions", int64(n))
-			}
-			threads := []any{}
-			for _, process := range ref.children {
-				for _, thread := range tree.refs[process].children {
-					th := tree.refs[thread]
-					row := brief(th)
-					row.Set("process", process)
-					functions := []any{}
-					for _, fn := range th.children {
-						f := brief(tree.refs[fn], "entry")
-						f.Set("steps", int64(len(tree.refs[fn].children)))
-						functions = append(functions, f)
-					}
-					row.Set("functions", functions)
-					threads = append(threads, row)
+	// detail 3: services, threads and functions; 2: without the functions; 1: without the threads.
+	build := func(detail int) py.Dict {
+		services, exchanges, meetings, scenarios := []any{}, []any{}, []any{}, []any{}
+		for _, address := range tree.refs[SystemRoot].children {
+			ref := tree.refs[address]
+			switch ref.kind {
+			case UnitService:
+				service := row(ref, "k")
+				if n := len(ref.assumptions); n > 0 {
+					service.Set("assumptions", int64(n))
 				}
+				threads := []any{}
+				for _, process := range ref.children {
+					for _, thread := range tree.refs[process].children {
+						th := tree.refs[thread]
+						line := row(th)
+						line.Set("process", process)
+						if detail < 3 {
+							line.Set("functions_total", int64(len(th.children)))
+						} else {
+							functions := []any{}
+							for _, fn := range th.children {
+								f := row(tree.refs[fn], "entry")
+								f.Set("steps", int64(len(tree.refs[fn].children)))
+								functions = append(functions, f)
+							}
+							line.Set("functions", functions)
+						}
+						threads = append(threads, line)
+					}
+				}
+				if detail < 2 && len(threads) > 0 {
+					service.Set("threads_total", int64(len(threads)))
+				} else if len(threads) > 0 {
+					service.Set("threads", threads)
+				}
+				services = append(services, service)
+			case UnitExchange:
+				exchanges = append(exchanges, row(ref, "a", "b"))
+			case UnitMeeting:
+				meetings = append(meetings, row(ref))
+			case UnitScenario:
+				scenarios = append(scenarios, row(ref))
 			}
-			if len(threads) > 0 {
-				service.Set("threads", threads)
-			}
-			services = append(services, service)
-		case UnitExchange:
-			exchanges = append(exchanges, brief(ref, "a", "b"))
-		case UnitMeeting:
-			meetings = append(meetings, brief(ref))
-		case UnitScenario:
-			scenarios = append(scenarios, brief(ref))
+		}
+		return py.NewDict("counts", counts, "services", services, "exchanges", exchanges, "meetings", meetings,
+			"scenarios", scenarios)
+	}
+	detail := 3
+	outline := build(detail)
+	for detail > 1 && Size(outline) > PageBudget {
+		detail--
+		outline = build(detail)
+	}
+	leftOut := []any{}
+	if detail < 3 && py.IntOr(counts.Value(UnitFunction), 0) > 0 {
+		leftOut = append(leftOut, UnitFunction)
+	}
+	if detail < 2 && py.IntOr(counts.Value(UnitThread), 0) > 0 {
+		leftOut = append(leftOut, UnitThread)
+	}
+	cut := false
+	if Size(outline) > PageBudget { // a model of hundreds of services: the lists themselves are cut
+		for _, list := range []struct {
+			key   string
+			share int
+		}{{"services", 55}, {"exchanges", 15}, {"meetings", 10}, {"scenarios", 20}} {
+			Shorten(outline, list.key, List(outline, list.key), PageBudget*list.share/100)
+			cut = cut || Has(outline, list.key+"_total")
 		}
 	}
-	outline := py.NewDict("counts", counts, "services", services, "exchanges", exchanges, "meetings", meetings,
-		"scenarios", scenarios)
+	if len(leftOut) > 0 {
+		outline.Set("left_out", leftOut)
+	}
 	if commit := model.Value("commit"); commit != nil && commit != "" {
 		outline.Set("commit", commit)
 	}
+	note := t(ctx, "This is the outline, not the model. Read one element with get_unit, search with list_units and "+
+		"change elements with propose_unit_change; get_units with full: true returns the whole model.")
+	if len(leftOut) > 0 || cut {
+		note += " " + t(ctx, "The outline of this model does not fit an answer whole: list_units with kind and under "+
+			"lists what it leaves out, in pages.")
+	}
 	return py.NewDict("project_id", projectID, "revision", revision, "source", source, "outline", outline,
-		"note", t(ctx, "This is the outline, not the model. Read one element with get_unit, search with list_units and "+
-			"change elements with propose_unit_change; get_units without outline returns the whole model.")), nil
+		"note", note), nil
 }
