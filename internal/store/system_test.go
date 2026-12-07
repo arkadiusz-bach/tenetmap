@@ -538,3 +538,42 @@ func TestADraftOfAProductFunctionIsADraftOfTheSystem(t *testing.T) {
 		t.Fatal("the preview lists the new product function in its group")
 	}
 }
+
+func TestTheOwnerEditsTheAssumptionsOfAServiceThroughADraft(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := Str(Dicts(List(tenetmapUnits(t), "services"))[0], "id")
+	node := Item(Index(List(data, "nodes")), "u-"+service)
+	unit := ojson.Clone(node.Value("unit")).(py.Dict)
+	unit.Set("as_meta", []any{py.NewDict("v", "plan", "src", "docs/plan.md")})
+	ops := []any{py.NewDict("op", "update", "kind", "node", "id", "u-"+service, "values",
+		py.NewDict("assumptions", []any{"Only one writer at a time."}, "unit", unit))}
+	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "Assumptions", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
+		t.Fatal(err)
+	}
+	read, err := Units(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range Dicts(List(read.Value("units").(py.Dict), "services")) {
+		if Str(s, "id") == service {
+			if got := JSON(s.Value("as")); got != `[{"v":"plan","src":"docs/plan.md","t":"Only one writer at a time."}]` {
+				t.Fatalf("the service carries the new assumption with its state and source: %s", got)
+			}
+			return
+		}
+	}
+	t.Fatal("the service is still in the model")
+}

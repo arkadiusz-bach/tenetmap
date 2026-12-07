@@ -15,7 +15,7 @@ import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMa
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import NavLab, { readNavVariant } from './NavLab.jsx';
-import { AssumptionEditor, FeatureEditor } from './SystemEdit.jsx';
+import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -1151,7 +1151,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
   );
 }
 
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption }) {
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1339,6 +1339,11 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           {stepAs.length ? stepAs.map((text, i) => <Assumption key={i} a={{ t: text, v: e.step.v, src: '' }} go={() => onSelect('as:' + e.address + ':' + i, 'assumptions')} />) : (
             <div className="sys-place">{t('The step has no assumptions of its own.')}</div>
           )}
+          {onEditElement && (
+            <div className="sys-edit-open">
+              <button type="button" className="btn small" onClick={() => onEditElement(e.address, e.title)}><Pencil size={14} /> {t('Edit the assumptions of the step')}</button>
+            </div>
+          )}
         </>
       )}
       {service && (service.as || []).length > 0 && (
@@ -1346,6 +1351,11 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           <summary>{t('Service: {name} ({count})', { name: service.n, count: service.as.length })}</summary>
           {service.as.map((a, i) => <Assumption key={i} a={a} go={() => onSelect('as:u-' + service.id + ':' + (a.id || i), 'assumptions')} />)}
         </details>
+      )}
+      {service && onEditElement && !e.step && (
+        <div className="sys-edit-open">
+          <button type="button" className="btn small" onClick={() => onEditElement('u-' + service.id, service.n)}><Pencil size={14} /> {t('Edit the assumptions of the service')}</button>
+        </div>
       )}
       <details open={!service}>
         <summary>{t('Project ({count})', { count: (ix.project.assumptions || []).length })}</summary>
@@ -2311,10 +2321,14 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       {panel && (
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask}
-          onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null} />
+          onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
+          onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null} />
       )}
       {edit?.kind === 'assumption' && (
         <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+      )}
+      {edit?.kind === 'element' && (
+        <ElementAssumptionsEditor project={project} address={edit.address} title={edit.title} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       {edit?.kind === 'feature' && (
         <FeatureEditor project={project} features={data.units.features} f={edit.f} onDraft={editDraft} onClose={() => setEdit(null)} />

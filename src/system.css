@@ -1407,3 +1407,27 @@ dialog.sys-edit {
   gap: 8px;
   margin: 6px 0 4px;
 }
+.sys-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+}
+.sys-edit-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: start;
+}
+.sys-edit-list li > .sys-edit-row {
+  grid-column: 1;
+}
+.sys-edit-list li > button {
+  grid-row: 1;
+  grid-column: 2;
+}
+.sys-edit-list textarea {
+  width: 100%;
+  font: inherit;
+}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import { freePosition } from './MapEditor.jsx';
@@ -268,6 +268,82 @@ export function FeatureEditor({ project, features, f, onDraft, onClose }) {
           <button type="submit" className={'btn small ' + (removing ? 'danger' : 'primary')} disabled={busy}>
             {removing ? t('Draft the removal') : t('Save as a draft')}
           </button>
+        </footer>
+        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+      </form>
+    </Dialog>
+  );
+}
+
+const STATES = [['kod', t('in the code')], ['plan', t('from the plan')], ['zal', t('assumed')], ['brak', t('not in the code')]];
+
+/** The own assumptions of a service or a step of the System. A service keeps the id, state and source of each beside
+ * its text (unit.as_meta, in the same order); a step keeps only texts. */
+export function ElementAssumptionsEditor({ project, address, title, onDraft, onClose }) {
+  const node = project.nodes.find((n) => n.id === address);
+  const service = address.startsWith('u-');
+  const meta = (service && node?.unit?.as_meta) || [];
+  const [rows, setRows] = useState(() =>
+    (node?.assumptions || []).map((text, i) => ({ t: text, ...(meta[i] || {}), key: i })));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!node) return null;
+  const change = (i, key, value) => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
+  const save = async (ev) => {
+    ev?.preventDefault();
+    setError('');
+    const kept = rows.map((r) => ({ ...r, t: r.t.trim() })).filter((r) => r.t);
+    const values = { assumptions: kept.map((r) => r.t) };
+    if (service) {
+      const asMeta = kept.map(({ t: _text, key: _key, ...rest }) => Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== '' && v != null)));
+      values.unit = { ...(node.unit || {}), as_meta: asMeta };
+    }
+    if (JSON.stringify(values.assumptions) === JSON.stringify(node.assumptions || []) &&
+      (!service || JSON.stringify(values.unit.as_meta) === JSON.stringify(meta))) return onClose();
+    setBusy(true);
+    try {
+      onDraft(await propose({
+        project_id: project.id, base_revision: project.revision,
+        operations: [{ op: 'update', kind: 'node', id: address, values }],
+        reason: t('Change the assumptions of {name}', { name: title }),
+      }));
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={t('Own assumptions: {name}', { name: title })} onClose={onClose}>
+      <form className="sys-edit-form" onSubmit={save}>
+        <p className="sys-flink-note">{service
+          ? t('The assumptions of the service: what holds for all of its threads and functions.')
+          : t('The assumptions of the step: what this step relies on.')}</p>
+        <ol className="sys-edit-list">
+          {rows.map((r, i) => (
+            <li key={r.key}>
+              <textarea rows={2} value={r.t} aria-label={t('Assumption {number}', { number: i + 1 })} onChange={(ev) => change(i, 't', ev.target.value)} />
+              {service && (
+                <div className="sys-edit-row">
+                  <select aria-label={t('State')} value={r.v || 'zal'} onChange={(ev) => change(i, 'v', ev.target.value)}>
+                    {STATES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+                  </select>
+                  <input aria-label={t('Source')} placeholder={t('Source, e.g. a file or a document')} value={r.src || ''} onChange={(ev) => change(i, 'src', ev.target.value)} />
+                </div>
+              )}
+              <button type="button" className="btn small" aria-label={t('Remove')} title={t('Remove')} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+            </li>
+          ))}
+        </ol>
+        <div>
+          <button type="button" className="btn small" onClick={() => setRows([...rows, { t: '', v: 'zal', key: Date.now() }])}>
+            <Plus size={14} /> {t('Add an assumption')}
+          </button>
+        </div>
+        {error && <p className="sys-err" role="alert">{error}</p>}
+        <footer className="sys-edit-actions">
+          <span />
+          <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
+          <button type="submit" className="btn small primary" disabled={busy}>{t('Save as a draft')}</button>
         </footer>
         <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
       </form>
