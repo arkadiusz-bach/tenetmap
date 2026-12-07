@@ -3,7 +3,7 @@ package store
 // The two states of an element of a model. Its life state says whether the thing exists: an idea, planned, being
 // built, live or retired; it is written in the model (life) and changes through a draft. Its verification state says
 // how far the description was checked against the code; nobody writes it, the server works it out. src/system.mjs
-// holds the same two rules for the views.
+// holds the same rule for the views, and testdata/unit-states.json is the table the tests of both sides read.
 //
 // Until the code index of the scan exists, the verification state comes from what the model says by hand: the state v
 // (kod: confirmed in the code, plan: from plans, zal: assumed, brak: not in the code) and the element's own reference
@@ -20,47 +20,65 @@ var UnitLives = []string{"idea", "planned", "building", "live", "retired"}
 
 var unitLives = set(UnitLives...)
 
+// unbuiltLives are the life states of an element that is not expected in the code.
+var unbuiltLives = set("idea", "planned", "retired")
+
 // UnitVerifications are the verification states of an element that should be in the code: confirmed there with its
 // own reference, anchored (it names a place in the code that nobody confirmed), unanchored (described without a place
 // in the code) and not_in_code (looked for and not found).
 var UnitVerifications = []string{"confirmed", "anchored", "unanchored", "not_in_code"}
 
-var unitVerifications = set(UnitVerifications...)
-
 // statedKinds are the kinds of elements that have the two states.
 var statedKinds = set(UnitService, UnitThread, UnitFunction, UnitStep, UnitExchange, UnitMeeting, UnitScenario)
 
-// UnitLife is the life state of an element: the one it names, else what its state v says. An element that is not in
-// the code (brak) without a life state of its own is planned; any other is live.
-func UnitLife(item py.Dict) string {
-	if life, ok := Get(item, "life").(string); ok && unitLives[life] {
-		return life
+// LifeAndVerification are the two states of an element of a kind, both "" for a kind without states (the root, a process, an
+// assumption). above is the life state of the element it stands under, "" without one.
+//
+// The life state is the one the element names. Without one, an element that is not in the code (v: brak) is planned;
+// an element under one that is not expected in the code (an idea, planned, retired) shares that state, as a step of a
+// planned function is planned too; any other is live.
+//
+// The verification state is "" when there is nothing to check: an element that is not expected in the code, and a
+// service that is an external system.
+func LifeAndVerification(kind string, item py.Dict, above string) (life, verification string) {
+	if !statedKinds[kind] {
+		return "", ""
 	}
-	if Get(item, "v") == "brak" {
-		return "planned"
+	v := Get(item, "v")
+	switch own, _ := Get(item, "life").(string); {
+	case unitLives[own]:
+		life = own
+	case v == "brak":
+		life = "planned"
+	case unbuiltLives[above]:
+		life = above
+	default:
+		life = "live"
 	}
-	return "live"
-}
-
-// UnitVerification is the verification state of an element, "" when there is nothing to check: an idea, a planned or
-// a retired element, and a service that is an external system.
-func UnitVerification(kind string, item py.Dict) string {
-	if !statedKinds[kind] || (kind == UnitService && Get(item, "k") == "zewn") {
-		return ""
-	}
-	switch UnitLife(item) {
-	case "idea", "planned", "retired":
-		return ""
+	if unbuiltLives[life] || (kind == UnitService && Get(item, "k") == "zewn") {
+		return life, ""
 	}
 	ref, _ := Get(item, "ref").(string)
 	anchored := strings.TrimSpace(ref) != ""
-	switch v := Get(item, "v"); {
+	switch {
 	case v == "brak":
-		return "not_in_code"
+		return life, "not_in_code"
 	case v == "kod" && anchored:
-		return "confirmed"
+		return life, "confirmed"
 	case anchored:
-		return "anchored"
+		return life, "anchored"
 	}
-	return "unanchored"
+	return life, "unanchored"
+}
+
+// states are the two states of an element in its place in the tree.
+func (tree *unitTree) states(ref *unitRef) (life, verification string) {
+	above := ""
+	for at := tree.refs[ref.parent]; at != nil; at = tree.refs[at.parent] {
+		if statedKinds[at.kind] { // a process has no states: its threads stand under its service
+			above, _ = tree.states(at)
+			break
+		}
+	}
+	return LifeAndVerification(ref.kind, ref.item, above)
 }

@@ -101,8 +101,9 @@ test('the lists count what the menu shows', () => {
   assert.equal(c.assumptions, 3);
   assert.deepEqual(assumptionRows(ix).map((r) => r.level), ['project', 'service', 'step']);
   const list = verificationList(ix);
-  assert.equal(list[0].v, 'zal', 'the least certain come first');
-  assert.equal(list.at(-1).v, 'kod');
+  assert.equal(list[0].verification, 'unanchored', 'the least certain come first');
+  assert.equal(list.at(-1).verification, 'confirmed');
+  assert.equal(c.unverified, list.length - 2, 'the service and the function are confirmed with their own places');
 });
 
 test('an empty model is an empty view', () => {

@@ -163,6 +163,45 @@ main:has(> .sys-page) {
   color: var(--sys-red);
   border-color: var(--sys-red);
 }
+/* The verification state of an element: confirmed, a place to confirm, no place, looked for and not found. */
+.sys-badge.c-confirmed {
+  color: #fff;
+  background: var(--accent);
+}
+:root[data-theme='dark'] .sys-badge.c-confirmed {
+  color: #10192a;
+}
+.sys-badge.c-anchored {
+  color: var(--sys-plan);
+  background: var(--sys-planbg);
+}
+.sys-badge.c-unanchored {
+  color: var(--sys-zal);
+  background: var(--sys-zalbg);
+  border: 1px dashed var(--sys-zal);
+}
+.sys-badge.c-not_in_code {
+  color: var(--sys-red);
+  border-color: var(--sys-red);
+}
+/* The life state of an element that does not simply work: calm, because a plan is no error. */
+.sys-badge.l-idea,
+.sys-badge.l-planned,
+.sys-badge.l-building,
+.sys-badge.l-live,
+.sys-badge.l-retired {
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px dotted var(--muted);
+}
+.sys-badge.l-building {
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: var(--accentbg);
+}
+.sys-badge.l-retired {
+  text-decoration: line-through;
+}
 .sys-empty {
   padding: 48px 24px;
   color: var(--muted);
@@ -251,6 +290,10 @@ main:has(> .sys-page) {
 }
 .sys-canvas svg .box.brak {
   stroke: var(--sys-red);
+  stroke-dasharray: 2 4;
+}
+.sys-canvas svg .box.unbuilt {
+  stroke: var(--muted);
   stroke-dasharray: 2 4;
 }
 .sys-canvas svg .clk {

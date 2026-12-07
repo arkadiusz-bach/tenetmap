@@ -7,7 +7,7 @@ import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
-  tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
+  tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
@@ -19,6 +19,7 @@ import { enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
+import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -256,6 +257,7 @@ const STATE_HINTS = {
   zal: t('Assumed in the model; to check against the code.'),
   brak: t('In the plan, not in the code yet.'),
 };
+// The state v of an assumption; an element shows its two states instead (ElementState).
 function StateBadge({ v }) {
   if (!STATE_LABELS[v]) return null;
   return <span className={'sys-badge s-' + v} title={STATE_HINTS[v]}>{STATE_LABELS[v]}</span>;
@@ -602,7 +604,7 @@ function Overview({ ix, ctx }) {
     const enters = Boolean(ctx.enter) && isProgram(s) && threads.length > 0;
     return (
       <g key={s.id} {...pick('u-' + s.id, { ...ctx, open: isProgram(s) ? ctx.open : null })}>
-        <rect className={'box' + stateClass(s.v)} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
+        <rect className={'box' + boxClass(describe(ix, 'u-' + s.id))} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
           strokeDasharray={ext || lib ? '6 5' : undefined} style={ext ? { fill: 'var(--soft)' } : undefined} />
         {!ext && <rect x={s.x} y={s.y} width="6" height={s.h} rx="3" fill={colorOf(s.id)} />}
         <text className="near" x={s.x + 18} y={s.y + 28} fontSize={ext ? 15 : 17} fontWeight="700">{s.n}</text>
@@ -673,7 +675,7 @@ function ServiceDiagram({ ix, s, ctx }) {
                 <g key={f}>
                   {j > 0 && !th.par && <path d={`M${p.x + CW / 2},${p.y - CG + 2}V${p.y - 3}`} className="arr" markerEnd="url(#sys-ah2)" />}
                   <g {...pick('f-' + f, ctx)}>
-                    <rect className={'box' + stateClass(F.v)} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
+                    <rect className={'box' + boxClass(describe(ix, 'f-' + f))} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
                     <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
                     <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, ctx.enter ? 25 : 30)}</text>
                     <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', ctx.enter ? 28 : 34)}</text>
@@ -750,7 +752,7 @@ function Activity({ ix, f, focus, ctx }) {
         const props = pick(a, ctx);
         return (
           <g key={a} {...props} className={props.className + (on ? ' sel' : '')} opacity={focus && focus !== i + 1 ? 0.45 : 1}>
-            <rect className={'box' + stateClass(s.v || 'zal') + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
+            <rect className={'box' + boxClass(describe(ix, a)) + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
             <text x={x + 10} y={y + 16} fontSize="10.5" className="mut">
               {i + 1}{s.dec ? ' · ◇ ' + short(s.dec, 16) : ''}{s.sync ? ' · ◆' : ''}
             </text>
@@ -1301,7 +1303,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       </div>
       <div className="sys-kind">
         {isPage && t('About the page') + ' · '}
-        {e.kindText || kindLabel(e)} <StateBadge v={e.v} />
+        {e.kindText || kindLabel(e)} <ElementState e={e} />
       </div>
       <h3>{e.title}</h3>
       {e.place && (
@@ -1428,7 +1430,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           )}
         </>
       )}
-      {e.check && (e.v !== 'kod' || (e.kind === 'step' && !e.ref)) && CHECKS[e.check] && (
+      {e.check && e.verification && e.verification !== 'confirmed' && CHECKS[e.check] && (
         <>
           <h5>{t('To verify with the code')}</h5>
           <div className="sys-as zal">{CHECKS[e.check]}</div>
@@ -2006,7 +2008,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           <td className="num">{rel}</td>
           <td className="num">{(s.as || []).length || ''}</td>
           <td className="num">{count || ''}</td>
-          <td><StateBadge v={s.v} /></td>
+          <td><ElementState e={describe(ix, 'u-' + s.id)} /></td>
         </tr>
       );
     };
@@ -2237,28 +2239,39 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
     };
   } else if (route === 'verification') {
-    const every = verificationList(ix);
+    // What should be in the code, the least certain first; below it what is not expected there, which nobody has to
+    // check: ideas, planned and retired elements.
     const words = filters.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    const list = every.filter((e) => inScope(ix, e.address, filters.scope) &&
-      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w)));
-    const done = list.filter((e) => e.v === 'kod').length;
+    const shown = (e) => inScope(ix, e.address, filters.scope) &&
+      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w));
+    const every = verificationList(ix);
+    const later = unbuiltList(ix);
+    const list = every.filter(shown);
+    const unbuilt = later.filter(shown);
+    const done = list.filter((e) => e.verification === 'confirmed').length;
+    const row = (e) => (
+      <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
+        <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
+        <td>{kindLabel(e)}</td>
+        <td><ElementState e={e} /></td>
+        <td>{e.ref ? <code>{e.ref}</code> : (e.verification && CHECKS[e.check]) || ''}</td>
+      </tr>
+    );
     pg = {
       title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
-      lead: t('“In the code” has a file and line; “not in the code” is only planned; “from the plan” and “assumed” wait for a check.') +
+      lead: t('What should be in the code, the least certain first. “Confirmed” has its own file and line; “to confirm” names a place nobody checked; “no reference” has none. Ideas, planned and retired elements stand below and do not count.') +
         (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
-      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length} total={every.length} levels={false} />,
+      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length + unbuilt.length} total={every.length + later.length} levels={false} />,
       body: (
         <table className="sys-table">
           <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
           <tbody>
-            {list.map((e) => (
-              <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
-                <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
-                <td>{kindLabel(e)}</td>
-                <td><StateBadge v={e.v} /></td>
-                <td>{e.ref ? <code>{e.ref}</code> : CHECKS[e.check] || ''}</td>
-              </tr>
-            ))}
+            {unbuilt.length > 0 && <tr className="grp"><td colSpan="4">{t('Expected in the code: {count}', { count: list.length })}</td></tr>}
+            {list.map(row)}
+            {unbuilt.length > 0 && (
+              <tr className="grp"><td colSpan="4">{t('Planned, ideas and retired: {count}. Nothing here waits for a check.', { count: unbuilt.length })}</td></tr>
+            )}
+            {unbuilt.map(row)}
           </tbody>
         </table>
       ),
@@ -2281,10 +2294,16 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       {pg.entry && <> {t('Entry point:')} <code>{pg.entry}</code>.</>}
     </>
   );
-  const legend = (
+  // The assumptions carry their state v; every other page shows the two states of the elements.
+  const legend = route === 'assumptions' ? (
     <div className="sys-legend">
       <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
       <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
+    </div>
+  ) : (
+    <div className="sys-legend">
+      <CheckBadge state="confirmed" /> {t('its own file and line, checked')} · <CheckBadge state="anchored" /> {t('a place nobody confirmed')} ·{' '}
+      <CheckBadge state="unanchored" /> {t('no place in the code')} · <LifeBadge life="planned" /> {t('not built yet')}
     </div>
   );
   // The diagrams of the System (overview, service, thread, function, step) share one canvas that zooms between them.

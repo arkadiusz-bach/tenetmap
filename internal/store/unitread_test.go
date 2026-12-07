@@ -204,11 +204,19 @@ func TestAListOfElementsFiltersAndPages(t *testing.T) {
 		t.Fatalf("the second page repeats the first: %v", b)
 	}
 	// The states: what the model says by hand until the scan of the code exists.
+	// A planned element is one that is not in the code (v: brak) or stands under one, and has nothing to check.
 	planned := list(UnitQuery{Life: "planned"})
+	own := 0
 	for _, row := range Dicts(List(planned, "units")) {
-		if row.Value("v") != "brak" || row.Value("verification") != nil {
+		if row.Value("verification") != nil {
 			t.Fatalf("a planned element: %v", JSON(row))
 		}
+		if row.Value("v") == "brak" {
+			own++
+		}
+	}
+	if total := py.IntOr(planned.Value("total"), 0); own != 3 || total != 10 {
+		t.Fatalf("%d planned elements, %d of them not in the code by their own state", total, own)
 	}
 	confirmed := list(UnitQuery{Verification: "confirmed", Kind: "function"})
 	for _, row := range Dicts(List(confirmed, "units")) {

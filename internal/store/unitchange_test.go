@@ -338,7 +338,7 @@ func TestElementsAreAddedMovedAndRemoved(t *testing.T) {
 	if scenario == nil || JSON(scenario.Value("m")) != `[["srv","mail","queue","mail-notify",3],["srv","mail","first","mail-notify",1]]` {
 		t.Fatalf("the scenario: %v", JSON(scenario))
 	}
-	if service := byID(List(model, "services"), "mail"); UnitLife(service) != "planned" || len(List(service, "as")) != 1 {
+	if service := byID(List(model, "services"), "mail"); service.Value("life") != "planned" || len(List(service, "as")) != 1 {
 		t.Fatalf("the new service: %v", JSON(service))
 	}
 

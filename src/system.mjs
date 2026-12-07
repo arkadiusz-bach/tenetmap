@@ -11,6 +11,12 @@
 export const UNIT_ANCHOR = 'unit:';
 export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features', 'history'];
 export const STATES = ['brak', 'zal', 'plan', 'kod'];
+/** The life states of an element, from the first thought to the end. */
+export const LIVES = ['idea', 'planned', 'building', 'live', 'retired'];
+/** The verification states of an element that should be in the code, least certain first. */
+export const VERIFICATIONS = ['not_in_code', 'unanchored', 'anchored', 'confirmed'];
+const STATED = ['service', 'thread', 'function', 'step', 'exchange', 'meeting', 'scenario'];
+const UNBUILT = ['idea', 'planned', 'retired'];
 
 export const unitAnchor = (address) => UNIT_ANCHOR + address;
 export const isUnitAnchor = (anchor) => typeof anchor === 'string' && /^unit:[uftkxws]-[A-Za-z0-9_.-]+$/.test(anchor);
@@ -19,6 +25,25 @@ export const isUnitAnchor = (anchor) => typeof anchor === 'string' && /^unit:[uf
  * and edges of the map with their addresses as ids, so a task pinned to one by its bare id shows there too.
  */
 export const anchorAddress = (anchor) => (isUnitAnchor(anchor) ? anchor.slice(UNIT_ANCHOR.length) : anchor);
+
+/**
+ * The two states of an element of a kind, as internal/store/unitstate.go works them out; the tests of both sides
+ * read one table (internal/store/testdata/unit-states.json). life says whether the thing exists; verification how
+ * far its description was checked against the code, null when there is nothing to check; both are null for a kind
+ * without states. above is the life state of the element it stands under.
+ *
+ * The life state is the one the element names. Without one, an element that is not in the code (v: brak) is
+ * planned; one under an element that is not expected in the code (an idea, planned, retired) shares that state; any
+ * other is live. An element that is not expected in the code, and an external system, have nothing to check.
+ */
+export function unitStates(kind, item, above) {
+  if (!STATED.includes(kind)) return { life: null, verification: null };
+  const v = item?.v;
+  const life = LIVES.includes(item?.life) ? item.life : v === 'brak' ? 'planned' : UNBUILT.includes(above) ? above : 'live';
+  if (UNBUILT.includes(life) || (kind === 'service' && item?.k === 'zewn')) return { life, verification: null };
+  const anchored = typeof item?.ref === 'string' && item.ref.trim() !== '';
+  return { life, verification: v === 'brak' ? 'not_in_code' : v === 'kod' && anchored ? 'confirmed' : anchored ? 'anchored' : 'unanchored' };
+}
 
 /** The address of the step at place i (0-based) of a function. */
 export const stepAddress = (f, i) => f?.steps?.[i]?.id || 'k-' + f?.id + '-' + (i + 1);
@@ -51,6 +76,10 @@ export function indexUnits(units = {}) {
 export const threadsOf = (service) => (service?.procs || []).flatMap((p) => (p.threads || []).map((t) => ({ ...t, proc: p })));
 export const threadOf = (ix, serviceId, threadId) => threadsOf(ix.service.get(serviceId)).find((t) => t.id === threadId);
 export const isProgram = (service) => service?.k === 'usluga';
+
+// The states of a thread and of a function in their places: each under the life state of the element above it.
+const threadStates = (service, thread) => unitStates('thread', thread, unitStates('service', service).life);
+const functionStates = (ix, f) => unitStates('function', f, threadStates(ix.service.get(f.svc), threadOf(ix, f.svc, f.th)).life);
 
 /** The route of the view from a location hash: a list route or an address; the overview when unknown. */
 export function routeOf(hash) {
@@ -105,7 +134,7 @@ export function describe(ix, address) {
     if (!s) return null;
     const threads = threadsOf(s);
     return {
-      address, kind: 'service:' + s.k, title: s.n, v: s.v, service: isProgram(s) ? id : null, ref: s.ref,
+      address, kind: 'service:' + s.k, title: s.n, v: s.v, ...unitStates('service', s), service: isProgram(s) ? id : null, ref: s.ref,
       text: s.tech, run: s.run, where: s.where, code: s.code, tests: s.tests, threads: threads.length,
       functions: threads.reduce((n, t) => n + (t.f || []).length, 0), place: [overview], open: isProgram(s) ? address : null,
       check: isProgram(s) ? 'service' : s.k === 'lib' ? 'library' : '',
@@ -117,7 +146,7 @@ export function describe(ix, address) {
       const t = threadOf(ix, s.id, id.slice(s.id.length + 1));
       if (!t) continue;
       return {
-        address, kind: 'thread', title: t.n, v: t.v || 'zal', ref: t.ref, service: s.id, text: t.d, note: t.note,
+        address, kind: 'thread', title: t.n, v: t.v || 'zal', ...threadStates(s, t), ref: t.ref, service: s.id, text: t.d, note: t.note,
         parallel: Boolean(t.par), functions: (t.f || []).length, features: t.features,
         place: [overview, ['u-' + s.id, s.n], [null, t.proc.n]], open: 'u-' + s.id, check: 'thread',
       };
@@ -130,7 +159,7 @@ export function describe(ix, address) {
     const s = ix.service.get(f.svc);
     const t = threadOf(ix, f.svc, f.th);
     return {
-      address, kind: 'function', title: f.n, v: f.v, service: f.svc, text: f.goal, entry: f.entry, ref: f.ref,
+      address, kind: 'function', title: f.n, v: f.v, ...functionStates(ix, f), service: f.svc, text: f.goal, entry: f.entry, ref: f.ref,
       steps: (f.steps || []).length, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th]], open: address,
       check: 'function',
     };
@@ -145,7 +174,7 @@ export function describe(ix, address) {
     const t = threadOf(ix, f.svc, f.th);
     return {
       address, kind: 'step', number: n, of: f.steps.length, title: step.n, v: step.v || 'zal',
-      ref: step.ref || null, fnRef: f.ref || null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
+      ...unitStates('step', step, functionStates(ix, f).life), ref: step.ref || null, fnRef: f.ref || null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
       decision: step.dec, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th], ['f-' + f.id, f.n]],
       open: address, check: 'step',
     };
@@ -157,13 +186,16 @@ export function describe(ix, address) {
     const b = ix.service.get(x.b);
     return {
       address, kind: 'exchange', title: (a?.n || x.a) + (x.both ? ' ⇄ ' : ' → ') + (b?.n || x.b), v: x.v || 'zal',
-      text: x.pr + ': ' + x.w + '.', exchange: x, place: [overview], check: 'exchange',
+      ...unitStates('exchange', x), text: x.pr + ': ' + x.w + '.', exchange: x, place: [overview], check: 'exchange',
     };
   }
   if (k === 'w') {
     const s = ix.scenario.get(id);
     if (!s) return null;
-    return { address, kind: 'scenario', title: s.n, v: s.v || 'zal', text: s.d, place: [overview], open: address, check: 'scenario' };
+    return {
+      address, kind: 'scenario', title: s.n, v: s.v || 'zal', ...unitStates('scenario', s), text: s.d, place: [overview],
+      open: address, check: 'scenario',
+    };
   }
   if (k === 's') {
     const y = ix.meeting.get(id);
@@ -172,7 +204,8 @@ export function describe(ix, address) {
     const a = threadOf(ix, svc?.id, y.a[0]);
     const b = threadOf(ix, svc?.id, y.b[0]);
     return {
-      address, kind: 'meeting', title: (a?.n || y.a[0]) + ' ↔ ' + (b?.n || y.b[0]), v: y.v || 'zal', service: svc?.id,
+      address, kind: 'meeting', title: (a?.n || y.a[0]) + ' ↔ ' + (b?.n || y.b[0]), v: y.v || 'zal', ...unitStates('meeting', y),
+      service: svc?.id,
       text: y.t, mechanism: y.k, meeting: y, place: [overview, ['u-' + svc?.id, svc?.n]], open: svc ? 'u-' + svc.id : null,
       check: 'meeting',
     };
@@ -210,8 +243,8 @@ export function tasksAt(ix, tasks, address, deep = false) {
   return (tasks || []).filter((task) => (task.anchors || []).some((a) => wanted.has(anchorAddress(a))));
 }
 
-/** Every element of the model with its state, for the verification list: least certain first. */
-export function verificationList(ix) {
+/** Every element of the model that has the two states, as describe shows it, in the order of the model. */
+function statedElements(ix) {
   const list = [];
   for (const s of ix.services) if (s.k !== 'zewn') list.push(describe(ix, 'u-' + s.id));
   for (const s of ix.services) for (const t of threadsOf(s)) list.push(describe(ix, 't-' + s.id + '-' + t.id));
@@ -222,8 +255,18 @@ export function verificationList(ix) {
   }
   for (const x of ix.exchanges) list.push(describe(ix, x.id));
   for (const s of ix.scenarios) list.push(describe(ix, 'w-' + s.id));
-  const rank = (v) => (STATES.includes(v) ? STATES.indexOf(v) : 1);
-  return list.filter(Boolean).sort((a, b) => rank(a.v) - rank(b.v));
+  return list.filter(Boolean);
+}
+
+/** The elements that should be in the code, for the verification list: least certain first. */
+export function verificationList(ix) {
+  const rank = (e) => VERIFICATIONS.indexOf(e.verification);
+  return statedElements(ix).filter((e) => e.verification).sort((a, b) => rank(a) - rank(b));
+}
+
+/** The elements that are not expected in the code: ideas, planned and retired ones. Nothing of them waits for a check. */
+export function unbuiltList(ix) {
+  return statedElements(ix).filter((e) => UNBUILT.includes(e.life));
 }
 
 /** Assumptions on their three levels: project, service and step, each with where it stands. */
@@ -325,7 +368,7 @@ export function counts(ix) {
     exchanges: ix.exchanges.length,
     scenarios: ix.scenarios.length,
     assumptions: assumptionRows(ix).length,
-    unverified: verificationList(ix).filter((e) => e.v !== 'kod').length,
+    unverified: verificationList(ix).filter((e) => e.verification !== 'confirmed').length,
     steps: ix.functions.reduce((n, f) => n + (f.steps || []).length, 0),
   };
 }

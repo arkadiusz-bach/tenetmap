@@ -68,13 +68,14 @@ func unitFields(ref *unitRef) py.Dict {
 	return fields
 }
 
-// states adds the life state and the verification state of an element to a row.
-func (ref *unitRef) states(row py.Dict) {
-	if !statedKinds[ref.kind] {
+// setStates adds the life state and the verification state of an element to a row.
+func (tree *unitTree) setStates(ref *unitRef, row py.Dict) {
+	life, verification := tree.states(ref)
+	if life == "" {
 		return
 	}
-	row.Set("life", UnitLife(ref.item))
-	if verification := UnitVerification(ref.kind, ref.item); verification != "" {
+	row.Set("life", life)
+	if verification != "" {
 		row.Set("verification", verification)
 	} else {
 		row.Set("verification", nil)
@@ -82,9 +83,9 @@ func (ref *unitRef) states(row py.Dict) {
 }
 
 // unitRow is what a list shows of an element.
-func unitRow(ref *unitRef) py.Dict {
+func unitRow(tree *unitTree, ref *unitRef) py.Dict {
 	row := py.NewDict("address", ref.address, "kind", ref.kind, "title", ref.title(), "parent", ref.parent)
-	ref.states(row)
+	tree.setStates(ref, row)
 	// What tells elements apart in a list: the state, the place in the code, the entry of a function and the source
 	// of an assumption.
 	for _, field := range []string{"v", "ref", "entry", "src"} {
@@ -111,7 +112,7 @@ func unitView(tree *unitTree, ref *unitRef, depth int, changed map[string]int64)
 	if ref.parent == "" {
 		view.Set("parent", nil)
 	}
-	ref.states(view)
+	tree.setStates(ref, view)
 	if changed != nil {
 		if revision, known := changed[ref.node()]; known {
 			view.Set("changed_revision", revision)
@@ -121,7 +122,7 @@ func unitView(tree *unitTree, ref *unitRef, depth int, changed map[string]int64)
 	if len(ref.assumptions) > 0 {
 		rows := []any{}
 		for _, address := range ref.assumptions {
-			rows = append(rows, unitRow(tree.refs[address]))
+			rows = append(rows, unitRow(tree, tree.refs[address]))
 		}
 		view.Set("assumptions", rows)
 	}
@@ -200,7 +201,7 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 	if service := tree.service(ref.address); service != nil && service != ref && ref.kind != UnitAssumption {
 		rows := []any{}
 		for _, a := range service.assumptions {
-			rows = append(rows, unitRow(tree.refs[a]))
+			rows = append(rows, unitRow(tree, tree.refs[a]))
 		}
 		around.Set("service", rows)
 	}
@@ -447,11 +448,11 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 		if kind != "" && ref.kind != kind {
 			continue
 		}
-		if life != "" && (!statedKinds[ref.kind] || UnitLife(ref.item) != life) {
-			continue
-		}
-		if verification != "" && UnitVerification(ref.kind, ref.item) != verification {
-			continue
+		if life != "" || verification != "" {
+			is, checked := tree.states(ref)
+			if (life != "" && is != life) || (verification != "" && checked != verification) {
+				continue
+			}
 		}
 		if len(words) > 0 {
 			text := unitText(ref)
@@ -464,7 +465,7 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 			}
 		}
 		if total >= start && int64(len(rows)) < limit {
-			rows = append(rows, unitRow(ref))
+			rows = append(rows, unitRow(tree, ref))
 		}
 		total++
 	}
@@ -496,7 +497,7 @@ func UnitsOutline(ctx context.Context, projectID string) (py.Dict, error) {
 	}
 	brief := func(ref *unitRef, fields ...string) py.Dict {
 		row := py.NewDict("address", ref.address, "title", ref.title())
-		ref.states(row)
+		tree.setStates(ref, row)
 		for _, field := range fields {
 			if v, has := ref.item.Get(field); has && v != nil && v != "" {
 				row.Set(field, ojson.Clone(v))
