@@ -24,7 +24,7 @@ import ProjectSwitcher from './ProjectSwitcher.jsx';
 import ProjectSettings from './ProjectSettings.jsx';
 import UserMenu from './UserMenu.jsx';
 import InboxMenu from './InboxMenu.jsx';
-import { popstateAction } from './address.mjs';
+import { popstateAction, projectToOpen, stateQuery } from './address.mjs';
 import TaskBoard from './TaskBoard.jsx';
 import './sidebarExplorer.css';
 import MembersPage, { MembersIcon } from './Members.jsx';
@@ -190,7 +190,8 @@ function Modal({ title, children, onClose, docked = false, actions = null }) {
   );
 }
 function App() {
-  const [pid, setPid] = useState(query.get('project') || 'orders'),
+  // The open project; null until the first read of the state when the address names none.
+  const [pid, setPid] = useState(query.get('project') || null),
     [snapshot, setSnapshot] = useState(null),
     [page, setPage] = useState(entryPage),
     [modal, setModal] = useState(''),
@@ -306,10 +307,7 @@ function App() {
   }, [notice]);
   const received = useRef(null);
   async function reload(id = latestPid.current) {
-    const requested = id ?? 'orders';
-    const params = new URLSearchParams({ project: requested });
-    if (received.current?.requested_id === requested) params.set('since', received.current.generation);
-    const data = await api('/api/state?' + params);
+    const data = await api('/api/state?' + stateQuery(id, received.current));
     if (latestPid.current !== id) return;
     if (
       !data.unchanged &&
@@ -317,12 +315,12 @@ function App() {
     ) {
       received.current = data;
       setSnapshot(data);
-      if (!id || !data.project) {
-        // A project that is gone (or was never there) gives way to the first one, unless a draft of a new project
-        // is open: its project exists only once the draft is approved.
-        const nextId = data.projects[0]?.id ?? null;
-        const drafted = data.proposals.some((p) => p.project_id === id && ['pending', 'changes_requested'].includes(p.status));
-        if (!drafted && nextId !== id) switchProject(nextId, false);
+      // An address without a project opens the first one, on the page it asked for. A project that is gone gives way
+      // to the first one, unless a draft of a new project is open: its project exists only once the draft is approved.
+      const next = projectToOpen(data, id, entryDraftRef.current);
+      if (next !== undefined) {
+        if (id) switchProject(next, false);
+        else openFirstProject(next);
       }
     }
   }
@@ -373,7 +371,7 @@ function App() {
   const [agentOpen, setAgentOpen] = useState(false);
   function navigate(p) {
     if (p !== page || new URLSearchParams(location.search).get('page') !== p)
-      setAddress('pushState', '/?' + new URLSearchParams({ project: pid, page: p }));
+      setAddress('pushState', '/?' + new URLSearchParams(pid ? { project: pid, page: p } : { page: p }));
     setPage(p);
     setMenu(false);
     setError('');
@@ -388,13 +386,23 @@ function App() {
     setModal('');
     setAddress(remember ? 'pushState' : 'replaceState', id ? '/?' + new URLSearchParams({ project: id, page: 'system' }) : '/');
   }
-  // A draft opens over the System, on its Proposals page, where it is decided.
-  function showDraftInSystem(projectId, id) {
+  // The address named no project: the first one opens on the page and the place of the System the address asked for.
+  function openFirstProject(id) {
+    latestPid.current = id;
+    setPid(id);
+    const asked = new URLSearchParams(location.search);
+    asked.set('project', id);
+    asked.set('page', page);
+    setAddress('replaceState', '/?' + asked + location.hash);
+  }
+  // A draft opens over the System, on its Proposals page, where it is decided. remember false: the address that led
+  // here named no project, so the project of the draft takes its place in the history of the browser.
+  function showDraftInSystem(projectId, id, remember = true) {
     setModal('');
     setMenu(false);
     showSystemDraft(projectId, id);
     if (projectId !== pid) {
-      switchProject(projectId);
+      switchProject(projectId, remember);
       setTimeout(() => (location.hash = 'proposals'), 0);
       return;
     }
@@ -441,7 +449,7 @@ function App() {
     const id = entryDraftRef.current;
     entryDraftRef.current = null;
     const found = snapshot.proposals.find((p) => p.id === id);
-    if (found) showDraftInSystem(found.project_id, id);
+    if (found) showDraftInSystem(found.project_id, id, Boolean(pid));
     else {
       // The preview the link started would show only "not found" on every page of the System, also after a reload.
       dropSystemDraft(id);
@@ -604,7 +612,7 @@ function App() {
         aria-label={t('Navigation of the project')}
         className={'sidebar ' + (menu ? 'mobile-open' : '')}
       >
-        <a className="brand" href={'/?' + new URLSearchParams({ project: pid }) + '#overview'} title={t('Architecture')}
+        <a className="brand" href={(pid ? '/?' + new URLSearchParams({ project: pid }) : '/') + '#overview'} title={t('Architecture')}
           onClick={(ev) => {
             if (ev.ctrlKey || ev.metaKey || ev.shiftKey || emptyWorkspace) return;
             ev.preventDefault();
@@ -617,7 +625,7 @@ function App() {
         </a>
         <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
-        {!emptyWorkspace && (
+        {!emptyWorkspace && pid && (
           <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
             active={page === 'system'}
             onOpen={(route) => {
@@ -743,7 +751,7 @@ function App() {
               {notice}
             </div>
           )}
-          {!snapshot ? (
+          {!snapshot || (!pid && !emptyWorkspace) ? (
             <div className="loading">
               <LoaderCircle size={22} /> {t('Loading the project…')}
             </div>
