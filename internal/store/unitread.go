@@ -14,10 +14,11 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-// The limits of a list of elements and of the depth of one element.
+// The limits of a list of elements, of the depth of one element, and of the drafts and the tasks one element lists.
 const (
 	UnitsListLimit, UnitsListMax = 50, 200
 	UnitDepthMax                 = 2
+	UnitWorkMax                  = 20
 )
 
 // systemModel reads the model of a project and the document it lives in: the map once the project moved into the
@@ -146,7 +147,10 @@ func noSystem(ctx context.Context, address string) error {
 
 // GetUnit is one element of the model by services with what an agent needs to work on it: its own fields, the
 // elements above it, those below it down to depth levels (0 to 2, 1 when nil), the assumptions around it, the open
-// drafts that change it and the open tasks pinned to it or below it. The address may carry the prefix unit:.
+// drafts that change it and the open tasks pinned to it or below it. Of the drafts and of the tasks it lists up to
+// UnitWorkMax, those at the element itself first, with drafts_total and tasks_total when a list is cut. An
+// assumption of a service lives on its service: its drafts are those that change the assumptions of the service,
+// its tasks those pinned to the service itself. The address may carry the prefix unit:.
 func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict, error) {
 	given, ok := address.(string)
 	if !ok || given == "" {
@@ -211,42 +215,65 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 		i18n.P{"address": ref.node()}))
 	out.Set("assumptions", around)
 
+	own := ref.kind == UnitAssumption
 	inside := map[string]bool{ref.node(): true}
-	for _, a := range tree.below(ref.node()) {
-		inside[a] = true
+	if !own {
+		for _, a := range tree.below(ref.node()) {
+			inside[a] = true
+		}
 	}
 	drafts, tasks := []any{}, []any{}
 	if data != nil {
-		if drafts, err = unitDrafts(ctx, projectID, tree, inside); err != nil {
+		if drafts, err = unitDrafts(ctx, projectID, tree, ref.node(), inside, own); err != nil {
 			return nil, err
 		}
 		find := inTables(Index(List(data, "nodes")), Index(List(data, "edges")))
+		below := []any{}
 		for _, task := range Dicts(List(data, "tasks")) {
 			if task.Value("status") == "done" {
 				continue
 			}
+			row := py.NewDict("id", task.Value("id"), "label", task.Value("label"), "status", task.Value("status"),
+				"owner", task.Value("owner"), "anchors", task.Value("anchors"))
+			at, under := false, false
 			for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
-				if inside[anchorTarget(find, anchor)] {
-					tasks = append(tasks, py.NewDict("id", task.Value("id"), "label", task.Value("label"),
-						"status", task.Value("status"), "owner", task.Value("owner"), "anchors", task.Value("anchors")))
-					break
-				}
+				target := anchorTarget(find, anchor)
+				at = at || target == ref.node()
+				under = under || inside[target]
+			}
+			if at {
+				tasks = append(tasks, row)
+			} else if under {
+				below = append(below, row)
 			}
 		}
+		tasks = append(tasks, below...)
 	}
-	out.Set("drafts", drafts)
-	out.Set("tasks", tasks)
+	// A list that is cut says how many it left out: the number of all comes beside it.
+	for _, list := range []struct {
+		name string
+		rows []any
+	}{{"drafts", drafts}, {"tasks", tasks}} {
+		if len(list.rows) > UnitWorkMax {
+			out.Set(list.name, list.rows[:UnitWorkMax])
+			out.Set(list.name+"_total", int64(len(list.rows)))
+		} else {
+			out.Set(list.name, list.rows)
+		}
+	}
 	return out, nil
 }
 
 // unitDrafts are the open drafts that change one of the given elements of the map or add an element under one of
-// them, newest first, each with the addresses it touches there.
-func unitDrafts(ctx context.Context, projectID string, tree *unitTree, inside map[string]bool) ([]any, error) {
+// them, each with the addresses it touches there: those that change the element at itself first, then the others,
+// in the order of the list of drafts. With own only a change of the assumptions that element keeps counts: an
+// assumption of a service is read, and its service holds it.
+func unitDrafts(ctx context.Context, projectID string, tree *unitTree, at string, inside map[string]bool, own bool) ([]any, error) {
 	all, err := Proposals(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	out := []any{}
+	first, rest := []any{}, []any{}
 	for _, p := range Dicts(all) {
 		if !openStates[py.Str(p.Value("status"))] {
 			continue
@@ -257,7 +284,21 @@ func unitDrafts(ctx context.Context, projectID string, tree *unitTree, inside ma
 				parents[Str(change, "id")] = Str(after, "parent")
 			}
 		}
-		touches := func(id string) bool {
+		touches := func(change py.Dict) bool {
+			id := Str(change, "id")
+			if own {
+				before, _ := change.Value("before").(py.Dict)
+				after, _ := change.Value("after").(py.Dict)
+				if id != at || before == nil || after == nil {
+					return id == at
+				}
+				for _, field := range changedFields(before, after) {
+					if field == "assumptions" || field == "unit.as_meta" {
+						return true
+					}
+				}
+				return false
+			}
 			for depth := 0; id != "" && depth < 64; depth++ {
 				if inside[id] {
 					return true
@@ -271,9 +312,11 @@ func unitDrafts(ctx context.Context, projectID string, tree *unitTree, inside ma
 			return false
 		}
 		addresses := []any{}
+		here := false
 		for _, change := range Dicts(List(p, "changes")) {
-			if id := Str(change, "id"); change.Value("kind") != "task" && touches(id) {
-				addresses = append(addresses, id)
+			if change.Value("kind") != "task" && touches(change) {
+				addresses = append(addresses, change.Value("id"))
+				here = here || Str(change, "id") == at
 			}
 		}
 		if len(addresses) == 0 {
@@ -285,9 +328,13 @@ func unitDrafts(ctx context.Context, projectID string, tree *unitTree, inside ma
 		if task := p.Value("task_id"); task != nil {
 			draft.Set("task_id", task)
 		}
-		out = append(out, draft)
+		if here {
+			first = append(first, draft)
+		} else {
+			rest = append(rest, draft)
+		}
 	}
-	return out, nil
+	return append(first, rest...), nil
 }
 
 // UnitQuery narrows a list of elements; every field is optional.

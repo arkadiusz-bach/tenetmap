@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,11 +81,89 @@ func TestOneElementReadsWithWhatIsAroundIt(t *testing.T) {
 		t.Fatalf("an assumption of a service: %v %v", err, JSON(assumption))
 	}
 
+	// An assumption lives on its service: the tasks at it are those pinned to the service itself, not the ones
+	// pinned somewhere below the service.
+	if _, err := CreateTask(ctx, id, "t-service", "Pinned to the service", "agent-a",
+		NewTask{Anchors: []any{"unit:u-srv"}, Description: "Goal.", Criteria: "A test."}); err != nil {
+		t.Fatal(err)
+	}
+	if assumption, err = GetUnit(ctx, id, "u-srv/U-srv-1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if tasks := Dicts(List(assumption, "tasks")); len(tasks) != 1 || Str(tasks[0], "id") != "t-service" {
+		t.Fatalf("the tasks at an assumption of a service: %v", JSON(assumption.Value("tasks")))
+	}
+	if service, err = GetUnit(ctx, id, "u-srv", int64(0)); err != nil {
+		t.Fatal(err)
+	}
+	if tasks := Dicts(List(service, "tasks")); len(tasks) != 2 || Str(tasks[0], "id") != "t-service" || Has(service, "tasks_total") {
+		t.Fatalf("the tasks at and below a service, its own first: %v", JSON(service.Value("tasks")))
+	}
+
 	if _, err := GetUnit(ctx, id, "f-no-such", nil); !apperr.Is(err, apperr.NotFound) {
 		t.Fatalf("an unknown address: %v", err)
 	}
 	if _, err := GetUnit(ctx, id, "f-srv-http-claim", int64(3)); !apperr.Is(err, apperr.Invalid) {
 		t.Fatalf("a depth beyond the limit: %v", err)
+	}
+}
+
+// The answer about one element does not grow with the work of the project: it lists up to UnitWorkMax drafts and
+// tasks, those at the element itself first, and says how many there are.
+func TestTheWorkAtAnElementIsBounded(t *testing.T) {
+	ctx, id := systemProject(t)
+	_, revision := currentModel(t, ctx, id)
+	steps := []string{"k-srv-http-claim-1", "k-srv-http-claim-2", "k-srv-http-claim-3", "k-srv-http-claim-4"}
+	var own py.Dict
+	for i := 0; i < UnitWorkMax+3; i++ {
+		step := steps[i%len(steps)]
+		if _, err := CreateTask(ctx, id, "t-below-"+strconv.Itoa(i), "Below the function", "agent-a",
+			NewTask{Anchors: []any{"unit:" + step}, Description: "Goal.", Criteria: "A test."}); err != nil {
+			t.Fatal(err)
+		}
+		mustChange(t, ctx, id, "agent-a", revision, op("update", step, "values", values("note", "Draft "+strconv.Itoa(i))))
+		if i != 5 {
+			continue
+		}
+		// The task and the draft of the function itself are neither the oldest nor the newest.
+		if _, err := CreateTask(ctx, id, "t-at", "At the function", "agent-a",
+			NewTask{Anchors: []any{"unit:f-srv-http-claim"}, Description: "Goal.", Criteria: "A test."}); err != nil {
+			t.Fatal(err)
+		}
+		own = mustChange(t, ctx, id, "agent-b", revision, op("update", "f-srv-http-claim", "values", values("goal", "One agent takes the task.")))
+	}
+	read, err := GetUnit(ctx, id, "f-srv-http-claim", int64(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks, drafts := Dicts(List(read, "tasks")), Dicts(List(read, "drafts"))
+	if len(tasks) != UnitWorkMax || Str(tasks[0], "id") != "t-at" || py.IntOr(read.Value("tasks_total"), 0) != UnitWorkMax+4 {
+		t.Fatalf("the tasks: %d of %v, the first %v", len(tasks), read.Value("tasks_total"), tasks[0].Value("id"))
+	}
+	if len(drafts) != UnitWorkMax || !py.Equal(drafts[0].Value("id"), own.Value("proposal").(py.Dict).Value("id")) ||
+		py.IntOr(read.Value("drafts_total"), 0) != UnitWorkMax+4 {
+		t.Fatalf("the drafts: %d of %v, the first %v", len(drafts), read.Value("drafts_total"), JSON(drafts[0]))
+	}
+	// One step has its own few, whole.
+	step, err := GetUnit(ctx, id, steps[0], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(List(step, "tasks")); n != 6 || Has(step, "tasks_total") || len(List(step, "drafts")) != 6 || Has(step, "drafts_total") {
+		t.Fatalf("the work at one step: %d tasks, %d drafts", n, len(List(step, "drafts")))
+	}
+	// A draft of a step is no draft of the assumptions of the service; one that changes them is.
+	if assumption, err := GetUnit(ctx, id, "u-srv/U-srv-1", nil); err != nil || len(List(assumption, "drafts")) != 0 {
+		t.Fatalf("the drafts at an assumption while only steps change: %v %v", err, JSON(assumption.Value("drafts")))
+	}
+	other := mustChange(t, ctx, id, "agent-b", revision, op("update", "u-srv/U-srv-2", "values", values("t", "MCP over Streamable HTTP.")))
+	mustChange(t, ctx, id, "agent-b", revision, op("update", "u-srv", "values", values("tech", "Go")))
+	assumption, err := GetUnit(ctx, id, "u-srv/U-srv-1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := Dicts(List(assumption, "drafts")); len(rows) != 1 || !py.Equal(rows[0].Value("id"), other.Value("proposal").(py.Dict).Value("id")) {
+		t.Fatalf("the drafts of the assumptions of the service: %v", JSON(assumption.Value("drafts")))
 	}
 }
 
