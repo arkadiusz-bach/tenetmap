@@ -1,0 +1,82 @@
+{
+ "about": "A small model and the two states of each of its elements in its place. The server (internal/store/unitstate_test.go) and the views (tests/systemStates.test.mjs) index the same model and have to give the same states: [life, verification].",
+ "model": {
+  "services": [
+   {"id": "old", "n": "Old service", "k": "usluga", "life": "retired", "v": "kod", "ref": "old/main.go:1", "procs": [
+    {"id": "run", "n": "process: old", "threads": [
+     {"id": "main", "n": "Main", "v": "kod", "ref": "old/main.go:2", "f": ["old-serve", "old-next"]}
+    ]}
+   ]},
+   {"id": "app", "n": "App", "k": "usluga", "v": "kod", "ref": "app/main.go:1", "procs": [
+    {"id": "run", "n": "process: app", "threads": [
+     {"id": "main", "n": "Main", "v": "kod", "ref": "app/main.go:5", "f": ["app-start", "app-scan"]},
+     {"id": "bg", "n": "Background", "v": "brak", "f": ["app-sync"]}
+    ]}
+   ]},
+   {"id": "ext", "n": "Someone else's system", "k": "zewn", "procs": []}
+  ],
+  "functions": [
+   {"id": "old-serve", "svc": "old", "th": "main", "n": "Serve", "v": "kod", "ref": "old/serve.go:3", "steps": [
+    {"n": "Listen", "v": "kod", "ref": "old/serve.go:9"}
+   ]},
+   {"id": "old-next", "svc": "old", "th": "main", "n": "Next version", "life": "building", "v": "plan", "steps": [
+    {"n": "Draft"},
+    {"n": "Later", "life": "idea"}
+   ]},
+   {"id": "app-start", "svc": "app", "th": "main", "n": "Start", "v": "kod", "ref": "app/start.go:1", "steps": [
+    {"n": "Read", "v": "kod", "ref": "app/start.go:4"},
+    {"n": "Open", "v": "kod"},
+    {"n": "Guess", "v": "zal", "ref": "app/start.go:30"},
+    {"n": "Gone", "v": "brak"}
+   ]},
+   {"id": "app-scan", "svc": "app", "th": "main", "n": "Scan", "v": "brak", "steps": [
+    {"n": "Walk", "v": "plan"},
+    {"n": "Send", "life": "building", "ref": "app/scan.go:2"},
+    {"id": "k-own-id", "n": "Count", "life": "live", "v": "brak"}
+   ]},
+   {"id": "app-sync", "svc": "app", "th": "bg", "n": "Sync", "v": "plan", "ref": "app/sync.go:1", "steps": [
+    {"n": "Pull", "v": "kod", "ref": "app/sync.go:7"}
+   ]}
+  ],
+  "exchanges": [
+   {"id": "x-old-app", "a": "old", "b": "app", "pr": "HTTP", "w": "calls", "v": "kod"},
+   {"id": "x-app-ext", "a": "app", "b": "ext", "pr": "HTTP", "w": "calls", "v": "kod", "ref": "app/ext.go:1"},
+   {"id": "x-ext-app", "a": "ext", "b": "app", "pr": "webhook", "w": "events", "life": "idea"}
+  ],
+  "sync": [
+   {"id": "s1", "a": ["main", "old-serve"], "b": ["main", "old-next"], "k": "channel", "t": "One waits for the other.", "v": "kod"}
+  ],
+  "scenarios": [
+   {"id": "day", "n": "A day", "d": "From the start to the end.", "lanes": [], "m": [], "v": "plan", "ref": "docs/day.md:1"}
+  ]
+ },
+ "states": {
+  "u-old": ["retired", null],
+  "t-old-main": ["retired", null],
+  "f-old-serve": ["retired", null],
+  "k-old-serve-1": ["retired", null],
+  "f-old-next": ["building", "unanchored"],
+  "k-old-next-1": ["live", "unanchored"],
+  "k-old-next-2": ["idea", null],
+  "u-app": ["live", "confirmed"],
+  "t-app-main": ["live", "confirmed"],
+  "t-app-bg": ["planned", null],
+  "f-app-start": ["live", "confirmed"],
+  "k-app-start-1": ["live", "confirmed"],
+  "k-app-start-2": ["live", "unanchored"],
+  "k-app-start-3": ["live", "anchored"],
+  "k-app-start-4": ["planned", null],
+  "f-app-scan": ["planned", null],
+  "k-app-scan-1": ["planned", null],
+  "k-app-scan-2": ["building", "anchored"],
+  "k-own-id": ["live", "not_in_code"],
+  "f-app-sync": ["planned", null],
+  "k-app-sync-1": ["planned", null],
+  "u-ext": ["live", null],
+  "x-old-app": ["live", "unanchored"],
+  "x-app-ext": ["live", "confirmed"],
+  "x-ext-app": ["idea", null],
+  "s-s1": ["live", "unanchored"],
+  "w-day": ["live", "anchored"]
+ }
+}

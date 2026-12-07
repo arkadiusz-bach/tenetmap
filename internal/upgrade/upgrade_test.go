@@ -1,7 +1,8 @@
 // Package upgrade checks that databases written by earlier versions open with the current code and keep their data.
 //
 // Each testdata/schema-N.sql is a dump of a database that the code of schema N created and used. Before adding
-// migration N + 1, dump schema N with the current code: UPGRADE_FIXTURE=1 go test ./internal/upgrade -run Fixture.
+// migration N + 1, dump schema N with the current code: UPGRADE_FIXTURE=testdata go test ./internal/upgrade -run Fixture
+// (the folder is relative to the package, where the test runs).
 package upgrade
 
 import (

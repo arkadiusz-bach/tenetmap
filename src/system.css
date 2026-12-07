@@ -163,6 +163,45 @@ main:has(> .sys-page) {
   color: var(--sys-red);
   border-color: var(--sys-red);
 }
+/* The verification state of an element: confirmed, a place to confirm, no place, looked for and not found. */
+.sys-badge.c-confirmed {
+  color: #fff;
+  background: var(--accent);
+}
+:root[data-theme='dark'] .sys-badge.c-confirmed {
+  color: #10192a;
+}
+.sys-badge.c-anchored {
+  color: var(--sys-plan);
+  background: var(--sys-planbg);
+}
+.sys-badge.c-unanchored {
+  color: var(--sys-zal);
+  background: var(--sys-zalbg);
+  border: 1px dashed var(--sys-zal);
+}
+.sys-badge.c-not_in_code {
+  color: var(--sys-red);
+  border-color: var(--sys-red);
+}
+/* The life state of an element that does not simply work: calm, because a plan is no error. */
+.sys-badge.l-idea,
+.sys-badge.l-planned,
+.sys-badge.l-building,
+.sys-badge.l-live,
+.sys-badge.l-retired {
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px dotted var(--muted);
+}
+.sys-badge.l-building {
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: var(--accentbg);
+}
+.sys-badge.l-retired {
+  text-decoration: line-through;
+}
 .sys-empty {
   padding: 48px 24px;
   color: var(--muted);
@@ -251,6 +290,10 @@ main:has(> .sys-page) {
 }
 .sys-canvas svg .box.brak {
   stroke: var(--sys-red);
+  stroke-dasharray: 2 4;
+}
+.sys-canvas svg .box.unbuilt {
+  stroke: var(--muted);
   stroke-dasharray: 2 4;
 }
 .sys-canvas svg .clk {
@@ -930,12 +973,23 @@ main:has(> .sys-page) {
 /* a draft of the map shown over the model */
 .sys-draftbar {
   display: grid;
+  /* The rows take the width of the bar and no more: a long reason is cut with an ellipsis and does not push the
+     buttons out of the window. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px 10px !important;
   background: var(--sys-hi);
   border-bottom: 1px solid var(--line);
   position: relative;
   z-index: 4;
+}
+/* The open panel lies over the right side of the page. The bar ends where the panel starts, so every button of the
+   draft stays in view. On a phone the panel is a drawer over nearly the whole page; the bar keeps its width there
+   and is back once the drawer closes. */
+@media (min-width: 801px) {
+  .sys-page:has(> .sys-panel) .sys-draftbar {
+    margin-right: var(--sys-panel-w, 0px);
+  }
 }
 .sys-draftbar-row {
   display: flex;
@@ -1376,6 +1430,10 @@ button.sys-as.clk:hover {
 dialog.sys-edit {
   width: min(720px, calc(100vw - 28px));
 }
+/* an error of an editor keeps its colour: the dialogs of the app mute every paragraph */
+dialog.sys-edit p.sys-err {
+  color: var(--sys-red);
+}
 .sys-edit-form {
   display: flex;
   flex-direction: column;
@@ -1388,6 +1446,11 @@ dialog.sys-edit {
 }
 .sys-edit-form .md-editor {
   min-height: 90px;
+}
+/* a hint under a field of a form reads as a note, not as a part of the label */
+.sys-edit-form .field small {
+  margin: 0 2px;
+  font-weight: 400;
 }
 .sys-edit-row {
   display: grid;
@@ -1522,4 +1585,96 @@ dialog.sys-edit {
 }
 .sys-canvas svg .sys-enter:hover path {
   stroke: var(--surface);
+}
+
+/* the start of a project without a model of services (T-23) */
+.sys-start {
+  padding: 28px 24px 40px;
+  max-width: 1120px;
+}
+.sys-start header h2 {
+  margin: 0 0 6px;
+}
+.sys-start header p {
+  color: var(--muted);
+  max-width: 75ch;
+  margin: 0 0 20px;
+}
+.sys-start-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.sys-start-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.sys-start-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+.sys-start-card p,
+.sys-start-card ul {
+  margin: 0;
+  font-size: 13px;
+}
+.sys-start-card ul {
+  padding-left: 18px;
+}
+.sys-start-note {
+  color: var(--muted);
+}
+.sys-start-cmd {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sys-start-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: var(--bg, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.sys-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.sys-start-more {
+  margin-top: 18px;
+  font-size: 13px;
+}
+
+/* The menu of the System: Architecture, shown as an icon when the menu is collapsed and the tree hides. */
+.sys-railonly {
+  display: none;
+}
+@media (min-width: 901px) {
+  .rail-compact .sys-railonly {
+    display: flex;
+  }
+}
+.sys-navsub {
+  display: block;
+  margin: 14px 0 4px;
+}
+/* the names of the tree get the width: the marks of work show on the open row and under the pointer */
+.sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sys-workline,
+.sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
+  display: none;
 }

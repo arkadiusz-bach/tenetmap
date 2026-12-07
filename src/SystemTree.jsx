@@ -4,6 +4,7 @@ import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import { describe, functionMessages, isProgram, lanesOf, leadText, stepAddress, threadsOf } from './system.mjs';
 import { navLevels, navParent, peekAddress } from './systemTree.mjs';
+import { stateText } from './SystemStates.jsx';
 import './systemTree.css';
 
 // How the System moves between its diagrams (task T-32, variant D chosen by the owner on 2026-12-07): one canvas
@@ -12,8 +13,8 @@ import './systemTree.css';
 // change the address (#u-…, #t-…, #f-…, #k-…) and the canvas zooms to that level. A step opens as a card over the
 // diagram of its function. On a phone the tree is in the sliding menu of the app.
 
-const STATE = { kod: t('in the code'), plan: t('from the plan'), zal: t('assumed'), brak: t('not in the code') };
-const stateName = (v) => STATE[v] || STATE.zal;
+// A line of small text ends with the states of the element, when it has something to say.
+const withState = (text, d) => [text, stateText(d)].filter(Boolean).join(' · ');
 const ZOOM_MS = 220;
 const reducedMotion = () => {
   try {
@@ -32,7 +33,7 @@ function StepCard({ ix, address, onGo, onDetails, onClose }) {
   return (
     <aside className="nl-card" aria-label={d.title}>
       <header>
-        <small>{t('Step {number} of {count}', { number: d.number, count: d.of })} · {stateName(d.v)}</small>
+        <small>{withState(t('Step {number} of {count}', { number: d.number, count: d.of }), d)}</small>
         <h3>{d.title}</h3>
         <button type="button" className="btn small nl-x" aria-label={t('Close')} onClick={onClose}><X size={14} /></button>
       </header>
@@ -91,7 +92,7 @@ const levelOf = (ix, address) => {
   return address;
 };
 const depthOf = (address) => (address === 'overview' ? 0 : address.startsWith('u-') || address.startsWith('t-') ? 1 : address.startsWith('f-') ? 2 : 3);
-const crumbName = (l) => (l.address === 'overview' ? t('Overview of services') : l.title);
+const crumbName = (l) => (l.address === 'overview' ? t('Architecture') : l.title);
 
 export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const level = levelOf(ix, route);
@@ -217,7 +218,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
         {step && <StepCard ix={ix} address={step} onGo={move} onDetails={(a) => ctx.select(a)} onClose={() => move(level, 'up')} />}
         {preview && peek.address !== route && (
           <div className="nl-peek" style={{ left: peek.x, top: peek.y }} role="tooltip">
-            <small>{preview.kind === 'step' ? t('Step {number} of {count}', { number: preview.number, count: preview.of }) : preview.kind.startsWith('service') ? t('Service') : t('Function')} · {stateName(preview.v)}</small>
+            <small>{withState(preview.kind === 'step' ? t('Step {number} of {count}', { number: preview.number, count: preview.of }) : preview.kind.startsWith('service') ? t('Service') : t('Function'), preview)}</small>
             <b>{preview.title}</b>
             <p>{leadText(preview.text || preview.goal || '') || preview.tech || ''}</p>
             {preview.ref && <code>{String(preview.ref).split(';')[0]}</code>}

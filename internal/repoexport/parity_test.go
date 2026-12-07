@@ -90,6 +90,17 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return Write(ctx, py.Str(arg("directory")), arg("contents").(py.Dict))
 	case "repo_export.save_to_repository":
 		return SaveToRepository(ctx, arg("project_id"), py.Str(arg("own_checkout")))
+	case "repo_export.preview_and_save":
+		// The preview gives the fingerprint the save must bring back; a stale one stands for a map changed in between.
+		preview, err := PreviewRepository(ctx, arg("project_id"), py.Str(arg("own_checkout")))
+		if err != nil {
+			return nil, err
+		}
+		fingerprint := py.Str(preview.Value("fingerprint"))
+		if py.Truthy(arg("stale")) {
+			fingerprint = "0000000000000000"
+		}
+		return SaveToRepositoryAsPreviewed(ctx, arg("project_id"), py.Str(arg("own_checkout")), fingerprint)
 	case "fsctl.path":
 		return testPath(py.Str(arg("name"))), nil
 	case "fsctl.put":
@@ -151,6 +162,8 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "store.propose":
 		return store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), arg("author"), arg("reason"),
 			store.ProposeArgs{})
+	case "store.propose_units":
+		return store.ProposeUnits(ctx, py.Str(arg("project_id")), arg("units"), arg("actor"), arg("reason"), nil, true)
 	case "store.decide":
 		return store.Decide(ctx, arg("id"), arg("version"), arg("action"), arg("reviewer"), arg("feedback"), true)
 	}

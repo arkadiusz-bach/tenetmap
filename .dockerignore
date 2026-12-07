@@ -17,3 +17,7 @@ web/app.css
 web/app.css.LEGAL.txt
 **/testdata/
 **/*_test.go
+# the shared tables the frontend tests read (tests/systemStates.test.mjs)
+!internal/store/testdata/unit-states.json
+!internal/store/testdata/unit-states-tree.json
+!internal/store/testdata/units-tenetmap.json

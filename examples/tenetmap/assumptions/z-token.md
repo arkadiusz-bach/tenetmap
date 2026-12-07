@@ -34,7 +34,7 @@ Zadanie w toku ma jednego wykonawcę. Każdy niezależny agent korzysta z osobne
 
 ## Granice i wyjątki
 
-- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
+- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu, i potwierdził to ponownie tego samego dnia o 14:11 CET, po rekomendacji planu zgodności kodu i Systemu, żeby wyłączyć go wcześniej; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
 - Wyjątek od zasady: `put_units` z `approve: true` (i `PUT /api/projects/ID/units` z przeglądarki) zatwierdza szkic modelu usług od razu w imieniu autora; właściciel pozwolił na to na czas, gdy System zastępuje mapę, a szkic, wersja i decyzja zostają w historii.
 - Interfejs lokalny daje pełne uprawnienia każdemu, kto korzysta z tej maszyny; nie ma ciasteczek ani logowania człowieka. Tokeny dotyczą tylko MCP i hooków.
 - Hook działa też bez tokenu (np. po sklonowaniu repozytorium); z tokenem innego projektu dostaje spis założeń, ale nie skrzynkę agenta.

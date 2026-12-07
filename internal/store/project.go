@@ -91,6 +91,9 @@ var AssumptionCollectionNames = []string{"assumptions", "project assumptions", "
 
 // IsAssumptionCollection tells whether a node collects the project's assumptions.
 func IsAssumptionCollection(node py.Dict) bool {
+	if node == nil {
+		return false
+	}
 	if node.Value("type") == "diagram" {
 		return node.Value("diagram_kind") == "assumptions"
 	}

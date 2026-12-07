@@ -51,6 +51,28 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Retry a payment declined by the card once more'
 ```
 
+## The System, one element at a time
+
+A project moved into the System keeps a model by services: services with their processes, threads, functions and steps, the exchanges between services, the points where threads meet and the scenarios. The whole model (`get_units`) can take a few hundred thousand characters, so an agent works on single elements.
+
+| Tool | What it returns or does |
+|---|---|
+| `get_units` with `outline: true` | The outline: services with their threads and functions, exchanges, meeting points and scenarios, each with its address, name and states, and the number of elements of each kind |
+| `list_units` | Rows of elements (address, kind, title, states), narrowed by `kind`, `under` (an address), `life`, `verification` and `query`, in pages |
+| `get_unit` | One element by its address: its own fields, the elements above and below it, the assumptions around it, the open drafts that change it and the open tasks pinned to it or below it |
+| `propose_unit_change` | A change of single elements: operations `update`, `add`, `remove` and `move` by address. The result is a draft of the map that a person approves; the tool has no way to approve |
+
+Addresses are fixed: `u-<service>`, `p-<service>-<process>`, `t-<service>-<thread>`, `f-<function>`, `k-<step>`, `x-<exchange>`, `s-<meeting point>`, `w-<scenario>`, and `u-<service>/<id>` for an assumption of a service. A task pinned to an element has the anchor `unit:<address>`.
+
+- **Only what a change touches is compared.** A change names the revision at which its writer read the elements (`expected_revision`). It is refused only when an approved draft changed one of the elements it names after that revision, and the message names the element and the revision. Two agents can so change different elements at the same time.
+- **A draft follows the map.** A draft keeps its element operations. When the map moves under a pending draft, the reviewer compares it with the current map and the server writes the draft again from those operations, so it keeps what others changed around it. When an element of the draft itself changed in the meantime, the comparison is refused and the author sends a new version.
+- **Two states.** `life` says whether an element exists (`idea`, `planned`, `building`, `live`, `retired`); it is written in the model and changes through a draft. An element that names none is `planned` when the model says it is not in the code (`v: brak`), takes the state of the element above it when that one is not built (an idea, planned or retired: the steps of a planned function are planned too), and is `live` otherwise. `verification` says how far the description was checked against the code (`confirmed`, `anchored`, `unanchored`, `not_in_code`); nobody writes it, the server works it out, for now from the state `v` and the element's own `ref`. An element that is not expected in the code (an idea, a planned or a retired one) and an external system have no verification state; the page “Verification with the code” lists the first apart, where nothing waits for a check.
+- **The task of a change.** `task_id` records the task a change was sent for, and `get_task` lists these drafts with their state.
+
+`put_units` still replaces the whole model, for the first load of a model or a large rebuild.
+
+The owner makes the same change by hand: the panel of an element in the System view has **Edit**, a form with the texts and the states of the element. Saving it sends one `update` of that element and opens the draft for a decision.
+
 ## Connecting a project repository
 
 The owner of a project repository connects it with one command in the repository's directory. Tenetmap itself changes nothing in it.
@@ -126,11 +148,11 @@ To start a reviewer:
 
 ## Questions to the owner
 
-When the map and the assumptions do not settle a decision, an agent does not guess. `ask_owner` saves a question pinned to a map element (`element_id`), a task (`task_id`) or both. In `options` the agent gives the answers it considers, and in `context` what it already knows. Repeating it with the same `request_id` returns the same question.
+When the map and the assumptions do not settle a decision, an agent does not guess. `ask_owner` saves a question pinned to a map element (`element_id`), a task (`task_id`) or both. An element of the System is named by its address (`u-srv`) or, as in a task, by `unit:u-srv`; both give the same question. In `options` the agent gives the answers it considers, and in `context` what it already knows. Repeating it with the same `request_id` returns the same question.
 
 The person answers in the app or closes the question without an answer. The agent reads the state and the answer with `get_question` or `list_questions` with `mine: true`, and also sees the questions at an element in `get_element_context`. Until then it does the work that does not depend on the answer.
 
-An answer points the way but is not an assumption. It binds agents only when the person adds it to the map. **Save as an assumption** prepares such a draft, and the assumption binds once the draft is approved.
+An answer points the way but is not an assumption. It binds agents only when the person adds it to the map. **Save as an assumption** prepares such a draft (an assumption of the element, or of the project when the question has no element), and the assumption binds once the draft is approved.
 
 ## Assumption status
 

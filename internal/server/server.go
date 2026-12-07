@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -345,17 +347,28 @@ func (s *Server) dispatch(ctx context.Context, r *http.Request, post bool) (a *a
 			if !ok {
 				panic(v)
 			}
-			a = s.fail(ctx, err)
+			a = s.fail(ctx, r, err)
 		}
 	}()
 	result, err := s.route(ctx, r, post)
 	if err != nil {
-		return s.fail(ctx, err)
+		return s.fail(ctx, r, err)
 	}
 	return result
 }
 
-func (s *Server) fail(ctx context.Context, err error) *answer {
+// errorLog takes what the server reports about requests that went wrong; the tests read it.
+var errorLog io.Writer = os.Stderr
+
+// fail answers a request that ended with an error. An error the server did not expect is its own fault: 500, and
+// the log gets the request, the error and the stack.
+//
+// A request the client gave up is not: once the browser leaves a page or an agent stops waiting, the connection
+// closes, the context of the request is cancelled and database/sql rolls its transaction back, so the handler ends
+// with the cancellation or with what a finished transaction answers. Such a request gets 499 (nobody reads it)
+// and no stack. A read leaves no trace at all; a write, or an error that is not the cancellation itself, leaves
+// one line, because a write that was given up may not have been saved.
+func (s *Server) fail(ctx context.Context, r *http.Request, err error) *answer {
 	var d denied
 	var k keyError
 	var e *apperr.Error
@@ -367,9 +380,32 @@ func (s *Server) fail(ctx context.Context, err error) *answer {
 	case errors.As(err, &e):
 		return failure(apperr.Status(err), e.Msg)
 	}
-	fmt.Fprintf(os.Stderr, "server error: %v\n%s", err, debug.Stack())
+	var crash runtime.Error // a nil map or an index out of range is a bug of the server whoever waits for the answer
+	if ctx.Err() != nil && !errors.As(err, &crash) {
+		if r.Method != http.MethodGet || !cancellation(err) {
+			fmt.Fprintf(errorLog, "request interrupted: %s %q: %v\n", r.Method, r.URL.Path, err)
+		}
+		return failure(499, i18n.T(ctx, "The request was interrupted."))
+	}
+	fmt.Fprintf(errorLog, "server error: %s %q: %v\n%s", r.Method, r.URL.Path, err, debug.Stack())
 	return failure(500, i18n.T(ctx, "Server error. The details are in the terminal."))
 }
+
+// cancellation tells whether an error is what a cancelled request leaves behind: the cancellation itself, or the
+// answer of database/sql and SQLite to work on a transaction that the cancellation has rolled back.
+func cancellation(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, sql.ErrTxDone) {
+		return true
+	}
+	var coded interface{ Code() int }
+	if errors.As(err, &coded) && coded.Code() == sqliteInterrupt {
+		return true
+	}
+	return strings.Contains(err.Error(), "sql: Rows are closed") // database/sql has no name for this one
+}
+
+// sqliteInterrupt is SQLITE_INTERRUPT: the statement was stopped because its context ended.
+const sqliteInterrupt = 9
 
 // local refuses requests that do not come from this machine's own address and port.
 func (s *Server) local(ctx context.Context, r *http.Request) {
@@ -406,6 +442,9 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	}
 	if m := unitsMigratePath.FindStringSubmatch(path); m != nil {
 		return s.migrateUnits(ctx, r, m[1])
+	}
+	if m := unitsChangePath.FindStringSubmatch(path); m != nil {
+		return s.changeUnits(ctx, r, m[1])
 	}
 	if m := unitsHistoryPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
@@ -496,6 +535,33 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 	}
 	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
 		py.Truthy(d.Value("approve"))))
+}
+
+// unitsChangePath takes a change of single elements of the System (POST, from the local map interface only).
+var unitsChangePath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/change$`)
+
+// changeUnits is the owner's own hand in the System: the form of an element in the System view sends the operations
+// the tool propose_unit_change takes from an agent ({expected_revision, operations, reason[, proposal_id,
+// expected_version]}), and the answer is the tool's. The change is a draft of the map, which the view opens for a
+// decision; nothing is approved here.
+func (s *Server) changeUnits(ctx context.Context, r *http.Request, project string) (*answer, error) {
+	if r.Method != http.MethodPost {
+		return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "POST"}), nil
+	}
+	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	value, err := body(ctx, r, store.UnitsMaxBytes+500_000)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := value.(py.Dict)
+	if !ok {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+	}
+	return answerOf(store.ProposeUnitChange(ctx, project, ownerName(ctx), store.UnitChange{
+		Operations: d.Value("operations"), Reason: d.Value("reason"), Expected: d.Value("expected_revision"),
+		ProposalID: d.Value("proposal_id"), ExpectedVersion: d.Value("expected_version"), UI: true}))
 }
 
 // projectHistoryPath is the list of approved drafts of a project (?revision=<n> adds the differences of one).
@@ -798,10 +864,8 @@ func answerOrNotFound(value py.Dict, err error) (*answer, error) {
 }
 
 func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, error) {
-	project, ok := q.get("project")
-	if !ok {
-		project = "orders"
-	}
+	// Without a project the answer lists the projects and holds none; the app then opens the first of them.
+	project, _ := q.get("project")
 	since, hasSince := q.get("since")
 	snapshot, err := store.UISnapshot(ctx, project, since, hasSince)
 	if err != nil {

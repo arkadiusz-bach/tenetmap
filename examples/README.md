@@ -1,5 +1,7 @@
 # Example data: the project Tenetmap
 
+English · [Polski](README.pl.md)
+
 `examples/tenetmap/` is an export of the project `tenetmap`, the project in which Tenetmap itself is planned and built. It gives a new contributor, and their agents, the same context the maintainers work with:
 
 - **the System**: Tenetmap's services, threads, functions and steps, each tied to the code (`project.json`, readable in the app);
@@ -21,4 +23,4 @@ The files hold no tokens, agent connections, project settings or e-mail addresse
 
 The app is the source of truth, not these files: change the project in Tenetmap and refresh the export with `examples/update-tenetmap.sh` (with `TENETMAP_SERVER=…` for another address). The export depends only on the project's data, so an unchanged project gives no diff. The maintainers refresh it when a change of the System, the assumptions or the tasks is worth sharing, in the same commit as the code it describes; it is not rewritten on every change.
 
-This is the one place where a project's export is committed on purpose. For your own projects keep `docs/export/` out of git, as the export's own README says.
+This is the one place where a project's export is committed on purpose, so `examples/tenetmap/README.md`, written by the export itself, says to keep it out of git: for this example that line does not apply. For your own projects keep `docs/export/` out of git, as the export's own README says.

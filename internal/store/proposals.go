@@ -268,6 +268,10 @@ type ProposeArgs struct {
 	// UI marks a draft from the map editor in the local browser. Its author is the owner's name at that time,
 	// so after a rename the owner still continues it.
 	UI bool
+	// Build writes the operations of the draft from the map as it is inside the transaction, and returns fields to
+	// keep with the version beside them. With it the draft stands on the current revision whatever baseRevision
+	// says: the builder itself refuses what the map moved under (ProposeUnitChange).
+	Build func(data py.Dict) (operations []any, fields py.Dict, err error)
 }
 
 // Propose stores a draft for review.
@@ -305,7 +309,14 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		if err != nil {
 			return err
 		}
-		if !py.Equal(data.Value("revision"), baseNumber) {
+		var fields py.Dict
+		if opts.Build != nil {
+			built, more, err := opts.Build(data)
+			if err != nil {
+				return err
+			}
+			operations, fields, baseRevision = built, more, data.Value("revision")
+		} else if !py.Equal(data.Value("revision"), baseNumber) {
 			return conflict(ctx, "The map is already at revision {revision}. Get the current map and compare the changes.",
 				i18n.P{"revision": data.Value("revision")})
 		}
@@ -323,6 +334,11 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			"created_at", Now())
 		if opts.UI {
 			item.Set("source", "ui")
+		}
+		if fields != nil {
+			for _, k := range fields.Keys() {
+				item.Set(k, fields.Value(k))
+			}
 		}
 		result, err = storeVersion(tx, item)
 		return err
@@ -387,6 +403,16 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			}
 			if item.Value("status") != "pending" {
 				return conflict(ctx, "The author has to send a revised draft first.")
+			}
+			// A draft of single elements of the System is written again from its element operations on the model as
+			// it is now, so it keeps what others changed in the same elements' neighbours; an element that changed
+			// under it since its base is refused, and its author sends a new version.
+			if unitOps, has := item.Get("unit_operations"); has && unitOps != nil {
+				ops, _, _, err := unitChangeOperations(ctx, data, unitOps, py.IntOr(item.Value("base_revision"), 0))
+				if err != nil {
+					return err
+				}
+				item.Set("operations", ops)
 			}
 			changes, ruleChanges, err := applyWithImpact(ctx, data, item.Value("operations"))
 			if err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -22,7 +23,12 @@ func rules(a *args) (int, error) {
 		return 0, fail(tr("the project is unknown: give --project or run this in a repository connected with tenetmap connect"))
 	}
 	q := url.Values{"project": {project}, "format": {"md"}}
-	for _, key := range []string{"ids", "q", "since"} {
+	// The IDs come as arguments (tenetmap rules z-status z-token) or with --ids, or both.
+	ids := strings.Trim(strings.Join([]string{a.get("ids"), a.get("ID")}, ","), ",")
+	if ids != "" {
+		q.Set("ids", ids)
+	}
+	for _, key := range []string{"q", "since"} {
 		if v := a.get(key); v != "" {
 			q.Set(key, v)
 		}

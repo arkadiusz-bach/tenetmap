@@ -1,15 +1,17 @@
 # Tenetmap: project export
 
-An export of the Tenetmap project `tenetmap` at map revision 13, with the last recorded change from 2026-12-07 12:53. The map in Tenetmap is the source of truth: change the project there and export it again with `tenetmap export --project tenetmap --md docs/export` or **Export** in the project menu. Do not edit these files by hand. The export is handed over as a zip or a directory outside git: keep `docs/export/` in `.gitignore`, so the project's data does not enter the repository's history.
+An export of the Tenetmap project `tenetmap` at map revision 18, with the last recorded change from 2026-12-07 19:00. The map in Tenetmap is the source of truth: change the project there and export it again with `tenetmap export --project tenetmap --md docs/export` or **Export** in the project menu. Do not edit these files by hand. The export is handed over as a zip or a directory outside git: keep `docs/export/` in `.gitignore`, so the project's data does not enter the repository's history.
 
 | File | What it holds |
 |---|---|
-| [assumptions.md](assumptions.md) | 38 assumptions with their status, rationale and changes |
-| [assumptions/](assumptions/) | each assumption of the project as its own file with front matter (id, status, level, element, date) |
-| [map.md](map.md) | 245 elements of the map and 45 arrows, as a tree |
-| [tasks.md](tasks.md) | 98 tasks: in progress 5, to review 14, blocked 0, to do 68, done 11 |
+| [assumptions.md](assumptions.md) | 39 assumptions with their status, rationale and changes |
+| [assumptions/](assumptions/) | each assumption of the project and of its services as its own file with front matter (id, title, status, level, element, place, date; a service's also state and source) |
+| [map.md](map.md) | 255 elements of the map and 45 arrows, as a tree |
+| [system.md](system.md) | the System: 12 services and the exchanges between them, with Mermaid diagrams |
+| [system/](system/) | one page per program: its threads and functions, each with a sequence diagram of its steps |
+| [tasks.md](tasks.md) | 129 tasks: in progress 5, to review 2, blocked 0, to do 64, done 58 |
 | [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |
-| [history.md](history.md) | 408 history entries and 17 drafts with their review decisions |
+| [history.md](history.md) | 671 history entries and 30 drafts with their review decisions |
 | [project.json](project.json) | the canonical data: the whole project for `tenetmap import` |
 
 ## Import the project into your own Tenetmap

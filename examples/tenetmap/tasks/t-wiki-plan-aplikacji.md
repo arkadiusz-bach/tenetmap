@@ -1,11 +1,12 @@
 # Plan: wiki projektu wbudowane w aplikację
 
-`t-wiki-plan-aplikacji` · **To review**
+`t-wiki-plan-aplikacji` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Priority: medium
 - Labels: widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -47,3 +48,5 @@ Etapy: W0 każde założenie ma id (B.1 roadmapy), W1 wiki z samej mapy, W2 inde
 > Strona Wiki obok mapy i tablicy z trzema widokami: spis projektu, strona funkcjonalności i strona danych. Treść ma trzy drogi: `tenetmap scan` czyta repozytorium na komputerze użytkownika, agent proponuje powiązania szkicem i pisze streszczenia przez nowe narzędzie `write_step_summary`, a serwer sprawdza źródła, limity i podpis.
 >
 > Etapy: W0 każde założenie ma id (B.1 roadmapy), W1 wiki z samej mapy, W2 indeks z repozytorium, W3 powiązania z kodem, przebiegi i dane, W4 spis jako mała mapa i diagramy z repozytorium; każdy z listą odbioru. Siedem decyzji dla właściciela z rekomendacją. Kod aplikacji bez zmian; budowa rusza po akceptacji planu.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result

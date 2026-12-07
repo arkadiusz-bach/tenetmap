@@ -16,9 +16,9 @@ function Asker({ name, members }) {
   );
 }
 
-// After an answer: the owner can turn it into an assumption of the element. It becomes an ordinary
-// draft, so it binds agents only after the owner approves it in review.
-function RuleFromAnswer({ q, busy, request, onProposal }) {
+// After an answer: the owner can turn it into an assumption of the element, or of the project when the question has
+// no element (task T-22). It becomes an ordinary draft, so it binds agents only after the owner approves it in review.
+function RuleFromAnswer({ q, element, busy, request, onProposal }) {
   const [text, setText] = useState(null);
   if (q.draft_id)
     return (
@@ -46,7 +46,9 @@ function RuleFromAnswer({ q, busy, request, onProposal }) {
         <textarea rows="2" autoFocus maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <p className="muted">
-        {t('The assumption goes to the element the question is about. A draft is made, and the assumption binds once it is approved.')}
+        {element
+          ? t('The assumption goes to the element the question is about. A draft is made, and the assumption binds once it is approved.')
+          : t('The question has no element, so the assumption goes to the assumptions of the project. A draft is made, and the assumption binds once it is approved.')}
       </p>
       <div className="form-actions">
         <button type="button" className="btn" onClick={() => setText(null)}>
@@ -142,8 +144,8 @@ export function QuestionCard({
             {when(q.answered_at)}
           </small>
           {q.answer && <p>{q.answer}</p>}
-          {q.status === 'answered' && element && (
-            <RuleFromAnswer q={q} busy={busy} request={request} onProposal={onProposal} />
+          {q.status === 'answered' && (
+            <RuleFromAnswer q={q} element={element} busy={busy} request={request} onProposal={onProposal} />
           )}
         </div>
       )}

@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
-import { freePosition } from './MapEditor.jsx';
-import { assumptionPlaces, featureGroups } from './systemEdit.mjs';
+import { describe, unitItem } from './system.mjs';
+import { assumptionPlaces, featureGroups, formValues, freePosition, missingField, unitChange, unitForm } from './systemEdit.mjs';
+import { LIFE_LABELS } from './SystemStates.jsx';
 
-// Editing what the System shows from the map (task T-28): the project's assumptions and the product functions.
-// Every save is a draft of the map, which opens over the System for a decision, the same way as on the old map.
-// Services, functions and steps are not edited here: agents write them with put_units.
+// Editing what the System shows from the map: the project's assumptions and the product functions (task T-28), and
+// the texts and states of single elements of the System (stage 1 of code sync). Every save is a draft of the map,
+// which opens over the System for a decision, the same way as on the old map. What an element consists of (its
+// steps, its sequence) is not edited here: agents write that with propose_unit_change.
 
 async function propose(body) {
   const res = await fetch('/api/propose', {
@@ -17,6 +19,18 @@ async function propose(body) {
   });
   const data = await res.json();
   if (!res.ok) throw Error(data.error || t('Connection error.'));
+  return data;
+}
+
+// A change of single elements of the System, the same operations an agent sends with propose_unit_change.
+async function changeUnits(pid, body) {
+  const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units/change', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(Error(data.error || t('Connection error.')), { status: res.status });
   return data;
 }
 
@@ -70,7 +84,6 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
     } else {
       const label = form.label.trim();
       if (!label) return setError(t('Enter the assumption.'));
-      if (!form.parent) return setError(t('The project has no group of assumptions yet; add one on the map first.'));
       const values = {
         label,
         description: form.description.trim(),
@@ -78,8 +91,12 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
         superseded_by: form.status === 'superseded' && form.superseded_by ? form.superseded_by : null,
         rationale: form.rationale.trim() || null,
         decided: form.decided || null,
-        parent: form.parent,
+        parent: form.parent || null,
       };
+      // The first assumption of a project without a group of them brings the group along in the same draft.
+      const hub = form.parent || node ? [] : [{ op: 'add', kind: 'node', id: crypto.randomUUID(),
+        values: { label: t('Assumptions'), type: 'group', x: Math.max(0, ...project.nodes.filter((n) => !n.parent).map((n) => (n.x || 0) + 400)), y: 0 } }];
+      if (hub.length) values.parent = hub[0].id;
       if (node) {
         // Only real changes go into the draft, so an untouched field stays out of the diff.
         for (const key of Object.keys(values)) if ((node[key] ?? null) === values[key] || (key === 'description' && (node[key] || '') === values[key])) delete values[key];
@@ -88,7 +105,7 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
         reason = t('Change the assumption “{label}”', { label });
       } else {
         const peers = project.nodes.filter((n) => (n.parent ?? null) === form.parent);
-        operations = [{ op: 'add', kind: 'node', id: crypto.randomUUID(), values: { ...values, type: 'assumption', assumptions: [], ...freePosition(peers) } }];
+        operations = [...hub, { op: 'add', kind: 'node', id: crypto.randomUUID(), values: { ...values, type: 'assumption', assumptions: [], ...freePosition(peers) } }];
         reason = t('Add the assumption “{label}”', { label });
       }
     }
@@ -344,6 +361,83 @@ export function ElementAssumptionsEditor({ project, address, title, onDraft, onC
           <span />
           <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
           <button type="submit" className="btn small primary" disabled={busy}>{t('Save as a draft')}</button>
+        </footer>
+        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+      </form>
+    </Dialog>
+  );
+}
+
+const STATE_NAMES = Object.fromEntries(STATES);
+
+/** The texts and states of one element of the System (a service, a thread, a function, a step, an exchange, a
+ * meeting point or a scenario), corrected by hand. Only the fields that changed go to the server, as one update of
+ * the element. The form keeps the element and the revision it opened with, so whatever the page reads meanwhile, the
+ * change is compared with what the owner saw; when an approved draft changed the element since, the server refuses
+ * the change and onReload reads the System again. */
+export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onReload, onClose }) {
+  const [base] = useState(() => ({ found: unitItem(ix, address), title: describe(ix, address)?.title || address, revision }));
+  const { found, title } = base;
+  const [values, setValues] = useState(() => (found ? formValues(found.kind, found.item) : {}));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [stale, setStale] = useState(false);
+  if (!found) return null;
+  const fields = unitForm(found.kind);
+  const set = (key, value) => setValues((v) => ({ ...v, [key]: value }));
+  const save = async (ev) => {
+    ev?.preventDefault();
+    setError('');
+    const missing = missingField(found.kind, values);
+    if (missing) return setError(t('Fill in the field “{field}”.', { field: missing.label }));
+    const change = unitChange(address, found.kind, found.item, values);
+    if (!change.operations.length) return onClose();
+    setBusy(true);
+    try {
+      const out = await changeUnits(pid, {
+        expected_revision: base.revision, operations: change.operations,
+        reason: t('Change of “{name}”: {fields}', { name: title, fields: change.fields.join(', ') }),
+      });
+      onDraft({ id: out.proposal.id });
+    } catch (e) {
+      // 409: an approved draft changed this element after the page read it. The server's words are for agents.
+      setStale(e.status === 409);
+      setError(e.status === 409 ? t('This element changed after the page read it, so the change was not saved.') : e.message);
+      setBusy(false);
+    }
+  };
+  const choiceName = (f, value) => (value === '' ? t('not set') : f.key === 'life' ? LIFE_LABELS[value] : STATE_NAMES[value]) || value;
+  return (
+    <Dialog title={t('Edit: {name}', { name: title })} onClose={onClose}>
+      <form className="sys-edit-form" onSubmit={save}>
+        {fields.map((f, i) => (
+          <label className="field" key={f.key}>
+            {f.label}
+            {f.type === 'text' ? (
+              <textarea rows={4} autoFocus={i === 0} value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)} />
+            ) : f.type === 'choice' ? (
+              <select value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)}>
+                {/* A state the model holds outside the list stays choosable, so opening the form changes nothing. */}
+                {[...f.choices, ...(f.choices.includes(values[f.key]) ? [] : [values[f.key]])].map((c) => (
+                  <option key={c} value={c}>{choiceName(f, c)}</option>
+                ))}
+              </select>
+            ) : (
+              <input autoFocus={i === 0} value={values[f.key]} required={Boolean(f.required)} onChange={(ev) => set(f.key, ev.target.value)} />
+            )}
+            {f.hint && <small className="sys-flink-note">{f.hint}</small>}
+          </label>
+        ))}
+        {error && <p className="sys-err" role="alert">{error}</p>}
+        <footer className="sys-edit-actions">
+          {stale && onReload && (
+            <button type="button" className="btn small" onClick={onReload} title={t('Closes the form and shows the element as it is now')}>
+              {t('Read the System again')}
+            </button>
+          )}
+          <span />
+          <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
+          <button type="submit" className="btn small primary" disabled={busy || stale}>{t('Save as a draft')}</button>
         </footer>
         <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
       </form>

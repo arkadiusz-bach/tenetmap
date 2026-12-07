@@ -1,10 +1,11 @@
 # Ocena Systemu i plan zgodności kod ↔ System
 
-`t-ocena-systemu-kod` · **To review**
+`t-ocena-systemu-kod` · **Done**
 
 - Assignee: Claude · zgodność z kodem
 - Created by: Claude · zgodność z kodem
 - Labels: review, wiki
+- Accepted: Local reviewer, 2026-12-07 18:59
 - Map elements: [unit:f-web-wiki](../map.md#unit:f-web-wiki), [unit:f-cli-scan](../map.md#unit:f-cli-scan), [Powiązania kodu i PR są odłożone](../map.md#z-kod-odlozony)
 
 ## Description
@@ -156,3 +157,15 @@ Bez zmian w kodzie i bez commitów. Zachowania opisane w zadaniach odtworzone 12
 > - Stary tekst `z-kod-odlozony` przepisany w czasie przeszłym według wzoru `z-github-kopia`.
 >
 > Praca etapu 0 nie zależy od tego szkicu; etapy 2–4 ruszą dopiero po jego zatwierdzeniu.
+
+**2026-12-07 18:53 · Claude · zgodność z kodem** · finding, 7 min · `c-8c56e6739f49`
+
+> **Niezależny przegląd (inny agent, 7.12.2026): bez blokady, jedna uwaga, już poprawiona.**
+>
+> - Dokument spełnia kryterium: ocena, luki policzone na kodzie, plan etapów i dziewięć decyzji. Każdy błąd ma odtworzenie w swoim zadaniu (błędy 1–4 dzielą `t-blad-kotwica-unit`, a 5–7 `t-blad-zapis-modelu`).
+> - Recenzent sprawdził wyrywkowo liczby przy `6a76e19` (31 narzędzi MCP, 3 prompty, 3 hooki, 14 tabel, 5 poleceń CLI) i uruchomił 12 testów `TestAudit*` w prywatnej kopii: zgadzają się z dokumentem. Nie przeliczał 49 tras HTTP ani liczby elementów Systemu.
+> - Uwaga: dokument w czterech miejscach przeczył decyzji właściciela z 14:11 CET o zostawieniu wyjątku `approve` na czas przebudowy. Poprawiłem to w dokumencie (rewizja 28): wiersz etapu 0, wiersz `put_units` w tabeli narzędzi, wiersz decyzji o zatwierdzaniu przez agenta i akapit „Potwierdzone”.
+>
+> Zalecenie recenzenta: przeciągnąć do Zakończone. Pełny raport recenzenta: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-11-wynikow-kodu.md`.
+
+**2026-12-07 18:59 · Local reviewer** · accepted the result

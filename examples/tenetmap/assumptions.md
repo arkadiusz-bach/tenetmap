@@ -1,6 +1,6 @@
 # Assumptions of Tenetmap
 
-35 of 38 assumptions bind the work (status *accepted*). A proposal does not bind yet, a superseded assumption no longer does.
+35 of 39 assumptions bind the work (status *accepted*). A proposal does not bind yet, a superseded assumption no longer does.
 
 ## Produkt
 
@@ -166,39 +166,71 @@ Changes:
 <a id="z-kod-odlozony"></a>
 ### Powiązania kodu i PR są odłożone
 
-`z-kod-odlozony` · status: **accepted**
+`z-kod-odlozony` · status: **superseded**
 
-Analiza wpływu zmian w kodzie i powiązania z pull requestami czekają na decyzję właściciela (etap D). Dotyczy to powiązań kodu i pull requestów z mapą i założeniami; pull requesty przy zadaniach są już zbudowane (tylko odczyt).
+Superseded by [System i kod są zgodne w obie strony](#z-kod-zgodny).
 
-#### Co obowiązuje
-- Etap D planu („Kod i GitHub”) jest odłożony, a jego termin wybiera właściciel projektu. Odłożone są:
-  - **powiązania kodu z mapą**: plik `.tenetmap/bindings.yml` w repozytorium kodu przypisujący wzorce ścieżek do ID elementów i założeń, z wersją pliku i regułą, która zadziałała;
-  - **analiza lokalna**: `tenetmap impact --base main` wskazujący elementy i założenia dotknięte przez diff (ze zmianą nazwy pliku i plikami bez reguły), narzędzie MCP `get_change_impact` i filtr **Wpływ tej zmiany** na wspólnym module;
-  - **kontrola w CI**: akcja GitHub dopisująca do PR komentarz z założeniami, których dotyczy zmiana — najpierw tylko informacyjnie, później może wymagać odwołania do ID założenia w opisie PR;
-  - **adaptery** dla innych platform (GitLab, Jira, Azure DevOps);
-  - dla trybu zespołowego: GitHub App z webhookami, weryfikacją podpisu i deduplikacją po `X-GitHub-Delivery`; wpisy w historii zadania i w skrzynce agenta, gdy pull request zostaje podpięty, scalony albo dostaje prośbę o poprawki.
-- Zbudowana jest pierwsza część punktu „GitHub”: Tenetmap czyta pull requesty repozytoriów z listy w **Ustawieniach projektu** i pokazuje przy zadaniu ich stan, CI, recenzje i commity, ze znaczkiem na karcie tablicy. Pull request znajduje się po ID zadania w tytule, nazwie gałęzi albo linii `Zadanie: <ID>`/`Task: <ID>`, a w innym razie przez `link_pull_request`. Aplikacja tylko czyta (zapytania GET, co jakiś czas zamiast webhooków), a to, co mówi GitHub, nigdy nie zmienia zadania: scalony pull request niczego nie zamyka.
+Analiza wpływu zmian w kodzie i powiązania kodu z mapą były odłożone do decyzji właściciela (etap D). Od 7 grudnia 2026 zastępuje to założenie „System i kod są zgodne w obie strony” (`z-kod-zgodny`).
 
-#### Dlaczego
-Główna wartość Tenetmap — agenci trzymający się założeń i człowiek kierujący ich pracą — działa bez GitHuba, więc pierwsze wydanie obejmuje etapy A, C i E. Etap D jest „bardzo duży” w planie; najpierw powstały pull requesty przy zadaniach, a reszta czeka na decyzję właściciela. Wcześniejsze lustro zadań jako issues zostało usunięte, żeby praca miała jedno źródło prawdy.
+#### Co obowiązywało
+Do 2026-12-07 etap D planu („Kod i GitHub”) był odłożony, a jego termin wybierał właściciel. Odłożone były: powiązania kodu z mapą w pliku `.tenetmap/bindings.yml`, analiza lokalna `tenetmap impact --base main` z narzędziem MCP `get_change_impact` i filtrem **Wpływ tej zmiany**, kontrola w CI komentarzem w pull requeście, adaptery innych platform (GitLab, Jira, Azure DevOps) oraz GitHub App z webhookami. Agent nie mógł dodać `bindings.yml`, `tenetmap impact` ani `get_change_impact` bez decyzji właściciela. Pull requesty przy zadaniach działały już wtedy (tylko odczyt, od schematu 5), a widok **System** opisywał kod bez powiązania z diffem.
 
-#### Skutki dla kodu i agentów
-- Tenetmap nie sprawdza kodu: agent może zmienić zachowanie aplikacji wbrew założeniu bez zmiany mapy. Do czasu etapu D agent sam wywołuje `check_change` z opisem zmiany i opisuje kod w `record_result` (`code` z `commits`, `pull_request`, `summary`).
-- Nie należy dodawać `bindings.yml`, `tenetmap impact` ani `get_change_impact` bez decyzji właściciela.
-- Widok **System** opisuje usługi, funkcje i kroki kodu (model zapisywany przez agenta `put_units`), ale nie jest automatycznie powiązany z diffem ani pull requestem (do weryfikacji).
+#### Co to zastąpiło i dlaczego
+Zastąpiło je założenie „System i kod są zgodne w obie strony” (`z-kod-zgodny`, 2026-12-07). Właściciel chce, żeby wszystko w kodzie było odwzorowane w Systemie i na odwrót. Kotwice kodu żyją teraz w Systemie jako ścieżka i symbol zamiast w pliku `.tenetmap/bindings.yml`, a skaner, kolejki i wpływ zmian powstają według planu etapów zgodności. Kontrola w CI, adaptery i GitHub App są nadal odłożone, teraz w nowym założeniu.
 
-#### Granice i wyjątki
-- Pull requesty przy zadaniach (`link_pull_request`, `pull_requests` w `get_task`) nie są odłożone — działają od schematu 5.
-- Lista odbioru etapu D (pull request na prawdziwym repozytorium z recenzjami, wpływ kodu zgodny w CLI, MCP i interfejsie) jest otwarta.
-
-#### W kodzie
-- `internal/pulls/sync.go:544` — `SyncProject`, odczyt pull requestów z GitHuba
-- `internal/pulls/client.go:183` — zapytania do GitHuba wyłącznie metodą GET
-- `internal/pulls/views.go:274` — `TaskPulls`, pull requesty zadania
-- `cmd/tenetmap/main.go:79` — polecenia CLI: `connect`, `doctor`, `export`, `import`; brak `impact`
+**Rationale:** Zastąpione przez z-kod-zgodny: właściciel wybrał pełną zgodność kodu i Systemu w obie strony (plan z 7 grudnia 2026).
 
 Changes:
 - revision 10, 2026-12-07 00:40: changed description; draft by Local reviewer, approved by Local reviewer. Pełne opisy założeń w Markdownie: 38 założeń projektu (pole description) i 13 założeń usług (unit.as_meta[].d). Każdy opis zaczyna się dotychczasowym krótkim opisem, potem sekcje: Co obowiązuje, Dlaczego, Skutki dla kodu i agentów, Granice i wyjątki, W kodzie (odnośniki plik:linia sprawdzone na wiki-uslugi). Treść przeniesiona w pełni z docs/decisions.pl.md i docs/agents.pl.md oraz z kodu; niepewne miejsca oznaczone „(do weryfikacji)”. Tytuły, statusy i uzasadnienia bez zmian. Zadanie T-16. (przygotowane przez agenta w imieniu właściciela)
+- revision 14, 2026-12-07 13:06: changed description, rationale, status, superseded_by; draft by Claude · zgodność z kodem, approved by Local reviewer. Decyzja 1 planu zgodności kod ↔ System (potwierdzonego przez właściciela 7 grudnia 2026 o 03:40 CET): z-kod-odlozony zastępuje nowe założenie „System i kod są zgodne w obie strony”. Bez tego etapy 2–4 łamią obowiązujące założenie. Zadanie t-ocena-systemu-kod.
+
+<a id="z-kod-zgodny"></a>
+### System i kod są zgodne w obie strony
+
+`z-kod-zgodny` · status: **accepted** · decided 2026-12-07
+
+Wszystko, co jest w kodzie, ma swoje miejsce w Systemie, a każdy element Systemu ma pokrycie w kodzie albo zapisaną decyzję. Zgodność utrzymuje pętla: commit, skan, kolejki, szkic agenta i decyzja człowieka.
+
+#### Co obowiązuje
+- **Cel.** Każdy plik i każde wejście kodu (trasa HTTP, narzędzie MCP, polecenie CLI, hook, tabela) należy do elementu Systemu albo jest pominięte z podanym powodem. Każdy element Systemu, który działa, ma kotwicę w kodzie, a element bez kodu jest zaplanowany albo czeka na decyzję o usunięciu.
+- **Miary „wszystko opisane”**: pliki i wejścia w 100%, krok z kotwicą w każdej działającej funkcjonalności, opis potwierdzony przy znanym commicie. Funkcje pomocnicze są pokryte przez wywołania z kroków, bez osobnego kroku dla każdej.
+- **Kotwice żyją w Systemie** jako ścieżka i symbol (`code: [{path, symbol}]`) na elementach i krokach, a nie w pliku `.tenetmap/bindings.yml`. Model nie trzyma numerów linii. Plik z kotwicami może powstać później jako eksport dla CI.
+- **Spis kodu liczy maszyna.** Polecenie `tenetmap scan` czyta repozytorium po stronie agenta i wysyła indeks kodu do osobnej tabeli. Listę „w kodzie, brak w Systemie” tworzy skaner, a agent tylko analizuje jej wiersze. Skan wysyła treść tylko zakotwiczonych symboli.
+- **Trzy kolejki na stronie „Weryfikacja z kodem”**: w kodzie, brak w Systemie; w Systemie, brak w kodzie (z listą kandydatów do usunięcia); zmienione od sprawdzenia. Pracę z kolejek agent dostaje jako zadanie-paczkę w swojej skrzynce.
+- **Kto potwierdza.** Zmiana kotwicy lub opisu i werdykt „nie ma w kodzie” idą szkicem do człowieka. Podpis „opis nadal prawdziwy” składa agent bez szkicu, ze swoją nazwą i commitem. Agent nigdy nie zatwierdza własnego szkicu Systemu.
+- **Stan elementu** dzieli się na stan życia (pomysł, planowane, w budowie, działa, wycofane), który zmienia się szkicem, i stan weryfikacji, który serwer liczy z indeksu kodu.
+- **Wpływ zmian.** `tenetmap impact` i narzędzie MCP `get_change_impact` wskazują elementy i założenia dotknięte przez diff. Wynik zadania, które zmieniło zakotwiczony kod bez aktualizacji Systemu, jest odrzucany z listą elementów.
+- **Dokumentacja z kodu.** System eksportuje się do Markdown z diagramami Mermaid, ze stemplem commita.
+- Kolejność budowy wyznaczają etapy 0–6 planu „Ocena sekcji System i plan zgodności kod ↔ Tenetmap” z 7 grudnia 2026.
+
+#### Nadal odłożone
+- Kontrola w CI (akcja GitHub, która dopisuje do pull requestu założenia dotknięte zmianą) najwcześniej w etapie 6, z eksportu kotwic.
+- Adaptery innych platform (GitLab, Jira, Azure DevOps).
+- GitHub App z webhookami.
+- Pull requesty przy zadaniach działają jak dotąd, tylko do odczytu (`z-github-pr`).
+
+#### Dlaczego
+Właściciel chce, żeby wszystko w kodzie było odwzorowane w Tenetmap i na odwrót, bo narzędzie ma prowadzić projektowanie, pracę agentów i automatyczną dokumentację end-to-end. Przegląd z 7 grudnia 2026 pokazał, że ręcznie pisany model rozjeżdża się z kodem: serwer nie czyta stanów `v`, `ref` ani `commit`, a odnośniki do linii starzeją się po kilkunastu commitach. Kotwice w Systemie zamiast osobnego pliku trzymają wszystko w jednym źródle prawdy (`z-zrodlo-prawdy`), a skaner zamiast agenta daje listę powtarzalną i policzalną.
+
+#### Skutki dla kodu i agentów
+- Wolno budować `tenetmap scan`, tabelę indeksu kodu, kotwice `code`, kolejki, `tenetmap impact` i `get_change_impact` według planu etapów.
+- Do czasu etapu 2 agent nadal wywołuje `check_change` z opisem zmiany i opisuje kod w `record_result` (`code` z `commits`, `pull_request`, `summary`).
+- Serwer nie czyta repozytorium (U-srv-3, U-cli-1): skan działa w poleceniu `tenetmap` po stronie agenta.
+- Agenci przychodzą po pracę sami (`z-agenci-przychodza`), każdy pisze własnym tokenem (`z-token`), a zmiany Systemu zatwierdza człowiek (`z-czlowiek-zatwierdza`).
+
+#### Granice i wyjątki
+- Kotwica to ścieżka i symbol, nie numer linii. Czytniki: pliki w każdym języku, symbole i wejścia w Go, przybliżone funkcje w JS; C# i Crease dopiero w etapie 6.
+- Baza aplikacji trzyma treść kodu tylko dla zakotwiczonych symboli.
+
+#### W kodzie
+- `internal/store/system.go` — `UnitsToElements`, `ProposeUnits`: System w mapie i szkice modelu
+- `internal/store/units.go` — `IsUnitAnchor`: kotwice zadań `unit:<adres>`
+- `cmd/tenetmap/main.go` — polecenia CLI; `scan` i `impact` jeszcze nie istnieją
+
+**Rationale:** Właściciel chce pełnej zgodności kodu i Systemu w obie strony (prośba z 7 grudnia 2026). Przegląd pokazał, że ręcznie pisany model rozjeżdża się z kodem, a odroczenie z z-kod-odlozony blokowało skaner, kotwice i wpływ zmian. Rozważone i odrzucone: plik .tenetmap/bindings.yml (drugie źródło prawdy obok Systemu), lista braków tworzona przez agenta (niepowtarzalna, agent może coś pominąć albo zmyślić), agent uruchamiany przez serwer (sprzeczny z z-agenci-przychodza). Plan i dziewięć rekomendacji właściciel potwierdził 7 grudnia 2026 o 03:40 CET.
+
+Changes:
+- revision 14, 2026-12-07 13:06: added; draft by Claude · zgodność z kodem, approved by Local reviewer. Decyzja 1 planu zgodności kod ↔ System (potwierdzonego przez właściciela 7 grudnia 2026 o 03:40 CET): z-kod-odlozony zastępuje nowe założenie „System i kod są zgodne w obie strony”. Bez tego etapy 2–4 łamią obowiązujące założenie. Zadanie t-ocena-systemu-kod.
 
 ## Mapa i interfejs
 
@@ -474,7 +506,7 @@ Mapa jest źródłem prawdy dla założeń projektu i agenci się do niej stosuj
 - Nowy kod, który zmienia mapę, ma iść przez `store.Propose` i `store.Decide`, a nie zapisywać dokument projektu bezpośrednio.
 
 #### Granice i wyjątki
-- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
+- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu, i potwierdził to ponownie tego samego dnia o 14:11 CET, po rekomendacji planu zgodności kodu i Systemu, żeby wyłączyć go wcześniej; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
 - Wyjątek w kodzie: narzędzie MCP `put_units` (model usług, czyli System) z `approve: true` tworzy szkic i od razu go zatwierdza w imieniu agenta, z potwierdzeniem zmiany założeń ustawionym na stałe. Opis narzędzia mówi, że właściciel pozwala na to na czas przebudowy Systemu; szkic, wersja i decyzja zostają w historii. Dokumentacja tego wyjątku nie opisuje. To samo robi przeniesienie projektu do Systemu z przeglądarki (`/api/projects/{id}/units/migrate` z `approve`), ale tam decyduje człowiek.
 - Zadania nie są częścią diagramu: właściciel zmienia je bezpośrednio na tablicy, a agenci przez narzędzia zadań. Szkic mapy może zmienić u zadania tylko `anchors`.
 - Lokalna aplikacja działa bez logowania: każdy, kto otworzy jej adres w przeglądarce, ma uprawnienia właściciela.
@@ -492,6 +524,8 @@ Mapa jest źródłem prawdy dla założeń projektu i agenci się do niej stosuj
 Changes:
 - revision 10, 2026-12-07 00:40: changed description; draft by Local reviewer, approved by Local reviewer. Pełne opisy założeń w Markdownie: 38 założeń projektu (pole description) i 13 założeń usług (unit.as_meta[].d). Każdy opis zaczyna się dotychczasowym krótkim opisem, potem sekcje: Co obowiązuje, Dlaczego, Skutki dla kodu i agentów, Granice i wyjątki, W kodzie (odnośniki plik:linia sprawdzone na wiki-uslugi). Treść przeniesiona w pełni z docs/decisions.pl.md i docs/agents.pl.md oraz z kodu; niepewne miejsca oznaczone „(do weryfikacji)”. Tytuły, statusy i uzasadnienia bez zmian. Zadanie T-16. (przygotowane przez agenta w imieniu właściciela)
 - revision 11, 2026-12-07 00:48: changed description; draft by Local reviewer, approved by Local reviewer. Stany pięciu założeń usług zgodne z kodem: U-srv-2, U-hdr-1, U-cli-2, U-db-2 i U-web-1 z „plan” na „kod”, z odnośnikiem plik:linia (zadanie T-21). W z-czlowiek-zatwierdza, z-token i U-srv-2 notka o świadomym, tymczasowym wyjątku approve w put_units (decyzja właściciela z 2026-12-07, zadanie T-24). (przygotowane przez agenta w imieniu właściciela)
+- revision 15, 2026-12-07 13:08: changed description; draft by Claude · zgodność z kodem, approved by Local reviewer. NIE ZATWIERDZAĆ przed decyzją właściciela, czy wyjątek `put_units` z `approve` zostaje na czas przebudowy Systemu (karta „Zostaw na czas przebudowy” z wątku wiki kontra rekomendacja 6 planu zgodności potwierdzona 7 grudnia 2026 o 03:40 CET). Jeśli wyjątek ma zniknąć: ten szkic usuwa notkę o nim z z-czlowiek-zatwierdza i z-token (T-24), najlepiej zatwierdzić go razem z wdrożeniem commita T-24. Jeśli wyjątek zostaje: odrzuć ten szkic, a commit T-24 nie trafi do main. Założenie usługi U-srv-2 zmienię przez `put_units` po wdrożeniu, bo szkic mapy nie zmienia pola `unit`. Szkic 65aca73b ma tę samą rewizję bazową 13: po zatwierdzeniu jednego z nich przeniosę drugi na nową rewizję.
+- revision 16, 2026-12-07 13:39: changed description; draft by Claude · zgodność z kodem, approved by Local reviewer. Decyzja właściciela z 7 grudnia 2026, 14:11 CET (czat projektu: „zostawmy ten wyjątek na czas przebudowy”): `put_units` z `approve` zostaje dla agentów na czas przebudowy Systemu. Szkic przywraca teksty z-czlowiek-zatwierdza i z-token sprzed rewizji 15 (zmienił je szkic 57d8c851), z jednym dopiskiem o ponownym potwierdzeniu. Commit T-24 zdjęty z gałęzi claude/project-thread-adyrc9; zadanie T-24 wraca do zrobienia po przebudowie.
 
 <a id="z-jeden-szkic"></a>
 ### Jeden szkic obejmuje mapę i poddiagramy
@@ -933,7 +967,7 @@ Zadanie w toku ma jednego wykonawcę. Każdy niezależny agent korzysta z osobne
 
 #### Granice i wyjątki
 
-- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
+- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu, i potwierdził to ponownie tego samego dnia o 14:11 CET, po rekomendacji planu zgodności kodu i Systemu, żeby wyłączyć go wcześniej; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
 - Wyjątek od zasady: `put_units` z `approve: true` (i `PUT /api/projects/ID/units` z przeglądarki) zatwierdza szkic modelu usług od razu w imieniu autora; właściciel pozwolił na to na czas, gdy System zastępuje mapę, a szkic, wersja i decyzja zostają w historii.
 - Interfejs lokalny daje pełne uprawnienia każdemu, kto korzysta z tej maszyny; nie ma ciasteczek ani logowania człowieka. Tokeny dotyczą tylko MCP i hooków.
 - Hook działa też bez tokenu (np. po sklonowaniu repozytorium); z tokenem innego projektu dostaje spis założeń, ale nie skrzynkę agenta.
@@ -956,6 +990,8 @@ Zadanie w toku ma jednego wykonawcę. Każdy niezależny agent korzysta z osobne
 Changes:
 - revision 10, 2026-12-07 00:40: changed description; draft by Local reviewer, approved by Local reviewer. Pełne opisy założeń w Markdownie: 38 założeń projektu (pole description) i 13 założeń usług (unit.as_meta[].d). Każdy opis zaczyna się dotychczasowym krótkim opisem, potem sekcje: Co obowiązuje, Dlaczego, Skutki dla kodu i agentów, Granice i wyjątki, W kodzie (odnośniki plik:linia sprawdzone na wiki-uslugi). Treść przeniesiona w pełni z docs/decisions.pl.md i docs/agents.pl.md oraz z kodu; niepewne miejsca oznaczone „(do weryfikacji)”. Tytuły, statusy i uzasadnienia bez zmian. Zadanie T-16. (przygotowane przez agenta w imieniu właściciela)
 - revision 11, 2026-12-07 00:48: changed description; draft by Local reviewer, approved by Local reviewer. Stany pięciu założeń usług zgodne z kodem: U-srv-2, U-hdr-1, U-cli-2, U-db-2 i U-web-1 z „plan” na „kod”, z odnośnikiem plik:linia (zadanie T-21). W z-czlowiek-zatwierdza, z-token i U-srv-2 notka o świadomym, tymczasowym wyjątku approve w put_units (decyzja właściciela z 2026-12-07, zadanie T-24). (przygotowane przez agenta w imieniu właściciela)
+- revision 15, 2026-12-07 13:08: changed description; draft by Claude · zgodność z kodem, approved by Local reviewer. NIE ZATWIERDZAĆ przed decyzją właściciela, czy wyjątek `put_units` z `approve` zostaje na czas przebudowy Systemu (karta „Zostaw na czas przebudowy” z wątku wiki kontra rekomendacja 6 planu zgodności potwierdzona 7 grudnia 2026 o 03:40 CET). Jeśli wyjątek ma zniknąć: ten szkic usuwa notkę o nim z z-czlowiek-zatwierdza i z-token (T-24), najlepiej zatwierdzić go razem z wdrożeniem commita T-24. Jeśli wyjątek zostaje: odrzuć ten szkic, a commit T-24 nie trafi do main. Założenie usługi U-srv-2 zmienię przez `put_units` po wdrożeniu, bo szkic mapy nie zmienia pola `unit`. Szkic 65aca73b ma tę samą rewizję bazową 13: po zatwierdzeniu jednego z nich przeniosę drugi na nową rewizję.
+- revision 16, 2026-12-07 13:39: changed description; draft by Claude · zgodność z kodem, approved by Local reviewer. Decyzja właściciela z 7 grudnia 2026, 14:11 CET (czat projektu: „zostawmy ten wyjątek na czas przebudowy”): `put_units` z `approve` zostaje dla agentów na czas przebudowy Systemu. Szkic przywraca teksty z-czlowiek-zatwierdza i z-token sprzed rewizji 15 (zmienił je szkic 57d8c851), z jednym dopiskiem o ponownym potwierdzeniu. Commit T-24 zdjęty z gałęzi claude/project-thread-adyrc9; zadanie T-24 wraca do zrobienia po przebudowie.
 
 <a id="z-na-starcie"></a>
 ### Agent dostaje założenia na starcie sesji

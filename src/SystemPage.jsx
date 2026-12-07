@@ -1,23 +1,26 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
+  ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
   Bot, Check, Download, GitPullRequest, History, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
-  tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
+  tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  wrapWords,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
-import { WorkLens, WorkMarks } from './WorkMarks.jsx';
+import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import { enterMarkAt } from './systemTree.mjs';
-import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
+import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
+import SystemStart from './SystemStart.jsx';
+import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -29,17 +32,24 @@ import './system.css';
 const cache = new Map();
 const listeners = new Set();
 const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+const reads = new Map(); // key -> the number of its latest read, so an older answer never replaces a newer one
 async function loadUnits(key, url) {
+  const n = (reads.get(key) || 0) + 1;
+  reads.set(key, n);
+  let entry;
   try {
     const res = await fetch(url);
     const data = await res.json();
-    cache.set(key, res.ok ? { data } : { error: data.error || t('Connection error.') });
+    entry = res.ok ? { data } : { error: data.error || t('Connection error.') };
   } catch (e) {
-    cache.set(key, { error: e.message });
+    entry = { error: e.message };
   }
+  if (reads.get(key) !== n) return;
+  cache.set(key, entry);
   listeners.forEach((fn) => fn());
 }
-// Forget what was read of a project, the model and its drafts, after a decision changed them.
+// Forget what was read of a project, the model and its drafts, after a decision changed them. Every view that uses
+// the model reads it again (useUnits).
 function forgetUnits(pid) {
   for (const key of [...cache.keys()]) if (key === pid || key.startsWith(pid + '|')) cache.delete(key);
   listeners.forEach((fn) => fn());
@@ -68,6 +78,10 @@ function setSystemDraft(next) {
 export function showSystemDraft(pid, id) {
   setSystemDraft({ pid, id, version: null });
 }
+/** Drops the preview of a draft that a link asked for but no project has, so it does not stay over every page. */
+export function dropSystemDraft(id) {
+  if (draftValue?.id === id) setSystemDraft(null);
+}
 function useSystemDraft() {
   const [value, setValue] = useState(draftValue);
   useEffect(() => {
@@ -88,12 +102,16 @@ export function useUnits(pid) {
   useEffect(() => {
     const fn = () => tick((n) => n + 1);
     listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, []);
+  // Read the model whenever nothing is known of it: at the first use of a key, and after forgetUnits dropped it
+  // while the key stayed (a draft compared with the current map keeps its address).
+  useEffect(() => {
     if (pid && !cache.has(key)) {
       cache.set(key, { loading: true });
       loadUnits(key, url);
     }
-    return () => listeners.delete(fn);
-  }, [key]);
+  });
   const entry = cache.get(key) || { loading: true };
   const ix = useMemo(() => indexUnits(entry.data?.units || {}), [entry.data]);
   return { ...entry, ix, reload: () => loadUnits(key, url) };
@@ -250,11 +268,12 @@ const STATE_LABELS = {
   brak: t('not in the code'),
 };
 const STATE_HINTS = {
-  kod: t('Confirmed in the code, with the file and line.'),
+  kod: t('Confirmed in the code, with the file and symbol.'),
   plan: t('From the plan, the roadmap or decisions; to check against the code.'),
   zal: t('Assumed in the model; to check against the code.'),
   brak: t('In the plan, not in the code yet.'),
 };
+// The state v of an assumption; an element shows its two states instead (ElementState).
 function StateBadge({ v }) {
   if (!STATE_LABELS[v]) return null;
   return <span className={'sys-badge s-' + v} title={STATE_HINTS[v]}>{STATE_LABELS[v]}</span>;
@@ -272,7 +291,7 @@ const KIND_LABELS = {
   thread: t('Thread'),
   function: t('Function'),
   exchange: t('Exchange between services'),
-  scenario: t('Exchange step by step'),
+  scenario: t('Flow'),
   meeting: t('Meeting point of threads'),
 };
 const kindLabel = (d) =>
@@ -280,9 +299,9 @@ const kindLabel = (d) =>
 const CHECKS = {
   service: t('Name the folder and the entry point of the program; confirm that every file of code belongs to this one service.'),
   library: t('List the shared packages and the programs that compile them in.'),
-  thread: t('Name the place where the thread starts (go …, a loop, a handler) with the file and line.'),
+  thread: t('Name the place where the thread starts (go …, a loop, a handler) with the file and symbol.'),
   function: t('Confirm the entry point and the order of the steps in the code.'),
-  step: t('Name the function and the lines of this step; check that its calls match the sequence.'),
+  step: t('Name the function of this step with its file; check that its calls match the sequence.'),
   exchange: t('Name the client and the handler on both sides (route, MCP tool, command).'),
   scenario: t('Go through the scenario in the application and compare the order of the calls.'),
   meeting: t('Name the channel, lock or write through which the threads meet.'),
@@ -601,7 +620,7 @@ function Overview({ ix, ctx }) {
     const enters = Boolean(ctx.enter) && isProgram(s) && threads.length > 0;
     return (
       <g key={s.id} {...pick('u-' + s.id, { ...ctx, open: isProgram(s) ? ctx.open : null })}>
-        <rect className={'box' + stateClass(s.v)} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
+        <rect className={'box' + boxClass(describe(ix, 'u-' + s.id))} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
           strokeDasharray={ext || lib ? '6 5' : undefined} style={ext ? { fill: 'var(--soft)' } : undefined} />
         {!ext && <rect x={s.x} y={s.y} width="6" height={s.h} rx="3" fill={colorOf(s.id)} />}
         <text className="near" x={s.x + 18} y={s.y + 28} fontSize={ext ? 15 : 17} fontWeight="700">{s.n}</text>
@@ -646,7 +665,18 @@ function ServiceDiagram({ ix, s, ctx }) {
     }),
   );
   const W = L * 2 + threads.length * CW + (threads.length - 1) * GAP;
-  const H = maxY + (threads.length > 1 ? 150 : 40);
+  // The note under the threads is cut into lines that fit the frame of the process: with one thread the frame is
+  // narrower than the sentence.
+  const single = threads.length === 1;
+  const note = wrapWords(
+    single
+      ? t('One thread: the functions in order, as a user or a command goes through them.')
+      : t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.'),
+    Math.floor((W - 40) / 6.2),
+  );
+  // With one thread the note stands under the thread, inside the frame: under is the room it takes there.
+  const NL = 15, under = single ? (note.length - 1) * NL + 14 : 0;
+  const H = maxY + (single ? 40 : 150) + under;
   const meetings = s.id === 'srv' ? ix.sync : [];
   return (
     <PanCanvas width={W} height={H} resetKey={'u-' + s.id}>
@@ -659,7 +689,7 @@ function ServiceDiagram({ ix, s, ctx }) {
         return (
           <g key={th.id}>
             <g {...pick(a, { ...ctx, open: null })}>
-              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
+              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56 - under} rx="10" />
               <text x={x} y="58" fontSize="14" fontWeight="700">{th.n}{th.par ? ' ⫴' : ''}</text>
               <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
             </g>
@@ -672,7 +702,7 @@ function ServiceDiagram({ ix, s, ctx }) {
                 <g key={f}>
                   {j > 0 && !th.par && <path d={`M${p.x + CW / 2},${p.y - CG + 2}V${p.y - 3}`} className="arr" markerEnd="url(#sys-ah2)" />}
                   <g {...pick('f-' + f, ctx)}>
-                    <rect className={'box' + stateClass(F.v)} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
+                    <rect className={'box' + boxClass(describe(ix, 'f-' + f))} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
                     <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
                     <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, ctx.enter ? 25 : 30)}</text>
                     <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', ctx.enter ? 28 : 34)}</text>
@@ -704,11 +734,9 @@ function ServiceDiagram({ ix, s, ctx }) {
           </g>
         );
       })}
-      <text x={L} y={threads.length > 1 ? H - 60 : H - 14} fontSize="12" className="mut">
-        {threads.length > 1
-          ? t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.')
-          : t('One thread: the functions in order, as a user or a command goes through them.')}
-      </text>
+      {note.map((line, j) => (
+        <text key={j} x={single ? 20 : L} y={(single ? H - 3 - under : H - 60) + j * NL} fontSize="12" className="mut">{line}</text>
+      ))}
     </PanCanvas>
   );
 }
@@ -749,7 +777,7 @@ function Activity({ ix, f, focus, ctx }) {
         const props = pick(a, ctx);
         return (
           <g key={a} {...props} className={props.className + (on ? ' sel' : '')} opacity={focus && focus !== i + 1 ? 0.45 : 1}>
-            <rect className={'box' + stateClass(s.v || 'zal') + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
+            <rect className={'box' + boxClass(describe(ix, a)) + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
             <text x={x + 10} y={y + 16} fontSize="10.5" className="mut">
               {i + 1}{s.dec ? ' · ◇ ' + short(s.dec, 16) : ''}{s.sync ? ' · ◆' : ''}
             </text>
@@ -848,7 +876,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
   const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
-  const [structure, setStructure] = useState(true);
+  const hasFeatures = (data?.units?.features || []).length > 0;
   const c = counts(ix);
   const cur = active ? route : null;
   // A click stays in the app; Ctrl, Cmd or the middle button opens the address in a new tab.
@@ -864,8 +892,8 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       if (ev.button === 1) window.open(systemHref(pid, route), '_blank', 'noopener');
     },
   });
-  const item = (r, Icon, label, n) => (
-    <button key={r} type="button" className={'nav sys-nav' + (cur === r ? ' active' : '')} title={label} aria-label={label} {...follow(r)}>
+  const item = (r, Icon, label, n, cls = '') => (
+    <button key={r} type="button" className={'nav sys-nav' + (cls ? ' ' + cls : '') + (cur === r ? ' active' : '')} title={label} aria-label={label} {...follow(r)}>
       <Icon size={18} />
       <span>{label}</span>
       {n > 0 && <b>{n}</b>}
@@ -898,76 +926,66 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   });
   return (
     <section className="navgroup sys-navgroup" aria-label={t('System')}>
-      <small>{t('System').toLocaleUpperCase()}</small>
-      {item('services', Boxes, t('Services'), c.services)}
-      {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-      {item('history', History, t('History'))}
-      {(data?.units?.features || []).length > 0 && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
+      <small>{t('Architecture').toLocaleUpperCase()}</small>
+      {item('overview', LayoutGrid, t('Architecture'), 0, 'sys-railonly')}
       {data && rows.length > 0 && (
         <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
-          <div className="sidebar-map-heading">
-            <button type="button" className="nav" title={t('Structure')} aria-label={t('Structure')} onClick={() => setStructure(!structure)}>
-              <FolderTree size={18} />
-              <span>{t('Structure')}</span>
-            </button>
-            <button type="button" className="sidebar-map-toggle" aria-controls="sys-structure-children" aria-expanded={structure}
-              aria-label={structure ? t('Collapse') : t('Expand')} onClick={() => setStructure(!structure)}>
-              {structure ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            </button>
-          </div>
-          <div id="sys-structure-children" className="sidebar-tree-children" hidden={!structure}>
-            <div className="sidebar-map-tree">
-              <div className="sidebar-explorer-panel">
-                <ul aria-label={t('Structure')}>
-                  {visible.map((r) => {
-                    const hasChildren = rows.some((x) => x.parent === r.key);
-                    const expanded = open.has(r.key);
-                    const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
-                    const entry = r.address ? work.get(r.address)
-                      : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
-                    const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
-                    const Icon = r.icon;
-                    return (
-                      <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
-                        <div className="sidebar-tree-row">
-                          {hasChildren ? (
-                            <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
-                              aria-label={(expanded ? t('Collapse') : t('Expand')) + ' · ' + r.label} onClick={() => toggle(r.key)}>
-                              {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-                            </button>
-                          ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
-                          <button type="button" className="sidebar-tree-name" title={r.label}
-                            aria-current={current === r.key ? 'location' : undefined}
-                            {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
-                            {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
-                            <span>{r.label}</span>
+          <div className="sidebar-map-tree">
+            <div className="sidebar-explorer-panel">
+              <ul aria-label={t('Structure')}>
+                {visible.map((r) => {
+                  const hasChildren = rows.some((x) => x.parent === r.key);
+                  const expanded = open.has(r.key);
+                  const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
+                  const entry = r.address ? work.get(r.address)
+                    : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
+                  const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
+                  const Icon = r.icon;
+                  return (
+                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
+                      <div className="sidebar-tree-row">
+                        {hasChildren ? (
+                          <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
+                            aria-label={(expanded ? t('Collapse') : t('Expand')) + ' · ' + r.label} onClick={() => toggle(r.key)}>
+                            {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
                           </button>
-                          {workMarks(entry).length > 0 ? <SysWork entry={entry} max={1} /> : taskCount > 0 ? (
-                            <span className="sidebar-node-tasks" title={t('Tasks')}>
-                              <ListChecks size={13} aria-hidden="true" />{taskCount}
-                            </span>
-                          ) : r.count > 0 ? <span className="sidebar-node-tasks sys-count" title={r.countTitle}>{r.count}</span> : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                        ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
+                        <button type="button" className="sidebar-tree-name" title={r.label}
+                          aria-current={current === r.key ? 'location' : undefined}
+                          {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
+                          {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
+                          <span>{r.label}</span>
+                        </button>
+                        {workMarks(entry).length > 0 ? <SysWork entry={entry} max={1} /> : taskCount > 0 ? (
+                          <span className="sidebar-node-tasks" title={t('Tasks')}>
+                            <ListChecks size={13} aria-hidden="true" />{taskCount}
+                          </span>
+                        ) : r.count > 0 ? <span className="sidebar-node-tasks sys-count" title={r.countTitle}>{r.count}</span> : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </div>
         </section>
       )}
+      {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
+      {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
+      <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
+      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+      {item('history', History, t('History'))}
     </section>
   );
 }
 
-// The rows of the Structure tree in order: the overview of services as its root, the services with their threads,
-// functions and steps under it, then the exchanges step by step. It is the one tree of the System's canvas.
+// The rows of the tree of the System in order: the overview of services as its root, the main view of the System, with
+// the services, their threads, functions and steps under it, then the flows (exchanges step by step). It is the first part of
+// the System's menu and the one tree of its canvas.
 function structureRows(ix) {
-  const rows = [{ key: 'root', depth: 0, label: t('Overview of services'), icon: LayoutGrid, address: 'overview' }];
+  const rows = [{ key: 'root', depth: 0, label: t('Architecture'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
     rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
@@ -987,9 +1005,9 @@ function structureRows(ix) {
     }
   }
   if (ix.scenarios.length) {
-    rows.push({ key: 'w:', depth: 0, label: t('Exchanges step by step'), icon: ArrowLeftRight });
+    rows.push({ key: 'w:', parent: 'root', depth: 1, label: t('Flows'), icon: ArrowLeftRight });
     for (const w of ix.scenarios)
-      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 1, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
+      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 2, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
         count: (w.m || []).length, countTitle: t('Steps') });
   }
   return rows;
@@ -1184,7 +1202,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
   );
 }
 
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement }) {
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1290,6 +1308,11 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
         onPointerDown={size.startDrag} onDoubleClick={size.reset} onKeyDown={size.nudge} />
       <div className="sys-panel-body">
       <div className="sys-panel-tools">
+        {onEditFields && e.address && unitItem(ix, e.address) && (
+          <button type="button" className="btn small" onClick={() => onEditFields(e.address)} title={t('Correct the texts and the states of this element by hand')}>
+            <Pencil size={14} /> {t('Edit')}
+          </button>
+        )}
         <button type="button" className={'btn small' + (size.enlarged ? ' active' : '')} aria-pressed={size.enlarged}
           onClick={size.toggleLarge} title={size.enlarged ? t('Back to the previous width') : t('Widen the panel')}>
           <Maximize2 size={14} /> {size.enlarged ? t('Narrower') : t('Enlarge')}
@@ -1300,7 +1323,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       </div>
       <div className="sys-kind">
         {isPage && t('About the page') + ' · '}
-        {e.kindText || kindLabel(e)} <StateBadge v={e.v} />
+        {e.kindText || kindLabel(e)} <ElementState e={e} />
       </div>
       <h3>{e.title}</h3>
       {e.place && (
@@ -1308,7 +1331,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           {e.place.map(([r, label], i) => (
             <span key={i}>
               {i > 0 && ' › '}
-              {r ? <a href={'#' + r}>{r === 'overview' ? t('Overview of services') : label}</a> : label}
+              {r ? <a href={'#' + r}>{r === 'overview' ? t('Architecture') : label}</a> : label}
             </span>
           ))}
         </div>
@@ -1427,7 +1450,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           )}
         </>
       )}
-      {e.check && (e.v !== 'kod' || (e.kind === 'step' && !e.ref)) && CHECKS[e.check] && (
+      {e.check && e.verification && e.verification !== 'confirmed' && CHECKS[e.check] && (
         <>
           <h5>{t('To verify with the code')}</h5>
           <div className="sys-as zal">{CHECKS[e.check]}</div>
@@ -1633,7 +1656,7 @@ function FeatureLink({ pid, f, targets, name, onDraft }) {
 const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
 const TYPE_NAMES = {
   service: t('Service'), process: t('Process'), thread: t('Thread'), function: t('Function'), action: t('Step'),
-  diagram: t('Exchange step by step'), group: t('System'), assumption: t('Assumption'),
+  diagram: t('Flow'), group: t('System'), assumption: t('Assumption'),
 };
 const changeKind = (c) =>
   c.kind === 'edge' ? (c.relation === 'sync' ? t('Meeting point of threads') : t('Exchange between services')) : TYPE_NAMES[c.type] || c.type;
@@ -1732,6 +1755,14 @@ function DraftBar({ pid, data, draft, setDraft }) {
         </div>
       )}
       {!latest && <div className="sys-draftbar-row sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
+      {latest && !open && p.review?.at && (
+        <div className="sys-draftbar-row sys-draft-meta" role="status">
+          {t('Decided: {status} by {reviewer} on {time}{revision}. Read only.', {
+            status: (STATUS_NAMES[p.status] || p.status).toLocaleLowerCase(), reviewer: p.review.reviewer || '—',
+            time: new Date(p.review.at).toLocaleString(), revision: p.review.revision ? ' · ' + t('revision {revision}', { revision: p.review.revision }) : '',
+          })}
+        </div>
+      )}
       {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
       {error && <div className="sys-draftbar-row sys-err">{error}</div>}
     </div>
@@ -1788,8 +1819,9 @@ function DraftChanges({ ix, changes, onPick }) {
 }
 
 // ---------- the page
-export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
-  // The open editor of an assumption or a product function (T-28): {kind, node} or {kind, f}; null when closed.
+export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate }) {
+  // The open editor: of an assumption or a product function (T-28), {kind, node} or {kind, f}; of the assumptions or
+  // the fields of an element of the System, {kind, address}; null when closed.
   const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
   const [draft, setDraft] = useSystemDraft();
@@ -1867,15 +1899,6 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {draft && <button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button>}
       </section>
     );
-  if (!ix.services.length)
-    return (
-      <section className="sys-empty">
-        <Boxes size={28} />
-        <h3>{t('The project has no model of services yet')}</h3>
-        <p>{t('An agent writes it with the MCP tool put_units, or a person with PUT /api/projects/{id}/units. It describes the services of the code, their threads, functions and steps.', { id: pid })}</p>
-      </section>
-    );
-
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
   const canEdit = Boolean(project?.id === pid && project.nodes && !data.proposal && data.source === 'map');
@@ -1884,6 +1907,19 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     forgetUnits(pid);
     setDraft({ pid, id: d.id, version: null });
   };
+  // Without a model yet the project starts with three cards (T-23); its drafts, history and assumptions stay reachable.
+  if (!ix.services.length && route !== 'proposals' && route !== 'history' && route !== 'assumptions')
+    return (
+      <>
+        <SystemStart pid={pid} name={ix.units.project?.name || project?.name} assumptions={ix.project.assumptions || []} tasks={tasks || []}
+          openDrafts={openDrafts} onNavigate={onNavigate}
+          onAddAssumption={canEdit ? () => setEdit({ kind: 'assumption', node: null }) : null}
+          draftBar={data.proposal ? <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} /> : null} />
+        {edit?.kind === 'assumption' && (
+          <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+        )}
+      </>
+    );
   const selectAt = (address, pageRoute) => {
     if (pageRoute && pageRoute !== route) {
       sessionStorage.setItem('tenetmap.system.preselect', address);
@@ -1900,8 +1936,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       full: true,
       body: <Overview ix={ix} ctx={ctx} />,
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
-      stepsTitle: t('Exchanges step by step'),
-      page: listPage('overview', t('Overview of services'),
+      stepsTitle: t('Flows'),
+      page: listPage('overview', t('Architecture'),
         t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
     };
   } else if (route.startsWith('u-')) {
@@ -1913,7 +1949,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         lead: [s.tech, s.run].filter(Boolean).join(' · ') + '. ' +
           (multi ? t('Many threads run in parallel; red diamonds are where they meet.') : t('One thread: the functions in order.')) +
           ' ' + t('A double click opens a function.'),
-        crumbs: [['overview', t('Overview of services')]],
+        crumbs: [['overview', t('Architecture')]],
         full: true,
         body: <ServiceDiagram ix={ix} s={s} ctx={ctx} />,
         steps: threadsOf(s).flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: th.n, go: 'f-' + f }))),
@@ -1930,7 +1966,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         title: f.n,
         lead: f.goal,
         entry: f.entry,
-        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
+        crumbs: [['overview', t('Architecture')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
         body: (
           <>
             <div className="sys-sec"><h2>{t('Activity')}</h2><span>{t('steps in the lanes of their participants; a click marks the step and its part of the sequence, a double click opens the step')}</span></div>
@@ -1952,7 +1988,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: t('Step {number}. {name}', { number: n, name: d.title }),
         lead: t('The description of the step is in the panel. Here are its part of the sequence and its place in the function.'),
-        crumbs: [['overview', t('Overview of services')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
+        crumbs: [['overview', t('Architecture')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
         body: (
           <>
             <div className="sys-stepnav">
@@ -1978,7 +2014,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: s.n,
         lead: s.d + ' ' + t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.'),
-        crumbs: [['overview', t('Overview of services')]],
+        crumbs: [['overview', t('Architecture')]],
         full: true,
         body: <Sequence ix={ix} lanes={s.lanes} messages={messages} ctx={ctx} link lw={190} resetKey={route} />,
         steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group })),
@@ -2001,7 +2037,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           <td className="num">{rel}</td>
           <td className="num">{(s.as || []).length || ''}</td>
           <td className="num">{count || ''}</td>
-          <td><StateBadge v={s.v} /></td>
+          <td><ElementState e={describe(ix, 'u-' + s.id)} /></td>
         </tr>
       );
     };
@@ -2029,10 +2065,10 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   } else if (route === 'relations') {
     pg = {
       title: t('Relations between services'),
-      lead: t('Every arrow of the overview as a row: who talks to whom, with which protocol and what it sends.'),
+      lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
       body: (
         <table className="sys-table">
-          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Step by step')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Flows')}</th><th className="num">{t('Tasks')}</th></tr></thead>
           <tbody>
             {ix.exchanges.map((x) => (
               <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
@@ -2049,8 +2085,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </table>
       ),
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
-      stepsTitle: t('Exchanges step by step'),
-      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} exchanges described step by step.', c)),
+      stepsTitle: t('Flows'),
+      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} flows, each an exchange step by step.', c)),
     };
   } else if (route === 'assumptions') {
     const all = assumptionRows(ix);
@@ -2232,28 +2268,39 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
     };
   } else if (route === 'verification') {
-    const every = verificationList(ix);
+    // What should be in the code, the least certain first; below it what is not expected there, which nobody has to
+    // check: ideas, planned and retired elements.
     const words = filters.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    const list = every.filter((e) => inScope(ix, e.address, filters.scope) &&
-      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w)));
-    const done = list.filter((e) => e.v === 'kod').length;
+    const shown = (e) => inScope(ix, e.address, filters.scope) &&
+      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w));
+    const every = verificationList(ix);
+    const later = unbuiltList(ix);
+    const list = every.filter(shown);
+    const unbuilt = later.filter(shown);
+    const done = list.filter((e) => e.verification === 'confirmed').length;
+    const row = (e) => (
+      <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
+        <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
+        <td>{kindLabel(e)}</td>
+        <td><ElementState e={e} /></td>
+        <td>{e.ref ? <code>{e.ref}</code> : (e.verification && CHECKS[e.check]) || ''}</td>
+      </tr>
+    );
     pg = {
       title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
-      lead: t('“In the code” has a file and line; “not in the code” is only planned; “from the plan” and “assumed” wait for a check.') +
+      lead: t('What should be in the code, the least certain first. “Confirmed” has its own file and symbol; “to confirm” names a place nobody checked; “no reference” has none. Ideas, planned and retired elements stand below and do not count.') +
         (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
-      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length} total={every.length} levels={false} />,
+      tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length + unbuilt.length} total={every.length + later.length} levels={false} />,
       body: (
         <table className="sys-table">
           <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
           <tbody>
-            {list.map((e) => (
-              <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
-                <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
-                <td>{kindLabel(e)}</td>
-                <td><StateBadge v={e.v} /></td>
-                <td>{e.ref ? <code>{e.ref}</code> : CHECKS[e.check] || ''}</td>
-              </tr>
-            ))}
+            {unbuilt.length > 0 && <tr className="grp"><td colSpan="4">{t('Expected in the code: {count}', { count: list.length })}</td></tr>}
+            {list.map(row)}
+            {unbuilt.length > 0 && (
+              <tr className="grp"><td colSpan="4">{t('Planned, ideas and retired: {count}. Nothing here waits for a check.', { count: unbuilt.length })}</td></tr>
+            )}
+            {unbuilt.map(row)}
           </tbody>
         </table>
       ),
@@ -2266,7 +2313,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       <section className="sys-empty">
         <h3>{t('This element is not in the model')}</h3>
         <p><code>{route}</code></p>
-        <p><a className="btn small" href="#overview">{t('Overview of services')}</a></p>
+        <p><a className="btn small" href="#overview">{t('Architecture')}</a></p>
       </section>
     );
   }
@@ -2276,20 +2323,32 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       {pg.entry && <> {t('Entry point:')} <code>{pg.entry}</code>.</>}
     </>
   );
-  const legend = (
+  // The assumptions carry their state v; every other page shows the two states of the elements.
+  const legend = route === 'assumptions' ? (
     <div className="sys-legend">
-      <StateBadge v="kod" /> {t('confirmed, with file and line')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
+      <StateBadge v="kod" /> {t('confirmed, with file and symbol')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
       <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
+    </div>
+  ) : (
+    <div className="sys-legend">
+      <CheckBadge state="confirmed" /> {t('its own file and symbol, checked')} · <CheckBadge state="anchored" /> {t('a place nobody confirmed')} ·{' '}
+      <CheckBadge state="unanchored" /> {t('no place in the code')} · <LifeBadge life="planned" /> {t('not built yet')}
     </div>
   );
   // The diagrams of the System (overview, service, thread, function, step) share one canvas that zooms between them.
   const navOn = route === 'overview' || (/^[uftk]-/.test(route) && Boolean(describe(ix, route)));
+  // The window of the page's list says what it lists; pages that are lists already (the architecture with its flows
+  // in the menu, the services, the relations) have none.
+  const orderLabel = route.startsWith('u-') ? t('Functions in order')
+    : route.startsWith('f-') ? t('Steps in order')
+    : route.startsWith('k-') ? t('Calls in order')
+    : route.startsWith('w-') ? t('Messages in order') : null;
   const toolButtons = (
     <>
-      {pg.steps.length > 0 && (
+      {pg.steps.length > 0 && orderLabel && (
         <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open}
           title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
-          <ListOrdered size={15} /> {t('Step by step')}
+          <ListOrdered size={15} /> {orderLabel}
         </button>
       )}
       {!panel && (
@@ -2313,7 +2372,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             <FullPage.Provider value={{ full: true }}>
               <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={go}
                 info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
-                tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
+                tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} /><WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>
           </div>
         ) : pg.full ? (
@@ -2334,6 +2393,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
               </div>
               <div className="sys-tools float">
                 <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+                <WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />
                 {toolButtons}
               </div>
             </div>
@@ -2368,7 +2428,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask}
           onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
-          onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null} />
+          onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null}
+          onEditFields={canEdit ? (address) => setEdit({ kind: 'fields', address }) : null} />
       )}
       {edit?.kind === 'assumption' && (
         <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
@@ -2378,6 +2439,10 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       )}
       {edit?.kind === 'feature' && (
         <FeatureEditor project={project} features={data.units.features} f={edit.f} onDraft={editDraft} onClose={() => setEdit(null)} />
+      )}
+      {edit?.kind === 'fields' && (
+        <ElementFieldsEditor pid={pid} ix={ix} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}
+          onReload={() => { setEdit(null); forgetUnits(pid); }} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
         onPick={(s) => (s.go ? go(s.go) : s.sel && setSel(s.sel))} />

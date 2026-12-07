@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { t } from './i18n.mjs';
 import { changeLines, describe } from './system.mjs';
-import { filterHistory, historyPeople, readHistoryFilters, writeHistoryFilters } from './systemHistory.mjs';
+import { filterHistory, historyPeople, isTaskEvent, readHistoryFilters, writeHistoryFilters } from './systemHistory.mjs';
+import { TASK_EVENTS as TEAM_EVENTS } from './team.mjs';
 
 // The history of the whole project in the System (task T-29): every approved draft from the newest, who proposed
 // and approved it, why and what it changed; an open revision shows the differences of each element. Task events
@@ -88,7 +89,7 @@ export default function SystemHistory({ pid, ix, revision, events, onPick, query
     };
   }, [pid, revision]);
   const taskEvents = useMemo(
-    () => (events || []).filter((h) => h.event !== 'approved' && !h.proposal_id).map((h) => ({ ...h, task: true })),
+    () => (events || []).filter(isTaskEvent).map((h) => ({ ...h, task: true })),
     [events],
   );
   const people = useMemo(() => historyPeople([...(state.revisions || []), ...taskEvents]), [state.revisions, taskEvents]);
@@ -132,7 +133,7 @@ export default function SystemHistory({ pid, ix, revision, events, onPick, query
             return (
               <li key={'e' + r.time + r.event} className="sys-rev task">
                 <div className="sys-rev-head static">
-                  <span className="sys-rev-n">{TASK_EVENTS[r.event] || r.event}</span>
+                  <span className="sys-rev-n">{TASK_EVENTS[r.event] || TEAM_EVENTS[r.event] || r.event}</span>
                   <span className="sys-rev-reason">{r.task_id ? r.task_id + ': ' : ''}{r.label || r.result || r.comment?.split('\n')[0] || r.note || ''}</span>
                   <span className="sys-draft-meta">{r.actor} · {when(r.time)}</span>
                 </div>

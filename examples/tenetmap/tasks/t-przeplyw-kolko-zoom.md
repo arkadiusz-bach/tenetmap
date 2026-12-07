@@ -1,11 +1,12 @@
 # Przepływ: kółko myszy powiększa jak na mapie
 
-`t-przeplyw-kolko-zoom` · **To review**
+`t-przeplyw-kolko-zoom` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Priority: medium
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -39,3 +40,5 @@ Sprawdzenie w Chromium bez okna (`wheel_check.py`): kółko w dół 0,53 → 0,3
 > Kółko myszy w Przepływie powiększa i pomniejsza w miejscu wskaźnika, jak na mapie Tenetmap, w Atlasie i w Liniach; przeciąganie przesuwa widok; szczypanie na touchpadzie też powiększa. Najmniejsze powiększenie zeszło z 0,12 do 0,06, żeby kółkiem dało się oddalić do całego przepływu.
 >
 > Sprawdzenie w Chromium bez okna (`wheel_check.py`): kółko w dół 0,53 → 0,34 (widok z daleka, pasek kroków widoczny), w górę → 0,83, przeciągnięcie przesuwa o tyle, o ile przesunięto mysz, bez błędów na stronie. Zmiana tylko w `‹laboratorium widoków, poza repozytorium›/przeplyw/main.js` (laboratorium poza repozytorium).
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result

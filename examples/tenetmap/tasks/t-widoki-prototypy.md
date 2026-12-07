@@ -1,10 +1,11 @@
 # Trzy prototypy innego widoku całego projektu
 
-`t-widoki-prototypy` · **To review**
+`t-widoki-prototypy` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad), [Powiązania kodu z mapą](../map.md#gh-bindings), [unit:f-cli-scan](../map.md#unit:f-cli-scan)
 
 ## Description
@@ -140,3 +141,5 @@ Repozytorium, main, mapa i port 8765 bez zmian; z aplikacji tylko odczyt API i w
 > - kliknięcie wiersza: przed 2 długie zadania (najdłuższe 154 ms), po 1 (81 ms).
 >
 > Rysunek się nie zmienił (porównanie SVG w kilku stanach), poza tym, że końce wstęg w wierszu nie przeskakują już przy pierwszym najechaniu.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result

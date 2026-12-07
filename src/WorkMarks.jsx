@@ -54,3 +54,20 @@ export function WorkLens({ value, lenses, onChange }) {
     </div>
   );
 }
+
+// The same filters as one menu, for a narrow bar (task T-34): the stylesheet shows it instead of the chips there.
+export function WorkLensMenu({ value, lenses, onChange }) {
+  const total = WORK_LENSES.reduce((n, [key]) => n + (lenses[key].count || 0), 0);
+  return (
+    <label className={'worklens-menu' + (value ? ' sel' : '')} title={t('Highlight work on the map')}>
+      <span className="worklens-menu-name">{value ? WORK_LENSES.find(([key]) => key === value)?.[1] : t('Work')}</span>
+      {!value && total > 0 && <b>{total}</b>}
+      <select value={value || ''} aria-label={t('Highlight work on the map')} onChange={(ev) => onChange(ev.target.value)}>
+        <option value="">{t('Show the whole map')}</option>
+        {WORK_LENSES.map(([key, label]) => (
+          <option key={key} value={key}>{label}{lenses[key].count > 0 ? ' (' + lenses[key].count + ')' : ''}</option>
+        ))}
+      </select>
+    </label>
+  );
+}

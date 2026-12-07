@@ -101,8 +101,9 @@ test('the lists count what the menu shows', () => {
   assert.equal(c.assumptions, 3);
   assert.deepEqual(assumptionRows(ix).map((r) => r.level), ['project', 'service', 'step']);
   const list = verificationList(ix);
-  assert.equal(list[0].v, 'zal', 'the least certain come first');
-  assert.equal(list.at(-1).v, 'kod');
+  assert.equal(list[0].verification, 'unanchored', 'the least certain come first');
+  assert.equal(list.at(-1).verification, 'confirmed');
+  assert.equal(c.unverified, list.length - 2, 'the service and the function are confirmed with their own places');
 });
 
 test('an empty model is an empty view', () => {
@@ -316,6 +317,15 @@ test('the history is filtered by an element, a person and a period', async () =>
   assert.equal(filterHistory(entries, { from: '2026-12-06', to: '2026-12-06' })[0].task_id, 'T-1');
 });
 
+test('the history keeps the events of tasks that came with a draft', async () => {
+  const { isTaskEvent } = await import('../src/systemHistory.mjs');
+  assert.equal(isTaskEvent({ event: 'task_comment' }), true);
+  assert.equal(isTaskEvent({ event: 'task_change_accepted', proposal_id: 'p1' }), true);
+  assert.equal(isTaskEvent({ event: 'tasks_pinned_to_system', proposal_id: 'p1' }), true);
+  assert.equal(isTaskEvent({ event: 'approved', proposal_id: 'p1' }), false);
+  assert.equal(isTaskEvent({ event: 'rejected', proposal_id: 'p1' }), false);
+});
+
 test('the filters of the history live in the address', async () => {
   const { readHistoryFilters, writeHistoryFilters } = await import('../src/systemHistory.mjs');
   const f = { q: 'krok', who: 'Ola', from: '2026-12-01', to: '', tasks: true, open: [12, 13] };
@@ -324,4 +334,18 @@ test('the filters of the history live in the address', async () => {
   assert.deepEqual(readHistoryFilters(query), { ...f, open: [13, 12] });
   assert.deepEqual(readHistoryFilters('from=yesterday&open=x'), { q: '', who: '', from: '', to: '', tasks: false, open: [] });
   assert.equal(writeHistoryFilters(readHistoryFilters('')), '');
+});
+
+test('a note under a diagram is cut into lines that fit the frame, at spaces', async () => {
+  const { wrapWords } = await import('../src/system.mjs');
+  const note = 'Jeden wątek: funkcjonalności po kolei, tak jak przechodzi je użytkownik albo polecenie.';
+  const lines = wrapWords(note, 40);
+  assert.deepEqual(lines, ['Jeden wątek: funkcjonalności po kolei,', 'tak jak przechodzi je użytkownik albo', 'polecenie.']);
+  assert.ok(lines.every((line) => line.length <= 40));
+  assert.equal(lines.join(' '), note);
+  // A text that fits stays one line, a word longer than the limit keeps a line of its own, an empty text gives none.
+  assert.deepEqual(wrapWords('One thread.', 40), ['One thread.']);
+  assert.deepEqual(wrapWords('a internationalisation b', 6), ['a', 'internationalisation', 'b']);
+  assert.deepEqual(wrapWords('', 40), []);
+  assert.deepEqual(wrapWords(null, 40), []);
 });

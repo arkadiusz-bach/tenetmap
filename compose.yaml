@@ -13,6 +13,8 @@ services:
     tmpfs:
       - /tmp
     init: true
+    # Start again after a restart of the computer or of Docker, unless someone stopped it on purpose.
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
 

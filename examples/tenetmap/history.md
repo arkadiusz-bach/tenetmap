@@ -699,6 +699,320 @@ Every event of the project, oldest first. The task files show the log of each ta
 - 2026-12-07 12:51 · r13 · Local reviewer · task_comment · [T-31](tasks/T-31.md)
 - 2026-12-07 12:53 · r13 · Claude · zgodność z kodem · created the task · [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md)
 - 2026-12-07 12:53 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 12:53 · r13 · Local reviewer · task_comment · [T-31](tasks/T-31.md)
+- 2026-12-07 12:58 · r13 · Claude · zgodność z kodem · task_comment · [T-24](tasks/T-24.md)
+- 2026-12-07 12:58 · r13 · Claude · zgodność z kodem · submitted a result · [T-24](tasks/T-24.md)
+- 2026-12-07 12:58 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 13:00 · r13 · Claude · zgodność z kodem · task_comment · [T-24](tasks/T-24.md)
+- 2026-12-07 13:00 · r13 · Claude · zgodność z kodem · task_updated · [T-24](tasks/T-24.md)
+- 2026-12-07 13:00 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-historia-elementu](tasks/t-blad-historia-elementu.md)
+- 2026-12-07 13:02 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-historia-elementu](tasks/t-blad-historia-elementu.md)
+- 2026-12-07 13:02 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-odnosnik-kroku](tasks/t-blad-odnosnik-kroku.md)
+- 2026-12-07 13:03 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-odnosnik-kroku](tasks/t-blad-odnosnik-kroku.md)
+- 2026-12-07 13:03 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-opisy-narzedzi-system](tasks/t-blad-opisy-narzedzi-system.md)
+- 2026-12-07 13:05 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-opisy-narzedzi-system](tasks/t-blad-opisy-narzedzi-system.md)
+- 2026-12-07 13:05 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 13:06 · r14 · Local reviewer · approved a draft · 65aca73ba602482f96e735dbb3d04746
+  - reason: Decyzja 1 planu zgodności kod ↔ System (potwierdzonego przez właściciela 7 grudnia 2026 o 03:40 CET): z-kod-odlozony zastępuje nowe założenie „System i kod są zgodne w obie strony”. Bez tego etapy 2–4 łamią obowiązujące założenie. Zadanie t-ocena-systemu-kod.
+  - node `z-kod-odlozony` Powiązania kodu i PR są odłożone: changed description, rationale, status, superseded_by
+  - node `z-kod-zgodny` System i kod są zgodne w obie strony: added
+- 2026-12-07 13:07 · r14 · Claude · zgodność z kodem · task_comment · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 13:07 · r14 · Claude · zgodność z kodem · task_updated · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 13:08 · r15 · Local reviewer · approved a draft · 57d8c85133594903b249285b6ea26978
+  - reason: NIE ZATWIERDZAĆ przed decyzją właściciela, czy wyjątek `put_units` z `approve` zostaje na czas przebudowy Systemu (karta „Zostaw na czas przebudowy” z wątku wiki kontra rekomendacja 6 planu zgodności potwierdzona 7 grudnia 2026 o 03:40 CET). Jeśli wyjątek ma zniknąć: ten szkic usuwa notkę o nim z z-czlowiek-zatwierdza i z-token (T-24), najlepiej zatwierdzić go razem z wdrożeniem commita T-24. Jeśli wyjątek zostaje: odrzuć ten szkic, a commit T-24 nie trafi do main. Założenie usługi U-srv-2 zmienię przez `put_units` po wdrożeniu, bo szkic mapy nie zmienia pola `unit`. Szkic 65aca73b ma tę samą rewizję bazową 13: po zatwierdzeniu jednego z nich przeniosę drugi na nową rewizję.
+  - node `z-czlowiek-zatwierdza` Mapę zmienia tylko zatwierdzenie człowieka: changed description
+  - node `z-token` Każdy agent ma własny token: changed description
+- 2026-12-07 13:10 · r15 · Claude · zgodność z kodem · task_updated · [T-24](tasks/T-24.md)
+- 2026-12-07 13:10 · r15 · Claude · zgodność z kodem · submitted a result · [T-24](tasks/T-24.md)
+- 2026-12-07 13:16 · r15 · Claude · zgodność z kodem · task_comment · [T-24](tasks/T-24.md)
+- 2026-12-07 13:16 · r15 · Claude · zgodność z kodem · task_updated · [T-24](tasks/T-24.md)
+- 2026-12-07 13:16 · r15 · Claude · zgodność z kodem · task_comment · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 13:22 · r15 · Local reviewer · task_comment · [T-32](tasks/T-32.md)
+- 2026-12-07 13:39 · r16 · Local reviewer · approved a draft · 1af292572b274b0e95d46fc4c79fa451
+  - reason: Decyzja właściciela z 7 grudnia 2026, 14:11 CET (czat projektu: „zostawmy ten wyjątek na czas przebudowy”): `put_units` z `approve` zostaje dla agentów na czas przebudowy Systemu. Szkic przywraca teksty z-czlowiek-zatwierdza i z-token sprzed rewizji 15 (zmienił je szkic 57d8c851), z jednym dopiskiem o ponownym potwierdzeniu. Commit T-24 zdjęty z gałęzi claude/project-thread-adyrc9; zadanie T-24 wraca do zrobienia po przebudowie.
+  - node `z-czlowiek-zatwierdza` Mapę zmienia tylko zatwierdzenie człowieka: changed description
+  - node `z-token` Każdy agent ma własny token: changed description
+- 2026-12-07 13:51 · r16 · Local reviewer · task_comment · [T-32](tasks/T-32.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · created the task · [Etap 1: narzędzia MCP dla jednego elementu Systemu (list_units, get_unit, propose_unit_change)](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · created the task · [Etap 1: stan życia elementu oddzielony od stanu weryfikacji](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · created the task · [Etap 1: ręczna edycja pól elementu Systemu w panelu, przez szkic](tasks/t-etap1-edycja-w-panelu.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · claimed the task · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:03 · r16 · Local reviewer · task_comment · [T-27](tasks/T-27.md)
+- 2026-12-07 14:09 · r16 · Local reviewer · task_comment · [T-17](tasks/T-17.md)
+- 2026-12-07 14:26 · r16 · Local reviewer · edited · [„Zapisz jako założenie” i pole recenzenta zadania](tasks/T-22.md)
+- 2026-12-07 14:26 · r16 · Local reviewer · task_comment · [T-22](tasks/T-22.md)
+- 2026-12-07 14:26 · r16 · Local reviewer · task_comment · [T-23](tasks/T-23.md)
+- 2026-12-07 14:26 · r16 · Local reviewer · task_comment · [T-17](tasks/T-17.md)
+- 2026-12-07 14:27 · r16 · Local reviewer · created the task · [Górny pasek wystaje poza ekran telefonu](tasks/T-33.md)
+- 2026-12-07 14:35 · r16 · Local reviewer · task_comment · [T-33](tasks/T-33.md)
+- 2026-12-07 14:35 · r16 · Local reviewer · created the task · [Pasek nad diagramem Systemu nachodzi na siebie na telefonie](tasks/T-34.md)
+- 2026-12-07 14:37 · r16 · Claude · zgodność z kodem · checked a step · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:37 · r16 · Claude · zgodność z kodem · checked a step · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:37 · r16 · Claude · zgodność z kodem · checked a step · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:37 · r16 · Claude · zgodność z kodem · checked a step · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:37 · r16 · Claude · zgodność z kodem · checked a step · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:38 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:38 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:38 · r16 · Claude · zgodność z kodem · submitted a result · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:50 · r16 · Local reviewer · task_comment · [T-34](tasks/T-34.md)
+- 2026-12-07 14:51 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:55 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-stan-zycia](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 16:18 · r16 · Local reviewer · created the task · [Szkice Systemu w crease-android-start: błąd 500 (brakujący rodzic)](tasks/T-35.md)
+- 2026-12-07 16:19 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-stan-zycia](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 16:20 · r16 · Local reviewer · task_comment · [T-35](tasks/T-35.md)
+- 2026-12-07 16:38 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-edycja-w-panelu](tasks/t-etap1-edycja-w-panelu.md)
+- 2026-12-07 16:41 · r16 · Claude · zgodność z kodem · created the task · [Błąd: zmiana jednego elementu dopisuje do szkicu zmianę korzenia Systemu](tasks/t-blad-korzen-przy-zmianie-elementu.md)
+- 2026-12-07 16:41 · r16 · Claude · zgodność z kodem · created the task · [Błąd: System zostaje na „Wczytywanie…” po „Porównaj z aktualną mapą”](tasks/t-blad-system-wczytywanie-po-porownaniu.md)
+- 2026-12-07 16:41 · r16 · Claude · zgodność z kodem · created the task · [Niewygoda: agent nie podejmie zadania, gdy poprzednie w łańcuchu czeka na odbiór](tasks/t-niewygoda-podjecie-zaleznosc-w-przegladzie.md)
+- 2026-12-07 16:41 · r16 · Claude · zgodność z kodem · created the task · [Niewygoda: test JS przechodzi w repozytorium, a zatrzymuje budowanie obrazu](tasks/t-niewygoda-testy-js-poza-obrazem.md)
+- 2026-12-07 16:42 · r16 · Claude · zgodność z kodem · claimed the task · [t-blad-korzen-przy-zmianie-elementu](tasks/t-blad-korzen-przy-zmianie-elementu.md)
+- 2026-12-07 16:42 · r16 · Claude · zgodność z kodem · claimed the task · [t-blad-system-wczytywanie-po-porownaniu](tasks/t-blad-system-wczytywanie-po-porownaniu.md)
+- 2026-12-07 16:42 · r16 · Claude · zgodność z kodem · submitted a result · [t-blad-korzen-przy-zmianie-elementu](tasks/t-blad-korzen-przy-zmianie-elementu.md)
+- 2026-12-07 16:42 · r16 · Claude · zgodność z kodem · submitted a result · [t-blad-system-wczytywanie-po-porownaniu](tasks/t-blad-system-wczytywanie-po-porownaniu.md)
+- 2026-12-07 16:42 · r16 · Claude · zgodność z kodem · task_comment · [t-agent-edycja-komentarza](tasks/t-agent-edycja-komentarza.md)
+- 2026-12-07 16:51 · r16 · Claude · zgodność z kodem · task_updated · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 16:51 · r16 · Claude · zgodność z kodem · task_comment · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 16:51 · r16 · Claude · zgodność z kodem · asked a question · [Hooki sesji (SessionStart, UserPromptSubmit) obsługuje serwer, a w Systemie stoją pod usługą mcp-headers. Czy przenieść…](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 16:51 · r16 · Local reviewer · created the task · [Przerwane żądanie zapisuje się jako błąd serwera (transakcja już zamknięta)](tasks/T-36.md)
+- 2026-12-07 16:54 · r16 · Claude · zgodność z kodem · task_comment · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 16:54 · r16 · Claude · zgodność z kodem · submitted a result · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 16:56 · r16 · Claude · zgodność z kodem · created the task · [Etap 1b (propozycja): odpowiedzi narzędzi mieszczą się w kontekście agenta](tasks/t-etap1b-budzet-kontekstu.md)
+- 2026-12-07 16:59 · r16 · Claude · zgodność z kodem · claimed the task · [T-36](tasks/T-36.md)
+- 2026-12-07 16:59 · r16 · Claude · zgodność z kodem · task_comment · [T-36](tasks/T-36.md)
+- 2026-12-07 17:00 · r16 · Local reviewer · answered a question · [Hooki sesji (SessionStart, UserPromptSubmit) obsługuje serwer, a w Systemie stoją pod usługą mcp-headers. Czy przenieść…](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 17:00 · r16 · Local reviewer · accepted the result · [Błąd: wpisy modelu Systemu niezgodne z kodem](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 17:01 · r16 · Claude · zgodność z kodem · claimed the task · [t-etap1b-budzet-kontekstu](tasks/t-etap1b-budzet-kontekstu.md)
+- 2026-12-07 17:01 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1b-budzet-kontekstu](tasks/t-etap1b-budzet-kontekstu.md)
+- 2026-12-07 17:01 · r16 · Claude · zgodność z kodem · proposed a change · [Etap 1b (propozycja): odpowiedzi narzędzi mieszczą się w kontekście agenta](tasks/t-etap1b-budzet-kontekstu.md)
+- 2026-12-07 17:10 · r17 · Local reviewer · approved a draft · de098ae441134e49b9e9e45a1759417b
+  - reason: Wejścia i odnośniki elementów Systemu zgodne z kodem: start serwera, API stanu dla aplikacji, logowanie Codex, otwarcie aplikacji, mcp-headers i hooki sesji, wzorzec wymiany kodu api. Odnośniki jako ścieżka i symbol, bez numerów linii (założenie z-kod-zgodny); każdy sprawdzony w kodzie c777de9. Bez zmian założeń i bez przenoszenia elementów.
+  - node `system` System: changed unit
+  - node `u-hdr` mcp-headers: changed unit
+  - node `t-hdr-hook` Jeden wątek: changed unit
+  - node `f-srv-main-start` Start serwera: changed unit
+  - node `k-srv-main-start-2` Otwórz bazę i migruj: changed description
+  - node `k-srv-main-start-4` Uruchom pętlę GitHuba: changed description
+  - node `k-srv-main-start-5` Nasłuchuj: changed description
+  - node `f-srv-http-api` API mapy dla aplikacji: changed unit
+  - node `k-srv-http-api-1` Sprawdź Host i Origin: changed unit
+  - node `f-srv-login-codex` Logowanie Codex: changed unit
+  - node `f-web-open` Otwarcie mapy: changed unit
+  - node `k-web-open-4` Odpytuj o zmiany: changed description, label, unit
+  - node `f-hdr-start` Spis założeń na starcie sesji: changed unit
+  - node `f-hdr-prompt` Podpowiedź przy poleceniu: changed unit
+- 2026-12-07 17:10 · r17 · Local reviewer · accepted the result · [Etap 1: narzędzia MCP dla jednego elementu Systemu (list_units, get_unit, propose_unit_change)](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 17:12 · r17 · Claude · zgodność z kodem · claimed the task · [t-etap1-stan-zycia](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 17:12 · r17 · Claude · zgodność z kodem · claimed the task · [t-etap1-edycja-w-panelu](tasks/t-etap1-edycja-w-panelu.md)
+- 2026-12-07 17:12 · r17 · Claude · zgodność z kodem · submitted a result · [t-etap1-stan-zycia](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 17:12 · r17 · Claude · zgodność z kodem · submitted a result · [t-etap1-edycja-w-panelu](tasks/t-etap1-edycja-w-panelu.md)
+- 2026-12-07 17:15 · r17 · Local reviewer · accepted the result · [Etap 1: stan życia elementu oddzielony od stanu weryfikacji](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 17:15 · r17 · Local reviewer · accepted the result · [Etap 1: ręczna edycja pól elementu Systemu w panelu, przez szkic](tasks/t-etap1-edycja-w-panelu.md)
+- 2026-12-07 17:15 · r17 · Local reviewer · edited · [Etap 1b: odpowiedzi narzędzi mieszczą się w kontekście agenta](tasks/t-etap1b-budzet-kontekstu.md)
+- 2026-12-07 17:15 · r17 · Local reviewer · accepted a proposed change · [Etap 1b: odpowiedzi narzędzi mieszczą się w kontekście agenta](tasks/t-etap1b-budzet-kontekstu.md)
+- 2026-12-07 17:27 · r17 · Claude · zgodność z kodem · submitted a result · [T-36](tasks/T-36.md)
+- 2026-12-07 17:27 · r17 · Claude · zgodność z kodem · task_comment · [T-36](tasks/T-36.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-1](tasks/T-1.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-2](tasks/T-2.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-3](tasks/T-3.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-14](tasks/T-14.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-16](tasks/T-16.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-17](tasks/T-17.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-18](tasks/T-18.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-19](tasks/T-19.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-20](tasks/T-20.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-21](tasks/T-21.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-22](tasks/T-22.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-23](tasks/T-23.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-25](tasks/T-25.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-26](tasks/T-26.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-27](tasks/T-27.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-28](tasks/T-28.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-29](tasks/T-29.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-30](tasks/T-30.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-31](tasks/T-31.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-32](tasks/T-32.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-33](tasks/T-33.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-34](tasks/T-34.md)
+- 2026-12-07 17:28 · r17 · Local reviewer · task_comment · [T-35](tasks/T-35.md)
+- 2026-12-07 17:29 · r17 · Local reviewer · task_comment · [T-30](tasks/T-30.md)
+- 2026-12-07 17:33 · r17 · Claude · zgodność z kodem · created the task · [Błąd: interfejs i opisy narzędzi proszą o plik i linię, a założenie mówi o ścieżce i symbolu](tasks/t-blad-odnosnik-plik-i-linia.md)
+- 2026-12-07 17:33 · r17 · Claude · zgodność z kodem · claimed the task · [t-blad-odnosnik-plik-i-linia](tasks/t-blad-odnosnik-plik-i-linia.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · task_comment · [T-36](tasks/T-36.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · created the task · [Eksport CLI pomija założenia usług](tasks/T-37.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · created the task · [Po odmowie zapisu eksportu pokazać nowy podgląd](tasks/T-38.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · created the task · [Link do nieistniejącego szkicu zawiesza podgląd w Systemie](tasks/T-39.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · created the task · [Założenia po usunięciu starej mapy](tasks/T-40.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · created the task · [Historia projektu pomija zdarzenia zadań powiązane ze szkicem](tasks/T-41.md)
+- 2026-12-07 17:33 · r17 · Local reviewer · created the task · [Polskie wersje examples/README i AGENTS](tasks/T-42.md)
+- 2026-12-07 17:36 · r17 · Local reviewer · task_comment · [T-37](tasks/T-37.md)
+- 2026-12-07 17:36 · r17 · Local reviewer · task_comment · [T-40](tasks/T-40.md)
+- 2026-12-07 17:36 · r17 · Local reviewer · task_comment · [T-42](tasks/T-42.md)
+- 2026-12-07 17:39 · r17 · Claude · przebudowa Systemu · claimed the task · [T-2](tasks/T-2.md)
+- 2026-12-07 17:39 · r17 · Claude · przebudowa Systemu · submitted a result · [T-2](tasks/T-2.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-1](tasks/T-1.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-1](tasks/T-1.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-3](tasks/T-3.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-3](tasks/T-3.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-14](tasks/T-14.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-14](tasks/T-14.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-17](tasks/T-17.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-17](tasks/T-17.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-18](tasks/T-18.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-18](tasks/T-18.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-19](tasks/T-19.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-19](tasks/T-19.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-20](tasks/T-20.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-20](tasks/T-20.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-21](tasks/T-21.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-21](tasks/T-21.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-25](tasks/T-25.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-25](tasks/T-25.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-26](tasks/T-26.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-26](tasks/T-26.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-28](tasks/T-28.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-28](tasks/T-28.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-29](tasks/T-29.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-29](tasks/T-29.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-30](tasks/T-30.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-30](tasks/T-30.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-31](tasks/T-31.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-31](tasks/T-31.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-32](tasks/T-32.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-32](tasks/T-32.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-33](tasks/T-33.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-33](tasks/T-33.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-34](tasks/T-34.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-34](tasks/T-34.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-35](tasks/T-35.md)
+- 2026-12-07 17:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-35](tasks/T-35.md)
+- 2026-12-07 17:42 · r17 · Claude · zgodność z kodem · submitted a result · [t-blad-odnosnik-plik-i-linia](tasks/t-blad-odnosnik-plik-i-linia.md)
+- 2026-12-07 17:43 · r17 · Local reviewer · task_comment · [T-38](tasks/T-38.md)
+- 2026-12-07 17:43 · r17 · Local reviewer · task_comment · [T-39](tasks/T-39.md)
+- 2026-12-07 17:43 · r17 · Local reviewer · task_comment · [T-41](tasks/T-41.md)
+- 2026-12-07 17:57 · r17 · Local reviewer · task_comment · [T-19](tasks/T-19.md)
+- 2026-12-07 17:57 · r17 · Local reviewer · task_comment · [T-37](tasks/T-37.md)
+- 2026-12-07 17:57 · r17 · Local reviewer · task_comment · [T-38](tasks/T-38.md)
+- 2026-12-07 17:57 · r17 · Local reviewer · task_comment · [T-39](tasks/T-39.md)
+- 2026-12-07 17:57 · r17 · Local reviewer · task_comment · [T-41](tasks/T-41.md)
+- 2026-12-07 17:57 · r17 · Local reviewer · task_comment · [T-42](tasks/T-42.md)
+- 2026-12-07 18:01 · r17 · Claude · zgodność z kodem · created the task · [Model: hooki sesji w Serwerze, mcp-headers z funkcjonalnością „Nagłówki MCP z tokenem”](tasks/t-model-hooki-w-serwerze.md)
+- 2026-12-07 18:01 · r17 · Claude · zgodność z kodem · claimed the task · [t-model-hooki-w-serwerze](tasks/t-model-hooki-w-serwerze.md)
+- 2026-12-07 18:03 · r17 · Claude · zgodność z kodem · task_comment · [t-model-hooki-w-serwerze](tasks/t-model-hooki-w-serwerze.md)
+- 2026-12-07 18:03 · r17 · Claude · zgodność z kodem · submitted a result · [t-model-hooki-w-serwerze](tasks/t-model-hooki-w-serwerze.md)
+- 2026-12-07 18:11 · r17 · Local reviewer · created the task · [Jedno drzewo Systemu pod „Architekturą”](tasks/T-43.md)
+- 2026-12-07 18:11 · r17 · Local reviewer · task_comment · [T-43](tasks/T-43.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · created the task · [Błąd: ask_owner odrzuca element Systemu podany jako unit:<adres>](tasks/t-blad-pytanie-adres-unit.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · created the task · [Niewygoda: podpis „Jeden wątek…” wychodzi poza ramkę procesu na stronie usługi](tasks/t-niewygoda-podpis-jednego-watku.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · created the task · [Błąd: przyciski paska szkicu wychodzą poza ekran albo chowają się pod panelem](tasks/t-blad-pasek-szkicu-poza-ekranem.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · created the task · [Błąd: adres bez project= pyta o projekt orders, którego już nie ma](tasks/t-blad-domyslny-projekt-orders.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · created the task · [Niewygoda: w zmianach szkicu zmiana jednego pola słownika pokazuje cały JSON przed i po](tasks/t-niewygoda-zmiany-szkicu-caly-json.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · created the task · [Niewygoda: założenia usługi nie da się przenieść do innej usługi](tasks/t-niewygoda-zalozenie-uslugi-przeniesienie.md)
+- 2026-12-07 18:18 · r17 · Claude · zgodność z kodem · claimed the task · [t-blad-pytanie-adres-unit](tasks/t-blad-pytanie-adres-unit.md)
+- 2026-12-07 18:20 · r17 · Claude · zgodność z kodem · submitted a result · [t-blad-pytanie-adres-unit](tasks/t-blad-pytanie-adres-unit.md)
+- 2026-12-07 18:33 · r17 · Claude · zgodność z kodem · claimed the task · [t-blad-pasek-szkicu-poza-ekranem](tasks/t-blad-pasek-szkicu-poza-ekranem.md)
+- 2026-12-07 18:33 · r17 · Claude · zgodność z kodem · claimed the task · [t-niewygoda-podpis-jednego-watku](tasks/t-niewygoda-podpis-jednego-watku.md)
+- 2026-12-07 18:33 · r17 · Claude · zgodność z kodem · claimed the task · [t-blad-domyslny-projekt-orders](tasks/t-blad-domyslny-projekt-orders.md)
+- 2026-12-07 18:37 · r17 · Claude · zgodność z kodem · submitted a result · [t-blad-pasek-szkicu-poza-ekranem](tasks/t-blad-pasek-szkicu-poza-ekranem.md)
+- 2026-12-07 18:37 · r17 · Claude · zgodność z kodem · submitted a result · [t-niewygoda-podpis-jednego-watku](tasks/t-niewygoda-podpis-jednego-watku.md)
+- 2026-12-07 18:37 · r17 · Claude · zgodność z kodem · submitted a result · [t-blad-domyslny-projekt-orders](tasks/t-blad-domyslny-projekt-orders.md)
+- 2026-12-07 18:37 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-pytanie-adres-unit](tasks/t-blad-pytanie-adres-unit.md)
+- 2026-12-07 18:40 · r17 · Local reviewer · created the task · [Menu Systemu w dwóch grupach: Architektura oraz Wiedza i zmiany](tasks/T-44.md)
+- 2026-12-07 18:40 · r17 · Claude · przebudowa Systemu · claimed the task · [T-44](tasks/T-44.md)
+- 2026-12-07 18:40 · r17 · Claude · przebudowa Systemu · submitted a result · [T-44](tasks/T-44.md)
+- 2026-12-07 18:46 · r17 · Claude · zgodność z kodem · created the task · [Niewygoda: agent nie może zaproponować usunięcia zadania](tasks/t-niewygoda-agent-nie-proponuje-usuniecia.md)
+- 2026-12-07 18:47 · r17 · Local reviewer · task_comment · [t-blad-pasek-szkicu-poza-ekranem](tasks/t-blad-pasek-szkicu-poza-ekranem.md)
+- 2026-12-07 18:47 · r17 · Local reviewer · task_comment · [t-niewygoda-podpis-jednego-watku](tasks/t-niewygoda-podpis-jednego-watku.md)
+- 2026-12-07 18:47 · r17 · Local reviewer · task_comment · [t-blad-domyslny-projekt-orders](tasks/t-blad-domyslny-projekt-orders.md)
+- 2026-12-07 18:50 · r17 · Claude · zgodność z kodem · created the task · [Błąd: nowy krok bez założeń blokuje wynik zadań przy jego funkcjonalności i usłudze](tasks/t-blad-blokada-wyniku-nowy-krok.md)
+- 2026-12-07 18:50 · r17 · Claude · zgodność z kodem · created the task · [Błąd: kotwica unit: w projekcie bez Systemu, w zarysie mapy i w eksporcie Markdown](tasks/t-blad-kotwica-unit-brzegi.md)
+- 2026-12-07 18:50 · r17 · Claude · zgodność z kodem · created the task · [Błąd: zapis całego modelu po cichu usuwa założenia i kroki, których zabrakło w elemencie](tasks/t-blad-zapis-modelu-czesci-zagniezdzone.md)
+- 2026-12-07 18:50 · r17 · Claude · zgodność z kodem · created the task · [Założenia zgodne z kodem po przeglądzie: z-przypiete, z-zmiana-zalozen, z-kod-zgodny](tasks/t-zalozenia-po-przegladzie-kotwic.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-ocena-systemu-kod](tasks/t-ocena-systemu-kod.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-kotwica-unit](tasks/t-blad-kotwica-unit.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-zapis-modelu](tasks/t-blad-zapis-modelu.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-historia-elementu](tasks/t-blad-historia-elementu.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-odnosnik-kroku](tasks/t-blad-odnosnik-kroku.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-opisy-narzedzi-system](tasks/t-blad-opisy-narzedzi-system.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-korzen-przy-zmianie-elementu](tasks/t-blad-korzen-przy-zmianie-elementu.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-system-wczytywanie-po-porownaniu](tasks/t-blad-system-wczytywanie-po-porownaniu.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [T-36](tasks/T-36.md)
+- 2026-12-07 18:53 · r17 · Claude · zgodność z kodem · task_comment · [t-blad-odnosnik-plik-i-linia](tasks/t-blad-odnosnik-plik-i-linia.md)
+- 2026-12-07 18:54 · r17 · Local reviewer · deleted the task · [Ramki grup z tytułem i jeden widok grup](tasks/t-ramki-grup.md)
+- 2026-12-07 18:55 · r17 · Local reviewer · deleted the task · [Błąd: „Plan rozwoju” nie da się otworzyć](tasks/t-blad-plan-rozwoju.md)
+- 2026-12-07 18:56 · r17 · Claude · zgodność z kodem · claimed the task · [t-blad-zapis-modelu-czesci-zagniezdzone](tasks/t-blad-zapis-modelu-czesci-zagniezdzone.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Przenieść prototyp wiki według usług do laboratorium](tasks/T-1.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Zweryfikować podział wiki na usługi z kodem](tasks/T-2.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Zweryfikować tory serwera i punkty styku](tasks/T-3.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Niewygoda: zwijany prawy panel i przesuwane duże diagramy w aplikacji](tasks/T-14.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Diagramy Mermaid w eksporcie .md i w panelu](tasks/T-17.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Eksport do repozytorium pokazuje pliki i różnice przed zapisem](tasks/T-18.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Czytanie założeń bez MCP: polecenie tenetmap rules](tasks/T-19.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Roadmapa i README po przejściu na Go](tasks/T-20.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Stany założeń usług zgodne z kodem](tasks/T-21.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Przypisywanie funkcji produktu do elementów Systemu ze strony](tasks/T-25.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Kliknięcie Asystenta przełącza na starą mapę projektu](tasks/T-26.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Edycja założeń i funkcji produktu w Systemie](tasks/T-28.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Historia całego projektu w Systemie](tasks/T-29.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Projekty orders i crease-android-start: przenieść do Systemu albo usunąć](tasks/T-30.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Czytelne krawędzie zwiniętych grup i lepszy wgląd w relacje](tasks/t-krawedzie-zwinietych-grup.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Trzy prototypy innego widoku całego projektu](tasks/t-widoki-prototypy.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Prototyp: przepływ procesu z kodem i danymi (crease)](tasks/t-widoki-przeplyw.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Przepływ: kółko myszy powiększa jak na mapie](tasks/t-przeplyw-kolko-zoom.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Przepływ: wszystkie założenia crease przy krokach](tasks/t-przeplyw-zalozenia.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Wiki projektu: spis i strony funkcjonalności (prototyp na crease)](tasks/t-widoki-wiki.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Wiki: krótkie opisy przy krokach, karteczki z diagramu przy bloczkach](tasks/t-wiki-krotkie-opisy.md)
+- 2026-12-07 18:58 · r17 · Local reviewer · accepted the result · [Plan: wiki projektu wbudowane w aplikację](tasks/t-wiki-plan-aplikacji.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Wiki: szczegóły kroku w panelu z prawej](tasks/t-wiki-szczegoly-panel.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Ocena Systemu i plan zgodności kod ↔ System](tasks/t-ocena-systemu-kod.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: kotwica unit: omija zabezpieczenia zadań](tasks/t-blad-kotwica-unit.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: zapis całego modelu gubi kroki i listy](tasks/t-blad-zapis-modelu.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: historia elementu pomija usunięte kroki](tasks/t-blad-historia-elementu.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: krok pokazuje odnośnik funkcjonalności zamiast własnego](tasks/t-blad-odnosnik-kroku.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: opisy narzędzi MCP przeczą sobie w sprawie założeń Systemu](tasks/t-blad-opisy-narzedzi-system.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Przykładowe dane aplikacji w repo jako kontekst dla agentów](tasks/T-31.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Intuicyjne przejścia między diagramami Systemu](tasks/T-32.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Górny pasek wystaje poza ekran telefonu](tasks/T-33.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Pasek nad diagramem Systemu nachodzi na siebie na telefonie](tasks/T-34.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Szkice Systemu w crease-android-start: błąd 500 (brakujący rodzic)](tasks/T-35.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: zmiana jednego elementu dopisuje do szkicu zmianę korzenia Systemu](tasks/t-blad-korzen-przy-zmianie-elementu.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: System zostaje na „Wczytywanie…” po „Porównaj z aktualną mapą”](tasks/t-blad-system-wczytywanie-po-porownaniu.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Przerwane żądanie zapisuje się jako błąd serwera (transakcja już zamknięta)](tasks/T-36.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: interfejs i opisy narzędzi proszą o plik i linię, a założenie mówi o ścieżce i symbolu](tasks/t-blad-odnosnik-plik-i-linia.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Niewygoda: podpis „Jeden wątek…” wychodzi poza ramkę procesu na stronie usługi](tasks/t-niewygoda-podpis-jednego-watku.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: przyciski paska szkicu wychodzą poza ekran albo chowają się pod panelem](tasks/t-blad-pasek-szkicu-poza-ekranem.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Błąd: adres bez project= pyta o projekt orders, którego już nie ma](tasks/t-blad-domyslny-projekt-orders.md)
+- 2026-12-07 18:59 · r17 · Local reviewer · accepted the result · [Menu Systemu w dwóch grupach: Architektura oraz Wiedza i zmiany](tasks/T-44.md)
+- 2026-12-07 19:00 · r18 · Local reviewer · approved a draft · c8031e0cea764bde9f1459c4f4d37fbd
+  - reason: Hooki sesji w Serwerze; mcp-headers z funkcjonalnością „Nagłówki MCP z tokenem” (odpowiedź na pytanie q-1029f6ca)
+  - node `system` System: changed unit
+  - node `p-hdr-hookp` proces: na połączenie MCP: changed label
+  - node `t-hdr-hook` Jeden wątek: changed unit
+  - node `f-srv-http-wiki` Strona wiki dla agenta: changed unit
+  - node `f-hdr-start` Spis założeń na starcie sesji: changed parent, unit
+  - node `k-hdr-start-1` Przyjmij zdarzenie hooka: changed description, label, unit
+  - node `k-hdr-start-2` Zbierz spis i zapamiętaj sesję: changed description, label, unit
+  - node `k-hdr-start-3` Odeślij spis jako kontekst: changed description, label, unit
+  - node `f-hdr-prompt` Podpowiedź przy poleceniu: changed parent, unit
+  - node `k-hdr-prompt-1` Przyjmij polecenie: changed description, label, unit
+  - node `k-hdr-prompt-2` Dopasuj założenia: changed description, unit
+  - node `k-hdr-prompt-3` Ostrzeż o nowej rewizji: changed description, unit
+  - node `w-sesja` Start sesji agenta: changed unit
+  - node `w-szkic` Zmiana założenia przez szkic: changed unit
+  - node `k-hdr-prompt-4` Odeślij podpowiedź: added
+  - node `f-srv-http-stop` Nowości przy zatrzymaniu: added
+  - node `k-srv-http-stop-1` Przyjmij zdarzenie zatrzymania: added
+  - node `k-srv-http-stop-2` Sprawdź, co przyszło w trakcie tury: added
+  - node `k-srv-http-stop-3` Każ agentowi pracować dalej: added
+  - node `f-hdr-naglowki` Nagłówki MCP z tokenem: added
+  - node `k-hdr-naglowki-1` Przyjmij nazwę połączenia: added
+  - node `k-hdr-naglowki-2` Znajdź token: added
+  - node `k-hdr-naglowki-3` Wypisz nagłówek: added
+  - edge `x-agent-srv` MCP /mcp i hooki POST /api/hook/*: changed description, label
+  - edge `x-agent-hdr` headersHelper: changed description, label, unit
+  - edge `x-hdr-srv` docker compose exec: changed description, label, unit
 
 ## Drafts
 
@@ -806,10 +1120,88 @@ Proposed changes of the map, with every version and the review decisions.
 
 ### Decyzja 1 planu zgodności kod ↔ System (potwierdzonego przez właściciela 7 grudnia 2026 o 03:40 CET): z-kod-odlozony zastępuje nowe założenie „System i kod są zgodne w obie strony”. Bez tego etapy 2–4 łamią obowiązujące założenie. Zadanie t-ocena-systemu-kod.
 
-`65aca73ba602482f96e735dbb3d04746` · **pending** · 1 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 07:30
+`65aca73ba602482f96e735dbb3d04746` · **approved** · 1 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 13:06
 
+- version 1: approve by Local reviewer, 2026-12-07 13:06
+
+### NIE ZATWIERDZAĆ przed decyzją właściciela, czy wyjątek `put_units` z `approve` zostaje na czas przebudowy Systemu (karta „Zostaw na czas przebudowy” z wątku wiki kontra rekomendacja 6 planu zgodności potwierdzona 7 grudnia 2026 o 03:40 CET). Jeśli wyjątek ma zniknąć: ten szkic usuwa notkę o nim z z-czlowiek-zatwierdza i z-token (T-24), najlepiej zatwierdzić go razem z wdrożeniem commita T-24. Jeśli wyjątek zostaje: odrzuć ten szkic, a commit T-24 nie trafi do main. Założenie usługi U-srv-2 zmienię przez `put_units` po wdrożeniu, bo szkic mapy nie zmienia pola `unit`. Szkic 65aca73b ma tę samą rewizję bazową 13: po zatwierdzeniu jednego z nich przeniosę drugi na nową rewizję.
+
+`57d8c85133594903b249285b6ea26978` · **approved** · 3 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 13:08
+
+- version 3: approve by Local reviewer, 2026-12-07 13:08
+
+### Decyzja właściciela z 7 grudnia 2026, 14:11 CET (czat projektu: „zostawmy ten wyjątek na czas przebudowy”): `put_units` z `approve` zostaje dla agentów na czas przebudowy Systemu. Szkic przywraca teksty z-czlowiek-zatwierdza i z-token sprzed rewizji 15 (zmienił je szkic 57d8c851), z jednym dopiskiem o ponownym potwierdzeniu. Commit T-24 zdjęty z gałęzi claude/project-thread-adyrc9; zadanie T-24 wraca do zrobienia po przebudowie.
+
+`1af292572b274b0e95d46fc4c79fa451` · **approved** · 1 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 13:39
+
+- version 1: approve by Local reviewer, 2026-12-07 13:39
+
+### Zmiana elementu „Pętla GitHuba”: Nazwa
+
+`f2677171fa7c4da2b1e81a8cd40d954a` · **rejected** · 1 version(s) · by Local reviewer · updated 2026-12-07 16:46
+
+- version 1: reject by Local reviewer, 2026-12-07 16:46
+
+### Zmiana elementu „Start serwera”: Nazwa
+
+`20e466fcc9b343ecb489b8336b1d1609` · **rejected** · 1 version(s) · by Local reviewer · updated 2026-12-07 16:46
+
+- version 1: reject by Local reviewer, 2026-12-07 16:46
+
+### Zmiana elementu „Wczytaj ustawienia”: Nazwa
+
+`7cdda60ab5c84da7ab3fdc2ead650f1f` · **rejected** · 1 version(s) · by Local reviewer · updated 2026-12-07 16:46
+
+- version 1: reject by Local reviewer, 2026-12-07 16:46
+
+### Wejścia i odnośniki elementów Systemu zgodne z kodem: start serwera, API stanu dla aplikacji, logowanie Codex, otwarcie aplikacji, mcp-headers i hooki sesji, wzorzec wymiany kodu api. Odnośniki jako ścieżka i symbol, bez numerów linii (założenie z-kod-zgodny); każdy sprawdzony w kodzie c777de9. Bez zmian założeń i bez przenoszenia elementów.
+
+`de098ae441134e49b9e9e45a1759417b` · **approved** · 2 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 17:10
+
+- version 2: approve by Local reviewer, 2026-12-07 17:10
+
+### Zmiana elementu „Serwer tenetmap”: Nazwa
+
+`e9955370130549ab9a979d510cda7ff8` · **rejected** · 1 version(s) · by Local reviewer · updated 2026-12-07 16:50
+
+- version 1: reject by Local reviewer, 2026-12-07 16:50
+
+### Zmiana elementu „Start serwera”: Nazwa
+
+`ba95b6a3b2e841aea6ac48e40d3be850` · **rejected** · 1 version(s) · by Local reviewer · updated 2026-12-07 16:50
+
+- version 1: reject by Local reviewer, 2026-12-07 16:50
+
+### Zmiana elementu „Wczytaj ustawienia”: Nazwa
+
+`b34f2ccc363e4fdc8d5a949d7aa876d8` · **rejected** · 1 version(s) · by Local reviewer · updated 2026-12-07 16:50
+
+- version 1: reject by Local reviewer, 2026-12-07 16:50
+
+### Nowe założenie „Zmiany UI najpierw w podglądzie” na prośbę właściciela (7.12); przygotował agent, do zatwierdzenia przez właściciela.
+
+`ec9f08e0df9741ad80a6cdb9d5a6d8b0` · **pending** · 1 version(s) · by Local reviewer · updated 2026-12-07 17:19
+
+
+### Opisy z-odpowiedz i z-ogolne zgodne z kodem po T-22 (odpowiedź bez elementu daje założenie projektu) i T-23/T-27 (strona startowa projektu bez modelu, dawna mapa usunięta). Uwagi niezależnego przeglądu zadań T-22 i T-23 (wątek z 7.12).
+
+`355c2046013149ca8e067936d8ac46d9` · **pending** · 1 version(s) · by Local reviewer · updated 2026-12-07 17:27
+
+
+### T-40: założenia po usunięciu dawnej mapy (T-27). z-react-flow i z-przegladanie oznaczone jako zastąpione z opisem, co je zastąpiło; z-wlasne-widoki, z-jedna-mapa, z-stos i grupa zg-mapa bez odwołań do usuniętego kodu. Uwaga z niezależnego przeglądu T-27 (wątek z 7.12). Do zatwierdzenia przez właściciela.
+
+`c878879ac06942ee94baf623747a711f` · **pending** · 1 version(s) · by Local reviewer · updated 2026-12-07 17:36
+
+
+### Hooki sesji w Serwerze; mcp-headers z funkcjonalnością „Nagłówki MCP z tokenem” (odpowiedź na pytanie q-1029f6ca)
+
+`c8031e0cea764bde9f1459c4f4d37fbd` · **approved** · 2 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 19:00
+
+- version 2: approve by Local reviewer, 2026-12-07 19:00
 
 ## Questions to the owner
 
 - **answered** · Claude MCP, 2026-12-05 00:56: Autor usuwa swój komentarz w aplikacji. Co ma się stać z kopią tego komentarza na GitHubie?
   - answer: wycofalismy sie z tego w koncu, nie synchronizujemy issuesow z github bo to bedzie drugie zrodlo prawdy wtedy
+- **answered** · Claude · zgodność z kodem, 2026-12-07 16:51: Hooki sesji (SessionStart, UserPromptSubmit) obsługuje serwer, a w Systemie stoją pod usługą mcp-headers. Czy przenieść funkcjonalności f-hdr-start i f-hdr-prompt do wątku „Żądania HTTP” Serwera?
+  - answer: Przenieś do Serwera; mcp-headers dostaje jedną funkcjonalność „Nagłówki MCP z tokenem” (zalecane)

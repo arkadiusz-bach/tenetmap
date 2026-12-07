@@ -53,6 +53,28 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Ponów płatność odrzuconą kartą jeszcze raz'
 ```
 
+## System element po elemencie
+
+Projekt przeniesiony do Systemu ma model usług: usługi z ich procesami, wątkami, funkcjonalnościami i krokami, wymiany między usługami, punkty styku wątków i scenariusze. Cały model (`get_units`) potrafi mieć kilkaset tysięcy znaków, dlatego agent pracuje na pojedynczych elementach.
+
+| Narzędzie | Co zwraca albo robi |
+|---|---|
+| `get_units` z `outline: true` | Zarys: usługi z wątkami i funkcjonalnościami, wymiany, punkty styku i scenariusze, każdy element z adresem, nazwą i stanami, oraz liczba elementów każdego rodzaju |
+| `list_units` | Wiersze elementów (adres, rodzaj, tytuł, stany), zawężone przez `kind`, `under` (adres), `life`, `verification` i `query`, stronami |
+| `get_unit` | Jeden element po adresie: jego własne pola, elementy nad nim i pod nim, założenia wokół niego, otwarte szkice, które go zmieniają, i otwarte zadania przypięte do niego albo niżej |
+| `propose_unit_change` | Zmiana pojedynczych elementów: operacje `update`, `add`, `remove` i `move` po adresie. Wynikiem jest szkic mapy, który zatwierdza człowiek; narzędzie nie ma jak zatwierdzić |
+
+Adresy są stałe: `u-<usługa>`, `p-<usługa>-<proces>`, `t-<usługa>-<wątek>`, `f-<funkcjonalność>`, `k-<krok>`, `x-<wymiana>`, `s-<punkt styku>`, `w-<scenariusz>` oraz `u-<usługa>/<id>` dla założenia usługi. Zadanie przypięte do elementu ma kotwicę `unit:<adres>`.
+
+- **Porównywane jest tylko to, czego zmiana dotyka.** Zmiana podaje rewizję, w której autor przeczytał elementy (`expected_revision`). Serwer odrzuca ją tylko wtedy, gdy zatwierdzony szkic zmienił po tej rewizji któryś z elementów, które zmiana wskazuje, a komunikat podaje ten element i rewizję. Dzięki temu dwóch agentów może w tym samym czasie zmieniać różne elementy.
+- **Szkic podąża za mapą.** Szkic przechowuje swoje operacje na elementach. Gdy mapa zmieni się pod oczekującym szkicem, recenzent porównuje go z aktualną mapą, a serwer zapisuje szkic od nowa z tych operacji, więc szkic zachowuje to, co inni zmienili obok. Gdy w międzyczasie zmienił się element samego szkicu, porównanie jest odrzucane i autor przysyła nową wersję.
+- **Dwa stany.** `life` mówi, czy element istnieje (`idea`, `planned`, `building`, `live`, `retired`); jest zapisany w modelu i zmienia się szkicem. Element bez tego pola jest `planned`, gdy model mówi, że nie ma go w kodzie (`v: brak`), przejmuje stan elementu nad sobą, gdy tamten nie jest zbudowany (pomysł, planowany albo wycofany: kroki planowanej funkcjonalności też są planowane), a w pozostałych przypadkach jest `live`. `verification` mówi, jak dalece opis sprawdzono z kodem (`confirmed`, `anchored`, `unanchored`, `not_in_code`); nikt go nie wpisuje, wylicza go serwer, na razie ze stanu `v` i własnego `ref` elementu. Element, którego nie oczekuje się w kodzie (pomysł, planowany albo wycofany), i system zewnętrzny nie mają stanu weryfikacji; strona „Weryfikacja z kodem” pokazuje te pierwsze osobno, tam gdzie nic nie czeka na sprawdzenie.
+- **Zadanie zmiany.** `task_id` zapisuje zadanie, dla którego wysłano zmianę, a `get_task` wymienia te szkice razem z ich stanem.
+
+`put_units` nadal zastępuje cały model: przy pierwszym wczytaniu modelu albo dużej przebudowie.
+
+Właściciel robi tę samą zmianę ręcznie: panel elementu w widoku System ma akcję **Edytuj**, czyli formularz z tekstami i stanami elementu. Zapis wysyła jedno `update` tego elementu i otwiera szkic do decyzji.
+
 ## Podłączenie repozytorium projektu
 
 Repozytorium projektu podłącza jego właściciel jednym poleceniem w katalogu repozytorium. Tenetmap sam niczego w nim nie zmienia.
@@ -128,11 +150,11 @@ Jak uruchomić recenzenta:
 
 ## Pytania do właściciela
 
-Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.
+Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. Element Systemu podaje się adresem (`u-srv`) albo, tak jak w zadaniu, jako `unit:u-srv`; obie formy dają to samo pytanie. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.
 
 Człowiek odpowiada w aplikacji albo zamyka pytanie bez odpowiedzi. Agent odczytuje stan i odpowiedź przez `get_question` albo `list_questions` z `mine: true`, a pytania przy elemencie widzi też w `get_element_context`. Do tego czasu wykonuje pracę, która nie zależy od odpowiedzi.
 
-Odpowiedź wskazuje kierunek, ale nie jest założeniem. Wiąże agentów dopiero wtedy, gdy człowiek dopisze ją do mapy. Przycisk **Zapisz jako założenie** przygotowuje taki szkic, a założenie obowiązuje po jego zatwierdzeniu.
+Odpowiedź wskazuje kierunek, ale nie jest założeniem. Wiąże agentów dopiero wtedy, gdy człowiek dopisze ją do mapy. Przycisk **Zapisz jako założenie** przygotowuje taki szkic (założenie elementu, a gdy pytanie nie ma elementu, założenie projektu), a założenie obowiązuje po jego zatwierdzeniu.
 
 ## Status założenia
 

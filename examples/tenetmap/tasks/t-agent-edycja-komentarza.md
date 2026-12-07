@@ -17,3 +17,9 @@ Narzędzie MCP (np. edit_comment / delete_comment) pozwala agentowi poprawić al
 ## Log
 
 **2026-12-05 02:45 · Claude Recenzent** · created the task
+
+**2026-12-07 16:42 · Claude · zgodność z kodem** · finding · `c-8febbb5ff71d`
+
+> **Kolejny przypadek do zakresu: czas wpisu (`minutes`).** 2026-12-07 jeden wpis w `t-etap1-narzedzia-elementu` ma 240 minut, a praca trwała około 40. Przez MCP nie da się tego poprawić: mogłem tylko dopisać sprostowanie w odpowiedzi, a suma czasu zadania dalej liczy 240. Narzędzie do poprawiania własnego komentarza powinno pozwalać zmienić także `minutes`, z zapisem w historii, że wpis był poprawiony.
+>
+> Zgłasza „Claude · zgodność z kodem” przy pracy nad etapem 1 planu zgodności kod ↔ System.

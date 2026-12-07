@@ -47,3 +47,8 @@ export function writeHistoryFilters(f) {
   if (f.open?.length) q.set('open', [...f.open].sort((a, b) => b - a).join(','));
   return q.toString();
 }
+
+// The events of tasks beside the revisions: those without a draft, and those of tasks that name the draft they came
+// with (a change of a task proposed and accepted, tasks pinned to the System), which the old Activity showed too. The
+// events of map drafts themselves are the revisions.
+export const isTaskEvent = (h) => h.event !== 'approved' && (!h.proposal_id || /^(tasks?|question)_/.test(h.event || ''));

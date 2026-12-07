@@ -130,6 +130,7 @@ pre {
   font-weight: 650;
   letter-spacing: -0.3px;
   padding: 0 8px 10px;
+  text-decoration: none;
 }
 .brand img {
   width: 22px;
@@ -1901,6 +1902,7 @@ dialog::backdrop {
 
 /* the preview of an export into the project's repository */
 .export-preview p { margin: 0 0 10px; }
+.export-preview p.export-refreshed { padding: 8px 10px; border: 1px solid var(--warnline); border-radius: 8px; background: var(--warnbg); color: var(--warnink); }
 .export-files { list-style: none; margin: 0 0 12px; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .export-files li { border-bottom: 1px solid var(--line); }
 .export-files li:last-child { border-bottom: 0; }
@@ -1910,3 +1912,35 @@ dialog::backdrop {
 .export-chg.changed { color: #b45309; }
 .export-chg.removed { color: #b91c1c; }
 .export-diff { margin: 0; padding: 8px 10px; max-height: 40vh; overflow: auto; font-size: 12px; background: var(--soft); white-space: pre; }
+
+/* T-33: on a narrow screen the top bar fits: the crumbs shrink with an ellipsis, the place "Workshop" goes away and
+   the Assistant is its icon alone, so the page never scrolls sideways. */
+.breadcrumbbar {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.topbar .boardtools {
+  flex: none;
+}
+@media (max-width: 650px) {
+  .crumb {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .crumb .crumb-root {
+    display: none;
+  }
+  .crumb .crumb-page {
+    font-size: 12.5px;
+    min-width: 0;
+  }
+  .crumb-project {
+    max-width: 30vw;
+  }
+  .topbar .agentbutton .btn-label {
+    display: none;
+  }
+  .topbar .agentbutton {
+    padding: 7px;
+  }
+}
