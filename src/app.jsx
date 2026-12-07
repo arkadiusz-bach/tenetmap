@@ -89,16 +89,11 @@ const query = new URLSearchParams(location.search);
 // Pages other than the map keep their name in the address (?page=board), so a refresh, a link and the
 // browser's back and forward buttons come back to the same view.
 const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions', 'system'];
-// The System replaces the project map, its proposals and its history. They stay in the app behind a personal
-// setting (Your settings), and a link to one of them, such as a proposal from the inbox, still opens it.
-const LEGACY_MAP_KEY = 'tenetmap.legacy-map';
-function readLegacyMap() {
-  try {
-    return localStorage.getItem(LEGACY_MAP_KEY) === 'on';
-  } catch {
-    return false;
-  }
-}
+// The System replaces the project map, its proposals and its history. The map stays only for a project that has
+// no System yet (no element "system" on its map); every address of the map in a project with a System opens the
+// System. Until the project is read the app takes it for one with a System.
+let mapOnlyProject = false;
+const readLegacyMap = () => mapOnlyProject;
 const homePage = () => (readLegacyMap() ? 'map' : 'system');
 // The pages of the old map. Without the setting an address of one of them opens its counterpart in the System:
 // the map and its history the System itself, a proposal or the list of proposals the System's Proposals.
@@ -382,15 +377,10 @@ function App() {
     [insideId, setInsideId] = useState(
       query.get('inside') ?? (query.get('view') === 'root' ? null : undefined),
     );
-  const [legacyMap, setLegacyMapState] = useState(readLegacyMap);
-  const setLegacyMap = (on) => {
-    try {
-      on ? localStorage.setItem(LEGACY_MAP_KEY, 'on') : localStorage.removeItem(LEGACY_MAP_KEY);
-    } catch {
-      // the choice lasts until the page is reloaded
-    }
-    setLegacyMapState(on);
-  };
+  const legacyMap = Boolean(
+    snapshot?.project?.id === pid && !(snapshot.project.nodes || []).some((n) => n.id === 'system'),
+  );
+  mapOnlyProject = legacyMap;
   const [page, setPage] = useState(entryPage),
     [drawer, setDrawer] = useState(query.get('element') && query.get('detail') !== '0' ? 'details' : ''),
     [wideDetails, setWideDetails] = useState(false),
@@ -756,6 +746,18 @@ function App() {
       clearInterval(timer);
     };
   }, [pid]);
+  // Once the project is read: a project without a System shows its map (and a draft asked for by the address opens
+  // there), a project with a System never shows the pages of the map.
+  useEffect(() => {
+    if (snapshot?.project?.id !== pid) return;
+    if (legacyMap && page === 'system') {
+      const asked = query.get('proposal');
+      setPage('map');
+      if (asked && query.get('project') === pid) fetchReview({ id: asked });
+    } else if (!legacyMap && LEGACY_PAGES.includes(page)) {
+      setPage('system');
+    }
+  }, [legacyMap, snapshot?.project?.id, pid]);
   useEffect(() => {
     (async () => {
       try {
@@ -1504,7 +1506,7 @@ function App() {
         </div>
         <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
-        {(legacyMap || ['map', 'proposals', 'history'].includes(page)) && (
+        {legacyMap && (
         <div className="navgroup">
           <section className="sidebar-explorer" aria-label={t('Menu of the project map')}>
             <div className="sidebar-map-heading">
@@ -2749,10 +2751,6 @@ function App() {
                   <option value="light">{t('Light')}</option>
                   <option value="dark">{t('Dark')}</option>
                 </select>
-              </label>
-              <label className="field checkbox">
-                <input type="checkbox" checked={legacyMap} onChange={(e) => setLegacyMap(e.target.checked)} />
-                {t('Show the former project map, its proposals and history in the menu')}
               </label>
             </>
           )}
