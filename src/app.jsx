@@ -646,7 +646,7 @@ function App() {
             <div className="breadcrumbbar">
               {toggleNav}
               <nav className="crumb" aria-label={t('Where you are')}>
-                <Layers size={15} aria-hidden="true" /> {t('Workshop')} <ChevronRight size={13} aria-hidden="true" />
+                <Layers size={15} aria-hidden="true" /> <span className="crumb-root">{t('Workshop')}</span> <ChevronRight size={13} aria-hidden="true" className="crumb-root" />
                 <span className="crumb-project">{publishedProject.name}</span>
                 {publishedProject.revision > 0 && (
                   <ProjectMenu name={publishedProject.name} disabled={busy}
@@ -677,8 +677,8 @@ function App() {
             <div className="boardtools">
               <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
               {!agentOpen && (
-                <Btn icon={Sparkles} className="primary small agentbutton" onClick={openAgent}>
-                  {t('Assistant')}
+                <Btn icon={Sparkles} className="primary small agentbutton" onClick={openAgent} aria-label={t('Assistant')} title={t('Assistant')}>
+                  <span className="btn-label">{t('Assistant')}</span>
                 </Btn>
               )}
             </div>
