@@ -307,6 +307,65 @@ func UnitHistory(ctx context.Context, projectID, address string) (py.Dict, error
 		"open", open, "entries", entries), nil
 }
 
+// ProjectHistory is every approved draft of a project, newest first: its revision, time, author, reviewer, reason
+// and the elements it changed (address, kind, type, label, what and which fields). Only the revision named by detail
+// also carries each element before and after, so the list stays small and one revision opens with its differences.
+func ProjectHistory(ctx context.Context, projectID string, detail int64) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	revisions := []any{}
+	history := Dicts(List(data, "history"))
+	for i := len(history) - 1; i >= 0; i-- {
+		event := history[i]
+		if event.Value("event") != "approved" || event.Value("proposal_id") == nil {
+			continue
+		}
+		entry := py.NewDict("revision", event.Value("revision"), "time", event.Value("time"),
+			"author", event.Value("author"), "reviewer", event.Value("reviewer"), "reason", event.Value("reason"),
+			"proposal_id", event.Value("proposal_id"), "version", event.Value("version"),
+			"rule_changes", len(anyList(event.Value("rule_changes"))))
+		changes := []any{}
+		p, err := Proposal(ctx, event.Value("proposal_id"), event.Value("version"), false)
+		if err == nil { // a draft that is gone leaves only its event
+			full := py.IntOr(event.Value("revision"), 0) == detail
+			for _, change := range Dicts(List(p, "changes")) {
+				old, _ := change.Value("before").(py.Dict)
+				item, _ := change.Value("after").(py.Dict)
+				look := item
+				if look == nil {
+					look = old
+				}
+				what := "changed"
+				if old == nil {
+					what = "added"
+				} else if item == nil {
+					what = "removed"
+				}
+				fields := []any{}
+				if what == "changed" {
+					for _, key := range unionKeys(old, item) {
+						if !py.Equal(old.Value(key), item.Value(key)) {
+							fields = append(fields, key)
+						}
+					}
+				}
+				c := py.NewDict("address", change.Value("id"), "kind", change.Value("kind"), "type", look.Value("type"),
+					"label", look.Value("label"), "change", what, "fields", fields)
+				if full {
+					c.Set("before", cloneOrNil(old))
+					c.Set("after", cloneOrNil(item))
+				}
+				changes = append(changes, c)
+			}
+		}
+		entry.Set("changes", changes)
+		revisions = append(revisions, entry)
+	}
+	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "revisions", revisions), nil
+}
+
 // systemLinks are the System addresses a product function of the map is linked to (its unit.system), nil without.
 // A change of them is a change of the System: the page of product functions and the panel show it.
 func systemLinks(node py.Dict) any {

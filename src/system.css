@@ -1431,3 +1431,73 @@ dialog.sys-edit {
   width: 100%;
   font: inherit;
 }
+
+/* the history of the project (T-29) */
+.sys-histfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.sys-histfilters input[type='search'] {
+  flex: 1 1 240px;
+}
+.sys-histfilters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.sys-revs {
+  list-style: none;
+  margin: 0;
+  padding: 0 10px;
+}
+.sys-rev {
+  border-bottom: 1px solid var(--line);
+}
+.sys-rev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sys-rev-head.static {
+  cursor: default;
+  padding-left: 23px;
+}
+.sys-rev-head:hover {
+  background: var(--soft);
+}
+.sys-rev-n {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sys-rev.task .sys-rev-n {
+  font-weight: 500;
+  color: var(--muted);
+}
+.sys-rev-reason {
+  font-size: 14.5px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.sys-rev-head .sys-draft-meta {
+  flex-basis: 100%;
+  padding-left: 19px;
+}
+.sys-rev.task .sys-draft-meta {
+  padding-left: 0;
+}
+.sys-rev-body {
+  padding: 0 4px 12px 23px;
+}

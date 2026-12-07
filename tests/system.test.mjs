@@ -285,3 +285,17 @@ test('new assumptions go into a collection of the project or a group inside it',
   assert.deepEqual(featureGroups([{ id: 'g', type: 'group', label: 'Share', path: ['App'] }, { id: 'f', type: 'action', label: 'x', path: [] }]),
     [{ id: 'g', path: 'App › Share' }]);
 });
+
+test('the history is filtered by an element, a person and a period', async () => {
+  const { filterHistory, historyPeople } = await import('../src/systemHistory.mjs');
+  const entries = [
+    { revision: 3, time: '2026-12-07T10:00:00Z', author: 'Ola', reviewer: 'Jan', reason: 'Nowy krok', changes: [{ address: 'k-a-1', label: 'Zapis' }] },
+    { revision: 2, time: '2026-12-05T10:00:00Z', author: 'Jan', reviewer: 'Jan', reason: 'Założenia', changes: [{ address: 'z1', label: 'Łączność' }] },
+    { task: true, time: '2026-12-06T10:00:00Z', actor: 'Agent', event: 'task_comment', task_id: 'T-1', comment: 'Postęp' },
+  ];
+  assert.deepEqual(historyPeople(entries), ['Agent', 'Jan', 'Ola']);
+  assert.deepEqual(filterHistory(entries, { q: 'k-a-1' }).map((e) => e.revision), [3]);
+  assert.deepEqual(filterHistory(entries, { q: 'lacznosc' }).map((e) => e.revision), [2]);
+  assert.deepEqual(filterHistory(entries, { who: 'Ola' }).map((e) => e.revision), [3]);
+  assert.equal(filterHistory(entries, { from: '2026-12-06', to: '2026-12-06' })[0].task_id, 'T-1');
+});

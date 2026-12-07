@@ -577,3 +577,44 @@ func TestTheOwnerEditsTheAssumptionsOfAServiceThroughADraft(t *testing.T) {
 	}
 	t.Fatal("the service is still in the model")
 }
+
+func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "The model", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops := []any{py.NewDict("op", "add", "kind", "node", "id", "h-new", "values", py.NewDict("label", "Export a report",
+		"type", "action", "x", 1400, "y", 0))}
+	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "A report", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Jan", "", true); err != nil {
+		t.Fatal(err)
+	}
+	list, err := ProjectHistory(ctx, id, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revisions := Dicts(List(list, "revisions"))
+	if len(revisions) < 2 || Str(revisions[0], "reason") != "A report" || Str(revisions[0], "reviewer") != "Jan" {
+		t.Fatalf("the newest approved draft comes first: %v", JSON(revisions[0]))
+	}
+	changes := Dicts(List(revisions[0], "changes"))
+	if len(changes) != 1 || Str(changes[0], "address") != "h-new" || Str(changes[0], "change") != "added" || changes[0].Value("after") != nil {
+		t.Fatalf("the list names the changed element without its differences: %v", JSON(changes))
+	}
+	one, err := ProjectHistory(ctx, id, py.IntOr(revisions[0].Value("revision"), 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Dicts(List(Dicts(List(one, "revisions"))[0], "changes"))[0].Value("after") == nil {
+		t.Fatal("the chosen revision carries its differences")
+	}
+}

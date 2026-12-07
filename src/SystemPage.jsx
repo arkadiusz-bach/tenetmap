@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, History, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
@@ -16,6 +16,7 @@ import { WorkLens, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import NavLab, { readNavVariant } from './NavLab.jsx';
 import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
+import SystemHistory from './SystemHistory.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -879,6 +880,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
       {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+      {item('history', History, t('History'))}
       {(data?.units?.features || []).length > 0 && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
       {data && rows.length > 0 && (
         <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
@@ -2152,6 +2154,17 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       ),
       steps: [],
       page: listPage('features', t('Product functions'), t('What the product does, from the map, and where it lives in the System.'), t('Page')),
+    };
+  } else if (route === 'history') {
+    pg = {
+      title: t('History of the project'),
+      lead: t('Every approved change of the map, the newest first: who proposed it, who approved it, why and which elements it changed. Open a revision to see the differences; an element leads to its place in the System.'),
+      body: (
+        <SystemHistory pid={pid} ix={ix} revision={data.revision} events={project?.id === pid ? project.history : []}
+          onPick={(to) => (to.address ? selectAt(to.address, to.page) : go(to.page))} />
+      ),
+      steps: [],
+      page: listPage('history', t('History'), t('The approved changes of the project.'), t('Page')),
     };
   } else if (route === 'proposals') {
     const p = data.proposal;

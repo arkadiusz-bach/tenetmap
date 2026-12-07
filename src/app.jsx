@@ -104,6 +104,7 @@ const entryPage = pageFor(askedPage);
 if (entryPage !== askedPage) {
   if (query.get('project') && query.get('proposal')) showSystemDraft(query.get('project'), query.get('proposal'));
   if (query.has('proposal') || askedPage === 'proposals') location.hash = 'proposals';
+  else if (askedPage === 'history') location.hash = 'history';
 }
 // The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
 // tell a move of the hash alone (the addresses of the System view) from a step back to another page.
@@ -755,6 +756,8 @@ function App() {
       setPage('map');
       if (asked && query.get('project') === pid) fetchReview({ id: asked });
     } else if (!legacyMap && LEGACY_PAGES.includes(page)) {
+      // The old Activity page lives on as the History of the System.
+      if (page === 'history') location.hash = 'history';
       setPage('system');
     }
   }, [legacyMap, snapshot?.project?.id, pid]);

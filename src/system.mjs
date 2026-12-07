@@ -9,7 +9,7 @@
 // verification).
 
 export const UNIT_ANCHOR = 'unit:';
-export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features'];
+export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features', 'history'];
 export const STATES = ['brak', 'zal', 'plan', 'kod'];
 
 export const unitAnchor = (address) => UNIT_ANCHOR + address;
