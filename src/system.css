@@ -1660,13 +1660,41 @@ dialog.sys-edit p.sys-err {
   font-size: 13px;
 }
 
-/* The menu of the System: Architecture, shown as an icon when the menu is collapsed and the tree hides. */
-.sys-railonly {
-  display: none;
+/* The menu of the System: Architecture is an item like the others (the same edge, icon, text and height); its arrow
+   sits at the right of the row, and the tree under it starts at the edge of its text (12px padding + 18px icon + 11px
+   gap of .nav). With the menu collapsed only the icon stays. */
+.sys-navroot {
+  position: relative;
+}
+.sys-navroot > .nav {
+  padding-right: 40px;
+}
+.sys-navroot-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 4px;
+  color: #a4b7d1;
+}
+.sys-navroot-toggle:hover {
+  background: #293d5c;
+  color: white;
+}
+.sys-navgroup > .sys-structure {
+  margin-inline-start: 39px;
 }
 @media (min-width: 901px) {
-  .rail-compact .sys-railonly {
-    display: flex;
+  .rail-compact .sys-navroot-toggle {
+    display: none;
+  }
+  .rail-compact .sys-navroot > .nav {
+    padding-right: 3px;
   }
 }
 .sys-navsub {
