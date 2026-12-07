@@ -524,12 +524,7 @@ func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
 	rules := getOr(item, "assumptions", []any{})
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
-			if change.Value("id") != key {
-				continue
-			}
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
-			if !py.Equal(Get(before, "assumptions"), Get(after, "assumptions")) {
+			if change.Value("id") == key && assumptionsChanged(change) {
 				version = event.Value("revision")
 			}
 		}

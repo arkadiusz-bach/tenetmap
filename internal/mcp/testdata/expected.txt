@@ -1233,7 +1233,7 @@
      },
      {
       "name": "record_result",
-      "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
+      "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it, and an element removed with its assumptions is listed as removed: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -5590,7 +5590,7 @@
      },
      {
       "name": "record_result",
-      "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
+      "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it, and an element removed with its assumptions is listed as removed: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
       "inputSchema": {
        "type": "object",
        "properties": {

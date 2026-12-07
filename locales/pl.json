@@ -3268,6 +3268,7 @@
   "{id} was left as it is.": "Zadanie {id} zostało bez zmian.",
   "{included}/{total} files · ~{tokens} tokens": "{included}/{total} plików · ~{tokens} tokenów",
   "{input} in · {output} out": "{input} wej. · {output} wyj.",
+  "{label} ({id}, removed in r{revision})": "{label} ({id}, usunięty w r{revision})",
   "{minutes} min ago": "{minutes} min temu",
   "{name} answered in this thread.": "{name} odpowiedział w tym wątku.",
   "{name} handled it without a reply.": "{name} załatwił to bez odpowiedzi.",

@@ -648,6 +648,17 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 					"changed_revision", revision))
 			}
 		}
+		// A node with assumptions that was removed from below a pinned element of the System took them out of the
+		// set that binds the work.
+		if key := AnchorElement(elements, anchor); key != "" && Has(nodes, key) && inSystem(inIndex(nodes), key) {
+			for _, item := range removedBelow(data, nodes, key, baseline) {
+				if id := Str(item, "id"); !seen[id] {
+					seen[id] = true
+					drift = append(drift, py.NewDict("id", id, "label", item.Value("label"), "scope", "element",
+						"changed_revision", item.Value("revision"), "removed", true))
+				}
+			}
+		}
 	}
 	return drift, nil
 }
