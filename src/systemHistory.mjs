@@ -25,3 +25,25 @@ export function filterHistory(entries, { q = '', who = '', from = '', to = '' } 
     return words.every((w) => text.includes(w));
   });
 }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** History filters from the query of the hash (#history?q=…&who=…&from=…&to=…&tasks=1&open=13,12). */
+export function readHistoryFilters(query) {
+  const q = new URLSearchParams(query || '');
+  const day = (k) => (DAY.test(q.get(k) || '') ? q.get(k) : '');
+  const open = (q.get('open') || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  return { q: q.get('q') || '', who: q.get('who') || '', from: day('from'), to: day('to'), tasks: q.get('tasks') === '1', open };
+}
+
+/** The query of the hash for history filters and open revisions; empty when nothing is set. */
+export function writeHistoryFilters(f) {
+  const q = new URLSearchParams();
+  if (f.q) q.set('q', f.q);
+  if (f.who) q.set('who', f.who);
+  if (f.from) q.set('from', f.from);
+  if (f.to) q.set('to', f.to);
+  if (f.tasks) q.set('tasks', '1');
+  if (f.open?.length) q.set('open', [...f.open].sort((a, b) => b - a).join(','));
+  return q.toString();
+}

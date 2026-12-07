@@ -299,3 +299,13 @@ test('the history is filtered by an element, a person and a period', async () =>
   assert.deepEqual(filterHistory(entries, { who: 'Ola' }).map((e) => e.revision), [3]);
   assert.equal(filterHistory(entries, { from: '2026-12-06', to: '2026-12-06' })[0].task_id, 'T-1');
 });
+
+test('the filters of the history live in the address', async () => {
+  const { readHistoryFilters, writeHistoryFilters } = await import('../src/systemHistory.mjs');
+  const f = { q: 'krok', who: 'Ola', from: '2026-12-01', to: '', tasks: true, open: [12, 13] };
+  const query = writeHistoryFilters(f);
+  assert.equal(query, 'q=krok&who=Ola&from=2026-12-01&tasks=1&open=13%2C12');
+  assert.deepEqual(readHistoryFilters(query), { ...f, open: [13, 12] });
+  assert.deepEqual(readHistoryFilters('from=yesterday&open=x'), { q: '', who: '', from: '', to: '', tasks: false, open: [] });
+  assert.equal(writeHistoryFilters(readHistoryFilters('')), '');
+});

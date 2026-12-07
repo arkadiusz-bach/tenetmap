@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { t } from './i18n.mjs';
 import { changeLines, describe } from './system.mjs';
-import { filterHistory, historyPeople } from './systemHistory.mjs';
+import { filterHistory, historyPeople, readHistoryFilters, writeHistoryFilters } from './systemHistory.mjs';
 
 // The history of the whole project in the System (task T-29): every approved draft from the newest, who proposed
 // and approved it, why and what it changed; an open revision shows the differences of each element. Task events
-// from the same history can be shown beside it. Filters: an element or a word, a person and a period.
+// from the same history can be shown beside it. Filters: an element or a word, a person and a period. The filters
+// and the open revisions stay in the address (#history?q=…), like the filters of the Assumptions, so a link opens them.
 
 const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
 const TASK_EVENTS = {
@@ -72,10 +73,11 @@ function Diff({ pid, revision, onPick, place }) {
   );
 }
 
-export default function SystemHistory({ pid, ix, revision, events, onPick }) {
+export default function SystemHistory({ pid, ix, revision, events, onPick, query, setQuery }) {
   const [state, setState] = useState({ loading: true });
-  const [open, setOpen] = useState(() => new Set());
-  const [f, setF] = useState({ q: '', who: '', from: '', to: '', tasks: false });
+  const f = useMemo(() => readHistoryFilters(query), [query]);
+  const open = useMemo(() => new Set(f.open), [f]);
+  const setF = (next) => setQuery(writeHistoryFilters(next));
   useEffect(() => {
     let alive = true;
     fetch(`/api/projects/${encodeURIComponent(pid)}/history`)
@@ -108,7 +110,7 @@ export default function SystemHistory({ pid, ix, revision, events, onPick }) {
     const next = new Set(open);
     if (next.has(r)) next.delete(r);
     else next.add(r);
-    setOpen(next);
+    setF({ ...f, open: [...next] });
   };
   const set = (key) => (ev) => setF({ ...f, [key]: ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value });
   return (

@@ -2161,7 +2161,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       lead: t('Every approved change of the map, the newest first: who proposed it, who approved it, why and which elements it changed. Open a revision to see the differences; an element leads to its place in the System.'),
       body: (
         <SystemHistory pid={pid} ix={ix} revision={data.revision} events={project?.id === pid ? project.history : []}
-          onPick={(to) => (to.address ? selectAt(to.address, to.page) : go(to.page))} />
+          onPick={(to) => (to.address ? selectAt(to.address, to.page) : go(to.page))} query={hashQuery} setQuery={setHashQuery} />
       ),
       steps: [],
       page: listPage('history', t('History'), t('The approved changes of the project.'), t('Page')),
