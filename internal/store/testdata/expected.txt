@@ -1525,12 +1525,29 @@
 ### step 13
 {
  "error": "not_found",
- "message": "“missing” is neither an assumption of the project nor a group of assumptions."
+ "message": "“missing” is neither an assumption of the project, nor a group of assumptions, nor an element the map has or had."
 }
 ### step 14
 {
- "error": "not_found",
- "message": "„cart” nie jest założeniem projektu ani grupą założeń."
+ "ok": {
+  "project_id": "orders",
+  "name": "Order system",
+  "revision": 2,
+  "total": 4,
+  "count": 0,
+  "rules": [],
+  "elements": [
+   {
+    "id": "cart",
+    "label": "Cart check",
+    "assumptions": [
+     "Koszyk ma co najmniej jedną pozycję",
+     "Ceny z cennika"
+    ],
+    "changed_revision": 2
+   }
+  ]
+ }
 }
 ### step 15
 {

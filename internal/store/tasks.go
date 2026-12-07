@@ -563,7 +563,7 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 		rules := ojson.NewObject()
 		for _, anchor := range StrList(task.Value("anchors")) {
 			target := AnchorElement(elements, anchor)
-			for _, element := range boundElements(data, elements, nodes, anchor) {
+			for _, element := range boundElements(List(data, "nodes"), elements, nodes, anchor) {
 				key := Str(element, "id")
 				if key != target && len(anyList(getOr(element, "assumptions", []any{}))) == 0 {
 					continue
@@ -950,9 +950,14 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 					break
 				}
 				part := py.Str(d.Value("label")) + " (" + py.Str(d.Value("id")) + ", r" + py.Str(d.Value("changed_revision")) + ")"
-				if d.Value("removed") == true {
-					part = t(ctx, "{label} ({id}, removed in r{revision})", i18n.P{"label": d.Value("label"),
-						"id": d.Value("id"), "revision": d.Value("changed_revision")})
+				named := i18n.P{"label": d.Value("label"), "id": d.Value("id"), "revision": d.Value("changed_revision")}
+				switch {
+				case d.Value("removed") == true:
+					part = t(ctx, "{label} ({id}, removed in r{revision})", named)
+				case d.Value("binds") == false:
+					part = t(ctx, "{label} ({id}, no longer binds the task since r{revision})", named)
+				case d.Value("binds") == true:
+					part = t(ctx, "{label} ({id}, binds the task since r{revision})", named)
 				}
 				parts = append(parts, part)
 			}
