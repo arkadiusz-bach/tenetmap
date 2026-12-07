@@ -15,6 +15,7 @@ import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMa
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
+import { enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import './system.css';
@@ -472,14 +473,14 @@ const pick = (address, ctx) => ({
 
 // The mark of a block that has a diagram inside: a click on it goes in, like a double click on the block. Only
 // the canvas that zooms between levels passes ctx.enter; a block without a diagram inside has no mark.
-function EnterMark({ x, y, address, ctx }) {
+function EnterMark({ x, y, size, address, ctx }) {
   if (!ctx.enter) return null;
   return (
     <g className="sys-enter" role="button" tabIndex={0} aria-label={t('Go into the diagram')}
       onClick={(ev) => { ev.stopPropagation(); ctx.enter(address); }} onDoubleClick={(ev) => ev.stopPropagation()}
       onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); ctx.enter(address); } }}>
       <title>{t('Go into the diagram (or double click the block)')}</title>
-      <rect x={x} y={y} width="22" height="22" rx="6" />
+      <rect x={x} y={y} width={size} height={size} rx="6" />
       <path d={`M${x + 8},${y + 6}h8v8M${x + 16},${y + 6}l-9,9`} />
     </g>
   );
@@ -596,6 +597,8 @@ function Overview({ ix, ctx }) {
     }
     const threads = threadsOf(s);
     const functions = threads.reduce((n, th) => n + (th.f || []).length, 0);
+    // The mark that goes inside sits in the top right corner of the block, clear of the threads below its header.
+    const enters = Boolean(ctx.enter) && isProgram(s) && threads.length > 0;
     return (
       <g key={s.id} {...pick('u-' + s.id, { ...ctx, open: isProgram(s) ? ctx.open : null })}>
         <rect className={'box' + stateClass(s.v)} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
@@ -611,9 +614,9 @@ function Overview({ ix, ctx }) {
             {t('{threads} threads · {functions} functions', { threads: threads.length, functions })}
           </text>
         )}
-        {isProgram(s) && threads.length > 0 && <EnterMark x={s.x + s.w - 30} y={s.y + s.h - 30} address={'u-' + s.id} ctx={ctx} />}
+        {enters && <EnterMark {...enterMarkAt(s, { top: 14, right: 8 })} address={'u-' + s.id} ctx={ctx} />}
         {ctx.work?.get('u-' + s.id) ? <SvgWork x={s.x + s.w - 8} y={s.y - 11} entry={ctx.work.get('u-' + s.id)} />
-          : count > 0 && <text className="near acc" x={s.x + s.w - 12} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
+          : count > 0 && <text className="near acc" x={s.x + s.w - (enters ? 38 : 12)} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
         {procs}
       </g>
     );
@@ -671,13 +674,13 @@ function ServiceDiagram({ ix, s, ctx }) {
                   <g {...pick('f-' + f, ctx)}>
                     <rect className={'box' + stateClass(F.v)} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
                     <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
-                    <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, 30)}</text>
-                    <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', 34)}</text>
+                    <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, ctx.enter ? 25 : 30)}</text>
+                    <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', ctx.enter ? 28 : 34)}</text>
                     <text x={p.x + 14} y={p.y + 59} fontSize="11" className="mut">
                       {t('{count} steps', { count: (F.steps || []).length })}
                       {count > 0 && <tspan className="acc">{' · ' + t('{count} tasks', { count })}</tspan>}
                     </text>
-                    <EnterMark x={p.x + CW - 28} y={p.y + CH - 28} address={'f-' + f} ctx={ctx} />
+                    <EnterMark {...enterMarkAt({ x: p.x, y: p.y, w: CW })} address={'f-' + f} ctx={ctx} />
                     <SvgWork x={p.x + CW - 6} y={p.y - 11} entry={ctx.work?.get('f-' + f)} />
                   </g>
                 </g>

@@ -46,3 +46,10 @@ export function peekAddress(target) {
   const a = target.closest('[data-a]')?.dataset?.a;
   return a && /^[ufk]-/.test(a) ? a : null;
 }
+
+/** Where the mark that goes inside a block sits: in its top right corner, under the badges of work that stand on the
+ * top edge (they reach `top` below it), with a margin from the right edge. The mark is `size` square. */
+export const ENTER_MARK = 22;
+export function enterMarkAt(block, { top = 13, right = 6 } = {}) {
+  return { x: block.x + block.w - ENTER_MARK - right, y: block.y + top, size: ENTER_MARK };
+}
