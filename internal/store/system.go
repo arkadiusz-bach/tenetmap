@@ -254,7 +254,8 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 // are the assumptions of the map; ones the model brought itself (P1… before the System moved into the map) stay as
 // earlier_assumptions, and the ones the map lent to the model (from: map) are not stored again.
 func rootUnit(units py.Dict) py.Dict {
-	unit := without(units, "services", "functions", "sync", "exchanges", "scenarios")
+	// features are the product functions of the map, which get_units lends to the model; they live on the map.
+	unit := without(units, "services", "functions", "sync", "exchanges", "scenarios", "features")
 	project, ok := unit.Value("project").(py.Dict)
 	if !ok {
 		return unit
@@ -605,5 +606,117 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	}
 	out.Set("proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 		"status", draft.Value("status"), "operations", int64(len(ops))))
+	return out, nil
+}
+
+// ProposeSystem is ProposeUnits for the move of a project into the System: the model and, in the same draft, the
+// links of the map's own elements (the product functions) to System addresses, kept in their unit field as system.
+// Every address must be in the model; elements of the map are only linked, never removed.
+func ProposeSystem(ctx context.Context, projectID string, units py.Dict, links map[string][]string, actor, reason any,
+	approve bool) (py.Dict, error) {
+	nodes, edges, err := UnitsToElements(ctx, units)
+	if err != nil {
+		return nil, err
+	}
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	addresses := map[string]bool{}
+	for _, n := range nodes {
+		addresses[Str(n, "id")] = true
+	}
+	for _, e := range edges {
+		addresses[Str(e, "id")] = true
+	}
+	current := Index(List(data, "nodes"))
+	ops := systemOperations(data, nodes, edges)
+	keys := make([]string, 0, len(links))
+	for key := range links {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		node := Item(current, key)
+		if node == nil || addresses[key] {
+			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": key})
+		}
+		list := []any{}
+		for _, address := range links[key] {
+			if !addresses[address] {
+				return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": address})
+			}
+			list = append(list, address)
+		}
+		unit := unitOf(node)
+		unit.Set("system", list)
+		ops = append(ops, py.NewDict("op", "update", "kind", "node", "id", key, "values", py.NewDict("unit", unit)))
+	}
+	draft, err := Propose(ctx, projectID, data.Value("revision"), ops, actor, reason, ProposeArgs{})
+	if err != nil {
+		return nil, err
+	}
+	if approve {
+		draft, err = Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
+			t(ctx, "Approved at once while the System replaces the map."), true)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return py.NewDict("id", draft.Value("id"), "version", draft.Value("version"), "status", draft.Value("status"),
+		"operations", int64(len(ops))), nil
+}
+
+// AssumptionCounts counts the assumptions of a project: those of the project on the map by status, the element
+// assumptions written on map elements outside the System, those of the System by level, and the model's own
+// project assumptions kept from before (earlier).
+func AssumptionCounts(ctx context.Context, projectID string) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	out := py.NewDict("project", int64(0), "binding", int64(0), "map_elements", int64(0), "service", int64(0),
+		"step", int64(0), "earlier", int64(0))
+	add := func(key string, n int) { out.Set(key, py.IntOr(out.Value(key), 0)+int64(n)) }
+	nodes := Index(List(data, "nodes"))
+	for _, rule := range Dicts(ProjectAssumptions(List(data, "nodes"), List(data, "edges"))) {
+		add("project", 1)
+		if Binding(Item(nodes, Str(rule, "id"))) {
+			add("binding", 1)
+		}
+	}
+	units, err := Units(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	model, _ := units.Value("units").(py.Dict)
+	inSystem := units.Value("source") == "map"
+	for _, table := range []string{"nodes", "edges"} {
+		for _, item := range Dicts(List(data, table)) {
+			n := len(anyList(getOr(item, "assumptions", []any{})))
+			kind := map[string]string{"nodes": "node", "edges": "edge"}[table]
+			if n == 0 || (inSystem && isSystemElement(kind, Str(item, "id"), item, nodes)) {
+				continue
+			}
+			add("map_elements", n)
+		}
+	}
+	if model != nil {
+		for _, s := range Dicts(List(model, "services")) {
+			add("service", len(anyList(s.Value("as"))))
+		}
+		for _, f := range Dicts(List(model, "functions")) {
+			for _, step := range Dicts(List(f, "steps")) {
+				add("step", len(anyList(step.Value("as"))))
+			}
+		}
+		if p, ok := model.Value("project").(py.Dict); ok {
+			own := anyList(p.Value("earlier_assumptions"))
+			if !inSystem {
+				own = anyList(p.Value("assumptions"))
+			}
+			add("earlier", len(own))
+		}
+	}
 	return out, nil
 }

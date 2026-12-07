@@ -404,6 +404,9 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if m := unitsPath.FindStringSubmatch(path); m != nil {
 		return s.units(ctx, r, m[1], q)
 	}
+	if m := unitsMigratePath.FindStringSubmatch(path); m != nil {
+		return s.migrateUnits(ctx, r, m[1])
+	}
 	if m := unitsHistoryPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
@@ -450,6 +453,40 @@ var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
 
 // unitsDraftsPath lists the open drafts of the map that change the System.
 var unitsDraftsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/drafts$`)
+
+// unitsMigratePath moves a project into the System (POST, from the local map interface only).
+var unitsMigratePath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/migrate$`)
+
+// migrateUnits moves a project into the System: {links: {map element: [System addresses]}, approve, reason,
+// units (optional, else the project's model)}. See team.MigrateToSystem.
+func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project string) (*answer, error) {
+	if r.Method != http.MethodPost {
+		return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "POST"}), nil
+	}
+	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	value, err := body(ctx, r, store.UnitsMaxBytes+500_000)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := value.(py.Dict)
+	if !ok {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+	}
+	links := map[string][]string{}
+	if l, ok := d.Value("links").(py.Dict); ok {
+		for _, key := range l.Keys() {
+			links[key] = store.StrList(l.Value(key))
+		}
+	}
+	reason := d.Value("reason")
+	if !py.Truthy(reason) {
+		reason = "System"
+	}
+	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
+		py.Truthy(d.Value("approve"))))
+}
 
 // unitsHistoryPath is the history of one element of the System (?address=<address>).
 var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/history$`)

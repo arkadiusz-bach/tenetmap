@@ -125,7 +125,12 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 	if read.Value("source") != "map" {
 		t.Fatalf("the model is read from the map: %v", read.Value("source"))
 	}
-	if got, want := plain(t, read.Value("units")), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
+	model := ojson.Clone(read.Value("units")).(py.Dict)
+	if features := List(model, "features"); len(features) == 0 {
+		t.Fatal("the model lends the product functions of the map")
+	}
+	model.Delete("features")
+	if got, want := plain(t, model), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the model read from the map differs from the model sent at %s", firstDifference("", got, want))
 	}
 

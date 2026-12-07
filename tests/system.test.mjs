@@ -203,3 +203,19 @@ test('assumptions of the project from the map keep their status and filter by it
   const why = filterAssumptions(mx, assumptionRows(mx), { scope: '', levels: new Set(), tags: new Set(), q: 'why' });
   assert.deepEqual(why.map((r) => r.id), ['z-a']);
 });
+
+test('product functions of the map are linked to System addresses or wait to be assigned', async () => {
+  const { featureLinks } = await import('../src/system.mjs');
+  const links = featureLinks({
+    features: [
+      { id: 'pr', label: 'Tasks', type: 'group', path: [] },
+      { id: 'pr-claim', label: 'Claim', type: 'action', path: ['Tasks'], system: ['f-claim', 'u-srv'] },
+      { id: 'pr-board', label: 'Board', type: 'action', path: ['Tasks'], system: [] },
+      { id: 'pr-q', label: 'Questions', type: 'action', path: ['Tasks'], system: null },
+    ],
+  });
+  assert.deepEqual(links.unassigned.map((f) => f.id), ['pr-board', 'pr-q']);
+  assert.deepEqual(links.byAddress.get('f-claim').map((f) => f.id), ['pr-claim']);
+  assert.equal(links.total, 3);
+  assert.deepEqual(featureLinks({}).unassigned, []);
+});

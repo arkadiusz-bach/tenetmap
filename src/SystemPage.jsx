@@ -1,14 +1,14 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, GitPullRequest, Info, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
+  Bot, Check, GitPullRequest, Info, Layers, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
-  unitPlaces, unitQuestions, withUnitPlaces, workPeople,
-  assumptionTags, changeLines, draftMarks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
+  assumptionTags, changeLines, draftMarks, featureLinks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
@@ -872,6 +872,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
       {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+      {(data?.units?.features || []).length > 0 && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
       {data && rows.length > 0 && (
         <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
           <div className="sidebar-map-heading">
@@ -1071,6 +1072,11 @@ function ElementHistory({ pid, address, revision }) {
 function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
+  const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
+  // The product functions an element carries out: its own links and those of the places above it.
+  const features = e.address
+    ? [...new Map([e.address, ...unitParents(ix, e.address)].flatMap((a) => (featuresAt.get(a) || []).map((f) => [f.id, f]))).values()]
+    : [];
   const [form, setForm] = useState(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -1263,6 +1269,17 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
         <>
           <h5>{t('To verify with the code')}</h5>
           <div className="sys-as zal">{CHECKS[e.check]}</div>
+        </>
+      )}
+      {features.length > 0 && (
+        <>
+          <h5>{t('Product functions')}</h5>
+          {features.map((f) => (
+            <div key={f.id} className="sys-as">
+              {f.label}
+              <small>{f.path.join(' › ')}</small>
+            </div>
+          ))}
         </>
       )}
       {e.address && /^[uftkxws]-/.test(e.address) && revision != null && (
@@ -1799,6 +1816,44 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       ),
       steps: [],
       page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
+    };
+  } else if (route === 'features') {
+    const links = featureLinks(data.units);
+    const name = (address) => describe(ix, address)?.title || address;
+    const Row = ({ f }) => (
+      <tr>
+        <td>{f.label}<small className="sys-where">{f.id}</small></td>
+        <td>{f.path.join(' › ')}</td>
+        <td className="sys-tags">
+          {(f.system || []).map((a) => (
+            <a key={a} className="sys-chip" href={'#' + (describe(ix, a)?.open || 'overview')}
+              onClick={(ev) => { ev.preventDefault(); selectAt(a, describe(ix, a)?.open); }}>{name(a)}</a>
+          ))}
+        </td>
+      </tr>
+    );
+    pg = {
+      title: t('Product functions'),
+      lead: t('The steps and groups of the map that say what the product does. Each is linked to the services, functions or steps of the System that carry it out; the ones without a link wait to be assigned. A link is a change of the map: the field unit.system of the element.'),
+      body: (
+        <>
+          <div className="sys-sec"><h2>{t('To assign')}</h2><span>{t('{count} without a place in the System', { count: links.unassigned.length })}</span></div>
+          <table className="sys-table">
+            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th></tr></thead>
+            <tbody>
+              {links.unassigned.map((f) => <Row key={f.id} f={f} />)}
+              {!links.unassigned.length && <tr><td colSpan={3} className="sys-none">{t('Every function of the product has its place in the System.')}</td></tr>}
+            </tbody>
+          </table>
+          <div className="sys-sec"><h2>{t('Assigned')}</h2><span>{t('{count} linked', { count: links.assigned.length })}</span></div>
+          <table className="sys-table">
+            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th></tr></thead>
+            <tbody>{links.assigned.map((f) => <Row key={f.id} f={f} />)}</tbody>
+          </table>
+        </>
+      ),
+      steps: [],
+      page: listPage('features', t('Product functions'), t('What the product does, from the map, and where it lives in the System.'), t('Page')),
     };
   } else if (route === 'proposals') {
     const p = data.proposal;

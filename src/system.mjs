@@ -9,7 +9,7 @@
 // verification).
 
 export const UNIT_ANCHOR = 'unit:';
-export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals'];
+export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features'];
 export const STATES = ['brak', 'zal', 'plan', 'kod'];
 
 export const unitAnchor = (address) => UNIT_ANCHOR + address;
@@ -460,4 +460,26 @@ export function changeLines(change) {
     }
   }
   return lines;
+}
+
+/**
+ * The product functions of the map beside the System (units.features): which are linked to each System address,
+ * and which still wait to be assigned. Groups are only headings.
+ */
+export function featureLinks(units) {
+  const features = units?.features || [];
+  const byAddress = new Map();
+  const unassigned = [];
+  const assigned = [];
+  for (const f of features) {
+    if (f.type === 'group') continue;
+    const links = f.system || [];
+    if (!links.length) unassigned.push(f);
+    else assigned.push(f);
+    for (const a of links) {
+      if (!byAddress.has(a)) byAddress.set(a, []);
+      byAddress.get(a).push(f);
+    }
+  }
+  return { byAddress, unassigned, assigned, total: unassigned.length + assigned.length };
 }

@@ -15,6 +15,7 @@ import (
 	"regexp"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
@@ -41,6 +42,7 @@ func Units(ctx context.Context, projectID string) (py.Dict, error) {
 		return nil, err
 	}
 	if units := ElementsToUnits(List(data, "nodes"), List(data, "edges")); units != nil {
+		units.Set("features", productFeatures(List(data, "nodes")))
 		return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "source", "map", "units", units), nil
 	}
 	var out py.Dict
@@ -150,4 +152,40 @@ func checkUnits(ctx context.Context, body py.Dict) error {
 		}
 	}
 	return nil
+}
+
+// productFeatures are the map's own elements beside the System, the product functions: groups and steps of the
+// map with the System addresses they are linked to (unit.system; none yet means they wait to be assigned).
+// Assumptions, their collections, diagrams with what they hold and the System itself stay out.
+func productFeatures(list []any) []any {
+	nodes := Index(list)
+	out := []any{}
+	for _, node := range Dicts(list) {
+		id := Str(node, "id")
+		typ := Str(node, "type")
+		if typ == "assumption" || typ == "diagram" || typ == "note" || id == SystemRoot || SystemTypes[typ] {
+			continue
+		}
+		skip := IsAssumptionCollection(node)
+		path := []any{}
+		for _, parent := range ancestors(nodes, id) {
+			p := Item(nodes, parent)
+			if parent == SystemRoot || Str(p, "type") == "diagram" || IsAssumptionCollection(p) {
+				skip = true
+			}
+			path = append(path, Get(p, "label"))
+		}
+		if skip {
+			continue
+		}
+		var system any
+		if unit, ok := node.Value("unit").(py.Dict); ok {
+			if links, has := unit.Get("system"); has {
+				system = ojson.Clone(links)
+			}
+		}
+		out = append(out, py.NewDict("id", id, "label", node.Value("label"), "type", typ, "parent", node.Value("parent"),
+			"path", path, "system", system))
+	}
+	return out
 }
