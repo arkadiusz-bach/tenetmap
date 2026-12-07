@@ -41,6 +41,10 @@ import {
 import { language, t, tn } from './i18n.mjs';
 import './team.css';
 
+// Who should accept the result is information for the team; the app does not enforce it, any person in the app
+// accepts (decision of the owner, task T-22).
+const REVIEWER_HINT = t('Information for the team: who should accept the result. The app does not enforce it; any person working in the app can accept the result or return the task. Agents cannot.');
+
 export const TASK_STATUSES = {
   todo: t('To do'),
   in_progress: t('In progress'),
@@ -298,7 +302,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComm
         <dd>
           <Person name={task.owner} members={members} />
         </dd>
-        <dt>{t('Accepts the result')}</dt>
+        <dt title={REVIEWER_HINT}>{t('Accepts the result')}</dt>
         <dd>
           <Person name={task.reviewer || me} members={members} />
         </dd>
@@ -603,7 +607,7 @@ function TaskEditor({ task, project, members, busy, onSave, onCancel, onDelete }
           {t('Assignee')}
           <MemberSelect value={form.owner} members={members} onChange={set('owner')} label={t('Assignee')} />
         </label>
-        <label className="field">
+        <label className="field" title={REVIEWER_HINT}>
           {t('Accepts the result')}
           <MemberSelect value={form.reviewer} members={members} kind="human" onChange={set('reviewer')}
             label={t('Accepts the result')} empty={t('The owner of the project')} />

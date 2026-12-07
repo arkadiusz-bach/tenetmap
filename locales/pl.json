@@ -484,6 +484,7 @@
   "In the demo, write the steps separated by the → sign.": "W demo wpisz kolejne kroki rozdzielone znakiem →.",
   "In the local demo, use “Add step …”, “Add assumption …”, “Link to assumptions COLLECTION-ID” or the payment retry example.": "W lokalnym demo użyj „Dodaj krok …”, „Dodaj założenie …”, „Połącz z założeniami ID-zbioru” lub przykładu ponowienia płatności.",
   "In the plan, not in the code yet.": "Jest w planie, w kodzie jeszcze nie ma.",
+  "Information for the team: who should accept the result. The app does not enforce it; any person working in the app can accept the result or return the task. Agents cannot.": "Informacja dla zespołu: kto powinien odebrać wynik. Aplikacja tego nie wymusza; wynik przyjmuje albo zadanie zwraca każda osoba pracująca w aplikacji. Agenci nie mogą.",
   "Inline code": "Kod w linii",
   "Insert a table": "Wstaw tabelę",
   "Intake → Verification → Completion": "Przyjęcie → Weryfikacja → Zakończenie",
