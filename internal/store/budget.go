@@ -74,9 +74,9 @@ func (p Page) Cut(ctx context.Context, items []any, budget int) (page []any, nex
 	return page, next, nil
 }
 
-// paged puts one page of items into an answer under key, with the number of all of them as total, the number given
+// Paged puts one page of items into an answer under key, with the number of all of them as total, the number given
 // as count and next_cursor when more follow.
-func (p Page) paged(ctx context.Context, out py.Dict, key string, items []any, budget int) (py.Dict, error) {
+func (p Page) Paged(ctx context.Context, out py.Dict, key string, items []any, budget int) (py.Dict, error) {
 	page, next, err := p.Cut(ctx, items, budget)
 	if err != nil {
 		return nil, err
@@ -96,4 +96,33 @@ func brief(text string, limit int) string {
 		return text
 	}
 	return py.Slice(text, 0, limit-1) + "…"
+}
+
+// Latest gives the last items of a list that fit budget characters, in their order, but always one: the end of a
+// log is what a reader needs first. before, the earlier_cursor of the answer before, ends the page there instead of
+// at the end of the list. earlier is the cursor for the items before the page, empty when it starts the list.
+func Latest(ctx context.Context, items []any, before any, budget int) (page []any, earlier string, err error) {
+	end := len(items)
+	if before != nil && before != "" {
+		n, err := strconv.Atoi(py.Str(before))
+		if _, isText := before.(string); !isText || err != nil || n < 0 {
+			return nil, "", invalid(ctx, "The cursor is the earlier_cursor of the answer before.")
+		}
+		if n < end {
+			end = n
+		}
+	}
+	start, size := end, 0
+	for start > 0 {
+		n := Size(items[start-1]) + 2
+		if start < end && size+n > budget {
+			break
+		}
+		size += n
+		start--
+	}
+	if start > 0 {
+		earlier = strconv.Itoa(start)
+	}
+	return append([]any{}, items[start:end]...), earlier, nil
 }

@@ -378,7 +378,7 @@ func ListWork(ctx context.Context, projectID string, q WorkQuery) (py.Dict, erro
 		}
 	}
 	out := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "by_status", byStatus)
-	return q.Page.paged(ctx, out, "tasks", items, PageBudget)
+	return q.Page.Paged(ctx, out, "tasks", items, PageBudget)
 }
 
 // Task finds a task of a project document.

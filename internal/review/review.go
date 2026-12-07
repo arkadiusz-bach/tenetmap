@@ -186,7 +186,7 @@ func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.
 	if !isStage(stage) {
 		return nil, invalid(ctx, "A review stage is plan or result.")
 	}
-	detail, err := team.GetTask(ctx, projectID, taskID)
+	detail, err := team.GetTask(ctx, projectID, taskID, nil)
 	if err != nil {
 		return nil, err
 	}

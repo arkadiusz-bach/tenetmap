@@ -108,7 +108,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "check_item":
 		return CheckItem(ctx, project, arg("task_id"), arg("actor"), arg("item_id"), arg("done"), py.Truthy(arg("owner")))
 	case "get_task":
-		return GetTask(ctx, project, arg("task_id"))
+		return GetTask(ctx, project, arg("task_id"), nil)
 	case "ask_owner":
 		return AskOwner(ctx, project, arg("actor"), arg("question"), arg("request_id"), Question{
 			ElementID: arg("element_id"), TaskID: arg("task_id"), Options: arg("options"), Context: arg("context")})

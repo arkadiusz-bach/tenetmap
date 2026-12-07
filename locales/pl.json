@@ -1047,6 +1047,7 @@
   "The choice makes a draft of the map, which opens for a decision.": "Wybór tworzy szkic mapy, który otworzy się do decyzji.",
   "The commit of the model is {value}; give the hash of the commit it describes, 7 to 40 hexadecimal digits.": "Commit modelu to {value}; podaj skrót commitu, który model opisuje: od 7 do 40 cyfr szesnastkowych.",
   "The connection “{name}” is switched off in the Members view. Switch it on there or give it another name, then run the command again.": "Połączenie „{name}” jest wyłączone w widoku Uczestnicy. Włącz je tam albo nadaj mu inną nazwę, a potem uruchom polecenie ponownie.",
+  "The cursor is the earlier_cursor of the answer before.": "Kursor to earlier_cursor z poprzedniej odpowiedzi.",
   "The cursor is the next_cursor of the answer before.": "Kursor to next_cursor z poprzedniej odpowiedzi.",
   "The customer can try once more.": "Klient może ponowić próbę jeden raz.",
   "The database has schema {version}, and this version of Tenetmap supports schema {supported}.": "Baza danych ma schemat {version}, a ta wersja Tenetmap obsługuje schemat {supported}.",

@@ -290,6 +290,15 @@ func page(a py.Dict) store.Page {
 	return store.Page{Limit: a.Value("limit"), Cursor: a.Value("cursor")}
 }
 
+// rows is a page of a list of short rows: without a limit from the caller, as many as fit the budget of an answer.
+func rows(a py.Dict) store.Page {
+	p := page(a)
+	if p.Limit == nil {
+		p.Limit = int64(store.PageMax)
+	}
+	return p
+}
+
 func update(d py.Dict, pairs ...any) py.Dict {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		d.Set(pairs[i].(string), pairs[i+1])
@@ -338,7 +347,12 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return out, nil
 	case "list_project_diagrams":
-		return store.ListProjectDiagrams(ctx, project)
+		directory, err := store.ListProjectDiagrams(ctx, project)
+		if err != nil {
+			return nil, err
+		}
+		out := py.NewDict("project_id", directory.Value("project_id"), "main_diagram_id", directory.Value("main_diagram_id"))
+		return rows(a).Paged(ctx, out, "diagrams", store.List(directory, "diagrams"), store.PageBudget)
 	case "get_project_map":
 		return ShallowMap(ctx, project, arg("max_depth"))
 	case "get_submap":
@@ -389,9 +403,9 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return store.ListWork(ctx, project, store.WorkQuery{Status: arg("status"), Owner: owner, Label: arg("label"),
 			Anchor: arg("anchor"), Query: arg("query"), Full: py.Truthy(arg("full")), Page: page(a)})
 	case "get_task":
-		result, err := team.GetTask(ctx, project, arg("task_id"))
-		if err != nil {
-			return nil, err
+		result, err := team.GetTask(ctx, project, arg("task_id"), arg("earlier_cursor"))
+		if err != nil || !store.Has(result, "task") { // with a cursor only the earlier part of the work log
+			return result, err
 		}
 		found, err := pulls.TaskPulls(ctx, project, result.Value("task").(py.Dict))
 		if err != nil {
@@ -440,7 +454,11 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return team.AddComment(ctx, project, arg("task_id"), actor, arg("comment"), or(a, "kind", "progress"),
 			arg("minutes"), arg("reply_to"))
 	case "list_mentions":
-		return team.ListMentions(ctx, project, actor, !py.Truthy(arg("all")), scope)
+		items, err := team.ListMentions(ctx, project, actor, !py.Truthy(arg("all")), scope)
+		if err != nil {
+			return nil, err
+		}
+		return page(a).Paged(ctx, py.NewDict(), "mentions", items, store.PageBudget)
 	case "ack_mention":
 		return team.AckMention(ctx, project, arg("task_id"), arg("comment_id"), actor, or(a, "state", "seen"))
 	case "check_item":
@@ -456,11 +474,23 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		return py.NewDict("items", items, "instructions", inbox.WorkQueue), nil
+		out, err := page(a).Paged(ctx, py.NewDict(), "items", items, store.PageBudget)
+		if err != nil {
+			return nil, err
+		}
+		return out.Set("instructions", inbox.WorkQueue), nil
 	case "propose_task_change":
 		return team.ProposeTaskChange(ctx, project, arg("task_id"), actor, arg("values"), or(a, "reason", ""))
 	case "list_reviews":
-		return review.QueueFor(ctx, project, actor, arg("stage"), scope)
+		queue, err := review.QueueFor(ctx, project, actor, arg("stage"), scope)
+		if err != nil {
+			return nil, err
+		}
+		out, err := page(a).Paged(ctx, py.NewDict(), "items", store.List(queue, "items"), store.PageBudget)
+		if err != nil {
+			return nil, err
+		}
+		return out.Set("how", queue.Value("how")), nil
 	case "get_review_brief":
 		return review.Brief(ctx, project, arg("task_id"), actor, arg("stage"))
 	case "submit_review":
@@ -479,7 +509,11 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if py.Truthy(arg("mine")) {
 			askedBy = actor
 		}
-		return team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
+		items, err := team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		return page(a).Paged(ctx, py.NewDict("project_id", project), "questions", items, store.PageBudget)
 	case "propose_map_change":
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),

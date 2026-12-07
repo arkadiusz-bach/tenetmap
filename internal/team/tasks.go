@@ -1252,8 +1252,14 @@ func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, don
 	return result, err
 }
 
-// GetTask is one task with the map elements it is pinned to, its history and any rules changed under it.
-func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error) {
+// HistoryMin is what the work log of a task gets in an answer even beside a very long task.
+const HistoryMin = 3500
+
+// GetTask is one task with the map elements it is pinned to, any rules changed under it and its history: the last
+// entries that fit the budget of an answer, with history_total and, when earlier entries were left out,
+// earlier_cursor. With before, the earlier_cursor of the answer before, the answer is only the entries before
+// those, again the last that fit.
+func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict, error) {
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -1261,6 +1267,34 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 	task, err := store.Task(ctx, data, taskID)
 	if err != nil {
 		return nil, err
+	}
+	history := []any{}
+	for _, event := range store.Dicts(store.List(data, "history")) {
+		if py.Equal(event.Value("task_id"), task.Value("id")) {
+			history = append(history, event)
+		}
+	}
+	whole := store.WholeTask(task)
+	only := before != nil && before != "" // only the log, which then has the whole page
+	budget := store.PageBudget
+	if !only {
+		// A long task leaves less room for its log, a short one more; some of the log always comes.
+		budget = max(store.PageBudget-store.Size(whole), HistoryMin)
+	}
+	page, earlier, err := store.Latest(ctx, history, before, budget)
+	if err != nil {
+		return nil, err
+	}
+	withHistory := func(result py.Dict) py.Dict {
+		result.Set("history", page)
+		result.Set("history_total", int64(len(history)))
+		if earlier != "" {
+			result.Set("earlier_cursor", earlier)
+		}
+		return result
+	}
+	if only {
+		return withHistory(py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task_id", task.Value("id"))), nil
 	}
 	elements := elementsOf(data)
 	anchors := []any{}
@@ -1279,14 +1313,8 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 		}
 		anchors = append(anchors, entry)
 	}
-	history := []any{}
-	for _, event := range store.Dicts(store.List(data, "history")) {
-		if py.Equal(event.Value("task_id"), task.Value("id")) {
-			history = append(history, event)
-		}
-	}
-	result := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", task, "anchors", anchors,
-		"history", history)
+	result := withHistory(py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", whole,
+		"anchors", anchors))
 	drift, err := store.TaskDrift(ctx, data, task)
 	if err != nil {
 		return nil, err
