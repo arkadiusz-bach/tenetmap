@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
@@ -140,6 +141,88 @@ func TestAStepChangesThroughASmallDraft(t *testing.T) {
 	if _, err := proposeChange(ctx, id, "agent-a", py.IntOr(next, 0)+1, operations[0].(py.Dict)); !apperr.Is(err, apperr.Invalid) {
 		t.Fatalf("a revision the map has not reached: %v", err)
 	}
+}
+
+// A change of one element is one operation of the map on that element, also in a project whose model came without
+// a project entry or with an empty one: the reader lends the assumptions of the map through that entry, and the
+// writer must not store it back as a change of the root.
+func TestAChangeOfOneElementLeavesTheRootAlone(t *testing.T) {
+	small := func() py.Dict {
+		step := func(name string) py.Dict { return py.NewDict("n", name, "d", "What it does.", "v", "kod") }
+		return py.NewDict(
+			"services", []any{py.NewDict("id", "srv", "n", "Server", "k", "usluga", "v", "kod", "procs", []any{
+				py.NewDict("id", "run", "n", "process", "threads", []any{
+					py.NewDict("id", "main", "n", "Main", "f", []any{"srv-start"})})})},
+			"functions", []any{py.NewDict("id", "srv-start", "svc", "srv", "th", "main", "n", "Start", "entry", "main()",
+				"v", "kod", "goal", "Ready.", "steps", []any{step("Read"), step("Listen")})})
+	}
+	root := func(ctx context.Context, id string) py.Dict {
+		data, err := MapData(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return byID(List(data, "nodes"), SystemRoot)
+	}
+	check := func(ctx context.Context, id, name string) {
+		t.Helper()
+		_, revision := currentModel(t, ctx, id)
+		out := mustChange(t, ctx, id, "agent-a", revision, op("update", "k-srv-start-1", "values", values("d", "Reads the flags: "+name+".")))
+		changed := Dicts(List(out, "changed"))
+		if py.IntOr(out.Value("proposal").(py.Dict).Value("operations"), 0) != 1 || len(changed) != 1 || Str(changed[0], "address") != "k-srv-start-1" {
+			t.Fatalf("%s: a change of one step changes %v", name, JSON(out.Value("changed")))
+		}
+		mustApprove(t, ctx, out)
+	}
+
+	// A model without a project entry: the root keeps none.
+	ctx := unitsDB(t)
+	projects, err := Projects(ctx)
+	if err != nil || len(projects) == 0 {
+		t.Fatalf("projects: %v %v", projects, err)
+	}
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, small(), "Ola", "Model", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if unit, _ := root(ctx, id).Value("unit").(py.Dict); Has(unit, "project") {
+		t.Fatalf("the root of a model without a project entry: %v", JSON(unit))
+	}
+	check(ctx, id, "no project entry")
+
+	// A model sent back the way get_units gives it, with the assumptions the map lent: the root still keeps none.
+	read, revision := currentModel(t, ctx, id)
+	if _, lent := read.Value("project").(py.Dict); !lent {
+		t.Fatalf("the model read back has no project entry: %v", JSON(read.Keys()))
+	}
+	stepOf(t, read, "srv-start", "k-srv-start-2").Set("d", "Opens the port.")
+	whole, err := ProposeUnits(ctx, id, read, "agent-a", "The whole model", revision, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := Proposal(ctx, whole.Value("proposal").(py.Dict).Value("id"), nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ops := Dicts(List(draft, "operations")); len(ops) != 1 || Str(ops[0], "id") != "k-srv-start-2" {
+		t.Fatalf("the whole model with one step changed: %v", JSON(draft.Value("operations")))
+	}
+
+	// A root written earlier with an empty project entry: it is no difference, so the root stays as it is.
+	unit := ojson.Clone(root(ctx, id).Value("unit")).(py.Dict)
+	unit.Set("project", py.NewDict())
+	_, revision = currentModel(t, ctx, id)
+	earlier, err := Propose(ctx, id, revision, []any{py.NewDict("op", "update", "kind", "node", "id", SystemRoot,
+		"values", py.NewDict("unit", unit))}, "Ola", "A root as it was written earlier", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decide(ctx, earlier.Value("id"), earlier.Value("version"), "approve", "Ola", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if unit, _ := root(ctx, id).Value("unit").(py.Dict); !Has(unit, "project") {
+		t.Fatalf("the root with an empty project entry: %v", JSON(unit))
+	}
+	check(ctx, id, "an empty project entry")
 }
 
 func TestTwoWritersChangeTwoFunctionsFromTheSameRevision(t *testing.T) {
