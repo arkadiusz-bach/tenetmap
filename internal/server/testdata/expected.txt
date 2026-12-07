@@ -792,6 +792,7 @@
   "Give a short description of the change.": "Podaj krótki opis zmiany.",
   "Give a status or the text of the update.": "Podaj status lub treść aktualizacji.",
   "Give at most {limit} suggested answers.": "Podaj najwyżej {limit} proponowanych odpowiedzi.",
+  "Give expected_revision: the revision get_units returned with the model you changed. Without it an older copy of the model would overwrite newer changes.": "Podaj expected_revision: rewizję, którą get_units zwróciło razem ze zmienianym modelem. Bez niej starsza kopia modelu nadpisałaby nowsze zmiany.",
   "Give the kind of the diagram: flow, assumptions or sequence.": "Podaj rodzaj diagramu: flow, assumptions lub sequence.",
   "Give the name of the new node.": "Podaj nazwę nowego węzła.",
   "Give the time of work in minutes, from 1 to 1440.": "Czas pracy podaj w minutach, od 1 do 1440.",
@@ -851,6 +852,7 @@
   "Item {id} appears twice in the export file.": "Element {id} występuje w pliku eksportu dwa razy.",
   "Its description has a line that names the task: “Task: T-12”.": "Jego opis ma linię wskazującą zadanie: „Zadanie: T-12” albo „Task: T-12”.",
   "Its description names the task": "Jego opis wskazuje zadanie",
+  "Its function in the code:": "Jego funkcjonalność w kodzie:",
   "Its newest commit is a commit of the result": "Jego najnowszy commit jest commitem z wyniku",
   "Its title holds the task ID": "Jego tytuł zawiera ID zadania",
   "Its title or the name of its branch holds the task ID, for example “T-12: retry the payment” or the branch t-12-retry.": "Jego tytuł albo nazwa gałęzi zawiera ID zadania, na przykład „T-12: ponowienie płatności” albo gałąź t-12-retry.",
@@ -1375,6 +1377,8 @@
   "Step {number} of {count}": "Krok {number} z {count}",
   "Step {number}. {name}": "Krok {number}. {name}",
   "Step {number}: the calls in order": "Krok {number}: wywołania po kolei",
+  "Step {step} has no id, so it would take the address {address} of the step “{label}”. Give the new step its own id, for example {suggestion}, or the id of the step it replaces.": "Krok {step} nie ma identyfikatora, więc zająłby adres {address} kroku „{label}”. Nadaj nowemu krokowi własny identyfikator, na przykład {suggestion}, albo identyfikator kroku, który zastępuje.",
+  "Step {step} runs on the lane {lane}, which function {function} does not have; its lanes are {lanes}.": "Krok {step} działa na torze {lane}, którego funkcjonalność {function} nie ma; jej tory to {lanes}.",
   "Step:": "Krok:",
   "Step: {name}": "Krok: {name}",
   "Steps": "Kroki",
@@ -1460,6 +1464,7 @@
   "The base revision of the draft changed.": "Zmieniono bazową rewizję szkicu.",
   "The changes made in this tab since the last preview will be removed.": "Zmiany wprowadzone w tej karcie od ostatniego podglądu zostaną usunięte.",
   "The choice makes a draft of the map, which opens for a decision.": "Wybór tworzy szkic mapy, który otworzy się do decyzji.",
+  "The commit of the model is {value}; give the hash of the commit it describes, 7 to 40 hexadecimal digits.": "Commit modelu to {value}; podaj skrót commitu, który model opisuje: od 7 do 40 cyfr szesnastkowych.",
   "The connection “{name}” is switched off in the Members view. Switch it on there or give it another name, then run the command again.": "Połączenie „{name}” jest wyłączone w widoku Uczestnicy. Włącz je tam albo nadaj mu inną nazwę, a potem uruchom polecenie ponownie.",
   "The customer can try once more.": "Klient może ponowić próbę jeden raz.",
   "The database has schema {version}, and this version of Tenetmap supports schema {supported}.": "Baza danych ma schemat {version}, a ta wersja Tenetmap obsługuje schemat {supported}.",
@@ -1500,6 +1505,7 @@
   "The full list exceeds {limit} characters. A summary follows; get the rest with `ids` or `query`.": "Pełna lista przekracza {limit} znaków. Poniżej skrót; resztę pobierz przez `ids` lub `query`.",
   "The history is empty": "Historia jest pusta",
   "The hooks field in {path} has an unexpected format, so it stays as it is.": "Pole hooks w {path} ma nieoczekiwany format, więc go nie zmieniam.",
+  "The id {id} of step {step} is no address of a step: it starts with k- and holds only letters, digits, _, . and -.": "Identyfikator {id} kroku {step} nie jest adresem kroku: zaczyna się od k- i ma tylko litery, cyfry, _, . i -.",
   "The id {id} repeats in {field}.": "Id {id} powtarza się w {field}.",
   "The kind of a comment is one of: {kinds}.": "Rodzaj komentarza: {kinds}.",
   "The map already has this model; nothing to propose.": "Mapa ma już ten model; nie ma czego proponować.",
@@ -1563,6 +1569,7 @@
   "The sign-in failed or the code expired. Try again.": "Logowanie nie powiodło się albo kod wygasł. Spróbuj ponownie.",
   "The sign-in was cancelled.": "Logowanie anulowane.",
   "The start cannot come after the due date.": "Początek nie może być po terminie.",
+  "The state v of {element} is {value}; it is one of {states}.": "Stan v elementu {element} to {value}; dozwolone są {states}.",
   "The status of an assumption is accepted, proposed or superseded.": "Status założenia przyjmuje wartości accepted, proposed albo superseded.",
   "The step has no assumptions of its own.": "Krok nie ma własnych założeń.",
   "The steps and groups of the map that say what the product does. Each is linked to the services, functions or steps of the System that carry it out; the ones without a link wait to be assigned. A link is a change of the map: the field unit.system of the element.": "Kroki i grupy mapy, które mówią, co robi produkt. Każdy jest połączony z usługami, funkcjonalnościami albo krokami Systemu, które go realizują; te bez połączenia czekają na przypisanie. Połączenie to zmiana mapy: pole unit.system elementu.",
@@ -1599,6 +1606,7 @@
   "There is no active person named “{name}”. Names are in the Members view.": "Nie ma aktywnej osoby o nazwie „{name}”. Nazwy są w widoku Uczestnicy.",
   "These elements are not on the map: {ids}.": "Tych elementów nie ma na mapie: {ids}.",
   "These elements are not on the map: {ids}. Read the map with get_project_map and give existing IDs.": "Na mapie nie ma elementów: {ids}. Odczytaj mapę przez get_project_map i podaj istniejące ID.",
+  "These parts were missing from the model, so they stay as the map has them: {parts}. To remove every element of a list, send it empty.": "Tych części zabrakło w modelu, więc zostają takie, jak na mapie: {parts}. Żeby usunąć wszystkie elementy listy, wyślij ją pustą.",
   "These prerequisites would make a cycle: the task would wait for itself.": "Te zależności tworzyłyby cykl: zadanie czekałoby na samo siebie.",
   "These required tasks do not exist: {tasks}.": "Te wymagane zadania nie istnieją: {tasks}.",
   "These required tasks do not exist: {tasks}. A task can depend only on existing tasks, so dependencies never make a cycle.": "Nie ma zadań poprzedzających: {tasks}. Zadanie może zależeć tylko od istniejących zadań, dlatego zależności nie tworzą cyklu.",
@@ -1674,6 +1682,7 @@
   "Turn off": "Wyłącz",
   "Turn on editing": "Włącz edycję",
   "Turn on with a new token": "Włącz z nowym tokenem",
+  "Two steps would share the address {address}: {first} and {second}. Give the new step its own id, for example {suggestion}.": "Dwa kroki miałyby ten sam adres {address}: {first} i {second}. Nadaj nowemu krokowi własny identyfikator, na przykład {suggestion}.",
   "Type": "Typ",
   "Type of the diagram": "Typ diagramu",
   "Unassigned": "Nieprzypisane",
@@ -2327,7 +2336,7 @@
     "tools": {},
     "prompts": {}
    },
-   "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, tick its checklist with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors)."
+   "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services (get_units): read it before work on a service. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id, and a new version of the model goes through put_units as a draft of the map. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, tick its checklist with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors)."
   }
  }
 }

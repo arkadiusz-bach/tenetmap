@@ -6,7 +6,7 @@ import {
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
-  assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
+  anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
@@ -1113,7 +1113,7 @@ function ElementHistory({ pid, address, revision }) {
 function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, onEdit }) {
   const place = a.at !== 'overview' ? describe(ix, a.at) : null;
   const pinned = (tasks || []).filter((task) =>
-    (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : x === unitAnchor(a.at))));
+    (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : anchorAddress(x) === a.at)));
   const historyAt = a.level === 'project' ? a.id : a.at;
   const successor = a.supersededBy && (ix.project.assumptions || []).find((x) => x.id === a.supersededBy);
   return (
@@ -1319,6 +1319,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       {e.where && <div className="sys-place">{t('Where: {where}', { where: e.where })}</div>}
       {e.entry && <div className="sys-place">{t('Entry point:')} <code>{e.entry}</code></div>}
       {e.ref && <div className="sys-place">{t('In the code:')} <code>{e.ref}</code></div>}
+      {!e.ref && e.fnRef && <div className="sys-place">{t('Its function in the code:')} <code>{e.fnRef}</code></div>}
       {e.note && <div className="sys-place">{e.note}</div>}
       {e.mechanism && <div className="sys-place">{t('Mechanism: {name}', { name: e.mechanism })}</div>}
       {(e.code || e.tests) && (
@@ -1426,7 +1427,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           )}
         </>
       )}
-      {e.check && e.v !== 'kod' && CHECKS[e.check] && (
+      {e.check && (e.v !== 'kod' || (e.kind === 'step' && !e.ref)) && CHECKS[e.check] && (
         <>
           <h5>{t('To verify with the code')}</h5>
           <div className="sys-as zal">{CHECKS[e.check]}</div>

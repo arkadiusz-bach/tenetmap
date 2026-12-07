@@ -490,21 +490,23 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 		return nil, err
 	}
 	nodes, edges := Index(List(data, "nodes")), Index(List(data, "edges"))
-	key, _ := elementID.(string)
+	given, _ := elementID.(string)
+	if _, err := ID(ctx, elementID); err != nil {
+		return nil, err
+	}
+	find := inTables(nodes, edges)
+	key := anchorTarget(find, given) // an element of the System also by its anchor unit:<address>
 	kind := "edge"
 	if Has(nodes, key) {
 		kind = "node"
-	}
-	if _, err := ID(ctx, elementID); err != nil {
-		return nil, err
 	}
 	table := edges
 	if kind == "node" {
 		table = nodes
 	}
 	item := Item(table, key)
-	if item == nil {
-		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": key})
+	if key == "" || item == nil {
+		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": given})
 	}
 	var connected, neighbors []any
 	var groupNodes []py.Dict
@@ -539,23 +541,17 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 	}
 	tasks := []any{}
 	for _, task := range Dicts(List(data, "tasks")) {
-		if containsAny(List(task, "anchors"), key) {
-			tasks = append(tasks, task)
+		for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
+			if anchorTarget(find, anchor) == key {
+				tasks = append(tasks, task)
+				break
+			}
 		}
 	}
 	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "kind", kind, "element", item,
 		"group_paths", paths, "neighbors", neighbors, "edges", connected,
 		"assumptions", elementAssumptions(data, key, item), "project_assumptions", data.Value("project_assumptions"),
 		"tasks", tasks), nil
-}
-
-func containsAny(values []any, v any) bool {
-	for _, x := range values {
-		if py.Equal(x, v) {
-			return true
-		}
-	}
-	return false
 }
 
 // ancestors are the groups that hold a node, outermost first.

@@ -4,11 +4,11 @@ package store
 // runs, the steps of each function, the exchanges between services and the scenarios that cross them. The System
 // view of the interface draws them, and agents read them through get_units and propose a new version through put_units.
 //
-// The model is one JSON document per project with its own revision, apart from the map: it describes the code,
-// changes with it, and a new version does not go through the map's drafts. Every element of the model has a
-// fixed address (u-srv, t-srv-http, f-srv-http-claim, k-srv-http-claim-2, x-web-srv, w-zadanie, s-s1); a task
-// pins to such an address with an anchor "unit:<address>", and a wiki page will embed a diagram with a block
-// "unit:<address>".
+// Once a project moved into the System, the model lives in the map as its elements (system.go): get_units reads it
+// from them and put_units turns a new version into a draft of the map. Until then the model is one JSON document per
+// project with its own revision, in the table of models. Every element of the model has a fixed address (u-srv,
+// t-srv-http, f-srv-http-claim, k-srv-http-claim-2, x-web-srv, w-zadanie, s-s1); a task pins to such an address with
+// an anchor "unit:<address>", and a wiki page will embed a diagram with a block "unit:<address>".
 
 import (
 	"context"
@@ -25,12 +25,14 @@ const UnitsMaxBytes = 2_000_000
 // UnitAnchorPrefix starts a task anchor that names an element of the model instead of the map.
 const UnitAnchorPrefix = "unit:"
 
-// unitAddress is a fixed address of an element of the model: a letter for its kind, a dash and its id.
-var unitAddress = regexp.MustCompile(`^unit:[upftkxws]-[A-Za-z0-9_.-]+$`)
+// unitAddress is a fixed address of an element of the model: a letter for its kind, a dash and its id. The kinds are
+// those the System view has pages for (src/system.mjs): service, thread, function, step, exchange, scenario and
+// meeting point of threads; a process has none, so it is no address.
+var unitAddress = regexp.MustCompile(`^unit:[uftkxws]-[A-Za-z0-9_.-]+$`)
 
-// IsUnitAnchor is anchor a task anchor that names an element of the model by services (unit:k-srv-http-claim-2).
-// The model is not checked: its addresses stay when the model changes, and a task pinned to an address the
-// model no longer has shows it as it is.
+// IsUnitAnchor is anchor of the form of a task anchor that names an element of the model by services
+// (unit:k-srv-http-claim-2). Whether the element exists is AnchorExists: once the map holds the System, the address
+// must be an element of it, and a task loses the anchor with the element as with any other.
 func IsUnitAnchor(anchor string) bool { return unitAddress.MatchString(anchor) }
 
 // Units is the model of a project with its revision. Once the map holds the System, the model is read from it

@@ -324,7 +324,7 @@ func ValidateElements(ctx context.Context, nodes, edges, tasks *ojson.Object) er
 			return err
 		}
 		for _, anchor := range anchors {
-			if !Has(nodes, anchor) && !Has(edges, anchor) && !IsUnitAnchor(anchor) {
+			if !anchorExists(inTables(nodes, edges), anchor) {
 				return invalid(ctx, "Element {anchor} of task {task} does not exist.",
 					i18n.P{"anchor": anchor, "task": task.Value("id")})
 			}
@@ -501,6 +501,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		}
 	}
 	var orphaned []string
+	was := inTables(before["node"], before["edge"]) // anchors name elements of the map as it was
 	for _, key := range tasks.Keys() {
 		task := Item(tasks, key)
 		anchors, err := IDs(ctx, getOr(task, "anchors", []any{}))
@@ -509,7 +510,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		}
 		kept := []any{}
 		for _, a := range anchors {
-			if !removed[a] {
+			if !removed[anchorTarget(was, a)] {
 				kept = append(kept, a)
 			}
 		}

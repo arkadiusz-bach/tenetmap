@@ -111,7 +111,11 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, key := range ids {
+		for _, given := range ids {
+			key := given // an element of the System also by its anchor unit:<address>
+			if target := anchorTarget(inIndex(nodes), given); target != "" {
+				key = target
+			}
 			covered := false
 			for _, rule := range members {
 				if rule == key || contains(ancestors(nodes, rule), key) {
@@ -125,7 +129,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			}
 			if !covered {
 				return nil, notFound(ctx, "“{id}” is neither an assumption of the project nor a group of assumptions.",
-					i18n.P{"id": key})
+					i18n.P{"id": given})
 			}
 		}
 	}
@@ -622,16 +626,27 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 		drift = append(drift, py.NewDict("id", item.Value("id"), "label", item.Value("label"), "scope", "project",
 			"changed_revision", item.Value("removed_revision")))
 	}
+	// The assumptions of each element the task is pinned to, in either form of its anchor; for an element of the
+	// System also those of the elements above and below it (boundElements).
 	elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
+	nodes := Index(List(data, "nodes"))
+	revisions := assumptionRevisions(data)
+	seen := map[string]bool{}
 	for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
-		element := Item(elements, anchor)
-		if element == nil {
-			continue
-		}
-		assumptions := elementAssumptions(data, anchor, element)
-		if r, _ := py.Number(assumptions.Value("revision")); r > float64(baseline) {
-			drift = append(drift, py.NewDict("id", anchor, "label", getOr(element, "label", ""), "scope", "element",
-				"changed_revision", assumptions.Value("revision")))
+		for _, element := range boundElements(data, elements, nodes, anchor) {
+			key := Str(element, "id")
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			revision, ok := revisions[key]
+			if !ok {
+				revision = int64(1) // never changed since the element came, as elementAssumptions counts it
+			}
+			if r, _ := py.Number(revision); r > float64(baseline) {
+				drift = append(drift, py.NewDict("id", key, "label", getOr(element, "label", ""), "scope", "element",
+					"changed_revision", revision))
+			}
 		}
 	}
 	return drift, nil
@@ -647,18 +662,16 @@ func TaskDrift(ctx context.Context, data, task py.Dict) ([]any, error) {
 	return ruleDrift(ctx, data, task, baseline)
 }
 
-// systemAssumptions are the element assumptions of a System element and of everything below it, in the order of the
-// document: services and steps carry them, each with its address, level and path from the service down.
+// systemAssumptions are the element assumptions that bind work on a System element: its own, those of the elements
+// above it and of everything below it (systemScope), in the order of the document. Services and steps carry them,
+// each with its address, level and path from the service down.
 func systemAssumptions(list []any, nodes *ojson.Object, key string) []any {
 	out := []any{}
-	for _, node := range Dicts(list) {
+	for _, node := range systemScope(list, nodes, key) {
 		id := Str(node, "id")
 		up := ancestors(nodes, id)
-		if id != key && !contains(up, key) {
-			continue
-		}
 		texts := anyList(getOr(node, "assumptions", []any{}))
-		if len(texts) == 0 || !isSystemElement("node", id, nil, nodes) {
+		if len(texts) == 0 {
 			continue
 		}
 		level := map[string]string{"service": "service", "action": "step"}[Str(node, "type")]

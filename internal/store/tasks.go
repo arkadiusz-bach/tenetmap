@@ -380,7 +380,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
 		var unknown []string
 		for _, a := range anchors {
-			if !Has(elements, a) && !IsUnitAnchor(a) {
+			if !AnchorExists(elements, a) {
 				unknown = append(unknown, a)
 			}
 		}
@@ -458,13 +458,22 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 					"Finish or hand back one of them first.", i18n.P{"limit": limit, "tasks": strings.Join(busy, ", ")})
 			}
 		}
+		// The assumptions the assignee starts from: those of every element the task is pinned to, in either form of
+		// its anchor, and for an element of the System those above and below it (boundElements), by element id.
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
+		nodes := Index(List(data, "nodes"))
 		rules := ojson.NewObject()
-		for _, key := range StrList(task.Value("anchors")) {
-			if IsUnitAnchor(key) { // the model by services holds no binding assumptions
-				continue
+		for _, anchor := range StrList(task.Value("anchors")) {
+			target := AnchorElement(elements, anchor)
+			for _, element := range boundElements(data, elements, nodes, anchor) {
+				key := Str(element, "id")
+				if key != target && len(anyList(getOr(element, "assumptions", []any{}))) == 0 {
+					continue
+				}
+				if !Has(rules, key) {
+					rules.Set(key, elementAssumptions(data, key, element))
+				}
 			}
-			rules.Set(key, elementAssumptions(data, key, Item(elements, key)))
 		}
 		task.Set("owner", actor)
 		task.Set("status", "in_progress")

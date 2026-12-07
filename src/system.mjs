@@ -14,6 +14,11 @@ export const STATES = ['brak', 'zal', 'plan', 'kod'];
 
 export const unitAnchor = (address) => UNIT_ANCHOR + address;
 export const isUnitAnchor = (anchor) => typeof anchor === 'string' && /^unit:[uftkxws]-[A-Za-z0-9_.-]+$/.test(anchor);
+/**
+ * The id an anchor names: the address of unit:<address>, else the anchor itself. Elements of the System are nodes
+ * and edges of the map with their addresses as ids, so a task pinned to one by its bare id shows there too.
+ */
+export const anchorAddress = (anchor) => (isUnitAnchor(anchor) ? anchor.slice(UNIT_ANCHOR.length) : anchor);
 
 /** The address of the step at place i (0-based) of a function. */
 export const stepAddress = (f, i) => f?.steps?.[i]?.id || 'k-' + f?.id + '-' + (i + 1);
@@ -140,7 +145,7 @@ export function describe(ix, address) {
     const t = threadOf(ix, f.svc, f.th);
     return {
       address, kind: 'step', number: n, of: f.steps.length, title: step.n, v: step.v || 'zal',
-      ref: step.v === 'kod' ? f.ref || null : null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
+      ref: step.ref || null, fnRef: f.ref || null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
       decision: step.dec, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th], ['f-' + f.id, f.n]],
       open: address, check: 'step',
     };
@@ -190,19 +195,19 @@ export function childrenOf(ix, address) {
   return [];
 }
 
-/** Tasks pinned to an address; with deep also those pinned below it. */
+/** Tasks pinned to an address, in either form of the anchor; with deep also those pinned below it. */
 export function tasksAt(ix, tasks, address, deep = false) {
-  const wanted = new Set([unitAnchor(address)]);
+  const wanted = new Set([address]);
   if (deep) {
     const walk = (a) => {
       for (const c of childrenOf(ix, a)) {
-        wanted.add(unitAnchor(c));
+        wanted.add(c);
         walk(c);
       }
     };
     walk(address);
   }
-  return (tasks || []).filter((task) => (task.anchors || []).some((a) => wanted.has(a)));
+  return (tasks || []).filter((task) => (task.anchors || []).some((a) => wanted.has(anchorAddress(a))));
 }
 
 /** Every element of the model with its state, for the verification list: least certain first. */
@@ -339,15 +344,15 @@ export function unitParents(ix, address) {
 }
 
 /**
- * Tasks with their places in the model: each unit anchor and every address above it, once. A task pinned to two
- * steps of one function counts once on the function, the thread and the service. Anchors outside the model stay out.
+ * Tasks with their places in the model: each anchor of the model, in either form, and every address above it, once.
+ * A task pinned to two steps of one function counts once on the function, the thread and the service. Anchors outside
+ * the model stay out.
  */
 export function withUnitPlaces(ix, tasks) {
   return (tasks || []).map((task) => {
     const places = new Set();
     for (const anchor of task.anchors || []) {
-      if (!isUnitAnchor(anchor)) continue;
-      const address = anchor.slice(UNIT_ANCHOR.length);
+      const address = anchorAddress(anchor);
       if (!describe(ix, address)) continue;
       places.add(address);
       for (const p of unitParents(ix, address)) places.add(p);
