@@ -1419,6 +1419,10 @@ button.sys-as.clk:hover {
 dialog.sys-edit {
   width: min(720px, calc(100vw - 28px));
 }
+/* an error of an editor keeps its colour: the dialogs of the app mute every paragraph */
+dialog.sys-edit p.sys-err {
+  color: var(--sys-red);
+}
 .sys-edit-form {
   display: flex;
   flex-direction: column;

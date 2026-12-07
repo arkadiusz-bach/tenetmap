@@ -31,17 +31,24 @@ import './system.css';
 const cache = new Map();
 const listeners = new Set();
 const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+const reads = new Map(); // key -> the number of its latest read, so an older answer never replaces a newer one
 async function loadUnits(key, url) {
+  const n = (reads.get(key) || 0) + 1;
+  reads.set(key, n);
+  let entry;
   try {
     const res = await fetch(url);
     const data = await res.json();
-    cache.set(key, res.ok ? { data } : { error: data.error || t('Connection error.') });
+    entry = res.ok ? { data } : { error: data.error || t('Connection error.') };
   } catch (e) {
-    cache.set(key, { error: e.message });
+    entry = { error: e.message };
   }
+  if (reads.get(key) !== n) return;
+  cache.set(key, entry);
   listeners.forEach((fn) => fn());
 }
-// Forget what was read of a project, the model and its drafts, after a decision changed them.
+// Forget what was read of a project, the model and its drafts, after a decision changed them. Every view that uses
+// the model reads it again (useUnits).
 function forgetUnits(pid) {
   for (const key of [...cache.keys()]) if (key === pid || key.startsWith(pid + '|')) cache.delete(key);
   listeners.forEach((fn) => fn());
@@ -90,12 +97,16 @@ export function useUnits(pid) {
   useEffect(() => {
     const fn = () => tick((n) => n + 1);
     listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, []);
+  // Read the model whenever nothing is known of it: at the first use of a key, and after forgetUnits dropped it
+  // while the key stayed (a draft compared with the current map keeps its address).
+  useEffect(() => {
     if (pid && !cache.has(key)) {
       cache.set(key, { loading: true });
       loadUnits(key, url);
     }
-    return () => listeners.delete(fn);
-  }, [key]);
+  });
   const entry = cache.get(key) || { loading: true };
   const ix = useMemo(() => indexUnits(entry.data?.units || {}), [entry.data]);
   return { ...entry, ix, reload: () => loadUnits(key, url) };
