@@ -12,7 +12,7 @@ import {
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
-import { WorkLens, WorkMarks } from './WorkMarks.jsx';
+import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import { enterMarkAt } from './systemTree.mjs';
@@ -2318,7 +2318,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             <FullPage.Provider value={{ full: true }}>
               <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={go}
                 info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
-                tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
+                tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} /><WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>
           </div>
         ) : pg.full ? (
@@ -2339,6 +2339,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
               </div>
               <div className="sys-tools float">
                 <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+                <WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />
                 {toolButtons}
               </div>
             </div>
