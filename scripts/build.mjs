@@ -29,6 +29,18 @@ const vendorEntries = {
   },
 };
 
+// elkjs (EPL-2.0 or GPL-3.0-or-later), the ELK layout of Mermaid, stays out of the build by the owner's decision of
+// 2026-12-07: its import gets a stub that refuses, so a diagram asking for layout: elk shows as code.
+const withoutElk = {
+  name: 'without-elk',
+  setup(b) {
+    b.onResolve({ filter: /^elkjs(\/|$)/ }, () => ({ path: 'elkjs', namespace: 'without-elk' }));
+    b.onLoad({ filter: /.*/, namespace: 'without-elk' }, () => ({
+      contents: "export default class ELK { constructor() { throw new Error('The ELK layout is not part of Tenetmap.'); } }",
+    }));
+  },
+};
+
 rmSync(out, { recursive: true, force: true });
 const result = await build({
   entryPoints: [{ in: 'src/app.jsx', out: 'app' }, ...Object.keys(vendors).map((name) => ({ in: 'vendor:' + name, out: name }))],
@@ -42,7 +54,7 @@ const result = await build({
   assetNames: 'assets/[name]-[hash]',
   legalComments: 'linked',
   metafile: true,
-  plugins: [vendorEntries],
+  plugins: [vendorEntries, withoutElk],
   logLevel: 'warning',
 });
 

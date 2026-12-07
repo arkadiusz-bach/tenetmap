@@ -4,7 +4,8 @@ import { t } from './i18n.mjs';
 // A ```mermaid block of a description, drawn as a diagram. Mermaid is large, so it loads only when a page shows such a
 // block, as a file of its own the browser then keeps. Until it loads, and when it cannot draw the text, the block
 // stays the code it is. Mermaid runs with securityLevel strict (no scripts, no clicks, labels as text) and takes its
-// colours from the app's light or dark theme.
+// colours from the app's light or dark theme. The ELK layout is left out of the build (its license), so a diagram that
+// asks for it stays code.
 
 let loading = null;
 const loadMermaid = () => {
@@ -58,7 +59,8 @@ export default function MermaidBlock({ code }) {
     let alive = true;
     loadMermaid()
       .then(async (mermaid) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: themeVariables(),
+        // layout dagre: the ELK layout (elkjs) is not in the build, see scripts/build.mjs.
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', layout: 'dagre', theme: 'base', themeVariables: themeVariables(),
           sequence: { actorMargin: 24, boxMargin: 6, messageMargin: 28 }, flowchart: { padding: 8 } });
         const { svg } = await mermaid.render(id.current + '-' + theme, code);
         if (alive) setState({ svg, failed: false });
