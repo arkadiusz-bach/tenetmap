@@ -76,9 +76,11 @@ const Instructions = "The project map is the source of truth for project assumpt
 	"with a short description to see which rules it may touch. Never change or work around rules silently. " +
 	"Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through " +
 	"propose_map_change and human review in the browser. A project moved into the System also has a model by " +
-	"services (get_units): read it before work on a service. Its elements have fixed addresses, a task pinned to " +
-	"one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element " +
-	"id, and a new version of the model goes through put_units as a draft of the map. " +
+	"services: read it before work on a service. The whole model (get_units) is large, so start from its outline " +
+	"(get_units with outline: true), read single elements with get_unit and list_units, and change them with " +
+	"propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units " +
+	"replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor " +
+	"unit:<address>, which get_rules, check_change and get_element_context take like an element id. " +
 	"Choose tools according to the user's request. " +
 	"Use list_work for questions about tasks. When asked to take on existing work, claim the matching task " +
 	"with claim_task before starting, keep its status current with update_task, log each meaningful step " +
@@ -338,7 +340,23 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
 			Limit: limit, MinScore: 0.45, MinTerms: int64(1)})
 	case "get_units":
+		if py.Truthy(arg("outline")) {
+			return store.UnitsOutline(ctx, project)
+		}
 		return store.Units(ctx, project)
+	case "list_units":
+		return store.ListUnits(ctx, project, store.UnitQuery{Kind: arg("kind"), Under: arg("under"), Life: arg("life"),
+			Verification: arg("verification"), Query: arg("query"), Limit: arg("limit"), Cursor: arg("cursor")})
+	case "get_unit":
+		return store.GetUnit(ctx, project, arg("address"), arg("depth"))
+	case "propose_unit_change":
+		out, err := store.ProposeUnitChange(ctx, project, actor, store.UnitChange{Operations: arg("operations"),
+			Reason: arg("reason"), Expected: arg("expected_revision"), TaskID: arg("task_id"),
+			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version")})
+		if err != nil {
+			return nil, err
+		}
+		return out.Set("proposal", withReviewURL(out.Value("proposal").(py.Dict), baseURL)), nil
 	case "put_units":
 		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
 			py.Truthy(arg("approve")))
@@ -369,6 +387,16 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		if len(found) > 0 {
 			result.Set("pull_requests", found)
+		}
+		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(py.Dict).Value("id"))
+		if err != nil {
+			return nil, err
+		}
+		if len(drafts) > 0 {
+			for i, draft := range drafts {
+				drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
+			}
+			result.Set("drafts", drafts)
 		}
 		return result, nil
 	case "create_task":

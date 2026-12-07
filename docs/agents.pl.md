@@ -53,6 +53,26 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Ponów płatność odrzuconą kartą jeszcze raz'
 ```
 
+## System element po elemencie
+
+Projekt przeniesiony do Systemu ma model usług: usługi z ich procesami, wątkami, funkcjonalnościami i krokami, wymiany między usługami, punkty styku wątków i scenariusze. Cały model (`get_units`) potrafi mieć kilkaset tysięcy znaków, dlatego agent pracuje na pojedynczych elementach.
+
+| Narzędzie | Co zwraca albo robi |
+|---|---|
+| `get_units` z `outline: true` | Zarys: usługi z wątkami i funkcjonalnościami, wymiany, punkty styku i scenariusze, każdy element z adresem, nazwą i stanami, oraz liczba elementów każdego rodzaju |
+| `list_units` | Wiersze elementów (adres, rodzaj, tytuł, stany), zawężone przez `kind`, `under` (adres), `life`, `verification` i `query`, stronami |
+| `get_unit` | Jeden element po adresie: jego własne pola, elementy nad nim i pod nim, założenia wokół niego, otwarte szkice, które go zmieniają, i otwarte zadania przypięte do niego albo niżej |
+| `propose_unit_change` | Zmiana pojedynczych elementów: operacje `update`, `add`, `remove` i `move` po adresie. Wynikiem jest szkic mapy, który zatwierdza człowiek; narzędzie nie ma jak zatwierdzić |
+
+Adresy są stałe: `u-<usługa>`, `p-<usługa>-<proces>`, `t-<usługa>-<wątek>`, `f-<funkcjonalność>`, `k-<krok>`, `x-<wymiana>`, `s-<punkt styku>`, `w-<scenariusz>` oraz `u-<usługa>/<id>` dla założenia usługi. Zadanie przypięte do elementu ma kotwicę `unit:<adres>`.
+
+- **Porównywane jest tylko to, czego zmiana dotyka.** Zmiana podaje rewizję, w której autor przeczytał elementy (`expected_revision`). Serwer odrzuca ją tylko wtedy, gdy zatwierdzony szkic zmienił po tej rewizji któryś z elementów, które zmiana wskazuje, a komunikat podaje ten element i rewizję. Dzięki temu dwóch agentów może w tym samym czasie zmieniać różne elementy.
+- **Szkic podąża za mapą.** Szkic przechowuje swoje operacje na elementach. Gdy mapa zmieni się pod oczekującym szkicem, recenzent porównuje go z aktualną mapą, a serwer zapisuje szkic od nowa z tych operacji, więc szkic zachowuje to, co inni zmienili obok. Gdy w międzyczasie zmienił się element samego szkicu, porównanie jest odrzucane i autor przysyła nową wersję.
+- **Dwa stany.** `life` mówi, czy element istnieje (`idea`, `planned`, `building`, `live`, `retired`); jest zapisany w modelu i zmienia się szkicem. `verification` mówi, jak dalece opis sprawdzono z kodem (`confirmed`, `anchored`, `unanchored`, `not_in_code`); nikt go nie wpisuje, wylicza go serwer, na razie ze stanu `v` i własnego `ref` elementu. Element, którego nie oczekuje się w kodzie, na przykład planowany, nie ma stanu weryfikacji.
+- **Zadanie zmiany.** `task_id` zapisuje zadanie, dla którego wysłano zmianę, a `get_task` wymienia te szkice razem z ich stanem.
+
+`put_units` nadal zastępuje cały model: przy pierwszym wczytaniu modelu albo dużej przebudowie.
+
 ## Podłączenie repozytorium projektu
 
 Repozytorium projektu podłącza jego właściciel jednym poleceniem w katalogu repozytorium. Tenetmap sam niczego w nim nie zmienia.

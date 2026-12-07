@@ -101,7 +101,7 @@ func checkSteps(ctx context.Context, units py.Dict, nodes *ojson.Object) error {
 
 // checkUnitValues: the states are those of the views, a step runs on a lane of its function, and the commit is a hash.
 func checkUnitValues(ctx context.Context, units py.Dict) error {
-	state := func(item py.Dict, element string) error {
+	certainty := func(item py.Dict, element string) error {
 		v, has := item.Get("v")
 		if !has || v == nil {
 			return nil
@@ -112,6 +112,21 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 		return invalid(ctx, "The state v of {element} is {value}; it is one of {states}.",
 			i18n.P{"element": element, "value": JSON(v), "states": strings.Join(UnitStates, ", ")})
 	}
+	// An element also says whether it exists (life); an assumption has only its state v.
+	state := func(item py.Dict, element string) error {
+		if err := certainty(item, element); err != nil {
+			return err
+		}
+		life, has := item.Get("life")
+		if !has || life == nil {
+			return nil
+		}
+		if s, ok := life.(string); ok && unitLives[s] {
+			return nil
+		}
+		return invalid(ctx, "The life state of {element} is {value}; it is one of {states}.",
+			i18n.P{"element": element, "value": JSON(life), "states": strings.Join(UnitLives, ", ")})
+	}
 	if c, has := units.Get("commit"); has && c != nil && c != "" {
 		if s, ok := c.(string); !ok || !commitForm.MatchString(s) {
 			return invalid(ctx, "The commit of the model is {value}; give the hash of the commit it describes, 7 to 40 "+
@@ -121,7 +136,7 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 	if p, ok := units.Value("project").(py.Dict); ok {
 		for _, field := range []string{"assumptions", "earlier_assumptions"} {
 			for _, a := range Dicts(anyList(p.Value(field))) {
-				if err := state(a, Str(a, "id")); err != nil {
+				if err := certainty(a, Str(a, "id")); err != nil {
 					return err
 				}
 			}
@@ -133,7 +148,7 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 			return err
 		}
 		for _, a := range Dicts(anyList(s.Value("as"))) {
-			if err := state(a, sid+" "+Str(a, "id")); err != nil {
+			if err := certainty(a, sid+" "+Str(a, "id")); err != nil {
 				return err
 			}
 		}
