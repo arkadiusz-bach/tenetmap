@@ -404,6 +404,12 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if m := unitsPath.FindStringSubmatch(path); m != nil {
 		return s.units(ctx, r, m[1], q)
 	}
+	if m := unitsHistoryPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		return answerOf(store.UnitHistory(ctx, m[1], q.must("address")))
+	}
 	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
@@ -444,6 +450,9 @@ var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
 
 // unitsDraftsPath lists the open drafts of the map that change the System.
 var unitsDraftsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/drafts$`)
+
+// unitsHistoryPath is the history of one element of the System (?address=<address>).
+var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/history$`)
 
 // units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
 // machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.

@@ -201,3 +201,91 @@ func cloneOrNil(d py.Dict) any {
 	}
 	return ojson.Clone(d)
 }
+
+// UnitHistory is the history of a System element and of everything below it: each accepted change with who
+// proposed and approved it, when, in which draft and version, and the element before and after; then the open
+// drafts that would change it. Newest first.
+func UnitHistory(ctx context.Context, projectID, address string) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	nodes := Index(List(data, "nodes"))
+	within := func(id string) bool {
+		return id == address || contains(ancestors(nodes, id), address)
+	}
+	entries := []any{}
+	pick := func(p py.Dict, event py.Dict, state string) {
+		for _, change := range Dicts(List(p, "changes")) {
+			id := Str(change, "id")
+			if !within(id) {
+				continue
+			}
+			old, _ := change.Value("before").(py.Dict)
+			item, _ := change.Value("after").(py.Dict)
+			look := item
+			if look == nil {
+				look = old
+			}
+			what := "changed"
+			if old == nil {
+				what = "added"
+			} else if item == nil {
+				what = "removed"
+			}
+			fields := []any{}
+			if what == "changed" {
+				for _, key := range unionKeys(old, item) {
+					if !py.Equal(old.Value(key), item.Value(key)) {
+						fields = append(fields, key)
+					}
+				}
+			}
+			entry := py.NewDict("state", state, "address", id, "kind", change.Value("kind"), "label", look.Value("label"),
+				"change", what, "fields", fields, "before", cloneOrNil(old), "after", cloneOrNil(item),
+				"proposal_id", p.Value("id"), "version", p.Value("version"), "author", p.Value("author"),
+				"reason", p.Value("reason"))
+			if event != nil {
+				entry.Set("revision", event.Value("revision"))
+				entry.Set("time", event.Value("time"))
+				entry.Set("reviewer", event.Value("reviewer"))
+			} else {
+				entry.Set("time", p.Value("updated_at"))
+			}
+			entries = append(entries, entry)
+		}
+	}
+	history := Dicts(List(data, "history"))
+	for i := len(history) - 1; i >= 0; i-- {
+		event := history[i]
+		if event.Value("event") != "approved" || event.Value("proposal_id") == nil {
+			continue
+		}
+		p, err := Proposal(ctx, event.Value("proposal_id"), event.Value("version"), false)
+		if err != nil {
+			continue // a draft that is gone leaves only its event
+		}
+		pick(p, event, "approved")
+	}
+	all, err := Proposals(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	open := []any{}
+	for _, p := range Dicts(all) {
+		if !openStates[py.Str(p.Value("status"))] {
+			continue
+		}
+		full, err := Proposal(ctx, p.Value("id"), nil, false)
+		if err != nil {
+			return nil, err
+		}
+		before := len(entries)
+		pick(full, nil, py.Str(full.Value("status")))
+		// Open drafts come first, apart from the accepted history.
+		open = append(open, entries[before:]...)
+		entries = entries[:before]
+	}
+	return py.NewDict("project_id", projectID, "address", address, "revision", data.Value("revision"),
+		"open", open, "entries", entries), nil
+}

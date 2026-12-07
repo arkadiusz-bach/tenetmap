@@ -329,3 +329,45 @@ func TestRulesReadTheAssumptionsOfTheSystemByAddress(t *testing.T) {
 		t.Fatalf("check_change names the assumptions of the step and the service: %v", check.Keys())
 	}
 }
+
+func TestTheHistoryOfAnElementNamesEachChange(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "Model of Tenetmap", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	read, _ := Units(ctx, id)
+	changed := ojson.Clone(read.Value("units")).(py.Dict)
+	step := Dicts(List(Dicts(List(changed, "functions"))[0], "steps"))[0]
+	address := Str(step, "id")
+	step.Set("v", "brak")
+	if _, err := ProposeUnits(ctx, id, changed, "agent-a", "The step is not in the code", read.Value("revision"), true); err != nil {
+		t.Fatal(err)
+	}
+	read, _ = Units(ctx, id)
+	again := ojson.Clone(read.Value("units")).(py.Dict)
+	Dicts(List(Dicts(List(again, "functions"))[0], "steps"))[0].Set("n", "Waiting")
+	if _, err := ProposeUnits(ctx, id, again, "agent-b", "Rename", read.Value("revision"), false); err != nil {
+		t.Fatal(err)
+	}
+	history, err := UnitHistory(ctx, id, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := Dicts(List(history, "entries"))
+	if len(entries) != 2 || Str(entries[0], "change") != "changed" || Str(entries[1], "change") != "added" {
+		t.Fatalf("the change and the start, newest first: %v", JSON(entries))
+	}
+	if Str(entries[0], "author") != "agent-a" || entries[0].Value("revision") == nil || Str(entries[0], "reason") != "The step is not in the code" {
+		t.Fatalf("who, when and why: %v", JSON(entries[0]))
+	}
+	if open := Dicts(List(history, "open")); len(open) != 1 || Str(open[0], "author") != "agent-b" {
+		t.Fatalf("the open draft that would rename the step: %v", JSON(open))
+	}
+	function := "f-" + Str(Dicts(List(read.Value("units").(py.Dict), "functions"))[0], "id")
+	whole, _ := UnitHistory(ctx, id, function)
+	if len(List(whole, "entries")) <= len(entries) {
+		t.Fatal("the history of a function holds that of its steps")
+	}
+}

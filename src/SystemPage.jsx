@@ -1006,7 +1006,69 @@ function usePanelWidth() {
   return { width: clampPanel(state.width), enlarged, toggleLarge, startDrag, nudge, reset: () => save({ width: 380, before: null }) };
 }
 
-function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
+// The history of an element: accepted changes with who, when, in which draft and the values before and after,
+// and the open drafts that would change it. Read when the panel shows the element.
+function ElementHistory({ pid, address, revision }) {
+  const [state, setState] = useState({ loading: true });
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setState({ loading: true });
+    setAll(false);
+    fetch(unitsURL(pid) + '/history?' + new URLSearchParams({ address }))
+      .then((res) => res.json().then((data) => (res.ok ? data : Promise.reject(Error(data.error)))))
+      .then((data) => alive && setState({ data }), (e) => alive && setState({ error: e.message }));
+    return () => {
+      alive = false;
+    };
+  }, [pid, address, revision]);
+  if (state.loading) return <div className="sys-place">{t('Loading…')}</div>;
+  if (state.error) return <div className="sys-err">{state.error}</div>;
+  const { open = [], entries = [] } = state.data;
+  if (!open.length && !entries.length) return <div className="sys-place">{t('No change of this element has been recorded yet.')}</div>;
+  const shown = all ? entries : entries.slice(0, 5);
+  const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+  const Entry = ({ h }) => {
+    const lines = h.change === 'changed' ? changeLines(h) : [];
+    return (
+      <li className={'sys-hist d-' + h.change}>
+        <div className="sys-hist-head">
+          <span className={'sys-chg d-' + h.change}>{CHANGE_NAMES[h.change]}</span>
+          {h.state !== 'approved' && <span className={'sys-status s-' + h.state}>{STATUS_NAMES[h.state] || h.state}</span>}
+          {h.address !== address && <span className="sys-hist-el">{h.label || h.address}</span>}
+          <span className="sys-draft-meta">{when(h.time)}{h.revision ? ' · ' + t('revision {revision}', { revision: h.revision }) : ''}</span>
+        </div>
+        <div className="sys-draft-meta">
+          {h.reviewer && h.reviewer !== h.author
+            ? t('{author} proposed, {reviewer} approved', { author: h.author, reviewer: h.reviewer })
+            : h.author}
+          {' · '}{t('draft “{reason}”, version {version}', { reason: h.reason, version: h.version })}
+        </div>
+        {lines.length > 0 && (
+          <dl className="sys-diff">
+            {lines.map((l) => (
+              <React.Fragment key={l.field}>
+                <dt>{l.field}</dt>
+                <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        )}
+      </li>
+    );
+  };
+  return (
+    <ol className="sys-history">
+      {open.map((h, i) => <Entry key={'o' + i} h={{ ...h, reviewer: null }} />)}
+      {shown.map((h, i) => <Entry key={i} h={h} />)}
+      {entries.length > shown.length && (
+        <li><button type="button" className="btn small" onClick={() => setAll(true)}>{t('Show older entries ({count})', { count: entries.length - shown.length })}</button></li>
+      )}
+    </ol>
+  );
+}
+
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const [form, setForm] = useState(null);
@@ -1202,6 +1264,12 @@ function Panel({ ix, page, sel, tasks, members, onClose, onSelect, onOpenTask, o
           <h5>{t('To verify with the code')}</h5>
           <div className="sys-as zal">{CHECKS[e.check]}</div>
         </>
+      )}
+      {e.address && /^[uftkxws]-/.test(e.address) && revision != null && (
+        <details className="sys-history-box">
+          <summary>{t('History of the element')}</summary>
+          <ElementHistory pid={pid} address={e.address} revision={revision} />
+        </details>
       )}
       {e.address && /^[uftkxws]-/.test(e.address) && (
         <>
@@ -1884,7 +1952,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         )}
       </main>
       {panel && (
-        <Panel ix={ix} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
+        <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
