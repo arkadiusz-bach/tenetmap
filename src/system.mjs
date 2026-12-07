@@ -297,6 +297,17 @@ export function assumptionRows(ix) {
   return rows;
 }
 
+/** A text cut into lines of at most max characters, broken at spaces; a word longer than that keeps a line of its own. */
+export function wrapWords(text, max) {
+  const lines = [];
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    const last = lines.length - 1;
+    if (last >= 0 && (lines[last] + ' ' + word).length <= max) lines[last] += ' ' + word;
+    else lines.push(word);
+  }
+  return lines;
+}
+
 /** The first paragraph of a Markdown description as plain text, for a short preview in a list. */
 export function leadText(markdown) {
   const text = String(markdown || '').trim();
