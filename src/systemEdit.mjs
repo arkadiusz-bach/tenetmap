@@ -1,5 +1,8 @@
-// Where the System's editors put new elements of the map (task T-28).
+// What the System's editors work out without the page: where new elements of the map go (task T-28) and the form of
+// one element of the System (stage 1 of code sync).
 import { isAssumptionHub } from './assumptions.mjs';
+import { t } from './i18n.mjs';
+import { LIVES, STATES } from './system.mjs';
 
 /** The places of the project's assumptions: each top-level collection and the groups inside it, with their paths. */
 export function assumptionPlaces(nodes) {
@@ -35,4 +38,63 @@ export function freePosition(nodes) {
       return { x, y };
     }
   }
+}
+
+// ---------- the form of one element of the System
+//
+// The owner corrects single fields of an element by hand. The form holds the texts of the element and its states;
+// what an element consists of (its steps, its sequence, its assumptions) and where it stands is not edited here.
+// The change goes to the server as the operations propose_unit_change takes from an agent, and becomes a draft.
+
+const line = (key, label, more) => ({ key, label, type: 'line', ...more });
+const text = (key, label, more) => ({ key, label, type: 'text', ...more });
+
+/** The fields of the form of an element by its kind (unitItem names it), in the order of the form; [] for a kind without a form. */
+export function unitForm(kind) {
+  const name = line('n', t('Name'), { required: true });
+  const own = {
+    service: [name, line('sh', t('Short name')), line('tech', t('Technology')), line('run', t('How it runs')), line('where', t('Where it runs'))],
+    thread: [name, text('d', t('Description')), text('note', t('Note'))],
+    function: [name, line('entry', t('Entry point')), text('goal', t('Goal'))],
+    step: [name, text('d', t('Description')), line('dec', t('Decision'), { hint: t('The question the step answers, when it is a decision.') })],
+    exchange: [line('pr', t('Protocol')), line('w', t('What it carries'))],
+    meeting: [line('k', t('Mechanism')), text('t', t('Description'))],
+    scenario: [name, text('d', t('Description'))],
+  }[kind];
+  if (!own) return [];
+  return [
+    ...own,
+    { key: 'life', label: t('Life state'), type: 'choice', choices: ['', ...LIVES],
+      hint: t('Not set: planned when it is not in the code, the state of an element above it that is not built, live otherwise.') },
+    { key: 'v', label: t('State of the description'), type: 'choice', choices: ['', ...[...STATES].reverse()] },
+    line('ref', t('In the code (file:line)')),
+  ];
+}
+
+/** What the form shows for an element: every field of its kind as a text, empty when the element has none. */
+export function formValues(kind, item) {
+  return Object.fromEntries(unitForm(kind).map((f) => [f.key, typeof item?.[f.key] === 'string' ? item[f.key] : '']));
+}
+
+/**
+ * What the form changed: {operations, fields}. operations is one update of the element with only the fields that
+ * differ from the model, an emptied one as null (the server removes it), or [] when nothing differs; fields are the
+ * labels of the changed fields, for the reason of the draft. Texts lose the blanks around them.
+ */
+export function unitChange(address, kind, item, values) {
+  const was = formValues(kind, item);
+  const changed = {};
+  const fields = [];
+  for (const f of unitForm(kind)) {
+    const now = String(values?.[f.key] ?? '').trim();
+    if (now === was[f.key].trim()) continue;
+    changed[f.key] = now === '' ? null : now;
+    fields.push(f.label);
+  }
+  return { operations: fields.length ? [{ op: 'update', address, values: changed }] : [], fields };
+}
+
+/** The first required field the form leaves empty, or null: the server refuses an element without its name. */
+export function missingField(kind, values) {
+  return unitForm(kind).find((f) => f.required && !String(values?.[f.key] ?? '').trim()) || null;
 }

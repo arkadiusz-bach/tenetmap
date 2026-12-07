@@ -2,14 +2,29 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
-import { assumptionPlaces, featureGroups, freePosition } from './systemEdit.mjs';
+import { describe, unitItem } from './system.mjs';
+import { assumptionPlaces, featureGroups, formValues, freePosition, missingField, unitChange, unitForm } from './systemEdit.mjs';
+import { LIFE_LABELS } from './SystemStates.jsx';
 
-// Editing what the System shows from the map (task T-28): the project's assumptions and the product functions.
-// Every save is a draft of the map, which opens over the System for a decision, the same way as on the old map.
-// Services, functions and steps are not edited here: agents write them with put_units.
+// Editing what the System shows from the map: the project's assumptions and the product functions (task T-28), and
+// the texts and states of single elements of the System (stage 1 of code sync). Every save is a draft of the map,
+// which opens over the System for a decision, the same way as on the old map. What an element consists of (its
+// steps, its sequence) is not edited here: agents write that with propose_unit_change.
 
 async function propose(body) {
   const res = await fetch('/api/propose', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || t('Connection error.'));
+  return data;
+}
+
+// A change of single elements of the System, the same operations an agent sends with propose_unit_change.
+async function changeUnits(pid, body) {
+  const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units/change', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -341,6 +356,74 @@ export function ElementAssumptionsEditor({ project, address, title, onDraft, onC
             <Plus size={14} /> {t('Add an assumption')}
           </button>
         </div>
+        {error && <p className="sys-err" role="alert">{error}</p>}
+        <footer className="sys-edit-actions">
+          <span />
+          <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
+          <button type="submit" className="btn small primary" disabled={busy}>{t('Save as a draft')}</button>
+        </footer>
+        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+      </form>
+    </Dialog>
+  );
+}
+
+const STATE_NAMES = Object.fromEntries(STATES);
+
+/** The texts and states of one element of the System (a service, a thread, a function, a step, an exchange, a
+ * meeting point or a scenario), corrected by hand. Only the fields that changed go to the server, as one update of
+ * the element; revision is the one the page read the model at, so a change of the same element approved since is
+ * refused instead of being overwritten. */
+export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onClose }) {
+  const found = unitItem(ix, address);
+  const [values, setValues] = useState(() => (found ? formValues(found.kind, found.item) : {}));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!found) return null;
+  const title = describe(ix, address)?.title || address;
+  const fields = unitForm(found.kind);
+  const set = (key, value) => setValues((v) => ({ ...v, [key]: value }));
+  const save = async (ev) => {
+    ev?.preventDefault();
+    setError('');
+    const missing = missingField(found.kind, values);
+    if (missing) return setError(t('Fill in the field “{field}”.', { field: missing.label }));
+    const change = unitChange(address, found.kind, found.item, values);
+    if (!change.operations.length) return onClose();
+    setBusy(true);
+    try {
+      const out = await changeUnits(pid, {
+        expected_revision: revision, operations: change.operations,
+        reason: t('Change of {name}: {fields}', { name: title, fields: change.fields.join(', ') }),
+      });
+      onDraft({ id: out.proposal.id });
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  };
+  const choiceName = (f, value) => (value === '' ? t('not set') : f.key === 'life' ? LIFE_LABELS[value] : STATE_NAMES[value]) || value;
+  return (
+    <Dialog title={t('Edit: {name}', { name: title })} onClose={onClose}>
+      <form className="sys-edit-form" onSubmit={save}>
+        {fields.map((f, i) => (
+          <label className="field" key={f.key}>
+            {f.label}
+            {f.type === 'text' ? (
+              <textarea rows={4} autoFocus={i === 0} value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)} />
+            ) : f.type === 'choice' ? (
+              <select value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)}>
+                {/* A state the model holds outside the list stays choosable, so opening the form changes nothing. */}
+                {[...f.choices, ...(f.choices.includes(values[f.key]) ? [] : [values[f.key]])].map((c) => (
+                  <option key={c} value={c}>{choiceName(f, c)}</option>
+                ))}
+              </select>
+            ) : (
+              <input autoFocus={i === 0} value={values[f.key]} required={Boolean(f.required)} onChange={(ev) => set(f.key, ev.target.value)} />
+            )}
+            {f.hint && <small className="sys-flink-note">{f.hint}</small>}
+          </label>
+        ))}
         {error && <p className="sys-err" role="alert">{error}</p>}
         <footer className="sys-edit-actions">
           <span />
