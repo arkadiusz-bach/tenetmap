@@ -110,6 +110,53 @@ func TestPartsLeftOutOfTheModelStayAsTheMapHasThem(t *testing.T) {
 	}
 }
 
+func TestListsLeftOutOfAnElementStayAsTheMapHasThem(t *testing.T) {
+	ctx, id := systemProject(t)
+	model, revision := currentModel(t, ctx, id)
+	full := JSON(model)
+	sent := ojson.Clone(model).(py.Dict)
+	service := byID(List(sent, "services"), "srv")
+	assumptions := len(List(service, "as"))
+	service.Delete("as")
+	service.Delete("procs")
+	start := byID(List(sent, "functions"), "srv-main-start")
+	start.Delete("steps")
+	start.Set("lanes", nil)
+	Dicts(List(byID(List(sent, "functions"), "srv-http-claim"), "steps"))[0].Delete("as")
+	sent.Value("project").(py.Dict).Delete("earlier_assumptions")
+	// The writer approves at once: without the lists this write would take the assumptions of the service off the map
+	// with no person in between.
+	out, err := ProposeUnits(ctx, id, sent, "agent-a", "A copy without some lists", revision, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := StrList(out.Value("kept"))
+	sort.Strings(kept)
+	want := "f-srv-main-start.lanes,f-srv-main-start.steps,k-srv-http-claim-1.as,project.earlier_assumptions,u-srv.as,u-srv.procs"
+	if out.Value("proposal") != nil || strings.Join(kept, ",") != want {
+		t.Fatalf("the lists left out were kept and nothing changed: %v kept %v", JSON(out.Value("proposal")), kept)
+	}
+	now, after := currentModel(t, ctx, id)
+	if assumptions == 0 || JSON(now) != full || !py.Equal(after, revision) {
+		t.Fatalf("the model changed: revision %v -> %v, %d assumptions of the service before", revision, after, assumptions)
+	}
+	// A list sent empty still removes what it held, as a draft a person reads.
+	service.Set("as", []any{})
+	out, err = ProposeUnits(ctx, id, sent, "agent-a", "No assumptions of the server", revision, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposal, _ := out.Value("proposal").(py.Dict)
+	if proposal == nil || py.IntOr(proposal.Value("operations"), 0) != 1 || proposal.Value("status") != "pending" {
+		t.Fatalf("an empty list of assumptions is one change that waits for a person: %v", JSON(out.Value("proposal")))
+	}
+	kept = StrList(out.Value("kept"))
+	sort.Strings(kept)
+	if strings.Join(kept, ",") != strings.Replace(want, "u-srv.as,", "", 1) {
+		t.Fatalf("the list sent empty is not among the kept ones: %v", kept)
+	}
+}
+
 func TestAWriteNeedsTheRevisionItWasReadAt(t *testing.T) {
 	ctx, id := systemProject(t)
 	model, revision := currentModel(t, ctx, id)
@@ -155,5 +202,39 @@ func TestTheModelHoldsKnownStatesLanesAndCommits(t *testing.T) {
 	byID(List(good, "functions"), "srv-main-start").Set("v", "kod")
 	if _, err := ProposeUnits(ctx, id, good, "agent-a", "Checked", revision, false); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAStepOnALaneNeedsTheLanesOfItsFunction(t *testing.T) {
+	ctx := unitsDB(t)
+	model := func(lanes, lane any) py.Dict {
+		step := py.NewDict("n", "A step")
+		if lane != nil {
+			step.Set("lane", lane)
+		}
+		f := py.NewDict("id", "one", "steps", []any{step})
+		if lanes != nil {
+			f.Set("lanes", lanes)
+		}
+		return py.NewDict("functions", []any{f})
+	}
+	for _, c := range []struct {
+		name        string
+		lanes, lane any
+		want        string
+	}{
+		{"a lane of the function", []any{"main"}, "main", ""},
+		{"no lane and no lanes", nil, nil, ""},
+		{"a lane the function lacks", []any{"main"}, "api", "does not have"},
+		{"a lane without the lanes of the function", nil, "main", "has no lanes"},
+		{"lanes that are no list", "main", "main", "list of its participants"},
+	} {
+		err := checkUnitValues(ctx, model(c.lanes, c.lane))
+		if c.want == "" && err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Fatalf("%s: %v", c.name, err)
+		}
 	}
 }
