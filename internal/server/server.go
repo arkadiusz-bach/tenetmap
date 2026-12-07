@@ -983,7 +983,12 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		result, err = transfer.Import(ctx, d, q.opt("as"), q.opt("name"), dry == "1")
 	case "/api/project/export/repository":
 		// The Export button: docs/export in the project's repository on this machine, if the server has one.
-		result, err = repoexport.SaveToRepository(ctx, field(d, "project_id"), s.Root)
+		// First a preview of the files and their diffs; the save only with the fingerprint of that preview.
+		if d.Value("preview") == true {
+			result, err = repoexport.PreviewRepository(ctx, field(d, "project_id"), s.Root)
+		} else {
+			result, err = repoexport.SaveToRepositoryAsPreviewed(ctx, field(d, "project_id"), s.Root, py.Str(getOr(d, "fingerprint", "")))
+		}
 	case "/api/task":
 		result, err = s.task(ctx, d)
 	case "/api/members":

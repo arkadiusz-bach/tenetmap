@@ -1898,3 +1898,15 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* the preview of an export into the project's repository */
+.export-preview p { margin: 0 0 10px; }
+.export-files { list-style: none; margin: 0 0 12px; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.export-files li { border-bottom: 1px solid var(--line); }
+.export-files li:last-child { border-bottom: 0; }
+.export-files summary { padding: 6px 10px; cursor: pointer; font-size: 13px; }
+.export-chg { display: inline-block; min-width: 64px; font-size: 11.5px; font-weight: 600; }
+.export-chg.added { color: #15803d; }
+.export-chg.changed { color: #b45309; }
+.export-chg.removed { color: #b91c1c; }
+.export-diff { margin: 0; padding: 8px 10px; max-height: 40vh; overflow: auto; font-size: 12px; background: var(--soft); white-space: pre; }

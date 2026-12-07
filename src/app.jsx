@@ -204,6 +204,38 @@ function Status({ value }) {
 }
 // Pages where the agent panel opens beside the page instead of switching to the map.
 const AGENT_PAGES = ['board', 'work', 'deps'];
+// What an export would write into the project's repository: each file with its change and diff, before any save.
+function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
+  const names = { added: t('New'), changed: t('Changed'), removed: t('Removed') };
+  const changes = plan.changes || [];
+  return (
+    <div className="export-preview">
+      <p>
+        {changes.length
+          ? t('Saving writes {count} files into {directory} ({total} in the export). Nothing is written until you confirm.',
+            { count: changes.length, directory: plan.directory, total: plan.files })
+          : t('{directory} already holds this export: nothing to write.', { directory: plan.directory })}
+      </p>
+      <ul className="export-files">
+        {changes.map((c) => (
+          <li key={c.path}>
+            <details>
+              <summary>
+                <span className={'export-chg ' + c.change}>{names[c.change] || c.change}</span> <code>{c.path}</code>
+              </summary>
+              <pre className="export-diff">{c.diff}</pre>
+            </details>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <Btn className="primary" disabled={busy || !changes.length} onClick={onSave}>{t('Save in the repository')}</Btn>
+        <Btn disabled={busy} onClick={onDownload}>{t('Download the zip instead')}</Btn>
+        <Btn disabled={busy} onClick={onCancel}>{t('Cancel')}</Btn>
+      </div>
+    </div>
+  );
+}
 // A docked window stays open beside the agent panel without blocking it.
 function Modal({ title, children, onClose, docked = false, actions = null }) {
   const ref = useRef(null);
@@ -402,6 +434,7 @@ function App() {
     [feedback, setFeedback] = useState(''),
     [confirmRules, setConfirmRules] = useState(false),
     [taskDetail, setTaskDetail] = useState(null);
+  const [exportPlan, setExportPlan] = useState(null);
   const [newName, setNewName] = useState(''),
     [newSteps, setNewSteps] = useState(t('Start → Fulfilment → Completion'));
   const graph = useRef(null),
@@ -613,25 +646,45 @@ function App() {
     setNotice(m);
     setError('');
   }
-  // The Export item of the project menu: docs/export in the project's repository when the server has a checkout of
-  // it, otherwise the same files as a zip download.
+  // The Export item of the project menu: when the server has a checkout of the project's repository, first a preview
+  // of the files docs/export would get, with their diffs, and the save only after a confirmation; otherwise, or by
+  // choice, the same files as a zip download.
+  function downloadExport(id) {
+    const link = document.createElement('a');
+    link.href = '/api/project/export/zip?project=' + encodeURIComponent(id);
+    link.download = id + '-export.zip';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
   async function exportProject(id) {
     setBusy(true);
     try {
-      const res = await api('/api/project/export/repository', { project_id: id });
-      if (res.saved) {
-        msg(t('Exported to {directory}: {changed} of {count} files changed. Keep the directory out of git and hand it over as files.',
-          { directory: res.directory, changed: res.changed.length, count: res.files }));
+      const res = await api('/api/project/export/repository', { project_id: id, preview: true });
+      if (res.preview) {
+        setExportPlan({ ...res, project: id });
         return;
       }
-      const link = document.createElement('a');
-      link.href = '/api/project/export/zip?project=' + encodeURIComponent(id);
-      link.download = id + '-export.zip';
-      document.body.append(link);
-      link.click();
-      link.remove();
+      downloadExport(id);
       msg(t('{reason} The zip unpacks into docs/export.', { reason: res.reason }));
     } catch (e) {
+      setError(e.message || String(e));
+      setNotice('');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveExport() {
+    const plan = exportPlan;
+    setBusy(true);
+    try {
+      const res = await api('/api/project/export/repository', { project_id: plan.project, fingerprint: plan.fingerprint });
+      setExportPlan(null);
+      msg(t('Exported to {directory}: {changed} of {count} files changed. Keep the directory out of git and hand it over as files.',
+        { directory: res.directory, changed: res.changed.length, count: res.files }));
+    } catch (e) {
+      // For example the project changed after the preview: the message says so and Export shows the new one.
+      setExportPlan(null);
       setError(e.message || String(e));
       setNotice('');
     } finally {
@@ -2526,6 +2579,12 @@ function App() {
             else msg(t('The task shows up after the map refreshes.'));
           }}
         />
+      )}
+      {exportPlan && (
+        <Modal title={t('Export to the repository')} onClose={() => setExportPlan(null)}>
+          <ExportPreview plan={exportPlan} busy={busy} onSave={saveExport}
+            onDownload={() => { downloadExport(exportPlan.project); setExportPlan(null); }} onCancel={() => setExportPlan(null)} />
+        </Modal>
       )}
       {modal && (
         <Modal
