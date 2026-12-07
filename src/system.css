@@ -876,7 +876,7 @@ main:has(> .sys-page) {
   gap: 4px 10px;
   min-width: 0;
   flex: 0 1 auto;
-  padding: 3px 4px 3px 8px;
+  padding: 5px 10px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1108,4 +1108,26 @@ main:has(> .sys-page) {
 }
 .sys-fullhead .sys-info {
   position: static;
+}
+.sys-corner .sys-info > button {
+  display: inline-flex;
+  align-items: center;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  margin-left: -4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.sys-corner .sys-info > button:hover,
+.sys-corner .sys-info > button.active {
+  color: var(--accent);
+  background: none;
+}
+.sys-corner .sys-info > button svg {
+  width: 15px;
+  height: 15px;
 }
