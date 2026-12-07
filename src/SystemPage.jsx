@@ -2115,6 +2115,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         {pg.full ? (
           <div className="sys-fullbody">
             <div className="sys-fullhead">
+              <div className="sys-headleft">
               <div className="sys-corner">
                 {pg.crumbs && (
                   <nav className="sys-crumbs" aria-label={t('Where you are')}>
@@ -2124,7 +2125,8 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
                   </nav>
                 )}
                 <h2 className="sys-title">{pg.title}</h2>
-                <InfoButton><p>{lead}</p>{legend}</InfoButton>
+              </div>
+              <InfoButton><p>{lead}</p>{legend}</InfoButton>
               </div>
               <div className="sys-tools float">
                 <WorkLens value={lens} lenses={lenses} onChange={setLens} />

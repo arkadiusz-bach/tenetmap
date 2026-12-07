@@ -1103,31 +1103,31 @@ main:has(> .sys-page) {
   width: auto;
   margin: 0;
 }
-.sys-fullhead .sys-corner {
-  position: relative;
+/* the title in its frame and, beside it, the info button framed like the tools on the right */
+.sys-headleft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
 }
-.sys-fullhead .sys-info {
-  position: static;
+.sys-headleft .sys-corner {
+  min-height: 30px;
+  box-sizing: border-box;
+  padding-top: 3px;
+  padding-bottom: 3px;
 }
-.sys-corner .sys-info > button {
+.sys-headleft .sys-info > button {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  margin-left: -4px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  cursor: pointer;
+  justify-content: center;
 }
-.sys-corner .sys-info > button:hover,
-.sys-corner .sys-info > button.active {
-  color: var(--accent);
-  background: none;
-}
-.sys-corner .sys-info > button svg {
+.sys-headleft .sys-info > button svg {
+  display: block;
   width: 15px;
   height: 15px;
 }
