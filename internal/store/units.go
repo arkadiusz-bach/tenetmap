@@ -4,11 +4,11 @@ package store
 // runs, the steps of each function, the exchanges between services and the scenarios that cross them. The System
 // view of the interface draws them, and agents read them through get_units and propose a new version through put_units.
 //
-// The model is one JSON document per project with its own revision, apart from the map: it describes the code,
-// changes with it, and a new version does not go through the map's drafts. Every element of the model has a
-// fixed address (u-srv, t-srv-http, f-srv-http-claim, k-srv-http-claim-2, x-web-srv, w-zadanie, s-s1); a task
-// pins to such an address with an anchor "unit:<address>", and a wiki page will embed a diagram with a block
-// "unit:<address>".
+// Once a project moved into the System, the model lives in the map as its elements (system.go): get_units reads it
+// from them and put_units turns a new version into a draft of the map. Until then the model is one JSON document per
+// project with its own revision, in the table of models. Every element of the model has a fixed address (u-srv,
+// t-srv-http, f-srv-http-claim, k-srv-http-claim-2, x-web-srv, w-zadanie, s-s1); a task pins to such an address with
+// an anchor "unit:<address>", and a wiki page will embed a diagram with a block "unit:<address>".
 
 import (
 	"context"

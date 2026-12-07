@@ -75,7 +75,11 @@ const Instructions = "The project map is the source of truth for project assumpt
 	"call get_rules for the project and follow those rules; before a specific change, call check_change " +
 	"with a short description to see which rules it may touch. Never change or work around rules silently. " +
 	"Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through " +
-	"propose_map_change and human review in the browser. Choose tools according to the user's request. " +
+	"propose_map_change and human review in the browser. A project moved into the System also has a model by " +
+	"services (get_units): read it before work on a service. Its elements have fixed addresses, a task pinned to " +
+	"one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element " +
+	"id, and a new version of the model goes through put_units as a draft of the map. " +
+	"Choose tools according to the user's request. " +
 	"Use list_work for questions about tasks. When asked to take on existing work, claim the matching task " +
 	"with claim_task before starting, keep its status current with update_task, log each meaningful step " +
 	"with comment_task, tick its checklist with check_item, then submit the result with record_result. " +
