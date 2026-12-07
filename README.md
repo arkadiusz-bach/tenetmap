@@ -427,6 +427,10 @@ go run ./cmd/tenetmap-server --root .
 
 Open the [local map](http://127.0.0.1:8765/). The test client then runs as `go run ./cmd/mcp-client`, and `go build -o ~/.local/bin/ ./cmd/tenetmap ./cmd/mcp-headers` installs the command line. The MCP agent tokens and the database are created in `.local/`. `MAP_STATE_DIR` sets the directory for data and tokens, and `MAP_DB` overrides the database path. The client's options `--url` and `--token-file` point it at another instance. To use the model options in the panel, start the server from a terminal with a signed-in `codex` or `claude` on `PATH`.
 
+## Example project for contributors
+
+[examples/tenetmap](examples/README.md) is an export of the project in which Tenetmap itself is built: its System tied to the code, the binding assumptions, the tasks and the history. Import it with `examples/import-tenetmap.sh` after the first start, so you and your agents work with the same context as the maintainers. [AGENTS.md](AGENTS.md) tells an agent where to read it.
+
 ## License
 
 [MIT](LICENSE)
