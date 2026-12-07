@@ -81,6 +81,13 @@ func systemChanges(data, proposed py.Dict, changes []py.Dict) []any {
 			rules[Str(rule, "id")] = true
 		}
 	}
+	// The product functions of the map are a page of the System too: adding, renaming, moving or removing one shows.
+	features := map[string]bool{}
+	for _, doc := range []py.Dict{data, proposed} {
+		for _, f := range Dicts(productFeatures(List(doc, "nodes"))) {
+			features[Str(f, "id")] = true
+		}
+	}
 	out := []any{}
 	for _, change := range changes {
 		kind, id := Str(change, "kind"), Str(change, "id")
@@ -90,7 +97,7 @@ func systemChanges(data, proposed py.Dict, changes []py.Dict) []any {
 		if look == nil {
 			look = old
 		}
-		if !isSystemElement(kind, id, look, before, after) && !(kind == "node" && rules[id]) &&
+		if !isSystemElement(kind, id, look, before, after) && !(kind == "node" && (rules[id] || features[id])) &&
 			!(kind == "node" && !py.Equal(systemLinks(old), systemLinks(item))) {
 			continue
 		}

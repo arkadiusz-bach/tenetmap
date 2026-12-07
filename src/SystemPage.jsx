@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
@@ -15,6 +15,7 @@ import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMa
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import NavLab, { readNavVariant } from './NavLab.jsx';
+import { AssumptionEditor, FeatureEditor } from './SystemEdit.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -1076,7 +1077,7 @@ function ElementHistory({ pid, address, revision }) {
 }
 
 // One assumption in the panel: the whole text, why, its state and level, where it stands, its tasks and history.
-function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }) {
+function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, onEdit }) {
   const place = a.at !== 'overview' ? describe(ix, a.at) : null;
   const pinned = (tasks || []).filter((task) =>
     (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : x === unitAnchor(a.at))));
@@ -1089,6 +1090,11 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }
       </div>
       <h3>{a.text}</h3>
       {a.source && <div className="sys-place">{a.source}</div>}
+      {onEdit && a.level === 'project' && a.id && (
+        <div className="sys-edit-open">
+          <button type="button" className="btn small" onClick={() => onEdit(a.id)}><Pencil size={14} /> {t('Edit the assumption')}</button>
+        </div>
+      )}
       <h5>{t('Description')}</h5>
       {a.description ? (
         <Markdown className="sys-desc sys-md">{a.description}</Markdown>
@@ -1145,7 +1151,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect }
   );
 }
 
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy }) {
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1182,7 +1188,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
               <X size={15} />
             </button>
           </div>
-          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} />
+          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} onEdit={onEditAssumption} />
         </div>
       </aside>
     );
@@ -1738,7 +1744,9 @@ function DraftChanges({ ix, changes, onPick }) {
 }
 
 // ---------- the page
-export default function SystemPage({ pid, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
+export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
+  // The open editor of an assumption or a product function (T-28): {kind, node} or {kind, f}; null when closed.
+  const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
   const [draft, setDraft] = useSystemDraft();
   const openDrafts = useDrafts(pid);
@@ -1826,6 +1834,12 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
 
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
+  const canEdit = Boolean(project?.id === pid && project.nodes && !data.proposal && data.source === 'map');
+  const editDraft = (d) => {
+    setEdit(null);
+    forgetUnits(pid);
+    setDraft({ pid, id: d.id, version: null });
+  };
   const selectAt = (address, pageRoute) => {
     if (pageRoute && pageRoute !== route) {
       sessionStorage.setItem('tenetmap.system.preselect', address);
@@ -2004,7 +2018,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       lead: t('Project, service and step. Choose a place in the tree to see its assumptions with those of everything inside it; a tag narrows the list.'),
       tools: (
         <ListFilters ix={ix} f={filters} set={setFilters} shown={rows.length} total={all.length}
-          extra={
+          extra={<>
             <button type="button" className="btn small" disabled={!rows.length} title={t('Download the listed assumptions as one Markdown file')}
               onClick={() => {
                 const text = assumptionsMarkdown(ix, groups, {
@@ -2022,7 +2036,12 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
               }}>
               <Download size={14} /> {t('Export .md')}
             </button>
-          } />
+            {canEdit && (
+              <button type="button" className="btn small primary" onClick={() => setEdit({ kind: 'assumption', node: null })}>
+                <Plus size={14} /> {t('New assumption')}
+              </button>
+            )}
+          </>} />
       ),
       body: (
         <div className="sys-aslist" role="list">
@@ -2085,11 +2104,24 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
               onClick={(ev) => { ev.preventDefault(); selectAt(a, describe(ix, a)?.open); }}>{name(a)}</a>
           ))}
         </td>
-        <td className="sys-flink-cell">{!data.proposal && <FeatureLink pid={pid} f={f} targets={targets} name={name} onDraft={onDraft} />}</td>
+        <td className="sys-flink-cell">
+          {!data.proposal && <FeatureLink pid={pid} f={f} targets={targets} name={name} onDraft={onDraft} />}
+          {canEdit && (
+            <button type="button" className="btn small" title={t('Edit the product function')} aria-label={t('Edit the product function')}
+              onClick={() => setEdit({ kind: 'feature', f })}><Pencil size={14} /></button>
+          )}
+        </td>
       </tr>
     );
     pg = {
       title: t('Product functions'),
+      tools: canEdit && (
+        <div className="sys-edit-open">
+          <button type="button" className="btn small primary" onClick={() => setEdit({ kind: 'feature', f: null })}>
+            <Plus size={14} /> {t('New product function')}
+          </button>
+        </div>
+      ),
       lead: t('The steps and groups of the map that say what the product does. Each is linked to the services, functions or steps of the System that carry it out; the ones without a link wait to be assigned. A link is a change of the map: the field unit.system of the element.'),
       body: (
         <>
@@ -2278,7 +2310,14 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
       </main>
       {panel && (
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
-          onOpenTask={onOpenTask} onCreateTask={onCreateTask} />
+          onOpenTask={onOpenTask} onCreateTask={onCreateTask}
+          onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null} />
+      )}
+      {edit?.kind === 'assumption' && (
+        <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+      )}
+      {edit?.kind === 'feature' && (
+        <FeatureEditor project={project} features={data.units.features} f={edit.f} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
         onPick={(s) => (s.go ? go(s.go) : s.sel && setSel(s.sel))} />

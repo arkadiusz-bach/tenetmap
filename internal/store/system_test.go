@@ -499,3 +499,42 @@ func TestTheOwnerLinksAProductFunctionThroughADraft(t *testing.T) {
 		t.Fatal("an element of the System is no product function")
 	}
 }
+
+func TestADraftOfAProductFunctionIsADraftOfTheSystem(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops := []any{
+		py.NewDict("op", "add", "kind", "node", "id", "pf-group", "values", py.NewDict("label", "Sharing", "type", "group", "x", 1200, "y", 0)),
+		py.NewDict("op", "add", "kind", "node", "id", "pf-link", "values", py.NewDict("label", "Share a link", "type", "action",
+			"parent", "pf-group", "description", "", "x", 1220, "y", 40)),
+	}
+	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "A new product function", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview, err := UnitsDraft(ctx, id, draft.Value("id"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := Dicts(List(preview, "changes"))
+	if len(changes) != 2 || Str(changes[0], "change") != "added" {
+		t.Fatalf("the new group and function are changes of the System: %v", JSON(changes))
+	}
+	found := false
+	for _, f := range Dicts(List(preview.Value("units").(py.Dict), "features")) {
+		if Str(f, "id") == "pf-link" {
+			found = JSON(f.Value("path")) == `["Sharing"]`
+		}
+	}
+	if !found {
+		t.Fatal("the preview lists the new product function in its group")
+	}
+}

@@ -272,3 +272,16 @@ test('a product function is linked to a service, a function or a step, found by 
   assert.equal(findTargets(targets, '').length, 5);
   assert.equal(findTargets(targets, '', 2).length, 2);
 });
+
+test('new assumptions go into a collection of the project or a group inside it', async () => {
+  const { assumptionPlaces, featureGroups } = await import('../src/systemEdit.mjs');
+  const nodes = [
+    { id: 'hub', label: 'Założenia', type: 'group', parent: null },
+    { id: 'tech', label: 'Technika', type: 'group', parent: 'hub' },
+    { id: 'r1', label: 'A rule', type: 'assumption', parent: 'tech' },
+    { id: 'app', label: 'Aplikacja', type: 'group', parent: null },
+  ];
+  assert.deepEqual(assumptionPlaces(nodes), [{ id: 'hub', path: 'Założenia' }, { id: 'tech', path: 'Założenia › Technika' }]);
+  assert.deepEqual(featureGroups([{ id: 'g', type: 'group', label: 'Share', path: ['App'] }, { id: 'f', type: 'action', label: 'x', path: [] }]),
+    [{ id: 'g', path: 'App › Share' }]);
+});
