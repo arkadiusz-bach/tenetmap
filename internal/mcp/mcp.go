@@ -121,7 +121,8 @@ func accepts(name, have string) bool {
 }
 
 // CheckArguments validates the JSON Schema subset this server uses before dispatch to shared domain rules: type,
-// enum, minimum, required and unknown properties, and the items of an array (only a plain "array" type).
+// enum, minimum, required and unknown properties, and the items of an array (only a plain "array" type). An object
+// schema without properties takes any fields (the model of put_units), and an array without items any items.
 func CheckArguments(value any, schema py.Dict, path string) error {
 	expected := schema.Value("type")
 	var allowed []string
@@ -168,7 +169,8 @@ func CheckArguments(value any, schema py.Dict, path string) error {
 	}
 	if d, isDict := value.(py.Dict); isDict {
 		var missing []string
-		for _, r := range schema.Value("required").([]any) {
+		required, _ := schema.Value("required").([]any)
+		for _, r := range required {
 			if _, has := d.Get(r.(string)); !has {
 				missing = append(missing, r.(string))
 			}
@@ -177,19 +179,19 @@ func CheckArguments(value any, schema py.Dict, path string) error {
 			sort.Strings(missing)
 			return argError(fmt.Sprintf("%s: missing %s", path, strings.Join(missing, ", ")))
 		}
-		properties := schema.Value("properties").(py.Dict)
-		for _, key := range d.Keys() {
-			field, known := properties.Get(key)
-			if !known {
-				return argError(fmt.Sprintf("%s: unknown property %s", path, key))
-			}
-			if err := CheckArguments(d.Value(key), field.(py.Dict), path+"."+key); err != nil {
-				return err
+		if properties, closed := schema.Value("properties").(py.Dict); closed {
+			for _, key := range d.Keys() {
+				field, known := properties.Get(key)
+				if !known {
+					return argError(fmt.Sprintf("%s: unknown property %s", path, key))
+				}
+				if err := CheckArguments(d.Value(key), field.(py.Dict), path+"."+key); err != nil {
+					return err
+				}
 			}
 		}
 	}
-	if expected == "array" {
-		items := schema.Value("items").(py.Dict)
+	if items, typed := schema.Value("items").(py.Dict); expected == "array" && typed {
 		for i, field := range value.([]any) {
 			if err := CheckArguments(field, items, fmt.Sprintf("%s[%d]", path, i)); err != nil {
 				return err
