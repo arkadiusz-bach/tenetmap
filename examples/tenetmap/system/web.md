@@ -15,7 +15,7 @@ jeden wątek, kroki po kolei
 <a id="f-web-open"></a>
 ### Otwarcie mapy
 
-`f-web-open` · assumed · entry: main.tsx → App
+`f-web-open` · assumed · entry: src/app.jsx → App (budowa: skrypt build w package.json)
 
 Właściciel widzi mapę projektu z pracą.
 
@@ -32,15 +32,15 @@ sequenceDiagram
   p2-->>p1: mapa + praca
   Note over p0,p3: 3. Narysuj widok
   p1->>p1: render SVG
-  Note over p0,p3: 4. Słuchaj zmian
-  p1->>p3: subskrypcja
-  p3-->>p1: zdarzenia
+  Note over p0,p3: 4. Odpytuj o zmiany
+  p3->>p2: GET /api/state co 2,3 s
+  p2-->>p1: zmieniony stan
 ```
 
 1. **Odczytaj projekt z adresu**: Parametr ?project= wybiera projekt, np. tenetmap.
 2. **Pobierz mapę**: Jedno żądanie zwraca mapę, zadania, szkice i pytania.
 3. **Narysuj widok**: Atlas, Przekrój albo Przepływ, z postępem na kartach i nagłówkach grup.
-4. **Słuchaj zmian**: Zdarzenia aktualizują karty bez odświeżania strony.
+4. **Odpytuj o zmiany**: Aplikacja nie dostaje zdarzeń: co 2,3 s pyta serwer o stan projektu (GET /api/state, funkcja reload w App) i odświeża widok, gdy stan się zmienił. Bez SSE i WebSocket.
 
 <a id="f-web-review"></a>
 ### Recenzja szkicu

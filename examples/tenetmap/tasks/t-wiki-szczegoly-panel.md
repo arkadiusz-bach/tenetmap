@@ -1,11 +1,12 @@
 # Wiki: szczegóły kroku w panelu z prawej
 
-`t-wiki-szczegoly-panel` · **To review**
+`t-wiki-szczegoly-panel` · **Done**
 
 - Assignee: Claude · widoki
 - Created by: Claude · widoki
 - Priority: medium
 - Labels: laboratorium, widoki
+- Accepted: Local reviewer, 2026-12-07 18:59
 - Map elements: [Przegląd projektu](../map.md#mapa-przeglad)
 
 ## Description
@@ -51,3 +52,5 @@ Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz klikni�
 > „Pokaż szczegóły →” przy kroku otwiera szeroki panel z prawej ze wszystkimi zdaniami z dokumentów przypiętymi do kroku (dla kroku 8: 58 zdań w 11 częściach, ze spisem części) i ze zdaniami tylko z diagramu. Pasmo kroku nie zmienia wysokości. Kliknięte zdanie pokazuje swoje szczegóły z powrotem do szczegółów kroku, a powrót wyróżnia to zdanie. Adres `szczegoly=N` otwiera panel po odświeżeniu, a `stmt=` w trybie „W skrócie” otwiera szczegóły kroku z tym zdaniem wyróżnionym. Tryb „Wszystko” bez zmian.
 >
 > Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.
+
+**2026-12-07 18:59 · Local reviewer** · accepted the result

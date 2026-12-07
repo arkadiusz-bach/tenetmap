@@ -1,8 +1,8 @@
 # System of Tenetmap
 
-The model of the project by services, at map revision 16: the services of the code and what flows between them, then each exchange step by step. A program links to the page of its functions. GitHub draws the diagrams; the tables say the same.
+The model of the project by services, at map revision 18: the services of the code and what flows between them, then each exchange step by step. A program links to the page of its functions. GitHub draws the diagrams; the tables say the same.
 
-## Overview of services
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -20,9 +20,9 @@ flowchart LR
   s11(["claude i codex"])
   s7 -->|"interfejs"| s1
   s1 -->|"HTTP JSON /api, odpytywanie"| s0
-  s8 -->|"MCP, Streamable HTTP /mcp"| s0
-  s8 -->|"hook, stdin JSON"| s2
-  s2 -->|"HTTP"| s0
+  s8 -->|"MCP /mcp i hooki POST /api/hook/*"| s0
+  s8 -->|"headersHelper"| s2
+  s2 -->|"docker compose exec"| s0
   s3 -->|"HTTP"| s0
   s3 -->|"git, pliki"| s9
   s0 -->|"SQL"| s4
@@ -32,9 +32,9 @@ flowchart LR
 
 | Service | Kind | Technology | Functions | State |
 |---|---|---|---:|---|
-| [Serwer tenetmap](system/srv.md) `srv` | service | Go 1.26 · net/http · modernc.org/sqlite | 11 | in the code |
+| [Serwer tenetmap](system/srv.md) `srv` | service | Go 1.26 · net/http · modernc.org/sqlite | 14 | in the code |
 | [Aplikacja w przeglądarce](system/web.md) `web` | service | React 19 · @xyflow/react · Tiptap · esbuild | 5 | in the code |
-| [mcp-headers](system/hdr.md) `hdr` | service | Go · hook Claude Code i Codex | 2 | in the code |
+| [mcp-headers](system/hdr.md) `hdr` | service | Go · headersHelper Claude Code | 1 | in the code |
 | [Polecenie tenetmap](system/cli.md) `cli` | service | Go · connect, doctor, export, import | 3 | in the code |
 | SQLite `db` | data | plik w wolumenie danych | 0 | from the plan |
 | Biblioteki wspólne `lib` | library | wkompilowane w serwer, CLI i mcp-headers | 0 | assumed |
@@ -51,9 +51,9 @@ flowchart LR
 |---|---|---|---|
 | Właściciel | Aplikacja w przeglądarce | interfejs | kliknięcia, decyzje, recenzje |
 | Aplikacja w przeglądarce | Serwer tenetmap | HTTP JSON /api, odpytywanie | mapa, szkice, zadania, decyzje co 3–30 s |
-| Agenci | Serwer tenetmap | MCP, Streamable HTTP /mcp | get_rules, check_change, zadania, wyniki, szkice |
-| Agenci | mcp-headers | hook, stdin JSON | zdarzenie sesji → kontekst |
-| mcp-headers | Serwer tenetmap | HTTP | spis założeń, rewizja |
+| Agenci | Serwer tenetmap | MCP /mcp i hooki POST /api/hook/* | get_rules, check_change, zadania, wyniki, szkice; hooki: założenia na starcie sesji, ich zmiany przed poleceniem, nowości przy zatrzymaniu |
+| Agenci | mcp-headers | headersHelper | nagłówki MCP z tokenem agenta |
+| mcp-headers | Serwer tenetmap | docker compose exec | token z /data, gdy nie ma go w zmiennej ani w pliku |
 | Polecenie tenetmap | Serwer tenetmap | HTTP | indeks repozytorium, eksport |
 | Polecenie tenetmap | Repozytorium | git, pliki | stan z HEAD |
 | Serwer tenetmap | SQLite | SQL | dokument mapy, szkice, zadania, historia, indeks |
@@ -73,16 +73,16 @@ sequenceDiagram
   participant p1 as mcp-headers
   participant p2 as Serwer
   participant p3 as SQLite
-  Note over p0,p3: Spis założeń na starcie sesji, 1. Odbierz zdarzenie
-  p0->>p1: SessionStart
-  Note over p0,p3: Spis założeń na starcie sesji, 2. Pobierz spis
-  p1->>p2: GET spis założeń + rewizja
-  Note over p0,p3: Założenia dla agenta, 1. Podaj spis założeń
-  p2->>p3: SELECT założenia
-  Note over p0,p3: Spis założeń na starcie sesji, 2. Pobierz spis
-  p2-->>p1: spis + rewizja
-  Note over p0,p3: Spis założeń na starcie sesji, 3. Wstrzyknij do kontekstu
-  p1-->>p0: additionalContext
+  Note over p0,p3: Nagłówki MCP z tokenem, 1. Przyjmij nazwę połączenia
+  p0->>p1: headersHelper
+  Note over p0,p3: Nagłówki MCP z tokenem, 3. Wypisz nagłówek
+  p1-->>p0: nagłówek z tokenem
+  Note over p0,p3: Spis założeń na starcie sesji, 1. Przyjmij zdarzenie hooka
+  p0->>p2: POST /api/hook/session-start
+  Note over p0,p3: Spis założeń na starcie sesji, 2. Zbierz spis i zapamiętaj sesję
+  p2->>p3: założenia + sesja
+  Note over p0,p3: Spis założeń na starcie sesji, 3. Odeślij spis jako kontekst
+  p2-->>p0: spis założeń i to, co czeka
   Note over p0,p3: Założenia dla agenta, 1. Podaj spis założeń
   p0->>p2: MCP get_inbox, list_work
 ```
@@ -133,24 +133,23 @@ sequenceDiagram
   participant p2 as SQLite
   participant p3 as Aplikacja
   participant p4 as Właściciel
-  participant p5 as mcp-headers
-  Note over p0,p5: Szkic zmiany i zatwierdzenie, 1. Przyjmij szkic
+  Note over p0,p4: Szkic zmiany i zatwierdzenie, 1. Przyjmij szkic
   p0->>p1: propose_map_change
   p1->>p2: INSERT szkic
-  Note over p0,p5: Szkic zmiany i zatwierdzenie, 2. Policz różnicę
+  Note over p0,p4: Szkic zmiany i zatwierdzenie, 2. Policz różnicę
   p3->>p1: odpytanie: „Czeka na mnie”
-  Note over p0,p5: Recenzja szkicu, 2. Pokaż różnicę
+  Note over p0,p4: Recenzja szkicu, 2. Pokaż różnicę
   p4->>p3: recenzja różnicy
-  Note over p0,p5: Recenzja szkicu, 3. Zdecyduj
+  Note over p0,p4: Recenzja szkicu, 3. Zdecyduj
   p4->>p3: Zatwierdź + potwierdź założenie
-  Note over p0,p5: Szkic zmiany i zatwierdzenie, 4. Zatwierdź wersję
+  Note over p0,p4: Szkic zmiany i zatwierdzenie, 4. Zatwierdź wersję
   p3->>p1: POST /api/decision approve
-  Note over p0,p5: Szkic zmiany i zatwierdzenie, 5. Podbij rewizję
+  Note over p0,p4: Szkic zmiany i zatwierdzenie, 5. Podbij rewizję
   p1->>p2: rewizja + 1, znaczniki zadań
-  Note over p0,p5: Podpowiedź przy poleceniu, 1. Odbierz polecenie
-  p0->>p5: kolejne polecenie
-  Note over p0,p5: Podpowiedź przy poleceniu, 3. Ostrzeż o nowej rewizji
-  p5-->>p0: ostrzeżenie: nowa rewizja
+  Note over p0,p4: Podpowiedź przy poleceniu, 1. Przyjmij polecenie
+  p0->>p1: kolejne polecenie
+  Note over p0,p4: Podpowiedź przy poleceniu, 2. Ostrzeż o nowej rewizji
+  p1-->>p0: ostrzeżenie o zmianie
 ```
 
 <a id="w-skan"></a>

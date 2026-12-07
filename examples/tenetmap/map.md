@@ -1,6 +1,6 @@
 # Map of Tenetmap
 
-Revision 16. Elements nest as on the map; arrows are listed at the element they start from. Assumptions are described in [assumptions.md](assumptions.md).
+Revision 18. Elements nest as on the map; arrows are listed at the element they start from. Assumptions are described in [assumptions.md](assumptions.md).
 
 <a id="ag"></a>
 ## Agenci i MCP
@@ -338,8 +338,6 @@ Ludzie i połączenia agentów z osobnymi tokenami, które można wyłączyć.
 
 Widok, w którym człowiek czyta projekt.
 
-- task [Błąd: „Plan rozwoju” nie da się otworzyć](tasks/t-blad-plan-rozwoju.md) (To review)
-
 <a id="mapa-diagram"></a>
 ### Diagram mapy
 
@@ -347,13 +345,12 @@ Widok, w którym człowiek czyta projekt.
 
 React Flow: karty, strzałki z osobnymi wejściami i wyjściami, trasy omijające karty, animacja kierunku. Mapa startuje dopasowana do całego poziomu, z dala od kontrolek w rogach, i z daleka pokazuje mniej szczegółów. Każda karta pokazuje postęp swoich zadań (zrobione/wszystkie z paskiem: zrobione, w toku, zablokowane, do zrobienia). Commit d30d614.
 
-- task [Ramki grup z tytułem i jeden widok grup](tasks/t-ramki-grup.md) (To review)
-- task [Czytelne krawędzie zwiniętych grup i lepszy wgląd w relacje](tasks/t-krawedzie-zwinietych-grup.md) (To review)
 - task [Zwinięte grupy przy średnim powiększeniu tak duże jak rozwinięte](tasks/t-rozmiar-zwinietych-grup.md) (To do)
 - task [Zdecydować o zdarzeniach na żywo: odpytywanie czy SSE](tasks/T-11.md) (To do)
-- task [Niewygoda: zwijany prawy panel i przesuwane duże diagramy w aplikacji](tasks/T-14.md) (To do)
 - task [Review widoku mapy i propozycje ulepszeń](tasks/t-review-mapy.md) (Done)
 - task [Eksport projektu do repo: Markdown, plik danych i przycisk Eksport](tasks/t-eksport-docs.md) (Done)
+- task [Niewygoda: zwijany prawy panel i przesuwane duże diagramy w aplikacji](tasks/T-14.md) (Done)
+- task [Czytelne krawędzie zwiniętych grup i lepszy wgląd w relacje](tasks/t-krawedzie-zwinietych-grup.md) (Done)
 
 <a id="mapa-drzewo"></a>
 ### Drzewo w menu
@@ -379,10 +376,9 @@ Każdy węzeł może mieć poddiagram. Otwiera się w zakładce z własną kamer
 
 Jeden widok grup (decyzja właściciela, 11af2eb): otwarta grupa to prostokątna ramka wokół wszystkiego w środku, z tytułem na górnej krawędzi, postępem zadań, znacznikami pracy i strzałką zwijania; zwinięta grupa to karta z sumą zadań i znaczników. Przyciski Zwiń wszystko / Rozwiń wszystko obok zoomu dopasowują kamerę. Drzewko na karcie, obrys na żądanie i przełącznik widoków zostały usunięte; stare linki otwierają mapę normalnie. Commity: d30d614, 11af2eb.
 
-- task [Ramki grup z tytułem i jeden widok grup](tasks/t-ramki-grup.md) (To review)
-- task [Czytelne krawędzie zwiniętych grup i lepszy wgląd w relacje](tasks/t-krawedzie-zwinietych-grup.md) (To review)
 - task [Zwinięte grupy przy średnim powiększeniu tak duże jak rozwinięte](tasks/t-rozmiar-zwinietych-grup.md) (To do)
 - task [Review widoku mapy i propozycje ulepszeń](tasks/t-review-mapy.md) (Done)
+- task [Czytelne krawędzie zwiniętych grup i lepszy wgląd w relacje](tasks/t-krawedzie-zwinietych-grup.md) (Done)
 
 <a id="mapa-inspektor"></a>
 ### Inspektor elementu
@@ -433,24 +429,24 @@ Widok obszarów mapy z liczbą zadań według stanu, otwartych pytań i szkiców
 
 - task [Wiki: czytelna strona po oddaleniu](tasks/t-wiki-widok-z-daleka.md) (In progress)
 - task [Wiki od usług do kroków: jedna spójna wersja prototypu](tasks/t-wiki-od-uslug-do-krokow.md) (In progress)
-- task [Trzy prototypy innego widoku całego projektu](tasks/t-widoki-prototypy.md) (To review)
-- task [Prototyp: przepływ procesu z kodem i danymi (crease)](tasks/t-widoki-przeplyw.md) (To review)
-- task [Przepływ: kółko myszy powiększa jak na mapie](tasks/t-przeplyw-kolko-zoom.md) (To review)
-- task [Przepływ: wszystkie założenia crease przy krokach](tasks/t-przeplyw-zalozenia.md) (To review)
-- task [Wiki projektu: spis i strony funkcjonalności (prototyp na crease)](tasks/t-widoki-wiki.md) (To review)
-- task [Wiki: krótkie opisy przy krokach, karteczki z diagramu przy bloczkach](tasks/t-wiki-krotkie-opisy.md) (To review)
-- task [Plan: wiki projektu wbudowane w aplikację](tasks/t-wiki-plan-aplikacji.md) (To review)
-- task [Wiki: szczegóły kroku w panelu z prawej](tasks/t-wiki-szczegoly-panel.md) (To review)
 - task [Przegląd projektu](tasks/t-b5-przeglad.md) (To do)
-- task [Przenieść prototyp wiki według usług do laboratorium](tasks/T-1.md) (To do)
-- task [Zweryfikować podział wiki na usługi z kodem](tasks/T-2.md) (To do)
-- task [Zweryfikować tory serwera i punkty styku](tasks/T-3.md) (To do)
 - task [Sekwencje kroków wiki odczytane z kodu Go](tasks/T-4.md) (To do)
 - task [Porównać 5 wymian prototypu ze scenariuszami w laboratorium](tasks/T-5.md) (To do)
 - task [Rozłożyć założenia wiki na trzy poziomy: projekt, usługa, krok](tasks/T-6.md) (To do)
 - task [Przypinanie zadań do elementów wiki po stałym adresie](tasks/T-7.md) (To do)
 - task [Okno „Krok po kroku” jako przypinany panel React](tasks/T-9.md) (To do)
-- task [Niewygoda: zwijany prawy panel i przesuwane duże diagramy w aplikacji](tasks/T-14.md) (To do)
+- task [Przenieść prototyp wiki według usług do laboratorium](tasks/T-1.md) (Done)
+- task [Zweryfikować podział wiki na usługi z kodem](tasks/T-2.md) (Done)
+- task [Zweryfikować tory serwera i punkty styku](tasks/T-3.md) (Done)
+- task [Niewygoda: zwijany prawy panel i przesuwane duże diagramy w aplikacji](tasks/T-14.md) (Done)
+- task [Trzy prototypy innego widoku całego projektu](tasks/t-widoki-prototypy.md) (Done)
+- task [Prototyp: przepływ procesu z kodem i danymi (crease)](tasks/t-widoki-przeplyw.md) (Done)
+- task [Przepływ: kółko myszy powiększa jak na mapie](tasks/t-przeplyw-kolko-zoom.md) (Done)
+- task [Przepływ: wszystkie założenia crease przy krokach](tasks/t-przeplyw-zalozenia.md) (Done)
+- task [Wiki projektu: spis i strony funkcjonalności (prototyp na crease)](tasks/t-widoki-wiki.md) (Done)
+- task [Wiki: krótkie opisy przy krokach, karteczki z diagramu przy bloczkach](tasks/t-wiki-krotkie-opisy.md) (Done)
+- task [Plan: wiki projektu wbudowane w aplikację](tasks/t-wiki-plan-aplikacji.md) (Done)
+- task [Wiki: szczegóły kroku w panelu z prawej](tasks/t-wiki-szczegoly-panel.md) (Done)
 
 <a id="gh"></a>
 ## Kod i GitHub
@@ -478,10 +474,10 @@ Plik .tenetmap/bindings.yml przypisuje wzorce ścieżek do ID elementów i zało
 
 - → [Analiza wpływu zmian](#gh-impact)
 
-- task [Trzy prototypy innego widoku całego projektu](tasks/t-widoki-prototypy.md) (To review)
 - task [Powiązania kodu z mapą](tasks/t-d1-bindings.md) (To do)
 - task [Powiązanie commitów z zadaniami](tasks/t-commity-zadania.md) (To do)
 - task [Sekwencje kroków wiki odczytane z kodu Go](tasks/T-4.md) (To do)
+- task [Trzy prototypy innego widoku całego projektu](tasks/t-widoki-prototypy.md) (Done)
 
 <a id="gh-impact"></a>
 ### Analiza wpływu zmian
@@ -623,8 +619,6 @@ Docelowa baza w osobnym kontenerze. Termin pozostaje otwarty.
 `plan` · diagram (flow) · tags: plan
 
 Etapy z docs/roadmap.md w kolejności prac. Zadania etapów są przypięte do ich kroków i do funkcji na mapie głównej.
-
-- task [Błąd: „Plan rozwoju” nie da się otworzyć](tasks/t-blad-plan-rozwoju.md) (To review)
 
 <a id="plan-a"></a>
 ### Etap A · Praca widoczna na mapie
@@ -873,7 +867,7 @@ Assumptions of this element:
 
 `k-srv-main-start-2` · action
 
-s.Init (main.go:59) otwiera SQLite (modernc.org/sqlite) w wolumenie danych; do sprawdzenia, jak działają migracje.
+s.Init (w main, cmd/tenetmap-server/main.go) otwiera SQLite (modernc.org/sqlite) w wolumenie danych; do sprawdzenia, jak działają migracje.
 
 Assumptions of this element:
 - Zmiana schematu wchodzi razem z migracją i testem na kopii starszej bazy.
@@ -890,14 +884,14 @@ Router dostaje /api dla aplikacji, /mcp dla agentów i pliki zbudowanej aplikacj
 
 `k-srv-main-start-4` · action
 
-pulls.Start (main.go:68) uruchamia gorutynę pętli; rozmowy asystenta startują dopiero na żądanie (assistant.go:551). To punkt styku.
+pulls.Start (w main, cmd/tenetmap-server/main.go) uruchamia gorutynę pętli; rozmowy asystenta startują dopiero na żądanie (go drive w StartAssistant, internal/agents/assistant.go). To punkt styku.
 
 <a id="k-srv-main-start-5"></a>
 ###### Nasłuchuj
 
 `k-srv-main-start-5` · action
 
-httpServer.Serve (main.go:78); każde żądanie dostaje własną gorutynę na torze „Żądania HTTP”.
+httpServer.Serve (w main, cmd/tenetmap-server/main.go); każde żądanie dostaje własną gorutynę na torze „Żądania HTTP”.
 
 Assumptions of this element:
 - Każde żądanie działa we własnej gorutynie, więc zapis do bazy musi być bezpieczny przy równoległych żądaniach.
@@ -1204,6 +1198,97 @@ Assumptions of this element:
 
 Zadania elementu i rozjazdy z kodem, np. plik bez usługi albo krok bez kodu.
 
+<a id="f-hdr-start"></a>
+###### Spis założeń na starcie sesji
+
+`f-hdr-start` · function
+
+<a id="k-hdr-start-1"></a>
+###### Przyjmij zdarzenie hooka
+
+`k-hdr-start-1` · action
+
+Na starcie sesji Claude Code albo Codex uruchamia polecenie curl zapisane przez tenetmap connect: wysyła ono JSON zdarzenia do serwera. Serwer przyjmuje żądanie tylko z nagłówkiem Origin równym własnemu adresowi: bez tokenu, tak jak z lokalnego interfejsu, albo z ważnym tokenem agenta.
+
+Assumptions of this element:
+- Hook pozostaje cienki.
+
+<a id="k-hdr-start-2"></a>
+###### Zbierz spis i zapamiętaj sesję
+
+`k-hdr-start-2` · action
+
+Serwer czyta wiążące założenia z bieżącą rewizją, zapisuje w tabeli hook_sessions, którą rewizję dostała ta sesja (wiersze starsze niż 30 dni usuwa), i dobiera to, co czeka na agenta: jego skrzynkę, gdy hook wysłał token, a bez tokenu otwarte wzmianki @agent.
+
+<a id="k-hdr-start-3"></a>
+###### Odeślij spis jako kontekst
+
+`k-hdr-start-3` · action
+
+Odpowiedź to zwykły tekst: spis założeń i to, co czeka, razem najwyżej 9000 znaków, bo Claude Code zachowuje pierwsze 10 000 znaków wyjścia hooka. Program agenta dodaje go do kontekstu sesji. Gdy serwer nie odpowiada, polecenie wypisuje ostrzeżenie, że założeń nie wczytano.
+
+<a id="f-hdr-prompt"></a>
+###### Podpowiedź przy poleceniu
+
+`f-hdr-prompt` · function
+
+<a id="k-hdr-prompt-1"></a>
+###### Przyjmij polecenie
+
+`k-hdr-prompt-1` · action
+
+Przed każdym poleceniem użytkownika program agenta wysyła jego treść z identyfikatorem sesji. Serwer sprawdza żądanie tak jak przy starcie, czyta z hook_sessions, którą rewizję założeń ta sesja już widziała i kiedy pytała ostatnio, i zbiera to, co przyszło do agenta od tamtej chwili.
+
+<a id="k-hdr-prompt-2"></a>
+###### Dopasuj założenia
+
+`k-hdr-prompt-2` · action
+
+Słowa polecenia (pierwsze 1500 znaków) są porównywane z założeniami tak jak w check_change. Do odpowiedzi trafiają najwyżej 4 założenia i tylko przy wyraźnym dopasowaniu, więc polecenie bez związku z założeniami zostaje bez podpowiedzi. Parametr relevant w adresie hooka zmienia tę liczbę, a 0 wyłącza dopasowanie.
+
+<a id="k-hdr-prompt-3"></a>
+###### Ostrzeż o nowej rewizji
+
+`k-hdr-prompt-3` · action
+
+Gdy założenia zmieniły się od rewizji, którą sesja widziała, odpowiedź zaczyna się ostrzeżeniem i pełną treścią zmienionych założeń, a sesja dostaje nową rewizję. Sesja, która nie dostała spisu na starcie (serwer nie działał albo repozytorium podłączono później), dostaje teraz cały spis.
+
+Assumptions of this element:
+- Dziś ostrzeżenie dostają tylko agenci przez hook.
+
+<a id="k-hdr-prompt-4"></a>
+###### Odeślij podpowiedź
+
+`k-hdr-prompt-4` · action
+
+Odpowiedź łączy ostrzeżenie o zmianie, pasujące założenia i to, co przyszło do agenta od poprzedniego polecenia, razem najwyżej 9000 znaków. Gdy nic z tego nie ma, jest pusta i agent nie dostaje nic. Polecenie hooka zawsze kończy się kodem 0, więc nie blokuje polecenia użytkownika.
+
+<a id="f-srv-http-stop"></a>
+###### Nowości przy zatrzymaniu
+
+`f-srv-http-stop` · function
+
+<a id="k-srv-http-stop-1"></a>
+###### Przyjmij zdarzenie zatrzymania
+
+`k-srv-http-stop-1` · action
+
+Gdy agent ma skończyć turę, jego program wysyła zdarzenie Stop. Bez tokenu agenta albo gdy tura trwa już z powodu tego hooka (stop_hook_active), serwer odpowiada pusto: hook wstrzymuje agenta najwyżej raz na każdą nowość.
+
+<a id="k-srv-http-stop-2"></a>
+###### Sprawdź, co przyszło w trakcie tury
+
+`k-srv-http-stop-2` · action
+
+Serwer bierze ze skrzynki agenta tylko to, co przyszło po ostatnim kontakcie tej sesji, i zapisuje nowy czas, więc ta sama rzecz nie wstrzyma agenta drugi raz. Sesja, która nie dostała spisu na starcie, zostaje bez odpowiedzi: wszystko dostanie przy następnym poleceniu.
+
+<a id="k-srv-http-stop-3"></a>
+###### Każ agentowi pracować dalej
+
+`k-srv-http-stop-3` · action
+
+Gdy coś przyszło, odpowiedź to decyzja „block” z treścią tego, co czeka, i dopiskiem, że prośba użytkownika o zatrzymanie ma pierwszeństwo. Program agenta kontynuuje wtedy turę z tą treścią.
+
 <a id="t-srv-asst"></a>
 ##### Rozmowy asystenta
 
@@ -1357,11 +1442,11 @@ Assumptions of this element:
 - Trzy widoki, jasny i ciemny motyw.
 
 <a id="k-web-open-4"></a>
-###### Słuchaj zmian
+###### Odpytuj o zmiany
 
 `k-web-open-4` · action
 
-Zdarzenia aktualizują karty bez odświeżania strony.
+Aplikacja nie dostaje zdarzeń: co 2,3 s pyta serwer o stan projektu (GET /api/state, funkcja reload w App) i odświeża widok, gdy stan się zmienił. Bez SSE i WebSocket.
 
 <a id="f-web-review"></a>
 ###### Recenzja szkicu
@@ -1478,10 +1563,10 @@ Zmiany agenta wracają jako szkic do recenzji.
 Assumptions of this element:
 - Hook jest cienki i nie zależy od ścieżki $HOME/mapaprojektu.
 
-- → [Serwer tenetmap](#u-srv) (HTTP): spis założeń, rewizja
+- → [Serwer tenetmap](#u-srv) (docker compose exec): token z /data, gdy nie ma go w zmiennej ani w pliku
 
 <a id="p-hdr-hookp"></a>
-#### proces: na zdarzenie
+#### proces: na połączenie MCP
 
 `p-hdr-hookp` · process
 
@@ -1490,63 +1575,31 @@ Assumptions of this element:
 
 `t-hdr-hook` · thread
 
-<a id="f-hdr-start"></a>
-###### Spis założeń na starcie sesji
+<a id="f-hdr-naglowki"></a>
+###### Nagłówki MCP z tokenem
 
-`f-hdr-start` · function
+`f-hdr-naglowki` · function
 
-<a id="k-hdr-start-1"></a>
-###### Odbierz zdarzenie
+<a id="k-hdr-naglowki-1"></a>
+###### Przyjmij nazwę połączenia
 
-`k-hdr-start-1` · action
+`k-hdr-naglowki-1` · action
 
-Claude Code albo Codex uruchamia hook i podaje JSON zdarzenia.
+Claude Code uruchamia program, gdy łączy się z serwerem MCP, a .mcp.json podaje go jako headersHelper. Argument to nazwa wbudowanego połączenia agenta (bez argumentu agent-b). Nazwa inna niż małe litery, cyfry i myślnik kończy program błędem.
 
-Assumptions of this element:
-- Hook pozostaje cienki.
+<a id="k-hdr-naglowki-2"></a>
+###### Znajdź token
 
-<a id="k-hdr-start-2"></a>
-###### Pobierz spis
+`k-hdr-naglowki-2` · action
 
-`k-hdr-start-2` · action
+Pierwsze trafienie wygrywa: zmienna TENETMAP_TOKEN, plik .local/<nazwa>.token serwera uruchomionego ze źródeł, na końcu plik /data/<nazwa>.token z działającego kontenera (najwyżej 8 s). Katalog Tenetmap to TENETMAP_ROOT albo pierwszy katalog z compose.yaml nad programem lub nad katalogiem bieżącym.
 
-Spis założeń i bieżąca rewizja z serwera.
+<a id="k-hdr-naglowki-3"></a>
+###### Wypisz nagłówek
 
-<a id="k-hdr-start-3"></a>
-###### Wstrzyknij do kontekstu
+`k-hdr-naglowki-3` · action
 
-`k-hdr-start-3` · action
-
-Spis trafia do kontekstu sesji agenta.
-
-<a id="f-hdr-prompt"></a>
-###### Podpowiedź przy poleceniu
-
-`f-hdr-prompt` · function
-
-<a id="k-hdr-prompt-1"></a>
-###### Odbierz polecenie
-
-`k-hdr-prompt-1` · action
-
-Hook dostaje treść polecenia użytkownika.
-
-<a id="k-hdr-prompt-2"></a>
-###### Dopasuj założenia
-
-`k-hdr-prompt-2` · action
-
-check_change dla treści polecenia.
-
-<a id="k-hdr-prompt-3"></a>
-###### Ostrzeż o nowej rewizji
-
-`k-hdr-prompt-3` · action
-
-Gdy rewizja założeń zmieniła się od startu sesji, agent dostaje ostrzeżenie z różnicą.
-
-Assumptions of this element:
-- Dziś ostrzeżenie dostają tylko agenci przez hook.
+Program wypisuje JSON z nagłówkiem Authorization, a Claude Code dołącza go do żądań MCP. Gdy tokenu nie da się odczytać albo jest pusty, program kończy się błędem i połączenie MCP nie powstaje.
 
 <a id="u-cli"></a>
 ### Polecenie tenetmap
@@ -1701,8 +1754,8 @@ Assumptions of this element:
 
 `u-agent` · service
 
-- → [Serwer tenetmap](#u-srv) (MCP, Streamable HTTP /mcp): get_rules, check_change, zadania, wyniki, szkice
-- → [mcp-headers](#u-hdr) (hook, stdin JSON): zdarzenie sesji → kontekst
+- → [Serwer tenetmap](#u-srv) (MCP /mcp i hooki POST /api/hook/*): get_rules, check_change, zadania, wyniki, szkice; hooki: założenia na starcie sesji, ich zmiany przed poleceniem, nowości przy zatrzymaniu
+- → [mcp-headers](#u-hdr) (headersHelper): nagłówki MCP z tokenem agenta
 
 <a id="u-git"></a>
 ### Repozytorium

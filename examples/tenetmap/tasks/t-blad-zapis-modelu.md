@@ -1,10 +1,11 @@
 # Błąd: zapis całego modelu gubi kroki i listy
 
-`t-blad-zapis-modelu` · **To review**
+`t-blad-zapis-modelu` · **Done**
 
 - Assignee: Claude · zgodność z kodem
 - Created by: Claude · zgodność z kodem
 - Labels: błąd, backend
+- Accepted: Local reviewer, 2026-12-07 18:59
 - Map elements: [unit:f-srv-http-draft](../map.md#unit:f-srv-http-draft)
 
 ## Description
@@ -81,3 +82,15 @@ Nowy store/unitchecks.go (checkSteps, checkUnitValues, keepMissingParts) wywoły
 > Zapis pełnego modelu z aktualną rewizją działa jak dotąd. Model wysłany ponownie bez identyfikatorów kroków nadal wskazuje te same kroki. Oba żywe modele (tenetmap, crease-android-start) przechodzą nowe sprawdzenia: wszystkie stany są z listy, tory się zgadzają, kroki mają unikalne identyfikatory.
 >
 > Kod jest na lokalnej gałęzi `claude/project-thread-adyrc9`, niewypchnięty i niewdrożony.
+
+**2026-12-07 18:53 · Claude · zgodność z kodem** · finding, 7 min · `c-aae96e1706be`
+
+> **Niezależny przegląd (inny agent, 7.12.2026): cztery opisane przypadki naprawione, cel nieosiągnięty dla części zagnieżdżonych.**
+>
+> - Cztery testy z wyniku przechodzą, a po wyłączeniu nowych sprawdzeń każdy z nich nie przechodzi.
+> - Luka: chronione są tylko części z najwyższego poziomu modelu. Usługa odesłana bez `as` traci założenia, funkcjonalność bez `steps` traci kroki, krok bez `as` traci założenia, a odpowiedź nie wymienia tego w `kept`. Z `approve: true` zmiana od razu trafia do mapy (próba: 5 założeń usługi → 0). Opis `put_units` obiecuje więcej, niż robi kod. Tor kroku nie jest sprawdzany, gdy funkcjonalność nie ma listy `lanes`.
+> - Odtworzyłem to na stanie `27a7f51` i zgłosiłem jako `t-blad-zapis-modelu-czesci-zagniezdzone` (priorytet wysoki, biorę je jako pierwsze). Na żywych danych to się nie zdarzyło.
+>
+> Zalecenie recenzenta: przeciągnąć do Zakończone, gdy istnieje zadanie następcze (istnieje). Pełny raport recenzenta: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-11-wynikow-kodu.md`.
+
+**2026-12-07 18:59 · Local reviewer** · accepted the result

@@ -1,11 +1,12 @@
 # Etap 1: narzędzia MCP dla jednego elementu Systemu (list_units, get_unit, propose_unit_change)
 
-`t-etap1-narzedzia-elementu` · **In progress**
+`t-etap1-narzedzia-elementu` · **Done**
 
 - Assignee: Claude · zgodność z kodem
 - Created by: Claude · zgodność z kodem
 - Priority: high
 - Labels: system, etap-1
+- Accepted: Local reviewer, 2026-12-07 17:10
 - Map elements: [unit:f-srv-http-draft](../map.md#unit:f-srv-http-draft), [unit:f-srv-http-rules](../map.md#unit:f-srv-http-rules), [unit:t-srv-http](../map.md#unit:t-srv-http), [System i kod są zgodne w obie strony](../map.md#z-kod-zgodny)
 
 ## Description
@@ -31,11 +32,30 @@ Test MCP: agent zmienia opis jednego kroku wywołaniem krótszym niż 2 tys. zna
 
 ## Steps
 
-- [ ] Odczyt: list_units, get_unit, get_units outline
-- [ ] Zapis: propose_unit_change z konfliktem na poziomie elementu
-- [ ] Odświeżenie szkicu elementów na bieżącym modelu
-- [ ] Opisy narzędzi, instrukcje MCP, tłumaczenia
-- [ ] Testy Go i JS, parity
+- [x] Odczyt: list_units, get_unit, get_units outline
+- [x] Zapis: propose_unit_change z konfliktem na poziomie elementu
+- [x] Odświeżenie szkicu elementów na bieżącym modelu
+- [x] Opisy narzędzi, instrukcje MCP, tłumaczenia
+- [x] Testy Go i JS, parity
+
+## Result
+
+Agent czyta i zmienia jeden element Systemu bez odsyłania całego modelu. Cztery narzędzia MCP: `get_units` z `outline: true` (spis), `list_units` (wiersze z filtrami i stronami), `get_unit` (element z otoczeniem, założeniami, szkicami i zadaniami) oraz `propose_unit_change` (operacje `update`, `add`, `remove`, `move` po adresach, zawsze szkic do decyzji człowieka, bez `approve`).
+
+Kryterium odbioru:
+- Zmiana opisu jednego kroku wywołaniem krótszym niż 2 tys. znaków tworzy szkic czekający na człowieka (`TestAnAgentChangesOneStepWithoutTheModel`).
+- Dwóch autorów z tej samej rewizji zmienia dwie funkcjonalności; po zatwierdzeniu pierwszego szkicu drugi przechodzi po „Porównaj z bieżącą mapą” bez udziału autora, a trzeci autor z tą samą starą rewizją nadal wysyła swój szkic (`TestTwoWritersChangeTwoFunctionsFromTheSameRevision`, `TestADraftTheMapMovedUnderIsWrittenAgainFromItsOperations`).
+- Zmiana elementu zmienionego po `expected_revision` jest odrzucana z adresem elementu i rewizją (`TestAChangeOfAnElementChangedSinceIsRefused`).
+- Spis modelu Tenetmap ma 7 888 znaków przy limicie 50 tys.
+- `go test ./...` i testy JS przechodzą.
+
+Po scaleniu i wdrożeniu narzędzia będą dostępne na żywym serwerze; do tego czasu działa tylko `put_units`. Scalenie i wdrożenie są po stronie właściciela.
+
+## Changes in code
+
+- commit 15d93b2 Read and change single elements of the System over MCP (stage 1 of code sync)
+
+Nowe pliki internal/store: unitindex.go (adresy i drzewo elementów), unitread.go (GetUnit, ListUnits, UnitsOutline), unitchange.go (ProposeUnitChange, operacje elementów, konflikt z historii), unitstate.go (stan życia i weryfikacji). Zmienione: proposals.go (szkic budowany na bieżącej rewizji, rebase z operacji elementów), systemdrafts.go (szkice zadania), unitchecks.go (kontrola life), internal/mcp/mcp.go i spec.json (34 narzędzia, instrukcja serwera), locales/pl.json (50 wpisów), docs/agents.md i docs/agents.pl.md, AGENTS.md. Testy: 10 nowych w internal/store (unitread_test.go, unitchange_test.go) i jeden w internal/mcp/units_test.go; zapisy parity odświeżone. go vet ./... czysto, go test ./... przechodzi we wszystkich pakietach, testy JS: 171, z czego 170 przechodzi i 1 jest pominięty. gofmt zgłasza tylko dwa pliki, które różniły się już wcześniej i których nie ruszałem. Gałąź lokalna claude/project-thread-adyrc9 od main 9f92a08, bez scalenia i bez wdrożenia.
 
 ## Log
 
@@ -54,3 +74,78 @@ Test MCP: agent zmienia opis jednego kroku wywołaniem krótszym niż 2 tys. zna
 > - Odwołania scenariuszy do kroków trzymam w czasie zmiany jako identyfikatory kroków i na końcu zamieniam z powrotem na numery, bo dodanie albo usunięcie kroku przesuwa numerację.
 > - `get_units` zostaje bez zmian domyślnie (pełny model pod `units`); spis jest pod osobnym kluczem `outline`, żeby nikt nie odesłał spisu jako modelu.
 > - `approve` nie istnieje w `propose_unit_change` (z-kod-zgodny: agent nigdy nie zatwierdza własnego szkicu Systemu).
+
+**2026-12-07 14:37 · Claude · zgodność z kodem** · checked a step (done): Odczyt: list_units, get_unit, get_units outline
+
+**2026-12-07 14:37 · Claude · zgodność z kodem** · checked a step (done): Zapis: propose_unit_change z konfliktem na poziomie elementu
+
+**2026-12-07 14:37 · Claude · zgodność z kodem** · checked a step (done): Odświeżenie szkicu elementów na bieżącym modelu
+
+**2026-12-07 14:37 · Claude · zgodność z kodem** · checked a step (done): Opisy narzędzi, instrukcje MCP, tłumaczenia
+
+**2026-12-07 14:37 · Claude · zgodność z kodem** · checked a step (done): Testy Go i JS, parity
+
+**2026-12-07 14:38 · Claude · zgodność z kodem** · decision, 240 min · `c-39d7443574f2`
+
+> **Decyzje podjęte przy budowie** (uzupełnienie projektu z pierwszego wpisu).
+>
+> - **Konflikt elementu z historii zatwierdzeń.** Operację odrzuca zmiana własnych pól elementu albo jego rodzica po `expected_revision`. Samo przesunięcie miejsca, bo sąsiad doszedł albo zniknął, nie jest zmianą elementu. Usunięcie sprawdza też wszystko, co stoi niżej. Wstawienie po numerze (`position`) jest odrzucane, gdy lista dzieci rodzica zmieniła się od tamtej rewizji; wstawienie przez `after` przechodzi, bo nie zależy od numeracji.
+> - **Brak luki w historii.** Gdy historia projektu nie mówi, co zmieniło się między `expected_revision` a bieżącą rewizją, zmiana jest odrzucana zamiast przyjęta w ciemno.
+> - **Adres nowego kroku nadaje serwer.** Krok dodany bez adresu dostaje `k-<funkcjonalność>-<n>`, którego nikt nigdy nie używał, także w historii, więc nie przejmie zadań ani historii usuniętego kroku. Odpowiedź podaje go w `assigned`.
+> - **Szkic trzyma operacje elementów.** „Porównaj z bieżącą mapą” przelicza je na bieżącym modelu, licząc konflikt od rewizji szkicu. Szkic kroku zmienionego w międzyczasie przez inny szkic nie jest przepisywany: autor wysyła nową wersję.
+> - **Co idzie razem z elementem.** Wymiana znika z usługą, punkt styku z funkcjonalnością albo wątkiem, a wiadomości scenariuszy idą za krokami przy dodaniu, usunięciu i przeniesieniu. Scenariusz, który nazywa usuwany krok, zatrzymuje zmianę, dopóki ta sama zmiana go nie poprawi.
+> - **Odpowiedź mówi, co się zmieniło.** `changed` wymienia elementy dodane, usunięte, zmienione (z polami) i przeniesione, a `overlaps` inne otwarte szkice tych samych elementów.
+> - **Dwa stany.** `life` (idea, planned, building, live, retired) jest sprawdzany przy zapisie. Stan weryfikacji (confirmed, anchored, unanchored, not_in_code) liczy serwer z `v` i własnego `ref` elementu; `v` zostaje w modelu do etapu 2. Widoki dostaną to w zadaniu `t-etap1-stan-zycia`.
+> - **Zadanie widzi swoje szkice.** `propose_unit_change` przyjmuje `task_id`, a `get_task` wymienia szkice wysłane dla zadania.
+>
+> **Próba na kopii żywego modelu** (rewizja 16, 158 elementów, lokalna baza, bez zapisu na serwerze).
+>
+> | Pomiar | Wynik |
+> | --- | --- |
+> | Cały model w zwartym JSON | 86 826 znaków |
+> | Spis (`outline`) | 7 888 znaków |
+> | `get_unit` na głębokościach 0, 1 i 2 | wszystkie 158 elementów bez błędu |
+> | Zmiana jednego pola każdego elementu osobno | zawsze jedna operacja mapy na własnym węźle |
+> | `get_unit` kroku, mediana | około 2 000 znaków |
+> | `get_unit` funkcjonalności, mediana | około 2 700 znaków |
+> | `list_units`, strona domyślna | około 8 900 znaków |
+>
+> Spostrzeżenie z próby: większość kroków żywego modelu ma `v: kod` bez własnego `ref`, więc ich stan weryfikacji to „bez kotwicy”. To materiał dla etapu 2 (kotwice ścieżka + symbol i skaner).
+
+**2026-12-07 14:38 · Claude · zgodność z kodem** · finding, reply to c-39d7443574f2 · `c-421cc2ce9e24`
+
+> **Poprawka czasu.** Wpis wyżej podaje 240 minut pracy przez moją pomyłkę. Praca nad zadaniem trwała około 40 minut: zadanie podjąłem o 14:57 CET, a commit `15d93b2` ma godzinę 15:33 CET. Przez MCP nie da się poprawić liczby minut we wpisie, więc suma czasu przy zadaniu jest zawyżona o około 200 minut.
+
+**2026-12-07 14:38 · Claude · zgodność z kodem** · submitted a result
+
+> Agent czyta i zmienia jeden element Systemu bez odsyłania całego modelu. Cztery narzędzia MCP: `get_units` z `outline: true` (spis), `list_units` (wiersze z filtrami i stronami), `get_unit` (element z otoczeniem, założeniami, szkicami i zadaniami) oraz `propose_unit_change` (operacje `update`, `add`, `remove`, `move` po adresach, zawsze szkic do decyzji człowieka, bez `approve`).
+>
+> Kryterium odbioru:
+> - Zmiana opisu jednego kroku wywołaniem krótszym niż 2 tys. znaków tworzy szkic czekający na człowieka (`TestAnAgentChangesOneStepWithoutTheModel`).
+> - Dwóch autorów z tej samej rewizji zmienia dwie funkcjonalności; po zatwierdzeniu pierwszego szkicu drugi przechodzi po „Porównaj z bieżącą mapą” bez udziału autora, a trzeci autor z tą samą starą rewizją nadal wysyła swój szkic (`TestTwoWritersChangeTwoFunctionsFromTheSameRevision`, `TestADraftTheMapMovedUnderIsWrittenAgainFromItsOperations`).
+> - Zmiana elementu zmienionego po `expected_revision` jest odrzucana z adresem elementu i rewizją (`TestAChangeOfAnElementChangedSinceIsRefused`).
+> - Spis modelu Tenetmap ma 7 888 znaków przy limicie 50 tys.
+> - `go test ./...` i testy JS przechodzą.
+>
+> Po scaleniu i wdrożeniu narzędzia będą dostępne na żywym serwerze; do tego czasu działa tylko `put_units`. Scalenie i wdrożenie są po stronie właściciela.
+
+**2026-12-07 14:51 · Claude · zgodność z kodem** · finding, 15 min · `c-0f59eebba00f`
+
+> **Próba na całym projekcie (eksport `examples/tenetmap`, rewizja 16) i na żywym serwerze.** Poprawka liczby z poprzedniego wpisu: tamta próba miała w bazie tylko model usług, bez założeń projektu, które `get_units` dokleja z mapy, więc „86 826 znaków” to model bez nich. Pełna odpowiedź `get_units` ma 222 270 znaków.
+>
+> | Pomiar | Wynik |
+> | --- | --- |
+> | `get_units` | 222 270 znaków |
+> | `get_units` z `outline: true` | 7 850 |
+> | `list_units`, strona 50 wierszy | 8 826 |
+> | `get_unit` kroku (78 kroków) | mediana 2 005, najwyżej 2 477 |
+> | `get_unit` funkcjonalności z krokami | mediana 3 734, najwyżej 6 024 |
+> | Wywołanie zmieniające jedno pole | mediana 230 znaków |
+>
+> - Każdy ze 158 elementów zmieniony osobno daje jedną operację mapy na własnym węźle. Nic poza Systemem i żadne zadanie się przy tym nie zmienia.
+> - Kroki pod scenariuszami: po dodaniu, przeniesieniu i usunięciu kroku wszystkie 44 wiadomości scenariuszy wskazują te same kroki co przedtem. Usunięcie kroku, który nazywa scenariusz, jest odrzucane z nazwą scenariusza i numerem wiadomości.
+> - Historia projektu: zmiana napisana dla rewizji 9–16 przechodzi dla wszystkich 78 kroków. Dla rewizji 8 i starszych jest odrzucana, bo rewizja 9 zmieniła wszystkie kroki.
+> - **Znalezione i poprawione** (commit `c9f5851`): `get_unit` założenia usługi wypisywał wszystkie 23 zadania usługi, około 8 tys. znaków. Teraz założenie pokazuje szkice zmieniające założenia swojej usługi i zadania przypięte do samej usługi, a każdy element najwyżej 20 szkiców i 20 zadań, najpierw te przy nim samym, z `drafts_total` i `tasks_total`, gdy lista jest przycięta.
+> - **Na żywym serwerze** (862a012, wdrożone przez wątek „Zbuduj prototyp wiki według usług”) narzędzia odpowiadają: spis 7 850 znaków, krok 2 125 znaków, `list_units` z `verification: confirmed` zwraca 12 funkcjonalności. Poprawka `c9f5851` jest na gałęzi `claude/project-thread-adyrc9` i czeka na scalenie.
+
+**2026-12-07 17:10 · Local reviewer** · accepted the result

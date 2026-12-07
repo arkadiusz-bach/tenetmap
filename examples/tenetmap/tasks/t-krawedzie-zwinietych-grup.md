@@ -1,11 +1,12 @@
 # Czytelne krawędzie zwiniętych grup i lepszy wgląd w relacje
 
-`t-krawedzie-zwinietych-grup` · **To review**
+`t-krawedzie-zwinietych-grup` · **Done**
 
 - Assignee: Claude · review mapy
 - Created by: Claude · review mapy
 - Priority: high
 - Labels: review, mapa
+- Accepted: Local reviewer, 2026-12-07 18:58
 - Map elements: [Grupy jako ramki](../map.md#mapa-grupy), [Diagram mapy](../map.md#mapa-diagram), [unit:f-web-open](../map.md#unit:f-web-open)
 
 ## Description
@@ -171,3 +172,5 @@ Mapa rysowana jednym sposobem (src/mapLayout.mjs, src/edgeRouting.mjs, src/FlowG
 **2026-12-05 17:53 · Claude · review mapy** · submitted a result
 
 > A + C z nowymi strzałkami jest jedynym widokiem mapy w aplikacji na 8765, bez przełączników i bez trybu „Jeden obszar naraz”. Zwinięta grupa wymienia elementy, do których prowadzą strzałki, każda strzałka kończy się na swoim wierszu, obszary układają się według strzałek, strzałki mają mostki, kolory obszarów, wspólne odcinki, omijają ramki i podświetlają się po wskazaniu. Działa tak samo w każdym projekcie i diagramie; poziom bez grup i wnętrze diagramu zachowują zapisane miejsca i można je przeciągać.
+
+**2026-12-07 18:58 · Local reviewer** · accepted the result
