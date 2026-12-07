@@ -1,5 +1,7 @@
 # Working on Tenetmap with an agent
 
+English · [Polski](AGENTS.pl.md)
+
 Tenetmap is planned and built in Tenetmap: the project `tenetmap` holds its System (services, functions and steps tied to the code), the binding assumptions and the tasks. Read them before you change the code.
 
 ## Where the context is
