@@ -172,6 +172,11 @@ func productFeatures(list []any) []any {
 		path := []any{}
 		for _, parent := range ancestors(nodes, id) {
 			p := Item(nodes, parent)
+			if p == nil {
+				// A parent that is not there (an old draft of the map can point at a removed element, T-35) is left
+				// out of the path instead of failing the whole page.
+				continue
+			}
 			if parent == SystemRoot || Str(p, "type") == "diagram" || IsAssumptionCollection(p) {
 				skip = true
 			}
