@@ -30,7 +30,7 @@ async function changeUnits(pid, body) {
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw Error(data.error || t('Connection error.'));
+  if (!res.ok) throw Object.assign(Error(data.error || t('Connection error.')), { status: res.status });
   return data;
 }
 
@@ -372,15 +372,17 @@ const STATE_NAMES = Object.fromEntries(STATES);
 
 /** The texts and states of one element of the System (a service, a thread, a function, a step, an exchange, a
  * meeting point or a scenario), corrected by hand. Only the fields that changed go to the server, as one update of
- * the element; revision is the one the page read the model at, so a change of the same element approved since is
- * refused instead of being overwritten. */
-export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onClose }) {
-  const found = unitItem(ix, address);
+ * the element. The form keeps the element and the revision it opened with, so whatever the page reads meanwhile, the
+ * change is compared with what the owner saw; when an approved draft changed the element since, the server refuses
+ * the change and onReload reads the System again. */
+export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onReload, onClose }) {
+  const [base] = useState(() => ({ found: unitItem(ix, address), title: describe(ix, address)?.title || address, revision }));
+  const { found, title } = base;
   const [values, setValues] = useState(() => (found ? formValues(found.kind, found.item) : {}));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [stale, setStale] = useState(false);
   if (!found) return null;
-  const title = describe(ix, address)?.title || address;
   const fields = unitForm(found.kind);
   const set = (key, value) => setValues((v) => ({ ...v, [key]: value }));
   const save = async (ev) => {
@@ -393,12 +395,14 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onClo
     setBusy(true);
     try {
       const out = await changeUnits(pid, {
-        expected_revision: revision, operations: change.operations,
+        expected_revision: base.revision, operations: change.operations,
         reason: t('Change of “{name}”: {fields}', { name: title, fields: change.fields.join(', ') }),
       });
       onDraft({ id: out.proposal.id });
     } catch (e) {
-      setError(e.message);
+      // 409: an approved draft changed this element after the page read it. The server's words are for agents.
+      setStale(e.status === 409);
+      setError(e.status === 409 ? t('This element changed after the page read it, so the change was not saved.') : e.message);
       setBusy(false);
     }
   };
@@ -426,9 +430,14 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onClo
         ))}
         {error && <p className="sys-err" role="alert">{error}</p>}
         <footer className="sys-edit-actions">
+          {stale && onReload && (
+            <button type="button" className="btn small" onClick={onReload} title={t('Closes the form and shows the element as it is now')}>
+              {t('Read the System again')}
+            </button>
+          )}
           <span />
           <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
-          <button type="submit" className="btn small primary" disabled={busy}>{t('Save as a draft')}</button>
+          <button type="submit" className="btn small primary" disabled={busy || stale}>{t('Save as a draft')}</button>
         </footer>
         <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
       </form>
