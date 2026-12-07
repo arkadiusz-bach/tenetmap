@@ -153,13 +153,18 @@ function useDrafts(pid) {
 
 // The variant of the System's menu on the preview (?menu=a|b|c), kept in the browser so the app's own links keep it;
 // ?menu=0 goes back to the current menu. Only for comparing the variants before the owner picks one.
+// The address is read when the module loads, before the app tidies its query.
+const MENU_PARAM = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('menu');
+try {
+  if (MENU_PARAM != null) localStorage.setItem('tenetmap.menu', /^[abc]$/.test(MENU_PARAM) ? MENU_PARAM : '');
+} catch {
+  // the browser keeps nothing: the variant holds until the next reload
+}
 export function menuVariant() {
   try {
-    const q = new URLSearchParams(location.search).get('menu');
-    if (q != null) localStorage.setItem('tenetmap.menu', /^[abc]$/.test(q) ? q : '');
     return localStorage.getItem('tenetmap.menu') || '';
   } catch {
-    return '';
+    return /^[abc]$/.test(MENU_PARAM || '') ? MENU_PARAM : '';
   }
 }
 
