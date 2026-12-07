@@ -11,10 +11,12 @@
 !cmd/
 !internal/
 !tests/*.test.mjs
+!scripts/build.mjs
 web/app.js
 web/app.js.LEGAL.txt
 web/app.css
 web/app.css.LEGAL.txt
+web/assets/
 **/testdata/
 **/*_test.go
 # the shared tables the frontend tests read (tests/systemStates.test.mjs)
