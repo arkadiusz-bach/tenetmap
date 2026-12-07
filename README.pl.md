@@ -30,7 +30,7 @@ Port 8765 jest dostępny na pętli zwrotnej hosta. Pod adresem [/healthz](http:/
 1. Na mapie „Order system” wybierz strzałkę **Declined**. W panelu **Asystent** wybierz agenta **Demo lokalne** i wpisz „Dodaj ponowienie płatności po pierwszym odrzuceniu”. Przykładowa mapa jest po angielsku w obu językach interfejsu.
 2. Otwórz szkic. Wybierz na liście zmienioną strzałkę, rozwiń różnice jej pól i sprawdź nowy warunek. W drugiej karcie otwórz podstawowy adres mapy, aby równocześnie obejrzeć zatwierdzony przebieg.
 3. Zatwierdź wyświetloną wersję, odrzuć ją albo podaj autorowi uwagi. Po zatwierdzeniu druga karta odświeży się w ciągu kilku sekund. W historii projektu pojawią się autor, recenzent, czas i zestaw zmian.
-4. Wybierz **Nowy projekt**, wpisz nazwę i kroki, np. „Przyjęcie → Weryfikacja → Zakończenie”. Po przyjęciu szkicu projekt pojawi się w nawigacji.
+4. Wybierz **Nowy projekt** w menu projektu i wpisz nazwę. Projekt bez modelu usług otwiera się na stronie startowej z trzema kartami: założenia (dodaj pierwsze), tablica zadań i polecenie, które podłącza agenta przez MCP, z przyciskiem kopiowania. Gdy agent zapisze pierwszą usługę, startem projektu staje się System.
 
 ![Szkic w recenzji](docs/images/draft-review.webp)
 
@@ -138,7 +138,7 @@ Widok **Praca zespołu** grupuje zadania według wykonawców. Filtr **Czeka na m
 
 Okno zadania pokazuje **Historię i dziennik pracy**: zmiany stanu, wpisy agentów z `comment_task` (postęp, ustalenie, decyzja, podsumowanie), Twoje komentarze i czas pracy. Komentarz piszesz w edytorze z paskiem formatowania, a treść zapisuje się jako Markdown, który czytają też agenci. Tę samą oś czasu dla wszystkich zadań elementu pokazuje zakładka **Zadania** w inspektorze.
 
-Gdy mapa nie rozstrzyga decyzji, agent pyta właściciela przez `ask_owner`, zamiast zgadywać. Pytanie jest przypięte do elementu mapy albo zadania. Widać je w sekcji **Pytania do Ciebie** w widoku **Praca zespołu**, w zakładce **Zadania** inspektora i w oknie zadania. Odpowiedź wybierasz spośród propozycji agenta albo wpisujesz własną, a agent odczytuje ją przez `get_question`. **Zapisz jako założenie** przygotowuje z odpowiedzi szkic, który dopisuje założenie do elementu. Agentów wiąże ono dopiero po zatwierdzeniu szkicu.
+Gdy mapa nie rozstrzyga decyzji, agent pyta właściciela przez `ask_owner`, zamiast zgadywać. Pytanie jest przypięte do elementu mapy albo zadania. Widać je w sekcji **Pytania do Ciebie** w widoku **Praca zespołu**, w zakładce **Zadania** inspektora i w oknie zadania. Odpowiedź wybierasz spośród propozycji agenta albo wpisujesz własną, a agent odczytuje ją przez `get_question`. **Zapisz jako założenie** przygotowuje z odpowiedzi szkic, który dopisuje założenie do elementu, a gdy pytanie nie ma elementu (na przykład jest przypięte tylko do zadania), do założeń projektu. Agentów wiąże ono dopiero po zatwierdzeniu szkicu.
 
 ![Pytanie agenta w widoku Praca zespołu](docs/images/team-work.webp)
 
@@ -347,7 +347,7 @@ Aktualizacja Tenetmap zachowuje bazę. Migracje schematu działają przy pierwsz
 
 ### Przekazanie projektu: `tenetmap export --md`
 
-`tenetmap export --md docs/export` zapisuje projekt jako czytelne pliki dla kogoś bez waszego Tenetmap: `README.md` ze spisem, `assumptions.md` (każde założenie ze statusem, uzasadnieniem, następcą i zatwierdzonymi szkicami, które je zmieniły), `map.md` (elementy jako drzewo, ze strzałkami i przypiętymi zadaniami), `tasks.md` z plikiem na każde zadanie w `tasks/` (opis, kryterium odbioru, wynik, commity i cały dziennik z komentarzami i decyzjami), `history.md` (historia, szkice z decyzjami recenzji, pytania) oraz `project.json`, ten sam dokument co z `tenetmap export`, bez czasu eksportu. Wynik zależy tylko od danych projektu i ma stałą kolejność. Polecenie pisze tylko do pustego katalogu albo do wcześniejszego eksportu i usuwa pliki zadań, których już nie ma.
+`tenetmap export --md docs/export` zapisuje projekt jako czytelne pliki dla kogoś bez waszego Tenetmap: `README.md` ze spisem, `assumptions.md` (każde założenie ze statusem, uzasadnieniem, następcą i zatwierdzonymi szkicami, które je zmieniły), `map.md` (elementy jako drzewo, ze strzałkami i przypiętymi zadaniami), w projekcie z Systemem `system.md` (przegląd usług i każda wymiana krok po kroku jako diagramy Mermaid) oraz `system/` ze stroną każdego programu (wątki i funkcjonalności, każda z diagramem sekwencji swoich kroków), `tasks.md` z plikiem na każde zadanie w `tasks/` (opis, kryterium odbioru, wynik, commity i cały dziennik z komentarzami i decyzjami), `history.md` (historia, szkice z decyzjami recenzji, pytania) oraz `project.json`, ten sam dokument co z `tenetmap export`, bez czasu eksportu. Wynik zależy tylko od danych projektu i ma stałą kolejność. Polecenie pisze tylko do pustego katalogu albo do wcześniejszego eksportu i usuwa pliki zadań, których już nie ma.
 
 ```sh
 tenetmap export --project orders --md docs/export

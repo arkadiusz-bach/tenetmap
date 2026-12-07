@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
-import { freePosition } from './MapEditor.jsx';
-import { assumptionPlaces, featureGroups } from './systemEdit.mjs';
+import { assumptionPlaces, featureGroups, freePosition } from './systemEdit.mjs';
 
 // Editing what the System shows from the map (task T-28): the project's assumptions and the product functions.
 // Every save is a draft of the map, which opens over the System for a decision, the same way as on the old map.
@@ -70,7 +69,6 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
     } else {
       const label = form.label.trim();
       if (!label) return setError(t('Enter the assumption.'));
-      if (!form.parent) return setError(t('The project has no group of assumptions yet; add one on the map first.'));
       const values = {
         label,
         description: form.description.trim(),
@@ -78,8 +76,12 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
         superseded_by: form.status === 'superseded' && form.superseded_by ? form.superseded_by : null,
         rationale: form.rationale.trim() || null,
         decided: form.decided || null,
-        parent: form.parent,
+        parent: form.parent || null,
       };
+      // The first assumption of a project without a group of them brings the group along in the same draft.
+      const hub = form.parent || node ? [] : [{ op: 'add', kind: 'node', id: crypto.randomUUID(),
+        values: { label: t('Assumptions'), type: 'group', x: Math.max(0, ...project.nodes.filter((n) => !n.parent).map((n) => (n.x || 0) + 400)), y: 0 } }];
+      if (hub.length) values.parent = hub[0].id;
       if (node) {
         // Only real changes go into the draft, so an untouched field stays out of the diff.
         for (const key of Object.keys(values)) if ((node[key] ?? null) === values[key] || (key === 'description' && (node[key] || '') === values[key])) delete values[key];
@@ -88,7 +90,7 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
         reason = t('Change the assumption “{label}”', { label });
       } else {
         const peers = project.nodes.filter((n) => (n.parent ?? null) === form.parent);
-        operations = [{ op: 'add', kind: 'node', id: crypto.randomUUID(), values: { ...values, type: 'assumption', assumptions: [], ...freePosition(peers) } }];
+        operations = [...hub, { op: 'add', kind: 'node', id: crypto.randomUUID(), values: { ...values, type: 'assumption', assumptions: [], ...freePosition(peers) } }];
         reason = t('Add the assumption “{label}”', { label });
       }
     }

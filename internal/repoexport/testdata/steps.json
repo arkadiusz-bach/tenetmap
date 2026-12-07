@@ -653,5 +653,298 @@
    }
   },
   "lang": "pl"
+ },
+ {
+  "fn": "store.propose_units",
+  "args": {
+   "project_id": "orders",
+   "units": {
+    "format": "tenetmap-units/1",
+    "about": "A small model of the shop",
+    "commit": "abc1234",
+    "participants": {
+     "buyer": {
+      "n": "Buyer",
+      "s": "a person",
+      "svc": "buyer"
+     },
+     "web": {
+      "n": "Shop \"front\"",
+      "s": "browser",
+      "svc": "web"
+     },
+     "api": {
+      "n": "API <v2>",
+      "s": "server",
+      "svc": "srv"
+     },
+     "db": {
+      "n": "Database",
+      "s": "file",
+      "svc": "db"
+     }
+    },
+    "project": {
+     "name": "Shop"
+    },
+    "services": [
+     {
+      "id": "web",
+      "n": "Shop \"front\"",
+      "k": "usluga",
+      "tech": "React | Vite",
+      "v": "kod",
+      "x": 0,
+      "y": 0,
+      "w": 200,
+      "h": 120,
+      "procs": [
+       {
+        "id": "page",
+        "n": "process: browser",
+        "threads": [
+         {
+          "id": "main",
+          "n": "Main thread",
+          "d": "One JS thread.",
+          "f": [
+           "web-buy"
+          ],
+          "v": "kod"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "srv",
+      "n": "API <v2>",
+      "k": "usluga",
+      "tech": "Go",
+      "v": "plan",
+      "x": 300,
+      "y": 0,
+      "w": 200,
+      "h": 120,
+      "procs": [
+       {
+        "id": "serve",
+        "n": "process: server",
+        "threads": [
+         {
+          "id": "http",
+          "n": "Requests",
+          "f": [
+           "srv-order"
+          ],
+          "v": "plan"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "db",
+      "n": "Database",
+      "k": "dane",
+      "x": 600,
+      "y": 0,
+      "w": 120,
+      "h": 80
+     },
+     {
+      "id": "buyer",
+      "n": "Buyer",
+      "k": "zewn",
+      "x": -300,
+      "y": 0,
+      "w": 120,
+      "h": 80
+     },
+     {
+      "id": "shared",
+      "n": "Shared code",
+      "k": "lib",
+      "x": 0,
+      "y": 300,
+      "w": 120,
+      "h": 80
+     }
+    ],
+    "functions": [
+     {
+      "id": "web-buy",
+      "svc": "web",
+      "th": "main",
+      "n": "Buy a thing",
+      "entry": "buy() in cart.js",
+      "v": "kod",
+      "goal": "The buyer pays; the order is saved.",
+      "lanes": [
+       "buyer",
+       "web",
+       "api"
+      ],
+      "steps": [
+       {
+        "n": "Click #buy",
+        "lane": "web",
+        "d": "The buyer clicks; the page sends the cart.",
+        "seq": [
+         [
+          "buyer",
+          "web",
+          "click \"Buy\""
+         ],
+         [
+          "web",
+          "api",
+          "POST /orders; cart"
+         ]
+        ],
+        "as": [],
+        "v": "kod"
+       },
+       {
+        "n": "Show the result",
+        "lane": "web",
+        "d": "",
+        "seq": [
+         [
+          "api",
+          "web",
+          "201 <created>",
+          1
+         ],
+         [
+          "web",
+          "buyer",
+          "thank you",
+          "0",
+          "alt"
+         ]
+        ],
+        "as": [],
+        "v": "zal"
+       }
+      ]
+     },
+     {
+      "id": "srv-order",
+      "svc": "srv",
+      "th": "http",
+      "n": "Save an order",
+      "entry": "",
+      "v": "plan",
+      "goal": "",
+      "lanes": [
+       "api",
+       "db"
+      ],
+      "steps": [
+       {
+        "n": "Write",
+        "lane": "api",
+        "d": "Insert the order.",
+        "seq": [
+         [
+          "api",
+          "db",
+          "INSERT"
+         ]
+        ],
+        "as": [],
+        "v": "plan"
+       },
+       {
+        "n": "Answer",
+        "lane": "api",
+        "d": "",
+        "as": [],
+        "v": "plan"
+       }
+      ]
+     }
+    ],
+    "sync": [],
+    "exchanges": [
+     {
+      "id": "x-buyer-web",
+      "a": "buyer",
+      "b": "web",
+      "pr": "clicks",
+      "w": "choices | payments"
+     },
+     {
+      "id": "x-web-srv",
+      "a": "web",
+      "b": "srv",
+      "pr": "HTTP #1",
+      "w": "orders"
+     },
+     {
+      "id": "x-srv-db",
+      "a": "srv",
+      "b": "db",
+      "pr": "",
+      "w": "rows"
+     }
+    ],
+    "scenarios": [
+     {
+      "id": "order",
+      "n": "An order from click to row",
+      "d": "The whole way of an order.",
+      "lanes": [
+       "buyer",
+       "web",
+       "api",
+       "db"
+      ],
+      "m": [
+       [
+        "buyer",
+        "web",
+        "click",
+        "web-buy",
+        1
+       ],
+       [
+        "web",
+        "api",
+        "POST /orders",
+        "web-buy",
+        1
+       ],
+       [
+        "api",
+        "db",
+        "INSERT",
+        "srv-order",
+        1
+       ],
+       [
+        "api",
+        "web",
+        "201",
+        "web-buy",
+        2,
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   "actor": "Codex",
+   "reason": "Model of the shop"
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "repo_export.files",
+  "args": {
+   "project_id": "orders"
+  },
+  "lang": "en"
  }
 ]

@@ -2,17 +2,16 @@
 
 Grouped by status; To do is in the order agents take the work. Each task has its own file with the description, the acceptance criterion and the log.
 
-## In progress (5)
+## In progress (4)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
-| [Wyłączyć approve w put_units po przebudowie](tasks/T-24.md) `T-24` | Claude · zgodność z kodem |  | [Mapę zmienia tylko zatwierdzenie człowieka](map.md#z-czlowiek-zatwierdza), [Każdy agent ma własny token](map.md#z-token), [unit:u-srv](map.md#unit:u-srv) |
 | [Przepisać backend i CLI z Pythona na Go](tasks/t-backend-go.md) `t-backend-go` | Claude · Go | medium | [React, jeden serwer Go, SQLite](map.md#z-stos), [Docker Compose](map.md#wy-docker), [CI w GitHub Actions](map.md#wy-ci), [unit:u-ci](map.md#unit:u-ci) |
 | [Wiki: czytelna strona po oddaleniu](tasks/t-wiki-widok-z-daleka.md) `t-wiki-widok-z-daleka` | Claude · widoki | high | [Przegląd projektu](map.md#mapa-przeglad) |
 | [Wiki od usług do kroków: jedna spójna wersja prototypu](tasks/t-wiki-od-uslug-do-krokow.md) `t-wiki-od-uslug-do-krokow` | Claude · widoki | high | [Przegląd projektu](map.md#mapa-przeglad) |
-| [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md) `t-blad-put-units-500` | Claude · zgodność z kodem | high | [unit:t-srv-http](map.md#unit:t-srv-http), [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Etap 1: narzędzia MCP dla jednego elementu Systemu (list_units, get_unit, propose_unit_change)](tasks/t-etap1-narzedzia-elementu.md) `t-etap1-narzedzia-elementu` | Claude · zgodność z kodem | high | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft), [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules), [unit:t-srv-http](map.md#unit:t-srv-http), [System i kod są zgodne w obie strony](map.md#z-kod-zgodny) |
 
-## To review (14)
+## To review (18)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
@@ -30,8 +29,18 @@ Grouped by status; To do is in the order agents take the work. Each task has its
 | [Ocena Systemu i plan zgodności kod ↔ System](tasks/t-ocena-systemu-kod.md) `t-ocena-systemu-kod` | Claude · zgodność z kodem |  | [unit:f-web-wiki](map.md#unit:f-web-wiki), [unit:f-cli-scan](map.md#unit:f-cli-scan), [Powiązania kodu i PR są odłożone](map.md#z-kod-odlozony) |
 | [Błąd: kotwica unit: omija zabezpieczenia zadań](tasks/t-blad-kotwica-unit.md) `t-blad-kotwica-unit` | Claude · zgodność z kodem |  | [unit:k-srv-http-claim-3](map.md#unit:k-srv-http-claim-3), [unit:k-srv-http-result-3](map.md#unit:k-srv-http-result-3), [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules), [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
 | [Błąd: zapis całego modelu gubi kroki i listy](tasks/t-blad-zapis-modelu.md) `t-blad-zapis-modelu` | Claude · zgodność z kodem |  | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Błąd: historia elementu pomija usunięte kroki](tasks/t-blad-historia-elementu.md) `t-blad-historia-elementu` | Claude · zgodność z kodem |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
+| [Błąd: krok pokazuje odnośnik funkcjonalności zamiast własnego](tasks/t-blad-odnosnik-kroku.md) `t-blad-odnosnik-kroku` | Claude · zgodność z kodem |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
+| [Błąd: opisy narzędzi MCP przeczą sobie w sprawie założeń Systemu](tasks/t-blad-opisy-narzedzi-system.md) `t-blad-opisy-narzedzi-system` | Claude · zgodność z kodem |  | [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules) |
+| [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md) `t-blad-put-units-500` | Claude · zgodność z kodem | high | [unit:t-srv-http](map.md#unit:t-srv-http), [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
 
-## To do (68)
+## Blocked (1)
+
+| Task | Assignee | Priority | Map elements |
+|---|---|---|---|
+| [Błąd: wpisy modelu Systemu niezgodne z kodem](tasks/t-blad-wpisy-modelu.md) `t-blad-wpisy-modelu` | Claude · zgodność z kodem |  | [unit:f-srv-main-start](map.md#unit:f-srv-main-start), [unit:f-srv-http-api](map.md#unit:f-srv-http-api), [unit:f-srv-login-codex](map.md#unit:f-srv-login-codex), [unit:f-web-open](map.md#unit:f-web-open), [unit:u-hdr](map.md#unit:u-hdr) |
+
+## To do (67)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
@@ -89,20 +98,19 @@ Grouped by status; To do is in the order agents take the work. Each task has its
 | [Stany założeń usług zgodne z kodem](tasks/T-21.md) `T-21` |  |  | [unit:u-srv](map.md#unit:u-srv), [unit:u-hdr](map.md#unit:u-hdr), [unit:u-cli](map.md#unit:u-cli), [unit:u-db](map.md#unit:u-db), [unit:u-web](map.md#unit:u-web) |
 | [„Zapisz jako założenie” i pole recenzenta zadania](tasks/T-22.md) `T-22` |  |  | [Odpowiedź wiąże dopiero jako założenie](map.md#z-odpowiedz), [Wynik zadania odbiera człowiek](map.md#z-odbior) |
 | [Widok startowy w projekcie bez kodu](tasks/T-23.md) `T-23` |  |  | [Narzędzie ogólnego zastosowania](map.md#z-ogolne), [unit:u-web](map.md#unit:u-web) |
+| [Wyłączyć approve w put_units po przebudowie](tasks/T-24.md) `T-24` |  |  | [Mapę zmienia tylko zatwierdzenie człowieka](map.md#z-czlowiek-zatwierdza), [Każdy agent ma własny token](map.md#z-token), [unit:u-srv](map.md#unit:u-srv) |
 | [Przypisywanie funkcji produktu do elementów Systemu ze strony](tasks/T-25.md) `T-25` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
 | [Kliknięcie Asystenta przełącza na starą mapę projektu](tasks/T-26.md) `T-26` |  |  | [unit:f-web-asst](map.md#unit:f-web-asst) |
 | [Usunąć UI starej mapy projektu](tasks/T-27.md) `T-27` |  |  | [unit:f-web-open](map.md#unit:f-web-open) |
 | [Edycja założeń i funkcji produktu w Systemie](tasks/T-28.md) `T-28` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
 | [Historia całego projektu w Systemie](tasks/T-29.md) `T-29` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
 | [Projekty orders i crease-android-start: przenieść do Systemu albo usunąć](tasks/T-30.md) `T-30` |  |  | [unit:u-srv](map.md#unit:u-srv) |
-| [Błąd: historia elementu pomija usunięte kroki](tasks/t-blad-historia-elementu.md) `t-blad-historia-elementu` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
-| [Błąd: krok pokazuje odnośnik funkcjonalności zamiast własnego](tasks/t-blad-odnosnik-kroku.md) `t-blad-odnosnik-kroku` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
-| [Błąd: wpisy modelu Systemu niezgodne z kodem](tasks/t-blad-wpisy-modelu.md) `t-blad-wpisy-modelu` |  |  | [unit:f-srv-main-start](map.md#unit:f-srv-main-start), [unit:f-srv-http-api](map.md#unit:f-srv-http-api), [unit:f-srv-login-codex](map.md#unit:f-srv-login-codex), [unit:f-web-open](map.md#unit:f-web-open), [unit:u-hdr](map.md#unit:u-hdr) |
-| [Błąd: opisy narzędzi MCP przeczą sobie w sprawie założeń Systemu](tasks/t-blad-opisy-narzedzi-system.md) `t-blad-opisy-narzedzi-system` |  |  | [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules) |
 | [Niewygoda: lista weryfikacji bez filtra stanu i bez akcji](tasks/t-niewygoda-weryfikacja-lista.md) `t-niewygoda-weryfikacja-lista` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
 | [Niewygoda: legenda stanów na stronach bez stanów](tasks/t-niewygoda-legenda-stanow.md) `t-niewygoda-legenda-stanow` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
 | [Przykładowe dane aplikacji w repo jako kontekst dla agentów](tasks/T-31.md) `T-31` |  |  | [unit:u-cli](map.md#unit:u-cli) |
 | [Intuicyjne przejścia między diagramami Systemu](tasks/T-32.md) `T-32` |  |  | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
+| [Etap 1: stan życia elementu oddzielony od stanu weryfikacji](tasks/t-etap1-stan-zycia.md) `t-etap1-stan-zycia` |  | medium | [unit:f-web-wiki](map.md#unit:f-web-wiki), [unit:t-srv-http](map.md#unit:t-srv-http), [System i kod są zgodne w obie strony](map.md#z-kod-zgodny) |
+| [Etap 1: ręczna edycja pól elementu Systemu w panelu, przez szkic](tasks/t-etap1-edycja-w-panelu.md) `t-etap1-edycja-w-panelu` |  | medium | [unit:f-web-wiki](map.md#unit:f-web-wiki), [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
 
 ## Done (11)
 

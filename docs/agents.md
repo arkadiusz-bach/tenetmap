@@ -150,7 +150,7 @@ When the map and the assumptions do not settle a decision, an agent does not gue
 
 The person answers in the app or closes the question without an answer. The agent reads the state and the answer with `get_question` or `list_questions` with `mine: true`, and also sees the questions at an element in `get_element_context`. Until then it does the work that does not depend on the answer.
 
-An answer points the way but is not an assumption. It binds agents only when the person adds it to the map. **Save as an assumption** prepares such a draft, and the assumption binds once the draft is approved.
+An answer points the way but is not an assumption. It binds agents only when the person adds it to the map. **Save as an assumption** prepares such a draft (an assumption of the element, or of the project when the question has no element), and the assumption binds once the draft is approved.
 
 ## Assumption status
 

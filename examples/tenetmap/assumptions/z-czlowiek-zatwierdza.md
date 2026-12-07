@@ -27,7 +27,7 @@ Mapa jest źródłem prawdy dla założeń projektu i agenci się do niej stosuj
 - Nowy kod, który zmienia mapę, ma iść przez `store.Propose` i `store.Decide`, a nie zapisywać dokument projektu bezpośrednio.
 
 ## Granice i wyjątki
-- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
+- **Świadomy, tymczasowy wyjątek.** Narzędzie MCP `put_units` z `approve: true` pozwala agentowi od razu zatwierdzić zmianę Systemu. Właściciel zdecydował 2026-12-07, że ten wyjątek zostaje na czas przebudowy Systemu, i potwierdził to ponownie tego samego dnia o 14:11 CET, po rekomendacji planu zgodności kodu i Systemu, żeby wyłączyć go wcześniej; jego wyłączenie opisuje zadanie T-24 („Wyłączyć approve w put_units po przebudowie”).
 - Wyjątek w kodzie: narzędzie MCP `put_units` (model usług, czyli System) z `approve: true` tworzy szkic i od razu go zatwierdza w imieniu agenta, z potwierdzeniem zmiany założeń ustawionym na stałe. Opis narzędzia mówi, że właściciel pozwala na to na czas przebudowy Systemu; szkic, wersja i decyzja zostają w historii. Dokumentacja tego wyjątku nie opisuje. To samo robi przeniesienie projektu do Systemu z przeglądarki (`/api/projects/{id}/units/migrate` z `approve`), ale tam decyduje człowiek.
 - Zadania nie są częścią diagramu: właściciel zmienia je bezpośrednio na tablicy, a agenci przez narzędzia zadań. Szkic mapy może zmienić u zadania tylko `anchors`.
 - Lokalna aplikacja działa bez logowania: każdy, kto otworzy jej adres w przeglądarce, ma uprawnienia właściciela.

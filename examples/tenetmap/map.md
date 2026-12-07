@@ -1,6 +1,6 @@
 # Map of Tenetmap
 
-Revision 13. Elements nest as on the map; arrows are listed at the element they start from. Assumptions are described in [assumptions.md](assumptions.md).
+Revision 16. Elements nest as on the map; arrows are listed at the element they start from. Assumptions are described in [assumptions.md](assumptions.md).
 
 <a id="ag"></a>
 ## Agenci i MCP
@@ -718,7 +718,8 @@ Do czego służy Tenetmap i czego nie robi.
     - assumption [Jedna główna mapa projektu](assumptions.md#z-jedna-mapa) `z-jedna-mapa`
     - assumption [Narzędzie ogólnego zastosowania](assumptions.md#z-ogolne) `z-ogolne`
     - assumption [Samodzielny projekt open source](assumptions.md#z-open-source) `z-open-source`
-    - assumption [Powiązania kodu i PR są odłożone](assumptions.md#z-kod-odlozony) `z-kod-odlozony`
+    - assumption [Powiązania kodu i PR są odłożone](assumptions.md#z-kod-odlozony) `z-kod-odlozony` (superseded)
+    - assumption [System i kod są zgodne w obie strony](assumptions.md#z-kod-zgodny) `z-kod-zgodny`
 
 <a id="zg-mapa"></a>
 ### Mapa i interfejs
