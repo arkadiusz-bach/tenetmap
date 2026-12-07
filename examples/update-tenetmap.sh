@@ -19,8 +19,8 @@ if grep -rIoE '(~|/home/[A-Za-z0-9._-]+)/[A-Za-z0-9_-][A-Za-z0-9._-]*' examples/
   echo "examples/tenetmap holds a home path; add its folder to anonymize.py." >&2
   found=1
 fi
-# A token mixes digits with upper and lower case letters; names of tests and hex IDs do not.
-if grep -rIhoE '[A-Za-z0-9_+=-]{32,}' examples/tenetmap | grep '[0-9]' | grep '[A-Z]' | grep '[a-z]' | head -5 | grep .; then
+# A token mixes digits with upper and lower case letters; hex IDs do not, and names of Go tests (Test…) are skipped.
+if grep -rIhoE '[A-Za-z0-9_+=-]{32,}' examples/tenetmap | grep -v '^Test' | grep '[0-9]' | grep '[A-Z]' | grep '[a-z]' | head -5 | grep .; then
   echo "examples/tenetmap holds a long string that may be a token; check it before committing." >&2
   found=1
 fi
