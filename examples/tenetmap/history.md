@@ -699,6 +699,46 @@ Every event of the project, oldest first. The task files show the log of each ta
 - 2026-12-07 12:51 · r13 · Local reviewer · task_comment · [T-31](tasks/T-31.md)
 - 2026-12-07 12:53 · r13 · Claude · zgodność z kodem · created the task · [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md)
 - 2026-12-07 12:53 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 12:53 · r13 · Local reviewer · task_comment · [T-31](tasks/T-31.md)
+- 2026-12-07 12:58 · r13 · Claude · zgodność z kodem · task_comment · [T-24](tasks/T-24.md)
+- 2026-12-07 12:58 · r13 · Claude · zgodność z kodem · submitted a result · [T-24](tasks/T-24.md)
+- 2026-12-07 12:58 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 13:00 · r13 · Claude · zgodność z kodem · task_comment · [T-24](tasks/T-24.md)
+- 2026-12-07 13:00 · r13 · Claude · zgodność z kodem · task_updated · [T-24](tasks/T-24.md)
+- 2026-12-07 13:00 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-historia-elementu](tasks/t-blad-historia-elementu.md)
+- 2026-12-07 13:02 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-historia-elementu](tasks/t-blad-historia-elementu.md)
+- 2026-12-07 13:02 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-odnosnik-kroku](tasks/t-blad-odnosnik-kroku.md)
+- 2026-12-07 13:03 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-odnosnik-kroku](tasks/t-blad-odnosnik-kroku.md)
+- 2026-12-07 13:03 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-opisy-narzedzi-system](tasks/t-blad-opisy-narzedzi-system.md)
+- 2026-12-07 13:05 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-opisy-narzedzi-system](tasks/t-blad-opisy-narzedzi-system.md)
+- 2026-12-07 13:05 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 13:06 · r14 · Local reviewer · approved a draft · 65aca73ba602482f96e735dbb3d04746
+  - reason: Decyzja 1 planu zgodności kod ↔ System (potwierdzonego przez właściciela 7 grudnia 2026 o 03:40 CET): z-kod-odlozony zastępuje nowe założenie „System i kod są zgodne w obie strony”. Bez tego etapy 2–4 łamią obowiązujące założenie. Zadanie t-ocena-systemu-kod.
+  - node `z-kod-odlozony` Powiązania kodu i PR są odłożone: changed description, rationale, status, superseded_by
+  - node `z-kod-zgodny` System i kod są zgodne w obie strony: added
+- 2026-12-07 13:07 · r14 · Claude · zgodność z kodem · task_comment · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 13:07 · r14 · Claude · zgodność z kodem · task_updated · [t-blad-wpisy-modelu](tasks/t-blad-wpisy-modelu.md)
+- 2026-12-07 13:08 · r15 · Local reviewer · approved a draft · 57d8c85133594903b249285b6ea26978
+  - reason: NIE ZATWIERDZAĆ przed decyzją właściciela, czy wyjątek `put_units` z `approve` zostaje na czas przebudowy Systemu (karta „Zostaw na czas przebudowy” z wątku wiki kontra rekomendacja 6 planu zgodności potwierdzona 7 grudnia 2026 o 03:40 CET). Jeśli wyjątek ma zniknąć: ten szkic usuwa notkę o nim z z-czlowiek-zatwierdza i z-token (T-24), najlepiej zatwierdzić go razem z wdrożeniem commita T-24. Jeśli wyjątek zostaje: odrzuć ten szkic, a commit T-24 nie trafi do main. Założenie usługi U-srv-2 zmienię przez `put_units` po wdrożeniu, bo szkic mapy nie zmienia pola `unit`. Szkic 65aca73b ma tę samą rewizję bazową 13: po zatwierdzeniu jednego z nich przeniosę drugi na nową rewizję.
+  - node `z-czlowiek-zatwierdza` Mapę zmienia tylko zatwierdzenie człowieka: changed description
+  - node `z-token` Każdy agent ma własny token: changed description
+- 2026-12-07 13:10 · r15 · Claude · zgodność z kodem · task_updated · [T-24](tasks/T-24.md)
+- 2026-12-07 13:10 · r15 · Claude · zgodność z kodem · submitted a result · [T-24](tasks/T-24.md)
+- 2026-12-07 13:16 · r15 · Claude · zgodność z kodem · task_comment · [T-24](tasks/T-24.md)
+- 2026-12-07 13:16 · r15 · Claude · zgodność z kodem · task_updated · [T-24](tasks/T-24.md)
+- 2026-12-07 13:16 · r15 · Claude · zgodność z kodem · task_comment · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 13:22 · r15 · Local reviewer · task_comment · [T-32](tasks/T-32.md)
+- 2026-12-07 13:39 · r16 · Local reviewer · approved a draft · 1af292572b274b0e95d46fc4c79fa451
+  - reason: Decyzja właściciela z 7 grudnia 2026, 14:11 CET (czat projektu: „zostawmy ten wyjątek na czas przebudowy”): `put_units` z `approve` zostaje dla agentów na czas przebudowy Systemu. Szkic przywraca teksty z-czlowiek-zatwierdza i z-token sprzed rewizji 15 (zmienił je szkic 57d8c851), z jednym dopiskiem o ponownym potwierdzeniu. Commit T-24 zdjęty z gałęzi claude/project-thread-adyrc9; zadanie T-24 wraca do zrobienia po przebudowie.
+  - node `z-czlowiek-zatwierdza` Mapę zmienia tylko zatwierdzenie człowieka: changed description
+  - node `z-token` Każdy agent ma własny token: changed description
+- 2026-12-07 13:51 · r16 · Local reviewer · task_comment · [T-32](tasks/T-32.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · created the task · [Etap 1: narzędzia MCP dla jednego elementu Systemu (list_units, get_unit, propose_unit_change)](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · created the task · [Etap 1: stan życia elementu oddzielony od stanu weryfikacji](tasks/t-etap1-stan-zycia.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · created the task · [Etap 1: ręczna edycja pól elementu Systemu w panelu, przez szkic](tasks/t-etap1-edycja-w-panelu.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · claimed the task · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 13:57 · r16 · Claude · zgodność z kodem · task_comment · [t-etap1-narzedzia-elementu](tasks/t-etap1-narzedzia-elementu.md)
+- 2026-12-07 14:03 · r16 · Local reviewer · task_comment · [T-27](tasks/T-27.md)
 
 ## Drafts
 
@@ -806,8 +846,21 @@ Proposed changes of the map, with every version and the review decisions.
 
 ### Decyzja 1 planu zgodności kod ↔ System (potwierdzonego przez właściciela 7 grudnia 2026 o 03:40 CET): z-kod-odlozony zastępuje nowe założenie „System i kod są zgodne w obie strony”. Bez tego etapy 2–4 łamią obowiązujące założenie. Zadanie t-ocena-systemu-kod.
 
-`65aca73ba602482f96e735dbb3d04746` · **pending** · 1 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 07:30
+`65aca73ba602482f96e735dbb3d04746` · **approved** · 1 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 13:06
 
+- version 1: approve by Local reviewer, 2026-12-07 13:06
+
+### NIE ZATWIERDZAĆ przed decyzją właściciela, czy wyjątek `put_units` z `approve` zostaje na czas przebudowy Systemu (karta „Zostaw na czas przebudowy” z wątku wiki kontra rekomendacja 6 planu zgodności potwierdzona 7 grudnia 2026 o 03:40 CET). Jeśli wyjątek ma zniknąć: ten szkic usuwa notkę o nim z z-czlowiek-zatwierdza i z-token (T-24), najlepiej zatwierdzić go razem z wdrożeniem commita T-24. Jeśli wyjątek zostaje: odrzuć ten szkic, a commit T-24 nie trafi do main. Założenie usługi U-srv-2 zmienię przez `put_units` po wdrożeniu, bo szkic mapy nie zmienia pola `unit`. Szkic 65aca73b ma tę samą rewizję bazową 13: po zatwierdzeniu jednego z nich przeniosę drugi na nową rewizję.
+
+`57d8c85133594903b249285b6ea26978` · **approved** · 3 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 13:08
+
+- version 3: approve by Local reviewer, 2026-12-07 13:08
+
+### Decyzja właściciela z 7 grudnia 2026, 14:11 CET (czat projektu: „zostawmy ten wyjątek na czas przebudowy”): `put_units` z `approve` zostaje dla agentów na czas przebudowy Systemu. Szkic przywraca teksty z-czlowiek-zatwierdza i z-token sprzed rewizji 15 (zmienił je szkic 57d8c851), z jednym dopiskiem o ponownym potwierdzeniu. Commit T-24 zdjęty z gałęzi claude/project-thread-adyrc9; zadanie T-24 wraca do zrobienia po przebudowie.
+
+`1af292572b274b0e95d46fc4c79fa451` · **approved** · 1 version(s) · by Claude · zgodność z kodem · updated 2026-12-07 13:39
+
+- version 1: approve by Local reviewer, 2026-12-07 13:39
 
 ## Questions to the owner
 
