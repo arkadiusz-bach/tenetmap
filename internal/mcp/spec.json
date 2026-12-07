@@ -86,7 +86,7 @@
   },
   {
    "name": "get_rules",
-   "description": "Read the binding project assumptions (rules). Call this before planning or changing code. Without filters it returns a compact index: id, label, group_id, path and changed_revision of every rule. ids accepts rule ids or group ids (any node that contains rules) and returns the full text (description, assumptions); it also accepts the address of an element of the System (u-<service>, t-<service>-<thread>, f-<function>, k-<step>) and then returns, under system, the assumptions of that element and of everything below it, each with its level (service or step) and path. query searches the rule text and returns full text of matches. full returns full text for the whole selection. since_revision lists only rules whose text changed after that revision, plus removed rules; use it with the revision you started from to see what changed while you worked. Never change or work around a rule on your own: ask a human or submit propose_map_change.",
+   "description": "Read the binding project assumptions (rules). Call this before planning or changing code. Without filters it returns a compact index: id, label, group_id, path and changed_revision of every rule. ids accepts rule ids or group ids (any node that contains rules) and returns the full text (description, assumptions); it also accepts the address of an element of the System (u-<service>, t-<service>-<thread>, f-<function>, k-<step>), with or without the prefix unit:, and then returns, under system, the assumptions that bind work there: those of that element, of the elements above it and of everything below it, each with its level (service or step) and path. query searches the rule text and returns full text of matches. full returns full text for the whole selection. since_revision lists only rules whose text changed after that revision, plus removed rules; use it with the revision you started from to see what changed while you worked. Never change or work around a rule on your own: ask a human or submit propose_map_change.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -122,7 +122,7 @@
   },
   {
    "name": "check_change",
-   "description": "Before you change code or the map, describe the planned change in a sentence or two. Returns the binding rules it may touch, ranked, with the matching fragments, and the assumptions written on the map elements you pass in element_ids (for example a task's anchors, or System addresses such as k-<step>) and on the elements above them. Rule ids quoted in the description are always included. It matches words; it does not judge compliance: read the listed rules with get_rules (ids) and check your plan against them. If the plan contradicts a rule, stop and ask a human or submit propose_map_change. limit caps the number of rules (default 8, at most 30).",
+   "description": "Before you change code or the map, describe the planned change in a sentence or two. Returns the binding rules it may touch, ranked, with the matching fragments, and the assumptions written on the map elements you pass in element_ids (for example a task's anchors, or System addresses such as k-<step> or unit:k-<step>) and on the elements above them; for an element of the System also on the elements below it. Rule ids quoted in the description are always included. It matches words; it does not judge compliance: read the listed rules with get_rules (ids) and check your plan against them. If the plan contradicts a rule, stop and ask a human or submit propose_map_change. limit caps the number of rules (default 8, at most 30).",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -176,7 +176,7 @@
   },
   {
    "name": "put_units",
-   "description": "Propose a new version of the project's model by services, for example after you confirmed elements in the code (v: kod with ref file:line) or after a change of the code moved them. The model lives in the map, so the call creates a draft of the map with the changed elements, reviewed like any proposal; approve: true accepts it at once while the owner allows that during the rebuild of the System. Send the whole model as get_units returned it, with your changes, expected_revision set to the revision you read and a short reason; a map changed by someone else in the meantime is rejected, then read it again and repeat your change. Keep the addresses (ids) of existing elements, steps included: tasks are pinned to them. The model does not hold binding assumptions: change those with propose_map_change.",
+   "description": "Propose a new version of the project's model by services, for example after you confirmed elements in the code (v: kod with ref file:line) or after a change of the code moved them. The model lives in the map, so the call creates a draft of the map with the changed elements, reviewed like any proposal; approve: true accepts it at once while the owner allows that during the rebuild of the System. Send the model as get_units returned it, with your changes, expected_revision set to the revision you read and a short reason; a map changed by someone else in the meantime is rejected, then read it again and repeat your change. A part you leave out (a list such as scenarios, or a field such as participants) stays as the map has it, and the answer names it under kept; an empty list removes every element of that list. Keep the addresses (ids) of existing elements, steps included: tasks are pinned to them. Give a new step its own id k-<function>-<word>; a step without an id takes k-<function>-<place> only when no other step has that address. States v are kod, plan, zal or brak, the lane of a step is one of its function's lanes, and commit is the hash of the commit the model describes. The assumptions of services and steps (as) are binding like those of the project, and put_units changes them as part of the model; the project's assumptions are not written from the model: change those with propose_map_change.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -211,7 +211,7 @@
   },
   {
    "name": "get_element_context",
-   "description": "Read a node or edge with its group path, node actors, neighbors, element assumptions, project_assumptions and linked work: tasks and questions to the owner.",
+   "description": "Read a node or edge with its group path, node actors, neighbors, element assumptions, project_assumptions and linked work: tasks and questions to the owner. An element of the System can be named by its anchor unit:<address>; the tasks are those pinned to it in either form.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -296,7 +296,7 @@
   },
   {
    "name": "create_task",
-   "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
+   "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units; once the project has its System on the map, the address must be one of its elements). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -574,7 +574,7 @@
   },
   {
    "name": "record_result",
-   "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
+   "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
    "inputSchema": {
     "type": "object",
     "properties": {

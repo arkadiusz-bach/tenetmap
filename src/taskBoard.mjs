@@ -2,6 +2,9 @@
 // Tested in tests/taskBoard.test.mjs.
 import { language, t } from './i18n.mjs';
 import { memberByName, waitsFor } from './team.mjs';
+import { anchorAddress } from './system.mjs';
+
+const SYSTEM_ROOT = 'system'; // the node that holds the System of a project (store.SystemRoot)
 
 // Columns in the order of the work.
 export const COLUMNS = ['todo', 'in_progress', 'blocked', 'review', 'done'];
@@ -93,12 +96,13 @@ export function projectLabels(tasks) {
   return [...names.values()].sort((a, b) => a.localeCompare(b, language));
 }
 
-// The top of the map above the first element a task is pinned to: the part of the project it belongs to.
+// The top of the map above the first element a task is pinned to: the part of the project it belongs to. In the
+// System that is the service, below the root of the System; an anchor names its element in either form.
 export function areaOf(task, elements) {
-  let element = elements.get(task.anchors?.[0]);
+  let element = elements.get(anchorAddress(task.anchors?.[0]));
   if (element?.source) element = elements.get(element.source);
   const seen = new Set();
-  while (element?.parent && elements.has(element.parent) && !seen.has(element.id)) {
+  while (element?.parent && elements.has(element.parent) && element.parent !== SYSTEM_ROOT && !seen.has(element.id)) {
     seen.add(element.id);
     element = elements.get(element.parent);
   }

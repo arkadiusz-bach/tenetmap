@@ -87,6 +87,16 @@ test('rows by assignee, priority and map area', () => {
   assert.equal(areaOf(tasks[1], elements).label, 'Shop');
   assert.equal(areaOf(tasks[3], elements).label, 'Shop');
   assert.equal(areaOf(tasks[4], elements), null);
+  // In the System the area is the service, and an anchor unit:<address> names its element.
+  const system = new Map([
+    ['system', { id: 'system', label: 'System' }],
+    ['u-srv', { id: 'u-srv', label: 'Server', parent: 'system' }],
+    ['t-srv-http', { id: 't-srv-http', label: 'HTTP', parent: 'u-srv' }],
+    ['f-claim', { id: 'f-claim', label: 'Claim', parent: 't-srv-http' }],
+  ]);
+  assert.equal(areaOf({ anchors: ['unit:f-claim'] }, system).label, 'Server');
+  assert.equal(areaOf({ anchors: ['f-claim'] }, system).label, 'Server');
+  assert.equal(areaOf({ anchors: ['unit:f-gone'] }, system), null);
   const byArea = lanesOf(tasks, 'area', { elements });
   assert.deepEqual(byArea.map(([key, , list]) => [key, list.length]), [['shop', 3], ['', 3]]);
   assert.deepEqual(laneChange(tasks[0], 'owner', 'Codex'), { owner: 'Codex' });

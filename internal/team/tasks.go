@@ -169,7 +169,7 @@ func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 	elements := elementsOf(data)
 	var unknown []string
 	for _, a := range anchors {
-		if !store.Has(elements, a) && !store.IsUnitAnchor(a) {
+		if !store.AnchorExists(elements, a) {
 			unknown = append(unknown, a)
 		}
 	}
@@ -924,7 +924,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		tasks := store.Index(store.List(data, "tasks"))
 		anchors := []any{}
 		for _, k := range store.StrList(getOr(task, "anchors", []any{})) {
-			if store.Has(elements, k) || store.IsUnitAnchor(k) {
+			if store.AnchorExists(elements, k) {
 				anchors = append(anchors, k)
 			}
 		}
@@ -1265,15 +1265,19 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 	elements := elementsOf(data)
 	anchors := []any{}
 	for _, k := range store.StrList(getOr(task, "anchors", []any{})) {
-		if element := store.Item(elements, k); element != nil {
-			label := element.Value("label")
-			if !py.Truthy(label) {
-				label = k
+		key := store.AnchorElement(elements, k) // an element of the System also by its anchor unit:<address>
+		entry := py.NewDict("id", k, "label", k)
+		if element := store.Item(elements, key); key != "" && element != nil {
+			if label := element.Value("label"); py.Truthy(label) {
+				entry.Set("label", label)
 			}
-			anchors = append(anchors, py.NewDict("id", k, "label", label))
-		} else if store.IsUnitAnchor(k) {
-			anchors = append(anchors, py.NewDict("id", k, "label", k, "kind", "unit"))
+		} else if !store.IsUnitAnchor(k) {
+			continue
 		}
+		if store.IsUnitAnchor(k) {
+			entry.Set("kind", "unit")
+		}
+		anchors = append(anchors, entry)
 	}
 	history := []any{}
 	for _, event := range store.Dicts(store.List(data, "history")) {

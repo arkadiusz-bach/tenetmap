@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
+  anchorAddress, childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
   workPeople, draftMarks, changeLines, filterAssumptions, systemTargets, findTargets,
 } from '../src/system.mjs';
@@ -16,8 +16,8 @@ const units = {
       procs: [{ id: 'p', n: 'process', threads: [{ id: 'http', n: 'HTTP', f: ['claim'], v: 'kod', par: true }] }] },
     { id: 'gh', n: 'GitHub', k: 'zewn', as: [], procs: [] },
   ],
-  functions: [{ id: 'claim', svc: 'srv', th: 'http', n: 'Claim', v: 'kod', lanes: ['agent', 'mcp', 'store'], steps: [
-    { n: 'Authenticate', lane: 'mcp', v: 'plan', as: ['Tokens are hashed.'], seq: [['agent', 'mcp', 'claim_task'], ['mcp', 'agent', 'ok', 1]] },
+  functions: [{ id: 'claim', svc: 'srv', th: 'http', n: 'Claim', v: 'kod', ref: 'mcp.go:384', lanes: ['agent', 'mcp', 'store'], steps: [
+    { n: 'Authenticate', lane: 'mcp', v: 'plan', ref: 'mcp.go:390', as: ['Tokens are hashed.'], seq: [['agent', 'mcp', 'claim_task'], ['mcp', 'agent', 'ok', 1]] },
     { n: 'Claim', lane: 'store', v: 'kod', as: [], seq: [['mcp', 'store', 'UPDATE', 0, 'alt']], sync: 's1' },
   ] }],
   sync: [{ id: 's1', a: ['http', 'claim'], b: ['http', 'claim'], t: 'Shared database.', k: 'SQLite' }],
@@ -40,6 +40,10 @@ test('anchors name addresses of the model', () => {
   assert.ok(isUnitAnchor('unit:f-claim'));
   assert.ok(!isUnitAnchor('unit:q-claim'));
   assert.ok(!isUnitAnchor('srv'));
+  assert.ok(!isUnitAnchor('unit:p-srv-p'), 'a process has no page, so it is no address');
+  assert.equal(anchorAddress('unit:k-claim-2'), 'k-claim-2');
+  assert.equal(anchorAddress('k-claim-2'), 'k-claim-2');
+  assert.equal(anchorAddress('map-node'), 'map-node');
 });
 
 test('every kind of address describes its element', () => {
@@ -48,7 +52,13 @@ test('every kind of address describes its element', () => {
   assert.equal(describe(ix, 'f-claim').steps, 2);
   const step = describe(ix, 'k-claim-2');
   assert.equal(step.number, 2);
-  assert.equal(step.ref, null, 'only the function has a reference');
+  assert.equal(step.ref, null, 'a step without its own reference does not take that of its function');
+  assert.equal(step.fnRef, 'mcp.go:384', 'the reference of the function stays a hint');
+  assert.equal(describe(ix, 'k-claim-1').ref, 'mcp.go:390', 'a step shows its own reference');
+  assert.equal(describe(ix, 'f-claim').ref, 'mcp.go:384');
+  const rows = new Map(verificationList(ix).map((e) => [e.address, e.ref]));
+  assert.equal(rows.get('k-claim-1'), 'mcp.go:390');
+  assert.equal(rows.get('k-claim-2'), null, 'the verification list does not give a step the line of its function');
   assert.equal(step.meeting, 's1');
   assert.equal(describe(ix, 'k-claim-3'), null);
   assert.match(describe(ix, 'x-agent-srv').title, /GitHub → Server/);
@@ -77,6 +87,10 @@ test('tasks are found at an address and below it', () => {
   assert.deepEqual(childrenOf(ix, 't-srv-http'), ['f-claim']);
   assert.deepEqual(tasksAt(ix, tasks, 'u-srv').map((t) => t.id), ['a']);
   assert.deepEqual(tasksAt(ix, tasks, 'u-srv', true).map((t) => t.id), ['a', 'b']);
+  // An element of the System is a node of the map with its address as id, so a task pinned by that id counts too.
+  const bare = [{ id: 'd', anchors: ['f-claim'] }, { id: 'e', anchors: ['u-srv'] }];
+  assert.deepEqual(tasksAt(ix, bare, 'f-claim').map((t) => t.id), ['d']);
+  assert.deepEqual(tasksAt(ix, bare, 'u-srv', true).map((t) => t.id), ['d', 'e']);
 });
 
 test('the lists count what the menu shows', () => {
@@ -116,6 +130,8 @@ test('work counts once on each level above the steps it is pinned to', () => {
     { id: 'd', status: 'blocked', owner: 'Ola', anchors: ['unit:k-claim-9'] },
   ];
   const placed = withUnitPlaces(ix, tasks);
+  assert.deepEqual(withUnitPlaces(ix, [{ id: 'e', anchors: ['k-claim-2', 'map-node'] }])[0].anchors,
+    ['k-claim-2', 'f-claim', 't-srv-http', 'u-srv'], 'a task pinned by the bare address has the same places');
   assert.deepEqual(placed[0].anchors, ['k-claim-1', 'f-claim', 't-srv-http', 'u-srv', 'k-claim-2']);
   assert.deepEqual(placed[1].anchors, ['f-claim', 't-srv-http', 'u-srv'], 'anchors outside the model stay out');
   assert.deepEqual(placed[3].anchors, [], 'a step that is gone has no place');
@@ -271,4 +287,41 @@ test('a product function is linked to a service, a function or a step, found by 
   assert.deepEqual(findTargets(targets, 'APLIK').map((x) => x.address), ['u-web']);
   assert.equal(findTargets(targets, '').length, 5);
   assert.equal(findTargets(targets, '', 2).length, 2);
+});
+
+test('new assumptions go into a collection of the project or a group inside it', async () => {
+  const { assumptionPlaces, featureGroups } = await import('../src/systemEdit.mjs');
+  const nodes = [
+    { id: 'hub', label: 'Założenia', type: 'group', parent: null },
+    { id: 'tech', label: 'Technika', type: 'group', parent: 'hub' },
+    { id: 'r1', label: 'A rule', type: 'assumption', parent: 'tech' },
+    { id: 'app', label: 'Aplikacja', type: 'group', parent: null },
+  ];
+  assert.deepEqual(assumptionPlaces(nodes), [{ id: 'hub', path: 'Założenia' }, { id: 'tech', path: 'Założenia › Technika' }]);
+  assert.deepEqual(featureGroups([{ id: 'g', type: 'group', label: 'Share', path: ['App'] }, { id: 'f', type: 'action', label: 'x', path: [] }]),
+    [{ id: 'g', path: 'App › Share' }]);
+});
+
+test('the history is filtered by an element, a person and a period', async () => {
+  const { filterHistory, historyPeople } = await import('../src/systemHistory.mjs');
+  const entries = [
+    { revision: 3, time: '2026-12-07T10:00:00Z', author: 'Ola', reviewer: 'Jan', reason: 'Nowy krok', changes: [{ address: 'k-a-1', label: 'Zapis' }] },
+    { revision: 2, time: '2026-12-05T10:00:00Z', author: 'Jan', reviewer: 'Jan', reason: 'Założenia', changes: [{ address: 'z1', label: 'Łączność' }] },
+    { task: true, time: '2026-12-06T10:00:00Z', actor: 'Agent', event: 'task_comment', task_id: 'T-1', comment: 'Postęp' },
+  ];
+  assert.deepEqual(historyPeople(entries), ['Agent', 'Jan', 'Ola']);
+  assert.deepEqual(filterHistory(entries, { q: 'k-a-1' }).map((e) => e.revision), [3]);
+  assert.deepEqual(filterHistory(entries, { q: 'lacznosc' }).map((e) => e.revision), [2]);
+  assert.deepEqual(filterHistory(entries, { who: 'Ola' }).map((e) => e.revision), [3]);
+  assert.equal(filterHistory(entries, { from: '2026-12-06', to: '2026-12-06' })[0].task_id, 'T-1');
+});
+
+test('the filters of the history live in the address', async () => {
+  const { readHistoryFilters, writeHistoryFilters } = await import('../src/systemHistory.mjs');
+  const f = { q: 'krok', who: 'Ola', from: '2026-12-01', to: '', tasks: true, open: [12, 13] };
+  const query = writeHistoryFilters(f);
+  assert.equal(query, 'q=krok&who=Ola&from=2026-12-01&tasks=1&open=13%2C12');
+  assert.deepEqual(readHistoryFilters(query), { ...f, open: [13, 12] });
+  assert.deepEqual(readHistoryFilters('from=yesterday&open=x'), { q: '', who: '', from: '', to: '', tasks: false, open: [] });
+  assert.equal(writeHistoryFilters(readHistoryFilters('')), '');
 });

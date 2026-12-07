@@ -8,6 +8,7 @@ import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
 import PullRequests from './PullRequests.jsx';
 import { resultPullShown } from './pulls.mjs';
+import { anchorAddress } from './system.mjs';
 import {
   DateInput,
   DueChip,
@@ -391,7 +392,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, onReview, onComm
         <div className="taskanchors">
           {task.anchors.map((a) => (
             <button type="button" key={a} className="btn small" onClick={() => onFocusElement(a)}>
-              <ArrowUpRight size={14} /> {elementName(elements.get(a) || { id: a }, labelOf)}
+              <ArrowUpRight size={14} /> {elementName(elements.get(anchorAddress(a)) || { id: a }, labelOf)}
             </button>
           ))}
         </div>

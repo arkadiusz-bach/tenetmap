@@ -1371,3 +1371,155 @@ button.sys-as.clk:hover {
 .agent-open .sys-page {
   margin-right: var(--agentrail-w, 0px);
 }
+
+/* editors of assumptions and product functions (T-28) */
+dialog.sys-edit {
+  width: min(720px, calc(100vw - 28px));
+}
+.sys-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sys-edit-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sys-edit-form .md-editor {
+  min-height: 90px;
+}
+.sys-edit-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sys-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sys-edit-actions > span {
+  flex: 1;
+}
+.sys-edit-open {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.sys-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+}
+.sys-edit-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: start;
+}
+.sys-edit-list li > .sys-edit-row {
+  grid-column: 1;
+}
+.sys-edit-list li > button {
+  grid-row: 1;
+  grid-column: 2;
+}
+.sys-edit-list textarea {
+  width: 100%;
+  font: inherit;
+}
+
+/* the history of the project (T-29) */
+.sys-histfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.sys-histfilters input[type='search'] {
+  flex: 1 1 240px;
+}
+.sys-histfilters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.sys-revs {
+  list-style: none;
+  margin: 0;
+  padding: 0 10px;
+}
+.sys-rev {
+  border-bottom: 1px solid var(--line);
+}
+.sys-rev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sys-rev-head.static {
+  cursor: default;
+  padding-left: 23px;
+}
+.sys-rev-head:hover {
+  background: var(--soft);
+}
+.sys-rev-n {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sys-rev.task .sys-rev-n {
+  font-weight: 500;
+  color: var(--muted);
+}
+.sys-rev-reason {
+  font-size: 14.5px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.sys-rev-head .sys-draft-meta {
+  flex-basis: 100%;
+  padding-left: 19px;
+}
+.sys-rev.task .sys-draft-meta {
+  padding-left: 0;
+}
+.sys-rev-body {
+  padding: 0 4px 12px 23px;
+}
+
+/* the mark of a block with a diagram inside (T-32) */
+.sys-canvas svg .sys-enter {
+  cursor: zoom-in;
+}
+.sys-canvas svg .sys-enter rect {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+.sys-canvas svg .sys-enter path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.sys-canvas svg .sys-enter:hover rect {
+  fill: var(--accent);
+}
+.sys-canvas svg .sys-enter:hover path {
+  stroke: var(--surface);
+}

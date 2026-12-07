@@ -1,0 +1,177 @@
+/* The System's canvas with crumbs (T-32, variant D): the diagram of the chosen level fills the page. */
+.nl,
+.nl-right {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nl-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.nl-crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 14px;
+}
+.nl-crumbs a {
+  color: var(--accent);
+}
+.nl-sep {
+  color: var(--muted);
+}
+.nl-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nl-views {
+  display: inline-flex;
+  gap: 2px;
+}
+.nl-diagram,
+.nl-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nl-stage > .sys-canvas {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  border: 0;
+}
+.nl-stage {
+  transition: transform 0.22s ease-in, opacity 0.22s ease-in;
+}
+.nl-stage.nl-out-down {
+  transform: scale(3);
+  opacity: 0;
+}
+.nl-stage.nl-in-down {
+  transform: scale(0.3);
+  opacity: 0;
+  transition: none;
+}
+.nl-stage.nl-out-up {
+  transform: scale(0.3);
+  opacity: 0;
+}
+.nl-stage.nl-in-up {
+  transform: scale(2);
+  opacity: 0;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nl-stage {
+    transition: none;
+  }
+}
+
+/* the card of a step, over the diagram of its function */
+.nl-card {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100% - 28px));
+  max-height: 60%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+  font-size: 14px;
+}
+.nl-card header {
+  position: relative;
+  padding: 10px 40px 4px 14px;
+}
+.nl-card header small {
+  color: var(--muted);
+}
+.nl-card h3 {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+.nl-card h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+.nl-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.nl-card-body {
+  overflow: auto;
+  padding: 0 14px 6px;
+}
+.nl-calls {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+.nl-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* what the pointer rests on */
+.nl-peek {
+  position: absolute;
+  z-index: 5;
+  width: 320px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  font-size: 13px;
+  pointer-events: none;
+}
+.nl-peek small {
+  display: block;
+  color: var(--muted);
+}
+.nl-peek p {
+  margin: 4px 0;
+}
+.nl-peek code {
+  font-size: 11.5px;
+  word-break: break-all;
+}
+@media (max-width: 760px) {
+  .nl-card {
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 55%;
+  }
+}
+.nl-peek em {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--accent);
+}

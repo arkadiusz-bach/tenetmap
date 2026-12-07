@@ -413,6 +413,16 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		}
 		return answerOf(store.UnitHistory(ctx, m[1], q.must("address")))
 	}
+	if m := projectHistoryPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		var detail int64
+		if v, ok := q.get("revision"); ok {
+			detail, _ = strconv.ParseInt(v, 10, 64)
+		}
+		return answerOf(store.ProjectHistory(ctx, m[1], detail))
+	}
 	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
@@ -487,6 +497,9 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
 		py.Truthy(d.Value("approve"))))
 }
+
+// projectHistoryPath is the list of approved drafts of a project (?revision=<n> adds the differences of one).
+var projectHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/history$`)
 
 // unitsHistoryPath is the history of one element of the System (?address=<address>).
 var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/history$`)

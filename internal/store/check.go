@@ -310,9 +310,10 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 		return nil, err
 	}
 	noted := map[string]bool{}
-	for _, key := range ids {
-		if !Has(elements, key) {
-			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": key})
+	for _, given := range ids {
+		key := AnchorElement(elements, given) // an element of the System also by its anchor unit:<address>
+		if key == "" || !Has(elements, key) {
+			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": given})
 		}
 		for _, rule := range binding {
 			if (rule == key || contains(paths[rule], key)) && !Has(direct, rule) {
@@ -324,6 +325,12 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 			up := ancestors(nodes, key)
 			for i := len(up) - 1; i >= 0; i-- {
 				chain = append(chain, up[i])
+			}
+			// An element of the System is also bound by the assumptions of everything below it.
+			for _, below := range systemScope(List(data, "nodes"), nodes, key) {
+				if id := Str(below, "id"); !contains(chain, id) {
+					chain = append(chain, id)
+				}
 			}
 		}
 		for _, itemID := range chain {
