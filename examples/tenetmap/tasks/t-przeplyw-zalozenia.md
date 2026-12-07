@@ -12,7 +12,7 @@
 
 **Cel.** Na diagramie Przepływ (uruchomienie gry crease) przy każdym kroku widać wszystkie założenia, które go dotyczą, z obu dokumentów: `docs/ZALOZENIA.md` i `docs/zalozenia/1-uruchomienie-gry.md`. Zgłoszenie właściciela z 2026-12-05: „na tym diagramie nie opisaliśmy wszystkich założeń projektu”. Styl diagramu zostaje, bo właścicielowi się spodobał.
 
-**Zakres.** Laboratorium `~/tenetmap-views`: ogólny podział dokumentu markdown na zdania (`md_assumptions.py`), reguły miejsca w `przeplyw/crease-bindings.json`, ekstraktor `crease_flow.py` oraz widok `przeplyw/` (kolumna „Krok i założenia z dokumentów”, pasy poza startem, panel zdania, karta pokrycia). Repozytorium crease tylko do odczytu (klon w `sources/crease`). Aplikacja i mapa bez zmian.
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›`: ogólny podział dokumentu markdown na zdania (`md_assumptions.py`), reguły miejsca w `przeplyw/crease-bindings.json`, ekstraktor `crease_flow.py` oraz widok `przeplyw/` (kolumna „Krok i założenia z dokumentów”, pasy poza startem, panel zdania, karta pokrycia). Repozytorium crease tylko do odczytu (klon w `sources/crease`). Aplikacja i mapa bez zmian.
 
 ## Acceptance criterion
 
@@ -24,7 +24,7 @@ Przy każdym kroku przepływu widać wszystkie założenia z obu dokumentów cre
 
 Powiększanie kółkiem bez zacięć mimo tysięcy zdań: zero długich zadań (wcześniej 0,2–0,4 s na krok kółka).
 
-Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverage`, `zal=0`). Zrzuty: `~/tenetmap-views/shots/przeplyw/zal-final/`. Kompromis: pasy są tak wysokie jak dokumenty (cały przepływ ma ok. 27 tys. px wysokości), więc z daleka widok działa jak spis treści z paskiem kroków. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverage`, `zal=0`). Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/zal-final/`. Kompromis: pasy są tak wysokie jak dokumenty (cały przepływ ma ok. 27 tys. px wysokości), więc z daleka widok działa jak spis treści z paskiem kroków. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
 
 ## Log
 
@@ -50,4 +50,4 @@ Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverag
 >
 > Powiększanie kółkiem bez zacięć mimo tysięcy zdań: zero długich zadań (wcześniej 0,2–0,4 s na krok kółka).
 >
-> Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverage`, `zal=0`). Zrzuty: `~/tenetmap-views/shots/przeplyw/zal-final/`. Kompromis: pasy są tak wysokie jak dokumenty (cały przepływ ma ok. 27 tys. px wysokości), więc z daleka widok działa jak spis treści z paskiem kroków. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+> Widok: http://127.0.0.1:8780/przeplyw/ (parametry `stmt`, `band`, `panel=coverage`, `zal=0`). Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/zal-final/`. Kompromis: pasy są tak wysokie jak dokumenty (cały przepływ ma ok. 27 tys. px wysokości), więc z daleka widok działa jak spis treści z paskiem kroków. Repozytorium crease nietknięte, zmiany tylko w laboratorium.

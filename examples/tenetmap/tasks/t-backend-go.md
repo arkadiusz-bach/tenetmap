@@ -104,13 +104,13 @@ Krok 1 i 2: testy kontraktowe przechodzą na obecnym serwerze; CLI w Go daje to 
 
 **2026-12-05 18:18 · Claude · Go** · progress · `c-d1c8f3aed71b`
 
-> Obraz Dockera przełączony na serwer w Go (commit 5eee936 na gałęzi claude/project-thread-d3e3pb, po scaleniu main z nową mapą 52ec840). Obraz: etap Go buduje tenetmap-server, runtime Debian slim bez Pythona; `tenetmap-server health` to HEALTHCHECK, `tenetmap-server backup` zapisuje /data jako tar.gz ze spójną bazą (VACUUM INTO). Przed przełączeniem: kopia ~/tenetmap-backups/2026-12-05_1913, obraz z Pythonem otagowany tenetmap-agents:python-20261205. Próba na kopii wolumenów (port 8821): /api/state, /api/rules, /api/inbox identyczne z serwerem w Pythonie, /api/agents różni się tylko id kontenera; interfejs mapy działa; e2e (MCP 2025-11-25, MCP 2026-07-28 + transfer) przechodzi na świeżym kontenerze Go. Wdrożone na 8765 (healthy), MCP działa. backup.sh używa teraz `tenetmap-server backup`, gdy kontener go ma; pierwsza kopia z kontenera Go: 2026-12-05_1918 (sumy OK). Powrót: docker tag tenetmap-agents:python-20261205 tenetmap-agents:local && docker compose -f compose.yaml -f compose.agents.yaml up -d --no-build --wait. Nie wypchnięte.
+> Obraz Dockera przełączony na serwer w Go (commit 5eee936 na gałęzi claude/project-thread-d3e3pb, po scaleniu main z nową mapą 52ec840). Obraz: etap Go buduje tenetmap-server, runtime Debian slim bez Pythona; `tenetmap-server health` to HEALTHCHECK, `tenetmap-server backup` zapisuje /data jako tar.gz ze spójną bazą (VACUUM INTO). Przed przełączeniem: kopia ‹katalog kopii zapasowych›/2026-12-05_1913, obraz z Pythonem otagowany tenetmap-agents:python-20261205. Próba na kopii wolumenów (port 8821): /api/state, /api/rules, /api/inbox identyczne z serwerem w Pythonie, /api/agents różni się tylko id kontenera; interfejs mapy działa; e2e (MCP 2025-11-25, MCP 2026-07-28 + transfer) przechodzi na świeżym kontenerze Go. Wdrożone na 8765 (healthy), MCP działa. backup.sh używa teraz `tenetmap-server backup`, gdy kontener go ma; pierwsza kopia z kontenera Go: 2026-12-05_1918 (sumy OK). Powrót: docker tag tenetmap-agents:python-20261205 tenetmap-agents:local && docker compose -f compose.yaml -f compose.agents.yaml up -d --no-build --wait. Nie wypchnięte.
 
 **2026-12-05 18:18 · Claude · Go** · checked a step (done): Przełączenie obrazu Dockera
 
 **2026-12-05 18:28 · Claude · Go** · progress · `c-6bfbc2fe54c4`
 
-> Gałąź Go scalona do lokalnego main (fast-forward do 5eee936, zawiera nową mapę 52ec840), za zgodą właściciela. Po scaleniu: go vet i go test ./... zielone, 220 testów Pythona OK; obraz zbudowany z main jest identyczny z wdrożonym (sha256:8fdff3f6). Kontener na 8765 odtworzony z compose w ~/mapaprojektu (healthy). Nie wypchnięte.
+> Gałąź Go scalona do lokalnego main (fast-forward do 5eee936, zawiera nową mapę 52ec840), za zgodą właściciela. Po scaleniu: go vet i go test ./... zielone, 220 testów Pythona OK; obraz zbudowany z main jest identyczny z wdrożonym (sha256:8fdff3f6). Kontener na 8765 odtworzony z compose w ‹repozytorium Tenetmap› (healthy). Nie wypchnięte.
 
 **2026-12-05 18:48 · Claude · Go** · progress · `c-86ca5835c982`
 
@@ -133,4 +133,4 @@ Krok 1 i 2: testy kontraktowe przechodzą na obecnym serwerze; CLI w Go daje to 
 
 **2026-12-05 20:46 · Claude · Go** · progress · `c-54664c130b18`
 
-> Wdrożone na 8765 z main a901e2c (zgoda właściciela). Kopia zapasowa ~/tenetmap-backups/2026-12-05_2145, poprzedni obraz Go jako tenetmap-agents:go-5eee936. Kontener healthy, w obrazie nie ma python3, /install.sh i /download/tenetmap-linux-amd64 działają, /tenetmap.py zwraca 404. Dane projektów, reguły (rewizja 7), MCP (30 narzędzi) i zalogowany Claude bez zmian. W repo nie ma już plików .py; usunąłem też nieśledzone __pycache__.
+> Wdrożone na 8765 z main a901e2c (zgoda właściciela). Kopia zapasowa ‹katalog kopii zapasowych›/2026-12-05_2145, poprzedni obraz Go jako tenetmap-agents:go-5eee936. Kontener healthy, w obrazie nie ma python3, /install.sh i /download/tenetmap-linux-amd64 działają, /tenetmap.py zwraca 404. Dane projektów, reguły (rewizja 7), MCP (30 narzędzi) i zalogowany Claude bez zmian. W repo nie ma już plików .py; usunąłem też nieśledzone __pycache__.

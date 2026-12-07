@@ -12,7 +12,7 @@
 
 **Cel.** Uwaga właściciela z 2026-12-06: po oddaleniu środkowej części strony wiki (przebiegu kroków) widok „wygląda beznadziejnie”. Strona funkcjonalności ma być czytelna na każdym poziomie oddalenia, jak mapa w aplikacji.
 
-**Zakres.** Laboratorium `~/tenetmap-views`, strona funkcjonalności wiki (`wiki/flow.js`, `wiki/style.css`): zrzuty przy kilku poziomach oddalenia przed zmianą, potem oddalanie semantyczne: z daleka uproszczone bloczki z samymi tytułami kroków i liniami przepływu, bez drobnego tekstu, którego przy tej skali nie da się przeczytać; zrzuty po zmianie przy tych samych poziomach. Aplikacja bez zmian, repozytorium crease tylko do odczytu.
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›`, strona funkcjonalności wiki (`wiki/flow.js`, `wiki/style.css`): zrzuty przy kilku poziomach oddalenia przed zmianą, potem oddalanie semantyczne: z daleka uproszczone bloczki z samymi tytułami kroków i liniami przepływu, bez drobnego tekstu, którego przy tej skali nie da się przeczytać; zrzuty po zmianie przy tych samych poziomach. Aplikacja bez zmian, repozytorium crease tylko do odczytu.
 
 ## Acceptance criterion
 

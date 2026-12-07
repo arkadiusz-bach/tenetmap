@@ -19,7 +19,7 @@ Podpinam istniejący PR do zadania (ręcznie i przez ID zadania w tytule PR) i w
 
 ## Result
 
-Zadanie pokazuje swoje pull requesty z GitHuba: stan (otwarty, szkic, scalony, zamknięty), wynik CI z listą checków, które nie przeszły albo jeszcze trwają, recenzje (ostatni werdykt każdego recenzenta) i commity. Karta na tablicy ma mały znaczek z numerem PR i kropką stanu CI. Wdrożone w żywej aplikacji (schemat bazy 5, kopia zapasowa ~/tenetmap-backups/2026-12-05_0349 sprzed migracji).
+Zadanie pokazuje swoje pull requesty z GitHuba: stan (otwarty, szkic, scalony, zamknięty), wynik CI z listą checków, które nie przeszły albo jeszcze trwają, recenzje (ostatni werdykt każdego recenzenta) i commity. Karta na tablicy ma mały znaczek z numerem PR i kropką stanu CI. Wdrożone w żywej aplikacji (schemat bazy 5, kopia zapasowa ‹katalog kopii zapasowych›/2026-12-05_0349 sprzed migracji).
 
 Jak PR trafia do zadania: ID zadania w tytule albo nazwie gałęzi, linia „Task: ID” w opisie, najnowszy commit równy commitowi wyniku, albo ręczne podpięcie (właściciel w oknie zadania, agent narzędziem link_pull_request, wykonawca przez code.pull_request wyniku). W publicznym repozytorium automatyczne sposoby działają tylko dla PR-ów osób z prawem zapisu, bo tam każdy może otworzyć PR o dowolnym tytule.
 
@@ -84,7 +84,7 @@ Testy: python3 -m unittest discover -s tests: 220 testów, wszystkie przechodzą
 
 **2026-12-05 02:50 · Claude MCP** · submitted a result
 
-> Zadanie pokazuje swoje pull requesty z GitHuba: stan (otwarty, szkic, scalony, zamknięty), wynik CI z listą checków, które nie przeszły albo jeszcze trwają, recenzje (ostatni werdykt każdego recenzenta) i commity. Karta na tablicy ma mały znaczek z numerem PR i kropką stanu CI. Wdrożone w żywej aplikacji (schemat bazy 5, kopia zapasowa ~/tenetmap-backups/2026-12-05_0349 sprzed migracji).
+> Zadanie pokazuje swoje pull requesty z GitHuba: stan (otwarty, szkic, scalony, zamknięty), wynik CI z listą checków, które nie przeszły albo jeszcze trwają, recenzje (ostatni werdykt każdego recenzenta) i commity. Karta na tablicy ma mały znaczek z numerem PR i kropką stanu CI. Wdrożone w żywej aplikacji (schemat bazy 5, kopia zapasowa ‹katalog kopii zapasowych›/2026-12-05_0349 sprzed migracji).
 >
 > Jak PR trafia do zadania: ID zadania w tytule albo nazwie gałęzi, linia „Task: ID” w opisie, najnowszy commit równy commitowi wyniku, albo ręczne podpięcie (właściciel w oknie zadania, agent narzędziem link_pull_request, wykonawca przez code.pull_request wyniku). W publicznym repozytorium automatyczne sposoby działają tylko dla PR-ów osób z prawem zapisu, bo tam każdy może otworzyć PR o dowolnym tytule.
 >

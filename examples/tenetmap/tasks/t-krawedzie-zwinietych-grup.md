@@ -59,7 +59,7 @@ Mapa rysowana jednym sposobem (src/mapLayout.mjs, src/edgeRouting.mjs, src/FlowG
 
 **2026-12-05 12:29 · Claude · review mapy** · progress, 60 min · `c-1b58a22ebdea`
 
-> Laboratorium widoków poza repo: `~/tenetmap-lab` (serve.py czyta `/api/state` z 8765 tylko przez GET), uruchomione na http://127.0.0.1:8797. Cztery widoki: **Karty z portami** (zwinięta grupa pokazuje elementy z relacjami, krawędzie z etykietą i kierunkiem trafiają w wiersz; przełącznik na odtworzenie dzisiejszego licznika i na linie obszarów z etykietami; układ zapisany albo według przepływu; podświetlenie po najechaniu), **Macierz obszarów** (DSM z listą relacji i stanem pracy), **Kontekst elementu** (co prowadzi do, co dalej, zadania), **Plan × obszary** (zadania w komórkach etap × obszar). Main, 8765 i zapisane układy nietknięte.
+> Laboratorium widoków poza repo: `‹katalog roboczy poza repozytorium›` (serve.py czyta `/api/state` z 8765 tylko przez GET), uruchomione na http://127.0.0.1:8797. Cztery widoki: **Karty z portami** (zwinięta grupa pokazuje elementy z relacjami, krawędzie z etykietą i kierunkiem trafiają w wiersz; przełącznik na odtworzenie dzisiejszego licznika i na linie obszarów z etykietami; układ zapisany albo według przepływu; podświetlenie po najechaniu), **Macierz obszarów** (DSM z listą relacji i stanem pracy), **Kontekst elementu** (co prowadzi do, co dalej, zadania), **Plan × obszary** (zadania w komórkach etap × obszar). Main, 8765 i zapisane układy nietknięte.
 
 **2026-12-05 12:29 · Claude · review mapy** · task_updated
 
@@ -84,7 +84,7 @@ Mapa rysowana jednym sposobem (src/mapLayout.mjs, src/edgeRouting.mjs, src/FlowG
 > - **C · Przepływ:** obszary połączone strzałkami stoją obok siebie (strzałki w prawo i w dół), elementy w grupie w rzędach według przepływu, strzałki do ukrytych elementów przerywane z nazwami obu końców.
 > - Testy: 135 testów JS przechodzi (8 nowych w `tests/mapVariants.test.mjs`), `python -m unittest tests.test_i18n` OK. Bez zmian w zachowaniu obecnej mapy (stare testy routingu bez zmian).
 > - Podgląd: http://127.0.0.1:8798/?project=tenetmap (kontener `tenetmap-variants`, kopia danych). 8765 i `main` bez zmian.
-> - Zrzuty: `~/tenetmap-lab/shots/compare/` (wszystko zwinięte, dwie grupy otwarte z bliska i w całości, wszystko otwarte).
+> - Zrzuty: `‹katalog roboczy poza repozytorium›/shots/compare/` (wszystko zwinięte, dwie grupy otwarte z bliska i w całości, wszystko otwarte).
 >
 > **Rekomendacja:** A jako podstawa, bo wprost rozwiązuje nieczytelne strzałki zwiniętych grup i zachowuje przeciąganie oraz zapisany układ, plus ułożenie obszarów z C jako jednorazowa propozycja układu do zatwierdzenia (przed i po), a nie stałe automatyczne układanie. B na później jako ulepszenie prowadzenia linii. Wybór kierunku należy do właściciela; w międzyczasie składam A + C jako czwartą opcję przełącznika.
 
@@ -100,7 +100,7 @@ Mapa rysowana jednym sposobem (src/mapLayout.mjs, src/edgeRouting.mjs, src/FlowG
 > - `arrangeAreas` (src/mapVariants.mjs): dwie strzałki po skosie przez te same cztery pola, każda w inną stronę, kosztują dodatkowo, więc przy równym koszcie wygrywa układ bez takiego skrzyżowania. Dla tego projektu: Agenci, Zadania, Mapa w górnym rzędzie; Zmiany, Założenia, Kod w dolnym.
 > - `ports()` (src/edgeRouting.mjs): strzałka między wierszami dwóch kart jedna pod drugą idzie zewnętrzną stroną mapy, a nie korytarzem między kolumnami. Obecna mapa bez zmian (dotyczy tylko końców na wierszach).
 > - Testy: 137 testów JS (2 nowe), `tests.test_i18n` OK.
-> - Zrzut: `~/tenetmap-lab/shots/compare/5-obecny-i-a-plus-c.png` (obecna mapa obok A + C: zwinięte, dwie grupy otwarte, wszystko otwarte).
+> - Zrzut: `‹katalog roboczy poza repozytorium›/shots/compare/5-obecny-i-a-plus-c.png` (obecna mapa obok A + C: zwinięte, dwie grupy otwarte, wszystko otwarte).
 >
 > Ograniczenia: przy otwartych grupach linie nadal przecinają ramki (router omija karty, nie ramki), a w podglądzie karty ustawia automat, więc nie da się ich przeciągać. W docelowej wersji ułożenie byłoby jednorazową propozycją do zatwierdzenia.
 
@@ -124,10 +124,10 @@ Mapa rysowana jednym sposobem (src/mapLayout.mjs, src/edgeRouting.mjs, src/FlowG
 > - wszystko zwinięte: 11 / 16 / 0 → 1 / 1 / 0
 > - dwie grupy otwarte: 17 / 9 / 3 → 7 / 1 / 0
 > - wszystko otwarte: 25 / 8 / 3 → 11 / 7 / 0
-> Linie są o 0–6% dłuższe, załamań mniej (30 → 24, 46 → 32, 72 → 66). Pomiar każdego przełącznika osobno: `~/tenetmap-lab/ablate_edges.py`.
+> Linie są o 0–6% dłuższe, załamań mniej (30 → 24, 46 → 32, 72 → 66). Pomiar każdego przełącznika osobno: `‹katalog roboczy poza repozytorium›/ablate_edges.py`.
 >
 > Testy: 144 testy JS (7 nowych w tests/edgeExperiment.test.mjs), `tests.test_i18n` OK.
-> Zrzuty: `~/tenetmap-lab/shots/compare/6-a-plus-c-i-krawedzie.png` (A + C obok nowego wariantu) i `7-krawedzie-podswietlenie.png`.
+> Zrzuty: `‹katalog roboczy poza repozytorium›/shots/compare/6-a-plus-c-i-krawedzie.png` (A + C obok nowego wariantu) i `7-krawedzie-podswietlenie.png`.
 >
 > Ograniczenia: przy wszystkim otwartym zostaje 7 styków przy końcach strzałek (np. przy „Odbiór wyniku”), których obecny zestaw kształtów ścieżki nie omija; linie omijające ramki bywają dłuższe („gałąź z mapą” idzie dookoła obu ramek).
 
@@ -166,7 +166,7 @@ Mapa rysowana jednym sposobem (src/mapLayout.mjs, src/edgeRouting.mjs, src/FlowG
 >
 > Sprawdzone na świeżym serwerze: nowy projekt bez grup (4 z 4 kart przeciągalne, 0 przecięć), nowy projekt z grupami i diagramem (przeciągalne tylko kroki diagramu), wnętrze diagramu (3 z 3), projekt przykładowy (8 z 8). Mapa tenetmap na żywo: zwinięte 1 przecięcie, 1 styk, 0 nałożeń; dwie grupy otwarte 8/0/0; wszystkie otwarte 12/2/0, tak samo jak w podglądzie.
 >
-> Testy: 141 JS, 220 Python (z i18n), scenariusz e2e (mcp, transfer, browser) na obrazie zbudowanym z gałęzi. Commit 52ec840 przewinięty na main lokalnie, bez pusha na GitHub. Kopia zapasowa przed wdrożeniem: ~/tenetmap-backups/2026-12-05_1852.
+> Testy: 141 JS, 220 Python (z i18n), scenariusz e2e (mcp, transfer, browser) na obrazie zbudowanym z gałęzi. Commit 52ec840 przewinięty na main lokalnie, bez pusha na GitHub. Kopia zapasowa przed wdrożeniem: ‹katalog kopii zapasowych›/2026-12-05_1852.
 
 **2026-12-05 17:53 · Claude · review mapy** · submitted a result
 

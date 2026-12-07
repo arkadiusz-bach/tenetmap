@@ -12,7 +12,7 @@
 
 **Cel.** Uwagi właściciela z 2026-12-06 (ok. 03:00 CET) złożone w jedną wersję. Wiki zaczyna się od usług, procesów i wątków, tak jak są w kodzie (1:1), i schodzi do coraz drobniejszych diagramów: funkcjonalność jako przebieg kroków, krok jako sekwencja z kodu. Założenia na trzech poziomach (projekt, usługa, krok) są z boku. Środek strony nie powtarza tego samego w kilku kolumnach, opis strony jest zwykłym panelem poza diagramem, a przebieg z kodu opisuje te same kroki co przebieg z założeń i jest z nimi powiązany. Do każdego elementu da się przypiąć zadanie; agenci czytają wiki przed pracą, a z wiki powstaje dokumentacja projektu.
 
-**Zakres.** Laboratorium `~/tenetmap-views` (crease tylko do odczytu, z klonu `sources/crease`; Tenetmap z modelu kodu i stanu aplikacji, tylko odczyt):
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›` (crease tylko do odczytu, z klonu `sources/crease`; Tenetmap z modelu kodu i stanu aplikacji, tylko odczyt):
 1. Spis projektu według usług: bloki usług z podpisanymi wymianami (HTTP, MCP, API Androida), w nich procesy i wątki, w wątkach funkcjonalności po kolei; dla crease i Tenetmap.
 2. Założenia projektu i usługi w panelu z boku, ze źródłami.
 3. Strona funkcjonalności: opis strony w panelu z prawej zamiast na płótnie, strona startu bez kolumny powtarzającej części, pasmo odwołania bez powtórzonego opisu, widok z daleka.
@@ -51,7 +51,7 @@ Spis crease i Tenetmap pokazuje usługi z procesami i wątkami, funkcjonalności
 
 > Stan na 6 grudnia ok. 3:50 (właściciel wyłącza komputer na noc):
 >
-> Zrobione w laboratorium ~/tenetmap-views:
+> Zrobione w laboratorium ‹laboratorium widoków, poza repozytorium›:
 > - Przyczyna różnicy przepływu i sekwencji: przegląd pokazywał tylko metodę spinającą kroki 6–9, części przebiegi od metod wejścia. Teraz cs_seq.py idzie za wywołaniami zwrotnymi i obsługą zdarzeń, a wiki_build.py czyta start jednym ciągiem od CreaseApp.Awake do menu i daje każdemu zdarzeniu krok z powiązań (kolejność 3, 4, 5, 6, 8, 9, 10, 11, 9, 12, 9, 12, 13), plus wycinki na kroki dla stron części.
 > - units_build.py (ogólny): podział na usługi sprawdzany względem repozytorium (najdłuższy prefiks wygrywa, testy po wzorcu, każdy plik w funkcjonalności, źródła założeń: zdania, linie dokumentów i kodu, elementy mapy).
 > - Crease: wiki/crease-units.json, 7 usług, 462/462 pliki, 8 wymian, strona wymiany „konfiguracja”, 0 problemów.
@@ -61,19 +61,19 @@ Spis crease i Tenetmap pokazuje usługi z procesami i wątkami, funkcjonalności
 
 **2026-12-06 20:24 · Local reviewer** · comment · `c-b881afd30a95`
 
-> Postęp 2026-12-06: prototyp wiki według usług zaakceptowany co do podstawy (~/tenetmap-views/wiki-uslugi/index.html, artefakt https://claude.ai/artifact/QszJBknQyeuEEjXZE88tRs). 35 ze 135 elementów potwierdzonych w kodzie (a901e2c). Uwagi właściciela o zwijanym panelu i przesuwanych diagramach są zrobione w prototypie. Dalsza praca w zadaniach T-1 … T-14 (T-2 i T-3 zakończone raportem z kodu).
+> Postęp 2026-12-06: prototyp wiki według usług zaakceptowany co do podstawy (‹laboratorium widoków, poza repozytorium›/wiki-uslugi/index.html, artefakt https://claude.ai/artifact/QszJBknQyeuEEjXZE88tRs). 35 ze 135 elementów potwierdzonych w kodzie (a901e2c). Uwagi właściciela o zwijanym panelu i przesuwanych diagramach są zrobione w prototypie. Dalsza praca w zadaniach T-1 … T-14 (T-2 i T-3 zakończone raportem z kodu).
 >
 > _(wpisane przez agenta w imieniu właściciela)_
 
 **2026-12-06 20:52 · Local reviewer** · comment · `c-365d1bdb3da7`
 
-> Sekcja „System” wdrożona lokalnie na 8765 z gałęzi wiki-uslugi (bez wypychania, main bez zmian). Commity: 8eb7e3e (tabela project_units, migracja 6, GET/PUT /api/projects/{id}/units, MCP get_units/put_units), 65af7c2 (kotwica zadań unit:<adres>), 8586cd8 (sekcja System w menu: Przegląd usług, Usługi, Relacje, Założenia z filtrem poziomu, Weryfikacja; diagramy SVG z prototypu, panel po prawej, przesuwanie i zoom, okno „Krok po kroku”, stałe adresy w hashu), a329011 (czytelny zoom szerokich diagramów), 821a773 (nazwa „System” po polsku). Model usług projektu tenetmap wgrany (rewizja 1: 12 usług, 21 funkcjonalności, 78 kroków). Testy: JS 148/148, Go zielone poza dwoma testami parytetu agentów, które padają też na main (środowisko). Kopia przed przebudową: ~/tenetmap-backups/2026-12-06_2149. Zrzuty: ~/tenetmap-views/wiki-uslugi/zrzuty-app/. Odłożone: pola level i unit_anchor przy założeniach. Ten sam model trafi do wiki kolegi: folder wiki = usługa, strony osadzają diagramy blokiem unit:<adres>.
+> Sekcja „System” wdrożona lokalnie na 8765 z gałęzi wiki-uslugi (bez wypychania, main bez zmian). Commity: 8eb7e3e (tabela project_units, migracja 6, GET/PUT /api/projects/{id}/units, MCP get_units/put_units), 65af7c2 (kotwica zadań unit:<adres>), 8586cd8 (sekcja System w menu: Przegląd usług, Usługi, Relacje, Założenia z filtrem poziomu, Weryfikacja; diagramy SVG z prototypu, panel po prawej, przesuwanie i zoom, okno „Krok po kroku”, stałe adresy w hashu), a329011 (czytelny zoom szerokich diagramów), 821a773 (nazwa „System” po polsku). Model usług projektu tenetmap wgrany (rewizja 1: 12 usług, 21 funkcjonalności, 78 kroków). Testy: JS 148/148, Go zielone poza dwoma testami parytetu agentów, które padają też na main (środowisko). Kopia przed przebudową: ‹katalog kopii zapasowych›/2026-12-06_2149. Zrzuty: ‹laboratorium widoków, poza repozytorium›/wiki-uslugi/zrzuty-app/. Odłożone: pola level i unit_anchor przy założeniach. Ten sam model trafi do wiki kolegi: folder wiki = usługa, strony osadzają diagramy blokiem unit:<adres>.
 >
 > (wpisane przez agenta w imieniu właściciela)
 
 **2026-12-07 00:11 · Local reviewer** · comment · `c-69884270e0d2`
 
-> Postęp: System (wiki od usług do kroków) zastępuje mapę projektu, propozycje i historię (wariant A). Na gałęzi wiki-uslugi, commity 9ce92a4..52e270f, wdrożone na 8765 2026-12-07 ok. 01:10 po kopii ~/tenetmap-backups/2026-12-07_0110.
+> Postęp: System (wiki od usług do kroków) zastępuje mapę projektu, propozycje i historię (wariant A). Na gałęzi wiki-uslugi, commity 9ce92a4..52e270f, wdrożone na 8765 2026-12-07 ok. 01:10 po kopii ‹katalog kopii zapasowych›/2026-12-07_0110.
 > - Model usług jest elementami mapy (usługi, procesy, wątki, funkcjonalności; kroki ze stałymi id); put_units tworzy szkic mapy.
 > - Przegląd szkiców w System: różnice na diagramach i w liście, zatwierdzenie wersji, poprawki, odrzucenie.
 > - Jeden model założeń: 38 założeń projektu z mapy ze statusem, założenia usług i kroków jako założenia elementów; get_rules przyjmuje adres elementu Systemu.

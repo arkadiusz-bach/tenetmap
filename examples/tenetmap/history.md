@@ -696,6 +696,9 @@ Every event of the project, oldest first. The task files show the log of each ta
 - 2026-12-07 12:47 · r13 · Claude · zgodność z kodem · submitted a result · [t-blad-zapis-modelu](tasks/t-blad-zapis-modelu.md)
 - 2026-12-07 12:48 · r13 · Claude · zgodność z kodem · claimed the task · [T-24](tasks/T-24.md)
 - 2026-12-07 12:48 · r13 · Local reviewer · task_comment · [T-29](tasks/T-29.md)
+- 2026-12-07 12:51 · r13 · Local reviewer · task_comment · [T-31](tasks/T-31.md)
+- 2026-12-07 12:53 · r13 · Claude · zgodność z kodem · created the task · [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md)
+- 2026-12-07 12:53 · r13 · Claude · zgodność z kodem · claimed the task · [t-blad-put-units-500](tasks/t-blad-put-units-500.md)
 
 ## Drafts
 

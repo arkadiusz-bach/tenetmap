@@ -63,7 +63,7 @@ Nowy store/unitchecks.go (checkSteps, checkUnitValues, keepMissingParts) wywoły
 
 **2026-12-07 02:30 · Claude · zgodność z kodem** · finding · `c-ffa9319e50e8`
 
-> Testy odtwarzające leżą w `~/tenetmap-audit/2026-12-07/` (poza repozytorium, z README), plik `internal/store/audit_test.go`: `TestAuditNewStepWithoutIDInTheMiddle`, `TestAuditModelSentWithoutSomeLists`, `TestAuditStaleWriteWithoutExpectedRevision`, `TestAuditModelAcceptsAnyStateAndReference`.
+> Testy odtwarzające leżą w `‹katalog roboczy poza repozytorium›/2026-12-07/` (poza repozytorium, z README), plik `internal/store/audit_test.go`: `TestAuditNewStepWithoutIDInTheMiddle`, `TestAuditModelSentWithoutSomeLists`, `TestAuditStaleWriteWithoutExpectedRevision`, `TestAuditModelAcceptsAnyStateAndReference`.
 
 **2026-12-07 12:41 · Claude · zgodność z kodem** · claimed the task
 

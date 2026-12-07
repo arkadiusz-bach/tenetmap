@@ -11,7 +11,7 @@
 
 **Cel.** Sprawdzić na prawdziwym projekcie, czy Tenetmap pokaże jeden proces aplikacji od początku do końca razem z zasadami, kodem, danymi między krokami i otwartą pracą, tak żeby zależności między klockami były widoczne. Przykład właściciela: uruchomienie gry crease od ikony do menu (wiek, kraj z telefonu, konfiguracja, zgoda i reklamy). Właściciel: Atlas słabo pokazuje zależności między elementami; chce mieć całą logikę i założenia spisane i widoczne end to end razem z logiką w kodzie, docelowo w każdym projekcie.
 
-**Zakres.** Laboratorium `~/tenetmap-views` (port 8780), widok **Przepływ** `/przeplyw/`. Źródło: kopia gałęzi `claude/pierwsze-uruchomienie` repozytorium crease w `~/tenetmap-views/sources/crease`, tylko do odczytu; `~/crease` bez zmian. Ekstraktor `crease_flow.py` czyta diagram aktywności PlantUML (tory, kroki, decyzje, blokady, karteczki), dokumenty założeń (tabele, rozbieżności R, decyzje D, rzeczy do sprawdzenia T), kod C# (klasy, metody, wywołania, klucze zapisów, komentarze z numerami kroków) i historię git. Powiązania krok → kod proponuje agent w `przeplyw/crease-bindings.json`, a ekstraktor sprawdza każdy symbol w kodzie. Aplikacja Tenetmap bez zmian do decyzji właściciela o kierunku.
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›` (port 8780), widok **Przepływ** `/przeplyw/`. Źródło: kopia gałęzi `claude/pierwsze-uruchomienie` repozytorium crease w `‹laboratorium widoków, poza repozytorium›/sources/crease`, tylko do odczytu; `‹repozytorium projektu Crease›` bez zmian. Ekstraktor `crease_flow.py` czyta diagram aktywności PlantUML (tory, kroki, decyzje, blokady, karteczki), dokumenty założeń (tabele, rozbieżności R, decyzje D, rzeczy do sprawdzenia T), kod C# (klasy, metody, wywołania, klucze zapisów, komentarze z numerami kroków) i historię git. Powiązania krok → kod proponuje agent w `przeplyw/crease-bindings.json`, a ekstraktor sprawdza każdy symbol w kodzie. Aplikacja Tenetmap bez zmian do decyzji właściciela o kierunku.
 
 ## Acceptance criterion
 
@@ -27,7 +27,7 @@ Działający widok na danych crease z linkiem i zrzutami w jasnym i ciemnym moty
 
 ## Result
 
-Prototyp Przepływ działa na prawdziwym repozytorium crease: http://127.0.0.1:8780/przeplyw/ (uruchomienie gry od ikony do menu, gałąź claude/pierwsze-uruchomienie @ 555fbac). `~/crease` bez zmian; praca na kopii w `~/tenetmap-views/sources/crease`.
+Prototyp Przepływ działa na prawdziwym repozytorium crease: http://127.0.0.1:8780/przeplyw/ (uruchomienie gry od ikony do menu, gałąź claude/pierwsze-uruchomienie @ 555fbac). `‹repozytorium projektu Crease›` bez zmian; praca na kopii w `‹laboratorium widoków, poza repozytorium›/sources/crease`.
 
 Co widać:
 - cały proces z diagramu właściciela: 14 kroków, 5 torów, decyzje, pętle i każda blokada (A1, S1–S3, K1–K3, „Połącz się”, „Zaktualizuj grę”) w kolumnie „Koniec startu”;
@@ -38,7 +38,7 @@ Co widać:
 
 Ocena jako mechanizm ogólny: przepływ to nowy rodzaj diagramu na mapie (import z PlantUML albo Mermaid, albo rysowany w Tenetmap). Kroki są elementami, do których przypina się zadania, pytania do właściciela i założenia. Powiązania krok → kod proponuje agent przez MCP, a aplikacja sprawdza je analizą kodu i zgłasza, gdy symbol zniknie. Dane między krokami bierze z kodu (klucze zapisów, tabele) i oznacza, które mają dowód. Skaner C# z tej próby dochodzi do Go, Pythona i JS z laboratorium.
 
-Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok (sprawdzane jest tylko istnienie symbolu), automatycznego doboru tabelek w klockach (tu reguły pod crease) i sekwencji kodu dla kroku. Zrzuty: `~/tenetmap-views/shots/przeplyw/final/`. Właściciel wybiera kierunek przed budową w aplikacji.
+Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok (sprawdzane jest tylko istnienie symbolu), automatycznego doboru tabelek w klockach (tu reguły pod crease) i sekwencji kodu dla kroku. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/final/`. Właściciel wybiera kierunek przed budową w aplikacji.
 
 ## Log
 
@@ -68,7 +68,7 @@ Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok
 > Zrobione:
 > - `crease_flow.py` → `data/crease-flow.json`: 97 klocków, 14 kroków, 162 metody (z 2690) przy krokach i w ich wywołaniach, 8 rodzajów danych, 16 komentarzy w kodzie z numerami kroków, ostatnie 60 commitów gałęzi.
 > - `przeplyw/` (index.html, main.js, style.css): tory i gałęzie bez nakładania, pętle linią przerywaną, zaznaczenie kroku, danych, kodu albo sprawy z panelem szczegółów; u góry pasek „Teraz w pracy i otwarte” wzięty z Przekroju.
-> - Zrzuty: `~/tenetmap-views/shots/przeplyw/final/` (przeplyw-calosc, przeplyw-krok-8, przeplyw-szerokosc-ciemny, przeplyw-dane-wiek-ciemny).
+> - Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/final/` (przeplyw-calosc, przeplyw-krok-8, przeplyw-szerokosc-ciemny, przeplyw-dane-wiek-ciemny).
 
 **2026-12-05 21:47 · Claude · widoki** · checked a step (done): Kopia crease tylko do odczytu i ekstraktor przepływu
 
@@ -82,7 +82,7 @@ Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok
 
 **2026-12-05 21:47 · Claude · widoki** · submitted a result
 
-> Prototyp Przepływ działa na prawdziwym repozytorium crease: http://127.0.0.1:8780/przeplyw/ (uruchomienie gry od ikony do menu, gałąź claude/pierwsze-uruchomienie @ 555fbac). `~/crease` bez zmian; praca na kopii w `~/tenetmap-views/sources/crease`.
+> Prototyp Przepływ działa na prawdziwym repozytorium crease: http://127.0.0.1:8780/przeplyw/ (uruchomienie gry od ikony do menu, gałąź claude/pierwsze-uruchomienie @ 555fbac). `‹repozytorium projektu Crease›` bez zmian; praca na kopii w `‹laboratorium widoków, poza repozytorium›/sources/crease`.
 >
 > Co widać:
 > - cały proces z diagramu właściciela: 14 kroków, 5 torów, decyzje, pętle i każda blokada (A1, S1–S3, K1–K3, „Połącz się”, „Zaktualizuj grę”) w kolumnie „Koniec startu”;
@@ -93,4 +93,4 @@ Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok
 >
 > Ocena jako mechanizm ogólny: przepływ to nowy rodzaj diagramu na mapie (import z PlantUML albo Mermaid, albo rysowany w Tenetmap). Kroki są elementami, do których przypina się zadania, pytania do właściciela i założenia. Powiązania krok → kod proponuje agent przez MCP, a aplikacja sprawdza je analizą kodu i zgłasza, gdy symbol zniknie. Dane między krokami bierze z kodu (klucze zapisów, tabele) i oznacza, które mają dowód. Skaner C# z tej próby dochodzi do Go, Pythona i JS z laboratorium.
 >
-> Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok (sprawdzane jest tylko istnienie symbolu), automatycznego doboru tabelek w klockach (tu reguły pod crease) i sekwencji kodu dla kroku. Zrzuty: `~/tenetmap-views/shots/przeplyw/final/`. Właściciel wybiera kierunek przed budową w aplikacji.
+> Czego jeszcze nie ma: sprawdzania, czy powiązany kod naprawdę robi to, co krok (sprawdzane jest tylko istnienie symbolu), automatycznego doboru tabelek w klockach (tu reguły pod crease) i sekwencji kodu dla kroku. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/przeplyw/final/`. Właściciel wybiera kierunek przed budową w aplikacji.

@@ -135,7 +135,7 @@ Bez zmian w kodzie i bez commitów. Zachowania opisane w zadaniach odtworzone 12
 
 **2026-12-07 02:30 · Claude · zgodność z kodem** · summary · `c-f6a0061b9b89`
 
-> Testy i skrypty audytu są zapisane w `~/tenetmap-audit/2026-12-07/` (poza repozytorium, z README): 12 testów Go, które logują opisane zachowania, oraz skrypty liczące pokrycie tras, narzędzi i odnośników. Katalog roboczy wątku jest tymczasowy, więc to jedyna trwała kopia. Przy naprawie każdy test warto zamienić na zwykły test sprawdzający poprawione zachowanie.
+> Testy i skrypty audytu są zapisane w `‹katalog roboczy poza repozytorium›/2026-12-07/` (poza repozytorium, z README): 12 testów Go, które logują opisane zachowania, oraz skrypty liczące pokrycie tras, narzędzi i odnośników. Katalog roboczy wątku jest tymczasowy, więc to jedyna trwała kopia. Przy naprawie każdy test warto zamienić na zwykły test sprawdzający poprawione zachowanie.
 
 **2026-12-07 02:36 · Claude · zgodność z kodem** · decision · `c-0d9e65f4828c`
 
@@ -143,7 +143,7 @@ Bez zmian w kodzie i bez commitów. Zachowania opisane w zadaniach odtworzone 12
 
 **2026-12-07 02:41 · Claude · zgodność z kodem** · decision · `c-f5ddafaee5a2`
 
-> **Decyzja właściciela, 2026-12-07 03:40 CET.** Arkadiusz potwierdził plan i dziewięć rekomendacji („potwierdzam”, w odpowiedzi na podsumowanie w czacie projektu) i zakończył pracę na dziś. Budowa rusza następnego dnia od etapu 0, dziś nic się nie zmienia.
+> **Decyzja właściciela, 2026-12-07 03:40 CET.** właściciel potwierdził plan i dziewięć rekomendacji („potwierdzam”, w odpowiedzi na podsumowanie w czacie projektu) i zakończył pracę na dziś. Budowa rusza następnego dnia od etapu 0, dziś nic się nie zmienia.
 >
 > Na start zostają dwie rzeczy: zgoda właściciela na osobny git worktree dla tej pracy oraz szkic zastępujący założenie `z-kod-odlozony`, który właściciel zatwierdzi w aplikacji. Wyłączenie `approve` (T-24) trzeba uzgodnić z wątkiem, który jeszcze przenosi `crease-android-start` do Systemu.
 

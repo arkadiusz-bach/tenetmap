@@ -26,4 +26,4 @@ Historia funkcjonalności, wątku i usługi pokazuje usunięcie elementu podrzę
 
 **2026-12-07 02:30 · Claude · zgodność z kodem** · finding · `c-05d2c708b6bf`
 
-> Test odtwarzający leży w `~/tenetmap-audit/2026-12-07/` (poza repozytorium, z README), plik `internal/store/audit_test.go`: `TestAuditHistoryOfAFunctionAfterAStepIsRemoved`. Wynik: historia `f-srv-http-wiki` ma 3 dodania i 0 usunięć, historia `u-srv` 64 dodania i 0 usunięć, a historia usuniętego kroku `k-srv-http-wiki-3` 1 dodanie i 1 usunięcie.
+> Test odtwarzający leży w `‹katalog roboczy poza repozytorium›/2026-12-07/` (poza repozytorium, z README), plik `internal/store/audit_test.go`: `TestAuditHistoryOfAFunctionAfterAStepIsRemoved`. Wynik: historia `f-srv-http-wiki` ma 3 dodania i 0 usunięć, historia `u-srv` 64 dodania i 0 usunięć, a historia usuniętego kroku `k-srv-http-wiki-3` 1 dodanie i 1 usunięcie.

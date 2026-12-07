@@ -12,7 +12,7 @@
 
 **Cel.** Uwaga właściciela z 2026-12-06: „Pokaż szczegóły” rozwija założenia kroku w miejscu, a jest ich dużo; szczegóły mają się otwierać w modalu albo w panelu z prawej („tak będzie wygodniej”).
 
-**Zakres.** Laboratorium `~/tenetmap-views`, strona funkcjonalności wiki (`wiki/flow.js`, `wiki/style.css`): „Pokaż szczegóły” otwiera szeroki panel z prawej ze wszystkimi założeniami kroku, pogrupowanymi według dokumentu i części, oraz ze zdaniami, które są tylko na diagramie; pasmo kroku zostaje krótkie. Adres `szczegoly=N` i link do zdania otwierają ten panel. Plan wiki w aplikacji (etap W1) dostaje tę samą zmianę. Aplikacja bez zmian, crease tylko do odczytu.
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›`, strona funkcjonalności wiki (`wiki/flow.js`, `wiki/style.css`): „Pokaż szczegóły” otwiera szeroki panel z prawej ze wszystkimi założeniami kroku, pogrupowanymi według dokumentu i części, oraz ze zdaniami, które są tylko na diagramie; pasmo kroku zostaje krótkie. Adres `szczegoly=N` i link do zdania otwierają ten panel. Plan wiki w aplikacji (etap W1) dostaje tę samą zmianę. Aplikacja bez zmian, crease tylko do odczytu.
 
 ## Acceptance criterion
 
@@ -22,7 +22,7 @@ Kliknięcie „Pokaż szczegóły” przy kroku otwiera panel z prawej ze wszyst
 
 „Pokaż szczegóły →” przy kroku otwiera szeroki panel z prawej ze wszystkimi zdaniami z dokumentów przypiętymi do kroku (dla kroku 8: 58 zdań w 11 częściach, ze spisem części) i ze zdaniami tylko z diagramu. Pasmo kroku nie zmienia wysokości. Kliknięte zdanie pokazuje swoje szczegóły z powrotem do szczegółów kroku, a powrót wyróżnia to zdanie. Adres `szczegoly=N` otwiera panel po odświeżeniu, a `stmt=` w trybie „W skrócie” otwiera szczegóły kroku z tym zdaniem wyróżnionym. Tryb „Wszystko” bez zmian.
 
-Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `~/tenetmap-views/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.
+Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.
 
 ## Log
 
@@ -44,10 +44,10 @@ Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz klikni�
 
 > „Pokaż szczegóły →” przy kroku otwiera szeroki panel z prawej ze wszystkimi zdaniami z dokumentów przypiętymi do kroku (dla kroku 8: 58 zdań w 12 częściach, ze spisem części) i ze zdaniami tylko z diagramu. Pasmo kroku nie zmienia wysokości. Kliknięte zdanie pokazuje swoje szczegóły z powrotem do szczegółów kroku, a powrót wyróżnia to zdanie. Adres `szczegoly=N` otwiera panel po odświeżeniu, a `stmt=` w trybie „W skrócie” otwiera szczegóły kroku z tym zdaniem wyróżnionym. Tryb „Wszystko” bez zmian.
 >
-> Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `~/tenetmap-views/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.
+> Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.
 
 **2026-12-06 01:47 · Claude · widoki** · submitted a result
 
 > „Pokaż szczegóły →” przy kroku otwiera szeroki panel z prawej ze wszystkimi zdaniami z dokumentów przypiętymi do kroku (dla kroku 8: 58 zdań w 11 częściach, ze spisem części) i ze zdaniami tylko z diagramu. Pasmo kroku nie zmienia wysokości. Kliknięte zdanie pokazuje swoje szczegóły z powrotem do szczegółów kroku, a powrót wyróżnia to zdanie. Adres `szczegoly=N` otwiera panel po odświeżeniu, a `stmt=` w trybie „W skrócie” otwiera szczegóły kroku z tym zdaniem wyróżnionym. Tryb „Wszystko” bez zmian.
 >
-> Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `~/tenetmap-views/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.
+> Sprawdzone w przeglądarce: 15 stron bez błędów w konsoli, scenariusz kliknięć (otwarcie, zdanie, powrót, punkt streszczenia, karteczka). Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj&szczegoly=8. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final3/` (13–16, także w wątku). Zmiany tylko w laboratorium (`wiki/flow.js`, `wiki/style.css`), aplikacja i crease nietknięte. Opis panelu w planie wiki (W1) dopisuję w dokumencie planu.

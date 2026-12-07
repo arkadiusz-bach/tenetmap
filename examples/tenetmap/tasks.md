@@ -2,7 +2,7 @@
 
 Grouped by status; To do is in the order agents take the work. Each task has its own file with the description, the acceptance criterion and the log.
 
-## In progress (4)
+## In progress (5)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
@@ -10,6 +10,7 @@ Grouped by status; To do is in the order agents take the work. Each task has its
 | [Przepisać backend i CLI z Pythona na Go](tasks/t-backend-go.md) `t-backend-go` | Claude · Go | medium | [React, jeden serwer Go, SQLite](map.md#z-stos), [Docker Compose](map.md#wy-docker), [CI w GitHub Actions](map.md#wy-ci), [unit:u-ci](map.md#unit:u-ci) |
 | [Wiki: czytelna strona po oddaleniu](tasks/t-wiki-widok-z-daleka.md) `t-wiki-widok-z-daleka` | Claude · widoki | high | [Przegląd projektu](map.md#mapa-przeglad) |
 | [Wiki od usług do kroków: jedna spójna wersja prototypu](tasks/t-wiki-od-uslug-do-krokow.md) `t-wiki-od-uslug-do-krokow` | Claude · widoki | high | [Przegląd projektu](map.md#mapa-przeglad) |
+| [put_units przez MCP zawsze kończy się błędem 500](tasks/t-blad-put-units-500.md) `t-blad-put-units-500` | Claude · zgodność z kodem | high | [unit:t-srv-http](map.md#unit:t-srv-http), [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
 
 ## To review (14)
 

@@ -12,7 +12,7 @@
 
 **Cel.** Prototyp „Wiki projektu”: spis projektu jako mała mapa (funkcjonalności, moduły kodu, model danych, linie „kto korzysta z kogo”, pasek pracy) i strona dla każdej funkcjonalności w stylu Przepływu: założenia przy krokach, przebieg, diagram sekwencji wygenerowany z kodu, dane i sprawy otwarte. Powiązania między funkcjonalnościami jako klocki „ref” (jak w UML) zamiast powtarzania kroków. Zlecenie właściciela z 2026-12-06: „zleć prototyp, przemyśl jak to najlepiej ugryźć”; punkt wyjścia to założenia i funkcjonalności (uruchomienie gry, ustalanie wieku, ustalanie kraju).
 
-**Zakres.** Laboratorium `~/tenetmap-views`: nowy widok `/wiki/`, ekstraktor `wiki_build.py`, powiązania zaproponowane przez agenta w `wiki/crease-wiki.json`. Przypadek testowy to crease, tylko do odczytu (klon w `sources/crease`). Mechanizm ma być ogólny: źródłem są dokumenty, diagramy w dokumentach, kod i zapisy, a powiązania sprawdza ekstraktor (pokrycie, martwe odwołania). Aplikacja i mapa bez zmian.
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›`: nowy widok `/wiki/`, ekstraktor `wiki_build.py`, powiązania zaproponowane przez agenta w `wiki/crease-wiki.json`. Przypadek testowy to crease, tylko do odczytu (klon w `sources/crease`). Mechanizm ma być ogólny: źródłem są dokumenty, diagramy w dokumentach, kod i zapisy, a powiązania sprawdza ekstraktor (pokrycie, martwe odwołania). Aplikacja i mapa bez zmian.
 
 ## Acceptance criterion
 
@@ -24,7 +24,7 @@ Prototyp wiki projektu na crease. Zamiast jednego wielkiego diagramu (sam start 
 
 Strony: spis http://127.0.0.1:8780/wiki/, funkcjonalność http://127.0.0.1:8780/wiki/strona.html?f=kraj (sekcje `sekcja=przeplyw|kod|dane|sprawy`), przegląd z rozwiniętą częścią http://127.0.0.1:8780/wiki/strona.html?f=start&rozwin=kraj, model danych http://127.0.0.1:8780/wiki/dane.html.
 
-Mechanizm jest ogólny: agent proponuje powiązania (funkcjonalności z metodami wejścia, obszary kodu po ścieżkach, grupy danych po kluczach), ekstraktor sprawdza je z kodem i dokumentami (0 problemów, 129 z 129 plików), a 15 diagramów sekwencji (530 zdarzeń) jest czytanych wprost z kodu C#. Zrzuty: `~/tenetmap-views/shots/wiki/final/` (8 plików, także w wątku). Ograniczenia w komentarzu powyżej. Wybór kierunku do aplikacji czeka na właściciela. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+Mechanizm jest ogólny: agent proponuje powiązania (funkcjonalności z metodami wejścia, obszary kodu po ścieżkach, grupy danych po kluczach), ekstraktor sprawdza je z kodem i dokumentami (0 problemów, 129 z 129 plików), a 15 diagramów sekwencji (530 zdarzeń) jest czytanych wprost z kodu C#. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final/` (8 plików, także w wątku). Ograniczenia w komentarzu powyżej. Wybór kierunku do aplikacji czeka na właściciela. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
 
 ## Log
 
@@ -58,7 +58,7 @@ Mechanizm jest ogólny: agent proponuje powiązania (funkcjonalności z metodami
 >
 > Strony: spis http://127.0.0.1:8780/wiki/, funkcjonalność http://127.0.0.1:8780/wiki/strona.html?f=kraj (sekcje `sekcja=przeplyw|kod|dane|sprawy`), przegląd z rozwiniętą częścią http://127.0.0.1:8780/wiki/strona.html?f=start&rozwin=kraj, model danych http://127.0.0.1:8780/wiki/dane.html.
 >
-> Mechanizm jest ogólny: agent proponuje powiązania (funkcjonalności z metodami wejścia, obszary kodu po ścieżkach, grupy danych po kluczach), ekstraktor sprawdza je z kodem i dokumentami (0 problemów, 129 z 129 plików), a 15 diagramów sekwencji (530 zdarzeń) jest czytanych wprost z kodu C#. Zrzuty: `~/tenetmap-views/shots/wiki/final/` (8 plików, także w wątku). Ograniczenia w komentarzu powyżej. Wybór kierunku do aplikacji czeka na właściciela. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+> Mechanizm jest ogólny: agent proponuje powiązania (funkcjonalności z metodami wejścia, obszary kodu po ścieżkach, grupy danych po kluczach), ekstraktor sprawdza je z kodem i dokumentami (0 problemów, 129 z 129 plików), a 15 diagramów sekwencji (530 zdarzeń) jest czytanych wprost z kodu C#. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final/` (8 plików, także w wątku). Ograniczenia w komentarzu powyżej. Wybór kierunku do aplikacji czeka na właściciela. Repozytorium crease nietknięte, zmiany tylko w laboratorium.
 
 **2026-12-06 01:14 · Claude · widoki** · progress, 5 min · `c-e108c90d1193`
 

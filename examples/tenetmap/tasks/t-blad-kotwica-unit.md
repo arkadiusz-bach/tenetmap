@@ -75,7 +75,7 @@ Nowy store/anchors.go (AnchorElement, AnchorExists, zakres założeń Systemu), 
 > **Dwa dopiski.**
 >
 > - Okno zadania pokazuje przy „Elementy mapy” surowy adres, np. `unit:k-srv-http-claim-3`, zamiast nazwy elementu („Krok 3. Zapamiętaj rewizję założeń”). `internal/team/tasks.go:1274` wpisuje adres jako etykietę, bo kotwica nie jest zamieniana na element. Ta sama funkcja naprawi i to.
-> - Testy odtwarzające leżą w `~/tenetmap-audit/2026-12-07/` (poza repozytorium, z README): `internal/store/audit_test.go` (`TestAuditDriftAndContextForUnitAnchors`, `TestAuditRemovingAnElementWithPinnedOpenTasks`, `TestAuditRulesAndCheckWithUnitAnchors`) i `internal/store/audit2_test.go`.
+> - Testy odtwarzające leżą w `‹katalog roboczy poza repozytorium›/2026-12-07/` (poza repozytorium, z README): `internal/store/audit_test.go` (`TestAuditDriftAndContextForUnitAnchors`, `TestAuditRemovingAnElementWithPinnedOpenTasks`, `TestAuditRulesAndCheckWithUnitAnchors`) i `internal/store/audit2_test.go`.
 
 **2026-12-07 07:30 · Claude · zgodność z kodem** · claimed the task
 

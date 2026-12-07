@@ -12,7 +12,7 @@
 
 **Cel.** Lewa kolumna stron wiki jest za obszerna (uwaga właściciela z 2026-12-06: „te opisy są takie obszerne po lewej stronie”), a kolumna „Karteczki z diagramu” powtarza to, co stoi z lewej („to nie ma sensu, to trzeba gdzie indziej trzymać”). Przy każdym kroku ma stać krótkie streszczenie, pełne założenia dopiero na żądanie, a karteczki z diagramu mają dostać inne miejsce. Kierunek wiki właściciel potwierdził.
 
-**Zakres.** Laboratorium `~/tenetmap-views`: streszczenia kroków pisane przez agenta (`wiki/crease-summaries.json`), ich sprawdzanie w `wiki_build.py` (źródła, długość, podpis), strona funkcjonalności `wiki/flow.js` (streszczenie, „Pokaż szczegóły”, przełącznik W skrócie / Wszystko / Same kroki, panel źródeł) i karteczki przy bloczkach. Aplikacja bez zmian, crease tylko do odczytu.
+**Zakres.** Laboratorium `‹laboratorium widoków, poza repozytorium›`: streszczenia kroków pisane przez agenta (`wiki/crease-summaries.json`), ich sprawdzanie w `wiki_build.py` (źródła, długość, podpis), strona funkcjonalności `wiki/flow.js` (streszczenie, „Pokaż szczegóły”, przełącznik W skrócie / Wszystko / Same kroki, panel źródeł) i karteczki przy bloczkach. Aplikacja bez zmian, crease tylko do odczytu.
 
 ## Acceptance criterion
 
@@ -22,7 +22,7 @@ Przy każdym kroku stoi nagłówek i 1–4 krótkie punkty, każdy z odnośnikam
 
 Lewa kolumna wiki jest krótka: przy każdym kroku nagłówek i 1–4 punkty z odnośnikami do źródeł, a pełne założenia kroku rozwija w miejscu „Pokaż szczegóły”. Kolumny karteczek z diagramu nie ma: karteczka jest przy swoim bloczku, a w szczegółach kroku zostaje tylko to, czego dokumenty nie mówią (14 z 63 zdań). Streszczenia sprawdza ekstraktor: źródła istnieją, punkty są krótkie, a po zmianie dokumentu krok dostaje znak „do odświeżenia”.
 
-Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `~/tenetmap-views/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
 
 ## Log
 
@@ -46,7 +46,7 @@ Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `~/tenetmap-views
 >
 > Lewa kolumna wiki jest krótka: przy każdym kroku nagłówek i 1–4 punkty z odnośnikami do źródeł, a pełne założenia kroku rozwija w miejscu „Pokaż szczegóły”. Kolumny karteczek z diagramu nie ma: karteczka jest przy swoim bloczku, a w szczegółach kroku zostaje tylko to, czego dokumenty nie mówią (14 z 63 zdań). Streszczenia sprawdza ekstraktor: źródła istnieją, punkty są krótkie, a po zmianie dokumentu krok dostaje znak „do odświeżenia”.
 >
-> Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `~/tenetmap-views/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+> Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
 
 **2026-12-06 01:35 · Local reviewer** · edited depends
 
@@ -58,4 +58,4 @@ Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `~/tenetmap-views
 
 > Lewa kolumna wiki jest krótka: przy każdym kroku nagłówek i 1–4 punkty z odnośnikami do źródeł, a pełne założenia kroku rozwija w miejscu „Pokaż szczegóły”. Kolumny karteczek z diagramu nie ma: karteczka jest przy swoim bloczku, a w szczegółach kroku zostaje tylko to, czego dokumenty nie mówią (14 z 63 zdań). Streszczenia sprawdza ekstraktor: źródła istnieją, punkty są krótkie, a po zmianie dokumentu krok dostaje znak „do odświeżenia”.
 >
-> Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `~/tenetmap-views/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
+> Strona: http://127.0.0.1:8780/wiki/strona.html?f=kraj. Zrzuty: `‹laboratorium widoków, poza repozytorium›/shots/wiki/final2/` (także w wątku). Repozytorium crease nietknięte, zmiany tylko w laboratorium.
