@@ -1084,3 +1084,15 @@ main:has(> .sys-page) {
 .sys-hist .sys-diff {
   margin-top: 4px;
 }
+
+/* a yes-or-no setting in a dialog */
+.field.checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.field.checkbox input {
+  width: auto;
+  margin: 0;
+}

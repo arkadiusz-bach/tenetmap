@@ -89,7 +89,18 @@ const query = new URLSearchParams(location.search);
 // Pages other than the map keep their name in the address (?page=board), so a refresh, a link and the
 // browser's back and forward buttons come back to the same view.
 const PAGES = ['proposals', 'history', 'board', 'work', 'deps', 'people', 'agents', 'settings', 'assumptions', 'system'];
-const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : 'map';
+// The System replaces the project map, its proposals and its history. They stay in the app behind a personal
+// setting (Your settings), and a link to one of them, such as a proposal from the inbox, still opens it.
+const LEGACY_MAP_KEY = 'tenetmap.legacy-map';
+function readLegacyMap() {
+  try {
+    return localStorage.getItem(LEGACY_MAP_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+const homePage = () => (readLegacyMap() ? 'map' : 'system');
+const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : query.has('proposal') ? 'map' : homePage();
 // The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
 // tell a move of the hash alone (the addresses of the System view) from a step back to another page.
 let shownSearch = location.search;
@@ -330,6 +341,15 @@ function App() {
     [insideId, setInsideId] = useState(
       query.get('inside') ?? (query.get('view') === 'root' ? null : undefined),
     );
+  const [legacyMap, setLegacyMapState] = useState(readLegacyMap);
+  const setLegacyMap = (on) => {
+    try {
+      on ? localStorage.setItem(LEGACY_MAP_KEY, 'on') : localStorage.removeItem(LEGACY_MAP_KEY);
+    } catch {
+      // the choice lasts until the page is reloaded
+    }
+    setLegacyMapState(on);
+  };
   const [page, setPage] = useState(entryPage),
     [drawer, setDrawer] = useState(query.get('element') && query.get('detail') !== '0' ? 'details' : ''),
     [wideDetails, setWideDetails] = useState(false),
@@ -913,13 +933,14 @@ function App() {
     setSelected(null);
     setDrawer('');
     setMenu(false);
-    setPage('map');
+    const home = homePage();
+    setPage(home);
     setScope('project');
     setOwner('');
     setSearch('');
     setModal('');
     fitNext.current = true;
-    setAddress('replaceState', id ? '/?' + new URLSearchParams({ project: id }) : '/');
+    setAddress('replaceState', id ? '/?' + new URLSearchParams({ project: id, ...(home === 'map' ? {} : { page: home }) }) : '/');
   }
   function showReview(p, params = null) {
     setMoveReplay(null);
@@ -1394,6 +1415,7 @@ function App() {
         </div>
         <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
+        {(legacyMap || ['map', 'proposals', 'history'].includes(page)) && (
         <div className="navgroup">
           <section className="sidebar-explorer" aria-label={t('Menu of the project map')}>
             <div className="sidebar-map-heading">
@@ -1437,6 +1459,7 @@ function App() {
             {t('History')}
           </Nav>
         </div>
+        )}
         {!emptyWorkspace && (
           <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
             active={page === 'system'}
@@ -2626,6 +2649,10 @@ function App() {
                   <option value="light">{t('Light')}</option>
                   <option value="dark">{t('Dark')}</option>
                 </select>
+              </label>
+              <label className="field checkbox">
+                <input type="checkbox" checked={legacyMap} onChange={(e) => setLegacyMap(e.target.checked)} />
+                {t('Show the former project map, its proposals and history in the menu')}
               </label>
             </>
           )}
