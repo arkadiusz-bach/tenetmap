@@ -6,6 +6,8 @@ COPY src/ src/
 COPY locales/ locales/
 COPY web/ web/
 COPY tests/*.test.mjs tests/
+# Tables shared with the Go tests, so both sides check the same states.
+COPY internal/store/testdata/unit-states.json internal/store/testdata/unit-states-tree.json internal/store/testdata/units-tenetmap.json internal/store/testdata/
 RUN node --test tests/*.test.mjs && npm run build
 
 FROM golang:1.26-bookworm AS server
