@@ -150,7 +150,7 @@ Jak uruchomić recenzenta:
 
 ## Pytania do właściciela
 
-Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.
+Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner` zapisuje pytanie przypięte do elementu mapy (`element_id`), zadania (`task_id`) albo obu. Element Systemu podaje się adresem (`u-srv`) albo, tak jak w zadaniu, jako `unit:u-srv`; obie formy dają to samo pytanie. W `options` agent podaje rozważane odpowiedzi, a w `context` to, co już wie. Ponowienie z tym samym `request_id` zwraca to samo pytanie.
 
 Człowiek odpowiada w aplikacji albo zamyka pytanie bez odpowiedzi. Agent odczytuje stan i odpowiedź przez `get_question` albo `list_questions` z `mine: true`, a pytania przy elemencie widzi też w `get_element_context`. Do tego czasu wykonuje pracę, która nie zależy od odpowiedzi.
 

@@ -1344,7 +1344,7 @@
      },
      {
       "name": "ask_owner",
-      "description": "Ask the project owner a question when the map and its rules do not settle a decision. Do not guess and do not decide it yourself. Pin the question to the map element it concerns (element_id), to a task (task_id) or to both. List the answers you consider in options and say what you already know in context. The owner answers in the app; meanwhile continue with work that does not depend on the answer, then read it with get_question or list_questions. An answer guides your work but binds only after the owner adds it to the map as an assumption. Reuse request_id to retry safely.",
+      "description": "Ask the project owner a question when the map and its rules do not settle a decision. Do not guess and do not decide it yourself. Pin the question to the map element it concerns (element_id; an element of the System by its address, for example u-srv, or as unit:u-srv), to a task (task_id) or to both. List the answers you consider in options and say what you already know in context. The owner answers in the app; meanwhile continue with work that does not depend on the answer, then read it with get_question or list_questions. An answer guides your work but binds only after the owner adds it to the map as an assumption. Reuse request_id to retry safely.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -5467,7 +5467,7 @@
      },
      {
       "name": "ask_owner",
-      "description": "Ask the project owner a question when the map and its rules do not settle a decision. Do not guess and do not decide it yourself. Pin the question to the map element it concerns (element_id), to a task (task_id) or to both. List the answers you consider in options and say what you already know in context. The owner answers in the app; meanwhile continue with work that does not depend on the answer, then read it with get_question or list_questions. An answer guides your work but binds only after the owner adds it to the map as an assumption. Reuse request_id to retry safely.",
+      "description": "Ask the project owner a question when the map and its rules do not settle a decision. Do not guess and do not decide it yourself. Pin the question to the map element it concerns (element_id; an element of the System by its address, for example u-srv, or as unit:u-srv), to a task (task_id) or to both. List the answers you consider in options and say what you already know in context. The owner answers in the app; meanwhile continue with work that does not depend on the answer, then read it with get_question or list_questions. An answer guides your work but binds only after the owner adds it to the map as an assumption. Reuse request_id to retry safely.",
       "inputSchema": {
        "type": "object",
        "properties": {

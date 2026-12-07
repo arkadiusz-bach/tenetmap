@@ -134,10 +134,19 @@ func AskOwner(ctx context.Context, projectID string, actor, text, requestID any,
 	}
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		// An element of the System may be named by its anchor unit:<address>, as in a task. The question keeps the id
+		// of the element on the map, so both forms give the same question and the answer finds the element.
+		elements := elementsOf(data)
+		elementID := q.ElementID
+		if given, ok := elementID.(string); ok && store.IsUnitAnchor(given) && store.AnchorExists(elements, given) {
+			if key := store.AnchorElement(elements, given); key != "" {
+				elementID = key
+			}
+		}
 		existing := questions(data)
 		for _, item := range existing {
 			if py.Equal(item.Value("asked_by"), actor) && py.Equal(item.Value("request_id"), requestID) {
-				if !py.Equal(item.Value("question"), asked) || !py.Equal(item.Value("element_id"), q.ElementID) ||
+				if !py.Equal(item.Value("question"), asked) || !py.Equal(item.Value("element_id"), elementID) ||
 					!py.Equal(item.Value("task_id"), q.TaskID) {
 					return conflict(ctx, "This request_id already has another question. "+
 						"Send a new question with a new request_id.")
@@ -146,12 +155,12 @@ func AskOwner(ctx context.Context, projectID string, actor, text, requestID any,
 				return nil
 			}
 		}
-		if q.ElementID != nil {
-			id, err := store.ID(ctx, q.ElementID)
+		if elementID != nil {
+			id, err := store.ID(ctx, elementID)
 			if err != nil {
 				return err
 			}
-			if !store.Has(elementsOf(data), id) {
+			if !store.Has(elements, id) {
 				return notFound(ctx, "Element {id} not found.", i18n.P{"id": q.ElementID})
 			}
 		}
@@ -173,7 +182,7 @@ func AskOwner(ctx context.Context, projectID string, actor, text, requestID any,
 		for _, f := range []struct {
 			field string
 			value any
-		}{{"element_id", q.ElementID}, {"task_id", q.TaskID}, {"context", note}} {
+		}{{"element_id", elementID}, {"task_id", q.TaskID}, {"context", note}} {
 			if f.value != nil {
 				item.Set(f.field, f.value)
 			}
