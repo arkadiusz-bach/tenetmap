@@ -1419,6 +1419,10 @@ button.sys-as.clk:hover {
 dialog.sys-edit {
   width: min(720px, calc(100vw - 28px));
 }
+/* an error of an editor keeps its colour: the dialogs of the app mute every paragraph */
+dialog.sys-edit p.sys-err {
+  color: var(--sys-red);
+}
 .sys-edit-form {
   display: flex;
   flex-direction: column;
@@ -1431,6 +1435,11 @@ dialog.sys-edit {
 }
 .sys-edit-form .md-editor {
   min-height: 90px;
+}
+/* a hint under a field of a form reads as a note, not as a part of the label */
+.sys-edit-form .field small {
+  margin: 0 2px;
+  font-weight: 400;
 }
 .sys-edit-row {
   display: grid;

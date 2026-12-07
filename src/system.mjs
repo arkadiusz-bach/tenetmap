@@ -373,6 +373,35 @@ export function counts(ix) {
   };
 }
 
+/**
+ * The element at an address as the model keeps it, with the kind the server names it by: {kind, item}; null when the
+ * model has none. The forms of the System read the fields of an element from it.
+ */
+export function unitItem(ix, address) {
+  const m = /^([a-z])-(.*)$/.exec(address || '');
+  if (!m) return null;
+  const [, k, id] = m;
+  const found = (kind, item) => (item ? { kind, item } : null);
+  if (k === 'u') return found('service', ix.service.get(id));
+  if (k === 't') {
+    for (const s of ix.services) {
+      if (!id.startsWith(s.id + '-')) continue;
+      const thread = (s.procs || []).flatMap((p) => p.threads || []).find((t) => t.id === id.slice(s.id.length + 1));
+      if (thread) return { kind: 'thread', item: thread };
+    }
+    return null;
+  }
+  if (k === 'f') return found('function', ix.fn.get(id));
+  if (k === 'k') {
+    const at = ix.step?.get(address);
+    return found('step', at?.f?.steps?.[at.n - 1]);
+  }
+  if (k === 'x') return found('exchange', ix.exchange.get(address));
+  if (k === 's') return found('meeting', ix.meeting.get(id));
+  if (k === 'w') return found('scenario', ix.scenario.get(id));
+  return null;
+}
+
 /** The addresses above one, nearest first: a step's function, thread and service; a meeting point's service. */
 export function unitParents(ix, address) {
   const d = describe(ix, address);

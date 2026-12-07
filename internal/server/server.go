@@ -407,6 +407,9 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if m := unitsMigratePath.FindStringSubmatch(path); m != nil {
 		return s.migrateUnits(ctx, r, m[1])
 	}
+	if m := unitsChangePath.FindStringSubmatch(path); m != nil {
+		return s.changeUnits(ctx, r, m[1])
+	}
 	if m := unitsHistoryPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
@@ -496,6 +499,33 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 	}
 	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
 		py.Truthy(d.Value("approve"))))
+}
+
+// unitsChangePath takes a change of single elements of the System (POST, from the local map interface only).
+var unitsChangePath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/change$`)
+
+// changeUnits is the owner's own hand in the System: the form of an element in the System view sends the operations
+// the tool propose_unit_change takes from an agent ({expected_revision, operations, reason[, proposal_id,
+// expected_version]}), and the answer is the tool's. The change is a draft of the map, which the view opens for a
+// decision; nothing is approved here.
+func (s *Server) changeUnits(ctx context.Context, r *http.Request, project string) (*answer, error) {
+	if r.Method != http.MethodPost {
+		return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "POST"}), nil
+	}
+	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	value, err := body(ctx, r, store.UnitsMaxBytes+500_000)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := value.(py.Dict)
+	if !ok {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
+	}
+	return answerOf(store.ProposeUnitChange(ctx, project, ownerName(ctx), store.UnitChange{
+		Operations: d.Value("operations"), Reason: d.Value("reason"), Expected: d.Value("expected_revision"),
+		ProposalID: d.Value("proposal_id"), ExpectedVersion: d.Value("expected_version"), UI: true}))
 }
 
 // projectHistoryPath is the list of approved drafts of a project (?revision=<n> adds the differences of one).

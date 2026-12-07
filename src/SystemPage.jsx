@@ -7,7 +7,7 @@ import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
-  tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, verificationList,
+  tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
@@ -16,7 +16,7 @@ import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import { enterMarkAt } from './systemTree.mjs';
-import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
+import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
@@ -31,17 +31,24 @@ import './system.css';
 const cache = new Map();
 const listeners = new Set();
 const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+const reads = new Map(); // key -> the number of its latest read, so an older answer never replaces a newer one
 async function loadUnits(key, url) {
+  const n = (reads.get(key) || 0) + 1;
+  reads.set(key, n);
+  let entry;
   try {
     const res = await fetch(url);
     const data = await res.json();
-    cache.set(key, res.ok ? { data } : { error: data.error || t('Connection error.') });
+    entry = res.ok ? { data } : { error: data.error || t('Connection error.') };
   } catch (e) {
-    cache.set(key, { error: e.message });
+    entry = { error: e.message };
   }
+  if (reads.get(key) !== n) return;
+  cache.set(key, entry);
   listeners.forEach((fn) => fn());
 }
-// Forget what was read of a project, the model and its drafts, after a decision changed them.
+// Forget what was read of a project, the model and its drafts, after a decision changed them. Every view that uses
+// the model reads it again (useUnits).
 function forgetUnits(pid) {
   for (const key of [...cache.keys()]) if (key === pid || key.startsWith(pid + '|')) cache.delete(key);
   listeners.forEach((fn) => fn());
@@ -90,12 +97,16 @@ export function useUnits(pid) {
   useEffect(() => {
     const fn = () => tick((n) => n + 1);
     listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, []);
+  // Read the model whenever nothing is known of it: at the first use of a key, and after forgetUnits dropped it
+  // while the key stayed (a draft compared with the current map keeps its address).
+  useEffect(() => {
     if (pid && !cache.has(key)) {
       cache.set(key, { loading: true });
       loadUnits(key, url);
     }
-    return () => listeners.delete(fn);
-  }, [key]);
+  });
   const entry = cache.get(key) || { loading: true };
   const ix = useMemo(() => indexUnits(entry.data?.units || {}), [entry.data]);
   return { ...entry, ix, reload: () => loadUnits(key, url) };
@@ -1187,7 +1198,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
   );
 }
 
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement }) {
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1293,6 +1304,11 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
         onPointerDown={size.startDrag} onDoubleClick={size.reset} onKeyDown={size.nudge} />
       <div className="sys-panel-body">
       <div className="sys-panel-tools">
+        {onEditFields && e.address && unitItem(ix, e.address) && (
+          <button type="button" className="btn small" onClick={() => onEditFields(e.address)} title={t('Correct the texts and the states of this element by hand')}>
+            <Pencil size={14} /> {t('Edit')}
+          </button>
+        )}
         <button type="button" className={'btn small' + (size.enlarged ? ' active' : '')} aria-pressed={size.enlarged}
           onClick={size.toggleLarge} title={size.enlarged ? t('Back to the previous width') : t('Widen the panel')}>
           <Maximize2 size={14} /> {size.enlarged ? t('Narrower') : t('Enlarge')}
@@ -1792,7 +1808,8 @@ function DraftChanges({ ix, changes, onPick }) {
 
 // ---------- the page
 export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate }) {
-  // The open editor of an assumption or a product function (T-28): {kind, node} or {kind, f}; null when closed.
+  // The open editor: of an assumption or a product function (T-28), {kind, node} or {kind, f}; of the assumptions or
+  // the fields of an element of the System, {kind, address}; null when closed.
   const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
   const [draft, setDraft] = useSystemDraft();
@@ -2393,7 +2410,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask}
           onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
-          onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null} />
+          onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null}
+          onEditFields={canEdit ? (address) => setEdit({ kind: 'fields', address }) : null} />
       )}
       {edit?.kind === 'assumption' && (
         <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
@@ -2403,6 +2421,10 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       )}
       {edit?.kind === 'feature' && (
         <FeatureEditor project={project} features={data.units.features} f={edit.f} onDraft={editDraft} onClose={() => setEdit(null)} />
+      )}
+      {edit?.kind === 'fields' && (
+        <ElementFieldsEditor pid={pid} ix={ix} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}
+          onReload={() => { setEdit(null); forgetUnits(pid); }} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
         onPick={(s) => (s.go ? go(s.go) : s.sel && setSel(s.sel))} />

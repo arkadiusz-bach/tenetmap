@@ -277,6 +277,23 @@ func rootUnit(units py.Dict) py.Dict {
 	if len(own) > 0 {
 		project.Set("earlier_assumptions", append(anyList(getOr(project, "earlier_assumptions", []any{})), own...))
 	}
+	if project.Len() == 0 {
+		// The reader adds an empty entry to lend the assumptions of the map (ElementsToUnits); it says nothing.
+		unit.Delete("project")
+	}
+	return unit
+}
+
+// storedRootUnit is the unit of a stored root as rootUnit writes one now: an empty project entry, which a root
+// written earlier may hold, says nothing, so it is no difference between the root on the map and a new one.
+func storedRootUnit(unit any) any {
+	d, ok := unit.(py.Dict)
+	if !ok {
+		return unit
+	}
+	if project, isDict := d.Value("project").(py.Dict); isDict && project.Len() == 0 {
+		return without(d, "project")
+	}
 	return unit
 }
 
@@ -530,7 +547,11 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 			if !ok {
 				continue
 			}
-			if old == nil || !py.Equal(old.Value(f), v) {
+			same := old != nil && py.Equal(old.Value(f), v)
+			if !same && old != nil && key == SystemRoot && f == "unit" {
+				same = py.Equal(storedRootUnit(old.Value(f)), v)
+			}
+			if !same {
 				values.Set(f, ojson.Clone(v))
 			}
 		}
