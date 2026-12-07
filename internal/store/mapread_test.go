@@ -284,6 +284,51 @@ func TestAnElementComesWholeWithRowsAroundIt(t *testing.T) {
 	}
 }
 
+// An element is never cut, so the lists around a large one give way: a service whose own texts take most of an
+// answer still comes whole and within the budget, with a row of each list and the number of all.
+func TestTheListsAroundALargeElementGiveWay(t *testing.T) {
+	ctx, id := systemProject(t)
+	manyRules(t, ctx, id, 60)
+	long := strings.Repeat("Zdanie długiego opisu usługi, którego nie wolno uciąć. ", 300) // about 16 thousand characters
+	texts := values("description", py.Slice(long, 0, 15000), "rationale", py.Slice(long, 0, 6000))
+	data := mustData(t, ctx, id)
+	draft, err := Propose(ctx, id, data.Value("revision"), []any{py.NewDict("op", "update", "kind", "node", "id", "u-srv",
+		"values", texts)}, "agent-a", "A long description of the server", ProposeArgs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 40; i++ {
+		if _, err := CreateTask(ctx, id, fmt.Sprintf("t-srv-%02d", i), fmt.Sprintf("Zadanie przy serwerze %02d", i), "agent-a",
+			NewTask{Anchors: []any{"unit:u-srv"}, Description: "Opis.", Criteria: "Kryterium."}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read, err := ElementContext(ctx, id, "u-srv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element := read.Value("element").(py.Dict)
+	if Size(element) < 21000 || element.Value("description") != texts.Value("description") || element.Value("rationale") != texts.Value("rationale") {
+		t.Fatalf("the large element: %d characters", Size(element))
+	}
+	// The answer leaves room for the questions the server adds beside it.
+	if size := Size(read); size > ReadBudget-QuestionsBudget {
+		t.Fatalf("the large element with what is around it takes %d characters; the budget is %d and the questions take up to %d",
+			size, ReadBudget, QuestionsBudget)
+	}
+	for _, list := range []string{"neighbors", "edges", "tasks", "project_assumptions"} {
+		if len(List(read, list)) == 0 {
+			t.Fatalf("no row of %s beside the large element", list)
+		}
+	}
+	if py.IntOr(read.Value("tasks_total"), 0) != 40 || py.IntOr(read.Value("project_assumptions_total"), 0) < 61 {
+		t.Fatalf("the lists cut beside the large element: tasks %v, assumptions %v", read.Value("tasks_total"), read.Value("project_assumptions_total"))
+	}
+}
+
 func mustData(t *testing.T, ctx context.Context, id string) py.Dict {
 	t.Helper()
 	data, err := MapData(ctx, id)

@@ -259,18 +259,21 @@ func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
 }
 
 // contextShare is the part of an answer about one element that each of its lists may take, in hundredths of what
-// the element itself leaves; contextRest is the least they share.
+// the element itself leaves; contextLeast is the least they share, beside a large element, and QuestionsBudget what
+// the open questions about the element take, which the caller adds.
 var contextShare = map[string]int{"tasks": 30, "neighbors": 20, "edges": 20, "project_assumptions": 20}
 
-const contextRest = 8000
+const contextLeast, QuestionsBudget = 2000, PageBudget / 8
 
 // ElementContext is an element of the map with its neighbourhood. The element comes whole, with its own assumptions
 // and the groups that hold it. What stands around it comes as rows: the nodes it connects to (NodeRow), its edges
 // (EdgeRow with the start of the description as note and the number of assumptions), the tasks pinned to it
 // (TaskRow, in the order of the board) and the assumptions of the project as an index (id and title). Each of these
-// lists takes its share of the answer and says under <list>_total how many it holds when it is cut; the whole of a
-// neighbour is read as its own element, the tasks with ListWork and its anchor, the assumptions with ProjectRules.
-// For an edge the neighbours are its two ends and edges holds the edge itself.
+// lists takes its share of what the element leaves of the answer, but always a row, and says under <list>_total how
+// many it holds when it is cut; the whole of a neighbour is read as its own element, the tasks with ListWork and its
+// anchor, the assumptions with ProjectRules. The element is never cut, so that it can be sent back in a change: one
+// whose own texts take more than an answer is the only one that passes the budget. For an edge the neighbours are
+// its two ends and edges holds the edge itself.
 func ElementContext(ctx context.Context, projectID string, elementID any) (py.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
@@ -362,7 +365,9 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 	out := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "kind", kind, "element", item,
 		"group_paths", paths)
 	own := elementAssumptions(data, key, item)
-	rest := max(ReadBudget-PageBudget/4-Size(out)-Size(own), contextRest)
+	// What the element leaves of the answer, after the questions and the names of the fields; a small element does not
+	// make the lists longer than a page.
+	rest := min(max(ReadBudget-QuestionsBudget-1000-Size(out)-Size(own), contextLeast), PageBudget)
 	for _, list := range []string{"neighbors", "edges"} {
 		Shorten(out, list, lists[list], rest*contextShare[list]/100)
 	}

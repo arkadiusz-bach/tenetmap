@@ -406,7 +406,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		store.Shorten(result, "questions", questions, store.PageBudget/8) // the rest: list_questions with element_id
+		store.Shorten(result, "questions", questions, store.QuestionsBudget) // the rest: list_questions with element_id
 		return result, nil
 	case "list_work":
 		owner := arg("owner")
