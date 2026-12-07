@@ -215,7 +215,43 @@ func Render(data py.Dict) *ojson.Object {
 	for _, n := range projectRules(project) {
 		out.Set("assumptions/"+fileID(n.Value("id"))+".md", assumptionFile(project, n))
 	}
+	// The assumptions of the services come next, the same ones the Export .md of the Assumptions page lists.
+	if units := systemModel(project); units != nil {
+		for _, s := range servicesOf(units) {
+			for _, a := range store.Dicts(list(s.Value("as"))) {
+				if id := py.Str(a.Value("id")); py.Truthy(a.Value("id")) {
+					if _, taken := out.Get("assumptions/" + fileID(id) + ".md"); !taken {
+						out.Set("assumptions/"+fileID(id)+".md", serviceAssumptionFile(s, a, len(functionsOf(units, s)) > 0))
+					}
+				}
+			}
+		}
+	}
 	return out
+}
+
+// serviceAssumptionFile is one assumption of a service as a file with front matter, like an assumption of the project:
+// its level is service, its element the service's address and its state that of the model (in the code, planned…).
+func serviceAssumptionFile(s py.Dict, a py.Dict, hasPage bool) string {
+	title := text(a.Value("t"))
+	front := []string{"---", "id: " + py.Str(a.Value("id")), "title: " + yamlString(title), "status: accepted",
+		"level: service", "element: u-" + py.Str(s.Value("id")), "place: " + yamlString(text(s.Value("n"))),
+		"state: " + lookup(stateName, or(a, "v", "zal"))}
+	if src := cell(a.Value("src")); src != "" {
+		front = append(front, "source: "+yamlString(src))
+	}
+	page := "../system.md"
+	if hasPage {
+		page = "../" + serviceFile(s)
+	}
+	lines := append(front, "---", "", "# "+title, "", "Service ["+text(s.Value("n"))+"]("+page+")", "")
+	if d := block(a.Value("d")); d != "" {
+		lines = append(lines, headingLevels(d, 2), "")
+	}
+	if r := block(a.Value("why")); r != "" && !strings.Contains(block(a.Value("d")), r) {
+		lines = append(lines, "## Rationale", "", headingLevels(r, 3), "")
+	}
+	return finish(lines)
 }
 
 // projectRules are the assumptions of the project in the order of the map, the same set as assumptions.md.
@@ -346,7 +382,7 @@ func readme(data py.Dict, tasks []py.Dict) string {
 		"| File | What it holds |",
 		"|---|---|",
 		fmt.Sprintf("| [assumptions.md](assumptions.md) | %d assumptions with their status, rationale and changes |", assumptionCount),
-		"| [assumptions/](assumptions/) | each assumption of the project as its own file with front matter (id, status, level, element, date) |",
+		"| [assumptions/](assumptions/) | each assumption of the project and of its services as its own file with front matter (id, title, status, level, element, place, date; a service's also state and source) |",
 		fmt.Sprintf("| [map.md](map.md) | %d elements of the map and %d arrows, as a tree |", len(nodes), len(list(project.Value("edges")))),
 	}
 	if units := systemModel(project); units != nil {

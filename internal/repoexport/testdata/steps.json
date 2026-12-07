@@ -722,6 +722,16 @@
       "k": "usluga",
       "tech": "Go",
       "v": "plan",
+      "as": [
+        {
+          "id": "U-srv-1",
+          "t": "Only one writer | at a time.",
+          "d": "## Why\n\nThe database is one file.",
+          "src": "internal/db.go:12",
+          "v": "kod"
+        },
+        "A plain text assumption without an id."
+      ],
       "x": 300,
       "y": 0,
       "w": 200,
