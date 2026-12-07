@@ -214,24 +214,171 @@ func TaskPulls(ctx context.Context, values any) ([]any, error) {
 	return result, nil
 }
 
-// ListWork lists tasks in queue order, optionally of one status or assignee (owner nil: anyone).
-func ListWork(ctx context.Context, projectID string, status, owner any) ([]any, error) {
-	if status != nil {
-		if s, ok := status.(string); !ok || !TaskStates[s] {
+// WorkQuery narrows ListWork. Nil fields are not given.
+type WorkQuery struct {
+	Status any // one state of a task
+	Owner  any // the assignee (nil: anyone)
+	Label  any // a label the owner gave
+	Anchor any // an element of the map, or of the System as unit:<address>: the tasks pinned to it or below it
+	Query  any // words to find in the id, the title, the description, the criteria and the labels of a task
+	Full   bool
+	Page
+}
+
+// TaskColumns are the states of a task in the order of the columns of the board.
+var TaskColumns = []string{"todo", "in_progress", "blocked", "review", "done"}
+
+// taskHidden are the fields of a task the server keeps for itself: what the assumptions around the task said when
+// it was claimed, which the lock on a result compares with (rules_drift tells an agent what changed).
+var taskHidden = []string{"claimed_assumptions"}
+
+// TaskRow is a task as a list shows it: what tells tasks apart and what it takes to choose one. The description,
+// the criteria, the result and the work log come with get_task.
+func TaskRow(task py.Dict) py.Dict {
+	row := py.NewDict("id", task.Value("id"), "label", task.Value("label"), "status", task.Value("status"),
+		"owner", task.Value("owner"))
+	for _, field := range []string{"priority", "labels", "anchors", "depends", "reviewer", "start", "due"} {
+		if v := task.Value(field); py.Truthy(v) {
+			row.Set(field, v)
+		}
+	}
+	if note, ok := task.Value("note").(string); ok && note != "" {
+		row.Set("note", brief(note, 200))
+	}
+	if py.Truthy(task.Value("review_feedback")) {
+		row.Set("changes_requested", true)
+	}
+	if at := task.Value("updated_at"); py.Truthy(at) {
+		row.Set("updated_at", at)
+	}
+	return row
+}
+
+// WholeTask is a task as an agent reads it whole: every field but those the server keeps for itself.
+func WholeTask(task py.Dict) py.Dict {
+	out := ojson.NewObject()
+	for _, key := range task.Keys() {
+		if !contains(taskHidden, key) {
+			out.Set(key, task.Value(key))
+		}
+	}
+	return out
+}
+
+// ListWork lists the tasks of a project as the board shows them: column by column (TaskColumns), each column in the
+// order the owner set, so the queue of To do comes first. The answer is a page of rows (TaskRow), or of whole tasks
+// with Full, with total, the number of tasks in each state as by_status (of the tasks that pass every filter but
+// Status) and next_cursor when more follow.
+func ListWork(ctx context.Context, projectID string, q WorkQuery) (py.Dict, error) {
+	if q.Status != nil {
+		if s, ok := q.Status.(string); !ok || !TaskStates[s] {
 			return nil, invalid(ctx, "Unknown task status.")
 		}
+	}
+	label := ""
+	if q.Label != nil {
+		text, err := Text(ctx, q.Label, "label", true)
+		if err != nil {
+			return nil, err
+		}
+		label = py.Casefold(py.Strip(text))
+	}
+	var words []string
+	if q.Query != nil {
+		text, err := Text(ctx, q.Query, "query", false)
+		if err != nil {
+			return nil, err
+		}
+		words = strings.Fields(py.Casefold(text))
 	}
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	out := []any{}
+	nodes := Index(List(data, "nodes"))
+	find := inTables(nodes, Index(List(data, "edges")))
+	element := ""
+	if q.Anchor != nil {
+		given, ok := q.Anchor.(string)
+		if !ok || given == "" || !anchorExists(find, given) {
+			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": q.Anchor})
+		}
+		element = anchorTarget(find, given)
+	}
+	pinned := func(task py.Dict) bool {
+		for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
+			if q.Anchor == anchor {
+				return true
+			}
+			target := anchorTarget(find, anchor)
+			if element != "" && target != "" && (target == element || contains(ancestors(nodes, target), element)) {
+				return true
+			}
+		}
+		return false
+	}
+	matches := func(task py.Dict) bool {
+		if q.Owner != nil && !py.Equal(task.Value("owner"), q.Owner) {
+			return false
+		}
+		if label != "" {
+			found := false
+			for _, l := range StrList(getOr(task, "labels", []any{})) {
+				found = found || py.Casefold(l) == label
+			}
+			if !found {
+				return false
+			}
+		}
+		if q.Anchor != nil && !pinned(task) {
+			return false
+		}
+		if len(words) > 0 {
+			parts := []string{Str(task, "id"), Str(task, "label"), py.Str(getOr(task, "description", "")),
+				py.Str(getOr(task, "criteria", ""))}
+			parts = append(parts, StrList(getOr(task, "labels", []any{}))...)
+			text := py.Casefold(strings.Join(parts, "\n"))
+			for _, w := range words {
+				if !strings.Contains(text, w) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	column := map[string]int{}
+	for i, state := range TaskColumns {
+		column[state] = i
+	}
+	byStatus := ojson.NewObject()
+	for _, state := range TaskColumns {
+		byStatus.Set(state, int64(0))
+	}
+	found := []py.Dict{}
 	for _, task := range Dicts(TaskQueue(List(data, "tasks"))) {
-		if (!py.Truthy(status) || task.Value("status") == status) && (owner == nil || py.Equal(task.Value("owner"), owner)) {
-			out = append(out, task)
+		if !matches(task) {
+			continue
+		}
+		if state := Str(task, "status"); Has(byStatus, state) {
+			byStatus.Set(state, byStatus.Value(state).(int64)+1)
+		}
+		if q.Status == nil || task.Value("status") == q.Status {
+			found = append(found, task)
 		}
 	}
-	return out, nil
+	sort.SliceStable(found, func(i, j int) bool {
+		return column[Str(found[i], "status")] < column[Str(found[j], "status")]
+	})
+	items := make([]any, len(found))
+	for i, task := range found {
+		if q.Full {
+			items[i] = WholeTask(task)
+		} else {
+			items[i] = TaskRow(task)
+		}
+	}
+	out := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "by_status", byStatus)
+	return q.Page.paged(ctx, out, "tasks", items, PageBudget)
 }
 
 // Task finds a task of a project document.

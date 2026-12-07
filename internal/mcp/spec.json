@@ -411,7 +411,7 @@
   },
   {
    "name": "list_work",
-   "description": "List work in the project in the order the owner set on the task board: in todo, take the first task you may claim before later ones. Optionally filter by status or owner. Listing a task does not reserve it. priority (urgent, high, medium, low) and labels come from the owner.",
+   "description": "List the tasks of a project as the task board shows them: column by column (todo, in_progress, blocked, review, done), each in the order the owner set, so the queue of To do comes first: take the first task you may claim before later ones. Listing a task does not reserve it. The answer is a page of rows without the long texts: id, label, status, owner, priority (urgent, high, medium, low) and labels from the owner, anchors (map elements), depends, a short note, changes_requested when a person asked you to change the result, and updated_at. Read the description, the criteria, the result and the work log of one task with get_task. total counts the tasks that match, by_status those in each state before the status filter, and next_cursor, when more follow, is the cursor of the next page; a page holds up to limit rows (50 by default, at most 200), fewer when they are long. Narrow the list with status, with owner or mine, with label, with anchor (an element id or unit:<address>: the tasks pinned to it or below it) and with query (words looked for in the id, the title, the description, the criteria and the labels; all of them have to be there). full: true gives whole tasks instead of rows, a few on a page.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -433,7 +433,27 @@
      },
      "mine": {
       "type": "boolean",
-      "description": "true lists only the tasks assigned to you. A task shows its status, owner, anchors (map elements), description, criteria (when a human accepts the result), result and review_feedback (what a human asked you to change)."
+      "description": "true lists only the tasks assigned to you."
+     },
+     "label": {
+      "type": "string"
+     },
+     "anchor": {
+      "type": "string"
+     },
+     "query": {
+      "type": "string"
+     },
+     "full": {
+      "type": "boolean"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
      }
     },
     "required": [

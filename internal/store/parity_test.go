@@ -95,7 +95,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "get_submap":
 		return Submap(ctx, str(a, "project_id"), arg(a, "parent_id"))
 	case "list_work":
-		return ListWork(ctx, str(a, "project_id"), arg(a, "status"), arg(a, "owner"))
+		return ListWork(ctx, str(a, "project_id"), WorkQuery{Status: arg(a, "status"), Owner: arg(a, "owner")})
 	case "create_task":
 		return CreateTask(ctx, str(a, "project_id"), arg(a, "task_id"), arg(a, "label"), arg(a, "author"), NewTask{
 			Depends: arg(a, "depends"), Anchors: arg(a, "anchors"), Description: arg(a, "description"),

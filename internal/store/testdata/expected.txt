@@ -9617,253 +9617,193 @@
 }
 ### step 119
 {
- "ok": [
-  {
-   "id": "t-retry",
-   "label": "Handle a payment retry",
-   "status": "todo",
-   "owner": null,
-   "anchors": [
-    "payment",
-    "e-declined"
-   ],
-   "depends": []
+ "ok": {
+  "project_id": "orders",
+  "revision": 3,
+  "by_status": {
+   "todo": 2,
+   "in_progress": 0,
+   "blocked": 1,
+   "review": 3,
+   "done": 1
   },
-  {
-   "id": "t-auth",
-   "label": "Check the authorization result",
-   "status": "review",
-   "owner": "Codex",
-   "anchors": [
-    "payment",
-    "authorize"
-   ],
-   "depends": [],
-   "result": "Done",
-   "updated_at": "TIME",
-   "rules_revision": 3,
-   "result_request_id": "r3"
-  },
-  {
-   "id": "t-copy",
-   "label": "Prepare the refusal message",
-   "status": "review",
-   "owner": "Claude",
-   "anchors": [
-    "declined",
-    "e-declined"
-   ],
-   "depends": []
-  },
-  {
-   "id": "t-cart",
-   "label": "Verify the availability of products",
-   "status": "done",
-   "owner": "Anna",
-   "anchors": [
-    "cart"
-   ],
-   "depends": []
-  },
-  {
-   "id": "t-ship",
-   "label": "Check the handover to fulfillment",
-   "status": "blocked",
-   "owner": "Marek",
-   "anchors": [
-    "fulfill"
-   ],
-   "depends": [
-    "t-auth"
-   ]
-  },
-  {
-   "id": "t-new",
-   "label": "Retry the bank",
-   "status": "review",
-   "owner": "Claude",
-   "depends": [
-    "t-cart"
-   ],
-   "anchors": [
-    "payment",
-    "a-pay"
-   ],
-   "created_by": "Claude",
-   "updated_at": "TIME",
-   "rank": 5,
-   "description": "Goal",
-   "priority": "high",
-   "labels": [
-    "UI",
-    "Back end"
-   ],
-   "checklist": [
-    {
-     "id": "i-ID",
-     "text": "a",
-     "done": false
-    },
-    {
-     "id": "x1",
-     "text": "b c",
-     "done": true
-    }
-   ],
-   "start": "2026-12-01",
-   "claimed_revision": 2,
-   "claimed_assumptions": {
-    "payment": {
-     "revision": 1,
-     "values": [
-      "An order goes to fulfillment only after the payment is confirmed.",
-      "A declined payment keeps the contents of the cart."
-     ]
-    },
-    "a-pay": {
-     "revision": 2,
-     "values": [
-      "Bank odpowiada w 30 sekund",
-      "Autoryzacja jest jednorazowa"
-     ]
-    }
+  "total": 7,
+  "count": 7,
+  "tasks": [
+   {
+    "id": "t-retry",
+    "label": "Handle a payment retry",
+    "status": "todo",
+    "owner": null,
+    "anchors": [
+     "payment",
+     "e-declined"
+    ]
    },
-   "note": "waiting",
-   "result": "Again",
-   "rules_revision": 3,
-   "result_request_id": "r2"
-  },
-  {
-   "id": "t-min",
-   "label": "Minimal",
-   "status": "todo",
-   "owner": null,
-   "depends": [],
-   "anchors": [
-    "e-auth"
-   ],
-   "created_by": "Codex",
-   "updated_at": "TIME",
-   "rank": 6,
-   "claimed_revision": 2,
-   "claimed_assumptions": {
-    "e-auth": {
-     "revision": 1,
-     "values": []
-    }
+   {
+    "id": "t-min",
+    "label": "Minimal",
+    "status": "todo",
+    "owner": null,
+    "anchors": [
+     "e-auth"
+    ],
+    "note": "hand back",
+    "updated_at": "TIME"
    },
-   "note": "hand back"
-  }
- ]
+   {
+    "id": "t-ship",
+    "label": "Check the handover to fulfillment",
+    "status": "blocked",
+    "owner": "Marek",
+    "anchors": [
+     "fulfill"
+    ],
+    "depends": [
+     "t-auth"
+    ]
+   },
+   {
+    "id": "t-auth",
+    "label": "Check the authorization result",
+    "status": "review",
+    "owner": "Codex",
+    "anchors": [
+     "payment",
+     "authorize"
+    ],
+    "updated_at": "TIME"
+   },
+   {
+    "id": "t-copy",
+    "label": "Prepare the refusal message",
+    "status": "review",
+    "owner": "Claude",
+    "anchors": [
+     "declined",
+     "e-declined"
+    ]
+   },
+   {
+    "id": "t-new",
+    "label": "Retry the bank",
+    "status": "review",
+    "owner": "Claude",
+    "priority": "high",
+    "labels": [
+     "UI",
+     "Back end"
+    ],
+    "anchors": [
+     "payment",
+     "a-pay"
+    ],
+    "depends": [
+     "t-cart"
+    ],
+    "start": "2026-12-01",
+    "note": "waiting",
+    "updated_at": "TIME"
+   },
+   {
+    "id": "t-cart",
+    "label": "Verify the availability of products",
+    "status": "done",
+    "owner": "Anna",
+    "anchors": [
+     "cart"
+    ]
+   }
+  ]
+ }
 }
 ### step 120
 {
- "ok": [
-  {
-   "id": "t-retry",
-   "label": "Handle a payment retry",
-   "status": "todo",
-   "owner": null,
-   "anchors": [
-    "payment",
-    "e-declined"
-   ],
-   "depends": []
+ "ok": {
+  "project_id": "orders",
+  "revision": 3,
+  "by_status": {
+   "todo": 2,
+   "in_progress": 0,
+   "blocked": 1,
+   "review": 3,
+   "done": 1
   },
-  {
-   "id": "t-min",
-   "label": "Minimal",
-   "status": "todo",
-   "owner": null,
-   "depends": [],
-   "anchors": [
-    "e-auth"
-   ],
-   "created_by": "Codex",
-   "updated_at": "TIME",
-   "rank": 6,
-   "claimed_revision": 2,
-   "claimed_assumptions": {
-    "e-auth": {
-     "revision": 1,
-     "values": []
-    }
+  "total": 2,
+  "count": 2,
+  "tasks": [
+   {
+    "id": "t-retry",
+    "label": "Handle a payment retry",
+    "status": "todo",
+    "owner": null,
+    "anchors": [
+     "payment",
+     "e-declined"
+    ]
    },
-   "note": "hand back"
-  }
- ]
+   {
+    "id": "t-min",
+    "label": "Minimal",
+    "status": "todo",
+    "owner": null,
+    "anchors": [
+     "e-auth"
+    ],
+    "note": "hand back",
+    "updated_at": "TIME"
+   }
+  ]
+ }
 }
 ### step 121
 {
- "ok": [
-  {
-   "id": "t-copy",
-   "label": "Prepare the refusal message",
-   "status": "review",
-   "owner": "Claude",
-   "anchors": [
-    "declined",
-    "e-declined"
-   ],
-   "depends": []
+ "ok": {
+  "project_id": "orders",
+  "revision": 3,
+  "by_status": {
+   "todo": 0,
+   "in_progress": 0,
+   "blocked": 0,
+   "review": 2,
+   "done": 0
   },
-  {
-   "id": "t-new",
-   "label": "Retry the bank",
-   "status": "review",
-   "owner": "Claude",
-   "depends": [
-    "t-cart"
-   ],
-   "anchors": [
-    "payment",
-    "a-pay"
-   ],
-   "created_by": "Claude",
-   "updated_at": "TIME",
-   "rank": 5,
-   "description": "Goal",
-   "priority": "high",
-   "labels": [
-    "UI",
-    "Back end"
-   ],
-   "checklist": [
-    {
-     "id": "i-ID",
-     "text": "a",
-     "done": false
-    },
-    {
-     "id": "x1",
-     "text": "b c",
-     "done": true
-    }
-   ],
-   "start": "2026-12-01",
-   "claimed_revision": 2,
-   "claimed_assumptions": {
-    "payment": {
-     "revision": 1,
-     "values": [
-      "An order goes to fulfillment only after the payment is confirmed.",
-      "A declined payment keeps the contents of the cart."
-     ]
-    },
-    "a-pay": {
-     "revision": 2,
-     "values": [
-      "Bank odpowiada w 30 sekund",
-      "Autoryzacja jest jednorazowa"
-     ]
-    }
+  "total": 2,
+  "count": 2,
+  "tasks": [
+   {
+    "id": "t-copy",
+    "label": "Prepare the refusal message",
+    "status": "review",
+    "owner": "Claude",
+    "anchors": [
+     "declined",
+     "e-declined"
+    ]
    },
-   "note": "waiting",
-   "result": "Again",
-   "rules_revision": 3,
-   "result_request_id": "r2"
-  }
- ]
+   {
+    "id": "t-new",
+    "label": "Retry the bank",
+    "status": "review",
+    "owner": "Claude",
+    "priority": "high",
+    "labels": [
+     "UI",
+     "Back end"
+    ],
+    "anchors": [
+     "payment",
+     "a-pay"
+    ],
+    "depends": [
+     "t-cart"
+    ],
+    "start": "2026-12-01",
+    "note": "waiting",
+    "updated_at": "TIME"
+   }
+  ]
+ }
 }
 ### step 122
 {

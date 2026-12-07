@@ -387,21 +387,9 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 	if err != nil {
 		return nil, err
 	}
-	limit := int64(UnitsListLimit)
-	if q.Limit != nil {
-		n, ok := py.Int(q.Limit)
-		if !ok || n < 1 || n > UnitsListMax {
-			return nil, invalid(ctx, "The limit is a whole number from 1 to {max}.", i18n.P{"max": UnitsListMax})
-		}
-		limit = n
-	}
-	start := 0
-	if q.Cursor != nil && q.Cursor != "" {
-		n, err := strconv.Atoi(py.Str(q.Cursor))
-		if _, isText := q.Cursor.(string); !isText || err != nil || n < 0 {
-			return nil, invalid(ctx, "The cursor is the next_cursor of the answer before.")
-		}
-		start = n
+	limit, start, err := Page{Limit: q.Limit, Cursor: q.Cursor}.bounds(ctx, UnitsListLimit, UnitsListMax)
+	if err != nil {
+		return nil, err
 	}
 	var words []string
 	if q.Query != nil {

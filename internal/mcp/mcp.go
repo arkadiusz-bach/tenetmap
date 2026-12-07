@@ -285,6 +285,11 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 	return update(out, "nodes", nodes, "edges", edges, "tasks", tasks), nil
 }
 
+// page is the part of a list the caller asks for.
+func page(a py.Dict) store.Page {
+	return store.Page{Limit: a.Value("limit"), Cursor: a.Value("cursor")}
+}
+
 func update(d py.Dict, pairs ...any) py.Dict {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		d.Set(pairs[i].(string), pairs[i+1])
@@ -381,7 +386,8 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if py.Truthy(arg("mine")) {
 			owner = actor
 		}
-		return store.ListWork(ctx, project, arg("status"), owner)
+		return store.ListWork(ctx, project, store.WorkQuery{Status: arg("status"), Owner: owner, Label: arg("label"),
+			Anchor: arg("anchor"), Query: arg("query"), Full: py.Truthy(arg("full")), Page: page(a)})
 	case "get_task":
 		result, err := team.GetTask(ctx, project, arg("task_id"))
 		if err != nil {

@@ -305,13 +305,12 @@ func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	listValue, err := c.Call("list_work", py.NewDict("project_id", projectID))
+	listValue, err := c.Call("list_work", py.NewDict("project_id", projectID, "query", taskID))
 	if err != nil {
 		return nil, err
 	}
-	list, _ := listValue.([]any)
 	var target py.Dict
-	for _, task := range list {
+	for _, task := range dict(listValue).List("tasks") {
 		if dict(task).Value("id") == taskID {
 			target = dict(task)
 		}
