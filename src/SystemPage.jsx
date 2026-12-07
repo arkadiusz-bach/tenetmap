@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
+  ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
   Bot, Check, Download, GitPullRequest, History, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
@@ -865,8 +865,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
-  const [open, setOpen] = useState(() => new Set(['u:srv']));
-  const [structure, setStructure] = useState(true);
+  const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
   const c = counts(ix);
   const cur = active ? route : null;
   // A click stays in the app; Ctrl, Cmd or the middle button opens the address in a new tab.
@@ -917,90 +916,77 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   return (
     <section className="navgroup sys-navgroup" aria-label={t('System')}>
       <small>{t('System').toLocaleUpperCase()}</small>
-      {item('overview', LayoutGrid, t('Overview of services'))}
-      {item('services', Boxes, t('Services'), c.services)}
+      {data && rows.length > 0 && (
+        <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
+          <div className="sidebar-map-tree">
+            <div className="sidebar-explorer-panel">
+              <ul aria-label={t('Structure')}>
+                {visible.map((r) => {
+                  const hasChildren = rows.some((x) => x.parent === r.key);
+                  const expanded = open.has(r.key);
+                  const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
+                  const entry = r.address ? work.get(r.address)
+                    : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
+                  const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
+                  const Icon = r.icon;
+                  return (
+                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
+                      <div className="sidebar-tree-row">
+                        {hasChildren ? (
+                          <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
+                            aria-label={(expanded ? t('Collapse') : t('Expand')) + ' · ' + r.label} onClick={() => toggle(r.key)}>
+                            {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                          </button>
+                        ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
+                        <button type="button" className="sidebar-tree-name" title={r.label}
+                          aria-current={current === r.key ? 'location' : undefined}
+                          {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
+                          {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
+                          <span>{r.label}</span>
+                        </button>
+                        {workMarks(entry).length > 0 ? <SysWork entry={entry} max={1} /> : taskCount > 0 ? (
+                          <span className="sidebar-node-tasks" title={t('Tasks')}>
+                            <ListChecks size={13} aria-hidden="true" />{taskCount}
+                          </span>
+                        ) : r.count > 0 ? <span className="sidebar-node-tasks sys-count" title={r.countTitle}>{r.count}</span> : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
       {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
       {item('history', History, t('History'))}
       {(data?.units?.features || []).length > 0 && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
-      {data && rows.length > 0 && (
-        <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
-          <div className="sidebar-map-heading">
-            <button type="button" className="nav" title={t('Structure')} aria-label={t('Structure')} onClick={() => setStructure(!structure)}>
-              <FolderTree size={18} />
-              <span>{t('Structure')}</span>
-            </button>
-            <button type="button" className="sidebar-map-toggle" aria-controls="sys-structure-children" aria-expanded={structure}
-              aria-label={structure ? t('Collapse') : t('Expand')} onClick={() => setStructure(!structure)}>
-              {structure ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            </button>
-          </div>
-          <div id="sys-structure-children" className="sidebar-tree-children" hidden={!structure}>
-            <div className="sidebar-map-tree">
-              <div className="sidebar-explorer-panel">
-                <ul aria-label={t('Structure')}>
-                  {visible.map((r) => {
-                    const hasChildren = rows.some((x) => x.parent === r.key);
-                    const expanded = open.has(r.key);
-                    const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
-                    const entry = r.address ? work.get(r.address)
-                      : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
-                    const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
-                    const Icon = r.icon;
-                    return (
-                      <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
-                        <div className="sidebar-tree-row">
-                          {hasChildren ? (
-                            <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
-                              aria-label={(expanded ? t('Collapse') : t('Expand')) + ' · ' + r.label} onClick={() => toggle(r.key)}>
-                              {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-                            </button>
-                          ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
-                          <button type="button" className="sidebar-tree-name" title={r.label}
-                            aria-current={current === r.key ? 'location' : undefined}
-                            {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
-                            {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
-                            <span>{r.label}</span>
-                          </button>
-                          {workMarks(entry).length > 0 ? <SysWork entry={entry} max={1} /> : taskCount > 0 ? (
-                            <span className="sidebar-node-tasks" title={t('Tasks')}>
-                              <ListChecks size={13} aria-hidden="true" />{taskCount}
-                            </span>
-                          ) : r.count > 0 ? <span className="sidebar-node-tasks sys-count" title={r.countTitle}>{r.count}</span> : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
     </section>
   );
 }
 
-// The rows of the Structure tree in order: the services with their threads, functions and steps, then the exchanges
-// step by step. The overview of services, the main view of the System, is the first item of the menu above the tree.
+// The rows of the tree of the System in order: the overview of services as its root, the main view of the System, with
+// the services, their threads, functions and steps under it, then the exchanges step by step. It is the first part of
+// the System's menu and the one tree of its canvas.
 function structureRows(ix) {
-  const rows = [];
+  const rows = [{ key: 'root', depth: 0, label: t('Overview of services'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
-    rows.push({ key: sk, depth: 0, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
+    rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
     for (const th of threadsOf(s)) {
       const tk = 't:' + s.id + ':' + th.id;
-      rows.push({ key: tk, parent: sk, depth: 1, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
+      rows.push({ key: tk, parent: sk, depth: 2, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
       for (const f of th.f || []) {
         const F = ix.fn.get(f);
         if (!F) continue;
-        rows.push({ key: 'f:' + f, parent: tk, depth: 2, label: F.n, icon: SquareFunction, address: 'f-' + f,
+        rows.push({ key: 'f:' + f, parent: tk, depth: 3, label: F.n, icon: SquareFunction, address: 'f-' + f,
           count: (F.steps || []).length, countTitle: t('Steps') });
         (F.steps || []).forEach((step, i) => {
           const a = stepAddress(F, i);
-          rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: 3, label: step.n, icon: ChevronRight, address: a });
+          rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: 4, label: step.n, icon: ChevronRight, address: a });
         });
       }
     }
@@ -1017,6 +1003,7 @@ function structureRows(ix) {
 // The row of the open page: a step belongs to its function, a meeting point to its service.
 function currentRow(rows, route) {
   if (!route) return null;
+  if (route === 'overview') return 'root';
   const m = /^([a-z])-(.*)$/.exec(route);
   if (!m) return null;
   const [, k, id] = m;
