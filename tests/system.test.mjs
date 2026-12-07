@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
-  workPeople, draftMarks, changeLines, filterAssumptions,
+  workPeople, draftMarks, changeLines, filterAssumptions, systemTargets, findTargets,
 } from '../src/system.mjs';
 import { workIndex, workLens, workMarks } from '../src/workMarks.mjs';
 
@@ -255,4 +255,20 @@ test('the listed assumptions export as one Markdown file with their whole descri
   const md = assumptionsMarkdown(mx, groups, { title: 'Założenia', filter: '', labels });
   assert.equal(md, '# Założenia\n\n## Projekt\n\n### Rule.\n\n`z-a` · Projekt · Obowiązuje · A\n\nLead.\n\n#### Co obowiązuje\n\n- one\n\n**Dlaczego:** Because.\n');
   assert.equal(assumptionsMarkdown(mx, groups, { title: 'Założenia', filter: '', labels }), md);
+});
+
+test('a product function is linked to a service, a function or a step, found by words without Polish marks', () => {
+  const ix = indexUnits({
+    services: [{ id: 'srv', n: 'Serwer', k: 'usluga' }, { id: 'web', n: 'Aplikacja', k: 'usluga' }],
+    functions: [{ id: 'srv-rules', svc: 'srv', th: 'http', n: 'Założenia dla agenta', steps: [{ id: 'k-srv-rules-1', n: 'Podaj spis' }, { n: 'Dopasuj zmianę' }] }],
+  });
+  const targets = systemTargets(ix);
+  assert.deepEqual(targets.map((x) => [x.kind, x.address]), [
+    ['service', 'u-srv'], ['function', 'f-srv-rules'], ['step', 'k-srv-rules-1'], ['step', 'k-srv-rules-2'], ['service', 'u-web'],
+  ]);
+  assert.equal(targets[3].where, 'Serwer › Założenia dla agenta');
+  assert.deepEqual(findTargets(targets, 'zalozenia dopasuj').map((x) => x.address), ['k-srv-rules-2']);
+  assert.deepEqual(findTargets(targets, 'APLIK').map((x) => x.address), ['u-web']);
+  assert.equal(findTargets(targets, '').length, 5);
+  assert.equal(findTargets(targets, '', 2).length, 2);
 });

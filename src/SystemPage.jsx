@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Boxes, ChevronDown, ChevronRight, Copy, Diamond, FolderTree, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, Info, Layers, Minus, PanelRightOpen, Pin, PinOff, Plus, SquareFunction, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
@@ -9,7 +9,7 @@ import {
   assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unitAnchor, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
-  assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
@@ -1478,6 +1478,102 @@ function StepWindow({ title, steps, sel, win, setWin, onPick }) {
   );
 }
 
+// ---------- the link of a product function to the System, chosen on the page of product functions
+const TARGET_KINDS = { service: t('Service'), function: t('Function'), step: t('Step') };
+
+async function proposeFeatureLink(body) {
+  const res = await fetch('/api/feature/link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || t('Connection error.'));
+  return data;
+}
+
+function FeatureLink({ pid, f, targets, name, onDraft }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const root = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const down = (ev) => {
+      if (!root.current?.contains(ev.target)) setOpen(false);
+    };
+    addEventListener('keydown', key, true);
+    addEventListener('pointerdown', down, true);
+    return () => {
+      removeEventListener('keydown', key, true);
+      removeEventListener('pointerdown', down, true);
+    };
+  }, [open]);
+  const linked = (f.system || []).length > 0;
+  const save = async (system) => {
+    setBusy(true);
+    setError('');
+    try {
+      const reason = system.length
+        ? t('Link the product function {name} to {target}', { name: f.label, target: system.map(name).join(', ') })
+        : t('Unlink the product function {name} from the System', { name: f.label });
+      const draft = await proposeFeatureLink({ project_id: pid, id: f.id, system, reason });
+      setOpen(false);
+      setQuery('');
+      onDraft(draft);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hits = open ? findTargets(targets, query) : [];
+  return (
+    <span className="sys-flink" ref={root}>
+      <button type="button" className={'btn small' + (open ? ' active' : '')} disabled={busy} aria-expanded={open}
+        onClick={() => setOpen(!open)}>
+        <Link2 size={14} />{linked ? t('Change the link') : t('Assign to…')}
+      </button>
+      {linked && (
+        <button type="button" className="btn small" disabled={busy} onClick={() => save([])} title={t('Unlink from the System')}
+          aria-label={t('Unlink from the System')}>
+          <Unlink size={14} />
+        </button>
+      )}
+      {error && <span className="sys-flink-err" role="alert">{error}</span>}
+      {open && (
+        <div className="sys-flink-pop">
+          <label className="sys-flink-search">
+            <Search size={14} />
+            <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)}
+              placeholder={t('Service, function or step')} aria-label={t('Find an element of the System')} />
+          </label>
+          <ul role="listbox" aria-label={t('Elements of the System')}>
+            {hits.map((x) => (
+              <li key={x.address}>
+                <button type="button" disabled={busy} className={(f.system || []).includes(x.address) ? 'cur' : ''}
+                  onClick={() => save([x.address])}>
+                  <span className="sys-flink-kind">{TARGET_KINDS[x.kind]}</span>
+                  <span className="sys-flink-title">{x.title}{x.where && <small>{x.where}</small>}</span>
+                </button>
+              </li>
+            ))}
+            {!hits.length && <li className="sys-none">{t('No element of the System matches.')}</li>}
+          </ul>
+          <p className="sys-flink-note">{t('The choice makes a draft of the map, which opens for a decision.')}</p>
+        </div>
+      )}
+    </span>
+  );
+}
+
 // ---------- a draft of the map shown over the model, decided here like on the old Proposals page
 const CHANGE_NAMES = { added: t('Added'), changed: t('Changed'), removed: t('Removed') };
 const TYPE_NAMES = {
@@ -1969,8 +2065,13 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
   } else if (route === 'features') {
     const links = featureLinks(data.units);
     const name = (address) => describe(ix, address)?.title || address;
-    const Row = ({ f }) => (
-      <tr>
+    const targets = systemTargets(ix);
+    const onDraft = (d) => {
+      forgetUnits(pid);
+      setDraft({ pid, id: d.id, version: null });
+    };
+    const row = (f) => (
+      <tr key={f.id}>
         <td>{f.label}<small className="sys-where">{f.id}</small></td>
         <td>{f.path.join(' › ')}</td>
         <td className="sys-tags">
@@ -1979,6 +2080,7 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
               onClick={(ev) => { ev.preventDefault(); selectAt(a, describe(ix, a)?.open); }}>{name(a)}</a>
           ))}
         </td>
+        <td className="sys-flink-cell">{!data.proposal && <FeatureLink pid={pid} f={f} targets={targets} name={name} onDraft={onDraft} />}</td>
       </tr>
     );
     pg = {
@@ -1988,16 +2090,16 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         <>
           <div className="sys-sec"><h2>{t('To assign')}</h2><span>{t('{count} without a place in the System', { count: links.unassigned.length })}</span></div>
           <table className="sys-table">
-            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th></tr></thead>
+            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th><th>{t('Link')}</th></tr></thead>
             <tbody>
-              {links.unassigned.map((f) => <Row key={f.id} f={f} />)}
-              {!links.unassigned.length && <tr><td colSpan={3} className="sys-none">{t('Every function of the product has its place in the System.')}</td></tr>}
+              {links.unassigned.map(row)}
+              {!links.unassigned.length && <tr><td colSpan={4} className="sys-none">{t('Every function of the product has its place in the System.')}</td></tr>}
             </tbody>
           </table>
           <div className="sys-sec"><h2>{t('Assigned')}</h2><span>{t('{count} linked', { count: links.assigned.length })}</span></div>
           <table className="sys-table">
-            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th></tr></thead>
-            <tbody>{links.assigned.map((f) => <Row key={f.id} f={f} />)}</tbody>
+            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th><th>{t('Link')}</th></tr></thead>
+            <tbody>{links.assigned.map(row)}</tbody>
           </table>
         </>
       ),

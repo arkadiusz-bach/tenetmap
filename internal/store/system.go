@@ -727,3 +727,72 @@ func AssumptionCounts(ctx context.Context, projectID string) (py.Dict, error) {
 	}
 	return out, nil
 }
+
+// IsSystemAddress tells whether an address is an element of the System of a project: a node under the System
+// root (a service, process, thread, function, step or diagram) or an edge whose both ends are in it.
+func IsSystemAddress(data py.Dict, address string) bool {
+	nodes := Index(List(data, "nodes"))
+	inSystem := func(id string) bool {
+		if id == "" || id == SystemRoot || Item(nodes, id) == nil {
+			return false
+		}
+		for _, parent := range ancestors(nodes, id) {
+			if parent == SystemRoot {
+				return true
+			}
+		}
+		return false
+	}
+	if inSystem(address) {
+		return true
+	}
+	for _, edge := range Dicts(List(data, "edges")) {
+		if Str(edge, "id") == address {
+			return SystemRelations[Str(edge, "relation")] && inSystem(Str(edge, "source")) && inSystem(Str(edge, "target"))
+		}
+	}
+	return false
+}
+
+// ProposeFeatureLink is the owner's link of one product function to elements of the System, from the page of
+// product functions: a draft of the map that sets the field unit.system of that element, or removes it when the
+// list is empty. The draft waits for a decision like any other; the other fields of unit stay as they are.
+func ProposeFeatureLink(ctx context.Context, projectID, id string, addresses []string, actor, reason any) (py.Dict, error) {
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var feature py.Dict
+	for _, f := range Dicts(productFeatures(List(data, "nodes"))) {
+		if Str(f, "id") == id && Str(f, "type") != "group" {
+			feature = Item(Index(List(data, "nodes")), id)
+		}
+	}
+	if feature == nil {
+		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": id})
+	}
+	list := []any{}
+	seen := map[string]bool{}
+	for _, address := range addresses {
+		if seen[address] {
+			continue
+		}
+		if !IsSystemAddress(data, address) {
+			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": address})
+		}
+		seen[address] = true
+		list = append(list, address)
+	}
+	unit := unitOf(feature)
+	if len(list) > 0 {
+		unit.Set("system", list)
+	} else {
+		unit.Delete("system")
+	}
+	var value any = unit
+	if unit.Len() == 0 {
+		value = nil
+	}
+	ops := []any{py.NewDict("op", "update", "kind", "node", "id", id, "values", py.NewDict("unit", value))}
+	return Propose(ctx, projectID, data.Value("revision"), ops, actor, reason, ProposeArgs{UI: true})
+}

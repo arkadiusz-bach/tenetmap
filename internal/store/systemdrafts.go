@@ -90,7 +90,8 @@ func systemChanges(data, proposed py.Dict, changes []py.Dict) []any {
 		if look == nil {
 			look = old
 		}
-		if !isSystemElement(kind, id, look, before, after) && !(kind == "node" && rules[id]) {
+		if !isSystemElement(kind, id, look, before, after) && !(kind == "node" && rules[id]) &&
+			!(kind == "node" && !py.Equal(systemLinks(old), systemLinks(item))) {
 			continue
 		}
 		what := "changed"
@@ -192,6 +193,8 @@ func UnitsDraft(ctx context.Context, projectID string, proposalID, version any) 
 	units := ElementsToUnits(List(proposed, "nodes"), List(proposed, "edges"))
 	if units == nil {
 		units = ojson.NewObject()
+	} else {
+		units.Set("features", productFeatures(List(proposed, "nodes")))
 	}
 	summary := draftSummary(p, touched)
 	summary.Set("latest", latest.Value("version"))
@@ -295,4 +298,18 @@ func UnitHistory(ctx context.Context, projectID, address string) (py.Dict, error
 	}
 	return py.NewDict("project_id", projectID, "address", address, "revision", data.Value("revision"),
 		"open", open, "entries", entries), nil
+}
+
+// systemLinks are the System addresses a product function of the map is linked to (its unit.system), nil without.
+// A change of them is a change of the System: the page of product functions and the panel show it.
+func systemLinks(node py.Dict) any {
+	if node == nil {
+		return nil
+	}
+	if unit, ok := node.Value("unit").(py.Dict); ok {
+		if links := anyList(unit.Value("system")); len(links) > 0 {
+			return links
+		}
+	}
+	return nil
 }

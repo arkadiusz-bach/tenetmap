@@ -554,3 +554,32 @@ export function featureLinks(units) {
   }
   return { byAddress, unassigned, assigned, total: unassigned.length + assigned.length };
 }
+
+/**
+ * The elements of the System a product function can be linked to: services, their functions and the steps of
+ * those functions, in the order of the model. Each has a kind, a title and where it is, for the search of the
+ * page of product functions.
+ */
+export function systemTargets(ix) {
+  const out = [];
+  for (const s of ix.services) {
+    out.push({ address: 'u-' + s.id, kind: 'service', title: s.n, where: '' });
+    for (const f of ix.functions.filter((fn) => fn.svc === s.id)) {
+      out.push({ address: 'f-' + f.id, kind: 'function', title: f.n, where: s.n });
+      (f.steps || []).forEach((step, i) => {
+        out.push({ address: stepAddress(f, i), kind: 'step', title: (i + 1) + '. ' + step.n, where: s.n + ' › ' + f.n });
+      });
+    }
+  }
+  return out;
+}
+
+/** The targets whose title, place or address hold every word of the query, ignoring case and Polish marks. */
+export function findTargets(targets, query, limit = 200) {
+  const words = fold(query).replace(/ł/g, 'l').split(/\s+/).filter(Boolean);
+  const hits = targets.filter((x) => {
+    const text = fold(x.title + ' ' + x.where + ' ' + x.address).replace(/ł/g, 'l');
+    return words.every((w) => text.includes(w));
+  });
+  return hits.slice(0, limit);
+}

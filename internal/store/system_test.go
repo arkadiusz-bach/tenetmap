@@ -431,3 +431,71 @@ func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 		t.Fatal("the preview carries the new reason of the assumption")
 	}
 }
+
+func TestTheOwnerLinksAProductFunctionThroughADraft(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, _ := Projects(ctx)
+	id := py.Str(projects[0].Value("id"))
+	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	read, err := Units(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var feature string
+	for _, f := range Dicts(List(read.Value("units").(py.Dict), "features")) {
+		if Str(f, "type") != "group" {
+			feature = Str(f, "id")
+			break
+		}
+	}
+	if feature == "" {
+		t.Fatal("the project has a product function")
+	}
+	service := Str(Dicts(List(tenetmapUnits(t), "services"))[0], "id")
+	links := func() any {
+		data, err := MapData(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Item(Index(List(data, "nodes")), feature).Value("unit")
+	}
+	decide := func(addresses []string) {
+		t.Helper()
+		draft, err := ProposeFeatureLink(ctx, id, feature, addresses, "Ola", "Link")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if draft.Value("status") != "pending" {
+			t.Fatalf("the link waits for a decision: %v", draft.Value("status"))
+		}
+		preview, err := UnitsDraft(ctx, id, draft.Value("id"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if changes := Dicts(List(preview, "changes")); len(changes) != 1 || Str(changes[0], "address") != feature {
+			t.Fatalf("the link is a change of the System: %v", JSON(List(preview, "changes")))
+		}
+		if len(List(preview.Value("units").(py.Dict), "features")) == 0 {
+			t.Fatal("the preview of the draft keeps the product functions")
+		}
+		if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide([]string{"u-" + service, "u-" + service})
+	if got := JSON(links()); got != `{"system":["u-`+service+`"]}` {
+		t.Fatalf("the function is linked once: %s", got)
+	}
+	decide(nil)
+	if got := links(); got != nil {
+		t.Fatalf("an empty list unlinks the function: %s", JSON(got))
+	}
+	if _, err := ProposeFeatureLink(ctx, id, feature, []string{"nowhere"}, "Ola", ""); err == nil {
+		t.Fatal("an address outside the System is refused")
+	}
+	if _, err := ProposeFeatureLink(ctx, id, "u-"+service, []string{"u-" + service}, "Ola", ""); err == nil {
+		t.Fatal("an element of the System is no product function")
+	}
+}

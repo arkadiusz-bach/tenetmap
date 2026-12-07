@@ -425,9 +425,13 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		for _, f := range values.Keys() {
 			item.Set(f, ojson.Clone(values.Value(f)))
 		}
-		if kind == "node" && item.Value("sequence") == nil {
+		if kind == "node" {
 			// Omitted fields on existing maps and an explicit clear have the same meaning.
-			item.Delete("sequence")
+			for _, field := range []string{"sequence", "unit"} {
+				if item.Value(field) == nil {
+					item.Delete(field)
+				}
+			}
 		}
 		if kind == "edge" && item.Value("relation") == nil {
 			item.Delete("relation")
