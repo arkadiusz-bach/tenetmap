@@ -1366,3 +1366,8 @@ button.sys-as.clk:hover {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* the assistant opens beside the System: the page narrows by the width of its panel instead of going under it */
+.agent-open .sys-page {
+  margin-right: var(--agentrail-w, 0px);
+}

@@ -82,7 +82,7 @@ import { LOCAL_REVIEWER, TASK_EVENTS, initials, isLocalReviewer, openQuestions, 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t, tn } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { opensInPlace } from './containers.mjs';
-import SystemPage, { SystemNav } from './SystemPage.jsx';
+import SystemPage, { SystemNav, showSystemDraft } from './SystemPage.jsx';
 
 const AssumptionIcon = nodeTypes.assumption.icon;
 const query = new URLSearchParams(location.search);
@@ -100,7 +100,16 @@ function readLegacyMap() {
   }
 }
 const homePage = () => (readLegacyMap() ? 'map' : 'system');
-const entryPage = PAGES.includes(query.get('page')) ? query.get('page') : query.has('proposal') ? 'map' : homePage();
+// The pages of the old map. Without the setting an address of one of them opens its counterpart in the System:
+// the map and its history the System itself, a proposal or the list of proposals the System's Proposals.
+const LEGACY_PAGES = ['map', 'proposals', 'history'];
+const pageFor = (p) => (LEGACY_PAGES.includes(p) && !readLegacyMap() ? 'system' : p);
+const askedPage = PAGES.includes(query.get('page')) ? query.get('page') : query.has('proposal') ? 'map' : homePage();
+const entryPage = pageFor(askedPage);
+if (entryPage !== askedPage) {
+  if (query.get('project') && query.get('proposal')) showSystemDraft(query.get('project'), query.get('proposal'));
+  if (query.has('proposal') || askedPage === 'proposals') location.hash = 'proposals';
+}
 // The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
 // tell a move of the hash alone (the addresses of the System view) from a step back to another page.
 let shownSearch = location.search;
@@ -203,7 +212,7 @@ function Status({ value }) {
   );
 }
 // Pages where the agent panel opens beside the page instead of switching to the map.
-const AGENT_PAGES = ['board', 'work', 'deps'];
+const AGENT_PAGES = ['board', 'work', 'deps', 'system'];
 // What an export would write into the project's repository: each file with its change and diff, before any save.
 function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
   const names = { added: t('New'), changed: t('Changed'), removed: t('Removed') };
@@ -776,6 +785,8 @@ function App() {
   useEffect(() => {
     function key(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        // The search of the map; without the old map the shortcut is left to the page.
+        if (!readLegacyMap()) return;
         e.preventDefault();
         setPage('map');
         setTimeout(() => searchBox.current?.focus(), 20);
@@ -801,7 +812,7 @@ function App() {
     const restoreLocation = () => {
       const step = popstateAction(shownSearch, location.search, PAGES);
       shownSearch = location.search;
-      if (step.action === 'page') setPage(step.page);
+      if (step.action === 'page') setPage(pageFor(step.page));
       else if (step.action === 'reload') location.reload();
     };
     window.addEventListener('popstate', restoreLocation);
@@ -996,6 +1007,7 @@ function App() {
     setAddress('replaceState', id ? '/?' + new URLSearchParams({ project: id, ...(home === 'map' ? {} : { page: home }) }) : '/');
   }
   function showReview(p, params = null) {
+    if (!readLegacyMap()) return showDraftInSystem(p.project_id, p.id);
     setMoveReplay(null);
     setEditProject(null);
     const nodeId = params?.get('element') || null;
@@ -1017,6 +1029,28 @@ function App() {
     setError('');
     fitNext.current = true;
     url(p.project_id, nodeId, p.id, parentId, detail);
+  }
+  // Without the old map a draft opens over the System, on its Proposals page, where it is decided.
+  function showDraftInSystem(projectId, id) {
+    setModal('');
+    setMenu(false);
+    showSystemDraft(projectId, id);
+    if (projectId !== pid) {
+      switchProject(projectId);
+      setPage('system');
+      setTimeout(() => (location.hash = 'proposals'), 0);
+      return;
+    }
+    navigate('system');
+    location.hash = 'proposals';
+  }
+  // Without the old map an element of the map shows in the System: an assumption on the Assumptions page, any
+  // other element (a product function) on the page of product functions.
+  function showInSystem(id) {
+    setModal('');
+    navigate('system');
+    const node = elementBy(id);
+    location.hash = node?.type === 'assumption' ? 'assumptions?sel=' + encodeURIComponent('as:' + id) : 'features';
   }
   function closeReview() {
     setMoveReplay(null);
@@ -1104,6 +1138,7 @@ function App() {
   }
   function showTaskAnchor(id) {
     if (id.startsWith('unit:')) return showUnit(id.slice(5));
+    if (!readLegacyMap()) return showInSystem(id);
     if (!elementBy(id)) {
       msg(t('This element is not on the current map.'));
       return;
@@ -1132,6 +1167,7 @@ function App() {
   // Agents' questions: the owner answers them here or turns an answer into a draft assumption.
   function showElement(id) {
     if (id.startsWith('unit:')) return showUnit(id.slice(5));
+    if (!readLegacyMap()) return showInSystem(id);
     setPage('map');
     setModal('');
     setDrawer('details');
@@ -2374,6 +2410,7 @@ function App() {
                           className="small"
                           icon={ArrowUpRight}
                           onClick={() => {
+                            if (!readLegacyMap()) return showInSystem(node.id);
                             initialFocus.current = node.id;
                             setPage('map');
                             const parent = levelFor(node.id);
@@ -2436,7 +2473,11 @@ function App() {
                           (p) => p.status === 'pending' && p.source !== 'ui' && !isLocalReviewer(p.author),
                         ).length
                       }
-                      onDrafts={() => navigate('proposals')}
+                      onDrafts={() => {
+                        if (readLegacyMap()) return navigate('proposals');
+                        navigate('system');
+                        location.hash = 'proposals';
+                      }}
                       inbox={<QuestionList questions={ownerQuestions} {...questionProps} />}
                       inboxCount={ownerQuestions.length}
                       onOpen={(task) => openTask(task)}
@@ -2451,7 +2492,7 @@ function App() {
                   )}
                   {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
                   {item && (
-                    <Btn className="returnlink" icon={ArrowLeft} onClick={() => setPage('map')}>
+                    <Btn className="returnlink" icon={ArrowLeft} onClick={() => (readLegacyMap() ? setPage('map') : showInSystem(item.id))}>
                       {t('Back to the element “{label}”', { label: item.label || item.id })}
                     </Btn>
                   )}

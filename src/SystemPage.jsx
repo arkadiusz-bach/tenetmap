@@ -51,22 +51,26 @@ let draftValue = (() => {
   }
 })();
 const draftListeners = new Set();
+function setSystemDraft(next) {
+  draftValue = next;
+  try {
+    next ? sessionStorage.setItem('tenetmap.system.draft', JSON.stringify(next)) : sessionStorage.removeItem('tenetmap.system.draft');
+  } catch {
+    // the preview just does not outlive the page
+  }
+  for (const listener of draftListeners) listener(next);
+}
+/** Shows a draft of the map over the System, as a link to a draft from the inbox, a task or a question does. */
+export function showSystemDraft(pid, id) {
+  setSystemDraft({ pid, id, version: null });
+}
 function useSystemDraft() {
   const [value, setValue] = useState(draftValue);
   useEffect(() => {
     draftListeners.add(setValue);
     return () => draftListeners.delete(setValue);
   }, []);
-  const set = (next) => {
-    draftValue = next;
-    try {
-      next ? sessionStorage.setItem('tenetmap.system.draft', JSON.stringify(next)) : sessionStorage.removeItem('tenetmap.system.draft');
-    } catch {
-      // the preview just does not outlive the page
-    }
-    for (const listener of draftListeners) listener(next);
-  };
-  return [value, set];
+  return [value, setSystemDraft];
 }
 
 export function useUnits(pid) {
