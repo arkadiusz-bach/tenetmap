@@ -151,6 +151,8 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "store.propose":
 		return store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), arg("author"), arg("reason"),
 			store.ProposeArgs{})
+	case "store.propose_units":
+		return store.ProposeUnits(ctx, py.Str(arg("project_id")), arg("units"), arg("actor"), arg("reason"), nil, true)
 	case "store.decide":
 		return store.Decide(ctx, arg("id"), arg("version"), arg("action"), arg("reviewer"), arg("feedback"), true)
 	}

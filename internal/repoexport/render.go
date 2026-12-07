@@ -205,6 +205,7 @@ func Render(data py.Dict) *ojson.Object {
 	out.Set("README.md", readme(data, tasks))
 	out.Set("assumptions.md", assumptions(project))
 	out.Set("map.md", mapFile(project))
+	systemFiles(out, project)
 	out.Set("tasks.md", taskIndex(project, tasks))
 	out.Set("history.md", history(data))
 	out.Set(Marker, ojson.Dumps(data, 1)+"\n")
@@ -347,41 +348,49 @@ func readme(data py.Dict, tasks []py.Dict) string {
 		fmt.Sprintf("| [assumptions.md](assumptions.md) | %d assumptions with their status, rationale and changes |", assumptionCount),
 		"| [assumptions/](assumptions/) | each assumption of the project as its own file with front matter (id, status, level, element, date) |",
 		fmt.Sprintf("| [map.md](map.md) | %d elements of the map and %d arrows, as a tree |", len(nodes), len(list(project.Value("edges")))),
-		fmt.Sprintf("| [tasks.md](tasks.md) | %d tasks: ", len(tasks)) + strings.Join(statusCounts, ", ") + " |",
+	}
+	if units := systemModel(project); units != nil {
+		lines = append(lines,
+			fmt.Sprintf("| [system.md](system.md) | the System: %d services and the exchanges between them, with Mermaid diagrams |",
+				len(servicesOf(units))),
+			"| [system/](system/) | one page per program: its threads and functions, each with a sequence diagram of its steps |")
+	}
+	lines = append(lines,
+		fmt.Sprintf("| [tasks.md](tasks.md) | %d tasks: ", len(tasks))+strings.Join(statusCounts, ", ")+" |",
 		"| [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |",
 		fmt.Sprintf("| [history.md](history.md) | %d history entries and %d drafts with their review decisions |",
 			len(historyList), len(list(data.Value("drafts")))),
-		"| [" + Marker + "](" + Marker + ") | the canonical data: the whole project for `tenetmap import` |",
+		"| ["+Marker+"]("+Marker+") | the canonical data: the whole project for `tenetmap import` |",
 		"",
 		"## Import the project into your own Tenetmap",
 		"",
 		"1. Start Tenetmap, e.g. `docker compose up -d` in a checkout of Tenetmap, and open http://127.0.0.1:8765.",
-		"2. Unpack the zip you got at the root of the project's repository, so the files land in `" + Directory + "`, " +
-			"and run `tenetmap import " + Directory + "` (`curl -fsS http://127.0.0.1:8765/install.sh | sh` installs " +
-			"`tenetmap`). `tenetmap import` " +
-			"also takes the zip itself. Add `--dry-run` to only check the file, and `--as ID` to import a copy under " +
+		"2. Unpack the zip you got at the root of the project's repository, so the files land in `"+Directory+"`, "+
+			"and run `tenetmap import "+Directory+"` (`curl -fsS http://127.0.0.1:8765/install.sh | sh` installs "+
+			"`tenetmap`). `tenetmap import` "+
+			"also takes the zip itself. Add `--dry-run` to only check the file, and `--as ID` to import a copy under "+
 			"another project ID.",
-		"3. Open http://127.0.0.1:8765/?project=" + id + ". Drafts that waited for review still wait.",
+		"3. Open http://127.0.0.1:8765/?project="+id+". Drafts that waited for review still wait.",
 		"",
-		"The files hold no tokens, agent connections or project settings. Connect agents of your own with " +
-			"`tenetmap connect --project " + id + "` in the project's repository.",
+		"The files hold no tokens, agent connections or project settings. Connect agents of your own with "+
+			"`tenetmap connect --project "+id+"` in the project's repository.",
 		"",
 		"## Where an agent reads the project",
 		"",
-		"- **Tenetmap first.** An agent reads the assumptions and tasks from Tenetmap: over MCP (`get_rules`, " +
-			"`list_work`, `get_task`), and without MCP with `tenetmap rules` or over the HTTP API. With the repository " +
+		"- **Tenetmap first.** An agent reads the assumptions and tasks from Tenetmap: over MCP (`get_rules`, "+
+			"`list_work`, `get_task`), and without MCP with `tenetmap rules` or over the HTTP API. With the repository "+
 			"connected (`tenetmap connect`) it gets the binding assumptions at the start of each session.",
-		"- **This export when Tenetmap is out of reach.** If `" + Directory + "` is there, the agent reads it as a " +
-			"read-only copy: [assumptions.md](assumptions.md) first (assumptions with the status *accepted* bind the " +
-			"work), then [tasks.md](tasks.md) for what is in progress and what waits, and the file of a task for its " +
+		"- **This export when Tenetmap is out of reach.** If `"+Directory+"` is there, the agent reads it as a "+
+			"read-only copy: [assumptions.md](assumptions.md) first (assumptions with the status *accepted* bind the "+
+			"work), then [tasks.md](tasks.md) for what is in progress and what waits, and the file of a task for its "+
 			"context and log.",
-		"- **The copy can be out of date.** The first line of this file gives the map revision and the time of the " +
+		"- **The copy can be out of date.** The first line of this file gives the map revision and the time of the "+
 			"last recorded change. Check with the owner before relying on an old copy.",
-		"- **Changes go back to Tenetmap.** The agent does not edit these files. It writes its progress, decisions and " +
-			"proposed changes of assumptions or tasks in the commit message or the pull request, so a person or an agent " +
+		"- **Changes go back to Tenetmap.** The agent does not edit these files. It writes its progress, decisions and "+
+			"proposed changes of assumptions or tasks in the commit message or the pull request, so a person or an agent "+
 			"with access enters them into Tenetmap.",
 		"",
-	}
+	)
 	return strings.Join(lines, "\n")
 }
 
