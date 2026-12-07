@@ -3599,3 +3599,26 @@
   "assumptions/U-srv-1.md": "---\nid: U-srv-1\ntitle: \"Only one writer | at a time.\"\nstatus: accepted\nlevel: service\nelement: u-srv\nplace: \"API <v2>\"\nstate: in the code\nsource: \"internal/db.go:12\"\n---\n\n# Only one writer | at a time.\n\nService [API <v2>](../system/srv.md)\n\n## Why\n\nThe database is one file.\n"
  }
 }
+### step 58
+{
+ "error": "conflict",
+ "message": "The project changed after the preview of the export. Look at the changes again before saving."
+}
+### step 59
+{
+ "ok": {
+  "saved": true,
+  "directory": "TMP/repos/shop/docs/export",
+  "files": 17,
+  "changed": [
+   "README.md",
+   "assumptions/U-srv-1.md",
+   "history.md",
+   "map.md",
+   "project.json",
+   "system.md",
+   "system/srv.md",
+   "system/web.md"
+  ]
+ }
+}

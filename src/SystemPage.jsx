@@ -77,6 +77,10 @@ function setSystemDraft(next) {
 export function showSystemDraft(pid, id) {
   setSystemDraft({ pid, id, version: null });
 }
+/** Drops the preview of a draft that a link asked for but no project has, so it does not stay over every page. */
+export function dropSystemDraft(id) {
+  if (draftValue?.id === id) setSystemDraft(null);
+}
 function useSystemDraft() {
   const [value, setValue] = useState(draftValue);
   useEffect(() => {

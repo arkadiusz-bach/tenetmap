@@ -1902,6 +1902,7 @@ dialog::backdrop {
 
 /* the preview of an export into the project's repository */
 .export-preview p { margin: 0 0 10px; }
+.export-preview p.export-refreshed { padding: 8px 10px; border: 1px solid var(--warnline); border-radius: 8px; background: var(--warnbg); color: var(--warnink); }
 .export-files { list-style: none; margin: 0 0 12px; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .export-files li { border-bottom: 1px solid var(--line); }
 .export-files li:last-child { border-bottom: 0; }

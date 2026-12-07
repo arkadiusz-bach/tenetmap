@@ -35,7 +35,7 @@ import { TaskGraph } from './TaskGraph.jsx';
 import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal } from './team.mjs';
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
-import SystemPage, { SystemNav, showSystemDraft } from './SystemPage.jsx';
+import SystemPage, { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
 
 // A link copied out of HTML can carry &amp; instead of &; its keys are read without the "amp;".
 const query = new URLSearchParams([...new URLSearchParams(location.search)].map(([key, value]) => [key.replace(/^(amp;)+/, ''), value]));
@@ -116,6 +116,11 @@ function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
   const changes = plan.changes || [];
   return (
     <div className="export-preview">
+      {plan.refreshed && (
+        <p className="export-refreshed" role="status">
+          {t('The project changed after the preview, so nothing was written. This is the new preview: check it and save again.')}
+        </p>
+      )}
       <p>
         {changes.length
           ? t('Saving writes {count} files into {directory} ({total} in the export). Nothing is written until you confirm.',
@@ -269,7 +274,19 @@ function App() {
       msg(t('Exported to {directory}: {changed} of {count} files changed. Keep the directory out of git and hand it over as files.',
         { directory: res.directory, changed: res.changed.length, count: res.files }));
     } catch (e) {
-      // For example the project changed after the preview: the message says so and Export shows the new one.
+      // The project changed after the preview (409): the window stays and shows the new preview at once, with a word
+      // on why, so nothing is written that the owner has not seen.
+      if (e.status === 409) {
+        try {
+          const fresh = await api('/api/project/export/repository', { project_id: plan.project, preview: true });
+          if (fresh.preview) {
+            setExportPlan({ ...fresh, project: plan.project, refreshed: true });
+            return;
+          }
+        } catch {
+          // the error of the save says enough
+        }
+      }
       setExportPlan(null);
       setError(e.message || String(e));
       setNotice('');
@@ -425,7 +442,11 @@ function App() {
     entryDraftRef.current = null;
     const found = snapshot.proposals.find((p) => p.id === id);
     if (found) showDraftInSystem(found.project_id, id);
-    else setError(t('The draft {id} is in no project. It may belong to a deleted project, or the link is cut short.', { id }));
+    else {
+      // The preview the link started would show only "not found" on every page of the System, also after a reload.
+      dropSystemDraft(id);
+      setError(t('The draft {id} is in no project. It may belong to a deleted project, or the link is cut short.', { id }));
+    }
   }, [snapshot]);
   // What waits for the owner in every project, read again whenever anything in the app changes.
   const [inbox, setInbox] = useState(null);

@@ -317,6 +317,15 @@ test('the history is filtered by an element, a person and a period', async () =>
   assert.equal(filterHistory(entries, { from: '2026-12-06', to: '2026-12-06' })[0].task_id, 'T-1');
 });
 
+test('the history keeps the events of tasks that came with a draft', async () => {
+  const { isTaskEvent } = await import('../src/systemHistory.mjs');
+  assert.equal(isTaskEvent({ event: 'task_comment' }), true);
+  assert.equal(isTaskEvent({ event: 'task_change_accepted', proposal_id: 'p1' }), true);
+  assert.equal(isTaskEvent({ event: 'tasks_pinned_to_system', proposal_id: 'p1' }), true);
+  assert.equal(isTaskEvent({ event: 'approved', proposal_id: 'p1' }), false);
+  assert.equal(isTaskEvent({ event: 'rejected', proposal_id: 'p1' }), false);
+});
+
 test('the filters of the history live in the address', async () => {
   const { readHistoryFilters, writeHistoryFilters } = await import('../src/systemHistory.mjs');
   const f = { q: 'krok', who: 'Ola', from: '2026-12-01', to: '', tasks: true, open: [12, 13] };

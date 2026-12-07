@@ -1114,6 +1114,7 @@
   "The program is installed but has neither a sign-in nor an API key.": "Program jest zainstalowany, ale nie ma logowania ani klucza API.",
   "The project changed after the confirmation opened. Check the changes and delete the project again.": "Projekt zmienił się od otwarcia potwierdzenia. Sprawdź zmiany i ponownie usuń projekt.",
   "The project changed after the preview of the export. Look at the changes again before saving.": "Projekt zmienił się po podglądzie eksportu. Przed zapisem obejrzyj zmiany jeszcze raz.",
+  "The project changed after the preview, so nothing was written. This is the new preview: check it and save again.": "Projekt zmienił się po podglądzie, więc nic nie zapisano. To jest nowy podgląd: sprawdź go i zapisz jeszcze raz.",
   "The project changed after you confirmed. Refresh it before you delete it.": "Projekt zmienił się od chwili potwierdzenia. Odśwież go przed usunięciem.",
   "The project has no model of services yet. Begin with its assumptions and tasks; a connected agent describes the code, and the System becomes the start of the project.": "Projekt nie ma jeszcze modelu usług. Zacznij od założeń i zadań; podłączony agent opisze kod, a wtedy startem projektu stanie się System.",
   "The project is already in the System.": "Projekt jest już w System.",
