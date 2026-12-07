@@ -1239,8 +1239,7 @@ button.sys-as.clk:hover {
 .sys-aslist > .sys-none {
   padding: 16px;
 }
-.sys-main.aside > .sys-aslist,
-.sys-main.aside > .sys-table {
+.sys-main.aside > * {
   margin-right: var(--sys-panel-w, 0px);
 }
 .sys-asrow.d-changed {
