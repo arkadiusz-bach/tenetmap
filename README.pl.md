@@ -138,7 +138,7 @@ Widok **Praca zespołu** grupuje zadania według wykonawców. Filtr **Czeka na m
 
 Okno zadania pokazuje **Historię i dziennik pracy**: zmiany stanu, wpisy agentów z `comment_task` (postęp, ustalenie, decyzja, podsumowanie), Twoje komentarze i czas pracy. Komentarz piszesz w edytorze z paskiem formatowania, a treść zapisuje się jako Markdown, który czytają też agenci. Tę samą oś czasu dla wszystkich zadań elementu pokazuje zakładka **Zadania** w inspektorze.
 
-Gdy mapa nie rozstrzyga decyzji, agent pyta właściciela przez `ask_owner`, zamiast zgadywać. Pytanie jest przypięte do elementu mapy albo zadania. Widać je w sekcji **Pytania do Ciebie** w widoku **Praca zespołu**, w zakładce **Zadania** inspektora i w oknie zadania. Odpowiedź wybierasz spośród propozycji agenta albo wpisujesz własną, a agent odczytuje ją przez `get_question`. **Zapisz jako założenie** przygotowuje z odpowiedzi szkic, który dopisuje założenie do elementu. Agentów wiąże ono dopiero po zatwierdzeniu szkicu.
+Gdy mapa nie rozstrzyga decyzji, agent pyta właściciela przez `ask_owner`, zamiast zgadywać. Pytanie jest przypięte do elementu mapy albo zadania. Widać je w sekcji **Pytania do Ciebie** w widoku **Praca zespołu**, w zakładce **Zadania** inspektora i w oknie zadania. Odpowiedź wybierasz spośród propozycji agenta albo wpisujesz własną, a agent odczytuje ją przez `get_question`. **Zapisz jako założenie** przygotowuje z odpowiedzi szkic, który dopisuje założenie do elementu, a gdy pytanie nie ma elementu (na przykład jest przypięte tylko do zadania), do założeń projektu. Agentów wiąże ono dopiero po zatwierdzeniu szkicu.
 
 ![Pytanie agenta w widoku Praca zespołu](docs/images/team-work.webp)
 

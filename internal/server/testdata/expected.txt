@@ -1294,7 +1294,7 @@
   "The proposal has no changes.": "Propozycja nie zawiera zmian.",
   "The proposals and superseded assumptions in the list at the end are not binding.": "Propozycje i nieaktualne założenia z listy na końcu nie obowiązują.",
   "The purpose of {repo} is longer than {limit} characters.": "Opis {repo} jest dłuższy niż {limit} znaków.",
-  "The question is not pinned to an element that is on the map.": "Pytanie nie jest przypięte do elementu, który jest na mapie.",
+  "The question has no element, so the assumption goes to the assumptions of the project. A draft is made, and the assumption binds once it is approved.": "Pytanie nie ma elementu, więc założenie trafi do założeń projektu. Powstanie szkic, a założenie zacznie obowiązywać po zatwierdzeniu.",
   "The relation of an arrow is assumption, exchange, sync or null.": "Relacja strzałki to assumption, exchange, sync albo null.",
   "The repositories this project works in, for example the service, the web app and the infrastructure. The list shows where the code of the project lives.": "Repozytoria, w których powstaje ten projekt, na przykład usługa, aplikacja webowa i infrastruktura. Lista pokazuje, gdzie jest kod projektu.",
   "The repository files hold no tokens, so you can commit them to git.": "Pliki w repozytorium nie zawierają tokenów, więc można je zatwierdzić w git.",

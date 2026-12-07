@@ -132,7 +132,7 @@ Gdy mapa i założenia nie rozstrzygają decyzji, agent nie zgaduje. `ask_owner`
 
 Człowiek odpowiada w aplikacji albo zamyka pytanie bez odpowiedzi. Agent odczytuje stan i odpowiedź przez `get_question` albo `list_questions` z `mine: true`, a pytania przy elemencie widzi też w `get_element_context`. Do tego czasu wykonuje pracę, która nie zależy od odpowiedzi.
 
-Odpowiedź wskazuje kierunek, ale nie jest założeniem. Wiąże agentów dopiero wtedy, gdy człowiek dopisze ją do mapy. Przycisk **Zapisz jako założenie** przygotowuje taki szkic, a założenie obowiązuje po jego zatwierdzeniu.
+Odpowiedź wskazuje kierunek, ale nie jest założeniem. Wiąże agentów dopiero wtedy, gdy człowiek dopisze ją do mapy. Przycisk **Zapisz jako założenie** przygotowuje taki szkic (założenie elementu, a gdy pytanie nie ma elementu, założenie projektu), a założenie obowiązuje po jego zatwierdzeniu.
 
 ## Status założenia
 

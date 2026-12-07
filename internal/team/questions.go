@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"math"
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -289,7 +290,8 @@ func AnswerQuestion(ctx context.Context, projectID string, questionID, actor, de
 	return result, err
 }
 
-// DraftRule makes a map draft that adds the answer to the assumptions of the question's element.
+// DraftRule makes a draft that adds the answer to the assumptions of the question's element, or, when the question
+// has no element on the map, a new assumption of the project.
 //
 // It goes through review like any draft from the map editor, so the answer binds agents only once the owner approves
 // it. The question keeps the draft's id so the app can link to it.
@@ -317,16 +319,21 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		kind = "node"
 	case isString && store.Has(edges, k):
 		kind = "edge"
-	default:
-		return nil, invalid(ctx, "The question is not pinned to an element that is on the map.")
 	}
-	element := store.Item(nodes, k)
-	if kind == "edge" {
-		element = store.Item(edges, k)
+	var operations []any
+	if kind == "" {
+		// A question without an element on the map (one pinned only to a task, or to nothing) gives an assumption of
+		// the project (decision of the owner, task T-22).
+		operations = projectAssumption(ctx, store.Dicts(store.List(data, "nodes")), py.Str(rule))
+	} else {
+		element := store.Item(nodes, k)
+		if kind == "edge" {
+			element = store.Item(edges, k)
+		}
+		assumptions := append(append([]any{}, anyList(getOr(element, "assumptions", []any{}))...), rule)
+		operations = []any{py.NewDict("op", "update", "kind", kind, "id", k, "values", py.NewDict("assumptions", assumptions))}
 	}
-	assumptions := append(append([]any{}, anyList(getOr(element, "assumptions", []any{}))...), rule)
-	operation := py.NewDict("op", "update", "kind", kind, "id", k, "values", py.NewDict("assumptions", assumptions))
-	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), []any{operation}, actor,
+	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), operations, actor,
 		t(ctx, "Assumption from the answer to a question: {question}",
 			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true})
 	if err != nil {
@@ -341,4 +348,63 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		return store.Save(tx, current)
 	})
 	return proposal, err
+}
+
+// projectAssumption adds a rule as a new assumption of the project: in the first group of the project's assumptions,
+// or in a new group "Assumptions" when the project has none yet. The first line is its name, the whole text its
+// description.
+func projectAssumption(ctx context.Context, nodes []py.Dict, rule string) []any {
+	var operations []any
+	hub := ""
+	for _, n := range nodes {
+		if n.Value("parent") == nil && store.IsAssumptionCollection(n) {
+			hub = store.Str(n, "id")
+			break
+		}
+	}
+	if hub == "" {
+		hub = store.UUIDHex()
+		x := 0.0
+		for _, n := range nodes {
+			if n.Value("parent") == nil {
+				if v, ok := py.Number(n.Value("x")); ok && v+400 > x {
+					x = v + 400
+				}
+			}
+		}
+		operations = append(operations, py.NewDict("op", "add", "kind", "node", "id", hub, "values",
+			py.NewDict("label", t(ctx, "Assumptions"), "type", "group", "x", x, "y", 0)))
+	}
+	var peers []py.Dict
+	for _, n := range nodes {
+		if n.Value("parent") == hub {
+			peers = append(peers, n)
+		}
+	}
+	x, y := freePosition(peers)
+	label := excerpt(strings.SplitN(rule, "\n", 2)[0], 120)
+	values := py.NewDict("label", label, "type", "assumption", "assumptions", []any{}, "parent", hub, "x", x, "y", y)
+	if label != rule {
+		values.Set("description", rule)
+	}
+	return append(operations, py.NewDict("op", "add", "kind", "node", "id", store.UUIDHex(), "values", values))
+}
+
+// freePosition is the first free place in rows of three cards, as freePosition in src/systemEdit.mjs.
+func freePosition(nodes []py.Dict) (int, int) {
+	for i := 0; ; i++ {
+		x, y := 30+(i%3)*270, 20+(i/3)*164
+		free := true
+		for _, n := range nodes {
+			nx, _ := py.Number(n.Value("x"))
+			ny, _ := py.Number(n.Value("y"))
+			if math.Abs(nx-float64(x)) < 238 && math.Abs(ny-float64(y)) < 95 {
+				free = false
+				break
+			}
+		}
+		if free {
+			return x, y
+		}
+	}
 }
