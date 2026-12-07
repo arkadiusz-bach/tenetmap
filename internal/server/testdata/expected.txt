@@ -440,7 +440,7 @@
   "Cannot read the file {file}: {error}": "Nie można odczytać pliku {file}: {error}",
   "Card in the column to the left or right": "Karta w kolumnie po lewej albo po prawej",
   "Change": "Zmiana",
-  "Change of {name}: {fields}": "Zmiana elementu {name}: {fields}",
+  "Change of “{name}”: {fields}": "Zmiana elementu „{name}”: {fields}",
   "Change proposed": "Zaproponowano zmianę",
   "Change the assumption “{label}”": "Zmień założenie „{label}”",
   "Change the assumptions of {name}": "Zmień założenia: {name}",

@@ -1432,6 +1432,11 @@ dialog.sys-edit {
 .sys-edit-form .md-editor {
   min-height: 90px;
 }
+/* a hint under a field of a form reads as a note, not as a part of the label */
+.sys-edit-form .field small {
+  margin: 0 2px;
+  font-weight: 400;
+}
 .sys-edit-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

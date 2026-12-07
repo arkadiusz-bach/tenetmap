@@ -394,7 +394,7 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onClo
     try {
       const out = await changeUnits(pid, {
         expected_revision: revision, operations: change.operations,
-        reason: t('Change of {name}: {fields}', { name: title, fields: change.fields.join(', ') }),
+        reason: t('Change of “{name}”: {fields}', { name: title, fields: change.fields.join(', ') }),
       });
       onDraft({ id: out.proposal.id });
     } catch (e) {

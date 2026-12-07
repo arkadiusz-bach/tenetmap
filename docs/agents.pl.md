@@ -73,6 +73,8 @@ Adresy są stałe: `u-<usługa>`, `p-<usługa>-<proces>`, `t-<usługa>-<wątek>`
 
 `put_units` nadal zastępuje cały model: przy pierwszym wczytaniu modelu albo dużej przebudowie.
 
+Właściciel robi tę samą zmianę ręcznie: panel elementu w widoku System ma akcję **Edytuj**, czyli formularz z tekstami i stanami elementu. Zapis wysyła jedno `update` tego elementu i otwiera szkic do decyzji.
+
 ## Podłączenie repozytorium projektu
 
 Repozytorium projektu podłącza jego właściciel jednym poleceniem w katalogu repozytorium. Tenetmap sam niczego w nim nie zmienia.

@@ -71,6 +71,8 @@ Addresses are fixed: `u-<service>`, `p-<service>-<process>`, `t-<service>-<threa
 
 `put_units` still replaces the whole model, for the first load of a model or a large rebuild.
 
+The owner makes the same change by hand: the panel of an element in the System view has **Edit**, a form with the texts and the states of the element. Saving it sends one `update` of that element and opens the draft for a decision.
+
 ## Connecting a project repository
 
 The owner of a project repository connects it with one command in the repository's directory. Tenetmap itself changes nothing in it.
