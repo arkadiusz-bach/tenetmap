@@ -18,6 +18,7 @@ import SystemTree from './SystemTree.jsx';
 import { enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
+import SystemStart from './SystemStart.jsx';
 import './system.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
@@ -1788,7 +1789,7 @@ function DraftChanges({ ix, changes, onPick }) {
 }
 
 // ---------- the page
-export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask }) {
+export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate }) {
   // The open editor of an assumption or a product function (T-28): {kind, node} or {kind, f}; null when closed.
   const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
@@ -1867,21 +1868,6 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {draft && <button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button>}
       </section>
     );
-  // Without a model yet the project still has its drafts and its history; everything else waits for the model.
-  if (!ix.services.length && route !== 'proposals' && route !== 'history')
-    return (
-      <section className="sys-empty">
-        <Boxes size={28} />
-        <h3>{t('The project has no model of services yet')}</h3>
-        <p>{t('An agent writes it with the MCP tool put_units, or a person with PUT /api/projects/{id}/units. It describes the services of the code, their threads, functions and steps.', { id: pid })}</p>
-        <p>
-          <a href="#proposals">{t('Proposals')}{openDrafts.length ? ' (' + openDrafts.length + ')' : ''}</a>
-          {' · '}
-          <a href="#history">{t('History')}</a>
-        </p>
-      </section>
-    );
-
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
   const canEdit = Boolean(project?.id === pid && project.nodes && !data.proposal && data.source === 'map');
@@ -1890,6 +1876,19 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     forgetUnits(pid);
     setDraft({ pid, id: d.id, version: null });
   };
+  // Without a model yet the project starts with three cards (T-23); its drafts, history and assumptions stay reachable.
+  if (!ix.services.length && route !== 'proposals' && route !== 'history' && route !== 'assumptions')
+    return (
+      <>
+        <SystemStart pid={pid} name={ix.units.project?.name || project?.name} assumptions={ix.project.assumptions || []} tasks={tasks || []}
+          openDrafts={openDrafts} onNavigate={onNavigate}
+          onAddAssumption={canEdit ? () => setEdit({ kind: 'assumption', node: null }) : null}
+          draftBar={data.proposal ? <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} /> : null} />
+        {edit?.kind === 'assumption' && (
+          <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+        )}
+      </>
+    );
   const selectAt = (address, pageRoute) => {
     if (pageRoute && pageRoute !== route) {
       sessionStorage.setItem('tenetmap.system.preselect', address);

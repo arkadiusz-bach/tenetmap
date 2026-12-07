@@ -712,7 +712,7 @@ function App() {
           ) : (
             <>
               {page === 'system' && (
-                <SystemPage pid={pid} project={publishedProject} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)}
+                <SystemPage pid={pid} project={publishedProject} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)} onNavigate={navigate}
                   onCreateTask={async (body) =>
                     Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body }))} />
               )}

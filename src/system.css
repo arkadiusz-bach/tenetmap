@@ -1523,3 +1523,76 @@ dialog.sys-edit {
 .sys-canvas svg .sys-enter:hover path {
   stroke: var(--surface);
 }
+
+/* the start of a project without a model of services (T-23) */
+.sys-start {
+  padding: 28px 24px 40px;
+  max-width: 1120px;
+}
+.sys-start header h2 {
+  margin: 0 0 6px;
+}
+.sys-start header p {
+  color: var(--muted);
+  max-width: 75ch;
+  margin: 0 0 20px;
+}
+.sys-start-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.sys-start-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.sys-start-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+.sys-start-card p,
+.sys-start-card ul {
+  margin: 0;
+  font-size: 13px;
+}
+.sys-start-card ul {
+  padding-left: 18px;
+}
+.sys-start-note {
+  color: var(--muted);
+}
+.sys-start-cmd {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sys-start-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: var(--bg, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.sys-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.sys-start-more {
+  margin-top: 18px;
+  font-size: 13px;
+}

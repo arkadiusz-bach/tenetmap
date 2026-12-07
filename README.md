@@ -30,7 +30,7 @@ Port 8765 is published only on the host's loopback interface. [/healthz](http://
 1. On the map “Order system”, choose the arrow **Declined**. In the **Assistant** panel, choose the agent **Local demo** and type “Add a payment retry after the first decline”.
 2. Open the draft. Choose the changed arrow in the list, expand the differences of its fields and check the new condition. Open the plain address of the map in a second tab to see the approved flow at the same time.
 3. Approve the version shown, reject it or send feedback to its author. After the approval the second tab refreshes within a few seconds. The history of the project records the author, the reviewer, the time and the set of changes.
-4. Choose **New project**, type a name and the steps, e.g. “Intake → Verification → Completion”. Once you accept the draft, the project appears in the navigation.
+4. Choose **New project** in the project menu and type a name. A project without a model of services opens on its start page with three cards: its assumptions (add the first one), the task board, and the command that connects an agent over MCP, with a copy button. Once an agent writes the first service, the System is the start of the project.
 
 ![A draft in review](docs/images/draft-review.webp)
 

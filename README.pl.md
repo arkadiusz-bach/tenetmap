@@ -30,7 +30,7 @@ Port 8765 jest dostępny na pętli zwrotnej hosta. Pod adresem [/healthz](http:/
 1. Na mapie „Order system” wybierz strzałkę **Declined**. W panelu **Asystent** wybierz agenta **Demo lokalne** i wpisz „Dodaj ponowienie płatności po pierwszym odrzuceniu”. Przykładowa mapa jest po angielsku w obu językach interfejsu.
 2. Otwórz szkic. Wybierz na liście zmienioną strzałkę, rozwiń różnice jej pól i sprawdź nowy warunek. W drugiej karcie otwórz podstawowy adres mapy, aby równocześnie obejrzeć zatwierdzony przebieg.
 3. Zatwierdź wyświetloną wersję, odrzuć ją albo podaj autorowi uwagi. Po zatwierdzeniu druga karta odświeży się w ciągu kilku sekund. W historii projektu pojawią się autor, recenzent, czas i zestaw zmian.
-4. Wybierz **Nowy projekt**, wpisz nazwę i kroki, np. „Przyjęcie → Weryfikacja → Zakończenie”. Po przyjęciu szkicu projekt pojawi się w nawigacji.
+4. Wybierz **Nowy projekt** w menu projektu i wpisz nazwę. Projekt bez modelu usług otwiera się na stronie startowej z trzema kartami: założenia (dodaj pierwsze), tablica zadań i polecenie, które podłącza agenta przez MCP, z przyciskiem kopiowania. Gdy agent zapisze pierwszą usługę, startem projektu staje się System.
 
 ![Szkic w recenzji](docs/images/draft-review.webp)
 
