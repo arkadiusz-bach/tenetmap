@@ -107,15 +107,15 @@ Odłożone. Termin wybiera właściciel projektu.
 
 Gotowe:
 
-- **Licencja.** MIT w pliku `LICENSE` i w polu `license` w `package.json`. Zależności są zgodne: pakiety JS mają licencje MIT, ISC i BSD-3-Clause, a serwer korzysta tylko z biblioteki standardowej Pythona. Informacje o licencjach bibliotek frontendu są w `app.js.LEGAL.txt`.
+- **Licencja.** MIT w pliku `LICENSE` i w polu `license` w `package.json`. Zależności są zgodne: pakiety JS mają licencje MIT, ISC i BSD-3-Clause, a serwer i polecenia w Go korzystają z biblioteki standardowej oraz sterownika SQLite `modernc.org/sqlite` i jego zależności, na licencjach BSD-3-Clause i MIT (lista w `go.mod`). Informacje o licencjach bibliotek frontendu są w `app.js.LEGAL.txt`.
 - **Język.** Kod pisze po angielsku, a polskie tłumaczenie jest w `locales/pl.json`, wspólnym dla serwera, `tenetmap` i interfejsu (`internal/i18n`, `src/i18n.mjs`). Serwer odpowiada w języku żądania: z przełącznika języka, a bez niego w języku przeglądarki. `tenetmap` mówi językiem powłoki. `internal/i18n/catalog_test.go` sprawdza, że katalog tłumaczy dokładnie oznaczone teksty i zachowuje ich pola. Dokumentacja jest po angielsku, z polską wersją obok każdego pliku.
-- **Dane i migracje.** SQLite ma numerowane migracje schematu. `internal/upgrade` otwiera zrzuty baz zapisanych przez kod schematów 1–5 (`internal/upgrade/testdata/schema-N.sql`) i sprawdza, że mapy, szkice, historia, wyniki zadań i połączenia agentów przechodzą aktualizację bez zmian. Przed każdą nową migracją powstaje zrzut bieżącego schematu (`UPGRADE_FIXTURE=… go test ./internal/upgrade -run Fixture`). `tenetmap export` i `tenetmap import` przenoszą projekt w pliku JSON, bez tokenów. Import nigdy nie zastępuje istniejącego projektu, a z `--as` tworzy kopię z nowymi ID szkiców.
+- **Dane i migracje.** SQLite ma numerowane migracje schematu. `internal/upgrade` otwiera zrzuty baz zapisanych przez kod schematów 1–6 (`internal/upgrade/testdata/schema-N.sql`) i sprawdza, że mapy, szkice, historia, wyniki zadań i połączenia agentów przechodzą aktualizację bez zmian. Przed każdą nową migracją powstaje zrzut bieżącego schematu (`UPGRADE_FIXTURE=testdata go test ./internal/upgrade -run Fixture`). `tenetmap export` i `tenetmap import` przenoszą projekt w pliku JSON, bez tokenów. Import nigdy nie zastępuje istniejącego projektu, a z `--as` tworzy kopię z nowymi ID szkiców.
 - **CI.** `.github/workflows/ci.yml` uruchamia w GitHub Actions testy Go i JS oraz buduje programy, frontend i obraz. Na świeżym kontenerze przechodzi scenariusz MCP w obu wersjach protokołu oraz eksport i import projektu (`go run ./tests/e2e`), a także zatwierdzenie szkicu agenta w przeglądarce (`tests/e2e/browser.mjs`). Dependabot pilnuje zależności JS, obrazów bazowych i akcji.
 - **Bezpieczeństwo.** [security.pl.md](security.pl.md) opisuje model zagrożeń: kto ma jaki dostęp, zabezpieczenia (pętla zwrotna, nagłówki `Host` i `Origin`, tokeny MCP zapisane jako skróty, decyzje tylko dla człowieka) i ich granice. Interfejs nie ma logowania, więc nie wolno go wystawiać w sieci. Agent z powłoką na tym samym komputerze może ustawić te nagłówki i podać się za właściciela, dlatego polecenia agentów powinny działać w piaskownicy bez sieci. Tryb zespołowy wymaga logowania i TLS.
 
 Do zrobienia:
 
-1. **Wydania.** Obraz Docker w GitHub Container Registry dla amd64 i arm64, wersje według semver, `CHANGELOG.md` i notatki do wydań. Start jednym poleceniem `docker compose up -d` z trwałym wolumenem danych. Narzędzia `tenetmap connect`, `tenetmap doctor` i `tenetmap impact` jako pakiet instalowany przez `pipx`.
+1. **Wydania.** Obraz Docker w GitHub Container Registry dla amd64 i arm64, wersje według semver, `CHANGELOG.md` i notatki do wydań. Start jednym poleceniem `docker compose up -d` z trwałym wolumenem danych. Polecenia `tenetmap` i `mcp-headers` jako pliki wykonywalne Go dla Linuksa i macOS (amd64, arm64), instalowane skryptem `curl -fsS http://127.0.0.1:8765/install.sh | sh` z obrazu albo z wydania na GitHubie; `tenetmap impact` dojdzie razem z etapem D.
 2. **Dokumentacja dla nowych osób.** README wyjaśnia, do czego służy Tenetmap, pokazuje zrzut ekranu, start w trzech poleceniach oraz podłączenie Claude Code i Codex. Osobne dokumenty opisują architekturę, model danych i kontrakt MCP. Do tego `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, szablony zgłoszeń i ten plan jako roadmapa.
 3. **Demo.** Fikcyjny proces zamówienia z odrzuconą płatnością z `internal/store/demo.json` ma już zadania w każdym stanie. Dostanie wiążące założenia, uczestników i oczekujący szkic. Drugim przykładem może być własna mapa Tenetmap z jego założeniami i tym planem. Generator `mcp-client large-map` służy do prób wydajności.
 
@@ -124,7 +124,7 @@ Do zrobienia:
 - [ ] Osoba, która nie zna polskiego, uruchamia Tenetmap na czystym komputerze jednym poleceniem z README. Otwiera demo i łączy Claude Code albo Codex z własnym repozytorium.
 - [ ] Repozytorium i obraz nie zawierają tokenów, prywatnych map ani danych z `.local/`.
 - [ ] CI przechodzi na świeżym forku. Kroki CI już przechodzą lokalnie na obrazie zbudowanym z repozytorium.
-- [ ] Aktualizacja z wersji 0.1.0 do kolejnej zachowuje mapy, szkice i historię. Tak samo są już sprawdzane bazy schematów 1–5 (`internal/upgrade`). Zrzut bazy wydania 0.1.0 dojdzie przy wydaniu.
+- [ ] Aktualizacja z wersji 0.1.0 do kolejnej zachowuje mapy, szkice i historię. Tak samo są już sprawdzane bazy schematów 1–6 (`internal/upgrade`). Zrzut bazy wydania 0.1.0 dojdzie przy wydaniu.
 
 ## 10. Kolejność i rozmiar
 

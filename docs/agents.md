@@ -159,7 +159,7 @@ In the assumption form, the same fields are **Assumption status**, **Decision da
 
 ## Without access to Tenetmap
 
-Tenetmap is the first source: an agent reads the assumptions and tasks over MCP, and without MCP over the `tenetmap` command or the HTTP API. An export of the project (`tenetmap export --md docs/export` or **Export** in the project menu) is handed over outside git, as a zip that unpacks into `docs/export`, which stays in `.gitignore`. When that directory is there and the agent cannot reach Tenetmap, for example on a colleague's machine without the database, the agent:
+Tenetmap is the first source: an agent reads the assumptions and tasks over MCP, and without MCP with the command `tenetmap rules` (assumptions; tasks over `GET /api/state`) or over the HTTP API. An export of the project (`tenetmap export --md docs/export` or **Export** in the project menu) is handed over outside git, as a zip that unpacks into `docs/export`, which stays in `.gitignore`. When that directory is there and the agent cannot reach Tenetmap, for example on a colleague's machine without the database, the agent:
 
 1. Reads the export as a read-only copy: `docs/export/README.md`, then `assumptions.md` (assumptions with the status *accepted* bind the work), `tasks.md` and the file of the task it works on in `tasks/`.
 2. Keeps in mind that the copy can be out of date. Its README gives the map revision and the time of the last recorded change. With an old copy it asks the owner before relying on it.

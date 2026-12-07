@@ -108,7 +108,7 @@ Pod dowolnym węzłem możesz też zbudować pełną mapę z własnymi węzłami
 
 Pole **Aktorzy** wskazuje uczestników kroku. Przykładowo „Płaci za zamówienie” to nazwa czynności, a „Klient” to etykieta z ikoną sylwetki. Filtr mapy pozwala wybrać zarówno aktorów, jak i tematy, np. „logika”. W MCP użyj `values.actors` dla uczestników i `values.tags` dla tematów.
 
-**Skąd agent czyta projekt.** Agent bierze założenia i zadania z Tenetmap: przez MCP, a bez MCP przez polecenie `tenetmap` albo API HTTP. Gdy nie ma dostępu do Tenetmap, a repozytorium ma lokalny eksport w `docs/export` (przekazany jako zip, trzymany poza gitem), czyta go jako kopię tylko do odczytu, która może być nieaktualna: jej README podaje rewizję mapy i czas ostatniej zmiany. Postęp i proponowane zmiany agent zapisuje wtedy w opisie commita albo pull requestu, żeby trafiły do Tenetmap później. Szczegóły w [docs/agents.pl.md](docs/agents.pl.md#bez-dostępu-do-tenetmap).
+**Skąd agent czyta projekt.** Agent bierze założenia i zadania z Tenetmap: przez MCP, a bez MCP poleceniem `tenetmap rules` (spis założeń, `--ids` z pełną treścią, `--query`, `--since`) albo przez API HTTP (`GET /api/rules`, `GET /api/state`). Gdy nie ma dostępu do Tenetmap, a repozytorium ma lokalny eksport w `docs/export` (przekazany jako zip, trzymany poza gitem), czyta go jako kopię tylko do odczytu, która może być nieaktualna: jej README podaje rewizję mapy i czas ostatniej zmiany. Postęp i proponowane zmiany agent zapisuje wtedy w opisie commita albo pull requestu, żeby trafiły do Tenetmap później. Szczegóły w [docs/agents.pl.md](docs/agents.pl.md#bez-dostępu-do-tenetmap).
 
 **Demo lokalne** działa offline. Rozpoznaje przykład ponowienia płatności oraz „Dodaj krok …” przy zaznaczonym elemencie. Na nowej mapie rozdziel kolejne kroki znakiem `→`. To deterministyczne przykłady do sprawdzenia recenzji.
 
@@ -343,7 +343,7 @@ tenetmap import orders-r1.json --as orders-kopia --name "Kopia zamówień"
 
 `tenetmap import` dodaje projekt z takiego pliku i nigdy nie zastępuje istniejącego projektu. Bez `--as` przywraca projekt pod jego ID, np. w nowej instalacji albo po usunięciu projektu. Z `--as` tworzy kopię pod innym ID, a jej szkice dostają nowe ID, więc kopia i oryginał mogą działać w jednej bazie. `--dry-run` tylko sprawdza plik. Polecenia korzystają z `GET /api/project/export?project=ID` i `POST /api/project/import`, który przyjmuje plik do 64 MB tylko z nagłówkiem `Origin` lokalnej aplikacji.
 
-Aktualizacja Tenetmap zachowuje bazę. Migracje schematu działają przy pierwszym połączeniu z bazą. `internal/upgrade` otwiera zrzuty baz zapisanych przez wcześniejsze wersje (`internal/upgrade/testdata/schema-N.sql`) i sprawdza, że mapy, szkice, historia, wyniki zadań i połączenia agentów pozostają bez zmian. Przed dodaniem migracji zapisz zrzut bieżącego schematu poleceniem `UPGRADE_FIXTURE=internal/upgrade/testdata go test ./internal/upgrade -run Fixture`.
+Aktualizacja Tenetmap zachowuje bazę. Migracje schematu działają przy pierwszym połączeniu z bazą. `internal/upgrade` otwiera zrzuty baz zapisanych przez wcześniejsze wersje (`internal/upgrade/testdata/schema-N.sql`) i sprawdza, że mapy, szkice, historia, wyniki zadań i połączenia agentów pozostają bez zmian. Przed dodaniem migracji zapisz zrzut bieżącego schematu poleceniem `UPGRADE_FIXTURE=testdata go test ./internal/upgrade -run Fixture`.
 
 ### Przekazanie projektu: `tenetmap export --md`
 

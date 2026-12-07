@@ -369,7 +369,7 @@ func readme(data py.Dict, tasks []py.Dict) string {
 		"## Where an agent reads the project",
 		"",
 		"- **Tenetmap first.** An agent reads the assumptions and tasks from Tenetmap: over MCP (`get_rules`, " +
-			"`list_work`, `get_task`), and without MCP over the `tenetmap` command or the HTTP API. With the repository " +
+			"`list_work`, `get_task`), and without MCP with `tenetmap rules` or over the HTTP API. With the repository " +
 			"connected (`tenetmap connect`) it gets the binding assumptions at the start of each session.",
 		"- **This export when Tenetmap is out of reach.** If `" + Directory + "` is there, the agent reads it as a " +
 			"read-only copy: [assumptions.md](assumptions.md) first (assumptions with the status *accepted* bind the " +

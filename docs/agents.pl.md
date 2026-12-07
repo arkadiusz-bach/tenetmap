@@ -161,7 +161,7 @@ W formularzu założenia te same pola to **Status założenia**, **Data decyzji*
 
 ## Bez dostępu do Tenetmap
 
-Pierwszym źródłem jest Tenetmap: agent czyta założenia i zadania przez MCP, a bez MCP przez polecenie `tenetmap` albo API HTTP. Eksport projektu (`tenetmap export --md docs/export` albo **Eksport** w menu projektu) przekazuje się poza gitem, jako zip, który rozpakowuje się do `docs/export`, a ten katalog zostaje w `.gitignore`. Gdy ten katalog jest na miejscu, a agent nie ma dostępu do Tenetmap, np. na komputerze kolegi bez bazy, agent:
+Pierwszym źródłem jest Tenetmap: agent czyta założenia i zadania przez MCP, a bez MCP poleceniem `tenetmap rules` (założenia; zadania przez `GET /api/state`) albo przez API HTTP. Eksport projektu (`tenetmap export --md docs/export` albo **Eksport** w menu projektu) przekazuje się poza gitem, jako zip, który rozpakowuje się do `docs/export`, a ten katalog zostaje w `.gitignore`. Gdy ten katalog jest na miejscu, a agent nie ma dostępu do Tenetmap, np. na komputerze kolegi bez bazy, agent:
 
 1. Czyta eksport jako kopię tylko do odczytu: `docs/export/README.md`, potem `assumptions.md` (wiążą założenia ze statusem *accepted*), `tasks.md` i plik swojego zadania w `tasks/`.
 2. Pamięta, że kopia może być nieaktualna. Jej README podaje rewizję mapy i czas ostatniej zapisanej zmiany. Przy starej kopii pyta właściciela, zanim się na niej oprze.
