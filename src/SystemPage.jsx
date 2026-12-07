@@ -427,7 +427,6 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
         {children}
       </svg>
       <div className="sys-zoom">
-        {page?.info && <InfoButton>{page.info}</InfoButton>}
         <button type="button" className="btn small" aria-label={t('Zoom out')} onClick={() => zoomBy(0.8)}>
           <Minus size={14} />
         </button>
@@ -1965,21 +1964,24 @@ export default function SystemPage({ pid, tasks, questions, members, me, busy, o
         {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
         {pg.full ? (
           <div className="sys-fullbody">
-            <div className="sys-corner">
-              {pg.crumbs && (
-                <nav className="sys-crumbs" aria-label={t('Where you are')}>
-                  {pg.crumbs.map(([r, label], i) => (
-                    <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
-                  ))}
-                </nav>
-              )}
-              <h2 className="sys-title">{pg.title}</h2>
+            <div className="sys-fullhead">
+              <div className="sys-corner">
+                {pg.crumbs && (
+                  <nav className="sys-crumbs" aria-label={t('Where you are')}>
+                    {pg.crumbs.map(([r, label], i) => (
+                      <span key={i}>{r ? <a href={'#' + r}>{label}</a> : label} › </span>
+                    ))}
+                  </nav>
+                )}
+                <h2 className="sys-title">{pg.title}</h2>
+                <InfoButton><p>{lead}</p>{legend}</InfoButton>
+              </div>
+              <div className="sys-tools float">
+                <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+                {toolButtons}
+              </div>
             </div>
-            <div className="sys-tools float">
-              <WorkLens value={lens} lenses={lenses} onChange={setLens} />
-              {toolButtons}
-            </div>
-            <FullPage.Provider value={{ info: <>{<p>{lead}</p>}{legend}</> }}>{pg.body}</FullPage.Provider>
+            <FullPage.Provider value={{ full: true }}>{pg.body}</FullPage.Provider>
           </div>
         ) : (
           <>

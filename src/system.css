@@ -854,21 +854,29 @@ main:has(> .sys-page) {
   margin: 0;
   padding: 0;
 }
-.sys-fullbody > .sys-corner,
-.sys-fullbody > .sys-tools.float {
+.sys-fullhead {
   position: absolute;
   top: 8px;
+  left: 10px;
+  right: 10px;
   z-index: 3;
-  padding: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.sys-fullhead > * {
+  pointer-events: auto;
 }
 .sys-corner {
-  left: 10px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 10px;
-  max-width: calc(100% - 640px);
-  padding: 4px 8px !important;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 3px 4px 3px 8px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -888,17 +896,15 @@ main:has(> .sys-page) {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-.sys-tools.float {
-  right: 10px;
-}
 .sys-info {
   position: relative;
   display: inline-flex;
 }
 .sys-info-pop {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 4;
   width: min(420px, 80vw);
   padding: 10px 12px;
   background: var(--surface);
@@ -918,6 +924,7 @@ main:has(> .sys-page) {
 }
 .sys-tools.float {
   align-items: center;
+  flex: none;
 }
 
 /* a draft of the map shown over the model */
@@ -1095,4 +1102,10 @@ main:has(> .sys-page) {
 .field.checkbox input {
   width: auto;
   margin: 0;
+}
+.sys-fullhead .sys-corner {
+  position: relative;
+}
+.sys-fullhead .sys-info {
+  position: static;
 }
