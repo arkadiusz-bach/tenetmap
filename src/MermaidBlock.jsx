@@ -58,7 +58,8 @@ export default function MermaidBlock({ code }) {
     let alive = true;
     loadMermaid()
       .then(async (mermaid) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: themeVariables() });
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: themeVariables(),
+          sequence: { actorMargin: 24, boxMargin: 6, messageMargin: 28 }, flowchart: { padding: 8 } });
         const { svg } = await mermaid.render(id.current + '-' + theme, code);
         if (alive) setState({ svg, failed: false });
       })
