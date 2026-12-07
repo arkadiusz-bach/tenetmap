@@ -1,7 +1,5 @@
-// The plain data behind the prototypes of moving between diagrams (task T-32): levels, the parent, the tree.
+// The plain data behind the System's tree and crumbs: levels, the parent of a level, the tree.
 import { describe, isProgram, stepAddress, threadsOf } from './system.mjs';
-
-export const NAV_VARIANTS = ['a', 'b', 'c', 'd'];
 
 /** The levels from the overview down to an address: overview, service, function, step. */
 export function navLevels(ix, route) {
@@ -39,4 +37,12 @@ export function navTree(ix) {
         threads, functions: threads.reduce((n, t) => n + t.functions.length, 0),
       };
     });
+}
+
+/** The address a preview shows for the element under the pointer: a service, function or step block, else none
+ * (empty canvas, the mark that goes inside, anything else), so the preview goes as soon as the pointer leaves a block. */
+export function peekAddress(target) {
+  if (!target?.closest || target.closest('.sys-enter')) return null;
+  const a = target.closest('[data-a]')?.dataset?.a;
+  return a && /^[ufk]-/.test(a) ? a : null;
 }

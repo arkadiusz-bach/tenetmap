@@ -1501,3 +1501,25 @@ dialog.sys-edit {
 .sys-rev-body {
   padding: 0 4px 12px 23px;
 }
+
+/* the mark of a block with a diagram inside (T-32) */
+.sys-canvas svg .sys-enter {
+  cursor: zoom-in;
+}
+.sys-canvas svg .sys-enter rect {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+.sys-canvas svg .sys-enter path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.sys-canvas svg .sys-enter:hover rect {
+  fill: var(--accent);
+}
+.sys-canvas svg .sys-enter:hover path {
+  stroke: var(--surface);
+}

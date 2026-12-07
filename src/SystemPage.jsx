@@ -14,7 +14,7 @@ import {
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
-import NavLab, { readNavVariant } from './NavLab.jsx';
+import SystemTree from './SystemTree.jsx';
 import { AssumptionEditor, ElementAssumptionsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import './system.css';
@@ -470,6 +470,21 @@ const pick = (address, ctx) => ({
   onDoubleClick: ctx.open ? () => ctx.open(address) : undefined,
 });
 
+// The mark of a block that has a diagram inside: a click on it goes in, like a double click on the block. Only
+// the canvas that zooms between levels passes ctx.enter; a block without a diagram inside has no mark.
+function EnterMark({ x, y, address, ctx }) {
+  if (!ctx.enter) return null;
+  return (
+    <g className="sys-enter" role="button" tabIndex={0} aria-label={t('Go into the diagram')}
+      onClick={(ev) => { ev.stopPropagation(); ctx.enter(address); }} onDoubleClick={(ev) => ev.stopPropagation()}
+      onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); ctx.enter(address); } }}>
+      <title>{t('Go into the diagram (or double click the block)')}</title>
+      <rect x={x} y={y} width="22" height="22" rx="6" />
+      <path d={`M${x + 8},${y + 6}h8v8M${x + 16},${y + 6}l-9,9`} />
+    </g>
+  );
+}
+
 // ---------- work on the model: tasks, results to accept, blockers and questions, counted once up the tree
 let lensValue = '';
 const lensListeners = new Set();
@@ -596,6 +611,7 @@ function Overview({ ix, ctx }) {
             {t('{threads} threads · {functions} functions', { threads: threads.length, functions })}
           </text>
         )}
+        {isProgram(s) && threads.length > 0 && <EnterMark x={s.x + s.w - 30} y={s.y + s.h - 30} address={'u-' + s.id} ctx={ctx} />}
         {ctx.work?.get('u-' + s.id) ? <SvgWork x={s.x + s.w - 8} y={s.y - 11} entry={ctx.work.get('u-' + s.id)} />
           : count > 0 && <text className="near acc" x={s.x + s.w - 12} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
         {procs}
@@ -661,6 +677,7 @@ function ServiceDiagram({ ix, s, ctx }) {
                       {t('{count} steps', { count: (F.steps || []).length })}
                       {count > 0 && <tspan className="acc">{' · ' + t('{count} tasks', { count })}</tspan>}
                     </text>
+                    <EnterMark x={p.x + CW - 28} y={p.y + CH - 28} address={'f-' + f} ctx={ctx} />
                     <SvgWork x={p.x + CW - 6} y={p.y - 11} entry={ctx.work?.get('f-' + f)} />
                   </g>
                 </g>
@@ -827,7 +844,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
-  const [open, setOpen] = useState(() => new Set(['u:srv']));
+  const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
   const [structure, setStructure] = useState(true);
   const c = counts(ix);
   const cur = active ? route : null;
@@ -862,6 +879,11 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       return n.size === o.size ? o : n;
     });
   }, [current, rows]);
+  // The row of the open level comes into view, whether a click in the tree or on the diagram chose it.
+  useEffect(() => {
+    if (!current) return;
+    requestAnimationFrame(() => document.querySelector('.sys-structure [aria-current="location"]')?.scrollIntoView({ block: 'nearest' }));
+  }, [current]);
   const visible = rows.filter((r) => {
     for (let p = r.parent; p; p = rows.find((x) => x.key === p)?.parent) if (!open.has(p)) return false;
     return true;
@@ -874,7 +896,6 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   return (
     <section className="navgroup sys-navgroup" aria-label={t('System')}>
       <small>{t('System').toLocaleUpperCase()}</small>
-      {item('overview', LayoutGrid, t('Overview of services'))}
       {item('services', Boxes, t('Services'), c.services)}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
@@ -940,19 +961,25 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   );
 }
 
-// The rows of the Structure tree in order: services, their threads and functions, then the exchanges step by step.
+// The rows of the Structure tree in order: the overview of services as its root, the services with their threads,
+// functions and steps under it, then the exchanges step by step. It is the one tree of the System's canvas.
 function structureRows(ix) {
-  const rows = [];
+  const rows = [{ key: 'root', depth: 0, label: t('Overview of services'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
-    rows.push({ key: sk, depth: 0, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
+    rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
     for (const th of threadsOf(s)) {
       const tk = 't:' + s.id + ':' + th.id;
-      rows.push({ key: tk, parent: sk, depth: 1, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
+      rows.push({ key: tk, parent: sk, depth: 2, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
       for (const f of th.f || []) {
         const F = ix.fn.get(f);
-        if (F) rows.push({ key: 'f:' + f, parent: tk, depth: 2, label: F.n, icon: SquareFunction, address: 'f-' + f,
+        if (!F) continue;
+        rows.push({ key: 'f:' + f, parent: tk, depth: 3, label: F.n, icon: SquareFunction, address: 'f-' + f,
           count: (F.steps || []).length, countTitle: t('Steps') });
+        (F.steps || []).forEach((step, i) => {
+          const a = stepAddress(F, i);
+          rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: 4, label: step.n, icon: ChevronRight, address: a });
+        });
       }
     }
   }
@@ -968,10 +995,11 @@ function structureRows(ix) {
 // The row of the open page: a step belongs to its function, a meeting point to its service.
 function currentRow(rows, route) {
   if (!route) return null;
+  if (route === 'overview') return 'root';
   const m = /^([a-z])-(.*)$/.exec(route);
   if (!m) return null;
   const [, k, id] = m;
-  if (k === 'k') return 'f:' + id.replace(/-\d+$/, '');
+  if (k === 'k') return rows.some((r) => r.key === 'k:' + route) ? 'k:' + route : 'f:' + id.replace(/-\d+$/, '');
   if (k === 'f' || k === 'w' || k === 'u') return rows.find((r) => r.address === route)?.key || null;
   if (k === 't') return rows.find((r) => r.address === route)?.key || null;
   return null;
@@ -1297,7 +1325,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       )}
       {e.open && e.open !== page?.address && (
         <p>
-          <a className="btn primary small" href={'#' + e.open}>{t('Open the page')}</a>
+          <a className="btn primary small" href={'#' + e.open}>{/^[uf]-/.test(e.open) ? t('Open the diagram') : t('Open the page')}</a>
         </p>
       )}
       {e.exchange && (
@@ -2250,9 +2278,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
     </div>
   );
-  // A prototype of moving between diagrams (T-32), only when switched on with ?nav=a|b|c.
-  const navVariant = readNavVariant();
-  const navOn = Boolean(navVariant) && (route === 'overview' || /^[ufk]-/.test(route));
+  // The diagrams of the System (overview, service, thread, function, step) share one canvas that zooms between them.
+  const navOn = route === 'overview' || (/^[uftk]-/.test(route) && Boolean(describe(ix, route)));
   const toolButtons = (
     <>
       {pg.steps.length > 0 && (
@@ -2280,7 +2307,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
-              <NavLab ix={ix} variant={navVariant} parts={{ Overview, ServiceDiagram, Activity }} route={route} ctx={ctx} go={go} />
+              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={go}
+                info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
+                tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>
           </div>
         ) : pg.full ? (
