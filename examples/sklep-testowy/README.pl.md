@@ -12,4 +12,6 @@ wysyłka przez obsługę) ze 177 krokami, gałęziami błędów i ramkami.
   z kopią danych.
 
 Model to zwykły model usług z kilkoma dodatkowymi polami: `c4`, `sys` i `parts` przy usłudze, `systems` w korzeniu,
-`steps` i `frames` przy scenariuszu. Opisuje je `src/scenarioMap.mjs`.
+`steps` i `frames` przy scenariuszu. Opisuje je `src/scenarioMap.mjs`. Mapa układa się z nich sama
+(zob. [docs/agents.pl.md](../../docs/agents.pl.md#mapa-scenariuszy-układa-się-sama)); `x` i `y` zapisane przy usługach
+służą tylko widokowi System.

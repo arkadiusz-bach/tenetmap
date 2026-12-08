@@ -7,8 +7,8 @@ import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
 import { useUnits } from './SystemPage.jsx';
 import {
-  LEVELS, anchorOf, c4Index, containersOf, edgePoint, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
-  focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, readState, resolve, scenariosAt, staticLinks,
+  LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
+  focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, staticLinks, svgPath,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
@@ -389,15 +389,26 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   const scale = zoom ?? Math.min(1, Math.max(sc ? 0.66 : 0.38, fit));
   // The current step's arrow comes into view when it is off the canvas; a map in view does not move.
   useEffect(() => {
-    box.current?.querySelector('.scm-arrow.on line, .scm-badge.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    box.current?.querySelector('.scm-arrow.on path, .scm-badge.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [current?.n, sc?.id]);
-  const line = (a, b) => {
-    const A = lay.boxes.get(a);
-    const B = lay.boxes.get(b);
-    const p = edgePoint(A, B.x + B.w / 2, B.y + B.h / 2);
-    const q = edgePoint(B, A.x + A.w / 2, A.y + A.h / 2);
-    return [p, q];
-  };
+  // The lines: each leaves and enters by the side facing the other end, in level and upright runs round the boxes
+  // between them; the labels and the numbers of the steps sit where they cover no box and no other label.
+  const keyOf = (l) => l.a + '>' + l.b;
+  const routes = useMemo(() => routeLinks(ix, lay, (arrows ? arrows.pairs : links).map((l) => ({ key: keyOf(l), a: l.a, b: l.b }))),
+    [ix, lay, arrows, links]);
+  const focusRoutes = useMemo(() => routeLinks(ix, lay, focused.map((l) => ({ key: keyOf(l), a: l.a, b: l.b }))), [ix, lay, focused]);
+  const quietOf = (l) => !allLinks && Boolean(ix.elements.get(l.a)?.parent) && ix.elements.get(l.a)?.parent === ix.elements.get(l.b)?.parent
+    && ix.elements.get(ix.elements.get(l.a).parent)?.kind === 'cont';
+  const labels = useMemo(() => {
+    if (arrows) {
+      const sizes = new Map(arrows.pairs.map((pr) => [keyOf(pr), { w: badgeWidth(pr.steps.length), h: 22 }]));
+      return placeLabels(ix, lay, routes, sizes, { on: true });
+    }
+    const sizes = new Map(links.filter((l) => !quietOf(l)).map((l) => [keyOf(l), textBox(linkLabel(l))]));
+    return placeLabels(ix, lay, routes, sizes);
+  }, [ix, lay, routes, arrows, links]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focusLabels = useMemo(() => placeLabels(ix, lay, focusRoutes, new Map(focused.map((l) => [keyOf(l), textBox(linkLabel(l))]))),
+    [ix, lay, focusRoutes, focused]);
   return (
     <div className="scm-canvas-wrap">
       <div className="scm-zoom" role="group" aria-label={t('Zoom')}>
@@ -432,15 +443,17 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
               open={opened.containers.has(b.id)}
               end={b.id === curA || b.id === curB} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
           ))}
-          {links.map((l) => (
-            <Link key={'l' + l.a + '>' + l.b} link={l} line={line} faint={Boolean(focus && !allLinks)}
-              quiet={!allLinks && ix.elements.get(l.a)?.parent === ix.elements.get(l.b)?.parent && Boolean(ix.elements.get(l.a)?.parent) && ix.elements.get(ix.elements.get(l.a).parent)?.kind === 'cont'} />
+          {links.map((l) => routes.has(keyOf(l)) && (
+            <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} faint={Boolean(focus && !allLinks)}
+              label={focus && !allLinks ? null : labels.get(keyOf(l))} />
           ))}
-          {focused.map((l) => (
-            <Link key={'f' + l.a + '>' + l.b} link={l} line={line} strong />
+          {focused.map((l) => focusRoutes.has(keyOf(l)) && (
+            <Link key={'f' + keyOf(l)} link={l} pts={focusRoutes.get(keyOf(l))} label={focusLabels.get(keyOf(l))} strong />
           ))}
           {arrows?.pairs.map((pair) => {
-            const [p, q] = line(pair.a, pair.b);
+            const pts = routes.get(keyOf(pair));
+            if (!pts) return null;
+            const spot = labels.get(keyOf(pair));
             const on = pair.steps.some((s) => s.n === current?.n);
             const forward = pair.steps.some((s) => s.from === pair.a);
             const backward = pair.steps.some((s) => s.from === pair.b);
@@ -448,11 +461,11 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
             const curForward = on && current && at(current.a) === pair.a;
             return (
               <g key={pair.a + '>' + pair.b} className={'scm-arrow' + (on ? ' on' : '')}>
-                <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]}
+                <path d={svgPath(pts)}
                   markerEnd={(on ? curForward : forward) ? head : undefined}
                   markerStart={(on ? !curForward : backward) ? head : undefined}
                   strokeDasharray={on && current.k === 'ret' ? '6 4' : undefined} />
-                <Badges steps={pair.steps} x={(p[0] + q[0]) / 2} y={(p[1] + q[1]) / 2} current={current?.n}
+                <Badges steps={pair.steps} x={spot.x + spot.w / 2} y={spot.y + spot.h / 2} current={current?.n}
                   errors={new Set(steps.filter((s) => s.err).map((s) => s.n))} onStep={onStep} />
               </g>
             );
@@ -473,6 +486,14 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
 const depth = (ix, id) => {
   const e = ix.elements.get(id);
   return e?.kind === 'system' ? 0 : e?.kind === 'comp' || e?.kind === 'table' ? 2 : 1;
+};
+
+// The width of the numbered marks of so many steps (Badges draws them), and of a relation's label.
+const badgeWidth = (count) => Math.min(count, 6) * 23 - 3 + (count > 6 ? 26 : 0);
+const textBox = (text) => ({ w: Math.round(text.length * 5.9 + 6), h: 14 });
+const linkLabel = (link) => {
+  const words = { http: 'HTTP', sql: 'SQL', async: t('async'), call: t('calls') };
+  return linkKinds(link).map((k) => words[k]).join(' · ');
 };
 
 // Up to six numbered marks of the steps on one arrow, the current one always among them.
@@ -499,18 +520,17 @@ function Badges({ steps, x, y, current, errors, onStep, align = 'middle' }) {
   );
 }
 
-// One relation without a scenario: a line with arrowheads where calls go, and a label of what passes it (none for
-// two parts of one container, quiet, which would cover the parts; the element under the pointer shows them).
-function Link({ link, line, faint = false, strong = false, quiet = false }) {
-  const [p, q] = line(link.a, link.b);
-  const words = { http: 'HTTP', sql: 'SQL', async: t('async'), call: t('calls') };
-  const label = linkKinds(link).map((k) => words[k]).join(' · ');
+// One relation without a scenario: a line with arrowheads where calls go, and a label of what passes it where
+// placeLabels found room for it (none for two parts of one container, which would cover the parts; the element under
+// the pointer shows them).
+function Link({ link, pts, label, faint = false, strong = false }) {
+  const text = linkLabel(link);
   return (
     <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '')}>
-      <title>{label + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
-      <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
+      <title>{text + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
+      <path d={svgPath(pts)} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
         markerStart={link.backward ? 'url(#scm-head)' : undefined} />
-      {!faint && !quiet && <text x={(p[0] + q[0]) / 2} y={(p[1] + q[1]) / 2 - 5} textAnchor="middle">{label}</text>}
+      {label && <text x={label.x + label.w / 2} y={label.y + label.h - 3} textAnchor="middle">{text}</text>}
     </g>
   );
 }

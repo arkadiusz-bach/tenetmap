@@ -12,6 +12,8 @@
 //                   after which step of the main path it leaves it (after, a number of a main step)
 //   scenario.frames [{t: alt|opt|bg, c, a, b}]        frames over the numbers of the steps (1-based, inclusive)
 //   scenario.g      the group the scenario picker lists it under
+//   units.layout    auto (the default) | manual       auto places and sizes everything from the roles and the calls,
+//                                                     so the services need no x, y, w or h; manual keeps them
 //
 // Everything here is pure, so tests/scenarioMap.test.mjs checks it without a browser.
 
@@ -71,7 +73,15 @@ export function c4Index(units = {}) {
       item.children.push(id);
     }
   }
-  return { elements, systems, top };
+  // The calls of the scenarios between elements (not the answers), which the automatic layout follows.
+  const calls = [];
+  for (const sc of units.scenarios || []) {
+    for (const st of sc?.steps || []) {
+      if (!st || st.k === 'ret' || !st.a || !st.b || st.a === st.b) continue;
+      if (elements.has(st.a) && elements.has(st.b)) calls.push([st.a, st.b]);
+    }
+  }
+  return { elements, systems, top, calls, manual: units.layout === 'manual' };
 }
 
 // The C4 element above an element, ending with the element itself.
@@ -148,16 +158,297 @@ export function openState(ix, level, manual = new Map(), needed = null) {
   return { systems, containers };
 }
 
-// The size of an open container: its parts in a grid of up to three columns.
-export function openSize(item) {
-  const n = item.children.length;
-  const cols = n <= 2 ? Math.max(n, 1) : n <= 4 ? 2 : 3;
-  const rows = Math.ceil(n / cols);
-  return {
-    cols,
-    w: Math.max(item.w, PAD * 2 + cols * PART.w + (cols - 1) * PART.gap),
-    h: HEAD + rows * (PART.h + PART.gap) - PART.gap + PAD,
+// How the map is laid out (units.layout): auto, the default, places and sizes every element from its role in C4 and
+// the calls of the scenarios, so a model needs no x, y, w or h; manual keeps the x, y, w and h stored on the services.
+export const LAYOUTS = ['auto', 'manual'];
+
+const BOX = { w: 200, h: 110 }; // the size of every closed box in the automatic layout
+const GAP_X = 88; // between the columns of the map: room for the turns and the labels of the relations
+const GAP_Y = 48;
+const PART_GAP_X = 44;
+const PART_GAP_Y = 24;
+const PART_ROWS = 4; // a column of parts longer than this splits in two
+
+// The layers of a directed graph by the longest path: nodes in a stable order, edges [a, b]. A cycle is broken at
+// the edge a depth-first walk finds going back. first: nodes held in layer 0, nothing enters them; last: nodes held
+// after every other layer, nothing leaves them; min: the layer of a node nothing reaches.
+function layers(nodes, edges, { first = new Set(), last = new Set(), min = 0 } = {}) {
+  const known = new Set(nodes);
+  const out = new Map(nodes.map((n) => [n, []]));
+  for (const [a, b] of edges) {
+    if (!known.has(a) || !known.has(b) || a === b || first.has(b) || last.has(a)) continue;
+    if (!out.get(a).includes(b)) out.get(a).push(b);
+  }
+  const seen = new Map(); // 1 on the walk, 2 done
+  const kept = new Map(nodes.map((n) => [n, []]));
+  const visit = (n) => {
+    seen.set(n, 1);
+    for (const m of out.get(n)) {
+      if (seen.get(m) === 1) continue; // back: breaks a cycle
+      kept.get(n).push(m);
+      if (!seen.has(m)) visit(m);
+    }
+    seen.set(n, 2);
   };
+  for (const n of [...nodes.filter((x) => first.has(x)), ...nodes.filter((x) => !first.has(x))]) if (!seen.has(n)) visit(n);
+  const into = new Map(nodes.map((n) => [n, 0]));
+  for (const n of nodes) for (const m of kept.get(n)) into.set(m, into.get(m) + 1);
+  const rank = new Map(nodes.map((n) => [n, first.has(n) ? 0 : min]));
+  const queue = nodes.filter((n) => !into.get(n));
+  while (queue.length) {
+    const n = queue.shift();
+    for (const m of kept.get(n)) {
+      rank.set(m, Math.max(rank.get(m), rank.get(n) + 1));
+      into.set(m, into.get(m) - 1);
+      if (!into.get(m)) queue.push(m);
+    }
+  }
+  const inner = nodes.filter((n) => !last.has(n)).map((n) => rank.get(n));
+  const end = Math.max(min, ...inner) + 1;
+  for (const n of nodes) if (last.has(n)) rank.set(n, end);
+  return rank;
+}
+
+// The order inside columns that crosses the fewest edges: barycentre sweeps left to right and back, keeping the best
+// order found. columns: arrays of nodes in their first order; group(node): nodes of a lower group stay above.
+function orderColumns(columns, edges, group = () => 0) {
+  const col = new Map();
+  columns.forEach((c, i) => c.forEach((n) => col.set(n, i)));
+  const across = edges.filter(([a, b]) => col.has(a) && col.has(b) && col.get(a) !== col.get(b))
+    .map(([a, b]) => (col.get(a) < col.get(b) ? [a, b] : [b, a]));
+  const adj = new Map([...col.keys()].map((n) => [n, []]));
+  for (const [a, b] of across) {
+    adj.get(a).push(b);
+    adj.get(b).push(a);
+  }
+  const posOf = (cols) => {
+    const p = new Map();
+    cols.forEach((c) => c.forEach((n, i) => p.set(n, i - (c.length - 1) / 2)));
+    return p;
+  };
+  // Crossings of two edges: where their spans of columns overlap, their order changes from one end to the other.
+  const crossings = (cols) => {
+    const p = posOf(cols);
+    const at = ([a, b], c) => p.get(a) + ((p.get(b) - p.get(a)) * (c - col.get(a))) / (col.get(b) - col.get(a));
+    let count = 0;
+    for (let i = 0; i < across.length; i++) {
+      for (let j = i + 1; j < across.length; j++) {
+        const e = across[i];
+        const f = across[j];
+        const lo = Math.max(col.get(e[0]), col.get(f[0]));
+        const hi = Math.min(col.get(e[1]), col.get(f[1]));
+        if (lo >= hi) continue;
+        if ((at(e, lo) - at(f, lo)) * (at(e, hi) - at(f, hi)) < 0) count++;
+      }
+    }
+    return count;
+  };
+  let cur = columns.map((c) => [...c]);
+  let best = cur.map((c) => [...c]);
+  let fewest = crossings(cur);
+  for (let sweep = 0; sweep < 8 && fewest > 0; sweep++) {
+    const down = sweep % 2 === 0;
+    const order = cur.map((_, i) => (down ? i : cur.length - 1 - i));
+    for (const c of order) {
+      const pos = posOf(cur);
+      const bary = new Map();
+      for (const n of cur[c]) {
+        const side = adj.get(n).filter((m) => (down ? col.get(m) < c : col.get(m) > c));
+        const by = side.length ? side : adj.get(n);
+        bary.set(n, by.length ? by.reduce((s, m) => s + pos.get(m), 0) / by.length : pos.get(n));
+      }
+      cur[c] = [...cur[c]].sort((a, b) => group(a) - group(b) || bary.get(a) - bary.get(b));
+    }
+    const count = crossings(cur);
+    if (count < fewest) {
+      fewest = count;
+      best = cur.map((c) => [...c]);
+    }
+  }
+  return best;
+}
+
+// The calls between the top elements (persons, external systems, containers): a part's call is its container's.
+function topCalls(ix) {
+  const lift = (id) => {
+    const e = ix.elements.get(id);
+    return e && (e.kind === 'comp' || e.kind === 'table') ? e.parent : id;
+  };
+  return ix.calls.map(([a, b]) => [lift(a), lift(b)]).filter(([a, b]) => a !== b);
+}
+
+// The columns of the top elements whatever is open: persons first, external systems last, containers between them by
+// the longest chain of calls that reaches them (data stores in one column), ordered to cross the fewest calls. Opening a container or a system
+// changes sizes only, never this order, so the map keeps its shape.
+const plans = new WeakMap();
+function plan(ix) {
+  if (plans.has(ix)) return plans.get(ix);
+  const nodes = [];
+  for (const [id, e] of ix.elements) if (e.kind === 'person' || e.kind === 'ext' || e.kind === 'cont') nodes.push(id);
+  const kind = (id) => ix.elements.get(id).kind;
+  const persons = new Set(nodes.filter((n) => kind(n) === 'person'));
+  const ext = new Set(nodes.filter((n) => kind(n) === 'ext'));
+  const calls = topCalls(ix);
+  const rank = layers(nodes, calls, { first: persons, last: ext, min: persons.size ? 1 : 0 });
+  // Data stores share one column: a store fed by another (a database and its outbox queue) stands beside it.
+  const store = (id) => ix.elements.get(id).store;
+  for (let again = true; again;) {
+    again = false;
+    for (const [a, b] of calls) {
+      if (!store(a) || !store(b) || rank.get(a) === rank.get(b)) continue;
+      const low = Math.min(rank.get(a), rank.get(b));
+      rank.set(a, low);
+      rank.set(b, low);
+      again = true;
+    }
+  }
+  const byRank = [];
+  for (const n of nodes) (byRank[rank.get(n)] ||= []).push(n);
+  const systemOf = (id) => {
+    const at = ix.systems.indexOf(ix.elements.get(id).parent);
+    return at < 0 ? ix.systems.length : at;
+  };
+  const columns = orderColumns(byRank.filter(Boolean), calls, systemOf);
+  const key = new Map();
+  columns.forEach((c) => c.forEach((n, i) => key.set(n, i)));
+  const out = { rank, key };
+  plans.set(ix, out);
+  return out;
+}
+
+// The parts of an open container, in columns by the calls between them (the caller left of what it calls), a
+// container whose parts do not call each other in a grid of up to three columns. Gives the container's open size and
+// each part's place from its top left.
+const insides = new WeakMap();
+export function innerOf(ix, id) {
+  if (!insides.has(ix)) insides.set(ix, new Map());
+  const memo = insides.get(ix);
+  if (memo.has(id)) return memo.get(id);
+  const e = ix.elements.get(id);
+  const kids = e.children;
+  const own = new Set(kids);
+  const edges = ix.calls.filter(([a, b]) => own.has(a) && own.has(b) && a !== b);
+  let columns;
+  if (!edges.length) {
+    const cols = kids.length <= 2 ? Math.max(kids.length, 1) : kids.length <= 4 ? 2 : 3;
+    const rows = Math.ceil(kids.length / cols);
+    columns = Array.from({ length: cols }, (_, c) => kids.slice(c * rows, c * rows + rows)).filter((c) => c.length);
+  } else {
+    const linked = new Set(edges.flat());
+    const rank = layers(kids, edges);
+    const end = Math.max(0, ...[...linked].map((k) => rank.get(k)));
+    // A part no other part calls or is called by: a table with the data at the end, anything else at the start.
+    for (const k of kids) if (!linked.has(k)) rank.set(k, ix.elements.get(k).kind === 'table' ? end : 0);
+    const byRank = [];
+    for (const k of kids) (byRank[rank.get(k)] ||= []).push(k);
+    columns = [];
+    for (const c of orderColumns(byRank.filter(Boolean), edges)) {
+      const per = Math.ceil(c.length / Math.ceil(c.length / PART_ROWS));
+      for (let i = 0; i < c.length; i += per) columns.push(c.slice(i, i + per));
+    }
+  }
+  const rows = Math.max(1, ...columns.map((c) => c.length));
+  const at = new Map();
+  columns.forEach((c, ci) => {
+    const skip = Math.floor((rows - c.length) / 2);
+    c.forEach((k, ri) => at.set(k, { x: PAD + ci * (PART.w + PART_GAP_X), y: HEAD + (skip + ri) * (PART.h + PART_GAP_Y) }));
+  });
+  const n = Math.max(columns.length, 1);
+  const out = {
+    w: Math.max(ix.manual ? e.w : BOX.w, PAD * 2 + n * PART.w + (n - 1) * PART_GAP_X),
+    h: HEAD + rows * (PART.h + PART_GAP_Y) - PART_GAP_Y + PAD,
+    at,
+  };
+  memo.set(id, out);
+  return out;
+}
+
+// The layout of a level: a box for every element shown (persons, external systems, systems, containers and the
+// parts of open containers) with x, y, w, h, and the size of the whole.
+export function layout(ix, state) {
+  const boxes = ix.manual ? manualLayout(ix, state) : autoLayout(ix, state);
+  // The parts of open containers, where the container's inside puts them.
+  for (const id of state.containers) {
+    const box = boxes.get(id);
+    if (!box) continue;
+    box.open = true;
+    for (const [child, p] of innerOf(ix, id).at) boxes.set(child, { id: child, x: box.x + p.x, y: box.y + p.y, w: PART.w, h: PART.h });
+  }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const b of boxes.values()) {
+    minX = Math.min(minX, b.x);
+    minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.w);
+    maxY = Math.max(maxY, b.y + b.h);
+  }
+  if (!boxes.size) minX = minY = maxX = maxY = 0;
+  return { boxes, x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+const sizeOf = (ix, state, id) => {
+  const e = ix.elements.get(id);
+  if (state.containers.has(id)) {
+    const inner = innerOf(ix, id);
+    return { w: inner.w, h: inner.h };
+  }
+  return ix.manual ? { w: e.w, h: e.h } : { ...BOX };
+};
+
+// The automatic layout: columns from left to right (persons, then the containers by their calls, external systems at
+// the right); a closed system is one box in the column of its first container. Each column is centred on one line.
+function autoLayout(ix, state) {
+  const { rank, key } = plan(ix);
+  const items = [];
+  for (const sys of ix.systems) {
+    const inner = ix.elements.get(sys).children;
+    if (!inner.length || state.systems.has(sys)) continue;
+    items.push({
+      id: sys, sys: null, w: SYSTEM_CLOSED.w, h: SYSTEM_CLOSED.h,
+      rank: Math.min(...inner.map((c) => rank.get(c))),
+      key: inner.reduce((s, c) => s + key.get(c), 0) / inner.length,
+    });
+  }
+  for (const [id, e] of ix.elements) {
+    if (e.kind !== 'person' && e.kind !== 'ext' && e.kind !== 'cont') continue;
+    if (e.parent && !state.systems.has(e.parent)) continue;
+    items.push({ id, sys: e.parent, rank: rank.get(id), key: key.get(id), ...sizeOf(ix, state, id) });
+  }
+  const ranks = [...new Set(items.map((i) => i.rank))].sort((a, b) => a - b);
+  const columns = ranks.map((r) => items.filter((i) => i.rank === r).sort((a, b) => a.key - b.key || (a.id < b.id ? -1 : 1)));
+  // Where each open system starts and ends, so its frame gets room on both sides.
+  const span = new Map();
+  columns.forEach((c, ci) => c.forEach((i) => {
+    if (!i.sys) return;
+    const s = span.get(i.sys) || [ci, ci];
+    span.set(i.sys, [Math.min(s[0], ci), Math.max(s[1], ci)]);
+  }));
+  const starts = new Set([...span.values()].map((s) => s[0]));
+  const ends = new Set([...span.values()].map((s) => s[1]));
+  const boxes = new Map();
+  let x = 0;
+  columns.forEach((c, ci) => {
+    if (starts.has(ci)) x += SYSTEM_PAD;
+    const w = Math.max(...c.map((i) => i.w));
+    const h = c.reduce((s, i) => s + i.h, 0) + (c.length - 1) * GAP_Y;
+    let y = -h / 2;
+    for (const i of c) {
+      boxes.set(i.id, { id: i.id, x: Math.round(x + (w - i.w) / 2), y: Math.round(y), w: i.w, h: i.h });
+      y += i.h + GAP_Y;
+    }
+    x += w;
+    if (ends.has(ci)) x += SYSTEM_PAD;
+    x += GAP_X;
+  });
+  // The frames of open systems around their containers, with room for the name above them.
+  for (const sys of span.keys()) {
+    const inner = ix.elements.get(sys).children.map((c) => boxes.get(c)).filter(Boolean);
+    const x0 = Math.min(...inner.map((b) => b.x)) - SYSTEM_PAD;
+    const y0 = Math.min(...inner.map((b) => b.y)) - SYSTEM_PAD - SYSTEM_HEAD;
+    const x1 = Math.max(...inner.map((b) => b.x + b.w)) + SYSTEM_PAD;
+    const y1 = Math.max(...inner.map((b) => b.y + b.h)) + SYSTEM_PAD;
+    boxes.set(sys, { id: sys, x: x0, y: y0, w: x1 - x0, h: y1 - y0, open: true });
+  }
+  return boxes;
 }
 
 // Moves the boxes to the right of a box sideways and the boxes under it down, by as much as it grew; a box
@@ -173,10 +464,9 @@ function shift(boxes, grown, before) {
   }
 }
 
-// The layout of a level: a box for every element shown (persons, external systems, systems, containers and the
-// parts of open containers) with x, y, w, h, and the size of the whole. An open container grows in place and moves
-// what lies to its right and below it; a closed system takes the place of its containers.
-export function layout(ix, state) {
+// The layout by hand (units.layout = manual): the stored x and y. An open container grows in place and moves what
+// lies to its right and below it; a closed system takes the place of its containers.
+function manualLayout(ix, state) {
   const groups = new Map(); // a system -> the boxes of its containers
   const outside = [];
   for (const [id, e] of ix.elements) {
@@ -203,50 +493,334 @@ export function layout(ix, state) {
     const open = inner.filter((b) => state.containers.has(b.id)).sort((p, q) => p.x - q.x || p.y - q.y);
     for (const b of open) {
       const before = { ...b };
-      const size = openSize(ix.elements.get(b.id));
-      b.w = size.w;
-      b.h = size.h;
+      Object.assign(b, sizeOf(ix, state, b.id));
       shift(inner, b, before);
     }
     const frame = bounds();
     if (state.systems.has(sys)) {
-      // Open: what lies beside the system moves by as much as its open containers made it grow.
       shift(outside, frame, natural);
       frame.open = true;
       shown.push(frame);
       for (const b of inner) shown.push(b);
     } else {
-      // Closed: one box at the top left of where its containers were; what lay beside them moves closer.
       const closed = { id: sys, x: natural.x, y: natural.y, w: SYSTEM_CLOSED.w, h: SYSTEM_CLOSED.h };
       shift(outside, closed, natural);
       shown.push(closed);
     }
   }
-  for (const b of outside) shown.push(b);
+  for (const b of outside) {
+    if (state.containers.has(b.id)) Object.assign(b, sizeOf(ix, state, b.id));
+    shown.push(b);
+  }
   for (const b of shown) boxes.set(b.id, b);
-  // The parts of open containers, in rows under the container's title.
-  for (const id of state.containers) {
-    const box = boxes.get(id);
-    if (!box) continue;
-    const e = ix.elements.get(id);
-    const { cols } = openSize(e);
-    e.children.forEach((child, at) => {
-      const col = at % cols;
-      const row = Math.floor(at / cols);
-      boxes.set(child, {
-        id: child, x: box.x + PAD + col * (PART.w + PART.gap), y: box.y + HEAD + row * (PART.h + PART.gap), w: PART.w, h: PART.h,
-      });
-    });
+  return boxes;
+}
+
+// ---- the lines between the boxes ----
+
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+// The sides a line between two boxes leaves and enters by: right and left when one lies beside the other, bottom and
+// top when one lies under the other.
+function sidesOf(A, B) {
+  if (B.x >= A.x + A.w + 6) return ['r', 'l'];
+  if (A.x >= B.x + B.w + 6) return ['l', 'r'];
+  if (B.y >= A.y + A.h + 6) return ['b', 't'];
+  if (A.y >= B.y + B.h + 6) return ['t', 'b'];
+  return null;
+}
+
+const pointOn = (box, side, c) => (side === 'r' ? [box.x + box.w, c] : side === 'l' ? [box.x, c] : side === 'b' ? [c, box.y + box.h] : [c, box.y]);
+const flip = (p) => [p[1], p[0]];
+const flipBox = (b) => ({ x: b.y, y: b.x, w: b.h, h: b.w, strip: b.strip });
+
+// Does an upright or level segment pass clear of every obstacle?
+function clear(a, b, obstacles, m = 3) {
+  const x0 = Math.min(a[0], b[0]);
+  const x1 = Math.max(a[0], b[0]);
+  const y0 = Math.min(a[1], b[1]);
+  const y1 = Math.max(a[1], b[1]);
+  return !obstacles.some((o) => x1 > o.x - m && x0 < o.x + o.w + m && y1 > o.y - m && y0 < o.y + o.h + m);
+}
+
+// The x between lo and hi where an upright line from y0 to y1 can run: the middles of the gaps between the obstacles
+// that stand at that height (not the strips of names over frames), sorted by how near they are to near.
+function channels(lo, hi, obstacles, near, y0, y1) {
+  const spans = obstacles.filter((o) => !o.strip && o.x + o.w > lo && o.x < hi && o.y + o.h > y0 && o.y < y1).map((o) => [o.x, o.x + o.w]).sort((p, q) => p[0] - q[0]);
+  const out = [];
+  let from = lo;
+  for (const [a, b] of spans) {
+    if (a > from + 8) out.push((from + a) / 2);
+    from = Math.max(from, b);
   }
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const b of boxes.values()) {
-    minX = Math.min(minX, b.x);
-    minY = Math.min(minY, b.y);
-    maxX = Math.max(maxX, b.x + b.w);
-    maxY = Math.max(maxY, b.y + b.h);
+  if (hi > from + 8) out.push((from + hi) / 2);
+  out.push((lo + hi) / 2, lo, hi);
+  return [...new Set(out.map((x) => Math.round(x)))].sort((p, q) => Math.abs(p - near) - Math.abs(q - near));
+}
+
+// A line from p on the right side of a box to q on the left side of another, left to right, in level and upright
+// segments: straight when it can, else turning once in a free gap, else going round what stands between them.
+function routeRight(p, q, obstacles, ys) {
+  const ok = (pts) => pts.every((pt, i) => i === 0 || clear(pts[i - 1], pt, obstacles));
+  if (Math.abs(p[1] - q[1]) < 3 && ok([p, [q[0], p[1]]])) return [p, [q[0], p[1]]];
+  const lo = p[0] + 14;
+  const hi = q[0] - 14;
+  if (hi > lo) {
+    const y0 = Math.min(p[1], q[1]);
+    const y1 = Math.max(p[1], q[1]);
+    for (const x of channels(lo, hi, obstacles, (p[0] + q[0]) / 2, y0, y1)) {
+      const pts = [p, [x, p[1]], [x, q[1]], q];
+      if (ok(pts)) return pts;
+    }
+    const nearA = channels(lo, hi, obstacles, lo, p[1] - 60, p[1] + 60).slice(0, 3);
+    const nearB = channels(lo, hi, obstacles, hi, q[1] - 60, q[1] + 60).slice(0, 3);
+    const levels = [...ys].sort((a, b) => Math.abs(a - p[1]) + Math.abs(a - q[1]) - Math.abs(b - p[1]) - Math.abs(b - q[1]));
+    for (const y of levels) {
+      for (const xa of nearA) {
+        for (const xb of nearB) {
+          if (xb < xa) continue;
+          const pts = [p, [xa, p[1]], [xa, y], [xb, y], [xb, q[1]], q];
+          if (ok(pts)) return pts;
+        }
+      }
+    }
   }
-  if (!boxes.size) minX = minY = maxX = maxY = 0;
-  return { boxes, x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  const x = (p[0] + q[0]) / 2;
+  return [p, [x, p[1]], [x, q[1]], q];
+}
+
+// Drops points that add nothing: repeated ones and the middle of three on one line.
+function tidy(pts) {
+  const out = [];
+  for (const p of pts) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last[0] - p[0]) < 0.5 && Math.abs(last[1] - p[1]) < 0.5) continue;
+    if (out.length >= 2) {
+      const a = out[out.length - 2];
+      if ((Math.abs(a[0] - last[0]) < 0.5 && Math.abs(last[0] - p[0]) < 0.5) || (Math.abs(a[1] - last[1]) < 0.5 && Math.abs(last[1] - p[1]) < 0.5)) {
+        out[out.length - 1] = p;
+        continue;
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+// The lines of the relations between shown boxes: pairs [{key, a, b}] give, by key, the points of a line from a to b
+// in level and upright segments. Each line leaves and enters by the side that faces the other box, its ends spread
+// along that side (as level as the boxes allow), it goes round the boxes between its ends, and lines that run along
+// one gap are set apart.
+export function routeLinks(ix, lay, pairs) {
+  const ends = new Map(); // box and side -> the ends of lines there
+  const meta = [];
+  for (const pr of pairs) {
+    const A = lay.boxes.get(pr.a);
+    const B = lay.boxes.get(pr.b);
+    if (!A || !B) continue;
+    const sides = sidesOf(A, B);
+    if (!sides) continue;
+    const level = sides[0] === 'r' || sides[0] === 'l';
+    const [a0, a1, b0, b1] = level ? [A.y, A.y + A.h, B.y, B.y + B.h] : [A.x, A.x + A.w, B.x, B.x + B.w];
+    const lo = Math.max(a0, b0);
+    const hi = Math.min(a1, b1);
+    const both = lo + 12 < hi ? Math.round((lo + hi) / 2) : null;
+    const m = { ...pr, A, B, sides, level, at: [] };
+    meta.push(m);
+    const add = (box, side, end, want, other) => {
+      const k = box.id + ' ' + side;
+      if (!ends.has(k)) ends.set(k, { box, side, list: [] });
+      ends.get(k).list.push({ m, end, want, other });
+    };
+    add(A, sides[0], 0, both ?? (b0 + b1) / 2, (b0 + b1) / 2);
+    add(B, sides[1], 1, both ?? (a0 + a1) / 2, (a0 + a1) / 2);
+  }
+  const SPACE = 14;
+  for (const { box, side, list } of ends.values()) {
+    const level = side === 'r' || side === 'l';
+    const s0 = level ? box.y : box.x;
+    const len = level ? box.h : box.w;
+    const margin = Math.min(16, len / 4);
+    const lo = s0 + margin;
+    const hi = s0 + len - margin;
+    list.sort((p, q) => p.want - q.want || p.other - q.other || (p.m.key < q.m.key ? -1 : 1));
+    const pos = list.map((e) => clamp(e.want, lo, hi));
+    for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + SPACE);
+    if (pos.length && pos[pos.length - 1] > hi) {
+      pos[pos.length - 1] = hi;
+      for (let i = pos.length - 2; i >= 0; i--) pos[i] = Math.min(pos[i], pos[i + 1] - SPACE);
+    }
+    if (pos.length && pos[0] < lo) pos.forEach((_, i) => (pos[i] = lo + ((hi - lo) * (i + 0.5)) / pos.length));
+    list.forEach((e, i) => (e.m.at[e.end] = pointOn(box, side, Math.round(pos[i]))));
+  }
+  // What a line goes round: every box but its ends, what holds them and the frames of open systems.
+  const all = [...lay.boxes.values()];
+  const routes = new Map();
+  for (const m of meta) {
+    const skip = new Set([...pathOf(ix, m.a), ...pathOf(ix, m.b)]);
+    let obstacles = all.filter((b) => !skip.has(b.id) && !(b.open && ix.elements.get(b.id)?.kind === 'system'));
+    // The name of an open system and of an open container stays clear of lines.
+    for (const b of all) {
+      if (!b.open) continue;
+      const sys = ix.elements.get(b.id)?.kind === 'system';
+      if (sys) obstacles.push({ x: b.x, y: b.y, w: b.w, h: SYSTEM_HEAD + SYSTEM_PAD - 8, strip: true });
+      else if (skip.has(b.id)) obstacles.push({ x: b.x, y: b.y, w: b.w, h: HEAD - 10, strip: true });
+    }
+    let [p, q] = m.at;
+    const back = m.sides[0] === 'l' || m.sides[0] === 't';
+    if (back) [p, q] = [q, p];
+    if (!m.level) {
+      obstacles = obstacles.map(flipBox);
+      p = flip(p);
+      q = flip(q);
+    }
+    const ys = [];
+    for (const o of obstacles) if (o.x + o.w > p[0] && o.x < q[0]) ys.push(o.y - 12, o.y + o.h + 12);
+    const top = Math.min(p[1], q[1], ...obstacles.map((o) => o.y));
+    const bottom = Math.max(p[1], q[1], ...obstacles.map((o) => o.y + o.h));
+    ys.push(top - 24, bottom + 24);
+    let pts = routeRight(p, q, obstacles, ys);
+    if (!m.level) pts = pts.map(flip);
+    if (back) pts = pts.reverse();
+    routes.set(m.key, tidy(pts));
+  }
+  spread(routes, all.filter((b) => !b.open));
+  return routes;
+}
+
+// Sets apart the inner segments of lines that run along one line: each moves a few units across, in the order of
+// where they start, so two lines in one gap stay two; never so far that one reaches a box.
+function spread(routes, boxes) {
+  const groups = new Map();
+  for (const [key, pts] of routes) {
+    for (let i = 1; i < pts.length - 2; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const upright = Math.abs(a[0] - b[0]) < 0.5;
+      const k = (upright ? 'x' : 'y') + Math.round(upright ? a[0] : a[1]);
+      if (!groups.has(k)) groups.set(k, []);
+      const ax = upright ? 1 : 0;
+      groups.get(k).push({ key, i, upright, at: upright ? a[0] : a[1], lo: Math.min(a[ax], b[ax]), hi: Math.max(a[ax], b[ax]), from: pts[i - 1][ax] });
+    }
+  }
+  const STEP = 9;
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.sort((p, q) => p.lo - q.lo || p.from - q.from || (p.key < q.key ? -1 : 1));
+    // Runs of segments that overlap along the line.
+    let run = [list[0]];
+    let end = list[0].hi;
+    const flush = () => {
+      if (run.length > 1) {
+        // The room on both sides of the run: to the nearest box beside it, less a margin.
+        let room = STEP * run.length;
+        for (const s of run) {
+          for (const b of boxes) {
+            const [b0, b1, c0, c1] = s.upright ? [b.y, b.y + b.h, b.x, b.x + b.w] : [b.x, b.x + b.w, b.y, b.y + b.h];
+            if (b1 <= s.lo || b0 >= s.hi) continue;
+            if (c1 <= s.at) room = Math.min(room, s.at - c1 - 5);
+            else if (c0 >= s.at) room = Math.min(room, c0 - s.at - 5);
+          }
+        }
+        const step = Math.max(0, Math.min(STEP, (2 * room) / (run.length - 1)));
+        run.forEach((s, j) => {
+          const d = (j - (run.length - 1) / 2) * step;
+          const pts = routes.get(s.key);
+          const ax = s.upright ? 0 : 1;
+          pts[s.i] = [...pts[s.i]];
+          pts[s.i + 1] = [...pts[s.i + 1]];
+          pts[s.i][ax] += d;
+          pts[s.i + 1][ax] += d;
+        });
+      }
+    };
+    for (const s of list.slice(1)) {
+      if (s.lo < end - 2) {
+        run.push(s);
+        end = Math.max(end, s.hi);
+      } else {
+        flush();
+        run = [s];
+        end = s.hi;
+      }
+    }
+    flush();
+  }
+}
+
+// An SVG path through the points, its corners rounded.
+export function svgPath(pts, r = 8) {
+  if (!pts.length) return '';
+  let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1];
+    const [cx, cy] = pts[i];
+    const [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(cx - px, cy - py);
+    const l2 = Math.hypot(nx - cx, ny - cy);
+    const rr = Math.min(r, l1 / 2, l2 / 2);
+    const ax = cx - ((cx - px) / (l1 || 1)) * rr;
+    const ay = cy - ((cy - py) / (l1 || 1)) * rr;
+    const bx = cx + ((nx - cx) / (l2 || 1)) * rr;
+    const by = cy + ((ny - cy) / (l2 || 1)) * rr;
+    d += 'L' + ax + ' ' + ay + 'Q' + cx + ' ' + cy + ' ' + bx + ' ' + by;
+  }
+  const last = pts[pts.length - 1];
+  return d + 'L' + last[0] + ' ' + last[1];
+}
+
+// Places a label for each line where it covers no box and no other label: beside the longest segments first, above
+// or below a level one, beside an upright one; on: the label sits on the line (the numbers of the steps). sizes gives
+// each key its {w, h}. A label with no free place is left out (its line keeps a title), one on the line is not.
+export function placeLabels(ix, lay, routes, sizes, { on = false, taken = [] } = {}) {
+  const blocks = [...taken];
+  for (const b of lay.boxes.values()) {
+    const e = ix.elements.get(b.id);
+    if (!b.open) blocks.push(b);
+    else if (e?.kind === 'system') blocks.push({ x: b.x, y: b.y, w: Math.min(b.w, 320), h: SYSTEM_HEAD });
+    else blocks.push({ x: b.x, y: b.y, w: b.w, h: HEAD - 8 });
+  }
+  const free = (r) => !blocks.some((o) => r.x + r.w > o.x - 2 && r.x < o.x + o.w + 2 && r.y + r.h > o.y - 2 && r.y < o.y + o.h + 2);
+  const out = new Map();
+  for (const [key, pts] of [...routes].sort((p, q) => (p[0] < q[0] ? -1 : 1))) {
+    const size = sizes.get(key);
+    if (!size) continue;
+    const segs = [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      segs.push({ a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]), upright: Math.abs(a[0] - b[0]) < 0.5 });
+    }
+    segs.sort((p, q) => q.len - p.len);
+    let found = null;
+    const first = segs[0];
+    for (const s of segs) {
+      const room = s.upright ? size.h + 8 : on ? size.w + 8 : size.w + 12;
+      if (s.len < room) continue;
+      for (const t of [0.5, 0.3, 0.7]) {
+        const x = s.a[0] + (s.b[0] - s.a[0]) * t;
+        const y = s.a[1] + (s.b[1] - s.a[1]) * t;
+        const tries = on
+          ? [{ x: x - size.w / 2, y: y - size.h / 2 }]
+          : s.upright
+            ? [{ x: x + 5, y: y - size.h / 2 }, { x: x - 5 - size.w, y: y - size.h / 2 }]
+            : [{ x: x - size.w / 2, y: y - size.h - 2 }, { x: x - size.w / 2, y: y + 2 }];
+        found = tries.map((r) => ({ ...r, w: size.w, h: size.h })).find(free) || null;
+        if (found) break;
+      }
+      if (found) break;
+    }
+    if (!found && on && first) {
+      const x = (first.a[0] + first.b[0]) / 2;
+      const y = (first.a[1] + first.b[1]) / 2;
+      found = { x: x - size.w / 2, y: y - size.h / 2, w: size.w, h: size.h };
+    }
+    if (found) {
+      blocks.push(found);
+      out.set(key, found);
+    }
+  }
+  return out;
 }
 
 // The element that stands for an address on a layout: the address itself when shown, else the nearest element above

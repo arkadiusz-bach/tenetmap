@@ -128,6 +128,15 @@ Zapisz sprawdzenie przy wyniku scenariusza, którego dotyczyło, w polu `evidenc
 
 `put_units` nadal zastępuje cały model: przy pierwszym wczytaniu modelu albo dużej przebudowie.
 
+### Mapa scenariuszy układa się sama
+
+Mapa scenariuszy (`?page=scenario-map`) rysuje model jako C4, od kontekstu do komponentów, z krokami scenariusza na nim. Agent opisuje, czym są elementy i jak się wywołują, nigdy gdzie stoją:
+
+- `c4` usługi mówi o jej roli: `person` (osoba), `ext` (system zewnętrzny) albo `cont` (kontener); `sys` wskazuje system (`systems` w korzeniu modelu), do którego należy kontener, a `parts` to jego komponenty i tabele.
+- Kroki scenariuszy (`steps`, gdzie `a` i `b` to usługa albo `usługa/część`) dają wywołania.
+
+Z tego mapa sama wszystko rozmieszcza: osoby z lewej, potem kontenery w kolumnach według kierunku wywołań (frontendy, API, magazyny danych w jednej kolumnie, to, co czyta kolejkę, za nią), systemy zewnętrzne z prawej; w kolumnie kolejność, która krzyżuje najmniej wywołań, w rozwiniętym kontenerze jego części w kolumnach według wywołań między nimi. Linie biegną poziomymi i pionowymi odcinkami wokół prostokątów, wychodzą bokiem zwróconym do drugiego końca, linie w jednej szczelinie są rozsunięte, a etykiety nie zasłaniają prostokątów ani siebie nawzajem. Wynik jest za każdym razem taki sam, a rozwinięcie kontenera przesuwa resztę, nie zmieniając jej kolejności. Dlatego dla mapy scenariuszy nie wysyłaj `x`, `y`, `w` ani `h`; `layout: "manual"` w korzeniu modelu zostawia zamiast tego zapisane miejsca.
+
 Właściciel robi tę samą zmianę ręcznie: panel elementu w widoku System ma akcję **Edytuj**, czyli formularz z tekstami i stanami elementu. Zapis wysyła jedno `update` tego elementu i otwiera szkic do decyzji.
 
 ## Podłączenie repozytorium projektu

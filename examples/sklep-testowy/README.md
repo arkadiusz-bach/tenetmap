@@ -13,4 +13,6 @@ shipping by the staff) with 177 steps, their error branches and frames.
   with a copy of the data.
 
 The model is an ordinary model by services with a few more fields: `c4`, `sys` and `parts` on a service, `systems` at
-the root, `steps` and `frames` on a scenario. `src/scenarioMap.mjs` describes them.
+the root, `steps` and `frames` on a scenario. `src/scenarioMap.mjs` describes them. The map lays itself out from these
+(see [docs/agents.md](../../docs/agents.md#the-scenario-map-lays-itself-out)); the `x` and `y` the services keep are
+for the System view only.

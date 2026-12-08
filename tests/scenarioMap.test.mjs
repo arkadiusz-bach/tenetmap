@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, placeLabels, routeLinks, svgPath, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -86,40 +86,140 @@ test('levels: context closes the system, containers open it, components open wha
   assert.equal(resolve(ix, mixed, 'web/koszyk'), 'web');
 });
 
-test('an open container grows in place and moves what lies right of it and below it, nothing overlaps', () => {
+const overlap = (p, q) => !(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y);
+const tops = ['klient', 'obsluga', 'web', 'panel', 'api', 'cache', 'db', 'kolejka', 'worker', 'platnosci', 'email', 'kurier'];
+
+// No two boxes of one level overlap, and every part sits inside its container.
+function assertTidy(lay, ids, what) {
+  for (const a of ids) for (const b of ids) {
+    if (a >= b || !lay.boxes.has(a) || !lay.boxes.has(b) || pathOf(ix, a).includes(b) || pathOf(ix, b).includes(a)) continue;
+    assert.ok(!overlap(lay.boxes.get(a), lay.boxes.get(b)), a + ' and ' + b + ' overlap ' + what);
+  }
+  for (const [id, box] of lay.boxes) {
+    const e = ix.elements.get(id);
+    if (e.kind !== 'comp' && e.kind !== 'table') continue;
+    const c = lay.boxes.get(e.parent);
+    assert.ok(box.x >= c.x && box.y >= c.y && box.x + box.w <= c.x + c.w && box.y + box.h <= c.y + c.h, id + ' ' + what);
+    for (const other of ix.elements.get(e.parent).children) {
+      if (other !== id && lay.boxes.has(other)) assert.ok(!overlap(box, lay.boxes.get(other)), id + ' and ' + other + ' ' + what);
+    }
+  }
+}
+
+test('the automatic layout needs no x or y: persons, the system, external systems from left to right', () => {
+  // The same shop with every position taken away lays out the same.
+  const bare = c4Index({ ...shop, services: shop.services.map(({ x, y, ...rest }) => rest) });
+  const context = layout(bare, openState(bare, 'context'));
+  const col = (id) => context.boxes.get(id).x;
+  assert.ok(col('klient') < col('sklep') && col('sklep') < col('platnosci'));
+  assert.equal(col('klient'), col('obsluga'));
+  assert.equal(col('platnosci'), col('email'));
+  assert.equal(col('email'), col('kurier'));
+  assert.deepEqual([...context.boxes.keys()].sort(), ['email', 'klient', 'kurier', 'obsluga', 'platnosci', 'sklep']);
+  assertTidy(context, [...context.boxes.keys()], 'in the context');
+  // The containers in columns by their calls: the front ends, then the API, the stores, the worker that reads the queue.
+  const lay = layout(bare, openState(bare, 'containers'));
+  const x = (id) => lay.boxes.get(id).x;
+  assert.ok(x('klient') < x('web'));
+  assert.equal(x('web'), x('panel'));
+  assert.ok(x('web') < x('api'));
+  assert.ok(x('api') < x('db'));
+  assert.equal(x('db'), x('cache'));
+  assert.equal(x('db'), x('kolejka'), 'stores share a column');
+  assert.ok(x('kolejka') < x('worker'));
+  assert.ok(x('worker') < x('email'));
+  // The frame of the system holds its containers and none of the rest.
+  const frame = lay.boxes.get('sklep');
+  for (const id of ix.elements.get('sklep').children) {
+    const b = lay.boxes.get(id);
+    assert.ok(b.x > frame.x && b.y > frame.y && b.x + b.w < frame.x + frame.w && b.y + b.h < frame.y + frame.h, id);
+  }
+  for (const id of ['klient', 'obsluga', 'platnosci', 'email', 'kurier']) assert.ok(!overlap(frame, lay.boxes.get(id)), id);
+  assertTidy(lay, tops, 'at the containers');
+});
+
+test('the automatic layout is the same every time and keeps its order when a container opens', () => {
+  const once = layout(ix, openState(ix, 'components'));
+  const again = layout(c4Index(JSON.parse(JSON.stringify(shop))), openState(ix, 'components'));
+  assert.deepEqual([...again.boxes], [...once.boxes]);
   const closed = layout(ix, openState(ix, 'containers'));
-  const open = layout(ix, openState(ix, 'containers', new Map([['api', true]])));
-  const api0 = closed.boxes.get('api');
-  const api1 = open.boxes.get('api');
-  assert.equal(api1.x, api0.x);
-  assert.equal(api1.y, api0.y);
-  assert.ok(api1.w > api0.w && api1.h > api0.h);
+  for (const opened of ['api', 'db', 'web', 'worker']) {
+    const open = layout(ix, openState(ix, 'containers', new Map([[opened, true]])));
+    assertTidy(open, [...open.boxes.keys()].filter((id) => tops.includes(id) || id.includes('/')), 'with ' + opened + ' open');
+    assert.ok(open.boxes.get(opened).w >= closed.boxes.get(opened).w && open.boxes.get(opened).h > closed.boxes.get(opened).h);
+    // Every pair of top elements keeps its order across and down.
+    for (const a of tops) for (const b of tops) {
+      const p0 = closed.boxes.get(a), q0 = closed.boxes.get(b), p1 = open.boxes.get(a), q1 = open.boxes.get(b);
+      // (one column centres its boxes, so a box that grows wider than the others starts left of them)
+      if (p0.x !== q0.x) assert.equal(Math.sign(p0.x - q0.x), Math.sign(p1.x - q1.x), a + ' ' + b + ' across, ' + opened + ' open');
+      else assert.equal(Math.sign(p0.y - q0.y), Math.sign(p1.y - q1.y), a + ' ' + b + ' down, ' + opened + ' open');
+    }
+  }
+  assertTidy(once, tops, 'at the components');
+});
+
+test('the parts of a container stand in columns by their calls, the caller left of what it calls', () => {
+  const lay = layout(ix, openState(ix, 'components'));
+  const at = (id) => lay.boxes.get(id);
+  const calls = ix.calls.filter(([a, b]) => ix.elements.get(a).parent === 'api' && ix.elements.get(b).parent === 'api' && a !== b);
+  assert.ok(calls.length > 3);
+  const forward = calls.filter(([a, b]) => at(a).x < at(b).x).length;
+  assert.ok(forward >= calls.length * 0.8, forward + ' of ' + calls.length + ' calls go right');
+  // the controllers come first, the repository after the services
+  assert.ok(at('api/zam-ctl').x < at('api/zam-svc').x);
+  assert.ok(at('api/zam-svc').x < at('api/repo').x);
+});
+
+test('a manual layout keeps the stored places; an open container grows in place', () => {
+  const hand = c4Index({ ...shop, layout: 'manual' });
+  const closed = layout(hand, openState(hand, 'containers'));
+  const api = shop.services.find((s) => s.id === 'api');
+  assert.equal(closed.boxes.get('api').x, api.x);
+  assert.equal(closed.boxes.get('api').y, api.y);
+  const open = layout(hand, openState(hand, 'containers', new Map([['api', true]])));
+  assert.equal(open.boxes.get('api').x, api.x);
   assert.ok(open.boxes.get('platnosci').x > closed.boxes.get('platnosci').x, 'what lies right moves right');
-  assert.ok(open.boxes.get('db').y > closed.boxes.get('db').y, 'what lies below moves down');
-  const all = layout(ix, openState(ix, 'components'));
-  const tops = ['klient', 'obsluga', 'web', 'panel', 'api', 'cache', 'db', 'kolejka', 'worker', 'platnosci', 'email', 'kurier'];
-  for (const a of tops) for (const b of tops) {
-    if (a >= b) continue;
-    const p = all.boxes.get(a);
-    const q = all.boxes.get(b);
-    const apart = p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y;
-    assert.ok(apart, a + ' and ' + b + ' overlap');
+  assertTidy(layout(hand, openState(hand, 'components')), tops, 'by hand');
+});
+
+test('lines leave by the side facing the other end, in level and upright runs, clear of other boxes', () => {
+  for (const level of ['context', 'containers', 'components']) {
+    const lay = layout(ix, openState(ix, level));
+    const at = (id) => resolve(ix, lay, id);
+    const links = levelLinks(ix, shop.scenarios, at);
+    const routes = routeLinks(ix, lay, links.map((l) => ({ key: l.a + '>' + l.b, a: l.a, b: l.b })));
+    assert.equal(routes.size, links.length, level);
+    const crossed = [];
+    for (const l of links) {
+      const pts = routes.get(l.a + '>' + l.b);
+      for (let i = 1; i < pts.length; i++) {
+        const [a, b] = [pts[i - 1], pts[i]];
+        assert.ok(Math.abs(a[0] - b[0]) < 0.01 || Math.abs(a[1] - b[1]) < 0.01, 'a slanted segment ' + l.a + '>' + l.b);
+        // what the line may touch: its ends and what holds them
+        const own = new Set([...pathOf(ix, l.a), ...pathOf(ix, l.b)]);
+        for (const [id, box] of lay.boxes) {
+          if (own.has(id) || box.open) continue;
+          const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+          if (x1 > box.x && x0 < box.x + box.w && y1 > box.y && y0 < box.y + box.h) crossed.push(l.a + '>' + l.b + ' over ' + id);
+        }
+      }
+      // the ends lie on the sides of the boxes
+      const A = lay.boxes.get(l.a);
+      const [px, py] = pts[0];
+      assert.ok(px === A.x || px === A.x + A.w || py === A.y || py === A.y + A.h, 'the start of ' + l.a + '>' + l.b);
+    }
+    assert.deepEqual(crossed, [], level);
+    // two labels never cover each other or a box
+    const sizes = new Map(links.map((l) => [l.a + '>' + l.b, { w: 60, h: 14 }]));
+    const labels = [...placeLabels(ix, lay, routes, sizes).values()];
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) assert.ok(!overlap(labels[i], labels[j]), level);
+    for (const r of labels) for (const box of lay.boxes.values()) if (!box.open) assert.ok(!overlap(r, box), level);
   }
-  // a closed system pulls what lay beside it closer without stacking it
-  const context = layout(ix, openState(ix, 'context'));
-  const shown = ['klient', 'obsluga', 'sklep', 'platnosci', 'email', 'kurier'];
-  for (const a of shown) for (const b of shown) {
-    if (a >= b) continue;
-    const p = context.boxes.get(a);
-    const q = context.boxes.get(b);
-    assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, a + ' and ' + b + ' overlap in the context');
-  }
-  // the parts sit inside their container
-  const api = all.boxes.get('api');
-  for (const id of ix.elements.get('api').children) {
-    const b = all.boxes.get(id);
-    assert.ok(b.x >= api.x && b.y >= api.y && b.x + b.w <= api.x + api.w && b.y + b.h <= api.y + api.h, id);
-  }
+});
+
+test('an SVG path rounds the corners of a line', () => {
+  assert.equal(svgPath([[0, 0], [100, 0]]), 'M0 0L100 0');
+  assert.equal(svgPath([[0, 0], [50, 0], [50, 40]]), 'M0 0L42 0Q50 0 50 8L50 40');
 });
 
 test('arrows: one per pair of shown elements, numbered in order; a step inside one element marks it', () => {

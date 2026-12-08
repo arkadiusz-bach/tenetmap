@@ -126,6 +126,15 @@ Record a check on the outcome it exercised in `evidence`. Give the `test` name o
 
 `put_units` still replaces the whole model, for the first load of a model or a large rebuild.
 
+### The scenario map lays itself out
+
+The scenario map (`?page=scenario-map`) draws the model as C4, from the context to the components, with a scenario's steps on it. An agent describes what the elements are and how they call each other, never where they stand:
+
+- `c4` on a service says its role: `person`, `ext` (an external system) or `cont` (a container); `sys` names the system (`systems` at the root) a container belongs to, and `parts` are its components and tables.
+- The steps of the scenarios (`steps`, with `a` and `b` a service or `service/part`) give the calls.
+
+From these the map places everything itself: persons at the left, then the containers in columns by the direction of the calls (front ends, the API, the data stores in one column, what reads a queue after it), external systems at the right; inside a column the order that crosses the fewest calls, inside an open container its parts in columns by the calls between them. The lines run in level and upright segments round the boxes, leave by the side facing the other end, lines along one gap are set apart and labels never cover a box or each other. The result is the same every time, and opening a container moves the rest without changing its order. So send no `x`, `y`, `w` or `h` for the scenario map; `layout: "manual"` at the root of the model keeps stored places instead.
+
 The owner makes the same change by hand: the panel of an element in the System view has **Edit**, a form with the texts and the states of the element. Saving it sends one `update` of that element and opens the draft for a decision.
 
 ## Connecting a project repository
