@@ -229,56 +229,6 @@
   margin-top: 12px;
 }
 
-.ex-step-logic {
-  margin-bottom: 8px;
-}
-
-.ex-step-dialog {
-  width: min(940px, calc(100% - 24px));
-  max-width: none;
-  max-height: calc(100dvh - 24px);
-  box-sizing: border-box;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-}
-
-.ex-step-dialog[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.ex-step-dialog::backdrop {
-  background: rgb(9 17 30 / 52%);
-}
-
-.ex-step-dialog-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.ex-step-dialog-head h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.ex-step-dialog-body {
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
 @container execution-flow (max-width: 680px) {
   .ex-body {
     grid-template-columns: minmax(0, 1fr);
