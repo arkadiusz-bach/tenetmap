@@ -19,6 +19,7 @@ const typeLabel = (type) => ({
   decision: t('Condition'), terminal: t('Outcome'), handoff: t('Thread launch'),
 })[type];
 const draftLabel = (mark) => ({ added: t('new'), changed: t('changed'), removed: t('removed') })[mark];
+const documentedAsPlanned = ({ life, v }) => life ? life === 'planned' : v === 'plan' || v === 'brak';
 
 function comparisonStyle() {
   const name = new URLSearchParams(location.search).get('flowStyle');
@@ -111,7 +112,7 @@ function Details({ ix, fn, item, mark, extra, onDetails, onEnter, back, onBack }
       <header className="ex-detail-head" aria-live="polite">
         {thread && <span className="ex-context">{[thread.n, phase?.n].filter(Boolean).join(' · ')}</span>}
         <h3>{target ? target.n : step.n}</h3>
-        {phase && d?.life === 'planned' && <span className="ex-context">{t('Planned')}</span>}
+        {phase && (documentedAsPlanned(phase) || documentedAsPlanned(step)) && <span className="ex-context">{t('Planned')}</span>}
         {draftLabel(mark) && <span className="ex-context">{draftLabel(mark)}</span>}
       </header>
       <div className="ex-detail-body">
@@ -287,7 +288,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
               {model.launched.length > 0 && <Lane x={model.remoteX} width={model.remoteWidth}
                 height={model.height} title={t('Separate threads')} alt />}
               {model.phases.map(({ fn: part, y }) => {
-                const planned = describe(ix, 'f-' + part.id)?.life === 'planned';
+                const planned = documentedAsPlanned(part);
                 const title = planned ? part.n + ' · ' + t('Planned') : part.n;
                 return <g className="ex-phase" key={part.id} data-ex-phase={part.id}>
                   <title>{title}</title>
