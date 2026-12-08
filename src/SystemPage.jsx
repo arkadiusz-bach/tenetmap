@@ -953,7 +953,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
                   const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
                   const Icon = r.icon;
                   return (
-                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth - 1, 5) * 9 + 'px' }}>
+                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth - 1, 5) * 10 + 'px' }}>
                       <div className="sidebar-tree-row">
                         {hasChildren ? (
                           <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}

@@ -1687,7 +1687,7 @@ dialog.sys-edit p.sys-err {
   color: white;
 }
 .sys-navgroup > .sys-structure {
-  margin-inline-start: 39px;
+  margin-inline-start: 8px;
 }
 @media (min-width: 901px) {
   .rail-compact .sys-navroot-toggle {
