@@ -79,7 +79,10 @@ test('a scenario connects its phases in one thread and keeps the original addres
   ]);
   assert.deepEqual(diagram.arrows.map(({ from, to }) => [from, to]), [['k-awake-1', 'k-load'], ['k-load', 'k-ready']]);
   assert.equal(diagram.phases.length, 2);
-  assert.ok(diagram.phases[1].y > diagram.local[0].y + diagram.local[0].height);
+  const [awake, config] = diagram.phases;
+  const center = diagram.local[0].x + diagram.local[0].width / 2;
+  assert.ok(config.y > awake.y + awake.height);
+  assert.equal(diagram.arrows[0].d, `M${center},${awake.y + awake.height}L${center},${config.y - 3}`);
 });
 
 test('composing a scenario leaves explicitly terminal paths closed', () => {

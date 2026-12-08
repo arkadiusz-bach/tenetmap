@@ -5,7 +5,7 @@ import SequenceArrow from './SequenceArrow.jsx';
 
 const GUTTER = 214;
 const LANE = 104;
-const TOP = 56;
+const TOP = 60;
 const heights = { phase: 32, step: 24, message: 32 };
 
 function fitted(text, limit) {
@@ -45,9 +45,11 @@ export default function ComposedSequence({ ix, lanes, rows, activeMessage, selec
         return (
           <g key={lane} className={connected ? 'is-connected' : undefined}>
             <title>{name}</title>
-            <line className="ex-sequence-lifeline" x1={x[lane]} y1="43" x2={x[lane]} y2={height} />
-            <rect className="ex-sequence-header" x={x[lane] - LANE / 2 + 4} y="12" width={LANE - 8} height="28" rx="6" />
-            <text className="ex-sequence-participant" x={x[lane]} y="30" textAnchor="middle">{fitted(name, 16)}</text>
+            <line className="ex-sequence-lifeline" x1={x[lane]} y1="48" x2={x[lane]} y2={height} />
+            <rect className="ex-sequence-header" x={x[lane] - LANE / 2 + 4} y="12" width={LANE - 8} height="34" rx="6" />
+            <foreignObject x={x[lane] - LANE / 2 + 11} y="12" width={LANE - 22} height="34">
+              <div className="ex-sequence-participant"><span>{name}</span></div>
+            </foreignObject>
           </g>
         );
       })}

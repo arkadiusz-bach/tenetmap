@@ -296,14 +296,20 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                 height={model.height} title={t('Separate threads')} alt />}
               {model.phases.map(({ fn: part, x, y, width, height }) => {
                 const planned = documentedAsPlanned(part);
-                const entry = [part.entry, planned ? t('Planned') : null].filter(Boolean).join(' · ');
+                const plan = planned ? t('Planned') : '';
+                const hasEntry = part.entry || plan;
                 return <g className="ex-phase" key={part.id} data-ex-phase={part.id}>
-                  <title>{[part.n, entry].filter(Boolean).join(' · ')}</title>
+                  <title>{[part.n, part.entry, plan].filter(Boolean).join(' · ')}</title>
                   <rect className="ex-phase-box" x={x} y={y} width={width} height={height} rx="9" />
                   <rect className="ex-phase-accent" x={x + 9} y={y + 9} width="23" height="23" rx="6" />
                   <Layers className="ex-phase-icon" x={x + 13.5} y={y + 13.5} width="14" height="14" />
-                  <text className="ex-phase-title" x={x + 40} y={y + (entry ? 17 : 25)}>{cardLines(part.n, 27)[0]}</text>
-                  {entry && <text className="ex-phase-entry" x={x + 40} y={y + 31}>{cardLines(entry, 36)[0]}</text>}
+                  <text className="ex-phase-title" x={x + 40} y={y + (hasEntry ? 17 : 25)}>{cardLines(part.n, 27)[0]}</text>
+                  {hasEntry && <foreignObject x={x + 40} y={y + 20} width={width - 51} height="15">
+                    <div className="ex-phase-entry">
+                      {part.entry && <span className="ex-phase-reference">{part.entry}</span>}
+                      {plan && <span>{part.entry ? '· ' : ''}{plan}</span>}
+                    </div>
+                  </foreignObject>}
                   <line className="ex-phase-rule" x1={x + 9} y1={y + 37} x2={x + width - 9} y2={y + 37} />
                 </g>;
               })}

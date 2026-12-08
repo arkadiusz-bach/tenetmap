@@ -96,10 +96,7 @@
 }
 
 .ex-flow.ex-scenario .ex-phase-accent {
-  fill: var(--ex-active);
-  stroke: var(--ex-active);
-  stroke-width: 2;
-  stroke-linecap: round;
+  fill: color-mix(in srgb, var(--ex-active) 14%, var(--sys-card));
 }
 
 .ex-flow.ex-scenario .ex-phase-icon {
@@ -119,8 +116,17 @@
 }
 
 .ex-flow.ex-scenario .ex-phase-entry {
-  fill: var(--muted);
+  display: flex;
+  gap: 5px;
+  color: var(--muted);
   font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.ex-flow.ex-scenario .ex-phase-reference {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ex-flow.ex-scenario .ex-edge {
@@ -326,6 +332,25 @@
   stroke: var(--ex-sequence-outline);
   stroke-width: 1;
   rx: 8px;
+}
+
+.ex-sequence .ex-sequence-participant {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ex-sequence .ex-sequence-participant > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .ex-sequence .ex-sequence-lifeline {

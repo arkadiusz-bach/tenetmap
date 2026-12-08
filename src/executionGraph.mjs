@@ -11,6 +11,8 @@ const geometry = {
 
 const INSET = 16;
 const TOP = 42;
+const PHASE_HEADER = 41;
+const PHASE_BORDER_GAP = 7;
 
 function svgPath(points, cornerRadius) {
   const clean = points.filter(([x, y], i) => i === 0 || x !== points[i - 1][0] || y !== points[i - 1][1]);
@@ -172,6 +174,9 @@ export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
         const end = loop ? [[to.x + CARD + 4, arrival]] : [[endX, arrival], [endX, endY - 4]];
         return { ...edge, d: path([[x, y], [x, startY], [track, startY], [track, arrival], ...end]), bend: true, backward: loop };
       }
+      if (composed && from.step.phase !== to.step.phase && !edge.label && x === endX) {
+        return { ...edge, d: path([[x, y + PHASE_BORDER_GAP], [x, endY - PHASE_HEADER - 3]]) };
+      }
       const mid = y + (endY - y) / 2;
       const withinPhase = composed && from.step.phase === to.step.phase && !edge.label && x === endX;
       return { ...edge, d: path([[x, y], [x, mid], [endX, mid], [endX, endY - (withinPhase ? 0 : 4)]]),
@@ -196,9 +201,9 @@ export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
     local, launched, arrows, height: Math.max(height, ...launched.map((node) => node.y + CARD_HEIGHT + INSET * 2)),
     width, localWidth, remoteX: spawnAt + INSET, remoteWidth,
     phases: (fn?.phases || []).map((phase) => {
-      const y = topAt(phaseRows.get(phase.id)) - 41;
+      const y = topAt(phaseRows.get(phase.id)) - PHASE_HEADER;
       const last = Math.max(...local.filter((node) => node.step.phase === phase.id).map((node) => node.y + node.height));
-      return { fn: phase, x: INSET + 7, y, width: localWidth - 14, height: last - y + 7 };
+      return { fn: phase, x: INSET + 7, y, width: localWidth - 14, height: last - y + PHASE_BORDER_GAP };
     }),
     thread: fn && threadOf(ix, fn.svc, fn.th),
   };
