@@ -11,6 +11,7 @@
 //                   service/part; err names the error branch a step belongs to, and the first step of a branch says
 //                   after which step of the main path it leaves it (after, a number of a main step)
 //   scenario.frames [{t: alt|opt|bg, c, a, b}]        frames over the numbers of the steps (1-based, inclusive)
+//   scenario.g      the group the scenario picker lists it under
 //
 // Everything here is pure, so tests/scenarioMap.test.mjs checks it without a browser.
 
@@ -278,21 +279,89 @@ export function mapArrows(steps, at) {
   return { pairs: [...pairs.values()], self };
 }
 
-// The relations of the whole system on a level, from the steps of every scenario: pairs of shown elements with how
-// many scenarios cross them.
-export function staticLinks(scenarios, at) {
+// The relations of the steps of every scenario as one line per pair of ends: pairOf(step) gives the two ends of a
+// step on the map (or null to leave it out). A line knows its scenarios, what passes it (http, sql, async: a step
+// with HTTP, with SQL, an asynchronous message) and its directions: forward when a call or message goes from a to b,
+// backward from b to a (answers do not count).
+function collectLinks(scenarios, pairOf) {
   const pairs = new Map();
   for (const sc of scenarios || []) {
     for (const s of sc.steps || []) {
-      const a = at(s.a);
-      const b = at(s.b);
+      const ends = pairOf(s);
+      if (!ends) continue;
+      const [a, b] = ends;
       if (!a || !b || a === b) continue;
       const key = a < b ? a + '\u0000' + b : b + '\u0000' + a;
-      if (!pairs.has(key)) pairs.set(key, { a: a < b ? a : b, b: a < b ? b : a, scenarios: new Set() });
-      pairs.get(key).scenarios.add(sc.id);
+      if (!pairs.has(key)) {
+        pairs.set(key, { a: a < b ? a : b, b: a < b ? b : a, scenarios: new Set(), http: false, sql: false, async: false, forward: false, backward: false });
+      }
+      const p = pairs.get(key);
+      p.scenarios.add(sc.id);
+      if (s.http) p.http = true;
+      if (s.sql) p.sql = true;
+      if (s.k === 'async') p.async = true;
+      if (s.k !== 'ret') {
+        if (a === p.a) p.forward = true;
+        else p.backward = true;
+      }
     }
   }
   return [...pairs.values()].map((p) => ({ ...p, scenarios: [...p.scenarios] }));
+}
+
+// Every relation between the shown elements, part to part where parts are shown.
+export function staticLinks(scenarios, at) {
+  return collectLinks(scenarios, (s) => [at(s.a), at(s.b)]);
+}
+
+// The relations of a level as C4 draws them: between the elements of that level only. Two parts of one open container
+// are joined part to part; a part and anything outside its container are joined at the container, so opening every
+// container never draws a web of lines between parts.
+export function levelLinks(ix, scenarios, at) {
+  const lift = (id) => {
+    const e = ix.elements.get(id);
+    return e && (e.kind === 'comp' || e.kind === 'table') ? e.parent : id;
+  };
+  return collectLinks(scenarios, (s) => {
+    const a = at(s.a);
+    const b = at(s.b);
+    if (!a || !b) return null;
+    const ea = ix.elements.get(a);
+    const eb = ix.elements.get(b);
+    if (ea?.parent && ea.parent === eb?.parent && (ea.kind === 'comp' || ea.kind === 'table')) return [a, b];
+    return [lift(a), lift(b)];
+  });
+}
+
+// The relations that touch an element or anything inside it.
+export function focusLinks(ix, links, id) {
+  if (!id) return [];
+  return links.filter((l) => pathOf(ix, l.a).includes(id) || pathOf(ix, l.b).includes(id));
+}
+
+// What passes a relation, for its label: HTTP, SQL, async, or a plain call.
+export function linkKinds(link) {
+  const out = [];
+  if (link.http) out.push('http');
+  if (link.sql) out.push('sql');
+  if (link.async) out.push('async');
+  if (!out.length) out.push('call');
+  return out;
+}
+
+// The scenarios for the picker: those whose name or description holds every word of the query, by their group (g)
+// in the order the groups first come, a scenario without one under ''.
+export function groupScenarios(scenarios, query = '') {
+  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = new Map();
+  for (const sc of scenarios || []) {
+    const text = ((sc.n || '') + ' ' + (sc.d || '') + ' ' + (sc.g || '')).toLowerCase();
+    if (!words.every((w) => text.includes(w))) continue;
+    const g = sc.g || '';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(sc);
+  }
+  return [...groups].map(([group, items]) => ({ group, items }));
 }
 
 // The lanes of a sequence: the shown elements its steps touch, persons first, then in the order of the first step

@@ -1,11 +1,15 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Minus, Plus, Maximize2, Route } from 'lucide-react';
+import {
+  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Expand, ListOrdered, Maximize2, Minimize2, Minus, PanelRightClose,
+  PanelRightOpen, Plus, Route, Search,
+} from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
 import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, edgePoint, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
-  openState, pathOf, readState, resolve, scenariosAt, staticLinks, tasksAt, touched, variantFrames,
+  focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, readState, resolve, scenariosAt, staticLinks,
+  tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
 import './system.css';
@@ -76,7 +80,11 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const [manual, setManual] = useState(() => new Map()); // containers opened or closed by hand
   const [picked, setPicked] = useState(null); // an element chosen on the map, else the current step
   const [tab, setTab] = useState('details');
-  const [zoom, setZoom] = useState(null); // null: fit the width
+  const [zoom, setZoom] = useState(null); // null: fit the window, never below a readable scale
+  const [prefs, setPref] = usePrefs();
+  const [full, setFull] = useState(false); // the canvas over the whole window
+  const [allLinks, setAllLinks] = useState(false); // every relation part to part, not only the level's
+  const [picking, setPicking] = useState(false); // the window that chooses a scenario
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
   const level = state.level || (sc ? 'components' : 'containers');
   const variants = useMemo(() => variantsOf(sc), [sc]);
@@ -98,10 +106,14 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   // ← and → walk the steps, unless a field or a row of tabs has the keys.
   useEffect(() => {
     const onKey = (ev) => {
-      if (!sc || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (picking || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       const target = ev.target;
-      if (target?.closest?.('input, textarea, select, [role="tablist"], [contenteditable="true"]')) return;
-      if (ev.key === 'ArrowRight') go(stepNo + 1);
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      if (ev.key === 's' || ev.key === 'S') setPicking(true);
+      else if (ev.key === 'f' || ev.key === 'F') setFull((f) => !f);
+      else if (ev.key === 'Escape' && full) setFull(false);
+      else if (!sc || target?.closest?.('[role="tablist"]')) return;
+      else if (ev.key === 'ArrowRight') go(stepNo + 1);
       else if (ev.key === 'ArrowLeft') go(stepNo - 1);
       else return;
       ev.preventDefault();
@@ -144,78 +156,182 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const variantLabel = (v) => (v.kind === 'main' ? t('Main path') : v.kind === 'all' ? t('Everything with frames') : v.name);
   const counts = { steps: steps.length };
 
+  const others = (delta) => {
+    const at = scenarios.findIndex((x) => x.id === sc?.id);
+    const next = at < 0 ? (delta > 0 ? 0 : scenarios.length - 1) : at + delta;
+    if (next >= 0 && next < scenarios.length) chooseScenario(scenarios[next].id);
+  };
+  const scIndex = scenarios.findIndex((x) => x.id === sc?.id);
+
   return (
-    <section className="scm-page">
+    <section className={'scm-page' + (full ? ' scm-full' : '') + (prefs.panel ? '' : ' scm-no-panel')}>
       <header className="scm-bar">
-        <h2 className="pg-title">{t('Scenario map')}</h2>
-        <span className="pg-subtitle">{sc ? sc.n : t('Whole system')}</span>
-        <div className="scm-bar-tools">
-          <Segmented label={t('Level of detail')} items={levelItems} value={level}
-            onChange={(id) => { update({ level: id }); setManual(new Map()); }} />
-          {sc && <Segmented label={t('View')} items={viewItems} value={view} onChange={(id) => update({ view: id })} />}
-        </div>
-      </header>
-      <div className="scm-body">
-        <nav className="scm-list" aria-label={t('Scenarios')}>
-          <button type="button" className={'scm-list-item' + (!sc ? ' active' : '')} aria-current={!sc ? 'true' : undefined}
-            onClick={() => chooseScenario('')}>
-            <span>{t('Whole system')}</span>
-            <small>{t('relations from every scenario')}</small>
+        <div className="scm-pick">
+          <button type="button" className="btn small" aria-label={t('Previous scenario')} title={t('Previous scenario')}
+            disabled={scIndex === 0} onClick={() => others(-1)}><ChevronLeft size={15} /></button>
+          <button type="button" className="scm-pick-open" onClick={() => setPicking(true)} aria-haspopup="dialog"
+            title={t('Choose a scenario') + ' (S)'}>
+            <ListOrdered size={15} aria-hidden="true" />
+            <span>{sc ? (scIndex + 1) + '. ' + sc.n : t('Whole system')}</span>
+            <ChevronDown size={14} aria-hidden="true" />
           </button>
-          <h3>{t('Scenarios')} <b>{scenarios.length}</b></h3>
-          {scenarios.map((s, i) => (
-            <button key={s.id} type="button" className={'scm-list-item' + (sc?.id === s.id ? ' active' : '')}
-              aria-current={sc?.id === s.id ? 'true' : undefined} onClick={() => chooseScenario(s.id)}>
-              <span><i>{i + 1}</i>{s.n}</span>
-              <small>{tn('{count} step', '{count} steps', s.steps.filter((x) => !x.err).length)}
-                {variantsOf(s).length > 2 ? ' · ' + tn('{count} error branch', '{count} error branches', variantsOf(s).length - 2) : ''}</small>
-            </button>
-          ))}
-        </nav>
-        <div className={'scm-main scm-view-' + view}>
-          {sc && (
-            <div className="scm-variants">
+          <button type="button" className="btn small" aria-label={t('Next scenario')} title={t('Next scenario')}
+            disabled={scIndex === scenarios.length - 1} onClick={() => others(1)}><ChevronRight size={15} /></button>
+        </div>
+        {sc ? (
+          <>
+            <div className="scm-variant-tabs">
               <Tabs label={t('Variants of the scenario')} value={variant}
                 items={variants.map((v) => ({ id: v.key, label: variantLabel(v) }))}
                 onChange={(key) => { update({ variant: key, step: 1 }); setPicked(null); }} />
-              <div className="scm-stepper">
-                <button type="button" className="btn small" disabled={stepNo <= 1} onClick={() => go(stepNo - 1)}
-                  aria-label={t('Previous step')} title={t('Previous step') + ' (←)'}><ChevronLeft size={15} /></button>
-                <span aria-live="polite">{t('Step {n} of {count}', { n: stepNo, count: counts.steps })}</span>
-                <button type="button" className="btn small" disabled={stepNo >= steps.length} onClick={() => go(stepNo + 1)}
-                  aria-label={t('Next step')} title={t('Next step') + ' (→)'}><ChevronRight size={15} /></button>
-              </div>
             </div>
-          )}
+            <div className="scm-stepper">
+              <button type="button" className="btn small" disabled={stepNo <= 1} onClick={() => go(stepNo - 1)}
+                aria-label={t('Previous step')} title={t('Previous step') + ' (←)'}><ChevronLeft size={15} /></button>
+              <span aria-live="polite">{t('Step {n} of {count}', { n: stepNo, count: counts.steps })}</span>
+              <button type="button" className="btn small" disabled={stepNo >= steps.length} onClick={() => go(stepNo + 1)}
+                aria-label={t('Next step')} title={t('Next step') + ' (→)'}><ChevronRight size={15} /></button>
+            </div>
+          </>
+        ) : <span className="scm-bar-space" />}
+        <Segmented label={t('Level of detail')} items={levelItems} value={level}
+          onChange={(id) => { update({ level: id }); setManual(new Map()); }} />
+        {sc && <Segmented label={t('View')} items={viewItems} value={view} onChange={(id) => update({ view: id })} />}
+        <button type="button" className="btn small" aria-pressed={prefs.panel} onClick={() => setPref('panel', !prefs.panel)}
+          aria-label={prefs.panel ? t('Hide the panel') : t('Show the panel')} title={prefs.panel ? t('Hide the panel') : t('Show the panel')}>
+          {prefs.panel ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+        </button>
+      </header>
+      <div className="scm-body">
+        <div className={'scm-main scm-view-' + view}>
           {view !== 'sequence' && (
             <MapCanvas ix={ix} lay={lay} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} zoom={zoom} setZoom={setZoom}
               onStep={go} onElement={selectElement} onToggle={toggle}
-              onSystem={() => update({ level: 'containers' })} />
+              onSystem={() => update({ level: 'containers' })}
+              allLinks={allLinks} setAllLinks={setAllLinks} full={full} setFull={setFull} />
           )}
-          {sc && view === 'map' && <StepRun ix={ix} steps={steps} current={stepNo} onStep={go} />}
+          {sc && view === 'map' && (
+            <StepRun ix={ix} steps={steps} current={stepNo} onStep={go} open={prefs.run} onOpen={(v) => setPref('run', v)} />
+          )}
           {sc && view !== 'map' && (
             <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={go}
               onElement={selectElement} picked={picked} />
           )}
         </div>
-        <aside className="scm-panel" aria-label={t('Details')}>
-          <Tabs label={t('Details')} value={tab} onChange={setTab}
-            items={[{ id: 'details', label: t('Details') }, { id: 'code', label: t('Code') }]} />
-          <div className="scm-panel-body">
-            {picked ? (
-              <ElementPanel ix={ix} id={picked} tab={tab} scenarios={scenarios} tasks={project?.tasks}
-                onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
-            ) : current ? (
-              <StepPanel ix={ix} sc={sc} step={current} count={steps.length} frames={frames} tab={tab}
-                tasks={project?.tasks} openTask={openTask} onElement={selectElement} />
-            ) : (
-              <SystemPanel ix={ix} scenarios={scenarios} units={units} />
-            )}
-          </div>
-        </aside>
+        {prefs.panel && (
+          <aside className="scm-panel" aria-label={t('Details')}>
+            <Tabs label={t('Details')} value={tab} onChange={setTab}
+              items={[{ id: 'details', label: t('Details') }, { id: 'code', label: t('Code') }]} />
+            <div className="scm-panel-body">
+              {picked ? (
+                <ElementPanel ix={ix} id={picked} tab={tab} scenarios={scenarios} tasks={project?.tasks}
+                  onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
+              ) : current ? (
+                <StepPanel ix={ix} sc={sc} step={current} count={steps.length} frames={frames} tab={tab}
+                  tasks={project?.tasks} openTask={openTask} onElement={selectElement} />
+              ) : (
+                <SystemPanel ix={ix} scenarios={scenarios} units={units} />
+              )}
+            </div>
+          </aside>
+        )}
       </div>
+      {picking && (
+        <ScenarioPicker scenarios={scenarios} current={sc?.id || ''} onClose={() => setPicking(false)}
+          onPick={(id) => { setPicking(false); chooseScenario(id); }} />
+      )}
     </section>
+  );
+}
+
+// The layout the reader chose (the panel, the run of the steps), kept in this browser.
+const PREFS = 'tenetmap.scenarioMap.layout';
+function usePrefs() {
+  const [prefs, setPrefs] = useState(() => {
+    try {
+      return { panel: true, run: true, ...JSON.parse(window.localStorage.getItem(PREFS) || '{}') };
+    } catch {
+      return { panel: true, run: true };
+    }
+  });
+  const setPref = (key, value) => setPrefs((old) => {
+    const next = { ...old, [key]: value };
+    try {
+      window.localStorage.setItem(PREFS, JSON.stringify(next));
+    } catch {
+      // a browser without storage keeps the choice until the page reloads
+    }
+    return next;
+  });
+  return [prefs, setPref];
+}
+
+// The window that chooses a scenario: a search with the focus, the scenarios by group with their steps and a short
+// description, and the whole system first. ↑ ↓ move, Enter chooses, Esc closes.
+function ScenarioPicker({ scenarios, current, onPick, onClose }) {
+  const [query, setQuery] = useState('');
+  const groups = groupScenarios(scenarios, query);
+  const rows = [...(query ? [] : [{ id: '' }]), ...groups.flatMap((g) => g.items)];
+  const [active, setActive] = useState(() => Math.max(0, rows.findIndex((r) => r.id === current)));
+  const list = useRef(null);
+  // A new query starts at its first match; the window opens on the current scenario.
+  const typed = useRef(false);
+  useEffect(() => {
+    if (typed.current) setActive(0);
+    typed.current = true;
+  }, [query]);
+  useEffect(() => {
+    list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+  const keys = (ev) => {
+    if (ev.key === 'ArrowDown') setActive((a) => Math.min(a + 1, rows.length - 1));
+    else if (ev.key === 'ArrowUp') setActive((a) => Math.max(a - 1, 0));
+    else if (ev.key === 'Enter') { if (rows[active]) onPick(rows[active].id); }
+    else if (ev.key === 'Escape') onClose();
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  const row = (id, title, text, extra) => {
+    const at = rows.findIndex((r) => r.id === id);
+    return (
+      <li key={id || 'whole'}>
+        <button type="button" data-active={at === active} aria-current={id === current ? 'true' : undefined}
+          onMouseEnter={() => setActive(at)} onClick={() => onPick(id)}>
+          <span className="scm-picker-name">{title}</span>
+          {extra && <span className="scm-picker-extra">{extra}</span>}
+          {text && <span className="scm-picker-text">{text}</span>}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <div className="scm-picker-back" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
+      <div className="scm-picker" role="dialog" aria-modal="true" aria-label={t('Choose a scenario')} onKeyDown={keys}>
+        <label className="scm-picker-search">
+          <Search size={15} aria-hidden="true" />
+          <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder={t('Search the scenarios…')}
+            aria-label={t('Search the scenarios…')} />
+          <kbd>Esc</kbd>
+        </label>
+        <ul ref={list} className="scm-picker-list">
+          {!query && row('', t('Whole system'), t('relations from every scenario'))}
+          {groups.map((g) => (
+            <li key={'g' + g.group} className="scm-picker-group">
+              <h3>{g.group || t('Other')}</h3>
+              <ul>
+                {g.items.map((x) => row(x.id, x.n, x.d,
+                  tn('{count} step', '{count} steps', (x.steps || []).filter((st) => !st.err).length)
+                  + (variantsOf(x).length > 2 ? ' · ' + tn('{count} error branch', '{count} error branches', variantsOf(x).length - 2) : '')))}
+              </ul>
+            </li>
+          ))}
+          {!rows.length && <li className="muted scm-picker-none">{t('No scenario matches.')}</li>}
+        </ul>
+        <p className="scm-picker-help">{t('↑ ↓ to move, Enter to open, S opens this window')}</p>
+      </div>
+    </div>
   );
 }
 
@@ -232,12 +348,26 @@ function Segmented({ label, items, value, onChange }) {
 
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
-function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, zoom, setZoom, onStep, onElement, onToggle, onSystem }) {
+function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, zoom, setZoom, onStep, onElement, onToggle, onSystem,
+  allLinks, setAllLinks, full, setFull }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
   const arrows = useMemo(() => (sc ? mapArrows(steps, at) : null), [sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const links = useMemo(() => (sc ? [] : staticLinks(scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Without a scenario: the relations of the level (C4: between the elements of the level, part to part only inside
+  // an open container), and the detailed ones of the element under the pointer or chosen; all of them on request.
+  const [hover, setHover] = useState(null);
+  const level = useMemo(() => (sc ? [] : levelLinks(ix, scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const detail = useMemo(() => (sc ? [] : staticLinks(scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focus = sc ? null : hover || picked;
+  const focused = useMemo(() => (allLinks ? [] : focusLinks(ix, detail, focus)), [ix, detail, focus, allLinks]);
+  const near = useMemo(() => {
+    if (!focus) return null;
+    const out = new Set(pathOf(ix, focus));
+    for (const l of focused) for (const end of [l.a, l.b]) for (const id of pathOf(ix, end)) out.add(id);
+    return out;
+  }, [ix, focus, focused]);
+  const links = allLinks ? detail : level;
   const curA = current ? at(current.a) : null;
   const curB = current ? at(current.b) : null;
   const order = [...lay.boxes.values()].sort((a, b) => depth(ix, a.id) - depth(ix, b.id));
@@ -255,7 +385,8 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
     return () => watch.disconnect();
   }, []);
   const fit = Math.max(0.1, Math.min(room.w / vb.w, room.h / vb.h));
-  const scale = zoom ?? Math.min(1, Math.max(0.72, fit));
+  // Without a scenario the whole map fits the window (not below 38 %); a scenario keeps its texts readable.
+  const scale = zoom ?? Math.min(1, Math.max(sc ? 0.66 : 0.38, fit));
   // The current step's arrow comes into view when it is off the canvas; a map in view does not move.
   useEffect(() => {
     box.current?.querySelector('.scm-arrow.on line, .scm-badge.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -270,6 +401,16 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   return (
     <div className="scm-canvas-wrap">
       <div className="scm-zoom" role="group" aria-label={t('Zoom')}>
+        {!sc && (
+          <button type="button" className={'btn small scm-all' + (allLinks ? ' on' : '')} aria-pressed={allLinks}
+            onClick={() => setAllLinks(!allLinks)} title={t('Every relation between the shown elements, part to part')}>
+            {t('All connections')}
+          </button>
+        )}
+        <button type="button" className="btn small" aria-pressed={full} onClick={() => setFull(!full)}
+          aria-label={full ? t('Leave full screen') : t('Full screen')} title={(full ? t('Leave full screen') : t('Full screen')) + ' (F)'}>
+          {full ? <Minimize2 size={14} /> : <Expand size={14} />}
+        </button>
         <button type="button" className="btn small" aria-label={t('Zoom out')} onClick={() => setZoom(Math.max(0.2, scale - 0.15))}><Minus size={14} /></button>
         <button type="button" className="btn small" aria-label={t('Fit to the window')} aria-pressed={zoom === fit} onClick={() => setZoom(zoom === fit ? null : fit)}><Maximize2 size={14} /></button>
         <button type="button" className="btn small" aria-label={t('Zoom in')} onClick={() => setZoom(Math.min(2, scale + 0.15))}><Plus size={14} /></button>
@@ -286,21 +427,18 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
             </marker>
           </defs>
           {order.map((b) => (
-            <Box key={b.id} ix={ix} box={b} lay={lay} dim={lit && !lit.has(b.id)} picked={picked === b.id}
+            <Box key={b.id} ix={ix} box={b} lay={lay} dim={(lit && !lit.has(b.id)) || (near && !near.has(b.id))} picked={picked === b.id}
+              onHover={sc ? undefined : setHover}
               open={opened.containers.has(b.id)}
               end={b.id === curA || b.id === curB} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
           ))}
-          {links.map((l) => {
-            const [p, q] = line(l.a, l.b);
-            return (
-              <g key={l.a + '>' + l.b} className="scm-link">
-                <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
-                <text x={(p[0] + q[0]) / 2} y={(p[1] + q[1]) / 2 - 5} textAnchor="middle">
-                  {tn('{count} scenario', '{count} scenarios', l.scenarios.length)}
-                </text>
-              </g>
-            );
-          })}
+          {links.map((l) => (
+            <Link key={'l' + l.a + '>' + l.b} link={l} line={line} faint={Boolean(focus && !allLinks)}
+              quiet={!allLinks && ix.elements.get(l.a)?.parent === ix.elements.get(l.b)?.parent && Boolean(ix.elements.get(l.a)?.parent) && ix.elements.get(ix.elements.get(l.a).parent)?.kind === 'cont'} />
+          ))}
+          {focused.map((l) => (
+            <Link key={'f' + l.a + '>' + l.b} link={l} line={line} strong />
+          ))}
           {arrows?.pairs.map((pair) => {
             const [p, q] = line(pair.a, pair.b);
             const on = pair.steps.some((s) => s.n === current?.n);
@@ -361,7 +499,23 @@ function Badges({ steps, x, y, current, errors, onStep, align = 'middle' }) {
   );
 }
 
-function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem }) {
+// One relation without a scenario: a line with arrowheads where calls go, and a label of what passes it (none for
+// two parts of one container, quiet, which would cover the parts; the element under the pointer shows them).
+function Link({ link, line, faint = false, strong = false, quiet = false }) {
+  const [p, q] = line(link.a, link.b);
+  const words = { http: 'HTTP', sql: 'SQL', async: t('async'), call: t('calls') };
+  const label = linkKinds(link).map((k) => words[k]).join(' · ');
+  return (
+    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '')}>
+      <title>{label + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
+      <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
+        markerStart={link.backward ? 'url(#scm-head)' : undefined} />
+      {!faint && !quiet && <text x={(p[0] + q[0]) / 2} y={(p[1] + q[1]) / 2 - 5} textAnchor="middle">{label}</text>}
+    </g>
+  );
+}
+
+function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, onHover }) {
   const e = ix.elements.get(box.id);
   if (!e) return null;
   const cls = ['scm-box', 'scm-' + e.kind, e.store ? 'scm-store' : '', dim ? 'dim' : '', picked ? 'picked' : '', end ? 'end' : '',
@@ -381,6 +535,8 @@ function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem })
   const lines = open || small ? [] : wrap(e.d, box.w - pad * 2, 11.5, e.kind === 'system' ? 3 : 2);
   return (
     <g className={cls} onClick={(ev) => { ev.stopPropagation(); onElement(box.id); }}
+      onMouseEnter={onHover ? (ev) => { ev.stopPropagation(); onHover(box.id); } : undefined}
+      onMouseLeave={onHover ? () => onHover((h) => (h === box.id ? null : h)) : undefined}
       onDoubleClick={(ev) => { ev.stopPropagation(); if (canOpen) onToggle(box.id); else if (e.kind === 'system') onSystem(); }}>
       <title>{e.n + ' · ' + KIND[e.kind]() + (canOpen ? ' · ' + t('double-click opens or closes it') : '')}</title>
       <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={e.kind === 'person' ? 22 : small ? 7 : 10} />
@@ -413,24 +569,40 @@ function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem })
 }
 
 // The run of the steps under the map: every step of the variant in order, the current one stressed.
-function StepRun({ ix, steps, current, onStep }) {
+// The run of the steps under the map: every step of the variant in order, the current one stressed. Folded, it keeps
+// one line with the current step and the button that unfolds it.
+function StepRun({ ix, steps, current, onStep, open, onOpen }) {
   const list = useRef(null);
   useEffect(() => {
-    list.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [current, steps]);
+    const el = list.current?.querySelector('[aria-current="step"]');
+    const box = list.current;
+    if (el && box && (el.offsetTop < box.scrollTop || el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight)) {
+      box.scrollTop = el.offsetTop - box.clientHeight / 3;
+    }
+  }, [current, steps, open]);
+  const now = steps[current - 1];
   return (
-    <ol className="scm-run" ref={list} aria-label={t('Steps')}>
-      {steps.map((s) => (
-        <li key={s.n}>
-          <button type="button" aria-current={s.n === current ? 'step' : undefined} className={s.err ? 'err' : ''}
-            onClick={() => onStep(s.n)}>
-            <i>{s.n}</i>
-            <span className="scm-run-ends">{shortName(ix, s.a)} → {shortName(ix, s.b)}</span>
-            <span className="scm-run-label">{s.l}</span>
-          </button>
-        </li>
-      ))}
-    </ol>
+    <div className={'scm-run-box' + (open ? '' : ' folded')}>
+      <button type="button" className="scm-run-toggle" aria-expanded={open} onClick={() => onOpen(!open)}>
+        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
+        <span>{t('Steps')} <b>{steps.length}</b></span>
+        {!open && now && <span className="scm-run-now">{now.n}. {shortName(ix, now.a)} → {shortName(ix, now.b)}: {now.l}</span>}
+      </button>
+      {open && (
+        <ol className="scm-run" ref={list} aria-label={t('Steps')}>
+          {steps.map((s) => (
+            <li key={s.n}>
+              <button type="button" aria-current={s.n === current ? 'step' : undefined} className={s.err ? 'err' : ''}
+                onClick={() => onStep(s.n)}>
+                <i>{s.n}</i>
+                <span className="scm-run-ends">{shortName(ix, s.a)} → {shortName(ix, s.b)}</span>
+                <span className="scm-run-label">{s.l}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 
@@ -685,7 +857,7 @@ function SystemPanel({ ix, scenarios, units }) {
         <dt>{t('Components and tables')}</dt><dd>{n('comp') + n('table')}</dd>
         <dt>{t('Scenarios')}</dt><dd>{scenarios.length}</dd>
       </dl>
-      <p className="muted">{t('Choose a scenario on the left to see its steps on the map. Double-click a container to open it in place.')}</p>
+      <p className="muted">{t('Choose a scenario above (S) to see its steps on the map. Double-click a container to open it in place; point at an element to see its connections.')}</p>
     </>
   );
 }

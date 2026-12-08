@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  c4Index, containersOf, edgePoint, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows, openState, readState,
+  c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
   resolve, scenariosAt, staticLinks, tasksAt, anchorOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
@@ -172,4 +172,44 @@ test('the state of the page lives in its address next to the app\'s own keys', (
   assert.equal(writeState('?project=p', { scenario: '', variant: 'main', step: 1, view: 'map', level: null }), '?project=p');
   assert.equal(readState('?view=nope&step=-2').view, 'map');
   assert.equal(readState('?view=nope&step=-2').step, 1);
+});
+
+test('each level draws only its own relations: parts are joined inside their container, anything else at the container', () => {
+  const all = layout(ix, openState(ix, 'components'));
+  const at = (id) => resolve(ix, all, id);
+  const detail = staticLinks(shop.scenarios, at);
+  const level = levelLinks(ix, shop.scenarios, at);
+  assert.ok(level.length < detail.length, level.length + ' of ' + detail.length);
+  for (const l of level) {
+    const a = ix.elements.get(l.a);
+    const b = ix.elements.get(l.b);
+    const part = (e) => e.kind === 'comp' || e.kind === 'table';
+    if (part(a) || part(b)) assert.equal(a.parent, b.parent, l.a + ' – ' + l.b + ' crosses a container part to part');
+  }
+  const apiDb = level.find((l) => l.a === 'api' && l.b === 'db');
+  assert.ok(apiDb, 'the API and the database are joined at the containers');
+  assert.deepEqual(linkKinds(apiDb), ['sql']);
+  assert.equal(apiDb.forward, true, 'the API calls the database');
+  assert.ok(level.some((l) => l.a === 'api/zam-ctl' && l.b === 'api/zam-svc'), 'parts of the API stay joined inside it');
+  // on the containers level there is nothing finer to lift: both lists are the same
+  const closed = layout(ix, openState(ix, 'containers'));
+  const atClosed = (id) => resolve(ix, closed, id);
+  assert.equal(levelLinks(ix, shop.scenarios, atClosed).length, staticLinks(shop.scenarios, atClosed).length);
+  // the detailed relations of one element: its own and those of everything inside it
+  const repo = focusLinks(ix, detail, 'api/repo');
+  assert.ok(repo.length > 0 && repo.every((l) => l.a === 'api/repo' || l.b === 'api/repo'));
+  assert.ok(repo.some((l) => l.a === 'db/orders' || l.b === 'db/orders'));
+  assert.ok(focusLinks(ix, detail, 'db').every((l) => l.a.startsWith('db') || l.b.startsWith('db')));
+  assert.deepEqual(focusLinks(ix, detail, null), []);
+  assert.deepEqual(linkKinds({}), ['call']);
+});
+
+test('the picker groups the scenarios and finds them by any words of their name or description', () => {
+  const groups = groupScenarios(shop.scenarios);
+  assert.deepEqual(groups.map((g) => g.group), ['Użytkownicy', 'Koszyk', 'Zamówienia', 'Obsługa']);
+  assert.deepEqual(groups[0].items.map((s) => s.id), ['rejestracja', 'logowanie', 'usuniecie-konta']);
+  assert.deepEqual(groupScenarios(shop.scenarios, 'webhook').flatMap((g) => g.items.map((s) => s.id)), ['platnosc']);
+  assert.deepEqual(groupScenarios(shop.scenarios, 'ZAMÓWIENIE anul').flatMap((g) => g.items.map((s) => s.id)), ['anulowanie']);
+  assert.deepEqual(groupScenarios(shop.scenarios, 'nic takiego'), []);
+  assert.deepEqual(groupScenarios([{ id: 'x', n: 'X' }]), [{ group: '', items: [{ id: 'x', n: 'X' }] }]);
 });

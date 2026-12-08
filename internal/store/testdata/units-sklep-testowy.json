@@ -436,6 +436,7 @@
   {
    "id": "rejestracja",
    "n": "Rejestracja",
+   "g": "Użytkownicy",
    "d": "Klient zakłada konto; adres zajęty kończy się błędem 409.",
    "v": "plan",
    "m": [],
@@ -622,6 +623,7 @@
   {
    "id": "logowanie",
    "n": "Logowanie",
+   "g": "Użytkownicy",
    "d": "Klient loguje się; zbyt wiele prób blokuje konto na 15 minut.",
    "v": "plan",
    "m": [],
@@ -797,6 +799,7 @@
   {
    "id": "usuniecie-konta",
    "n": "Usunięcie konta",
+   "g": "Użytkownicy",
    "d": "Klient usuwa konto; otwarte zamówienia blokują usunięcie.",
    "v": "plan",
    "m": [],
@@ -991,6 +994,7 @@
   {
    "id": "koszyk",
    "n": "Dodanie do koszyka",
+   "g": "Koszyk",
    "d": "Klient dodaje produkt; brak towaru odrzuca pozycję.",
    "v": "plan",
    "m": [],
@@ -1121,6 +1125,7 @@
   {
    "id": "zamowienie",
    "n": "Utworzenie zamówienia",
+   "g": "Zamówienia",
    "d": "Klient składa zamówienie z koszyka i przechodzi do płatności.",
    "v": "plan",
    "m": [],
@@ -1351,6 +1356,7 @@
   {
    "id": "platnosc",
    "n": "Opłacenie przez webhook",
+   "g": "Zamówienia",
    "d": "Bramka potwierdza płatność; zamówienie staje się opłacone, klient dostaje e-mail.",
    "v": "plan",
    "m": [],
@@ -1518,6 +1524,7 @@
   {
    "id": "edycja",
    "n": "Edycja zamówienia",
+   "g": "Zamówienia",
    "d": "Klient zmienia adres nieopłaconego zamówienia; równoległa zmiana daje konflikt.",
    "v": "plan",
    "m": [],
@@ -1672,6 +1679,7 @@
   {
    "id": "anulowanie",
    "n": "Anulowanie zamówienia",
+   "g": "Zamówienia",
    "d": "Klient anuluje zamówienie; opłacone wraca przez zwrot w tle.",
    "v": "plan",
    "m": [],
@@ -1846,6 +1854,7 @@
   {
    "id": "wysylka",
    "n": "Wysyłka przez obsługę",
+   "g": "Obsługa",
    "d": "Obsługa nadaje paczkę; kurier zwraca numer przesyłki, klient dostaje e-mail.",
    "v": "plan",
    "m": [],

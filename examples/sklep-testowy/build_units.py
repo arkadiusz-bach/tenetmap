@@ -6,7 +6,8 @@ The model is an ordinary model by services (get_units / put_units) with the fiel
   components and tables {id, n, k: comp|table, d, file, api, sql, test};
 - the root names the systems: systems [{id, n, d}];
 - a scenario has steps [{a, b, l, k: call|ret|async|self, d, http, sql, err, test}] where a and b are a service or
-  service/part, and frames [{t: alt|opt|bg, c, a, b}] over the numbers of the steps (1-based, inclusive).
+  service/part, frames [{t: alt|opt|bg, c, a, b}] over the numbers of the steps (1-based, inclusive), and g, the
+  group the scenario picker lists it under.
 
 The texts are the example's content, in Polish like the rest of the user's data. Run: python3 build_units.py
 """
@@ -133,13 +134,18 @@ Q = 'kolejka/topic'
 scenarios = []
 
 
+GROUPS = {'rejestracja': 'Użytkownicy', 'logowanie': 'Użytkownicy', 'usuniecie-konta': 'Użytkownicy', 'koszyk': 'Koszyk',
+          'zamowienie': 'Zamówienia', 'platnosc': 'Zamówienia', 'edycja': 'Zamówienia', 'anulowanie': 'Zamówienia',
+          'wysylka': 'Obsługa'}
+
+
 def scenario(id, n, d, steps, frames=(), after=None):
     # after: for each error branch (err), the number of the main step the branch leaves the main path after; the
     # first step of the branch carries it.
     for name, number in (after or {}).items():
         next(s for s in steps if s.get('err') == name)['after'] = number
     # m stays empty: the messages between functions of the System's own scenario pages; the steps carry this one.
-    scenarios.append({'id': id, 'n': n, 'd': d, 'v': 'plan', 'm': [], 'steps': steps, 'frames': list(frames)})
+    scenarios.append({'id': id, 'n': n, 'g': GROUPS[id], 'd': d, 'v': 'plan', 'm': [], 'steps': steps, 'frames': list(frames)})
 
 
 scenario('rejestracja', 'Rejestracja', 'Klient zakłada konto; adres zajęty kończy się błędem 409.', [
