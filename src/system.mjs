@@ -639,6 +639,45 @@ export function draftMarks(ix, changes) {
   return marks;
 }
 
+/**
+ * The marks of a draft on the model as it is now, for the view before approval: changed and removed addresses and
+ * 'inside' above them. Added elements are not in that model yet.
+ */
+export function draftMarksBefore(ix, changes) {
+  const marks = new Map();
+  for (const c of changes || []) if (c.change !== 'added') marks.set(c.address, c.change);
+  for (const c of changes || []) {
+    if (c.change === 'added') continue;
+    for (const p of unitParents(ix, c.address)) if (!marks.has(p)) marks.set(p, 'inside');
+  }
+  return marks;
+}
+
+/**
+ * What a draft does, element by element, for a sentence a person reads before deciding: the added, changed and
+ * removed elements with their kind and name; a changed one also with the fields it changes and, for the details of
+ * messages of a flow, the names of those messages.
+ */
+export function draftSummary(changes) {
+  const out = { added: [], changed: [], removed: [] };
+  for (const c of changes || []) {
+    const entry = { address: c.address, kind: c.kind, type: c.type, relation: c.relation, label: c.label || c.address };
+    if (c.change === 'changed') {
+      entry.fields = changeLines(c).map((l) => l.field);
+      const before = c.before?.unit?.details || {};
+      const after = c.after?.unit?.details || {};
+      const messages = [];
+      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+        for (const m of after[key] || before[key] || []) if (m?.label && !messages.includes(m.label)) messages.push(m.label);
+      }
+      if (messages.length) entry.messages = messages;
+    }
+    (out[c.change] || out.changed).push(entry);
+  }
+  return out;
+}
+
 // The fields of a change worth a line in the list, in the words of the model; unit holds the rest.
 const CHANGE_FIELDS = ['label', 'description', 'rationale', 'status', 'superseded_by', 'decided', 'parent', 'source', 'target', 'assumptions', 'type', 'relation'];
 

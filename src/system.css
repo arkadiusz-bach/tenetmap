@@ -1015,7 +1015,99 @@ main:has(> .sys-page) {
   font-size: 12.5px;
 }
 .sys-draft-close {
+  flex: none;
+}
+.sys-draft-spacer {
+  flex: 1 1 0;
+}
+.sys-draft-sentence {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.sys-draftbar .sys-draft-reason {
+  flex: 1 1 260px;
+}
+.sys-draft-numbers {
+  flex: none;
+}
+.sys-draft-legend {
+  font-size: 12px;
+}
+.sys-draft-legend .sys-chg.d-inside {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--sys-zal);
+}
+.sys-draft-view {
+  display: inline-flex;
   margin-left: auto;
+}
+.sys-draft-view .btn {
+  border-radius: 0;
+}
+.sys-draft-view .btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.sys-draft-view .btn:last-child {
+  border-radius: 0 6px 6px 0;
+  margin-left: -1px;
+}
+.sys-draftbar .btn.on {
+  background: var(--accentbg);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.sys-draft-compare {
+  max-height: 40vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.sys-draft-compare .sys-changes {
+  margin: 0;
+}
+.sys-draft-ask textarea {
+  flex: 1 1 260px;
+  min-width: 180px;
+  font: inherit;
+  resize: vertical;
+}
+/* the words over the marked elements of a diagram */
+.sys-canvas svg .sys-dtag {
+  font-size: 10.5px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+.sys-canvas svg .sys-dtag.d-added {
+  fill: var(--sys-plan);
+}
+.sys-canvas svg .sys-dtag.d-changed {
+  fill: var(--sys-zal);
+}
+.sys-canvas svg .sys-dtag.d-removed {
+  fill: var(--sys-red);
+}
+.sys-canvas svg .d-removed > .box,
+.sys-canvas svg .d-removed > rect.lane,
+.sys-canvas svg .d-removed > .arr {
+  stroke: var(--sys-red);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+.sys-canvas svg .d-removed > text:not(.sys-dtag) {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+@media (max-width: 800px) {
+  .sys-draft-view {
+    margin-left: 0;
+  }
 }
 .sys-status.s-pending {
   background: #ffecc4;

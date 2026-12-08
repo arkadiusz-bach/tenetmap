@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   anchorAddress, childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
-  workPeople, draftMarks, changeLines, filterAssumptions, systemTargets, findTargets,
+  workPeople, draftMarks, draftMarksBefore, draftSummary, changeLines, filterAssumptions, systemTargets, findTargets,
 } from '../src/system.mjs';
 import { workIndex, workLens, workMarks } from '../src/workMarks.mjs';
 
@@ -222,6 +222,30 @@ test('a draft marks what it adds and changes, and the places above them', () => 
     after: { label: 'Claim a task', unit: { v: 'kod', ref: 'a.go:1', i: 2 } },
   });
   assert.deepEqual(lines.map((l) => l.field), ['label', 'v', 'ref']);
+});
+
+test('before approval a draft marks what it changes and removes, not what it adds', () => {
+  const marks = draftMarksBefore(ix, [
+    { address: 'k-claim-2', change: 'removed' },
+    { address: 'x-agent-srv', change: 'added' },
+  ]);
+  assert.equal(marks.get('k-claim-2'), 'removed');
+  assert.equal(marks.get('f-claim'), 'inside');
+  assert.equal(marks.has('x-agent-srv'), false);
+});
+
+test('the summary of a draft names its elements and the messages whose details change', () => {
+  const summary = draftSummary([
+    { address: 'u-w', kind: 'node', type: 'service', change: 'added', label: 'Worker' },
+    { address: 'w-start', kind: 'node', type: 'diagram', change: 'changed', label: 'Start', fields: ['unit'],
+      before: { unit: { m: [1] } },
+      after: { unit: { m: [1], details: { 'k-1': [{ id: 'r', label: 'GET /v1/config', outcomes: [] }] } } } },
+    { address: 'f-old', kind: 'node', type: 'function', change: 'removed', label: 'Old' },
+  ]);
+  assert.deepEqual(summary.added.map((e) => e.label), ['Worker']);
+  assert.deepEqual(summary.changed[0].fields, ['details']);
+  assert.deepEqual(summary.changed[0].messages, ['GET /v1/config']);
+  assert.deepEqual(summary.removed.map((e) => e.address), ['f-old']);
 });
 
 test('assumptions of the project from the map keep their status and filter by it', () => {
