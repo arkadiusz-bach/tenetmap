@@ -24,12 +24,14 @@ import { scenarioExecution } from './executionGraph.mjs';
 import './scenarioExecution.css';
 import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
 import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
-import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt, panelOnLeft } from './systemTree.mjs';
+import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt, panelOnLeft, runsAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
+import './architectureDiagram.css';
+import './systemDiagram.css';
 
 // The System view: the project's model by services, from the overview of services and exchanges down to the
 // sequence of one step. The model comes from GET /api/projects/{id}/units; the place in it is the location hash
@@ -407,7 +409,7 @@ function InfoButton({ children }) {
   );
 }
 
-function PanCanvas({ width, height, overview = false, resetKey, focusLane, focusMessage, cameraStore, children }) {
+function PanCanvas({ width, height, overview = false, resetKey, focusLane, focusMessage, cameraStore, className = '', children }) {
   const page = useContext(FullPage);
   const full = Boolean(page);
   const box = useRef(null);
@@ -535,7 +537,7 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
   return (
     <div
       ref={box}
-      className={'sys-canvas' + (overview ? ' overview' : '') + (full ? ' full' : '')}
+      className={'sys-canvas' + (overview ? ' overview' : '') + (full ? ' full' : '') + (className ? ' ' + className : '')}
       onPointerDown={(ev) => {
         if (ev.target.closest('.sys-zoom') || ev.button !== 0) return;
         moved.current = false;
@@ -673,6 +675,27 @@ function SvgWork({ x, y, entry, w = 190 }) {
   );
 }
 
+function ArchitectureIcon({ icon: Icon, x, y, tone = 'var(--sys-diagram-active)' }) {
+  return (
+    <g className="sys-architecture-icon" style={{ '--sys-architecture-icon': tone }} aria-hidden="true">
+      <rect x={x} y={y} width="23" height="23" rx="6" />
+      <Icon x={x + 4.5} y={y + 4.5} width="14" height="14" />
+    </g>
+  );
+}
+
+function ArchitectureCaption({ x, y, width, title, detail, children, overview }) {
+  return (
+    <foreignObject className={'sys-architecture-caption' + (overview ? ' near' : '')} x={x} y={y} width={width} height={children ? 54 : 39}>
+      <div>
+        <strong>{title}</strong>
+        {detail && <span className={overview ? undefined : 'mono'}>{detail}</span>}
+        {children && <small>{children}</small>}
+      </div>
+    </foreignObject>
+  );
+}
+
 // ---------- the overview: services as blocks, exchanges as arrows
 function Overview({ ix, ctx }) {
   const marker = useId();
@@ -730,7 +753,7 @@ function Overview({ ix, ctx }) {
         const a = 't-' + s.id + '-' + th.id;
         procs.push(
           <g key={a} {...pick(a, { ...ctx, open: null })}>
-            <rect className="box soft near" x={s.x + 20} y={y} width={s.w - 40} height={rh - 6} rx="6" />
+            <rect className="box soft near sys-architecture-overview-thread" x={s.x + 20} y={y} width={s.w - 40} height={rh - 6} rx="6" />
             <text className="near" x={s.x + 30} y={y + 17} fontSize="12.5" fontWeight="600">{th.n}{th.par ? ' ⫴' : ''}</text>
             <text className="near mut" x={s.x + s.w - 30} y={y + 17} fontSize="11" textAnchor="end">
               {t('{count} functions', { count: (th.f || []).length })}
@@ -749,19 +772,22 @@ function Overview({ ix, ctx }) {
     const enters = Boolean(ctx.enter) && isProgram(s) && threads.length > 0;
     const address = 'u-' + s.id;
     const card = pick(address, { ...ctx, open: isProgram(s) ? ctx.open : null });
+    const work = ctx.work?.get(address);
+    const taskLabel = !work && count > 0 ? t('{count} tasks', { count }) : null;
+    const captionWidth = s.w - 52 - (enters ? 28 : 0) - (taskLabel ? taskLabel.length * 6 + 8 : 0);
     return (
       <g key={s.id} {...card} className={card.className + (trace.services.has(s.id) ? ' sys-related' : '')}>
-        <rect className={'box' + (ext ? ' external' : '') + boxClass(describe(ix, address))}
-          x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12} strokeDasharray={ext || lib ? '6 5' : undefined}
+        <rect className={'box sys-architecture-service' + (ext ? ' external' : '') + boxClass(describe(ix, address))}
+          x={s.x} y={s.y} width={s.w} height={s.h} rx="10" strokeDasharray={ext || lib ? '6 5' : undefined}
           role="button" tabIndex={0} aria-label={s.n} aria-pressed={ctx.sel === address}
           onKeyDown={(ev) => {
             if (ev.key !== 'Enter' && ev.key !== ' ') return;
             ev.preventDefault();
             card.onClick(ev);
           }} />
-        {!ext && <rect x={s.x} y={s.y} width="6" height={s.h} rx="3" fill={colorOf(s.id)} />}
-        <text className="near" x={s.x + 18} y={s.y + 28} fontSize={ext ? 15 : 17} fontWeight="700">{s.n}</text>
-        <text className="near mut" x={s.x + 18} y={s.y + 46} fontSize="11.5">{short(s.tech || '', Math.floor(s.w / 6.2))}</text>
+        <title>{[s.n, s.tech].filter(Boolean).join(' · ')}</title>
+        <g className="near"><ArchitectureIcon icon={ext ? Link2 : lib ? Layers : Waypoints} x={s.x + 12} y={s.y + 12} tone={colorOf(s.id)} /></g>
+        <ArchitectureCaption x={s.x + 44} y={s.y + 13} width={Math.max(1, captionWidth)} title={s.n} detail={s.tech} overview />
         <text className="farv" x={s.x + 12} y={s.y + Math.min(s.h / 2, 70)} style={{ fontSize: `calc(var(--fs, 30) * ${ext ? 0.8 : 1}px)` }} fontWeight="700">
           {s.sh || s.n}
         </text>
@@ -771,8 +797,8 @@ function Overview({ ix, ctx }) {
           </text>
         )}
         {enters && <EnterMark {...enterMarkAt(s, { top: 14, right: 8 })} address={'u-' + s.id} ctx={ctx} />}
-        {ctx.work?.get('u-' + s.id) ? <SvgWork x={s.x + s.w - 8} y={s.y - 11} entry={ctx.work.get('u-' + s.id)} />
-          : count > 0 && <text className="near acc" x={s.x + s.w - (enters ? 38 : 12)} y={s.y + 24} textAnchor="end" fontSize="11">{t('{count} tasks', { count })}</text>}
+        {work ? <SvgWork x={s.x + s.w - 8} y={s.y - 11} entry={work} />
+          : taskLabel && <text className="near acc" x={s.x + s.w - (enters ? 38 : 12)} y={s.y + 25} textAnchor="end" fontSize="11">{taskLabel}</text>}
         {procs}
       </g>
     );
@@ -780,8 +806,8 @@ function Overview({ ix, ctx }) {
   const W = Math.max(400, ...ix.services.filter((s) => s.x != null).map((s) => s.x + s.w + 40));
   const H = Math.max(300, ...ix.services.filter((s) => s.x != null).map((s) => s.y + s.h + 60));
   return (
-    <PanCanvas width={W} height={H} overview resetKey="overview">
-      <Arrowhead id={marker} />
+    <PanCanvas width={W} height={H} overview resetKey="overview" className="sys-architecture-diagram">
+      <Arrowhead id={marker} fill="var(--sys-architecture-wire)" size={6} />
       <Arrowhead id={marker + '-focus'} fill="var(--sys-focus)" size={5} />
       <g>{exchanges}</g>
       {blocks}
@@ -793,10 +819,11 @@ function Overview({ ix, ctx }) {
 function ServiceDiagram({ ix, s, process, ctx }) {
   const processes = process ? [process] : s.procs || [];
   if (!processes.length) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
-  const CW = 230, GAP = 56, CH = 70, CG = 18, TOP = 70, L = 30;
+  const CW = 230, GAP = 48, CH = 64, CG = 12, TOP = 77, L = 30;
+  const EMPTY_HEIGHT = 35;
   const pos = new Map();
   const selectedFunctions = new Set();
-  let maxY = TOP + 26;
+  let maxY = TOP + EMPTY_HEIGHT;
   let columns = 0;
   const groups = processes.map((p) => {
     const first = columns;
@@ -831,7 +858,8 @@ function ServiceDiagram({ ix, s, process, ctx }) {
     }
   }
   return (
-    <PanCanvas width={W} height={H} resetKey={process ? 'p-' + s.id + '-' + process.id : 'u-' + s.id} focusLane={ctx.focusLane}>
+    <PanCanvas width={W} height={H} resetKey={process ? 'p-' + s.id + '-' + process.id : 'u-' + s.id}
+      focusLane={ctx.focusLane} className="sys-architecture-diagram">
       {groups.map(({ p, lanes, left, width }) => (
         <g key={p.id} {...pick('p-' + s.id + '-' + p.id, ctx)}>
           <title>{p.n}</title>
@@ -843,19 +871,25 @@ function ServiceDiagram({ ix, s, process, ctx }) {
       {groups.flatMap(({ lanes }) => lanes).map(({ th, x }) => {
         const a = 't-' + s.id + '-' + th.id;
         const lane = pick(a, { ...ctx, open: null });
-        const related = ctx.sel !== a && (th.f || []).some((id) => relatedFunctions.has(id));
+        const functions = th.f || [];
+        const empty = functions.length === 0;
+        const related = ctx.sel !== a && functions.some((id) => relatedFunctions.has(id));
         return (
           <g key={th.id}>
             <g {...lane} className={lane.className + (related ? ' sys-related' : '')}>
               <title>{th.n}{th.par ? ' · ' + t('Concurrent executions') : ''}</title>
-              <rect className="lane sys-service-lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
-              <rect className="sys-service-lane-head" x={x - 10} y="38" width={CW + 20} height="27" rx="8" />
-              {th.par && <path className="sys-service-lane-icon" aria-hidden="true"
-                d={`M${x},48h10m-3,-3l3,3l-3,3m3,4h-10m3,-3l-3,3l3,3`} />}
-              <text x={x + (th.par ? 17 : 0)} y="58" fontSize="14" fontWeight="700">{short(th.n || th.id, th.par ? 24 : 26)}</text>
+              <rect className="lane sys-service-lane" x={x - 10} y="38" width={CW + 20}
+                height={empty ? TOP + EMPTY_HEIGHT - 28 : H - 56} rx="10" />
+              <rect className="sys-service-lane-head" x={x - 10} y="38" width={CW + 20} height="31" rx="8" />
+              <ArchitectureIcon icon={th.par ? ArrowLeftRight : Layers} x={x} y={42} tone="var(--sys-wire)" />
+              <text x={x + 30} y="58" fontSize="13" fontWeight="650">{short(th.n || th.id, 28)}</text>
               <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
+              {empty && <g className="sys-architecture-empty">
+                <rect x={x} y={TOP} width={CW} height={EMPTY_HEIGHT} rx="7" />
+                <text x={x + 12} y={TOP + 22} className="mut" fontSize="12">{t('No functions assigned.')}</text>
+              </g>}
             </g>
-            {(th.f || []).map((f) => {
+            {functions.map((f) => {
               const F = ix.fn.get(f);
               const p = pos.get(f);
               if (!F) return null;
@@ -864,15 +898,13 @@ function ServiceDiagram({ ix, s, process, ctx }) {
               return (
                 <g key={f}>
                   <g {...card} className={card.className + (ctx.sel !== 'f-' + f && relatedFunctions.has(f) ? ' sys-related' : '')}>
-                    <title>{F.entry ? t('Entry point:') + ' ' + F.entry : F.n}</title>
-                    <rect className={'box' + boxClass(describe(ix, 'f-' + f))} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
-                    <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
-                    <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, ctx.enter ? 25 : 30)}</text>
-                    <text x={p.x + 14} y={p.y + 42} fontSize="11" className="mut mono">{short(F.entry || '', ctx.enter ? 28 : 34)}</text>
-                    <text x={p.x + 14} y={p.y + 59} fontSize="11" className="mut">
+                    <title>{[F.n, F.entry && t('Entry point:') + ' ' + F.entry].filter(Boolean).join(' · ')}</title>
+                    <rect className={'box sys-architecture-function' + boxClass(describe(ix, 'f-' + f))} x={p.x} y={p.y} width={CW} height={CH} rx="8" />
+                    <ArchitectureIcon icon={SquareFunction} x={p.x + 10} y={p.y + 10} />
+                    <ArchitectureCaption x={p.x + 41} y={p.y + 9} width={CW - (ctx.enter ? 76 : 53)} title={F.n} detail={F.entry}>
                       {t('{count} steps', { count: (F.steps || []).length })}
-                      {count > 0 && <tspan className="acc">{' · ' + t('{count} tasks', { count })}</tspan>}
-                    </text>
+                      {count > 0 && <span className="sys-architecture-count">{' · ' + t('{count} tasks', { count })}</span>}
+                    </ArchitectureCaption>
                     <EnterMark {...enterMarkAt({ x: p.x, y: p.y, w: CW })} address={'f-' + f} ctx={ctx} />
                     <SvgWork x={p.x + CW - 6} y={p.y - 11} entry={ctx.work?.get('f-' + f)} />
                   </g>
@@ -1001,7 +1033,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
     i = j + 1;
   }
   return (
-    <PanCanvas width={W} height={H} resetKey={resetKey} cameraStore={cameraStore} focusMessage={activeMessage?.number}>
+    <PanCanvas className="sys-sequence-diagram" width={W} height={H} resetKey={resetKey} cameraStore={cameraStore} focusMessage={activeMessage?.number}>
       <Arrowhead id={marker} fill="var(--sys-wire, var(--ink))" />
       <Arrowhead id={focusMarker} fill="var(--sys-focus, var(--accent))" />
       {lanes.map((l) => {
@@ -2197,8 +2229,16 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const filters = useMemo(() => readFilters(hashQuery), [hashQuery]);
   const traceParams = new URLSearchParams(hashQuery);
   const onScenario = route.startsWith('w-');
-  const scenarioRoute = onScenario ? route : traceParams.get('flow');
+  const tracedFlow = traceParams.get('flow');
+  const scopedRuns = useMemo(() => runsAt(ix, route), [ix, route]);
+  const scopedRun = !tracedFlow && (scopedRuns.find(({ scenario }) => scenario.id === traceParams.get('scenario')) || scopedRuns[0]);
+  const scenarioView = traceParams.get('view');
+  const inRun = onScenario || Boolean(scopedRun && scenarioView !== 'structure');
+  const scenarioRoute = onScenario ? route : scopedRun ? 'w-' + scopedRun.scenario.id : tracedFlow;
   const scenario = scenarioRoute?.startsWith('w-') ? ix.scenario.get(scenarioRoute.slice(2)) : null;
+  const previousOrigin = traceParams.get('runFrom');
+  const runOrigin = scopedRun ? route : tracedFlow && /^[upt]-[\w.-]+$/.test(previousOrigin || '') && describe(ix, previousOrigin) ? previousOrigin : null;
+  const runAddress = runOrigin || scenarioRoute;
   const messages = useMemo(() => scenarioMessages(ix, scenario), [ix, scenario]);
   const activeMessage = messages.find((m) => {
     const [key, value] = scenarioMessageRef(m);
@@ -2210,18 +2250,18 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const exchangeContext = ix.exchange.get(traceParams.get('exchange'));
   const exchangeService = ix.service.has(traceParams.get('service')) ? traceParams.get('service') : '';
   const exchangeProtocol = traceParams.get('protocol') || '';
-  const composed = useMemo(() => scenarioExecution(ix, scenario), [ix, scenario]);
+  const composed = useMemo(() => scopedRun?.execution || scenarioExecution(ix, scenario), [ix, scenario, scopedRun]);
   const composedRows = useMemo(() => scenarioExecutionSequence(ix, composed, messages), [ix, composed, messages]);
   const messageRow = composedRows?.find((row) => row.message === activeMessage && row.kind === 'message');
-  const scenarioView = traceParams.get('view');
-  const showExecution = Boolean(onScenario && composed && (scenarioView === 'execution'
-    || (scenarioView !== 'sequence' && !activeMessage && !exchangeContext)));
-  const showComposedSequence = Boolean(onScenario && composedRows && !showExecution);
+  const showExecution = Boolean(inRun && composed && (scopedRun
+    ? scenarioView !== 'sequence' || !composedRows
+    : scenarioView === 'execution' || (scenarioView !== 'sequence' && !activeMessage && !exchangeContext)));
+  const showComposedSequence = Boolean(inRun && composedRows && !showExecution);
   const showComposed = showExecution || showComposedSequence;
   const composedView = showComposedSequence ? 'sequence' : 'execution';
   const executionStep = traceParams.get('runStep') || messageRow?.step?.id || (showComposedSequence ? activeMessage?.group : null);
   const executionScrolls = useMemo(() => new Map(), [pid, draft?.id, draft?.version]);
-  function traceQuery(message, result, destination = scenarioRoute) {
+  function traceQuery(message, result, destination = runAddress) {
     const q = new URLSearchParams();
     if (exchangeContext) {
       q.set('exchange', exchangeContext.id);
@@ -2229,7 +2269,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       if (exchangeProtocol) q.set('protocol', exchangeProtocol);
     }
     if (message) q.set(...scenarioMessageRef(message));
-    if (message && destination !== scenarioRoute) q.set('flow', scenarioRoute);
+    if (message && destination !== runAddress) {
+      q.set('flow', scenarioRoute);
+      if (runOrigin) q.set('runFrom', runOrigin);
+    }
+    if (runOrigin && destination === runOrigin && scenario) q.set('scenario', scenario.id);
     if (result) q.set('outcome', result);
     if (scenarioView) q.set('view', scenarioView);
     if (scenarioView && composed && executionStep) q.set('runStep', executionStep);
@@ -2374,7 +2418,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     q.set('runStep', address);
     setHashQuery(q.toString());
   }
-  function executionMessageQuery(message, result, address, destination = scenarioRoute) {
+  function executionMessageQuery(message, result, address, destination = runAddress) {
     const q = new URLSearchParams(traceQuery(message, result, destination));
     q.set('view', composedView);
     if (address) q.set('runStep', address);
@@ -2407,6 +2451,22 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     const q = new URLSearchParams(hashQuery);
     q.set('view', view);
     if (executionStep) q.set('runStep', executionStep);
+    setSel(null);
+    setHashQuery(q.toString());
+  }
+
+  function renderComposedRun() {
+    return <ExecutionFlow key={route + ':' + scenarioRoute} ix={ix} service={ix.service.get(composed.svc)} initialFunction={composed} ctx={ctx}
+      scenario={{ key: route + ':' + scenarioRoute + ':' + composedView, step: executionStep, scrolls: executionScrolls,
+        onPick: pickExecutionStep, onOpen: go, renderStep: renderExecutionStep,
+        outcome: selectedOutcome ? { from: messageRow?.step?.id || activeMessage.group, next: selectedOutcome.next || null } : null,
+        sequence: showComposedSequence ? { rows: composedRows, lanes: scenario.lanes || lanesOf([], messages),
+          activeMessage, onMessage: pickComposedMessage } : null }} />;
+  }
+  function selectRun(id) {
+    const q = new URLSearchParams(hashQuery);
+    for (const key of ['message', 'occurrence', 'outcome', 'runStep', 'closed']) q.delete(key);
+    q.set('scenario', id);
     setSel(null);
     setHashQuery(q.toString());
   }
@@ -2507,13 +2567,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         lead: !showComposed && messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
         crumbs: [['overview', t('Architecture')], ['scenarios', t('Scenarios')]],
         full: showComposed || messages.length > 0,
-        body: showComposed ? (
-          <ExecutionFlow key={route} ix={ix} service={ix.service.get(composed.svc)} initialFunction={composed} ctx={ctx}
-            scenario={{ key: route + ':' + composedView, step: executionStep, scrolls: executionScrolls, onPick: pickExecutionStep,
-              outcome: selectedOutcome ? { from: messageRow?.step?.id || activeMessage.group, next: selectedOutcome.next || null } : null,
-              sequence: showComposedSequence ? { rows: composedRows, lanes: s.lanes || lanesOf([], messages),
-                activeMessage, onMessage: pickComposedMessage } : null, onOpen: go, renderStep: renderExecutionStep }} />
-        ) : !messages.length ? (
+        body: showComposed ? renderComposedRun() : !messages.length ? (
           <section aria-label={t('Scenario details')}>
             <ElementState e={describe(ix, route)} />
             <ScenarioIntent scenario={s} />
@@ -2943,7 +2997,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           setSel(null);
           setHashQuery(traceQuery(messageId ? messages.find((m) => m.detail?.id === messageId) : null, outcomeId));
         }} />}
-      {pg.steps.length > 0 && orderLabel && (
+      {!scopedRun && pg.steps.length > 0 && orderLabel && (
         <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open} aria-label={orderLabel}
           title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
           <ListOrdered size={15} /> <span className="sys-tool-label">{orderLabel}</span>
@@ -2958,7 +3012,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   );
   return (
     <div className="sys-page" onClickCapture={(ev) => {
-      if (!activeMessage || onScenario || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+      if (!activeMessage || inRun || scopedRun || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
       const href = ev.target.closest?.('a')?.getAttribute('href');
       if (/^#[upftk]-[^?]+$/.test(href || '')) {
         ev.preventDefault();
@@ -2988,9 +3042,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             </a>
           </div>
         )}
-        {activeMessage && !onScenario && (
+        {activeMessage && !inRun && !scopedRun && (
           <div className="sys-scenario-return">
-            <a className="btn small" href={'#' + scenarioRoute + '?' + traceQuery(activeMessage, outcome)}>
+            <a className="btn small" href={'#' + runAddress + '?' + traceQuery(activeMessage, outcome)}>
               ← {t('Back to {scenario}', { scenario: scenario.n })} · {activeMessage.label}
             </a>
             {receiverOutcomes && !showMessage && <button type="button" className="btn small" onClick={() => {
@@ -3003,7 +3057,20 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
-              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Sequence }} route={route} ctx={ctx} go={activeMessage ? goFromMessage : go}
+              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Sequence }} route={route} ctx={ctx} go={activeMessage && !scopedRun ? goFromMessage : go}
+                scopedRun={scopedRun && showComposed ? renderComposedRun() : null}
+                scopedTools={scopedRun && <>
+                  {scopedRuns.length > 1 ? <select className="nl-run-picker" aria-label={t('Scenarios')}
+                    value={scenario.id} onChange={(event) => selectRun(event.target.value)}>
+                    {scopedRuns.map(({ scenario: run }) => <option key={run.id} value={run.id}>{run.n}</option>)}
+                  </select> : <a className="btn small" href={'#' + scenarioRoute}>{scenario.n}</a>}
+                  <span className="nl-views" role="group" aria-label={t('Diagram')}>
+                    <button type="button" className="btn small" aria-pressed={showExecution} onClick={() => changeScenarioView('execution')}>{t('Execution')}</button>
+                    {composedRows && messages.length > 0 && <button type="button" className="btn small" aria-pressed={showComposedSequence}
+                      onClick={() => changeScenarioView('sequence')}>{t('Sequence')}</button>}
+                    <button type="button" className="btn small" aria-pressed={!inRun} onClick={() => changeScenarioView('structure')}>{t('Structure')}</button>
+                  </span>
+                </>}
                 info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
                 tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} /><WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>

@@ -1,0 +1,77 @@
+:is(.sys-architecture-diagram, .sys-sequence-diagram, .ex-flow:is(.ex-scenario, [data-style='compact'])) {
+  --sys-diagram-paper: color-mix(in srgb, var(--surface) 63%, var(--sys-canvas));
+  --sys-diagram-track: color-mix(in srgb, var(--surface) 84%, var(--sys-canvas));
+  --sys-diagram-outline: color-mix(in srgb, var(--sys-card-outline) 40%, var(--line-strong));
+  --sys-diagram-wire: color-mix(in srgb, var(--sys-wire) 74%, var(--sys-diagram-track));
+  --sys-diagram-active: color-mix(in srgb, var(--sys-focus) 84%, var(--sys-wire));
+}
+
+.sys-canvas:is(.sys-architecture-diagram, .sys-sequence-diagram),
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-canvas {
+  background-color: var(--sys-diagram-paper);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--sys-grid) 55%, transparent) 0.65px, transparent 0.8px);
+  background-size: 15px 15px;
+}
+
+.sys-sequence-diagram svg .sys-sequence-participant:not(.is-connected) > .box {
+  fill: var(--sys-card);
+  stroke: var(--sys-diagram-outline);
+  stroke-width: 1;
+}
+
+.sys-sequence-diagram svg .life:not(.sys-sequence-focus) {
+  stroke: var(--sys-diagram-wire);
+  stroke-dasharray: none;
+  stroke-opacity: 0.65;
+}
+
+.sys-sequence-diagram svg .grp:not(.d-added, .d-changed) > .grpbox {
+  fill: color-mix(in srgb, var(--sys-card) 80%, transparent);
+  stroke: var(--sys-diagram-outline);
+  stroke-width: 0.8;
+}
+
+.sys-sequence-diagram svg .grp.hi:not(.d-added, .d-changed) > .grpbox {
+  fill: var(--sys-focus-bg);
+  stroke: var(--sys-diagram-active);
+  stroke-width: 1.2;
+}
+
+.sys-sequence-diagram svg .arr {
+  stroke: var(--sys-diagram-wire);
+  stroke-width: 1.25;
+}
+
+.sys-sequence-diagram svg [data-seq-number][aria-pressed='true'] > .arr {
+  stroke: var(--sys-diagram-active);
+  stroke-width: 1.7;
+}
+
+.nl-views .btn[aria-pressed='true'] {
+  border-color: var(--sys-focus);
+  background: var(--sys-focus-bg);
+  color: var(--sys-focus);
+}
+
+.nl-tools a.btn {
+  max-width: 100%;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.nl-tools a.btn:hover {
+  color: var(--sys-focus);
+}
+
+.nl-run-picker {
+  max-width: 100%;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}

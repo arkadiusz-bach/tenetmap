@@ -1432,6 +1432,7 @@
   "No entry of the history matches the filters.": "Żaden wpis historii nie pasuje do filtrów.",
   "No estimate": "Bez oszacowania",
   "No exchanges match the filters.": "Żadna wymiana nie pasuje do filtrów.",
+  "No functions assigned.": "Brak przypisanych funkcji.",
   "No group (top level)": "Bez grupy (najwyższy poziom)",
   "No grouping": "Bez grupowania",
   "No internal imports.": "Brak wewnętrznych importów.",

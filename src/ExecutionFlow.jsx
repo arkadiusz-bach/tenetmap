@@ -38,9 +38,10 @@ function cardLines(name, max = 22) {
 }
 
 function Card({ item, selected, title, mark, muted, type, style, composed, onPath, onPick }) {
-  const lines = cardLines(title, composed ? 28 : style === 'cards' || style === 'focus' ? 23 : 22);
+  const compact = composed || style === 'compact';
+  const lines = cardLines(title, compact ? 28 : style === 'cards' || style === 'focus' ? 23 : 22);
   const Icon = symbols[type];
-  const leading = composed ? 34 : style === 'cards' ? 40 : style === 'focus' ? 33 : 11;
+  const leading = compact ? 34 : style === 'cards' ? 40 : style === 'focus' ? 33 : 11;
   const label = !composed && style === 'lanes' ? typeLabel(type) : null;
   const middle = item.y + item.height / 2;
   const firstLine = label ? middle + 2 - (lines.length - 1) * 3 : middle + (lines.length === 1 ? 4 : -4);
@@ -101,7 +102,7 @@ function Arrow({ edge, marker, style, active, related }) {
   );
 }
 
-function StepLogic({ step }) {
+export function StepLogic({ step }) {
   const [open, setOpen] = useState(false);
   const opener = useRef(null);
   const dialog = useRef(null);
@@ -218,7 +219,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     || functions.find((fn) => fn.steps?.length) || functions[0];
   const [picked, setPicked] = useState(null);
   const [comparison, setComparison] = useState(comparisonStyle);
-  const style = comparison ?? DEFAULT_EXECUTION_STYLE;
+  const style = comparison ?? (scenario ? DEFAULT_EXECUTION_STYLE : 'compact');
+  const compact = Boolean(scenario) || style === 'compact';
   const canvas = useRef(null);
   const fn = defaultFunction;
   const model = useMemo(() => executionGraph(ix, fn, style), [ix, fn, style]);
@@ -324,10 +326,10 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
             {scenario?.sequence ? <ComposedSequence ix={ix} selected={item?.address} onStep={pickStep} {...scenario.sequence} /> : <svg className="ex-graph" width={model.width} height={model.height} viewBox={`0 0 ${model.width} ${model.height}`}
               style={{ '--ex-graph-width': model.width + 'px' }} aria-label={fn.n}>
               <defs>
-                <marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={scenario ? 5 : 7} markerHeight={scenario ? 5 : 7} orient="auto">
+                <marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={compact ? 5 : 7} markerHeight={compact ? 5 : 7} orient="auto">
                   <path d="M0 0L8 4L0 8Z" fill="var(--ex-wire, var(--sys-wire))" />
                 </marker>
-                <marker id={marker + '-spawn'} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={scenario ? 5 : 7} markerHeight={scenario ? 5 : 7} orient="auto">
+                <marker id={marker + '-spawn'} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={compact ? 5 : 7} markerHeight={compact ? 5 : 7} orient="auto">
                   <path d="M0 0L8 4L0 8Z" fill="var(--ex-active, var(--sys-focus))" />
                 </marker>
               </defs>
