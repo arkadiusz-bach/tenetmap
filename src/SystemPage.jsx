@@ -2046,9 +2046,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     for (const [change, word] of Object.entries(words)) {
       root.querySelectorAll('svg .d-' + change).forEach((g) => {
         if (!(g instanceof SVGGraphicsElement) || g.tagName.toLowerCase() !== 'g') return;
+        // The word sits over the shape of the element (its box, the box of a group of messages, its lane), not over
+        // everything the element draws.
+        const shape = g.querySelector(':scope > .box, :scope > .grpbox, :scope > rect.lane');
         let box;
         try {
-          box = g.getBBox();
+          box = (shape || g).getBBox();
         } catch {
           return;
         }

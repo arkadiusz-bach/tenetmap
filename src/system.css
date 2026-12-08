@@ -1131,6 +1131,16 @@ main:has(> .sys-page) {
   stroke: var(--sys-zal);
   stroke-width: 3;
 }
+.sys-canvas svg .d-added > .grpbox {
+  fill: var(--sys-planbg);
+  stroke: var(--sys-plan);
+  stroke-width: 2;
+}
+.sys-canvas svg .d-changed > .grpbox {
+  fill: var(--sys-zalbg);
+  stroke: var(--sys-zal);
+  stroke-width: 2;
+}
 .sys-canvas svg .d-inside > .box {
   stroke: var(--sys-zal);
   stroke-width: 1.6;
