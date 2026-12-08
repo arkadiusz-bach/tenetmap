@@ -2392,6 +2392,7 @@
   "decision: {name}": "decyzja: {name}",
   "describes": "opisuje",
   "description": "opis",
+  "details of messages": "szczegóły komunikatów",
   "details of the message {names}": {
     "few": "szczegóły komunikatów {names}",
     "many": "szczegóły komunikatów {names}",
@@ -2478,6 +2479,7 @@
   "only you change it": "zmieniasz ją tylko Ty",
   "open": "otwórz",
   "or": "lub",
+  "outcomes: {list}": "wyniki: {list}",
   "overwrite an existing file": "nadpisz istniejący plik",
   "owner/name": "właściciel/nazwa",
   "parent task": "zadanie nadrzędne",
@@ -2501,6 +2503,7 @@
   "pull requests": "pull requesty",
   "pull_request is the address of the pull request.": "pull_request to adres pull requesta.",
   "rationale": "uzasadnienie",
+  "receiver {name}": "odbiorca {name}",
   "record_result submits a result for review: it saves the result and checks for changed assumptions.": "Wynik do recenzji zgłasza record_result: zapisuje wynik i sprawdza zmiany założeń.",
   "refers to": "odwołuje się",
   "related tasks": "powiązane zadania",

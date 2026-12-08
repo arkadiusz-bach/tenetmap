@@ -626,11 +626,23 @@ export function groupAssumptions(ix, rows) {
  * Marks of a draft on the model it would leave: each added or changed address, and 'inside' on every element
  * above one, so a diagram shows where to look. Removed elements are gone from that model and stay in the list.
  */
+// The steps of a flow whose message details a change adds, changes or removes (unit.details is keyed by step).
+function changedDetails(c) {
+  const before = c.before?.unit?.details || {};
+  const after = c.after?.unit?.details || {};
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+}
+
 export function draftMarks(ix, changes) {
   const marks = new Map();
   for (const c of changes || []) {
     if (c.change === 'removed') continue;
     marks.set(c.address, c.change);
+  }
+  // A flow that changes only the details of its messages marks the steps those messages belong to.
+  for (const c of changes || []) {
+    if (c.change === 'changed') for (const key of changedDetails(c)) if (!marks.has(key)) marks.set(key, 'changed');
   }
   for (const c of changes || []) {
     if (c.change === 'removed') continue;
@@ -646,6 +658,9 @@ export function draftMarks(ix, changes) {
 export function draftMarksBefore(ix, changes) {
   const marks = new Map();
   for (const c of changes || []) if (c.change !== 'added') marks.set(c.address, c.change);
+  for (const c of changes || []) {
+    if (c.change === 'changed') for (const key of changedDetails(c)) if (!marks.has(key)) marks.set(key, 'changed');
+  }
   for (const c of changes || []) {
     if (c.change === 'added') continue;
     for (const p of unitParents(ix, c.address)) if (!marks.has(p)) marks.set(p, 'inside');
@@ -667,8 +682,7 @@ export function draftSummary(changes) {
       const before = c.before?.unit?.details || {};
       const after = c.after?.unit?.details || {};
       const messages = [];
-      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-        if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+      for (const key of changedDetails(c)) {
         for (const m of after[key] || before[key] || []) if (m?.label && !messages.includes(m.label)) messages.push(m.label);
       }
       if (messages.length) entry.messages = messages;

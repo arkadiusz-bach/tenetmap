@@ -1791,6 +1791,7 @@ const FIELD_WORDS = {
   superseded_by: () => t('replacement'), decided: () => t('date of the decision'), parent: () => t('place'),
   assumptions: () => t('assumptions'), m: () => t('messages'), lanes: () => t('participants'), steps: () => t('steps'),
   ref: () => t('place in the code'), v: () => t('state'), n: () => t('name'), as: () => t('assumptions'),
+  details: () => t('details of messages'),
 };
 const fieldWords = (e) => {
   if (e.messages?.length) {
@@ -1966,6 +1967,14 @@ const STATUS_NAMES = {
   rejected: t('Rejected'), superseded: t('Older version'),
 };
 
+// The details of the messages of a flow in words: each message with its receiver and its outcomes.
+const detailsText = (v, ix) => Object.values(v).flat().map((m) => {
+  const parts = ['„' + (m.label || m.id) + '”'];
+  if (m.receiver) parts.push(t('receiver {name}', { name: (ix && describe(ix, m.receiver)?.title) || m.receiver }));
+  if (m.outcomes?.length) parts.push(t('outcomes: {list}', { list: m.outcomes.map((o) => o.label || o.id).join(', ') }));
+  return parts.join(' · ');
+}).join('; ');
+const fieldValue = (field, v, ix) => (field === 'details' && v && typeof v === 'object' ? shortValue(detailsText(v, ix)) : shortValue(v));
 const shortValue = (v) => {
   if (v === undefined || v === null || v === '') return '—';
   const text = typeof v === 'string' ? v : JSON.stringify(v);
@@ -1995,8 +2004,8 @@ function DraftChanges({ ix, changes, onPick }) {
                   <dl className="sys-diff">
                     {lines.map((l) => (
                       <React.Fragment key={l.field}>
-                        <dt>{l.field}</dt>
-                        <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+                        <dt>{FIELD_WORDS[l.field] ? FIELD_WORDS[l.field]() : l.field}</dt>
+                        <dd><del>{fieldValue(l.field, l.before, ix)}</del> <ins>{fieldValue(l.field, l.after, ix)}</ins></dd>
                       </React.Fragment>
                     ))}
                   </dl>
