@@ -68,7 +68,7 @@ func DraftRow(p py.Dict) py.Dict {
 
 // ListDrafts lists drafts as rows (DraftRow), newest first, in pages; projectID nil lists those of every project.
 func ListDrafts(ctx context.Context, projectID any, q DraftQuery) (py.Dict, error) {
-	status, err := choice(ctx, q.Status, "status", DraftStates)
+	status, err := Choice(ctx, q.Status, "status", DraftStates)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +264,7 @@ type DraftRead struct {
 // (Page.Fitting), and a page that leaves some for the next one says so in note: a version written from one page
 // would drop the rest (leftOut refuses it).
 func ReadDraft(ctx context.Context, id any, q DraftRead) (py.Dict, error) {
-	part, err := choice(ctx, q.Part, "part", DraftParts)
+	part, err := Choice(ctx, q.Part, "part", DraftParts)
 	if err != nil {
 		return nil, err
 	}

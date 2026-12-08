@@ -1255,11 +1255,59 @@ func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, don
 // HistoryMin is what the work log of a task gets in an answer even beside a very long task.
 const HistoryMin = 3500
 
-// GetTask is one task with the map elements it is pinned to, any rules changed under it and its history: the last
-// entries that fit the budget of an answer, with history_total and, when earlier entries were left out,
-// earlier_cursor. With before, the earlier_cursor of the answer before, the answer is only the entries before
-// those, again the last that fit.
-func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict, error) {
+// What the lists beside a task may take in the answer that reads it: the elements it is pinned to, the assumptions
+// that changed under it, its pull requests and the drafts sent for it. Beside a long task they get less: what the
+// task and HistoryMin for the work log leave, each list in its turn.
+const TaskAnchorsBudget, TaskDriftBudget, TaskPullsBudget, TaskDraftsBudget = 2000, 3000, 3000, 2500
+
+// What stands around the entries of the work log in an answer (its keys), and around the rows of the lists beside the
+// task (their keys, their totals and the note that names the lists that were cut).
+const historyAround, besideAround = 100, 600
+
+// TaskParts are the lists beside a task that GetTask gives whole, in pages of their own.
+var TaskParts = []string{"anchors", "rules_drift", "pull_requests", "drafts"}
+
+// TaskList is a list an answer holds beside a task: all its rows, and the characters they may take there.
+type TaskList struct {
+	Key    string // one of TaskParts
+	Items  []any
+	Budget int
+}
+
+// TaskRead says what GetTask gives. Nil fields are not given.
+type TaskRead struct {
+	Earlier any // the earlier_cursor of the answer before: only the entries of the work log before those
+	Part    any // one of TaskParts: only that list, in pages (Page)
+	store.Page
+	// Beside reads the lists the caller keeps for the task, such as its pull requests; nil when it has none.
+	Beside func(task py.Dict) ([]TaskList, error)
+	// Reserve is the number of characters the caller puts into the answer afterwards, such as the instructions of a
+	// review: the work log leaves room for them.
+	Reserve int
+}
+
+// GetTask is one task within the budget of an answer: the task, the lists beside it (the elements it is pinned to,
+// the assumptions changed under it and those of the caller) and its work log. Each list holds the rows that fit its
+// own budget, with <list>_total when some were left out; note then names those lists, and Part gives one of them
+// whole, in pages. The log gets the room all that leaves: its last entries, with history_total and, when earlier
+// entries were left out, earlier_cursor. With Earlier, the earlier_cursor of the answer before, the answer is only
+// the entries before those, again the last that fit.
+//
+// The task and the last entry of its log always come whole, so the answer passes the budget only when these two
+// alone, with what the caller reserves, take about as much as it or more: the lists and the rest of the log give
+// way to them.
+func GetTask(ctx context.Context, projectID string, taskID any, q TaskRead) (py.Dict, error) {
+	part, err := store.Choice(ctx, q.Part, "part", TaskParts)
+	if err != nil {
+		return nil, err
+	}
+	onlyLog := q.Earlier != nil && q.Earlier != "" // only the work log, which then has the whole page
+	if part != "" && onlyLog {
+		return nil, invalid(ctx, "Give earlier_cursor for the work log or part for one of the lists, not both.")
+	}
+	if part == "" && (q.Limit != nil || (q.Cursor != nil && q.Cursor != "")) {
+		return nil, invalid(ctx, "limit and cursor read one of the lists, named by part; the work log reads with earlier_cursor.")
+	}
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -1274,27 +1322,23 @@ func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict
 			history = append(history, event)
 		}
 	}
-	whole := store.WholeTask(task)
-	only := before != nil && before != "" // only the log, which then has the whole page
-	budget := store.PageBudget
-	if !only {
-		// A long task leaves less room for its log, a short one more; some of the log always comes.
-		budget = max(store.PageBudget-store.Size(whole), HistoryMin)
+	only := func() py.Dict { // the head of an answer that is one part of the task
+		return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task_id", task.Value("id"))
 	}
-	page, earlier, err := store.Latest(ctx, history, before, budget)
-	if err != nil {
-		return nil, err
-	}
-	withHistory := func(result py.Dict) py.Dict {
+	withHistory := func(result py.Dict, budget int) (py.Dict, error) {
+		page, earlier, err := store.Latest(ctx, history, q.Earlier, budget)
+		if err != nil {
+			return nil, err
+		}
 		result.Set("history", page)
 		result.Set("history_total", int64(len(history)))
 		if earlier != "" {
 			result.Set("earlier_cursor", earlier)
 		}
-		return result
+		return result, nil
 	}
-	if only {
-		return withHistory(py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task_id", task.Value("id"))), nil
+	if onlyLog {
+		return withHistory(only(), store.PageBudget)
 	}
 	elements := elementsOf(data)
 	anchors := []any{}
@@ -1313,14 +1357,73 @@ func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict
 		}
 		anchors = append(anchors, entry)
 	}
-	result := withHistory(py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", whole,
-		"anchors", anchors))
 	drift, err := store.TaskDrift(ctx, data, task)
 	if err != nil {
 		return nil, err
 	}
-	if len(drift) > 0 {
-		result.Set("rules_drift", drift)
+	lists := []TaskList{{"anchors", anchors, TaskAnchorsBudget}, {"rules_drift", drift, TaskDriftBudget}}
+	if q.Beside != nil {
+		more, err := q.Beside(task)
+		if err != nil {
+			return nil, err
+		}
+		lists = append(lists, more...)
+	}
+	if part != "" {
+		var items []any
+		for _, list := range lists {
+			if list.Key == part {
+				items = list.Items
+			}
+		}
+		out := only()
+		out.Set("part", part)
+		return q.Page.Paged(ctx, out, part, items, store.PageBudget)
+	}
+	// The task comes whole, and the work log is promised HistoryMin and its last entry whole. The lists beside the
+	// task share what that leaves, each within its own budget and in its turn, so beside a long task or a long last
+	// entry they are shorter, down to no rows at all. A list that is empty is left out, but for the anchors, which
+	// every answer has.
+	whole := store.WholeTask(task)
+	result := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", whole)
+	fixed := store.Size(result) + q.Reserve + historyAround
+	least := HistoryMin
+	if n := len(history); n > 0 {
+		least = max(least, store.Size(history[n-1])+2)
+	}
+	beside := py.NewDict()
+	var cut []string
+	for _, list := range lists {
+		if len(list.Items) == 0 && list.Key != "anchors" {
+			continue
+		}
+		spare := store.ReadBudget - fixed - least - besideAround - store.Size(beside)
+		if len(list.Items) > 0 && store.Size(list.Items[0])+2 > spare { // not even its first row fits
+			beside.Set(list.Key, []any{})
+			beside.Set(list.Key+"_total", int64(len(list.Items)))
+		} else {
+			store.Shorten(beside, list.Key, list.Items, min(list.Budget, spare)) // one row also when it passes the list's budget
+		}
+		if store.Has(beside, list.Key+"_total") {
+			cut = append(cut, t(ctx, "{list} ({count} of {total})", i18n.P{"list": list.Key,
+				"count": len(store.List(beside, list.Key)), "total": len(list.Items)}))
+		}
+	}
+	if len(cut) > 0 {
+		beside.Set("note", t(ctx, "Lists cut to fit the answer: {lists}. get_task with part, the name of a list, gives that list whole, in pages.",
+			i18n.P{"lists": strings.Join(cut, ", ")}))
+	}
+	// A long task leaves less room for its log, a short one more, and so do the lists beside it and what the caller
+	// adds; some of the log always comes.
+	room := store.ReadBudget - fixed - store.Size(beside)
+	result.Set("anchors", beside.Value("anchors"))
+	if _, err := withHistory(result, max(min(store.PageBudget-store.Size(whole), room), HistoryMin)); err != nil {
+		return nil, err
+	}
+	for _, key := range beside.Keys() {
+		if key != "anchors" {
+			result.Set(key, beside.Value(key))
+		}
 	}
 	return result, nil
 }

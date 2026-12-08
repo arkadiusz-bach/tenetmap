@@ -50,7 +50,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return team.MoveTask(ctx, project, arg("task_id"), arg("actor"), arg("status"), arg("before"), "",
 			arg("expected_updated_at"))
 	case "team.get_task":
-		return team.GetTask(ctx, project, arg("task_id"), nil)
+		return team.GetTask(ctx, project, arg("task_id"), team.TaskRead{})
 	case "store.map_data":
 		return store.MapData(ctx, project)
 	case "store.claim_task":
