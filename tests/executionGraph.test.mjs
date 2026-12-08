@@ -52,11 +52,11 @@ test('style geometry keeps the same model and selection highlights the chosen br
     { id: 'k-cached', next: [] },
   ]);
   const fn = ix.fn.get('request');
-  const standard = executionGraph(ix, fn);
   const cards = executionGraph(ix, fn, 'cards');
   const lanes = executionGraph(ix, fn, 'lanes');
   const focus = executionGraph(ix, fn, 'focus');
-  assert.equal(new Set([standard.width, cards.width, lanes.width, focus.width]).size, 4);
+  assert.deepEqual(executionGraph(ix, fn), lanes);
+  assert.equal(new Set([cards.width, lanes.width, focus.width]).size, 3);
   assert.deepEqual(focus.arrows.map(({ from, to }) => [from, to]), cards.arrows.map(({ from, to }) => [from, to]));
   assert.match(cards.arrows.find(({ to }) => to === 'k-cached').d, /Q/);
   const trace = executionTrace(focus.arrows, 'k-cached');

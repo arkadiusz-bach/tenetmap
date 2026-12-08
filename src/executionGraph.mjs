@@ -1,7 +1,8 @@
 import { meetingEnds, stepAddress, threadOf } from './system.mjs';
 
+export const DEFAULT_EXECUTION_STYLE = 'lanes';
+
 const geometry = {
-  standard: { width: 164, height: 62, column: 34, row: 40, radius: 0 },
   cards: { width: 202, height: 49, column: 50, row: 47, radius: 9 },
   lanes: { width: 184, height: 61, column: 68, row: 62, radius: 4 },
   focus: { width: 202, height: 50, column: 58, row: 55, radius: 8 },
@@ -51,7 +52,7 @@ export function executionTrace(arrows, selected) {
   return { nodes, active };
 }
 
-export function executionGraph(ix, fn, style = 'standard') {
+export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
   const { width: CARD, height: CARD_HEIGHT, column: COLUMN_GAP, row: ROW_GAP, radius } = geometry[style];
   const path = (points) => svgPath(points, radius);
   const steps = fn?.steps || [];
@@ -97,7 +98,7 @@ export function executionGraph(ix, fn, style = 'standard') {
   const tracks = new Map(outerLinks.map((edge, i) => [edge, i]));
   const side = outerLinks.length ? 72 + 9 * (outerLinks.length - 1) : 0;
   const localWidth = columns * CARD + (columns - 1) * COLUMN_GAP + INSET * 2 + side;
-  const threadGap = style === 'lanes' ? 100 : style === 'standard' ? 58 : 68;
+  const threadGap = style === 'lanes' ? 100 : 68;
   const spawnAt = localWidth + threadGap;
   const remoteWidth = CARD + INSET * 2;
   const width = localWidth + (handoffs.length ? remoteWidth + threadGap : 0) + INSET * 2;
@@ -139,7 +140,7 @@ export function executionGraph(ix, fn, style = 'standard') {
         return { ...edge, d: path([[x, y], [x, startY], [track, startY], [track, arrival], ...end]), bend: true, backward: loop };
       }
       const mid = y + (endY - y) / 2;
-      return { ...edge, d: path([[x, y], [x, mid], [endX, mid], [endX, endY - 4]]), x: endX, y: mid - (style === 'standard' ? 5 : 8) };
+      return { ...edge, d: path([[x, y], [x, mid], [endX, mid], [endX, endY - 4]]), x: endX, y: mid - 8 };
     }),
     ...launched.map((item) => {
       const from = positions.get(item.from);

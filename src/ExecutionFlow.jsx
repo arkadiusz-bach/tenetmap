@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, CircleDot, PanelRightOp
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import { describe, functionMessages, threadOf } from './system.mjs';
-import { executionGraph, executionTrace } from './executionGraph.mjs';
+import { DEFAULT_EXECUTION_STYLE, executionGraph, executionTrace } from './executionGraph.mjs';
 import './executionFlow.css';
 import './executionStyleCards.css';
 import './executionStyleLanes.css';
@@ -22,7 +22,7 @@ const draftLabel = (mark) => ({ added: t('new'), changed: t('changed'), removed:
 
 function comparisonStyle() {
   const name = new URLSearchParams(location.search).get('flowStyle');
-  return Object.hasOwn(styles(), name) ? name : 'standard';
+  return Object.hasOwn(styles(), name) ? name : null;
 }
 
 // SVG cards stay at the same coordinates when a step opens. Keep the full label in the panel and for keyboard users.
@@ -36,7 +36,6 @@ function cardLines(name, max = 22) {
 }
 
 function Card({ item, selected, title, mark, muted, type, style, onPath, onPick }) {
-  const styled = style !== 'standard';
   const lines = cardLines(title, style === 'cards' || style === 'focus' ? 23 : 22);
   const Icon = symbols[type];
   const leading = style === 'cards' ? 40 : style === 'focus' ? 33 : 11;
@@ -44,10 +43,9 @@ function Card({ item, selected, title, mark, muted, type, style, onPath, onPick 
   const middle = item.y + item.height / 2;
   const firstLine = label ? middle + 2 - (lines.length - 1) * 3 : middle + (lines.length === 1 ? 4 : -4);
   return (
-    <g className={['ex-node', 'is-' + type, selected && 'is-selected', onPath && 'is-on-path',
-      mark && !styled && 'd-' + mark, muted && 'is-muted'].filter(Boolean).join(' ')}
-      data-ex-step={item.address} data-draft={styled ? mark : undefined} role="button" tabIndex={0}
-      aria-label={title} aria-description={styled ? draftLabel(mark) : undefined} aria-pressed={selected}
+    <g className={['ex-node', 'is-' + type, selected && 'is-selected', onPath && 'is-on-path', muted && 'is-muted'].filter(Boolean).join(' ')}
+      data-ex-step={item.address} data-draft={mark} role="button" tabIndex={0}
+      aria-label={title} aria-description={draftLabel(mark)} aria-pressed={selected}
       onClick={onPick} onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
@@ -56,27 +54,25 @@ function Card({ item, selected, title, mark, muted, type, style, onPath, onPick 
       }}>
       <title>{title}</title>
       <rect className="ex-node-box" x={item.x} y={item.y} width={item.width} height={item.height} rx="8" />
-      {styled && <>
-        <rect className="ex-node-icon-bg" x={item.x + 10} y={middle - 11} width="22" height="22" rx="6" />
-        <Icon className="ex-node-icon" x={item.x + 14} y={middle - 7} width="14" height="14" aria-hidden="true" />
-        <circle className="ex-port" cx={item.x + (type === 'handoff' ? 0 : item.width / 2)}
-          cy={type === 'handoff' ? middle : item.y} r="2.5" />
-        {type !== 'terminal' && type !== 'handoff' && <circle className="ex-port" cx={item.x + item.width / 2} cy={item.y + item.height} r="2.5" />}
-        {label && <text className="ex-node-type" x={item.x + leading} y={item.y + 13}>{label}</text>}
-        {draftLabel(mark) && <circle className="ex-draft-dot" cx={item.x + item.width - 9} cy={item.y + 9} r="3" />}
-      </>}
+      <rect className="ex-node-icon-bg" x={item.x + 10} y={middle - 11} width="22" height="22" rx="6" />
+      <Icon className="ex-node-icon" x={item.x + 14} y={middle - 7} width="14" height="14" aria-hidden="true" />
+      <circle className="ex-port" cx={item.x + (type === 'handoff' ? 0 : item.width / 2)}
+        cy={type === 'handoff' ? middle : item.y} r="2.5" />
+      {type !== 'terminal' && type !== 'handoff' && <circle className="ex-port" cx={item.x + item.width / 2} cy={item.y + item.height} r="2.5" />}
+      {label && <text className="ex-node-type" x={item.x + leading} y={item.y + 13}>{label}</text>}
+      {draftLabel(mark) && <circle className="ex-draft-dot" cx={item.x + item.width - 9} cy={item.y + 9} r="3" />}
       {lines.map((line, i) => <text className="ex-node-title" key={i}
         x={item.x + leading} y={firstLine + i * 16}>{line}</text>)}
     </g>
   );
 }
 
-function Lane({ x, width, height, title, alt, styled }) {
+function Lane({ x, width, height, title, alt }) {
   return (
     <>
       <rect className={'ex-lane' + (alt ? ' ex-lane-alt' : '')} x={x} y="12" width={width} height={height - 24} rx="8" />
-      {styled && <rect className={'ex-lane-head' + (alt ? ' ex-lane-head-alt' : '')}
-        x={x + 1} y="13" width={width - 2} height="24" rx="7" />}
+      <rect className={'ex-lane-head' + (alt ? ' ex-lane-head-alt' : '')}
+        x={x + 1} y="13" width={width - 2} height="24" rx="7" />
       <text className="ex-lane-title" x={x + 11} y="32">{title}</text>
     </>
   );
@@ -89,19 +85,19 @@ function Arrow({ edge, marker, style, active, related }) {
   return (
     <g>
       <path className={['ex-edge', edge.spawn && 'is-spawn', related && 'is-related', active && 'is-active'].filter(Boolean).join(' ')}
-        d={edge.d} markerEnd={`url(#${marker}${edge.spawn || (style !== 'standard' && active) ? '-spawn' : ''})`}>
+        d={edge.d} markerEnd={`url(#${marker}${edge.spawn || active ? '-spawn' : ''})`}>
         {label && <title>{label}</title>}
       </path>
       {pinned && <>
-        {style !== 'standard' && <rect className="ex-edge-label-bg" x={edge.x - pillWidth / 2}
-          y={edge.y - 11} width={pillWidth} height="17" rx="8.5" />}
+        <rect className="ex-edge-label-bg" x={edge.x - pillWidth / 2}
+          y={edge.y - 11} width={pillWidth} height="17" rx="8.5" />
         <text className="ex-edge-label" x={edge.x} y={edge.y}>{label}</text>
       </>}
     </g>
   );
 }
 
-function Details({ ix, fn, item, style, mark, onDetails, onEnter, back, onBack }) {
+function Details({ ix, fn, item, mark, onDetails, onEnter, back, onBack }) {
   if (!item) return null;
   const { address, target, meeting, step } = item;
   const detailAddress = meeting ? 's-' + meeting.id : address;
@@ -114,7 +110,7 @@ function Details({ ix, fn, item, style, mark, onDetails, onEnter, back, onBack }
       <header className="ex-detail-head" aria-live="polite">
         {thread && <span className="ex-context">{thread.n}</span>}
         <h3>{target ? target.n : step.n}</h3>
-        {style !== 'standard' && draftLabel(mark) && <span className="ex-context">{draftLabel(mark)}</span>}
+        {draftLabel(mark) && <span className="ex-context">{draftLabel(mark)}</span>}
       </header>
       <div className="ex-detail-body">
         {step && <Markdown className="sys-md">{step.d}</Markdown>}
@@ -131,7 +127,7 @@ function Details({ ix, fn, item, style, mark, onDetails, onEnter, back, onBack }
           </>
         )}
         {calls.length > 0 && (
-          <details className="ex-call-details" open={style === 'standard' ? true : undefined}>
+          <details className="ex-call-details">
             <summary>{t('Calls of the step')}</summary>
             <ol>
               {calls.map((call, i) => (
@@ -174,7 +170,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     || functions.find((fn) => fn.steps?.some((step) => Array.isArray(step.next) && step.next.length > 1))
     || functions.find((fn) => fn.steps?.length) || functions[0];
   const [picked, setPicked] = useState(null);
-  const [style, setStyle] = useState(comparisonStyle);
+  const [comparison, setComparison] = useState(comparisonStyle);
+  const style = comparison ?? DEFAULT_EXECUTION_STYLE;
   const canvas = useRef(null);
   const fn = defaultFunction;
   const model = useMemo(() => executionGraph(ix, fn, style), [ix, fn, style]);
@@ -200,13 +197,12 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     address: item.address, left: canvas.current.scrollLeft, top: canvas.current.scrollTop,
   });
   const knownOption = functions.some((entry) => entry.id === fn.id);
-  const styled = style !== 'standard';
   const markFor = (node) => ctx.marks?.get(node.meeting ? 's-' + node.meeting.id : node.address);
   function changeStyle(value) {
     const url = new URL(location.href);
     url.searchParams.set('flowStyle', value);
     history.replaceState(history.state, '', url);
-    setStyle(value);
+    setComparison(value);
   }
   const graphId = marker + '-diagram';
   return (
@@ -224,7 +220,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
           </select>
         </label>
         {model.thread?.proc?.n && <span className="ex-context">{model.thread.proc.n}</span>}
-        {styled && <div className="ex-styles" role="group" aria-label={t('Diagram style')}>
+        {comparison && <div className="ex-styles" role="group" aria-label={t('Diagram style')}>
           {Object.entries(styles()).map(([value, name]) => (
             <button type="button" className="btn small" key={value} data-flow-style={value}
               aria-pressed={style === value} onClick={() => changeStyle(value)}>{name}</button>
@@ -244,9 +240,9 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                   <path d="M0 0L8 4L0 8Z" fill="var(--ex-active, var(--sys-focus))" />
                 </marker>
               </defs>
-              <Lane x={16} width={model.localWidth} height={model.height} title={model.thread?.n || fn.n} styled={styled} />
+              <Lane x={16} width={model.localWidth} height={model.height} title={model.thread?.n || fn.n} />
               {model.launched.length > 0 && <Lane x={model.remoteX} width={model.remoteWidth}
-                height={model.height} title={t('Separate threads')} alt styled={styled} />}
+                height={model.height} title={t('Separate threads')} alt />}
               {model.arrows.map((edge) => <Arrow key={edge.from + ':' + edge.to} edge={edge} marker={marker} style={style}
                 active={trace.active.has(edge)} related={edge.from === item?.address || edge.to === item?.address} />)}
               {model.local.map((node, i) => {
@@ -261,7 +257,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                 mark={markFor(node)} onPick={() => pickStep(node.address)} />)}
             </svg>
           </div>
-          <Details ix={ix} fn={fn} item={item} style={style} mark={item && markFor(item)} onDetails={ctx.select} onEnter={enter} back={Boolean(navigation.back)} onBack={navigation.back} />
+          <Details ix={ix} fn={fn} item={item} mark={item && markFor(item)} onDetails={ctx.select} onEnter={enter} back={Boolean(navigation.back)} onBack={navigation.back} />
         </div>
       ) : <p className="sys-lead">{t('This function has no documented steps.')}</p>}
     </div>
