@@ -4,6 +4,7 @@ import { t } from './i18n.mjs';
 import { describe } from './system.mjs';
 import { outcomeContext } from './scenarioOutcome.mjs';
 import Markdown from './Markdown.jsx';
+import StepLogic from './StepLogic.jsx';
 import './scenarioMessage.css';
 
 export default function ScenarioMessage({ message, detail, ix, scenario, outcome, atReceiver = false, embedded = false, onOutcome, onOpen, onClose }) {
@@ -26,6 +27,7 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
   const selected = outcomes.find((item) => item.id === outcome);
   const next = describe(ix, selected?.next);
   const step = describe(ix, message.group);
+  const stepDescription = !embedded && !detail ? step : null;
   const { cause, sources, evidence } = outcomeContext(ix, selected);
 
   const close = () => {
@@ -81,7 +83,8 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
         )}
         <div className="scenario-message-result" aria-live="polite">
           {selected?.description && <p>{selected.description}</p>}
-          {!embedded && !detail && step?.text && <Markdown className="scenario-message-step">{step.text}</Markdown>}
+          {stepDescription?.step?.flow && <StepLogic key={stepDescription.address} step={stepDescription.step} />}
+          {stepDescription?.text && <Markdown className="scenario-message-step">{stepDescription.text}</Markdown>}
           {next && (
             <button type="button" className="scenario-message-next" onClick={() => onOpen(next.address)}>
               <ArrowRight size={14} aria-hidden="true" />

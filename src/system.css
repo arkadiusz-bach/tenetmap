@@ -799,6 +799,11 @@ main:has(> .sys-page) {
     z-index: 30;
   }
 }
+@media (max-width: 760px) {
+  .sys-page:has(> .sys-panel) > .sys-win {
+    visibility: hidden;
+  }
+}
 @media (min-width: 1101px) {
   .sys-panel.sys-panel-left {
     left: 0;

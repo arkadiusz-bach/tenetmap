@@ -18,6 +18,7 @@ import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import ScenarioMessage from './ScenarioMessage.jsx';
 import ExecutionFlow from './ExecutionFlow.jsx';
+import StepLogic from './StepLogic.jsx';
 import SequenceArrow from './SequenceArrow.jsx';
 import { scenarioExecutionSequence } from './scenarioExecutionSequence.mjs';
 import { scenarioExecution } from './executionGraph.mjs';
@@ -1579,7 +1580,13 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
         </div>
       )}
       {e.kind === 'scenario' && <ScenarioIntent scenario={ix.scenario.get(e.address.slice(2))} />}
-      {(e.text || e.kind !== 'scenario') && <><h5>{t('Description')}</h5><Markdown className="sys-desc sys-md">{e.text || ''}</Markdown></>}
+      {(e.text || e.kind !== 'scenario') && (
+        <>
+          <h5>{t('Description')}</h5>
+          {e.step?.flow && <StepLogic key={e.address} step={e.step} />}
+          <Markdown className="sys-desc sys-md">{e.text || ''}</Markdown>
+        </>
+      )}
       {e.run && <div className="sys-place">{t('Runs as: {where}', { where: e.run })}</div>}
       {e.where && <div className="sys-place">{t('Where: {where}', { where: e.where })}</div>}
       {e.entry && <div className="sys-place">{t('Entry point:')} <code>{e.entry}</code></div>}
