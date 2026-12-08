@@ -172,24 +172,18 @@ func TestListWorkShowsCanceledTasksOnlyWhenAsked(t *testing.T) {
 	if _, err := team.MoveTask(ctx, "orders", "t-retry", owner, "canceled", nil, "Not needed", nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	ids := func(items any) string {
+	ids := func(page py.Dict) string {
 		var out []string
-		list, _ := items.([]any)
-		for _, item := range store.Dicts(list) {
+		for _, item := range store.Dicts(store.List(page, "tasks")) {
 			out = append(out, py.Str(item.Value("id")))
 		}
 		return strings.Join(out, ",")
 	}
-	text, failed := tool(t, ctx, "Codex", "list_work")
-	if failed {
-		t.Fatal(text)
-	}
-	all, _ := ojson.LoadsPy([]byte(text))
+	all := answer(t, ctx, "Codex", "list_work")
 	if got := ids(all); strings.Contains(got, "t-retry") {
 		t.Fatalf("list_work without a status listed a canceled task: %s", got)
 	}
-	text, _ = tool(t, ctx, "Codex", "list_work", "status", "canceled")
-	canceled, _ := ojson.LoadsPy([]byte(text))
+	canceled := answer(t, ctx, "Codex", "list_work", "status", "canceled")
 	if got := ids(canceled); got != "t-retry" {
 		t.Fatalf("list_work with status canceled: %s", got)
 	}
@@ -251,8 +245,9 @@ func TestListWorkNeverTakesACompletedIterationAsTheCurrentOne(t *testing.T) {
 	if _, err := team.CompleteCycle(ctx, "orders", owner, py.NewDict("cycle_id", cycle.Value("id"))); err != nil {
 		t.Fatal(err)
 	}
-	if text, failed := tool(t, ctx, "Codex", "list_work", "cycle", "current"); failed || text != "[]" {
-		t.Fatalf("a completed iteration is current: %s", text)
+	if page := answer(t, ctx, "Codex", "list_work", "cycle", "current"); page.Value("total") != int64(0) ||
+		len(store.List(page, "tasks")) != 0 {
+		t.Fatalf("a completed iteration is current: %v", page)
 	}
 	text, _ := tool(t, ctx, "Codex", "list_work", "cycle", cycle.Value("id"))
 	if !strings.Contains(text, `"id": "t-cart"`) || strings.Contains(text, `"id": "t-auth"`) {
