@@ -207,7 +207,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const levels = navLevels(ix, route);
   const preview = peek && describe(ix, peek.address);
   return (
-    <div className="nl">
+    <div className={'nl' + (functionLevel || alsoStructure ? ' nl-execution' : '')}>
       <div className="nl-right" ref={right}
         onMouseOver={(ev) => {
           const address = peekAddress(ev.target);

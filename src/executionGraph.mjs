@@ -89,7 +89,7 @@ export function executionGraph(ix, fn) {
         const loop = to.row <= from.row;
         const arrival = loop ? to.y + CARD_HEIGHT / 2 - (edge.from === edge.to ? 10 : 0) : endY - 12;
         const end = loop ? `H${to.x + CARD + 4}` : `H${endX}V${endY - 4}`;
-        return { ...edge, d: `M${x},${y}V${startY}H${track}V${arrival}${end}`, x, y: startY + 9 };
+        return { ...edge, d: `M${x},${y}V${startY}H${track}V${arrival}${end}`, bend: true };
       }
       const mid = y + (endY - y) / 2;
       return { ...edge, d: `M${x},${y}V${mid}H${endX}V${endY - 4}`, x: endX, y: mid - 5 };

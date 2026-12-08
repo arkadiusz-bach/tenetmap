@@ -2869,7 +2869,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     : route.startsWith('w-') ? t('Messages in order') : null;
   const draftBar = data.proposal && <DraftBar pid={pid} ix={ix} data={data} draft={draft} setDraft={setDraft} before={before} setBefore={setBefore}
     onPick={(address, page) => selectAt(address, page)} />;
-  const compactReview = (onScenario && messages.some((m) => m.detail)) || activeMessage;
+  const compactReview = (navOn && route !== 'overview')
+    || (onScenario && messages.some((m) => m.detail)) || activeMessage;
   const serviceAt = route.startsWith('u-') ? route.slice(2) : pg.page?.service;
   const toolButtons = (
     <>

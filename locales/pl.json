@@ -2173,6 +2173,7 @@
   "Tokens: {input} in · {output} out · {cached} from the cache": "Tokeny: {input} wej. · {output} wyj. · {cached} z pamięci podręcznej",
   "Tool": "Narzędzie",
   "Top to bottom": "Z góry na dół",
+  "Transitions": "Przejścia",
   "Trash": "Kosz",
   "Trash ({count})": "Kosz ({count})",
   "Triage": "Triaż",

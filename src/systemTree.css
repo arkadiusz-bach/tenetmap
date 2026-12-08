@@ -41,6 +41,12 @@
   display: inline-flex;
   gap: 2px;
 }
+.nl-execution .nl-tools .worklens {
+  display: none;
+}
+.nl-execution .nl-tools .worklens-menu {
+  display: inline-flex;
+}
 .nl-diagram,
 .nl-stage {
   position: relative;

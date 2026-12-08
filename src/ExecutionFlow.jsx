@@ -42,6 +42,7 @@ function Details({ ix, fn, item, onDetails, onEnter, back, onBack }) {
   const d = describe(ix, detailAddress);
   const thread = target ? threadOf(ix, target.svc, target.th) : threadOf(ix, fn.svc, fn.th);
   const calls = step ? functionMessages(fn, d?.number) : [];
+  const transitions = Array.isArray(step?.next) ? step.next.filter((connection) => connection?.label) : [];
   return (
     <aside className="ex-detail" aria-label={t('Description')}>
       <header className="ex-detail-head" aria-live="polite">
@@ -52,6 +53,16 @@ function Details({ ix, fn, item, onDetails, onEnter, back, onBack }) {
         {step && <Markdown className="sys-md">{step.d}</Markdown>}
         {step?.dec && <p><strong>{step.dec}</strong></p>}
         {target && <Markdown className="sys-md">{meeting.t || target.goal}</Markdown>}
+        {transitions.length > 0 && (
+          <>
+            <h4>{t('Transitions')}</h4>
+            <ul>
+              {transitions.map((connection) => (
+                <li key={connection.to}>{connection.label} → {describe(ix, connection.to)?.title}</li>
+              ))}
+            </ul>
+          </>
+        )}
         {calls.length > 0 && (
           <>
             <h4>{t('Calls of the step')}</h4>
@@ -93,7 +104,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
   ), [ix, service, process, thread]);
   const functions = groups.flatMap((group) => group.functions);
   const defaultFunction = initialFunction
-    || functions.find((fn) => fn.steps?.some((step) => step.next?.length > 1))
+    || functions.find((fn) => fn.steps?.some((step) => Array.isArray(step.next) && step.next.length > 1))
     || functions.find((fn) => fn.steps?.length) || functions[0];
   const [picked, setPicked] = useState(null);
   const canvas = useRef(null);
@@ -161,8 +172,10 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                 <g key={edge.from + ':' + edge.to}>
                   <path className={'ex-edge' + (edge.spawn ? ' is-spawn' : '') +
                     ([edge.from, edge.to].includes(item?.address) ? ' is-related' : '')} d={edge.d}
-                    markerEnd={`url(#${marker}${edge.spawn ? '-spawn' : ''})`} />
-                  {edgeTitle(edge) && (
+                    markerEnd={`url(#${marker}${edge.spawn ? '-spawn' : ''})`}>
+                    {edgeTitle(edge) && <title>{edgeTitle(edge)}</title>}
+                  </path>
+                  {!edge.bend && edgeTitle(edge) && (
                     <text className="ex-edge-label" x={edge.x} y={edge.y}>
                       {edgeTitle(edge)}
                     </text>
