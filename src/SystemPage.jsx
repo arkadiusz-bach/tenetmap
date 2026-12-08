@@ -1007,7 +1007,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
     return n;
   });
   const projectNavigation = (
-    <section className="navgroup sys-navgroup" aria-label={t('Project')}>
+    <>
       <div className="sys-architecture-link">
         {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current))}
         {data && rows.length > 1 && (
@@ -1063,11 +1063,11 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
       {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
       {projectLinks}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-    </section>
+    </>
   );
   return (
     <>
-      {projectNavigation}
+      {renderGroup('project-pages', t('Project'), projectNavigation)}
       {renderGroup('knowledge-changes', t('Knowledge and changes'), <>
         {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
         {item('verification', ListChecks, t('Verification with the code'), c.unverified)}

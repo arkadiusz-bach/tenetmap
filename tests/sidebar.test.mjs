@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { bundle } from './render.mjs';
 import { PAGES } from '../src/shell/pages.mjs';
 
-// The rows of the side menu stay on one line. The navigation for the selected project is between Workspace and Knowledge.
+// The rows of the side menu stay on one line. The current project's links precede the workspace links.
 const css = readFileSync(new URL('../src/shell/shell.css', import.meta.url), 'utf8');
 const pl = JSON.parse(readFileSync(new URL('../locales/pl.json', import.meta.url), 'utf8'));
 const rule = (selector) => {
@@ -48,17 +48,19 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
 export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, {
-  ...props, renderProjectNav: (_tasks, _links, renderGroup) =>
-    renderGroup('knowledge-changes', 'Knowledge and changes', React.createElement('a', { href: '#assumptions' }, 'Assumptions')),
+  ...props, renderProjectNav: (taskLink, _links, renderGroup) => React.createElement(React.Fragment, {},
+    renderGroup('project-pages', 'Project', taskLink),
+    renderGroup('knowledge-changes', 'Knowledge and changes', React.createElement('a', { href: '#assumptions' }, 'Assumptions'))),
 }));
 `);
   const markup = html({ page: 'board', counts: {}, onNavigate() {} });
   const groups = [...markup.matchAll(/<button type="button" class="sh-side-group"([^>]*)>[\s\S]*?<span>([^<]*)<\/span><\/button>/g)]
     .map(([, attributes, text]) => [text, attributes.match(/aria-controls="([^"]*)"/)?.[1]]);
   assert.deepEqual(groups, [
-    ['Workspace', 'sidebar-group-workspace'],
+    ['Project', 'sidebar-group-project-pages'],
     ['Knowledge and changes', 'sidebar-group-knowledge-changes'],
     ['Knowledge', 'sidebar-group-knowledge'],
+    ['Workspace', 'sidebar-group-workspace'],
   ]);
   for (const [, id] of groups) assert.ok(markup.includes('id="' + id + '"'));
 });
@@ -89,16 +91,16 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
 export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, {
-  ...props, renderProjectNav: (taskLink, others) => <section className="sys-navgroup">
+  ...props, renderProjectNav: (taskLink, others, renderGroup) => renderGroup('project-pages', 'Project', <>
     <button>Architecture</button>{taskLink}<button>Scenarios</button>{others}
-  </section>,
+  </>),
 }));
 `);
   const markup = html({ page: 'system', counts: {}, onNavigate() {} });
   const workspace = markup.indexOf('id="sidebar-group-workspace"');
-  const project = markup.indexOf('sys-navgroup');
+  const project = markup.indexOf('id="sidebar-group-project-pages"');
   const knowledge = markup.indexOf('aria-controls="sidebar-group-knowledge"');
-  assert.ok(workspace > 0 && workspace < project && project < knowledge, 'workspace, project, knowledge');
+  assert.ok(project > 0 && project < knowledge && knowledge < workspace, 'project, knowledge, workspace');
   const projectNav = markup.slice(project, knowledge);
   assert.ok(projectNav.indexOf('Architecture') < projectNav.indexOf('>Tasks<'));
   assert.ok(projectNav.indexOf('>Tasks<') < projectNav.indexOf('Scenarios'));

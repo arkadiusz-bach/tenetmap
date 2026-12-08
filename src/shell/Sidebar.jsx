@@ -100,9 +100,9 @@ export default function Sidebar({
       </div>
       <div className="sidebar-scroll">
         <div className="navgroup">{pagesOfGroup('top').map(({ key }) => link(key))}</div>
-        {renderGroup('workspace', t('Workspace'), pagesOfGroup('workspace').map(({ key }) => link(key)))}
         {!emptyWorkspace && renderProjectNav?.(link('board'), projectLinks, renderGroup)}
         {renderGroup('knowledge', t('Knowledge'), pagesOfGroup('knowledge').map(({ key }) => link(key)))}
+        {renderGroup('workspace', t('Workspace'), pagesOfGroup('workspace').map(({ key }) => link(key)))}
       </div>
       <div className="sidefoot">
         {pagesOfGroup('footer').map(({ key }) => key).filter((key) => key !== 'settings' || !emptyWorkspace).map(link)}
