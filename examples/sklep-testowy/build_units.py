@@ -1,0 +1,383 @@
+"""Builds internal/store/testdata/units-sklep-testowy.json, the model of the test shop ("Sklep testowy") for the scenario map (src/ScenarioMapPage.jsx).
+
+The model is an ordinary model by services (get_units / put_units) with the fields the scenario map reads:
+
+- a service has c4 (person, ext or cont), sys (the system boundary a container belongs to) and parts, its
+  components and tables {id, n, k: comp|table, d, file, api, sql, test};
+- the root names the systems: systems [{id, n, d}];
+- a scenario has steps [{a, b, l, k: call|ret|async|self, d, http, sql, err, test}] where a and b are a service or
+  service/part, and frames [{t: alt|opt|bg, c, a, b}] over the numbers of the steps (1-based, inclusive).
+
+The texts are the example's content, in Polish like the rest of the user's data. Run: python3 build_units.py
+"""
+import json
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The Go and the frontend tests read the model, so it lives with their tables.
+OUT = os.path.join(HERE, '..', '..', 'internal', 'store', 'testdata', 'units-sklep-testowy.json')
+
+
+def svc(id, n, c4, tech, d, x, y, k='usluga', sys=None, parts=(), w=260, h=110):
+    s = {'id': id, 'n': n, 'k': k, 'c4': c4, 'tech': tech, 'd': d, 'x': x, 'y': y, 'w': w, 'h': h, 'as': [], 'procs': []}
+    if sys:
+        s['sys'] = sys
+    if parts:
+        s['parts'] = list(parts)
+    return s
+
+
+def comp(id, n, d, file=None, api=None, test=None):
+    p = {'id': id, 'n': n, 'k': 'comp', 'd': d}
+    if file:
+        p['file'] = file
+    if api:
+        p['api'] = api
+    if test:
+        p['test'] = test
+    return p
+
+
+def table(id, n, d, sql):
+    return {'id': id, 'n': n, 'k': 'table', 'd': d, 'sql': sql, 'file': 'db/migrations/' + id + '.sql'}
+
+
+def step(a, b, l, k='call', d='', http=None, sql=None, err=None, test=None):
+    s = {'a': a, 'b': b, 'l': l, 'k': k, 'd': d}
+    for key, value in (('http', http), ('sql', sql), ('err', err), ('test', test)):
+        if value:
+            s[key] = value
+    return s
+
+
+def ret(a, b, l, d='', http=None, err=None):
+    return step(a, b, l, 'ret', d, http=http, err=err)
+
+
+services = [
+    svc('klient', 'Klient', 'person', 'Osoba', 'Kupuje w sklepie: zakłada konto, zbiera koszyk, płaci i śledzi zamówienia.',
+        60, 0, k='zewn'),
+    svc('obsluga', 'Obsługa sklepu', 'person', 'Osoba', 'Pracownik sklepu: przegląda zamówienia, nadaje paczki, '
+        'odpowiada klientom.', 820, 0, k='zewn'),
+    svc('web', 'Sklep web', 'cont', 'React, SPA', 'Strona sklepu w przeglądarce klienta.', 60, 210, sys='sklep', parts=[
+        comp('rejestracja', 'RegisterPage', 'Formularz zakładania konta z walidacją adresu i hasła.',
+             'web/src/pages/RegisterPage.tsx', test='web/src/pages/RegisterPage.test.tsx'),
+        comp('logowanie', 'LoginPage', 'Logowanie e-mailem i hasłem, obsługa błędnych danych.', 'web/src/pages/LoginPage.tsx'),
+        comp('konto', 'AccountPage', 'Ustawienia konta i usunięcie konta.', 'web/src/pages/AccountPage.tsx'),
+        comp('koszyk', 'CartPage', 'Koszyk z listą pozycji i sumą.', 'web/src/pages/CartPage.tsx',
+             test='web/src/pages/CartPage.test.tsx'),
+        comp('kasa', 'CheckoutPage', 'Adres, sposób dostawy i przejście do płatności.', 'web/src/pages/CheckoutPage.tsx'),
+        comp('zamowienia', 'OrdersPage', 'Historia zamówień klienta, edycja i anulowanie.', 'web/src/pages/OrdersPage.tsx'),
+        comp('klient-api', 'apiClient', 'Wspólny klient HTTP: dokleja token sesji, zamienia błędy na komunikaty.',
+             'web/src/api/client.ts'),
+    ]),
+    svc('panel', 'Panel obsługi', 'cont', 'React, SPA', 'Aplikacja wewnętrzna dla obsługi sklepu.', 820, 210, sys='sklep',
+        parts=[
+            comp('lista', 'OrdersAdminPage', 'Lista zamówień do wysłania z filtrami.', 'admin/src/pages/OrdersAdminPage.tsx'),
+            comp('wysylka', 'ShippingForm', 'Formularz nadania paczki: wymiary, waga, kurier.', 'admin/src/pages/ShippingForm.tsx'),
+        ]),
+    svc('api', 'API sklepu', 'cont', 'Go, REST', 'Jedyne wejście do danych sklepu: konta, koszyki, zamówienia, płatności.',
+        440, 400, sys='sklep', parts=[
+            comp('auth-ctl', 'AuthController', 'POST /auth/register, /auth/login, /auth/logout.', 'api/http/auth.go',
+                 api='POST /auth/*', test='api/http/auth_test.go'),
+            comp('konto-ctl', 'AccountController', 'DELETE /account.', 'api/http/account.go', api='DELETE /account'),
+            comp('koszyk-ctl', 'CartController', 'POST /cart/items, GET /cart.', 'api/http/cart.go', api='/cart'),
+            comp('zam-ctl', 'OrderController', 'POST /orders, PATCH /orders/{id}, POST /orders/{id}/cancel, '
+                 'POST /orders/{id}/shipment.', 'api/http/orders.go', api='/orders', test='api/http/orders_test.go'),
+            comp('webhook-ctl', 'PaymentWebhook', 'POST /payments/webhook: przyjmuje zdarzenia bramki, sprawdza podpis.',
+                 'api/http/webhook.go', api='POST /payments/webhook', test='api/http/webhook_test.go'),
+            comp('auth-svc', 'AuthService', 'Hasła (argon2), sesje, tokeny.', 'api/auth/service.go'),
+            comp('koszyk-svc', 'CartService', 'Reguły koszyka: dostępność, limity, ceny.', 'api/cart/service.go'),
+            comp('zam-svc', 'OrderService', 'Stany zamówienia: nowe → opłacone → wysłane, edycja i anulowanie.',
+                 'api/orders/service.go', test='api/orders/service_test.go'),
+            comp('plat-svc', 'PaymentService', 'Rozmowa z bramką płatności, zwroty.', 'api/payments/service.go'),
+            comp('repo', 'Repository', 'Zapytania SQL do bazy, transakcje.', 'api/store/repository.go'),
+            comp('zdarzenia', 'EventPublisher', 'Publikuje zdarzenia domenowe do kolejki (outbox).', 'api/events/publisher.go'),
+        ]),
+    svc('cache', 'Cache sesji', 'cont', 'Redis', 'Sesje zalogowanych klientów i limity prób logowania.', 60, 400, sys='sklep',
+        k='baza'),
+    svc('db', 'Baza danych', 'cont', 'PostgreSQL', 'Konta, koszyki, zamówienia i płatności.', 60, 590, sys='sklep', k='baza',
+        parts=[
+            table('users', 'users', 'Konta klientów.', 'id, email UNIQUE, password_hash, deleted_at'),
+            table('carts', 'carts', 'Koszyki z pozycjami.', 'id, user_id, items JSONB, updated_at'),
+            table('orders', 'orders', 'Zamówienia i ich stan.', 'id, user_id, status, total, address, version'),
+            table('order_items', 'order_items', 'Pozycje zamówień.', 'order_id, product_id, qty, price'),
+            table('payments', 'payments', 'Płatności i zwroty.', 'id, order_id, provider_id UNIQUE, status, amount'),
+            table('outbox', 'outbox', 'Zdarzenia do wysłania w tej samej transakcji.', 'id, topic, payload, sent_at'),
+        ]),
+    svc('kolejka', 'Kolejka zdarzeń', 'cont', 'RabbitMQ', 'Zdarzenia zamówień dla procesów w tle.', 440, 590, sys='sklep',
+        k='baza', parts=[
+            comp('topic', 'order-events', 'Temat zdarzeń: OrderPaid, OrderCancelled, OrderShipped, AccountDeleted.'),
+        ]),
+    svc('worker', 'Worker zamówień', 'cont', 'Go, proces w tle', 'Wysyła e-maile, zamawia kuriera, robi zwroty.',
+        820, 590, sys='sklep', parts=[
+            comp('konsument', 'OrderEventsConsumer', 'Czyta order-events i rozdziela zdarzenia.', 'worker/consumer.go',
+                 test='worker/consumer_test.go'),
+            comp('mailer', 'MailSender', 'Szablony i wysyłka e-maili.', 'worker/mail.go'),
+            comp('kurier-svc', 'ShippingService', 'Zamawia odbiór paczki u kuriera.', 'worker/shipping.go'),
+        ]),
+    svc('platnosci', 'Bramka płatności', 'ext', 'System zewnętrzny', 'Przyjmuje płatności kartą i BLIK, wysyła webhooki.',
+        1240, 400, k='zewn'),
+    svc('email', 'Dostawca e-mail', 'ext', 'System zewnętrzny', 'Wysyła e-maile transakcyjne.', 1240, 590, k='zewn'),
+    svc('kurier', 'Kurier', 'ext', 'System zewnętrzny', 'API przewoźnika: odbiór paczki i numer przesyłki.', 1240, 760,
+        k='zewn'),
+]
+
+K, O = 'klient', 'obsluga'
+W = lambda p: 'web/' + p
+A = lambda p: 'api/' + p
+D = lambda p: 'db/' + p
+R = lambda p: 'worker/' + p
+Q = 'kolejka/topic'
+
+scenarios = []
+
+
+def scenario(id, n, d, steps, frames=(), after=None):
+    # after: for each error branch (err), the number of the main step the branch leaves the main path after; the
+    # first step of the branch carries it.
+    for name, number in (after or {}).items():
+        next(s for s in steps if s.get('err') == name)['after'] = number
+    # m stays empty: the messages between functions of the System's own scenario pages; the steps carry this one.
+    scenarios.append({'id': id, 'n': n, 'd': d, 'v': 'plan', 'm': [], 'steps': steps, 'frames': list(frames)})
+
+
+scenario('rejestracja', 'Rejestracja', 'Klient zakłada konto; adres zajęty kończy się błędem 409.', [
+    step(K, W('rejestracja'), 'Wypełnia formularz', d='Klient podaje e-mail, hasło i zgody.'),
+    step(W('rejestracja'), W('rejestracja'), 'Walidacja pól', 'self', 'Format adresu, długość hasła, zgody.'),
+    step(W('rejestracja'), W('klient-api'), 'register(dane)', d='Strona woła wspólnego klienta HTTP.'),
+    step(W('klient-api'), A('auth-ctl'), 'POST /auth/register', d='Żądanie utworzenia konta.',
+         http='POST /auth/register\n{"email": "ola@example.com", "password": "…"}'),
+    step(A('auth-ctl'), A('auth-svc'), 'register()', d='Kontroler przekazuje dane do usługi kont.'),
+    step(A('auth-svc'), A('repo'), 'findUserByEmail()', d='Czy adres jest wolny?'),
+    step(A('repo'), D('users'), 'SELECT users', d='Szukamy konta po adresie (także usuniętego).',
+         sql="SELECT id FROM users WHERE lower(email) = lower($1)"),
+    ret(D('users'), A('repo'), '0 wierszy', 'Adres wolny.'),
+    ret(A('repo'), A('auth-svc'), 'brak konta'),
+    step(A('auth-svc'), A('auth-svc'), 'Hash hasła (argon2)', 'self', 'Hasło nigdy nie trafia do bazy jawnie.'),
+    step(A('auth-svc'), A('repo'), 'insertUser()'),
+    step(A('repo'), D('users'), 'INSERT users', sql='INSERT INTO users(email, password_hash) VALUES ($1, $2) RETURNING id'),
+    ret(A('repo'), A('auth-svc'), 'id konta'),
+    step(A('auth-svc'), A('zdarzenia'), 'AccountCreated', 'async', 'Zdarzenie do outboxa: e-mail powitalny.'),
+    ret(A('auth-ctl'), W('klient-api'), '201 Created', 'Konto utworzone.', http='201 Created\n{"id": "u_812"}'),
+    ret(W('klient-api'), W('rejestracja'), 'konto'),
+    ret(W('rejestracja'), K, 'Ekran „Sprawdź skrzynkę”'),
+    ret(D('users'), A('repo'), '1 wiersz', 'Adres już jest w bazie.', err='Adres zajęty'),
+    ret(A('auth-svc'), A('auth-ctl'), 'EmailTaken', err='Adres zajęty'),
+    ret(A('auth-ctl'), W('klient-api'), '409 Conflict', http='409 Conflict\n{"error": "email_taken"}', err='Adres zajęty'),
+    ret(W('rejestracja'), K, 'Komunikat „Adres jest zajęty”', err='Adres zajęty'),
+], frames=[{'t': 'alt', 'c': 'adres wolny', 'a': 8, 'b': 17}, {'t': 'alt', 'c': 'adres zajęty', 'a': 18, 'b': 21},
+           {'t': 'bg', 'c': 'e-mail powitalny', 'a': 14, 'b': 14}], after={'Adres zajęty': 7})
+
+scenario('logowanie', 'Logowanie', 'Klient loguje się; zbyt wiele prób blokuje konto na 15 minut.', [
+    step(K, W('logowanie'), 'Podaje e-mail i hasło'),
+    step(W('logowanie'), W('klient-api'), 'login(dane)'),
+    step(W('klient-api'), A('auth-ctl'), 'POST /auth/login', http='POST /auth/login\n{"email": "ola@example.com", "password": "…"}'),
+    step(A('auth-ctl'), A('auth-svc'), 'login()'),
+    step(A('auth-svc'), 'cache', 'INCR prób', d='Limit 5 prób na 15 minut dla adresu.'),
+    ret('cache', A('auth-svc'), 'liczba prób'),
+    step(A('auth-svc'), A('repo'), 'findUserByEmail()'),
+    step(A('repo'), D('users'), 'SELECT users', sql='SELECT id, password_hash FROM users WHERE email = $1 AND deleted_at IS NULL'),
+    ret(A('repo'), A('auth-svc'), 'konto'),
+    step(A('auth-svc'), A('auth-svc'), 'Sprawdź hash', 'self'),
+    step(A('auth-svc'), 'cache', 'SET sesja', d='Sesja na 30 dni, klucz to losowy token.'),
+    ret(A('auth-ctl'), W('klient-api'), '200 + cookie', http='200 OK\nSet-Cookie: sid=…; HttpOnly; Secure'),
+    ret(W('logowanie'), K, 'Strona konta'),
+    ret(A('auth-svc'), A('auth-ctl'), 'Złe hasło', err='Złe hasło'),
+    ret(A('auth-ctl'), W('klient-api'), '401 Unauthorized', http='401 Unauthorized', err='Złe hasło'),
+    ret(W('logowanie'), K, '„Nieprawidłowy e-mail lub hasło”', err='Złe hasło'),
+    ret(A('auth-svc'), A('auth-ctl'), 'Za dużo prób', err='Blokada'),
+    ret(A('auth-ctl'), W('klient-api'), '429 Too Many Requests', http='429 Too Many Requests\nRetry-After: 900', err='Blokada'),
+    ret(W('logowanie'), K, '„Spróbuj za 15 minut”', err='Blokada'),
+], frames=[{'t': 'alt', 'c': 'mniej niż 5 prób', 'a': 7, 'b': 13}, {'t': 'alt', 'c': 'złe hasło', 'a': 14, 'b': 16},
+           {'t': 'alt', 'c': '5 prób i więcej', 'a': 17, 'b': 19}], after={'Złe hasło': 10, 'Blokada': 6})
+
+scenario('usuniecie-konta', 'Usunięcie konta', 'Klient usuwa konto; otwarte zamówienia blokują usunięcie.', [
+    step(K, W('konto'), 'Usuń konto'),
+    step(W('konto'), W('konto'), 'Potwierdzenie hasłem', 'self'),
+    step(W('konto'), W('klient-api'), 'deleteAccount()'),
+    step(W('klient-api'), A('konto-ctl'), 'DELETE /account', http='DELETE /account\nCookie: sid=…'),
+    step(A('konto-ctl'), A('auth-svc'), 'deleteAccount()'),
+    step(A('auth-svc'), A('repo'), 'openOrders()'),
+    step(A('repo'), D('orders'), 'SELECT orders', sql="SELECT count(*) FROM orders WHERE user_id = $1 AND status IN ('new','paid')"),
+    ret(A('repo'), A('auth-svc'), '0 otwartych'),
+    step(A('auth-svc'), A('repo'), 'anonymize()'),
+    step(A('repo'), D('users'), 'UPDATE users', d='Dane osobowe znikają, zamówienia zostają do księgowości.',
+         sql="UPDATE users SET email = 'deleted-' || id, password_hash = '', deleted_at = now() WHERE id = $1"),
+    step(A('auth-svc'), 'cache', 'DEL sesje', d='Wylogowanie ze wszystkich urządzeń.'),
+    step(A('auth-svc'), A('zdarzenia'), 'AccountDeleted', 'async'),
+    step(A('zdarzenia'), D('outbox'), 'INSERT outbox', sql="INSERT INTO outbox(topic, payload) VALUES ('order-events', $1)"),
+    ret(A('konto-ctl'), W('klient-api'), '204 No Content', http='204 No Content'),
+    ret(W('konto'), K, 'Ekran pożegnania'),
+    step(D('outbox'), Q, 'AccountDeleted', 'async', 'Relay outboxa publikuje zdarzenie.'),
+    step(Q, R('konsument'), 'AccountDeleted', 'async'),
+    step(R('konsument'), R('mailer'), 'sendGoodbye()'),
+    step(R('mailer'), 'email', 'POST /messages', 'async', http='POST https://mail.example/v3/messages'),
+    ret(A('auth-svc'), A('konto-ctl'), 'Otwarte zamówienia', err='Otwarte zamówienia'),
+    ret(A('konto-ctl'), W('klient-api'), '409 Conflict', http='409 Conflict\n{"error": "open_orders"}', err='Otwarte zamówienia'),
+    ret(W('konto'), K, '„Najpierw zakończ zamówienia”', err='Otwarte zamówienia'),
+], frames=[{'t': 'alt', 'c': 'brak otwartych zamówień', 'a': 9, 'b': 15},
+           {'t': 'bg', 'c': 'e-mail pożegnalny', 'a': 16, 'b': 19},
+           {'t': 'alt', 'c': 'są otwarte zamówienia', 'a': 20, 'b': 22}], after={'Otwarte zamówienia': 7})
+
+scenario('koszyk', 'Dodanie do koszyka', 'Klient dodaje produkt; brak towaru odrzuca pozycję.', [
+    step(K, W('koszyk'), 'Dodaj do koszyka'),
+    step(W('koszyk'), W('klient-api'), 'addItem(produkt, 1)'),
+    step(W('klient-api'), A('koszyk-ctl'), 'POST /cart/items', http='POST /cart/items\n{"product_id": "p_17", "qty": 1}'),
+    step(A('koszyk-ctl'), A('koszyk-svc'), 'add()'),
+    step(A('koszyk-svc'), A('repo'), 'stock(produkt)'),
+    step(A('repo'), D('order_items'), 'SELECT zarezerwowane', sql="SELECT sum(qty) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE product_id = $1 AND o.status = 'new'"),
+    ret(A('repo'), A('koszyk-svc'), 'dostępne: 4'),
+    step(A('koszyk-svc'), A('repo'), 'saveCart()'),
+    step(A('repo'), D('carts'), 'UPSERT carts', sql='INSERT INTO carts(user_id, items) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET items = $2, updated_at = now()'),
+    ret(A('koszyk-ctl'), W('klient-api'), '200 + koszyk', http='200 OK\n{"items": [...], "total": 129.00}'),
+    ret(W('koszyk'), K, 'Licznik koszyka +1'),
+    ret(A('koszyk-svc'), A('koszyk-ctl'), 'OutOfStock', err='Brak towaru'),
+    ret(A('koszyk-ctl'), W('klient-api'), '422', http='422 Unprocessable Entity\n{"error": "out_of_stock"}', err='Brak towaru'),
+    ret(W('koszyk'), K, '„Produkt niedostępny”', err='Brak towaru'),
+], frames=[{'t': 'alt', 'c': 'towar jest', 'a': 8, 'b': 11}, {'t': 'alt', 'c': 'brak towaru', 'a': 12, 'b': 14}], after={'Brak towaru': 7})
+
+scenario('zamowienie', 'Utworzenie zamówienia', 'Klient składa zamówienie z koszyka i przechodzi do płatności.', [
+    step(K, W('kasa'), 'Zamawiam i płacę'),
+    step(W('kasa'), W('kasa'), 'Adres i dostawa', 'self'),
+    step(W('kasa'), W('klient-api'), 'createOrder()'),
+    step(W('klient-api'), A('zam-ctl'), 'POST /orders', http='POST /orders\nIdempotency-Key: 7f3c…\n{"address": {...}, "delivery": "kurier"}'),
+    step(A('zam-ctl'), A('zam-svc'), 'create()'),
+    step(A('zam-svc'), A('repo'), 'loadCart()'),
+    step(A('repo'), D('carts'), 'SELECT carts', sql='SELECT items FROM carts WHERE user_id = $1'),
+    ret(A('repo'), A('zam-svc'), 'pozycje'),
+    step(A('zam-svc'), A('repo'), 'insertOrder() w transakcji'),
+    step(A('repo'), D('orders'), 'INSERT orders', sql="INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id"),
+    step(A('repo'), D('order_items'), 'INSERT order_items', sql='INSERT INTO order_items(order_id, product_id, qty, price) SELECT …'),
+    step(A('repo'), D('carts'), 'DELETE carts', sql='DELETE FROM carts WHERE user_id = $1'),
+    step(A('zam-svc'), A('plat-svc'), 'startPayment()'),
+    step(A('plat-svc'), 'platnosci', 'POST /v1/payments', http='POST https://pay.example/v1/payments\n{"amount": 12900, "currency": "PLN", "return_url": "…"}'),
+    ret('platnosci', A('plat-svc'), 'redirect_url'),
+    step(A('plat-svc'), A('repo'), 'insertPayment()'),
+    step(A('repo'), D('payments'), 'INSERT payments', sql="INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)"),
+    ret(A('zam-ctl'), W('klient-api'), '201 + redirect_url', http='201 Created\n{"order_id": "o_5521", "redirect_url": "https://pay.example/…"}'),
+    ret(W('kasa'), K, 'Przekierowanie do bramki'),
+    ret(A('repo'), A('zam-svc'), 'Pusty koszyk', err='Pusty koszyk'),
+    ret(A('zam-ctl'), W('klient-api'), '422', http='422 Unprocessable Entity\n{"error": "empty_cart"}', err='Pusty koszyk'),
+    ret(W('kasa'), K, '„Koszyk jest pusty”', err='Pusty koszyk'),
+    ret('platnosci', A('plat-svc'), 'timeout 10 s', err='Bramka nie odpowiada'),
+    step(A('plat-svc'), A('repo'), 'status = payment_failed', err='Bramka nie odpowiada'),
+    ret(A('zam-ctl'), W('klient-api'), '502', http='502 Bad Gateway\n{"error": "payment_unavailable"}', err='Bramka nie odpowiada'),
+    ret(W('kasa'), K, '„Spróbuj zapłacić za chwilę”', err='Bramka nie odpowiada'),
+], frames=[{'t': 'opt', 'c': 'koszyk niepusty', 'a': 9, 'b': 19}, {'t': 'alt', 'c': 'koszyk pusty', 'a': 20, 'b': 22},
+           {'t': 'alt', 'c': 'bramka milczy 10 s', 'a': 23, 'b': 26}], after={'Pusty koszyk': 7, 'Bramka nie odpowiada': 14})
+
+scenario('platnosc', 'Opłacenie przez webhook', 'Bramka potwierdza płatność; zamówienie staje się opłacone, klient dostaje e-mail.', [
+    step(K, 'platnosci', 'Płaci BLIK-iem'),
+    step('platnosci', A('webhook-ctl'), 'POST /payments/webhook', 'async', 'Bramka woła nas, gdy płatność się zakończy.',
+         http='POST /payments/webhook\nX-Signature: t=…,v1=…\n{"id": "pay_88", "status": "succeeded"}'),
+    step(A('webhook-ctl'), A('webhook-ctl'), 'Sprawdź podpis HMAC', 'self'),
+    step(A('webhook-ctl'), A('plat-svc'), 'handle(event)'),
+    step(A('plat-svc'), A('repo'), 'markPaid() w transakcji'),
+    step(A('repo'), D('payments'), 'UPDATE payments', d='provider_id jest unikalny, więc powtórzony webhook nic nie zmienia.',
+         sql="UPDATE payments SET status = 'succeeded' WHERE provider_id = $1 AND status = 'pending'"),
+    step(A('repo'), D('orders'), 'UPDATE orders', sql="UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1"),
+    step(A('repo'), D('outbox'), 'INSERT OrderPaid', sql="INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')"),
+    ret(A('webhook-ctl'), 'platnosci', '200 OK', http='200 OK'),
+    step(D('outbox'), Q, 'OrderPaid', 'async'),
+    step(Q, R('konsument'), 'OrderPaid', 'async'),
+    step(R('konsument'), R('mailer'), 'sendReceipt()'),
+    step(R('mailer'), 'email', 'POST /messages', 'async', http='POST https://mail.example/v3/messages\n{"template": "receipt"}'),
+    ret('email', K, 'E-mail z potwierdzeniem', 'async'),
+    ret(A('webhook-ctl'), 'platnosci', '400 zły podpis', http='400 Bad Request', err='Zły podpis'),
+    ret(A('repo'), A('plat-svc'), '0 wierszy: już opłacone', err='Powtórzony webhook'),
+    ret(A('webhook-ctl'), 'platnosci', '200 OK (bez zmian)', http='200 OK', err='Powtórzony webhook'),
+], frames=[{'t': 'opt', 'c': 'podpis poprawny', 'a': 4, 'b': 9}, {'t': 'bg', 'c': 'potwierdzenie e-mailem', 'a': 10, 'b': 14},
+           {'t': 'alt', 'c': 'zły podpis', 'a': 15, 'b': 15}, {'t': 'alt', 'c': 'webhook drugi raz', 'a': 16, 'b': 17}], after={'Zły podpis': 3, 'Powtórzony webhook': 6})
+
+scenario('edycja', 'Edycja zamówienia', 'Klient zmienia adres nieopłaconego zamówienia; równoległa zmiana daje konflikt.', [
+    step(K, W('zamowienia'), 'Zmień adres'),
+    step(W('zamowienia'), W('klient-api'), 'updateOrder(id, adres, version)'),
+    step(W('klient-api'), A('zam-ctl'), 'PATCH /orders/{id}', http='PATCH /orders/o_5521\nIf-Match: "3"\n{"address": {...}}'),
+    step(A('zam-ctl'), A('zam-svc'), 'update()'),
+    step(A('zam-svc'), A('zam-svc'), 'Czy status = new?', 'self'),
+    step(A('zam-svc'), A('repo'), 'updateOrder()'),
+    step(A('repo'), D('orders'), 'UPDATE orders', sql='UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3'),
+    ret(A('repo'), A('zam-svc'), '1 wiersz'),
+    ret(A('zam-ctl'), W('klient-api'), '200 OK', http='200 OK\nETag: "4"'),
+    ret(W('zamowienia'), K, 'Nowy adres'),
+    ret(A('zam-svc'), A('zam-ctl'), 'Już opłacone', err='Zamówienie opłacone'),
+    ret(A('zam-ctl'), W('klient-api'), '409', http='409 Conflict\n{"error": "order_locked"}', err='Zamówienie opłacone'),
+    ret(W('zamowienia'), K, '„Napisz do obsługi”', err='Zamówienie opłacone'),
+    ret(A('repo'), A('zam-svc'), '0 wierszy: inna wersja', err='Równoległa zmiana'),
+    ret(A('zam-ctl'), W('klient-api'), '412', http='412 Precondition Failed', err='Równoległa zmiana'),
+    ret(W('zamowienia'), K, '„Odśwież i spróbuj ponownie”', err='Równoległa zmiana'),
+], frames=[{'t': 'alt', 'c': 'status new', 'a': 6, 'b': 10}, {'t': 'alt', 'c': 'opłacone', 'a': 11, 'b': 13},
+           {'t': 'alt', 'c': 'wersja nieaktualna', 'a': 14, 'b': 16}], after={'Zamówienie opłacone': 5, 'Równoległa zmiana': 7})
+
+scenario('anulowanie', 'Anulowanie zamówienia', 'Klient anuluje zamówienie; opłacone wraca przez zwrot w tle.', [
+    step(K, W('zamowienia'), 'Anuluj'),
+    step(W('zamowienia'), W('klient-api'), 'cancelOrder(id)'),
+    step(W('klient-api'), A('zam-ctl'), 'POST /orders/{id}/cancel', http='POST /orders/o_5521/cancel'),
+    step(A('zam-ctl'), A('zam-svc'), 'cancel()'),
+    step(A('zam-svc'), A('repo'), 'cancelOrder()'),
+    step(A('repo'), D('orders'), 'UPDATE orders', sql="UPDATE orders SET status = 'cancelled' WHERE id = $1 AND status IN ('new','paid') RETURNING status"),
+    step(A('repo'), D('outbox'), 'INSERT OrderCancelled', sql="INSERT INTO outbox(topic, payload) VALUES ('order-events', …)"),
+    ret(A('zam-ctl'), W('klient-api'), '202 Accepted', http='202 Accepted'),
+    ret(W('zamowienia'), K, 'Status „Anulowane”'),
+    step(D('outbox'), Q, 'OrderCancelled', 'async'),
+    step(Q, R('konsument'), 'OrderCancelled', 'async'),
+    step(R('konsument'), A('plat-svc'), 'POST /internal/refunds', d='Tylko gdy zamówienie było opłacone.', http='POST /internal/refunds\n{"order_id": "o_5521"}'),
+    step(A('plat-svc'), 'platnosci', 'POST /v1/refunds', http='POST https://pay.example/v1/refunds'),
+    step(A('plat-svc'), D('payments'), 'UPDATE payments', sql="UPDATE payments SET status = 'refunded' WHERE order_id = $1"),
+    step(R('konsument'), R('mailer'), 'sendCancelled()'),
+    step(R('mailer'), 'email', 'POST /messages', 'async'),
+    ret(A('zam-svc'), A('zam-ctl'), 'Już wysłane', err='Paczka wysłana'),
+    ret(A('zam-ctl'), W('klient-api'), '409', http='409 Conflict\n{"error": "already_shipped"}', err='Paczka wysłana'),
+    ret(W('zamowienia'), K, '„Zamówienie jest w drodze — zwróć je”', err='Paczka wysłana'),
+], frames=[{'t': 'bg', 'c': 'zwrot i e-mail', 'a': 10, 'b': 16}, {'t': 'opt', 'c': 'zamówienie opłacone', 'a': 12, 'b': 14},
+           {'t': 'alt', 'c': 'paczka już wysłana', 'a': 17, 'b': 19}], after={'Paczka wysłana': 6})
+
+scenario('wysylka', 'Wysyłka przez obsługę', 'Obsługa nadaje paczkę; kurier zwraca numer przesyłki, klient dostaje e-mail.', [
+    step(O, 'panel/lista', 'Wybiera opłacone zamówienie'),
+    step('panel/lista', A('zam-ctl'), 'GET /orders?status=paid', http='GET /orders?status=paid'),
+    step(A('zam-ctl'), A('repo'), 'listOrders()'),
+    step(A('repo'), D('orders'), 'SELECT orders', sql="SELECT * FROM orders WHERE status = 'paid' ORDER BY created_at"),
+    ret(A('zam-ctl'), 'panel/lista', '200 + lista'),
+    step(O, 'panel/wysylka', 'Wpisuje wagę i wymiary'),
+    step('panel/wysylka', A('zam-ctl'), 'POST /orders/{id}/shipment', http='POST /orders/o_5521/shipment\n{"weight_kg": 1.2, "size": "A"}'),
+    step(A('zam-ctl'), A('zam-svc'), 'ship()'),
+    step(A('zam-svc'), A('repo'), 'markShipping()'),
+    step(A('repo'), D('orders'), 'UPDATE orders', sql="UPDATE orders SET status = 'shipping' WHERE id = $1 AND status = 'paid'"),
+    step(A('repo'), D('outbox'), 'INSERT OrderShipped'),
+    ret(A('zam-ctl'), 'panel/wysylka', '202 Accepted'),
+    step(D('outbox'), Q, 'OrderShipped', 'async'),
+    step(Q, R('konsument'), 'OrderShipped', 'async'),
+    step(R('konsument'), R('kurier-svc'), 'orderPickup()'),
+    step(R('kurier-svc'), 'kurier', 'POST /shipments', http='POST https://courier.example/api/shipments'),
+    ret('kurier', R('kurier-svc'), 'numer przesyłki'),
+    step(R('kurier-svc'), A('zam-ctl'), 'PATCH /internal/orders/{id}', http='PATCH /internal/orders/o_5521\n{"tracking": "PL123…"}'),
+    step(R('konsument'), R('mailer'), 'sendShipped()'),
+    step(R('mailer'), 'email', 'POST /messages', 'async'),
+    ret('email', K, 'E-mail z numerem przesyłki', 'async'),
+    ret('kurier', R('kurier-svc'), '503', err='Kurier niedostępny'),
+    step(R('kurier-svc'), Q, 'ponów za 5 min', 'async', 'Wiadomość wraca do kolejki z opóźnieniem; po 5 próbach trafia do obsługi.',
+         err='Kurier niedostępny'),
+], frames=[{'t': 'bg', 'c': 'zamówienie kuriera', 'a': 13, 'b': 21}, {'t': 'alt', 'c': 'kurier odpowiada 503', 'a': 22, 'b': 23}], after={'Kurier niedostępny': 16})
+
+units = {
+    'format': 'units/1',
+    'about': 'Sklep testowy: przykład mapy scenariuszy (C4 od ogółu do szczegółu i sekwencje).',
+    'project': {'n': 'Sklep testowy', 'd': 'Sklep internetowy: konta, koszyk, zamówienia, płatności i wysyłka.'},
+    'systems': [{'id': 'sklep', 'n': 'Sklep internetowy', 'd': 'Wszystko, co zbudowaliśmy sami: aplikacje, API, baza, '
+                 'kolejka i procesy w tle.'}],
+    'participants': [],
+    'services': services,
+    'functions': [],
+    'sync': [],
+    'exchanges': [],
+    'scenarios': scenarios,
+}
+
+if __name__ == '__main__':
+    with open(OUT, 'w', encoding='utf-8') as out:
+        json.dump(units, out, ensure_ascii=False, indent=1)
+        out.write('\n')
+    parts = sum(len(s.get('parts', [])) for s in services)
+    print(len(services), 'services,', parts, 'parts,', len(scenarios), 'scenarios,',
+          sum(len(s['steps']) for s in scenarios), 'steps')

@@ -618,3 +618,30 @@ func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
 		t.Fatal("the chosen revision carries its differences")
 	}
 }
+
+// The test shop of the scenario map (examples/sklep-testowy) keeps its C4 fields on the way through the map: the
+// systems at the root, c4, sys and parts of a service, the steps and frames of a scenario.
+func TestScenarioMapFieldsSurviveTheMap(t *testing.T) {
+	ctx := unitsDB(t)
+	raw, err := os.ReadFile("testdata/units-sklep-testowy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ojson.Loads(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := v.(py.Dict)
+	nodes, edges, err := UnitsToElements(ctx, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := ElementsToUnits(dictsToAny(nodes), dictsToAny(edges))
+	if got, want := plain(t, back), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the shop changed on the way through the map at %s", firstDifference("", got, want))
+	}
+	api := plain(t, Dicts(List(back, "services"))[4]).(map[string]any)
+	if api["id"] != "api" || api["c4"] != "cont" || api["sys"] != "sklep" || len(api["parts"].([]any)) != 11 {
+		t.Fatalf("the API lost its C4 fields: %v", api)
+	}
+}

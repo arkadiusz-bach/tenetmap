@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Route, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
@@ -31,6 +31,7 @@ import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
+import { hasScenarioMap } from './scenarioMap.mjs';
 import './architectureDiagram.css';
 import './systemDiagram.css';
 
@@ -1085,7 +1086,8 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
 const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
 
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskNav, wikiLink, repositoryLink, renderGroup }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskNav, wikiLink, repositoryLink, renderGroup,
+  scenarioMapActive = false, onScenarioMap }) {
   const { ix, data } = useUnits(pid);
   const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
@@ -1204,6 +1206,14 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
       )}
       {taskNav}
       {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
+      {/* The scenario map (src/ScenarioMapPage.jsx), for a model whose scenarios have steps between C4 elements. */}
+      {onScenarioMap && hasScenarioMap(data?.units) && (
+        <button type="button" className={'nav sys-nav' + (scenarioMapActive ? ' active' : '')} title={t('Scenario map')}
+          aria-label={t('Scenario map')} aria-current={scenarioMapActive ? 'page' : undefined} onClick={onScenarioMap}>
+          <Route size={18} />
+          <span>{t('Scenario map')}</span>
+        </button>
+      )}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {wikiLink}
       {item('proposals', GitPullRequest, t('Model changes'), openDrafts.length, cur === 'proposals' || cur === 'history')}

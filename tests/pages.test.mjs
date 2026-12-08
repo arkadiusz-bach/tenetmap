@@ -33,7 +33,7 @@ test('the registry holds every page once, in the order of the menu', () => {
     'inbox', 'my',
     'projects',
     'overview', 'board', 'triage', 'cycles', 'work', 'deps',
-    'system',
+    'system', 'scenario-map',
     'kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits',
     'people', 'agents', 'settings',
   ]);
@@ -48,7 +48,7 @@ test('the registry holds every page once, in the order of the menu', () => {
   assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['board']);
   assert.deepEqual(pagesOfGroup('task-views').map((page) => page.key), ['triage', 'cycles', 'work', 'deps']);
   // The System's own menu (SystemNav) stands for its page, right after the project's group.
-  assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system']);
+  assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system', 'scenario-map']);
   // The pages of the old map are places of the System: no page of the registry, a route of the System's address.
   for (const key of ['map', 'assumptions', 'proposals', 'history']) assert.equal(pageOf(key), null, key);
   assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['scenarios', 'assumptions', 'proposals', 'history']);
