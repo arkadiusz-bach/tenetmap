@@ -49,6 +49,31 @@ export function freePosition(nodes) {
 const line = (key, label, more) => ({ key, label, type: 'line', ...more });
 const text = (key, label, more) => ({ key, label, type: 'text', ...more });
 
+export const scenarioIntentFields = () => [
+  text('entry', t('Trigger')),
+  text('goal', t('Expected outcome')),
+  text('alternative', t('Alternative outcome')),
+];
+
+export function newScenarioFields() {
+  return [
+    line('n', t('Name'), { required: true }),
+    ...scenarioIntentFields().map((field) => ({ ...field, required: field.key !== 'alternative' })),
+    { key: 'life', label: t('Life state'), type: 'choice', choices: ['planned', 'live'] },
+  ];
+}
+
+// All projects created in the UI start with a System. An older project can still have an empty table model.
+// In that case the first scenario and the System root are proposed together using the whole-model endpoint.
+export function newScenarioRequest(id, values, revision, initialize) {
+  const scenario = { n: values.n.trim(), entry: values.entry.trim(), goal: values.goal.trim(), life: values.life };
+  if (values.alternative?.trim()) scenario.alternative = values.alternative.trim();
+  const base = { expected_revision: revision, reason: t('Add scenario “{name}”', { name: scenario.n }) };
+  return initialize
+    ? { method: 'PUT', path: '', body: { ...base, units: { scenarios: [{ id, ...scenario }] } } }
+    : { method: 'POST', path: '/change', body: { ...base, operations: [{ op: 'add', address: 'w-' + id, values: scenario }] } };
+}
+
 /** The fields of the form of an element by its kind (unitItem names it), in the order of the form; [] for a kind without a form. */
 export function unitForm(kind) {
   const name = line('n', t('Name'), { required: true });
@@ -59,7 +84,7 @@ export function unitForm(kind) {
     step: [name, text('d', t('Description')), line('dec', t('Decision'), { hint: t('The question the step answers, when it is a decision.') })],
     exchange: [line('pr', t('Protocol')), line('w', t('What it carries'))],
     meeting: [line('k', t('Mechanism')), text('t', t('Description'))],
-    scenario: [name, text('d', t('Description'))],
+    scenario: [name, ...scenarioIntentFields(), text('d', t('Description'))],
   }[kind];
   if (!own) return [];
   return [
@@ -96,6 +121,6 @@ export function unitChange(address, kind, item, values) {
 }
 
 /** The first required field the form leaves empty, or null: the server refuses an element without its name. */
-export function missingField(kind, values) {
-  return unitForm(kind).find((f) => f.required && !String(values?.[f.key] ?? '').trim()) || null;
+export function missingField(kind, values, fields = unitForm(kind)) {
+  return fields.find((f) => f.required && !String(values?.[f.key] ?? '').trim()) || null;
 }

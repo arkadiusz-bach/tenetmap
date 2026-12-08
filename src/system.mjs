@@ -2,7 +2,7 @@
 // fixed addresses of its elements and what each address shows. Pure functions, so the view and the tests share
 // them.
 //
-// Addresses: u-<service>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id; k-<function>-<n> for a
+// Addresses: u-<service>, p-<service>-<process>, t-<service>-<thread>, f-<function>, k-<step> (the step's own id; k-<function>-<n> for a
 // step that has none yet, so the address stays when the steps move), x-<exchange> (its own id,
 // which starts with x-), w-<scenario>, s-<meeting point of threads>. A task pins to one with the anchor
 // unit:<address>; the lists of the view have their own routes (overview, services, relations, assumptions,
@@ -65,6 +65,7 @@ export function indexUnits(units = {}) {
     exchanges,
     sync,
     service: new Map(services.map((s) => [s.id, s])),
+    process: new Map(services.flatMap((s) => (s.procs || []).map((p) => ['p-' + s.id + '-' + p.id, { s, p }]))),
     fn: new Map(functions.map((f) => [f.id, f])),
     scenario: new Map(scenarios.map((s) => [s.id, s])),
     exchange: new Map(exchanges.map((x) => [x.id, x])),
@@ -76,6 +77,14 @@ export function indexUnits(units = {}) {
 export const threadsOf = (service) => (service?.procs || []).flatMap((p) => (p.threads || []).map((t) => ({ ...t, proc: p })));
 export const threadOf = (ix, serviceId, threadId) => threadsOf(ix.service.get(serviceId)).find((t) => t.id === threadId);
 export const isProgram = (service) => service?.k === 'usluga';
+
+// Function ids are global, thread ids belong to a service. Follow both functions before placing a meeting on a diagram.
+export function meetingEnds(ix, meeting) {
+  return [meeting.a, meeting.b].map((pair) => {
+    const fn = ix.fn.get(pair?.[1]);
+    return fn && fn.th === pair[0] ? fn : null;
+  });
+}
 
 // The states of a thread and of a function in their places: each under the life state of the element above it.
 const threadStates = (service, thread) => unitStates('thread', thread, unitStates('service', service).life);
@@ -91,7 +100,7 @@ export function routeOf(hash) {
   }
   if (h.startsWith(UNIT_ANCHOR)) h = h.slice(UNIT_ANCHOR.length);
   h = h.split('?')[0];
-  return LIST_ROUTES.includes(h) || /^[uftkxws]-./.test(h) ? h : 'overview';
+  return LIST_ROUTES.includes(h) || /^[uftkxws]-./.test(h) || /^p-.+-.+$/.test(h) ? h : 'overview';
 }
 
 /** The messages of a function's steps for a sequence diagram; only names one step (1-based). */
@@ -110,9 +119,16 @@ export function functionMessages(f, only) {
 export function scenarioMessages(ix, scenario) {
   return (scenario?.m || []).map((q) => {
     const f = ix.fn.get(q[3]);
+    const group = f ? stepAddress(f, q[4] - 1) : 'k-' + q[3] + '-' + q[4];
+    // Optional message details belong to the scenario, keyed by the stable address of its handling step.
+    const options = scenario.details?.[group];
+    const detail = Array.isArray(options) && options.find((d) =>
+      typeof d?.id === 'string' && d.id && d.from === q[0] && d.to === q[1] && d.label === q[2]);
+    const outcomes = Array.isArray(detail?.outcomes) ? detail.outcomes.filter((o) =>
+      typeof o?.id === 'string' && typeof o.label === 'string' && typeof o.description === 'string') : [];
     return {
       from: q[0], to: q[1], label: q[2], reply: q[5] === 1, alt: false,
-      group: f ? stepAddress(f, q[4] - 1) : 'k-' + q[3] + '-' + q[4], groupTitle: f ? f.n : q[3], groupNote: f?.steps?.[q[4] - 1]?.n || '',
+      group, ...(detail ? { detail: { ...detail, outcomes } } : {}), groupTitle: f ? f.n : q[3], groupNote: f?.steps?.[q[4] - 1]?.n || '',
     };
   });
 }
@@ -140,6 +156,14 @@ export function describe(ix, address) {
       check: isProgram(s) ? 'service' : s.k === 'lib' ? 'library' : '',
     };
   }
+  if (k === 'p') {
+    const at = ix.process.get(address);
+    if (!at) return null;
+    return {
+      address, kind: 'process', title: at.p.n, service: at.s.id, text: at.p.d, ref: at.p.ref,
+      place: [overview, ['u-' + at.s.id, at.s.n]], open: address,
+    };
+  }
   if (k === 't') {
     for (const s of ix.services) {
       if (!id.startsWith(s.id + '-')) continue;
@@ -147,8 +171,9 @@ export function describe(ix, address) {
       if (!t) continue;
       return {
         address, kind: 'thread', title: t.n, v: t.v || 'zal', ...threadStates(s, t), ref: t.ref, service: s.id, text: t.d, note: t.note,
-        parallel: Boolean(t.par), functions: (t.f || []).length, features: t.features,
-        place: [overview, ['u-' + s.id, s.n], [null, t.proc.n]], open: 'u-' + s.id, check: 'thread',
+        process: t.proc, parallel: Boolean(t.par), functions: (t.f || []).length, features: t.features,
+        place: [overview, ['u-' + s.id, s.n], ['p-' + s.id + '-' + t.proc.id, t.proc.n]],
+        open: s.procs.length > 1 ? 'p-' + s.id + '-' + t.proc.id : 'u-' + s.id, check: 'thread',
       };
     }
     return null;
@@ -160,7 +185,7 @@ export function describe(ix, address) {
     const t = threadOf(ix, f.svc, f.th);
     return {
       address, kind: 'function', title: f.n, v: f.v, ...functionStates(ix, f), service: f.svc, text: f.goal, entry: f.entry, ref: f.ref,
-      steps: (f.steps || []).length, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th]], open: address,
+      process: t?.proc, steps: (f.steps || []).length, place: [overview, ['u-' + f.svc, s?.n || f.svc], ['t-' + f.svc + '-' + f.th, t?.n || f.th]], open: address,
       check: 'function',
     };
   }
@@ -175,7 +200,7 @@ export function describe(ix, address) {
     return {
       address, kind: 'step', number: n, of: f.steps.length, title: step.n, v: step.v || 'zal',
       ...unitStates('step', step, functionStates(ix, f).life), ref: step.ref || null, fnRef: f.ref || null, service: f.svc, text: step.d, step, fn: f, meeting: step.sync,
-      decision: step.dec, place: [overview, ['u-' + f.svc, s?.n || f.svc], [null, t?.n || f.th], ['f-' + f.id, f.n]],
+      process: t?.proc, decision: step.dec, place: [overview, ['u-' + f.svc, s?.n || f.svc], ['t-' + f.svc + '-' + f.th, t?.n || f.th], ['f-' + f.id, f.n]],
       open: address, check: 'step',
     };
   }
@@ -200,13 +225,15 @@ export function describe(ix, address) {
   if (k === 's') {
     const y = ix.meeting.get(id);
     if (!y) return null;
-    const svc = ix.services.find((s) => threadOf(ix, s.id, y.a[0])) || ix.service.get('srv');
-    const a = threadOf(ix, svc?.id, y.a[0]);
-    const b = threadOf(ix, svc?.id, y.b[0]);
+    const [from, to] = meetingEnds(ix, y);
+    const svc = from && to && from.svc === to.svc ? ix.service.get(from.svc) : null;
+    const a = from && threadOf(ix, from.svc, from.th);
+    const b = to && threadOf(ix, to.svc, to.th);
     return {
-      address, kind: 'meeting', title: (a?.n || y.a[0]) + ' ↔ ' + (b?.n || y.b[0]), v: y.v || 'zal', ...unitStates('meeting', y),
+      address, kind: 'meeting', title: (a?.n || y.a?.[0] || '?') + ' ↔ ' + (b?.n || y.b?.[0] || '?'), v: y.v || 'zal', ...unitStates('meeting', y),
       service: svc?.id,
-      text: y.t, mechanism: y.k, meeting: y, place: [overview, ['u-' + svc?.id, svc?.n]], open: svc ? 'u-' + svc.id : null,
+      text: y.t, mechanism: y.k, meeting: y, ends: [from, to].filter(Boolean),
+      place: svc ? [overview, ['u-' + svc.id, svc.n]] : [overview], open: svc ? 'u-' + svc.id : null,
       check: 'meeting',
     };
   }
@@ -218,7 +245,15 @@ export function childrenOf(ix, address) {
   const m = /^([a-z])-(.*)$/.exec(address || '');
   if (!m) return [];
   const [, k, id] = m;
-  if (k === 'u') return threadsOf(ix.service.get(id)).map((t) => 't-' + id + '-' + t.id);
+  if (k === 'u') {
+    const s = ix.service.get(id);
+    if (s?.procs?.length > 1) return s.procs.map((p) => 'p-' + id + '-' + p.id);
+    return threadsOf(s).map((t) => 't-' + id + '-' + t.id);
+  }
+  if (k === 'p') {
+    const at = ix.process.get(address);
+    return (at?.p.threads || []).map((t) => 't-' + at.s.id + '-' + t.id);
+  }
   if (k === 't') {
     const d = describe(ix, address);
     const t = d && threadOf(ix, d.service, id.slice(d.service.length + 1));
@@ -420,9 +455,13 @@ export function unitParents(ix, address) {
   if (d.kind === 'step') return ['f-' + d.fn.id, ...unitParents(ix, 'f-' + d.fn.id)];
   if (d.kind === 'function') {
     const f = ix.fn.get(address.slice(2));
-    return ['t-' + f.svc + '-' + f.th, 'u-' + f.svc];
+    const thread = 't-' + f.svc + '-' + f.th;
+    return [thread, ...unitParents(ix, thread)];
   }
-  if (d.kind === 'thread' || d.kind === 'meeting') return d.service ? ['u-' + d.service] : [];
+  if (d.kind === 'thread' && d.process && ix.service.get(d.service)?.procs?.length > 1) {
+    return ['p-' + d.service + '-' + d.process.id, 'u-' + d.service];
+  }
+  if (d.kind === 'thread' || d.kind === 'process' || d.kind === 'meeting') return d.service ? ['u-' + d.service] : [];
   return [];
 }
 
@@ -456,6 +495,7 @@ export function unitPlaces(ix) {
   const places = new Map();
   for (const e of verificationList(ix)) places.set(e.address, e.address);
   for (const s of ix.services) places.set('u-' + s.id, 'u-' + s.id);
+  for (const p of ix.process.keys()) places.set(p, p);
   return places;
 }
 

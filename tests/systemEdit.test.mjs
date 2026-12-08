@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describe, indexUnits, unitItem, LIVES } from '../src/system.mjs';
-import { formValues, missingField, unitChange, unitForm } from '../src/systemEdit.mjs';
+import { formValues, missingField, newScenarioFields, newScenarioRequest, unitChange, unitForm } from '../src/systemEdit.mjs';
 
 const model = () => JSON.parse(fs.readFileSync(new URL('../internal/store/testdata/units-tenetmap.json', import.meta.url), 'utf8'));
 
@@ -14,7 +14,7 @@ test('every kind of element of the System has its form, with the states at the e
   assert.deepEqual(keys('step'), ['n', 'd', 'dec', 'life', 'v', 'ref']);
   assert.deepEqual(keys('exchange'), ['pr', 'w', 'life', 'v', 'ref']);
   assert.deepEqual(keys('meeting'), ['k', 't', 'life', 'v', 'ref']);
-  assert.deepEqual(keys('scenario'), ['n', 'd', 'life', 'v', 'ref']);
+  assert.deepEqual(keys('scenario'), ['n', 'entry', 'goal', 'alternative', 'd', 'life', 'v', 'ref']);
   assert.deepEqual(unitForm('process'), [], 'a kind without a form');
   // The name is required where the server refuses an element without one; an exchange and a meeting point have none.
   for (const kind of ['service', 'thread', 'function', 'step', 'scenario']) assert.equal(unitForm(kind)[0].required, true, kind);
@@ -94,4 +94,30 @@ test('the form names the required field it misses', () => {
   assert.equal(missingField('step', { n: '  ', d: 'x' })?.key, 'n');
   assert.equal(missingField('step', { n: 'A' }), null);
   assert.equal(missingField('exchange', {}), null);
+});
+
+test('a scenario can be proposed before there are services, with a trigger and an observable outcome', () => {
+  const values = { n: ' Join ', entry: 'Click Join', goal: ' Joined ', alternative: ' ', life: 'planned' };
+  const fields = newScenarioFields();
+  for (const key of ['n', 'entry', 'goal']) {
+    assert.equal(missingField('scenario', { ...values, [key]: ' ' }, fields)?.key, key);
+  }
+  assert.equal(missingField('scenario', values, fields), null);
+  const unit = { n: 'Join', entry: 'Click Join', goal: 'Joined', life: 'planned' };
+  const ready = newScenarioRequest('join', values, 8, false);
+  assert.equal(ready.body.expected_revision, 8);
+  assert.deepEqual(ready.body.operations, [{ op: 'add', address: 'w-join', values: unit }]);
+  const first = newScenarioRequest('join', values, 0, true);
+  assert.equal(first.method, 'PUT');
+  assert.deepEqual(first.body.units, { scenarios: [{ id: 'join', ...unit }] });
+  assert.ok(!('approve' in first.body));
+});
+
+test('documenting existing behavior records no claim of verification and can be extended without replacing the sequence', () => {
+  const fields = { n: 'Join', entry: 'Click Join', goal: 'Joined', alternative: 'Already a member', life: 'live' };
+  const operation = newScenarioRequest('join', fields, 8, false).body.operations[0];
+  assert.deepEqual(operation.values, fields);
+  const existing = { n: 'Join', m: [['person', 'app', 'join', 'join', 1]], details: { 'k-join-1': [] } };
+  const changes = unitChange('w-join', 'scenario', existing, { ...formValues('scenario', existing), goal: 'Joined' }).operations;
+  assert.deepEqual(changes, [{ op: 'update', address: 'w-join', values: { goal: 'Joined' } }]);
 });

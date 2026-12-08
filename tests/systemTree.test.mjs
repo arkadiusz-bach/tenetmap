@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexUnits } from '../src/system.mjs';
-import { navLevels, navParent, navTree } from '../src/systemTree.mjs';
+import { diagramLevel, navLevels, navParent, navTree } from '../src/systemTree.mjs';
 
 const ix = indexUnits({
   services: [
@@ -25,6 +25,14 @@ test('the tree puts programs first and lists their threads, functions and steps'
   assert.equal(tree[0].functions, 1);
   assert.deepEqual(tree[0].threads[0].functions[0].steps.map((s) => [s.address, s.v]), [['k-login-1', 'zal'], ['k-login-2', 'kod']]);
   assert.equal(tree[1].external, true);
+});
+
+test('a thread link opens its service canvas and has its own place in the crumbs', () => {
+  const thread = navTree(ix)[0].threads[0];
+  assert.equal(diagramLevel(ix, thread.address), 'u-srv');
+  assert.deepEqual(navLevels(ix, thread.address).map((l) => l.title), ['Overview', 'Server', 'Main']);
+  assert.equal(navParent(ix, thread.address), 'u-srv');
+  assert.equal(diagramLevel(ix, 't-srv-absent'), null);
 });
 
 test('the preview shows only over a block and goes over empty canvas or the mark that goes inside', async () => {

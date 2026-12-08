@@ -89,7 +89,8 @@ const PAGE_KEYS = PAGES.map((page) => page.key);
 // (currentAddress): a link to a draft opens it in the System's Proposals of the draft's project, found after the first
 // read of the state when the link does not name the project.
 const entryQuery = new URLSearchParams(location.search.replace(/([?&])(amp;)+/g, '$1'));
-const entryDraft = entryQuery.get('proposal') || null;
+const diagramDraft = entryQuery.get('page') === 'system' && entryQuery.get('project') && entryQuery.get('draft');
+const entryDraft = diagramDraft || entryQuery.get('proposal') || null;
 if (entryQuery.get('project') && entryDraft) showSystemDraft(entryQuery.get('project'), entryDraft);
 const current = currentAddress(location.search, location.hash);
 if (current) history.replaceState(null, '', current);
@@ -641,6 +642,7 @@ function App() {
     const id = entryDraftRef.current;
     entryDraftRef.current = null;
     const found = snapshot.proposals.find((p) => p.id === id);
+    if (diagramDraft && found?.project_id === entryQuery.get('project')) return;
     if (found) showDraftInSystem(found.project_id, id, Boolean(pid));
     else {
       // The preview the link started would show only "not found" on every page of the System, also after a reload.

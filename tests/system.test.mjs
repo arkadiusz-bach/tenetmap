@@ -35,6 +35,21 @@ test('routes come from the hash, with or without the unit: prefix', () => {
   assert.equal(routeOf('#%E0%A4%A'), 'overview');
 });
 
+test('scenario outcomes belong to the exact message in its handling step', () => {
+  const request = ['agent', 'mcp', 'read', 'claim', 1];
+  const response = ['mcp', 'agent', 'read', 'claim', 1, 1];
+  const outcome = { id: 'timeout', label: 'Timeout', description: 'Try again' };
+  const detail = { id: 'read-request', from: 'agent', to: 'mcp', label: 'read', receiver: 'f-claim', outcomes: [outcome] };
+  const scenario = { m: [response, request], details: { 'k-claim-1': [detail] } };
+  const messages = scenarioMessages(ix, scenario);
+  assert.deepEqual(messages[1].detail, detail);
+  assert.equal(messages[0].detail, undefined);
+  assert.equal(scenarioMessages(ix, { m: [request] })[0].detail, undefined);
+  assert.deepEqual(scenarioMessages(ix, { m: [request], details: {
+    'k-claim-1': [{ ...detail, outcomes: [null, 'bad', outcome] }],
+  } })[0].detail.outcomes, [outcome]);
+});
+
 test('anchors name addresses of the model', () => {
   assert.equal(unitAnchor('k-claim-2'), 'unit:k-claim-2');
   assert.ok(isUnitAnchor('unit:f-claim'));

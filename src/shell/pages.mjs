@@ -163,7 +163,7 @@ const SYSTEM_RELATIONS = ['exchange', 'sync'];
 
 // Where the System shows the element of the map that a pin, a question or a note names (openElement of src/app.jsx),
 // as the route of its hash. An element of the System, named by its address or as unit:<address>, has a page of its
-// own (the root group's is the overview, a process's that of its service); an assumption of the project is selected
+// own (the root group's is the overview); an assumption of the project is selected
 // on the Assumptions page; any other element of the map is with the product functions. null when the map holds no
 // such element: nothing opens. Only an anchor unit:<address> of a project whose model is not on the map yet opens
 // its address, which the System reads from the model. An element of the System is a node below the root group or an

@@ -56,6 +56,10 @@
   margin: 0;
   border: 0;
 }
+.nl-stage .sys-canvas svg .sel > rect.lane {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
 .nl-stage {
   transition: transform 0.22s ease-in, opacity 0.22s ease-in;
 }

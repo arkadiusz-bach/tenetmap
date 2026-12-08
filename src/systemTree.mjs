@@ -1,14 +1,26 @@
 // The plain data behind the System's tree and crumbs: levels, the parent of a level, the tree.
 import { describe, isProgram, stepAddress, threadsOf } from './system.mjs';
 
-/** The levels from the overview down to an address: overview, service, function, step. */
+/** A thread is shown on its service diagram, a step on its function diagram. */
+export function diagramLevel(ix, address) {
+  if (address.startsWith('t-')) return describe(ix, address)?.open ?? null;
+  if (address.startsWith('k-')) {
+    const fn = describe(ix, address)?.fn;
+    return fn ? 'f-' + fn.id : null;
+  }
+  return address;
+}
+
+/** The links from the overview to the open diagram or its selected thread or step. */
 export function navLevels(ix, route) {
   const levels = [{ address: 'overview', title: 'Overview' }];
   const d = describe(ix, route);
   if (!d) return levels;
   const svc = d.service ? ix.service.get(d.service) : route.startsWith('u-') ? ix.service.get(route.slice(2)) : null;
   if (svc) levels.push({ address: 'u-' + svc.id, title: svc.n });
-  if (d.kind === 'function') levels.push({ address: route, title: d.title });
+  if (d.kind === 'process') levels.push({ address: route, title: d.title });
+  if (svc?.procs?.length > 1 && d.process) levels.push({ address: 'p-' + svc.id + '-' + d.process.id, title: d.process.n });
+  if (d.kind === 'function' || d.kind === 'thread') levels.push({ address: route, title: d.title });
   if (d.kind === 'step') {
     levels.push({ address: 'f-' + d.fn.id, title: d.fn.n });
     levels.push({ address: route, title: d.title });

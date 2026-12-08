@@ -1679,3 +1679,37 @@ dialog.sys-edit p.sys-err {
 .sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
   display: none;
 }
+
+.sys-scenario-return {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 4px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.sys-scenario-return a { white-space: normal; }
+.sys-canvas svg .sys-message-hit {
+  fill: transparent;
+  stroke: var(--accent);
+  stroke-opacity: .45;
+  stroke-dasharray: 3 4;
+}
+.sys-canvas svg [data-message]:is(:focus-visible, :hover, [aria-pressed=true]) .sys-message-hit {
+  stroke-opacity: 1;
+  stroke-dasharray: none;
+  fill: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.sys-scenario-draft {
+  flex: none;
+  background: var(--surface);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.sys-scenario-draft summary {
+  width: fit-content;
+  padding: 5px 2px;
+  cursor: pointer;
+  font-size: 12px;
+}

@@ -3,7 +3,7 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import { describe, unitItem } from './system.mjs';
-import { assumptionPlaces, featureGroups, formValues, freePosition, missingField, unitChange, unitForm } from './systemEdit.mjs';
+import { assumptionPlaces, featureGroups, formValues, freePosition, missingField, newScenarioFields, newScenarioRequest, unitChange, unitForm } from './systemEdit.mjs';
 import { LIFE_LABELS } from './SystemStates.jsx';
 
 // Editing what the System shows from the map: the project's assumptions and the product functions (task T-28), and
@@ -23,9 +23,9 @@ async function propose(body) {
 }
 
 // A change of single elements of the System, the same operations an agent sends with propose_unit_change.
-async function changeUnits(pid, body) {
-  const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units/change', {
-    method: 'POST',
+async function changeUnits(pid, { method = 'POST', path = '/change', body }) {
+  const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units' + path, {
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -375,30 +375,35 @@ const STATE_NAMES = Object.fromEntries(STATES);
  * the element. The form keeps the element and the revision it opened with, so whatever the page reads meanwhile, the
  * change is compared with what the owner saw; when an approved draft changed the element since, the server refuses
  * the change and onReload reads the System again. */
-export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onReload, onClose }) {
-  const [base] = useState(() => ({ found: unitItem(ix, address), title: describe(ix, address)?.title || address, revision }));
+export function ElementFieldsEditor({ pid, ix, revision, address, newScenario = false, initialize = false, onDraft, onReload, onClose }) {
+  const [base] = useState(() => newScenario
+    ? { found: { kind: 'scenario', item: { life: 'planned' } }, id: crypto.randomUUID(), revision, initialize }
+    : { found: unitItem(ix, address), title: describe(ix, address)?.title || address, revision });
   const { found, title } = base;
   const [values, setValues] = useState(() => (found ? formValues(found.kind, found.item) : {}));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [stale, setStale] = useState(false);
   if (!found) return null;
-  const fields = unitForm(found.kind);
+  const fields = newScenario ? newScenarioFields() : unitForm(found.kind);
   const set = (key, value) => setValues((v) => ({ ...v, [key]: value }));
   const save = async (ev) => {
     ev?.preventDefault();
     setError('');
-    const missing = missingField(found.kind, values);
+    const missing = missingField(found.kind, values, fields);
     if (missing) return setError(t('Fill in the field “{field}”.', { field: missing.label }));
-    const change = unitChange(address, found.kind, found.item, values);
-    if (!change.operations.length) return onClose();
+    let request;
+    if (newScenario) request = newScenarioRequest(base.id, values, base.revision, base.initialize);
+    else {
+      const change = unitChange(address, found.kind, found.item, values);
+      if (!change.operations.length) return onClose();
+      request = { body: { expected_revision: base.revision, operations: change.operations,
+        reason: t('Change of “{name}”: {fields}', { name: title, fields: change.fields.join(', ') }) } };
+    }
     setBusy(true);
     try {
-      const out = await changeUnits(pid, {
-        expected_revision: base.revision, operations: change.operations,
-        reason: t('Change of “{name}”: {fields}', { name: title, fields: change.fields.join(', ') }),
-      });
-      onDraft({ id: out.proposal.id });
+      const out = await changeUnits(pid, request);
+      onDraft({ id: out.proposal.id }, newScenario ? 'w-' + base.id : undefined);
     } catch (e) {
       // 409: an approved draft changed this element after the page read it. The server's words are for agents.
       setStale(e.status === 409);
@@ -408,13 +413,13 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onRel
   };
   const choiceName = (f, value) => (value === '' ? t('not set') : f.key === 'life' ? LIFE_LABELS[value] : STATE_NAMES[value]) || value;
   return (
-    <Dialog title={t('Edit: {name}', { name: title })} onClose={onClose}>
+    <Dialog title={newScenario ? t('New scenario') : t('Edit: {name}', { name: title })} onClose={onClose}>
       <form className="sys-edit-form" onSubmit={save}>
         {fields.map((f, i) => (
           <label className="field" key={f.key}>
             {f.label}
             {f.type === 'text' ? (
-              <textarea rows={4} autoFocus={i === 0} value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)} />
+              <textarea rows={newScenario ? 2 : 4} required={Boolean(f.required)} autoFocus={i === 0} value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)} />
             ) : f.type === 'choice' ? (
               <select value={values[f.key]} onChange={(ev) => set(f.key, ev.target.value)}>
                 {/* A state the model holds outside the list stays choosable, so opening the form changes nothing. */}

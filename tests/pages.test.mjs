@@ -105,7 +105,7 @@ test('an address of the old map goes to the place of the System its page was, an
   assert.equal(currentAddress('?project=orders&page=history', '#u-orders'), '/?project=orders#u-orders');
   // An address of a page of the registry stays as it is, with every parameter: ?view= of the Tasks page is a saved view.
   for (const search of ['?project=orders', '?project=orders&page=system', '?project=orders&page=board&view=v7&cycle=c2',
-    '?project=orders&page=atlas-memory&element=pay', '?page=my&tab=created', '']) {
+    '?project=orders&page=system&draft=p1', '?project=orders&page=atlas-memory&element=pay', '?page=my&tab=created', '']) {
     assert.equal(currentAddress(search), null, search);
     assert.equal(currentAddress(search, '#proposals'), null, search);
   }
@@ -124,7 +124,8 @@ test('an element opens at its place of the System, and one the map does not hold
       { id: 'u-srv', type: 'service', label: 'Server', parent: 'system' },
       { id: 'u-web', type: 'service', label: 'Browser', parent: 'system' },
       { id: 'p-srv', type: 'process', label: 'server', parent: 'u-srv' },
-      { id: 't-srv-main', type: 'thread', label: 'main', parent: 'p-srv' },
+      { id: 'p-srv-http', type: 'process', label: 'HTTP server', parent: 'u-srv' },
+      { id: 't-srv-main', type: 'thread', label: 'main', parent: 'p-srv-http' },
       { id: 'f-pay', type: 'function', label: 'Pay', parent: 't-srv-main' },
       { id: 'r-audit', type: 'assumption', label: 'Audit every payment' },
       { id: 'f-checkout', type: 'action', label: 'Checkout' },
@@ -139,7 +140,8 @@ test('an element opens at its place of the System, and one the map does not hold
   assert.equal(elementRoute(project, 'unit:u-srv'), 'u-srv');
   assert.equal(elementRoute(project, 'f-pay'), 'f-pay');
   assert.equal(elementRoute(project, 't-srv-main'), 't-srv-main');
-  // A process has no page of its own in the System: its service's page.
+  assert.equal(elementRoute(project, 'p-srv-http'), 'p-srv-http');
+  // An old process shape falls back to its service.
   assert.equal(elementRoute(project, 'p-srv'), 'u-srv');
   assert.equal(elementRoute(project, 'x-call'), 'x-call');
   assert.equal(elementRoute(project, 'system'), 'overview');

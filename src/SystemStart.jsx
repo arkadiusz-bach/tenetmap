@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Check, Copy, Diamond, Plus, SquareKanban } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
+import { ScenarioCatalog } from './ScenarioIntent.jsx';
 
 // The start of a project without a model of services yet (task T-23, decision of the owner on 2026-12-07): three cards
 // instead of an empty System. The assumptions bind agents from the first one, the board holds the work, and an agent
@@ -27,7 +28,7 @@ function Copyable({ value, label }) {
   );
 }
 
-export default function SystemStart({ pid, name, assumptions, tasks, openDrafts, onAddAssumption, onNavigate, draftBar }) {
+export default function SystemStart({ pid, name, assumptions, tasks, scenarios, openDrafts, onAddScenario, onAddAssumption, onNavigate, draftBar }) {
   const open = tasks.filter((task) => task.status !== 'done');
   const shown = assumptions.slice(0, 4);
   const mcp = location.origin + '/mcp';
@@ -36,8 +37,9 @@ export default function SystemStart({ pid, name, assumptions, tasks, openDrafts,
       {draftBar}
       <header>
         <h2>{t('Start of {name}', { name: name || pid })}</h2>
-        <p>{t('The project has no model of services yet. Begin with its assumptions and tasks; a connected agent describes the code, and the System becomes the start of the project.')}</p>
+        <p>{t('Describe the first scenario and the assumptions that should guide its implementation. Services and their steps can be added as the design takes shape.')}</p>
       </header>
+      <ScenarioCatalog scenarios={scenarios} onAdd={onAddScenario} />
       <div className="sys-start-cards">
         <article className="sys-start-card">
           <h3><Diamond size={16} /> {t('Assumptions')}</h3>
