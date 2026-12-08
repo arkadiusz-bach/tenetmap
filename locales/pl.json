@@ -1868,7 +1868,7 @@
   "The detail {path} in scenario {scenario} has no matching message at its step. Match from, to and label to the scenario message.": "Szczegóły {path} w scenariuszu {scenario} nie mają pasującego komunikatu przy tym kroku. Dopasuj pola from, to i label do komunikatu scenariusza.",
   "The diagram could not be drawn": "Nie udało się narysować diagramu",
   "The diagram shows": "Diagram pokazuje",
-  "The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.": "Diagramy pokazują model taki, jaki zostawi ta wersja: dodane elementy na zielono, zmienione na pomarańczowo, miejsca nad nimi w cienkiej ramce. Usunięte elementy są tylko na liście.",
+  "The diagrams show the System as this version would leave it: new elements in green, changed ones in amber, the places above them with a dashed frame. Now in the bar shows the System as it is, with the elements the draft removes crossed out.": "Diagramy pokazują System taki, jaki zostawi ta wersja: nowe elementy na zielono, zmienione na pomarańczowo, miejsca nad nimi w przerywanej ramce. Teraz na pasku pokazuje System taki, jaki jest, z elementami usuwanymi przez szkic przekreślonymi.",
   "The draft also changes {count} elements of the map outside the System.": "Szkic zmienia też elementy mapy poza System: {count}.",
   "The draft is closed without changing the System.": "Szkic zostaje zamknięty bez zmiany Systemu.",
   "The draft waits for a person to approve it in the app; the System stays as it is until then.": "Szkic czeka, aż człowiek zatwierdzi go w aplikacji; do tego czasu System zostaje bez zmian.",
@@ -2516,7 +2516,7 @@
     "one": "usuwa {count} element"
   },
   "removes {list}": "usuwa {list}",
-  "replacement": "zastępstwo",
+  "replacement": "zastąpione przez",
   "requested changes": "prośba o poprawki",
   "resolved": "rozwiązana",
   "retired": "wycofane",

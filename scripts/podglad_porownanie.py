@@ -4,7 +4,9 @@ usage: uvx --with playwright==1.56.0 python scripts/podglad_porownanie.py CONFIG
 CONFIG: {"slug": "...", "title": "...", "description": "...", "before": "http://127.0.0.1:8765",
          "after": "http://127.0.0.1:8790", "before_label": "...", "after_label": "...",
          "views": [{"title": "...", "note": "...", "path": "/?project=...", "width": 1440, "height": 900,
-                    "steps": [{"click": "css selector"}, {"wait": 500}, {"hover": "css"}]}]}
+                    "theme": "light or dark", "path_before": "...", "path_after": "...",
+                    "steps": [{"click": "css selector"}, {"wait": 500}, {"hover": "css"}, {"reload": true}]}]}
+path_before and path_after take the place of path on one side, when the two apps hold the same thing under other ids.
 Writes ~/tenetmap-views/podglad/<slug>/ (index.html and the shots) and the list of comparisons in
 ~/tenetmap-views/podglad/index.html. A step whose element is missing on one side is skipped there and noted.
 """
@@ -29,17 +31,21 @@ figure img { width: 100%; height: auto; border: 1px solid var(--line); border-ra
 ul.list li { margin: 6px 0; }
 """
 
-def shoot(base, view, out):
+def shoot(base, view, out, side='after'):
     missing = []
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={'width': view.get('width', 1440), 'height': view.get('height', 900)},
                         device_scale_factor=2, locale='pl-PL')
-        pg.add_init_script("try { localStorage.setItem('nav-collapsed', 'false') } catch (e) {}")
-        pg.goto(base + view['path']); pg.wait_for_timeout(view.get('settle', 2000))
+        theme = view.get('theme', 'light')
+        pg.add_init_script("try { localStorage.setItem('nav-collapsed', 'false'); localStorage.setItem('theme', '%s') } catch (e) {}" % theme)
+        pg.goto(base + view.get('path_' + side, view['path'])); pg.wait_for_timeout(view.get('settle', 2000))
         for step in view.get('steps', []):
             if 'wait' in step:
                 pg.wait_for_timeout(step['wait'])
+                continue
+            if step.get('reload'):
+                pg.reload(); pg.wait_for_timeout(view.get('settle', 2000))
                 continue
             kind, selector = next((k, v) for k, v in step.items() if k in ('click', 'hover'))
             el = pg.locator(selector).first
@@ -62,7 +68,7 @@ def main():
         sides = []
         for side in ('before', 'after'):
             name = f'{i:02d}-{side}.png'
-            url, missing = shoot(cfg[side], view, os.path.join(folder, name))
+            url, missing = shoot(cfg[side], view, os.path.join(folder, name), side)
             label = cfg.get(side + '_label', side)
             miss = f'<div class="miss">Nie ma tu: {html.escape(", ".join(missing))}</div>' if missing else ''
             sides.append(f'<figure><figcaption><b>{html.escape(label)}</b> · <a href="{html.escape(url)}">{html.escape(url)}</a>{miss}</figcaption>'

@@ -2548,7 +2548,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     pg = {
       title: p ? t('Draft: {reason}', { reason: p.reason }) : t('Proposals'),
       lead: p
-        ? t('The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.') +
+        ? t('The diagrams show the System as this version would leave it: new elements in green, changed ones in amber, the places above them with a dashed frame. Now in the bar shows the System as it is, with the elements the draft removes crossed out.') +
           (p.other_changes ? ' ' + t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes }) : '')
         : t('Drafts of the map that change the System and wait for a decision. Open one to see it on the diagrams.'),
       body: (
