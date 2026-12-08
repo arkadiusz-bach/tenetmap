@@ -89,7 +89,7 @@ function Arrow({ edge, marker, style, active, related }) {
   return (
     <g>
       <path className={['ex-edge', edge.spawn && 'is-spawn', related && 'is-related', active && 'is-active'].filter(Boolean).join(' ')}
-        d={edge.d} markerEnd={`url(#${marker}${edge.spawn || (style === 'focus' && active) ? '-spawn' : ''})`}>
+        d={edge.d} markerEnd={`url(#${marker}${edge.spawn || (style !== 'standard' && active) ? '-spawn' : ''})`}>
         {label && <title>{label}</title>}
       </path>
       {pinned && <>

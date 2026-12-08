@@ -21,6 +21,10 @@
   fill: color-mix(in srgb, var(--sys-card-soft) 46%, transparent);
 }
 
+[data-style='focus'] .ex-lane-head {
+  display: none;
+}
+
 [data-style='focus'] :is(.ex-lane-title, .ex-context) {
   fill: var(--muted);
   color: var(--muted);

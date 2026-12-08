@@ -270,11 +270,14 @@
 .ex-draft-dot {
   fill: var(--sys-zal);
 }
-.ex-node[data-draft='added'] .ex-draft-dot {
-  fill: var(--sys-plan);
+.ex-node[data-draft='added'] {
+  --ex-draft-tone: var(--sys-plan);
 }
-.ex-node[data-draft='removed'] .ex-draft-dot {
-  fill: var(--sys-red);
+.ex-node[data-draft='removed'] {
+  --ex-draft-tone: var(--sys-red);
+}
+.ex-node[data-draft] .ex-draft-dot {
+  fill: var(--ex-draft-tone, var(--sys-zal));
 }
 
 .ex-call-details summary {
