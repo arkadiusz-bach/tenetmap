@@ -3028,6 +3028,206 @@
   "args": {
    "message": {
     "jsonrpc": "2.0",
+    "id": 134,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-90",
+      "label": "Parent work",
+      "anchors": [
+       "payment"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 135,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-91",
+      "label": "Sub work",
+      "parent": "T-90",
+      "owner": "claude"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 136,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-92",
+      "label": "Bad parent",
+      "parent": "T-nope",
+      "anchors": [
+       "payment"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 137,
+    "method": "tools/call",
+    "params": {
+     "name": "create_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-93",
+      "label": "Own parent",
+      "parent": "T-93",
+      "anchors": [
+       "payment"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 138,
+    "method": "tools/call",
+    "params": {
+     "name": "add_checklist_items",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-91",
+      "items": [
+       "step one",
+       "step two"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 139,
+    "method": "tools/call",
+    "params": {
+     "name": "add_checklist_items",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-90",
+      "items": [
+       "not mine"
+      ]
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 140,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-91"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
+    "id": 141,
+    "method": "tools/call",
+    "params": {
+     "name": "get_task",
+     "arguments": {
+      "project_id": "orders",
+      "task_id": "T-90"
+     }
+    }
+   },
+   "headers": {},
+   "actor": "Claude",
+   "base_url": "http://127.0.0.1:8765/",
+   "scope": null
+  },
+  "lang": "en"
+ },
+ {
+  "fn": "mcp_transport.handle_http",
+  "args": {
+   "message": {
+    "jsonrpc": "2.0",
     "id": 126,
     "method": "nope",
     "params": {

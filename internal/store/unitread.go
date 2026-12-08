@@ -370,8 +370,8 @@ type UnitQuery struct {
 	Cursor       any // next_cursor of the answer before
 }
 
-// choice checks an optional argument that is one of the given words.
-func choice(ctx context.Context, value any, name string, options []string) (string, error) {
+// Choice checks an optional argument that is one of the given words; without it the answer is empty.
+func Choice(ctx context.Context, value any, name string, options []string) (string, error) {
 	if value == nil || value == "" {
 		return "", nil
 	}
@@ -397,15 +397,15 @@ func unitText(ref *unitRef) string {
 // come only when the kind asks for them. The answer is a page (Page.Paged): up to Limit rows, fewer when they would
 // not fit PageBudget, and next_cursor when more follow.
 func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, error) {
-	kind, err := choice(ctx, q.Kind, "kind", UnitKinds)
+	kind, err := Choice(ctx, q.Kind, "kind", UnitKinds)
 	if err != nil {
 		return nil, err
 	}
-	life, err := choice(ctx, q.Life, "life", UnitLives)
+	life, err := Choice(ctx, q.Life, "life", UnitLives)
 	if err != nil {
 		return nil, err
 	}
-	verification, err := choice(ctx, q.Verification, "verification", UnitVerifications)
+	verification, err := Choice(ctx, q.Verification, "verification", UnitVerifications)
 	if err != nil {
 		return nil, err
 	}

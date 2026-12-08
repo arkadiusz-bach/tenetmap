@@ -1,0 +1,30 @@
+.sys-outcome-picker {
+  max-width: min(230px, 42vw);
+  min-width: 0;
+  min-height: 29px;
+  padding: 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sys-canvas .scenario-outcome-caption { fill: var(--accent); }
+@media (max-width: 760px) {
+  .scenario-sequence .sys-fullhead {
+    position: static;
+    flex: none;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .scenario-sequence .sys-fullhead .sys-tools {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .scenario-sequence .sys-outcome-picker { max-width: min(230px, 44vw); }
+  .scenario-sequence .sys-tool-label { display: none; }
+}

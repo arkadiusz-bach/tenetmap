@@ -132,13 +132,6 @@
     display: none;
   }
 }
-.sidefoot .collapse-nav {
-  color: #a9b8ce;
-  margin: 0 0 4px;
-}
-.sidefoot .collapse-nav:hover {
-  color: #e6edf8;
-}
 .user-menu .identity {
   width: 100%;
 }

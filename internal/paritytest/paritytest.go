@@ -249,3 +249,18 @@ func lineDiff(want, got string) string {
 
 // LineDiff shows the first lines where two texts differ, for tests that compare their own records.
 func LineDiff(want, got string) string { return lineDiff(want, got) }
+
+// SystemPath fills dir with links to the programs of /usr/bin and /bin apart from the agent CLIs and returns dir,
+// for use as PATH. The answers then do not depend on whether claude or codex is installed on the machine that runs
+// the tests.
+func SystemPath(dir string) string {
+	for _, from := range []string{"/usr/bin", "/bin"} {
+		entries, _ := os.ReadDir(from)
+		for _, e := range entries {
+			if name := e.Name(); name != "claude" && name != "codex" {
+				os.Symlink(filepath.Join(from, name), filepath.Join(dir, name)) // /bin repeats the names of /usr/bin
+			}
+		}
+	}
+	return dir
+}

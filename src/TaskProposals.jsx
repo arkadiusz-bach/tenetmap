@@ -3,18 +3,32 @@ import { Check, X } from 'lucide-react';
 import Markdown from './Markdown.jsx';
 import { FIELD_NAMES, shown } from './TaskTimeline.jsx';
 import { language, t } from './i18n.mjs';
+import { usePage } from './shell/PageContext.jsx';
+import { cycleTitle } from './tasks/fields.mjs';
 import './taskProposals.css';
 
 // Changes of a task's fields that a member proposed (propose_task_change over MCP). The owner sees the old and the
 // new value of each field and accepts the whole proposal or rejects it; a field changed since then makes it stale.
+// The iterations are named from the page's project (usePage), the project of the task window.
 const LONG = new Set(['description', 'criteria']);
+const NO_CYCLES = [];
 
-function Value({ field, value, kind }) {
-  if (LONG.has(field) && value) return <Markdown className={'tp-text ' + kind}>{value}</Markdown>;
-  return <span className={'tp-value ' + kind}>{shown(field, value)}</span>;
+// A proposed iteration (the field cycle) as the iteration menus name it, "Iteration 3 · Name", or none; one the
+// project no longer has is "(deleted)", as in the history (fieldValue in src/tasks/eventText.mjs). cycles is null
+// outside a project's page, where only the ID is known.
+function iterationValue(value, cycles) {
+  if (!value) return t('No iteration');
+  if (!cycles) return String(value);
+  const cycle = cycles.find((item) => item.id === value);
+  return cycle ? cycleTitle(cycle) : t('(deleted)');
 }
 
-function Proposal({ proposal, task, busy, request }) {
+function Value({ field, value, kind, cycles }) {
+  if (LONG.has(field) && value) return <Markdown className={'tp-text ' + kind}>{value}</Markdown>;
+  return <span className={'tp-value ' + kind}>{field === 'cycle' ? iterationValue(value, cycles) : shown(field, value)}</span>;
+}
+
+function Proposal({ proposal, task, cycles, busy, request }) {
   const [note, setNote] = useState('');
   const [rejecting, setRejecting] = useState(false);
   const stale = Object.entries(proposal.changes)
@@ -34,9 +48,9 @@ function Proposal({ proposal, task, busy, request }) {
           <React.Fragment key={field}>
             <dt>{FIELD_NAMES[field] || field}</dt>
             <dd>
-              <Value field={field} value={before} kind="before" />
+              <Value field={field} value={before} kind="before" cycles={cycles} />
               <span className="tp-arrow" aria-hidden="true">→</span>
-              <Value field={field} value={after} kind="after" />
+              <Value field={field} value={after} kind="after" cycles={cycles} />
             </dd>
           </React.Fragment>
         ))}
@@ -72,13 +86,15 @@ function Proposal({ proposal, task, busy, request }) {
 }
 
 export default function TaskProposals({ task, busy, request }) {
+  const { project } = usePage();
+  const cycles = project ? project.cycles || NO_CYCLES : null;
   const pending = (task.proposals || []).filter((p) => p.state === 'pending');
   if (!pending.length || !request) return null;
   return (
     <section className="tp-list" aria-label={t('Proposed changes')}>
       <h4>{t('Proposed changes')}</h4>
       {pending.map((proposal) => (
-        <Proposal key={proposal.id} proposal={proposal} task={task} busy={busy} request={request} />
+        <Proposal key={proposal.id} proposal={proposal} task={task} cycles={cycles} busy={busy} request={request} />
       ))}
     </section>
   );

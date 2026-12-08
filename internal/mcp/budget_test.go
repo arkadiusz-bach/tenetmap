@@ -11,8 +11,22 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/team"
 	"github.com/arkadiusz-bach/tenetmap/internal/transfer"
 )
+
+func TestOptionalReadContextKeepsPrimaryAnswerWhole(t *testing.T) {
+	reply := py.NewDict("task", strings.Repeat("x", store.ReadBudget-500))
+	before := reply.Value("task")
+
+	setReadExtra(reply, "plan", py.NewDict("milestone", "Release"))
+	setReadExtra(reply, "knowledge", strings.Repeat("x", 1000))
+
+	if reply.Value("task") != before || reply.Value("plan") == nil || reply.Value("knowledge") != nil ||
+		reply.Value("knowledge_omitted") != true || store.Size(reply) > store.ReadBudget {
+		t.Fatal("optional context displaced the task or exceeded the read budget")
+	}
+}
 
 // What a read tool answers has to fit the context of an agent (store.ReadBudget), however large the project is. The
 // test keeps that on a real project: the export of Tenetmap itself (examples/tenetmap), with a System of twelve
@@ -23,7 +37,23 @@ import (
 //
 // TENETMAP_BUDGET_PROJECT names the export of another project (the project.json that tenetmap export writes) to
 // keep the budget on instead: TENETMAP_BUDGET_PROJECT=/path/project.json go test ./internal/mcp -run ReadTools -v.
-func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
+func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) { readEveryTool(t, nil) }
+
+// The same budget on the example project with a service that has many long assumptions: its server with twenty of
+// them, each with a text of about three thousand characters, over sixty thousand on one element of the map. Before
+// the assumptions of a service came as rows, the server with nine of them passed the budget in get_element_context
+// and with ten on its level in get_submap. What reads the map, the assumptions and the System is called here; the
+// tasks, the drafts and the questions are those of the test above.
+func TestReadToolsAnswerWithinAnAgentsContextBesideALargeService(t *testing.T) {
+	if os.Getenv("TENETMAP_BUDGET_PROJECT") != "" {
+		t.Skip("the variant is one of the example project")
+	}
+	readEveryTool(t, func(document py.Dict) { manyAssumptions(t, document, 20) })
+}
+
+// readEveryTool keeps the budget on a project: the example, another one that TENETMAP_BUDGET_PROJECT names, or the
+// example after change, a variant of it whose tasks and drafts are not read again.
+func readEveryTool(t *testing.T, change func(document py.Dict)) {
 	store.Close()
 	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
 	t.Cleanup(store.Close)
@@ -39,6 +69,10 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	document, err := ojson.LoadsPy(raw)
 	if err != nil {
 		t.Fatal(err)
+	}
+	variant := change != nil
+	if variant {
+		change(document.(py.Dict))
 	}
 	imported, err := transfer.Import(ctx, document, nil, nil, false)
 	if err != nil && !example { // a new database already holds the demo project under its id
@@ -210,8 +244,16 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 		}
 	}
 
-	// The tasks: each with the end of its work log, the whole log of each through its earlier parts, and the brief
-	// of each for a reviewer.
+	if variant {
+		t.Logf("%d calls on the variant; the largest answers, in characters: get_element_context %d, get_submap %d, get_unit %d, "+
+			"list_units %d, get_units %d, get_rules %d, check_change %d", calls["get_element_context"]+calls["get_submap"]+calls["get_unit"]+
+			calls["list_units"]+calls["get_units"]+calls["get_rules"]+calls["check_change"], largest["get_element_context"],
+			largest["get_submap"], largest["get_unit"], largest["list_units"], largest["get_units"], largest["get_rules"], largest["check_change"])
+		return
+	}
+
+	// The tasks: each with the end of its work log, the whole log of each through its earlier parts, each list
+	// beside it through its pages, and the brief of each for a reviewer at both stages.
 	for _, id := range ids(every(tasks), "id") {
 		task := read("get_task", with("task_id", id)...)
 		entries := len(store.List(task, "history"))
@@ -223,7 +265,19 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 		if total := py.IntOr(task.Value("history_total"), -1); total != int64(entries) {
 			t.Fatalf("get_task %s: %d entries of the work log, history_total %d", id, entries, total)
 		}
-		read("get_review_brief", with("task_id", id)...)
+		for _, part := range team.TaskParts {
+			rows := pages("get_task", []string{part}, with("task_id", id, "part", part)...)
+			// What the task shows of a list is its beginning; a list that was cut says how many rows it has.
+			shown := int64(len(store.List(task, part)))
+			if relations, ok := task.Value("relations").(py.Dict); ok && store.Has(relations, part) {
+				shown = int64(len(store.List(relations, part)))
+			}
+			if total := py.IntOr(task.Value(part+"_total"), shown); total != int64(len(rows)) || shown > total {
+				t.Fatalf("get_task %s: %s shows %d rows and says %d, its pages hold %d", id, part, shown, total, len(rows))
+			}
+		}
+		read("get_review_brief", with("task_id", id, "stage", "plan")...)
+		read("get_review_brief", with("task_id", id, "stage", "result")...)
 	}
 
 	// The drafts: each with its head, and each of its long lists through all its pages.

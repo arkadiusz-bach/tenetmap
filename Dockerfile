@@ -6,9 +6,11 @@ COPY src/ src/
 COPY locales/ locales/
 COPY web/ web/
 COPY scripts/build.mjs scripts/
-COPY tests/*.test.mjs tests/
-# Tables shared with the Go tests, so both sides check the same states.
-COPY internal/store/testdata/unit-states.json internal/store/testdata/unit-states-tree.json internal/store/testdata/units-tenetmap.json internal/store/testdata/
+# The Node tests import their helper modules (tests/*.mjs; tests/e2e/ stays out) and read Go sources of internal/
+# that the UI must agree with, and the tables shared with the Go tests (internal/store/testdata, the ones
+# .dockerignore lets in), so both sides check the same states.
+COPY tests/*.mjs tests/
+COPY internal/ internal/
 RUN node --test tests/*.test.mjs && npm run build
 
 FROM golang:1.26-bookworm AS server

@@ -1,5 +1,6 @@
 // Pure helpers for people, agent connections and the owner's view of work. Tested in tests/team.test.mjs.
 import { language, t } from './i18n.mjs';
+import { isClosed } from './tasks/status.mjs';
 
 // An address from server data becomes a link only when it is a plain http(s) address.
 export const safeUrl = (url) => (/^https?:\/\//.test(String(url || '')) ? url : undefined);
@@ -89,11 +90,12 @@ export function memberByName(members, name) {
   return (members || []).find((m) => m.name.toLocaleLowerCase('pl') === key) || null;
 }
 
+// The tasks of a view of the Team work page. Mine and Agents hold open work only: a done or a canceled task is closed.
 export function filterTasks(tasks, filter, { me, members } = {}) {
   if (filter === 'waiting') return tasks.filter((task) => waitsFor(task, me));
-  if (filter === 'mine') return tasks.filter((task) => task.owner === me && task.status !== 'done');
+  if (filter === 'mine') return tasks.filter((task) => task.owner === me && !isClosed(task.status));
   if (filter === 'agents')
-    return tasks.filter((task) => memberByName(members, task.owner)?.kind === 'agent' && task.status !== 'done');
+    return tasks.filter((task) => memberByName(members, task.owner)?.kind === 'agent' && !isClosed(task.status));
   return tasks;
 }
 
@@ -157,9 +159,11 @@ export const TASK_EVENTS = {
   task_comment: t('Comment'),
   task_edited: t('Task edited'),
   task_reopened: t('Task reopened'),
+  task_canceled: t('Task canceled'),
   task_deleted: t('Task deleted'),
   task_restored: t('Task restored from the trash'),
   task_checked: t('Checklist item'),
+  task_checklist_added: t('Checklist items added'),
   task_agent_review: t('Agent review'),
   task_change_proposed: t('Change proposed'),
   task_change_accepted: t('Proposed change accepted'),

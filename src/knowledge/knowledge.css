@@ -1,0 +1,1074 @@
+/* The wiki of stored pages (src/knowledge/WikiPage.jsx and its parts), from the theme's variables only, so both
+   themes hold. The tree takes 260 px on the left and the outline 220 px on the right of a page; under 1200 px the
+   outline goes and the editor's preview moves under the text; under 900 px the tree folds into a drawer above the
+   page. */
+
+.kb {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.kb-top {
+  flex: none;
+}
+.kb-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.kb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.kb-muted {
+  margin: 8px 0;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+/* The tree */
+.kb-tree {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 260px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--soft);
+}
+.kb-tree-toggle {
+  display: none;
+}
+.kb-tree-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.kb-tree-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 16px;
+}
+.kb-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--dim);
+}
+.kb-search:focus-within {
+  border-color: var(--line-strong);
+}
+.kb-search input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+}
+.kb-search input:focus-visible {
+  outline: none;
+}
+.kb-search-clear {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--dim);
+}
+.kb-search-clear:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.kb-kinds {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.kb-kind {
+  flex: 1;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kb-kind:hover {
+  color: var(--ink);
+}
+.kb-kind[aria-pressed='true'] {
+  background: var(--sidebar-active);
+  color: var(--ink);
+  font-weight: 500;
+}
+.kb-new {
+  justify-content: flex-start;
+}
+.kb-tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.kb-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding-right: 6px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.kb-tree-row:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.kb-tree-row.selected {
+  background: var(--sidebar-active);
+  color: var(--ink);
+  font-weight: 500;
+}
+.kb-tree-row.folder {
+  color: var(--dim);
+}
+.kb-tree-row.dim {
+  opacity: 0.6;
+}
+.kb-tree-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.kb-tree-twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: var(--dim);
+}
+.kb-tree-twisty:hover {
+  background: var(--line);
+}
+.kb-tree-row > svg {
+  flex: none;
+  color: var(--dim);
+}
+.kb-tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-tree-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--dim);
+}
+
+/* The middle */
+.kb-main {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 28px 40px;
+  overflow: auto;
+}
+.kb-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+.kb-alert.warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.kb-alert.danger {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+.kb-alert p {
+  margin: 0;
+}
+.kb-confirm {
+  justify-content: space-between;
+}
+.kb-confirm-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kb-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.kb-view-head {
+  margin: 0 0 16px;
+}
+.kb-view-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+/* A heading takes the focus after a move within the wiki; a pointer does not need to see it. */
+.kb-main h2[tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+.kb-view-text {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+.kb-back:hover {
+  color: var(--ink);
+}
+.kb-more {
+  align-self: flex-start;
+  margin-top: 10px;
+}
+
+/* Who and when */
+.kb-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  vertical-align: middle;
+}
+.kb-who-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-agent {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 16px;
+}
+.kb-when {
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The reader */
+.kb-read {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 36px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.kb-page {
+  min-width: 0;
+}
+.kb-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.kb-crumb-sep {
+  color: var(--dim);
+}
+.kb-crumb a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.kb-crumb a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.kb-page-head {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.kb-page-titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.kb-page-title {
+  min-width: 0;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kb-page-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.kb-page-actions .kb-more-button {
+  padding: 5px 7px;
+}
+.kb-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.kb-meta-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.kb-drift {
+  margin: 12px 0 0;
+}
+.kb-drift > span {
+  flex: 1;
+}
+.kb-page-head .kb-note,
+.kb-page-head .kb-alert {
+  margin: 12px 0 0;
+}
+.kb-page-summary {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.kb-page-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.kb-linked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+button.kb-linked:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+/* A task or map element the page names that the project no longer has: text, not a button. */
+.kb-linked.gone {
+  border-style: dashed;
+  color: var(--dim);
+}
+.kb-linked.gone .kb-linked-name {
+  color: var(--dim);
+}
+.kb-linked-id {
+  color: var(--dim);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+}
+.kb-linked-name {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-prose {
+  overflow-wrap: anywhere;
+}
+.kb-prose img {
+  max-width: 100%;
+}
+.at-prose .kb-missing,
+.kb-missing {
+  color: var(--danger-ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 2px;
+}
+.kb-link-off {
+  border-bottom: 1px dotted var(--line-strong);
+}
+
+/* The rail beside a page */
+.kb-rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 18px;
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  font-size: 12.5px;
+}
+.kb-rail-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 6px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.kb-outline,
+.kb-rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kb-outline button {
+  width: 100%;
+  padding: 3px 6px;
+  overflow: hidden;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-outline button:hover {
+  border-left-color: var(--ink);
+  color: var(--ink);
+}
+.kb-outline .sub button {
+  padding-left: 16px;
+}
+.kb-rail-list a {
+  display: block;
+  padding: 3px 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-rail-list a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.kb-rail-list a.kb-missing {
+  color: var(--danger-ink);
+}
+.kb-rail-hint {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.kb-path {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+/* The editor */
+.kb-editor {
+  display: flex;
+  flex-direction: column;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.kb-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.kb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.kb-field-title,
+.kb-field-wide {
+  grid-column: span 2;
+}
+.kb-field-label,
+.kb-pane-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.kb-field input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+/* The kind: the switch of the tree, as tall as a field. */
+.kb-field-kinds {
+  height: 32px;
+}
+.kb-field-kinds .kb-kind {
+  height: auto;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The linked task: a button that looks like a field and opens the menu of the project's tasks. */
+.kb-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.kb-picker:hover {
+  border-color: var(--line-strong);
+}
+.kb-picker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.kb-picker > svg {
+  flex: none;
+  color: var(--dim);
+}
+.kb-picker-value {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.kb-picker-empty {
+  color: var(--dim);
+}
+.kb-field-title input {
+  font-size: 15px;
+  font-weight: 500;
+}
+.kb-field input[aria-invalid='true'],
+.kb-body-input[aria-invalid='true'] {
+  border-color: var(--danger-border);
+}
+.kb-field-problem {
+  color: var(--danger-ink);
+  font-size: 12px;
+}
+.kb-field-hint {
+  color: var(--dim);
+  font-size: 12px;
+}
+.kb-slug {
+  display: block;
+  padding: 6px 0;
+  color: var(--ink);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.kb-editor-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.kb-editor-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.kb-body-input {
+  width: 100%;
+  min-height: 460px;
+  padding: 12px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+.kb-size {
+  align-self: flex-end;
+  color: var(--dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.kb-size.over {
+  color: var(--danger-ink);
+}
+.kb-editor-preview {
+  max-height: 640px;
+  padding: 0 0 0 16px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+}
+.kb-editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.kb-field-note {
+  flex: 1;
+  min-width: 240px;
+  max-width: 640px;
+}
+.kb-editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kb-keys {
+  color: var(--dim);
+  font-size: 11.5px;
+}
+.kb-conflict {
+  flex-direction: column;
+  align-items: stretch;
+}
+.kb-conflict-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.kb-conflict-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.kb-conflict .kb-who-name {
+  color: inherit;
+}
+
+/* The history and the diff */
+.kb-history-body {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.kb-revisions {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 220px);
+  overflow: auto;
+}
+.kb-revisions ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kb-revision {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+.kb-revision:hover {
+  background: var(--hover);
+}
+.kb-revision.selected {
+  border-color: var(--line-strong);
+  background: var(--sidebar-active);
+}
+.kb-revision-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kb-revision-version {
+  color: var(--ink);
+  font-weight: 600;
+}
+.kb-revision-note {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.kb-version {
+  min-width: 0;
+}
+.kb-version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+.kb-version-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.kb-version-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+.kb-version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kb-version-change {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.kb-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.kb-switch button {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kb-switch button[aria-pressed='true'] {
+  background: var(--sidebar-active);
+  color: var(--ink);
+  font-weight: 500;
+}
+.kb-diff {
+  min-width: 0;
+}
+.kb-diff-stats {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.kb-diff-added {
+  color: var(--ok-ink);
+}
+.kb-diff-removed {
+  color: var(--danger-ink);
+}
+.kb-diff-table {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  table-layout: fixed;
+}
+.kb-diff-table td {
+  padding: 0 6px;
+  vertical-align: top;
+}
+/* With a fixed layout the columns take these widths whatever the first row is, and the text takes the rest. */
+.kb-diff-col-number {
+  width: 52px;
+}
+.kb-diff-col-sign {
+  width: 20px;
+}
+.kb-diff-number {
+  overflow: hidden;
+  color: var(--dim);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.kb-diff-sign {
+  color: var(--dim);
+  user-select: none;
+}
+.kb-diff-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kb-diff-added td,
+tr.kb-diff-added {
+  background: var(--ok-bg);
+}
+tr.kb-diff-added .kb-diff-sign,
+tr.kb-diff-added .kb-diff-text {
+  color: var(--ok-ink);
+}
+tr.kb-diff-removed {
+  background: var(--danger-bg);
+}
+tr.kb-diff-removed .kb-diff-sign,
+tr.kb-diff-removed .kb-diff-text {
+  color: var(--danger-ink);
+}
+.kb-diff-fold td {
+  padding: 0;
+  background: var(--soft);
+}
+.kb-diff-fold button {
+  width: 100%;
+  padding: 3px 12px;
+  color: var(--muted);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12px;
+  text-align: left;
+}
+.kb-diff-fold button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* The change log */
+.kb-changes {
+  max-width: 920px;
+  margin: 0 auto;
+}
+.kb-change-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kb-change {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.kb-change-main {
+  min-width: 0;
+}
+.kb-change-title {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.kb-change-title:hover {
+  text-decoration: underline;
+}
+.kb-change-slug {
+  margin-left: 8px;
+  color: var(--dim);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+}
+.kb-change-note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.kb-change-version {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.kb-change-version:hover {
+  color: var(--ink);
+}
+
+/* The empty wiki */
+.kb-empty {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.kb-empty .pg-empty {
+  margin: 48px auto 24px;
+}
+.kb-call-text {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kb-call-code .at-codeblock {
+  margin: 0;
+}
+
+@media (max-width: 1199px) {
+  .kb-read {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kb-rail {
+    display: none;
+  }
+  .kb-editor-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kb-field-title,
+  .kb-field-wide {
+    grid-column: 1 / -1;
+  }
+  .kb-editor-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kb-editor-preview {
+    max-height: none;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .kb-body-input {
+    min-height: 340px;
+  }
+  .kb-history-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kb-revisions {
+    max-height: 240px;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 899px) {
+  .kb {
+    height: auto;
+    min-height: 0;
+  }
+  .kb-body {
+    flex-direction: column;
+  }
+  .kb-tree {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .kb-tree-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+  }
+  .kb-tree-toggle-page {
+    overflow: hidden;
+    color: var(--muted);
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kb-tree-panel {
+    display: none;
+    max-height: 60vh;
+    border-top: 1px solid var(--line);
+  }
+  .kb-tree.open .kb-tree-panel {
+    display: block;
+  }
+  .kb-main {
+    padding: 16px;
+    overflow: visible;
+  }
+  .kb-editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kb-field-title,
+  .kb-field-wide {
+    grid-column: auto;
+  }
+  .kb-change {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .kb-change-main {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

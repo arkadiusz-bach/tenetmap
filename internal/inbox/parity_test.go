@@ -61,7 +61,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return team.AddTask(ctx, project, arg("actor"), arg("label"), arg("anchors"), arg("before"), values)
 	case "team.move_task":
 		return team.MoveTask(ctx, project, arg("task_id"), arg("actor"), arg("status"), arg("before"), arg("feedback"),
-			arg("expected_updated_at"))
+			arg("duplicate_of"), arg("expected_updated_at"))
 	case "team.edit_task":
 		return team.EditTask(ctx, project, arg("task_id"), arg("actor"), arg("values"), arg("expected_updated_at"))
 	case "team.propose_task_change":

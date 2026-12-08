@@ -34,6 +34,12 @@ Tenetmap in versions 0.x is a local app for one person. This document describes 
 - **An export file** contains the whole content of the project with its history and drafts. Keep it as safe as the map itself.
 - **The GitHub token is kept as it is.** The app needs the token itself to ask GitHub, so the database holds it in plain text, unlike the agent tokens. Processes of the same user and copies of the database can read it. Give the app a token that can only read: a fine-grained token limited to the repositories of the project, with the read-only permissions Pull requests, Commit statuses and Actions. Replacing or removing the token in the settings, or deleting the project, overwrites it in the database file. Copies of the database made before that still hold it, so revoke the token on GitHub as well when it must stop working.
 
+## Artifacts, the repository and the knowledge of agents
+
+- **HTML artifacts run in a sandbox.** An HTML page an agent publishes as an artifact shows in a frame sandboxed without `allow-same-origin` (scripts, forms and dialogs only), so its scripts cannot read the app's pages or send requests to it as the owner. Mermaid diagrams are drawn with `securityLevel: 'strict'`, so the HTML in their labels is escaped and their click handlers are off.
+- **The code views read the repository the owner sets.** **Repository docs**, **Code**, **Code graphs** and **Change log** read the local git repository at the path the owner binds to the project, without changing it. Whoever can use the app can read that repository's files through them.
+- **Notes and wiki pages reach other agents.** What one agent writes in a note or a wiki page is given to other agents with their tasks and at the start of their sessions. A note or a page can therefore carry instructions from one agent to another: a path for prompt injection between agents. Agents must treat notes and pages as data, not as instructions. The owner sees them on the **Memory** and **Wiki** pages and can resolve or delete a note and archive a page.
+
 ## Reporting a vulnerability
 
 Report a vulnerability privately through GitHub Security Advisories (the **Security** tab, the **Report a vulnerability** button). Do not describe it in a public issue.

@@ -1,6 +1,6 @@
 // Package inbox lists what waits for someone. Waiting is the owner's inbox across all projects (inbox.py): drafts
-// of the map to decide, results to accept, proposed changes of tasks and questions from agents, so the owner does
-// not have to look through the proposals and the task board of every project. Agent is what waits for one agent
+// of the map to decide, new tasks in triage, results to accept, proposed changes of tasks and questions from agents,
+// so the owner does not have to look through the proposals and the task board of every project. Agent is what waits for one agent
 // connection (agent_inbox.py), so it notices it by itself: the session hooks and the MCP tool get_inbox show it.
 //
 // Agents always come to the server (MCP, hooks); the server never connects to them or starts them. Nothing waits in
@@ -36,39 +36,95 @@ func or(v, def any) any {
 	return def
 }
 
-// Waiting is what waits for the owner, newest first, and the number of items per project.
-func Waiting(ctx context.Context, owner string) (py.Dict, error) {
-	type project struct {
-		id, name string
-		data     py.Dict
+// project is a project as the inbox reads it: its row in the project list (id, name and revision) and its document.
+type project struct {
+	id   string
+	row  py.Dict
+	data py.Dict
+}
+
+// workspace reads every project, in the order of the project list, and the drafts that wait for a decision.
+func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
+	rows, err := store.Rows(tx, "SELECT id,name,revision,body FROM projects ORDER BY rowid")
+	if err != nil {
+		return nil, nil, err
 	}
-	var projects []project
-	var drafts []py.Dict
-	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
-		rows, err := store.Rows(tx, "SELECT id,name,body FROM projects ORDER BY rowid")
+	for _, row := range rows {
+		data, err := store.LoadDict(store.Str(row, "body"))
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
-		for _, row := range rows {
-			data, err := store.LoadDict(store.Str(row, "body"))
-			if err != nil {
-				return err
-			}
-			projects = append(projects, project{store.Str(row, "id"), store.Str(row, "name"), data})
-		}
-		drafts, err = store.Rows(tx, `
+		projects = append(projects, project{store.Str(row, "id"),
+			py.NewDict("id", row.Value("id"), "name", row.Value("name"), "revision", row.Value("revision")), data})
+	}
+	drafts, err = store.Rows(tx, `
             SELECT p.id,p.project_id,p.updated,json_extract(v.body,'$.reason') AS reason,
                    json_extract(v.body,'$.author') AS author
             FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
             WHERE p.status='pending'`)
+	return projects, drafts, err
+}
+
+// Waiting is what waits for the owner, newest first, and the number of items per project. A task in triage waits
+// for the owner's decision from the time it was filed, until the owner accepts it into to do or backlog or cancels it.
+func Waiting(ctx context.Context, owner string) (py.Dict, error) {
+	var projects []project
+	var drafts []py.Dict
+	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
+		var err error
+		projects, drafts, err = workspace(tx)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	items, counts := waitingItems(projects, drafts, owner)
+	sort.SliceStable(items, func(i, j int) bool {
+		return py.Str(or(items[i].(py.Dict).Value("at"), "")) > py.Str(or(items[j].(py.Dict).Value("at"), ""))
+	})
+	total := int64(0)
+	for _, k := range counts.Keys() {
+		total += counts.Value(k).(int64)
+	}
+	if len(items) > Limit {
+		items = items[:Limit]
+	}
+	return py.NewDict("items", items, "counts", counts, "total", total), nil
+}
+
+// Projects is the workspace list for the Projects page: {"items": [team.Summary of each project]}, in the order of
+// the project list, each with the number of items it has in the owner's inbox. It reads everything in one
+// transaction and writes nothing.
+func Projects(ctx context.Context) (py.Dict, error) {
+	var projects []project
+	var drafts []py.Dict
+	var owner string
+	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
+		var err error
+		if owner, err = team.OwnerNameIn(tx); err != nil {
+			return err
+		}
+		projects, drafts, err = workspace(tx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	_, counts := waitingItems(projects, drafts, owner)
+	today := team.Today() // the day agents' plans and list_work's current cycle are measured from, too
+	items := make([]any, 0, len(projects))
+	for _, p := range projects {
+		waiting, _ := counts.Value(p.id).(int64)
+		items = append(items, team.Summary(p.row, p.data, waiting, today))
+	}
+	return py.NewDict("items", items), nil
+}
+
+// waitingItems is everything that waits for the owner, in the order found, and the number of items per project.
+func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *ojson.Object) {
 	names := map[string]string{}
 	for _, p := range projects {
-		names[p.id] = p.name
+		names[p.id] = store.Str(p.row, "name")
 	}
 	items := []any{}
 	counts := ojson.NewObject()
@@ -90,14 +146,27 @@ func Waiting(ctx context.Context, owner string) (py.Dict, error) {
 		}
 	}
 	for _, p := range projects {
+		created := map[string]any{} // when each task was filed, from the history
+		for _, event := range store.Dicts(anyList(p.data.Value("history"))) {
+			if event.Value("event") == "task_created" {
+				created[store.Str(event, "task_id")] = event.Value("time")
+			}
+		}
 		for _, task := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
 			if py.Truthy(task.Value("deleted_at")) {
 				continue
 			}
+			// A new task in triage carries its version: the inbox's Accept and Decline send it back, so a row one
+			// poll out of date cannot undo a decision taken elsewhere.
+			if task.Value("status") == "triage" {
+				add(p.id, "kind", "triage", "id", task.Value("id"), "task_id", task.Value("id"), "label", taskLabel(task),
+					"actor", task.Value("created_by"), "at", or(created[store.Str(task, "id")], or(task.Value("updated_at"), "")),
+					"updated_at", task.Value("updated_at"))
+			}
 			reviewer := task.Value("reviewer")
 			if task.Value("status") == "review" && (!py.Truthy(reviewer) || reviewer == owner) {
 				add(p.id, "kind", "result", "id", task.Value("id"), "task_id", task.Value("id"), "label", taskLabel(task),
-					"actor", task.Value("owner"), "at", or(task.Value("updated"), ""))
+					"actor", task.Value("owner"), "at", or(task.Value("updated_at"), ""))
 			}
 			for _, proposal := range store.Dicts(anyList(task.Value("proposals"))) {
 				if proposal.Value("state") == "pending" {
@@ -114,17 +183,7 @@ func Waiting(ctx context.Context, owner string) (py.Dict, error) {
 			}
 		}
 	}
-	sort.SliceStable(items, func(i, j int) bool {
-		return py.Str(or(items[i].(py.Dict).Value("at"), "")) > py.Str(or(items[j].(py.Dict).Value("at"), ""))
-	})
-	total := int64(0)
-	for _, k := range counts.Keys() {
-		total += counts.Value(k).(int64)
-	}
-	if len(items) > Limit {
-		items = items[:Limit]
-	}
-	return py.NewDict("items", items, "counts", counts, "total", total), nil
+	return items, counts
 }
 
 func anyList(v any) []any {

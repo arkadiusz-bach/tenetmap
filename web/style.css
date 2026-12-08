@@ -253,18 +253,6 @@ pre {
   width: 100%;
   text-align: left;
 }
-.connection {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 12px;
-  padding: 12px 11px;
-}
-.connection svg {
-  margin-left: auto;
-  color: #8395b1;
-}
-.online,
 .sync i,
 .preview-dot {
   display: inline-block;
@@ -457,7 +445,7 @@ main {
   padding: 5px;
 }
 .btn.danger {
-  color: #bc4452;
+  color: var(--danger-ink);
 }
 .listicon {
   width: 32px;
@@ -468,20 +456,8 @@ main {
   flex: none;
 }
 .listicon {
-  background: #eaf0ff;
-  color: #4068d1;
-}
-.purple {
-  background: #f1edfc;
-  color: #8056c4;
-}
-.orange {
-  background: #fff1df;
-  color: #af712d;
-}
-.green {
-  background: #e4f4ed;
-  color: #348867;
+  background: var(--info-bg);
+  color: var(--info-ink);
 }
 .board,
 .listboard {
@@ -1004,25 +980,27 @@ h4 b,
   border-radius: 50%;
   background: currentColor;
 }
+/* The state pairs of the theme (src/atlas/theme.css), a tint and its ink in each theme; the status colours
+   (--st-*) are made for icons and dots, and as text on their own tint they would read poorly in the light theme. */
 .status.approved,
 .status.done {
-  background: #e0f3e8;
-  color: #2c7952;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
 }
 .status.pending,
 .status.review,
 .status.changes_requested {
-  background: #fff0d4;
-  color: #905d11;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 .status.in_progress {
-  background: #e3edff;
-  color: #356ac7;
+  background: var(--info-bg);
+  color: var(--info-ink);
 }
 .status.rejected,
 .status.blocked {
-  background: #fae3e6;
-  color: #aa4555;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
 }
 .tasklist {
   display: grid;
@@ -1233,9 +1211,6 @@ dialog::backdrop {
 }
 .dialogbody .alert {
   color: #a73d2b;
-}
-.sidefoot .connection .online {
-  box-shadow: 0 0 0 3px #39a7881c;
 }
 @media (min-width: 1650px) {
   .sidebar {
@@ -1615,8 +1590,6 @@ dialog::backdrop {
   .rail-compact .nav span,
   .rail-compact .projectlink span,
   .rail-compact .projectgroup > small > span,
-  .rail-compact .connection > span:not(.online),
-  .rail-compact .connection svg,
   .rail-compact .identity > span:not(.avatar),
   .rail-compact .identity svg {
     display: none;
@@ -1629,7 +1602,6 @@ dialog::backdrop {
   .rail-compact .nav,
   .rail-compact .projectlink,
   .rail-compact .projectgroup > small,
-  .rail-compact .connection,
   .rail-compact .identity {
     justify-content: center;
     padding: 7px 3px;
@@ -1656,9 +1628,6 @@ dialog::backdrop {
   }
   .rail-compact .identity {
     padding: 14px 0;
-  }
-  .rail-compact .connection {
-    padding: 14px;
   }
 }
 @media (max-width: 900px) {

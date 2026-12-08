@@ -25,10 +25,10 @@ func fieldOf(kind string) string {
 }
 
 var (
-	NodeTypes        = set("action", "start", "end", "blocked_end", "decision", "group", "note", "assumption", "diagram",
+	NodeTypes = set("action", "start", "end", "blocked_end", "decision", "group", "note", "assumption", "diagram",
 		"service", "process", "thread", "function")
 	DiagramKinds     = set("flow", "assumptions", "sequence")
-	TaskStates       = set("todo", "in_progress", "blocked", "review", "done")
+	TaskStates       = set(TaskStatusOrder...)
 	TaskCommentKinds = set("comment", "progress", "summary", "finding", "decision")
 	FinalStates      = set("approved", "rejected")
 	NodeFields       = set("label", "type", "x", "y", "description", "assumptions", "parent", "owner", "sequence",
@@ -36,8 +36,28 @@ var (
 	EdgeFields = set("label", "source", "target", "condition", "description", "assumptions", "relation", "unit")
 )
 
+// TaskStatusOrder is every status of a task in the order of the board. triage holds new tasks that wait for the
+// owner's decision and backlog accepted tasks that are not planned yet; todo is ready to be picked up, and agents
+// claim only from there. canceled closes work that will not be done, as done closes work accepted by a person.
+var TaskStatusOrder = []string{"triage", "backlog", "todo", "in_progress", "blocked", "review", "done", "canceled"}
+
+// NewTaskStatuses are the statuses a new task may start in; todo is the default.
+var NewTaskStatuses = []string{"triage", "backlog", "todo"}
+
+// TaskClosed tells whether a task is closed: done, or canceled.
+func TaskClosed(status any) bool { return status == "done" || status == "canceled" }
+
 // TaskPriorities, most pressing first. A task without one has none.
 var TaskPriorities = []string{"urgent", "high", "medium", "low"}
+
+var (
+	// AboutStatuses are the stages of a project as its about card gives them.
+	AboutStatuses = []string{"backlog", "planned", "started", "paused", "completed", "canceled"}
+	// UpdateHealth is how a status update rates the project.
+	UpdateHealth = []string{"on_track", "at_risk", "off_track"}
+	// ViewLayouts are the ways a saved view lays out the tasks.
+	ViewLayouts = []string{"board", "list"}
+)
 
 // RuleStatuses: an assumption binds agents while accepted (no status). proposed is a visible candidate,
 // superseded is history.
@@ -50,6 +70,8 @@ const (
 	MaxTaskLabels, MaxTaskLabel    = 12, 40
 	MaxChecklist, MaxChecklistText = 50, 300
 	MaxTaskPulls                   = 20
+	MaxTaskRelated                 = 20
+	MaxEstimate                    = 100
 	MinParticipants                = 2
 	MaxParticipants                = 8
 	MaxMessages                    = 40

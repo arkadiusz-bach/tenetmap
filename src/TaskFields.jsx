@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Bot, CalendarDays, ChevronDown, ChevronUp, ChevronsUp, Equal, Minus, X } from 'lucide-react';
-import { LABEL_COLORS, PRIORITIES, PRIORITY_NAMES, dueState, labelColor, today } from './taskBoard.mjs';
+import { LABEL_COLORS, PRIORITY_NAMES, dueState, labelColor, labelsKey, today } from './taskBoard.mjs';
 import { elementName, initials, memberByName } from './team.mjs';
 import { language, t } from './i18n.mjs';
 import './taskBoard.css';
@@ -63,37 +63,8 @@ export function Avatar({ name, members, size = 20 }) {
   );
 }
 
-export function MemberSelect({ value, members, onChange, kind = null, empty = t('Unassigned'), label, disabled }) {
-  const list = activeMembers(members).filter((m) => !kind || m.kind === kind);
-  const known = !value || list.some((m) => m.name === value);
-  return (
-    <select aria-label={label} value={value || ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">{empty}</option>
-      {!known && <option value={value}>{value}</option>}
-      {list.map((m) => (
-        <option key={m.id || m.name} value={m.name}>
-          {m.name}
-          {m.kind === 'agent' ? ' · ' + t('agent') : ''}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-export function PrioritySelect({ value, onChange, label = t('Priority'), disabled }) {
-  return (
-    <select aria-label={label} value={value || ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">{t('No priority')}</option>
-      {PRIORITIES.map((p) => (
-        <option key={p} value={p}>
-          {PRIORITY_NAMES[p]}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-// Labels as chips with a field that adds a new one on Enter or a comma, suggesting the project's labels.
+// Labels as chips with a field that adds a new one on Enter, a comma or leaving the field, suggesting the project's
+// labels; Escape drops a half-typed label (labelsKey in src/taskBoard.mjs).
 export function LabelsInput({ value = [], onChange, suggestions = [], disabled }) {
   const [text, setText] = useState('');
   const list = useId();
@@ -117,10 +88,17 @@ export function LabelsInput({ value = [], onChange, suggestions = [], disabled }
         placeholder={value.length ? '' : t('Add a label')}
         onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setText(e.target.value))}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          const action = labelsKey({ key: e.key, isComposing: e.nativeEvent.isComposing }, text, value.length);
+          if (action === 'add') {
             e.preventDefault();
             add(text);
-          } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1));
+          } else if (action === 'clear') {
+            // The half-typed label goes, and the press stays here: the window would otherwise take the focus out
+            // of the field, and the blur that follows would add the label.
+            e.preventDefault();
+            e.stopPropagation();
+            setText('');
+          } else if (action === 'remove-last') onChange(value.slice(0, -1));
         }}
         onBlur={() => add(text)}
       />

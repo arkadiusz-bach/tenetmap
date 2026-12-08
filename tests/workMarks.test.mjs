@@ -56,6 +56,16 @@ test('work index pins tasks, open questions and drafts to the element shown on t
   assert.deepEqual([...index.get('payment').agents], ['t-auth']);
 });
 
+test('a canceled task leaves no mark on the map, as a done one does not', () => {
+  const closed = workIndex({
+    tasks: [
+      { id: 't-gone', status: 'canceled', anchors: ['payment'] },
+      { id: 't-over', status: 'done', anchors: ['payment'] },
+    ],
+  });
+  assert.equal(closed.size, 0);
+});
+
 test('marks tell agents from people and count results, blockers, questions and drafts', () => {
   assert.deepEqual(
     workMarks(index.get('payment')).map(({ key, count }) => [key, count]),

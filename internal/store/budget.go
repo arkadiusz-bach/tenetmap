@@ -180,6 +180,18 @@ func Shorten(out py.Dict, key string, items []any, budget int) int {
 	return size
 }
 
+// Within puts a list into an answer as Shorten does, but within spare, the characters the answer still has room
+// for: a list whose first item does not fit them gives no row, only <key>_total. So what stands beside one large
+// thing never takes its answer over the budget. It returns the characters the items given take.
+func Within(out py.Dict, key string, items []any, budget, spare int) int {
+	if len(items) > 0 && Size(items[0])+2 > spare {
+		out.Set(key, []any{})
+		out.Set(key+"_total", int64(len(items)))
+		return 0
+	}
+	return Shorten(out, key, items, min(budget, spare))
+}
+
 // brief cuts a text for a row to limit characters; a cut text ends with an ellipsis.
 func brief(text string, limit int) string {
 	if py.Len(text) <= limit {

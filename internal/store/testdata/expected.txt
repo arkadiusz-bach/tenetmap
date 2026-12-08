@@ -9408,11 +9408,14 @@
   "project_id": "orders",
   "revision": 3,
   "by_status": {
+   "triage": 0,
+   "backlog": 0,
    "todo": 2,
    "in_progress": 0,
    "blocked": 1,
    "review": 3,
-   "done": 1
+   "done": 1,
+   "canceled": 0
   },
   "total": 7,
   "count": 7,
@@ -9510,11 +9513,14 @@
   "project_id": "orders",
   "revision": 3,
   "by_status": {
+   "triage": 0,
+   "backlog": 0,
    "todo": 2,
    "in_progress": 0,
    "blocked": 1,
    "review": 3,
-   "done": 1
+   "done": 1,
+   "canceled": 0
   },
   "total": 2,
   "count": 2,
@@ -9549,11 +9555,14 @@
   "project_id": "orders",
   "revision": 3,
   "by_status": {
+   "triage": 0,
+   "backlog": 0,
    "todo": 0,
    "in_progress": 0,
    "blocked": 0,
    "review": 2,
-   "done": 0
+   "done": 0,
+   "canceled": 0
   },
   "total": 2,
   "count": 2,

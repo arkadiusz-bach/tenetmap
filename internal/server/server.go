@@ -22,6 +22,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/agents"
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
@@ -56,6 +57,7 @@ type Server struct {
 	Root, State string
 	Port        int
 	Origin      string
+	cache       staticCache
 }
 
 // New is a server for a port; MAP_STATE_DIR names the state directory (Root/.local by default).
@@ -70,6 +72,7 @@ func New(root string, port int) *Server {
 		os.Setenv("MAP_DB", filepath.Join(state, "map.sqlite3"))
 	}
 	store.Root = root
+	atlas.SetStateDir(state)
 	return &Server{Root: root, State: state, Port: port, Origin: fmt.Sprintf("http://127.0.0.1:%d", port)}
 }
 
@@ -195,7 +198,9 @@ func (a *answer) write(w http.ResponseWriter) {
 	h := w.Header()
 	h.Set("Server", version)
 	h.Set("Content-Type", a.mime)
-	h.Set("Content-Length", strconv.Itoa(len(a.body)))
+	if a.status != 304 { // a 304 sends no body, so it names no length
+		h.Set("Content-Length", strconv.Itoa(len(a.body)))
+	}
 	if a.bare {
 		for _, kv := range a.headers {
 			h.Set(kv[0], kv[1])
@@ -764,6 +769,27 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		}
 		waiting, err := inbox.Waiting(ctx, name)
 		return answerOf(waiting, err)
+	case "/api/work":
+		// Tasks across every project, for the owner's own list: ?assignee=me|NAME, ?created_by=NAME, ?open=1.
+		if a := ownerOnly("Only the owner sees the work across projects."); a != nil {
+			return a, nil
+		}
+		assignee, _ := q.get("assignee")
+		if assignee == "me" {
+			assignee = ownerName(ctx)
+		}
+		createdBy, _ := q.get("created_by")
+		open, _ := q.get("open")
+		work, err := team.Work(ctx, assignee, createdBy, open == "1")
+		return answerOf(work, err)
+	case "/api/projects":
+		// The workspace list for the Projects page: each project with its tasks by status, its plan and what waits for
+		// the owner in it.
+		if a := ownerOnly("Only the owner sees the list of projects."); a != nil {
+			return a, nil
+		}
+		list, err := inbox.Projects(ctx)
+		return answerOf(list, err)
 	case "/api/project/settings":
 		// Repositories and other settings of a project, edited on its settings page.
 		if a := ownerOnly("Only the owner sees the settings of a project."); a != nil {
@@ -821,6 +847,12 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 	case "/api/proposal":
 		proposal, err := store.Proposal(ctx, q.must("id"), nil, true)
 		return answerOf(proposal, err)
+	}
+	if strings.HasPrefix(path, "/api/atlas/") {
+		if a := ownerOnly("Only the owner can browse the code index and artifacts."); a != nil {
+			return a, nil
+		}
+		return s.atlasGet(ctx, path, q)
 	}
 	if file, err := s.static(r, path); file != nil || err != nil {
 		return file, err
@@ -1011,6 +1043,9 @@ func ownerName(ctx context.Context) string {
 }
 
 func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
+	if strings.HasPrefix(path, "/api/atlas/") {
+		return s.atlasPost(ctx, path, d)
+	}
 	var result any
 	var err error
 	switch path {
@@ -1039,6 +1074,13 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			if err = settings.Forget(ctx, id); err == nil {
 				err = pulls.Forget(ctx, id)
 			}
+			if err == nil {
+				// The project is gone from the map already: Atlas knowledge it could not forget is only logged, since
+				// nothing shows the knowledge of a project the map does not have.
+				if atlasErr := atlas.ForgetProject(ctx, id); atlasErr != nil {
+					fmt.Fprintf(os.Stderr, "atlas: could not forget project %s: %v\n", id, atlasErr)
+				}
+			}
 		}
 		if notFound(err) {
 			return failure(404, err.Error()), nil
@@ -1057,6 +1099,8 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		}
 	case "/api/task":
 		result, err = s.task(ctx, d)
+	case "/api/project/meta":
+		result, err = projectMeta(ctx, d)
 	case "/api/members":
 		result, err = s.members(ctx, d)
 	case "/api/question":
@@ -1119,6 +1163,8 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		return team.DeleteComment(ctx, projectOf(ctx, d), field(d, "task_id"), field(d, "comment_id"), me())
 	case "check":
 		return team.CheckItem(ctx, projectOf(ctx, d), field(d, "task_id"), me(), field(d, "item_id"), d.Value("done"), true)
+	case "add_checklist_items":
+		return team.AddChecklistItems(ctx, projectOf(ctx, d), field(d, "task_id"), me(), field(d, "items"), true)
 	case "board":
 		return team.SetBoard(ctx, projectOf(ctx, d), me(), d.Value("wip"), d.Value("wip_per_owner"))
 	case "restore":
@@ -1131,6 +1177,10 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 			if v, ok := d.Get(key); ok && key != "label" && key != "anchors" {
 				values.Set(key, v)
 			}
+		}
+		// A new task may start in triage or backlog instead of todo; AddTask checks the status.
+		if v, ok := d.Get("status"); ok {
+			values.Set("status", v)
 		}
 		task, err := team.AddTask(ctx, project, me(), d.Value("label"), d.Value("anchors"), d.Value("before"), values)
 		if err == nil && py.Truthy(task.Value("pulls")) {
@@ -1155,11 +1205,51 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		return task, err
 	case "move":
 		return team.MoveTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("status"), d.Value("before"),
-			getOr(d, "feedback", ""), d.Value("expected_updated_at"))
+			getOr(d, "feedback", ""), d.Value("duplicate_of"), d.Value("expected_updated_at"))
 	case "delete":
 		return team.DeleteTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("expected_updated_at"))
 	}
 	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on a task."))
+}
+
+// projectMeta is the owner's changes to how a project works and is planned: its options (the task key, free tasks,
+// triage, keeping iterations open), cycles, milestones, the about card, status updates and saved views. A save takes
+// values; a delete takes the ID field named after what it deletes, e.g. cycle_id. cycle_complete takes cycle_id, and
+// to and moves when given: an absent to (the next iteration) is not a null one (no iteration).
+func projectMeta(ctx context.Context, d py.Dict) (any, error) {
+	values, _ := d.Value("values").(py.Dict) // anything else is refused by the function it goes to
+	switch d.Value("action") {
+	case "options":
+		return team.SetProjectOptions(ctx, projectOf(ctx, d), ownerName(ctx), values)
+	case "cycle_save":
+		return team.SaveCycle(ctx, projectOf(ctx, d), ownerName(ctx), values)
+	case "cycle_complete":
+		completion := py.NewDict("cycle_id", d.Value("cycle_id"))
+		for _, key := range []string{"to", "moves"} {
+			if v, given := d.Get(key); given {
+				completion.Set(key, v)
+			}
+		}
+		return team.CompleteCycle(ctx, projectOf(ctx, d), ownerName(ctx), completion)
+	case "cycle_delete":
+		return team.DeleteCycle(ctx, projectOf(ctx, d), ownerName(ctx), d.Value("cycle_id"))
+	case "milestone_save":
+		return team.SaveMilestone(ctx, projectOf(ctx, d), ownerName(ctx), values)
+	case "milestone_delete":
+		return team.DeleteMilestone(ctx, projectOf(ctx, d), ownerName(ctx), d.Value("milestone_id"))
+	case "about_save":
+		return team.SaveAbout(ctx, projectOf(ctx, d), ownerName(ctx), values)
+	case "update_post":
+		return team.PostUpdate(ctx, projectOf(ctx, d), ownerName(ctx), store.Get(values, "health"),
+			store.Get(values, "text"))
+	case "update_delete":
+		return team.DeleteUpdate(ctx, projectOf(ctx, d), ownerName(ctx), d.Value("update_id"))
+	case "view_save":
+		return team.SaveView(ctx, projectOf(ctx, d), ownerName(ctx), values)
+	case "view_delete":
+		return team.DeleteView(ctx, projectOf(ctx, d), ownerName(ctx), d.Value("view_id"))
+	}
+	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on a project."))
 }
 
 // question is the owner's answer to an agent's question, or a draft that adds the answer to the map as an assumption.

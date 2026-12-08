@@ -217,13 +217,20 @@ func Members(ctx context.Context) ([]any, error) {
 func OwnerName(ctx context.Context) (string, error) {
 	result := store.LocalReviewer
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
-		r, err := store.Row(tx, "SELECT name FROM members WHERE id=?", store.OwnerID)
-		if r != nil {
-			result = store.Str(r, "name")
-		}
+		var err error
+		result, err = OwnerNameIn(tx)
 		return err
 	})
 	return result, err
+}
+
+// OwnerNameIn is OwnerName read in a transaction that is already open.
+func OwnerNameIn(tx *store.Tx) (string, error) {
+	r, err := store.Row(tx, "SELECT name FROM members WHERE id=?", store.OwnerID)
+	if r != nil {
+		return store.Str(r, "name"), err
+	}
+	return store.LocalReviewer, err
 }
 
 // SetOwner names the person at the local map. Later decisions, tasks and history carry this name.
@@ -459,6 +466,18 @@ func Authenticate(ctx context.Context, token string) (py.Dict, error) {
 		}
 	}
 	return py.NewDict("id", r.Value("id"), "name", r.Value("name"), "project_id", r.Value("project_id")), nil
+}
+
+// IsInternal tells whether an active member is one of the panel's own identities (RegisterBuiltin with internal),
+// such as the planner the owner starts in the app.
+func IsInternal(ctx context.Context, memberName string) (bool, error) {
+	internal := false
+	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
+		r, err := store.Row(tx, "SELECT internal FROM members WHERE name=? AND revoked IS NULL", memberName)
+		internal = py.Truthy(store.Get(r, "internal"))
+		return err
+	})
+	return internal, err
 }
 
 // MemberName is the exact name of an active member (any letter case accepted), for work assigned over MCP. kind ""

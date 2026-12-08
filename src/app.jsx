@@ -2,21 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Layers,
-  Network,
-  UsersRound,
+  GitBranch,
   ChevronRight,
   Plus,
   Trash2,
   X,
   Check,
-  ArrowUpRight,
   Sparkles,
   PanelLeft,
-  PanelLeftClose,
-  PanelLeftOpen,
   LoaderCircle,
-  SquareKanban,
-  Settings,
+  RefreshCw,
 } from 'lucide-react';
 import AgentPanel, { DEMO_AGENTS } from './AgentPanel.jsx';
 import ProjectMenu from './ProjectMenu.jsx';
@@ -24,11 +19,12 @@ import ProjectSwitcher from './ProjectSwitcher.jsx';
 import ProjectSettings from './ProjectSettings.jsx';
 import UserMenu from './UserMenu.jsx';
 import InboxMenu from './InboxMenu.jsx';
+import InboxPage from './InboxPage.jsx';
 import { popstateAction, projectToOpen, stateQuery } from './address.mjs';
 import TaskBoard from './TaskBoard.jsx';
 import './sidebarExplorer.css';
 import MembersPage, { MembersIcon } from './Members.jsx';
-import AgentAccessPage, { AgentAccessIcon } from './AgentAccess.jsx';
+import AgentAccessPage from './AgentAccess.jsx';
 import { TaskModal, WorkBoard } from './TaskPanel.jsx';
 import { QuestionList } from './Questions.jsx';
 import { TaskGraph } from './TaskGraph.jsx';
@@ -36,29 +32,70 @@ import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import SystemPage, { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
+import { api } from './request.mjs';
+import { atlasApi } from './atlas/api.js';
+import CodeSliceDrawer from './atlas/CodeSliceDrawer.jsx';
+import { hitTarget } from './atlas/searchHits.mjs';
+import WikiView from './atlas/WikiView.jsx';
+import CodeTreeView from './atlas/CodeTreeView.jsx';
+import {
+  ArtifactsView,
+  CommitsView,
+  ElementCodeAnchors,
+  GlobalSearchModal,
+  GraphsSearchView,
+  MemoryView,
+  RepoBindBanner,
+} from './atlas/AtlasViews.jsx';
+import './atlas/theme.css';
+import './atlas/atlasViews.css';
+import ErrorBoundary from './shell/ErrorBoundary.jsx';
+import CommandShell from './shell/CommandShell.jsx';
+import Sidebar from './shell/Sidebar.jsx';
+import { memoryNoteSaved, newTaskRequests } from './shell/requests.mjs';
+import { windowEscape } from './shell/shortcuts.mjs';
+import { useEscape } from './shell/useEscape.js';
+import { chainVersion } from './tasks/taskChanges.mjs';
+import { defaultState, tabCount } from './tasks/viewState.mjs';
+import {
+  PAGES,
+  currentAddress,
+  elementRoute,
+  entryPage,
+  pageIdentity,
+  pageOf,
+  pageTarget,
+  pageTitle,
+  readPageParams,
+  systemAddress,
+  systemStep,
+  taskProjectTarget,
+} from './shell/pages.mjs';
+import { PageProvider } from './shell/PageContext.jsx';
+import MyTasksPage from './tasks/MyTasksPage.jsx';
+import TriagePage from './tasks/TriagePage.jsx';
+import ProjectsPage from './projects/ProjectsPage.jsx';
+import ProjectOverview from './projects/ProjectOverview.jsx';
+import CyclesPage from './projects/CyclesPage.jsx';
+import WikiPage from './knowledge/WikiPage.jsx';
+import ElementKnowledge from './knowledge/ElementKnowledge.jsx';
 
-// A link copied out of HTML can carry &amp; instead of &; its keys are read without the "amp;".
-const query = new URLSearchParams([...new URLSearchParams(location.search)].map(([key, value]) => [key.replace(/^(amp;)+/, ''), value]));
-// Every page keeps its name in the address (?page=board), so a refresh, a link and the browser's back and forward
-// buttons come back to the same view. The System is the home page of a project and the only view of its model.
-const PAGES = ['system', 'board', 'work', 'deps', 'people', 'agents', 'settings'];
-// The pages of the old project map (task T-27) open their counterparts in the System: the map the System itself,
-// a draft or the list of drafts the System's Proposals, the history and the assumptions their System pages.
-const LEGACY_PAGES = { map: '', proposals: 'proposals', history: 'history', assumptions: 'assumptions' };
-const LEGACY_KEYS = ['element', 'inside', 'view', 'proposal', 'detail'];
-const askedPage = query.get('page');
-// A link to a task opens the board with the task; a link to a draft the System's Proposals of the draft's project,
-// found after the first read of the state when the link does not name the project.
-const entryPage = PAGES.includes(askedPage) ? askedPage : query.get('task') ? 'board' : 'system';
-const entryDraft = query.get('proposal') || null;
-if (query.get('project') && entryDraft) showSystemDraft(query.get('project'), entryDraft);
-if (!PAGES.includes(askedPage) || LEGACY_KEYS.some((key) => query.has(key)) || location.search.includes('amp;')) {
-  const hash = query.has('proposal') ? 'proposals' : LEGACY_PAGES[askedPage] || '';
-  const kept = new URLSearchParams();
-  for (const key of ['project', 'task']) if (query.get(key)) kept.set(key, query.get(key));
-  if (entryPage !== 'system') kept.set('page', entryPage);
-  history.replaceState(null, '', '/?' + kept + (hash && !location.hash ? '#' + hash : location.hash));
-}
+const ATLAS_PAGES = ['atlas-artifacts', 'atlas-wiki', 'atlas-tree', 'atlas-graphs', 'atlas-memory', 'atlas-commits'];
+const PAGE_KEYS = PAGES.map((page) => page.key);
+// Every page keeps its name in the address (?page=board) with its parameters, so a refresh, a link and the browser's
+// back and forward buttons come back to the same view. The registry of the pages is src/shell/pages.mjs; the System is
+// the home page of a project and the only view of its model, and keeps its own place in the hash (#proposals). An
+// address of the old project map, a link to a draft and a link copied out of HTML with &amp; are written over first
+// (currentAddress): a link to a draft opens it in the System's Proposals of the draft's project, found after the first
+// read of the state when the link does not name the project.
+const entryQuery = new URLSearchParams(location.search.replace(/([?&])(amp;)+/g, '$1'));
+const diagramDraft = entryQuery.get('page') === 'system' && entryQuery.get('project') && entryQuery.get('draft');
+const entryDraft = diagramDraft || entryQuery.get('proposal') || null;
+if (entryQuery.get('project') && entryDraft) showSystemDraft(entryQuery.get('project'), entryDraft);
+const current = currentAddress(location.search, location.hash);
+if (current) history.replaceState(null, '', current);
+const query = new URLSearchParams(location.search);
+const firstPage = entryPage(location.search);
 // The query of the address the app shows. Every change of the address goes through setAddress, so a popstate can
 // tell a move of the hash alone (the addresses of the System view) from a step back to another page.
 let shownSearch = location.search;
@@ -76,17 +113,6 @@ const projectId = (name, taken) => {
   const id = base.length >= 2 ? base : 'project-' + uid();
   return taken.has(id) ? id + '-' + uid() : id;
 };
-async function api(url, body) {
-  const res = await fetch(
-    url,
-    body === undefined
-      ? {}
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
-  );
-  const data = await res.json();
-  if (!res.ok) throw Object.assign(Error(data.error || t('Connection error.')), { status: res.status });
-  return data;
-}
 function Btn({ icon: Icon, children, className = '', ...rest }) {
   return (
     <button type="button" className={'btn ' + className} {...rest}>
@@ -94,21 +120,7 @@ function Btn({ icon: Icon, children, className = '', ...rest }) {
     </button>
   );
 }
-function Nav({ icon: Icon, active, children, count, onClick }) {
-  return (
-    <button
-      title={children}
-      aria-label={children}
-      onClick={onClick}
-      className={'nav ' + (active ? 'active' : '')}
-    >
-      <Icon size={18} />
-      <span>{children}</span>
-      {count > 0 && <b>{count}</b>}
-    </button>
-  );
-}
-// Pages where the agent panel opens beside the page.
+// Pages where the agent panel opens beside the page instead of switching to the System.
 const AGENT_PAGES = ['board', 'work', 'deps', 'system'];
 // What an export would write into the project's repository: each file with its change and diff, before any save.
 function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
@@ -147,8 +159,12 @@ function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
     </div>
   );
 }
-// A docked window stays open beside the agent panel without blocking it.
-function Modal({ title, children, onClose, docked = false, actions = null }) {
+// A docked window stays open beside the agent panel without blocking it; only the task window docks. dialog names the
+// window for the app's shortcuts (data-shell-dialog, src/shell/shortcuts.mjs): the task window is 'task', and
+// Ctrl/Cmd+K works over it. Escape closes the window. In the task window, docked or modal, Escape in a field with
+// typed text (a comment, your decision) only leaves the field: the window takes the focus and the text stays, and the
+// next Escape closes it.
+function Modal({ title, header = null, children, onClose, docked = false, wide = false, actions = null, dialog }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -156,15 +172,27 @@ function Modal({ title, children, onClose, docked = false, actions = null }) {
     else el.showModal();
     return () => el.close();
   }, []);
+  const classes = [docked && 'docked', wide && 'wide'].filter(Boolean).join(' ') || undefined;
   return (
     <dialog
       ref={ref}
       aria-label={title}
-      className={docked ? 'docked' : undefined}
+      className={classes}
+      data-shell-dialog={dialog}
+      tabIndex={dialog === 'task' ? -1 : undefined}
       onKeyDown={(e) => {
-        if (docked && e.key === 'Escape') onClose();
+        // The other windows close on Escape through their cancel below. In the task window, the one that docks, the
+        // press a part of the window used, or one of a dialog inside it, is theirs (windowEscape). The default of the
+        // others is prevented: a modal window then gets no cancel for them.
+        if (dialog !== 'task') return;
+        const step = windowEscape(e.nativeEvent, ref.current);
+        if (step === 'ignore') return;
+        e.preventDefault();
+        if (step === 'leave') ref.current.focus();
+        else if (step === 'close') onClose();
       }}
       onCancel={(e) => {
+        if (e.target !== ref.current) return;
         e.preventDefault();
         onClose();
       }}
@@ -174,7 +202,7 @@ function Modal({ title, children, onClose, docked = false, actions = null }) {
     >
       <div className="dialogbody">
         <header>
-          <h2>{title}</h2>
+          {header || <h2>{title}</h2>}
           {actions ? (
             <div className="dialog-actions">
               {actions}
@@ -192,18 +220,35 @@ function Modal({ title, children, onClose, docked = false, actions = null }) {
 function App() {
   // The open project; null until the first read of the state when the address names none.
   const [pid, setPid] = useState(query.get('project') || null),
-    [snapshot, setSnapshot] = useState(null),
-    [page, setPage] = useState(entryPage),
+    [snapshot, setSnapshot] = useState(null);
+  const [page, setPage] = useState(firstPage),
+    // The parameters of the page from its address (readPageParams in src/shell/pages.mjs), the params of pageProps.
+    [pageParams, setPageParams] = useState(() => readPageParams(location.search)),
     [modal, setModal] = useState(''),
     [deleteTarget, setDeleteTarget] = useState(null),
     [deleteTyped, setDeleteTyped] = useState(''),
     [menu, setMenu] = useState(false);
-  const [compact, setCompact] = useState(() => localStorage.getItem('nav-collapsed') !== 'false');
+  const [compact, setCompact] = useState(() => localStorage.getItem('sidebar-compact') === 'true');
   useEffect(() => {
-    localStorage.setItem('nav-collapsed', String(compact));
+    localStorage.setItem('sidebar-compact', String(compact));
   }, [compact]);
   // On a phone the menu slides in over the page, so its button stays in the page. On a wide screen the menu
-  // collapses with a button at its own bottom edge (see the sidebar).
+  // collapses with a button at its own bottom edge (see the sidebar). Escape closes it and gives the focus back to
+  // the button that opened it.
+  const menuOpener = useRef(null);
+  useEscape(menu, () => {
+    setMenu(false);
+    menuOpener.current?.focus();
+  });
+  // The menu is an overlay on a narrow window only (web/style.css): a window that grows past it ends the overlay, so
+  // Escape no longer closes a menu that is not one.
+  useEffect(() => {
+    if (!menu) return undefined;
+    const narrow = matchMedia('(max-width: 900px)');
+    const leave = () => !narrow.matches && setMenu(false);
+    narrow.addEventListener('change', leave);
+    return () => narrow.removeEventListener('change', leave);
+  }, [menu]);
   const toggleNav = (
     <Btn
       className="nav-toggle iconbtn mobile-nav"
@@ -212,7 +257,10 @@ function App() {
       aria-label={t('Open the navigation')}
       aria-expanded={menu}
       aria-controls="navigation"
-      onClick={() => setMenu(true)}
+      onClick={(event) => {
+        menuOpener.current = event.currentTarget;
+        setMenu(true);
+      }}
     />
   );
   const [notice, setNotice] = useState(''),
@@ -306,6 +354,112 @@ function App() {
     }
   }, [notice]);
   const received = useRef(null);
+  const [atlasRepo, setAtlasRepo] = useState(null);
+  const [atlasBranches, setAtlasBranches] = useState([]);
+  const [atlasBranch, setAtlasBranch] = useState('');
+  const [atlasFiles, setAtlasFiles] = useState([]);
+  const [atlasArtifacts, setAtlasArtifacts] = useState([]);
+  const [atlasMemories, setAtlasMemories] = useState([]);
+  const [atlasAnchors, setAtlasAnchors] = useState([]);
+  const [atlasCommits, setAtlasCommits] = useState([]);
+  const [atlasIndexing, setAtlasIndexing] = useState(false);
+  const [atlasSearchOpen, setAtlasSearchOpen] = useState(false);
+  const [atlasCodeRef, setAtlasCodeRef] = useState(null);
+  // The code drawer belongs to the page it opened over: a move to another page or project (a link, a shortcut, Back)
+  // closes it.
+  useEffect(() => setAtlasCodeRef(null), [page, pid]);
+  const [atlasOpenSlug, setAtlasOpenSlug] = useState(null);
+  const [atlasTreePath, setAtlasTreePath] = useState(null);
+  const [atlasGraphReq, setAtlasGraphReq] = useState(null);
+
+  const atlasReqSeq = useRef(0);
+
+  async function refreshAtlas(projectId = latestPid.current, branchOverride = undefined) {
+    if (!projectId) return;
+    const reqId = ++atlasReqSeq.current;
+    const targetBranch = branchOverride !== undefined ? branchOverride : atlasBranch;
+    try {
+      const [repo, branches, fls, arts, mems, ancs, cms] = await Promise.all([
+        atlasApi.getRepo(projectId, targetBranch),
+        atlasApi.listBranches(projectId).catch(() => []),
+        atlasApi.listFiles(projectId, { branch: targetBranch }),
+        atlasApi.listArtifacts(projectId),
+        atlasApi.listMemories(projectId),
+        atlasApi.listAnchors(projectId).catch(() => []),
+        atlasApi.listCommits(projectId, 25, targetBranch),
+      ]);
+      if (latestPid.current !== projectId || atlasReqSeq.current !== reqId) return;
+      setAtlasRepo(repo);
+      setAtlasBranches(Array.isArray(branches) ? branches : []);
+      if (!targetBranch && (repo?.activeBranch || repo?.defaultBranch)) {
+        setAtlasBranch(repo.activeBranch || repo.defaultBranch);
+      }
+      setAtlasFiles(fls || []);
+      setAtlasArtifacts(arts || []);
+      setAtlasMemories(mems || []);
+      setAtlasAnchors(Array.isArray(ancs) ? ancs : []);
+      setAtlasCommits(cms || []);
+    } catch {
+      // Atlas endpoints are optional during fallback states
+    }
+  }
+
+  useEffect(() => {
+    setAtlasOpenSlug(null);
+    setAtlasTreePath(null);
+    setAtlasBranch('');
+    setAtlasBranches([]);
+    if (pid) void refreshAtlas(pid, '');
+  }, [pid]);
+  // A note saved in a knowledge card (the task window, the element panel): the notes are read again, so the count of
+  // Memory in the menu at the side follows at once. The memory page asks through onChanged.
+  useEffect(() => memoryNoteSaved.receive(() => {
+    const projectId = latestPid.current;
+    if (!projectId) return;
+    atlasApi.listMemories(projectId).then(
+      (notes) => latestPid.current === projectId && setAtlasMemories(notes || []),
+      () => {},
+    );
+  }), []);
+
+  async function triggerAtlasReindex(branchToIndex = atlasBranch) {
+    if (!pid) return;
+    setAtlasIndexing(true);
+    try {
+      const res = await atlasApi.reindex(pid, branchToIndex);
+      const effectiveBranch = res.report?.branch || branchToIndex;
+      if (effectiveBranch && effectiveBranch !== atlasBranch) {
+        setAtlasBranch(effectiveBranch);
+      }
+      await refreshAtlas(pid, effectiveBranch);
+      const reused = res.report?.reusedBlobs ? ', ' + t('from the blob cache: {count}', { count: res.report.reusedBlobs }) : '';
+      const mode = res.report?.sourceMode === 'git-tree' ? ' ' + t('(without a checkout)') : '';
+      setNotice(
+        t('Indexed the branch {branch}{mode}. Files: {files}, symbols: {symbols}{reused}.', {
+          branch: effectiveBranch || 'HEAD', mode, files: res.repo?.fileCount ?? 0, symbols: res.repo?.symbolCount ?? 0, reused,
+        }),
+      );
+    } catch (e) {
+      fail(e);
+    } finally {
+      setAtlasIndexing(false);
+    }
+  }
+
+  async function switchAtlasBranch(nextBranch) {
+    setAtlasBranch(nextBranch);
+    const info = atlasBranches.find((b) => b.name === nextBranch);
+    if (info && (!info.indexed || info.stale)) {
+      await triggerAtlasReindex(nextBranch);
+    } else {
+      await refreshAtlas(pid, nextBranch);
+    }
+  }
+
+  const atlasDark =
+    theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const atlasWikiCount = atlasFiles.filter((f) => f.language === 'markdown').length;
+
   async function reload(id = latestPid.current) {
     const data = await api('/api/state?' + stateQuery(id, received.current));
     if (latestPid.current !== id) return;
@@ -357,65 +511,86 @@ function App() {
   }, [theme]);
   useEffect(() => {
     // Back and forward: a move of the hash alone stays in the page (the System view follows the hash itself), a step
-    // between pages of the same project only changes the page, and anything else rehydrates the deep link, which
-    // also works in a fresh tab.
+    // between pages of the same project without parameters only changes the page, and anything else rehydrates the
+    // deep link, which also works in a fresh tab.
     const restoreLocation = () => {
-      const step = popstateAction(shownSearch, location.search, PAGES);
+      const step = popstateAction(shownSearch, location.search, PAGE_KEYS);
       shownSearch = location.search;
-      if (step.action === 'page') setPage(step.page);
-      else if (step.action === 'reload') location.reload();
+      if (step.action === 'page') {
+        setPage(step.page);
+        setPageParams({});
+      } else if (step.action === 'reload') location.reload();
     };
     window.addEventListener('popstate', restoreLocation);
     return () => window.removeEventListener('popstate', restoreLocation);
   }, []);
+  // The agent panel sits beside the page and its windows.
   const [agentOpen, setAgentOpen] = useState(false);
-  function navigate(p) {
-    if (p !== page || new URLSearchParams(location.search).get('page') !== p)
-      setAddress('pushState', '/?' + new URLSearchParams(pid ? { project: pid, page: p } : { page: p }));
+  // Goes to a page with its parameters (params of pageProps), as a new entry of the browser's history when the
+  // address changes. The address and the params come from pageTarget (src/shell/pages.mjs), so the page gets what a
+  // reload of that address gives. The System keeps its place in the hash (goToSystem).
+  function navigate(p, params = {}) {
+    const target = pageTarget(p, pid, params);
+    if (location.pathname + location.search !== target.address) setAddress('pushState', target.address);
     setPage(p);
+    setPageParams(target.params);
     setMenu(false);
     setError('');
   }
-  function switchProject(id, remember = true) {
+  // address, when given, is the page of that project to open (openTask of a task there, openProject, a draft on its
+  // System's Proposals); without it the project opens on its System. It is a new entry of the browser's history when
+  // remember is true, so Back returns to the page left; remember false writes it over an address that named no project.
+  function switchProject(id, remember = true, address = null) {
     latestPid.current = id;
     setPid(id);
     setMenu(false);
     setPage('system');
+    setPageParams({});
     setScope('project');
     setOwner('');
     setModal('');
-    setAddress(remember ? 'pushState' : 'replaceState', id ? '/?' + new URLSearchParams({ project: id, page: 'system' }) : '/');
+    setAddress(remember ? 'pushState' : 'replaceState', address || (id ? '/?' + new URLSearchParams({ project: id, page: 'system' }) : '/'));
   }
-  // The address named no project: the first one opens on the page and the place of the System the address asked for.
+  // The address named no project: the first one opens on the page, with the parameters and the place of the System the
+  // address asked for.
   function openFirstProject(id) {
     latestPid.current = id;
     setPid(id);
-    const asked = new URLSearchParams(location.search);
-    asked.set('project', id);
-    asked.set('page', page);
-    setAddress('replaceState', '/?' + asked + location.hash);
+    const asked = [...new URLSearchParams(location.search)].filter(([key]) => key !== 'project' && key !== 'page');
+    setAddress('replaceState', '/?' + new URLSearchParams([['project', id], ['page', page], ...asked]) + location.hash);
   }
-  // A draft opens over the System, on its Proposals page, where it is decided. remember false: the address that led
-  // here named no project, so the project of the draft takes its place in the history of the browser.
+  // A draft opens over the System, on its Proposals page, where it is decided, as one new entry of the browser's
+  // history (goToSystem), in another project too: the System of that project with the place in its hash. remember
+  // false: the address that led here named no project, so the project of the draft takes its place in the history of
+  // the browser.
   function showDraftInSystem(projectId, id, remember = true) {
     setModal('');
     setMenu(false);
     showSystemDraft(projectId, id);
     if (projectId !== pid) {
-      switchProject(projectId, remember);
-      setTimeout(() => (location.hash = 'proposals'), 0);
+      switchProject(projectId, remember, systemAddress(projectId, 'proposals'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
       return;
     }
-    navigate('system');
-    location.hash = 'proposals';
+    goToSystem('proposals');
   }
-  // An element of the map outside the System shows on its System page: an assumption on the Assumptions page, any
-  // other element (a product function) on the page of product functions.
-  function showInSystem(id) {
-    setModal('');
-    navigate('system');
-    const node = publishedProject.nodes.find((n) => n.id === id);
-    location.hash = node?.type === 'assumption' ? 'assumptions?sel=' + encodeURIComponent('as:' + id) : 'features';
+  // Goes to a place of the System by its route (systemStep, src/shell/pages.mjs). From another page it writes the
+  // System's address with the place in its hash at once, as one new entry of the browser's history, so the first Back
+  // returns to the page left; pushState moves no listener of the hash, so the System's menu at the side is told of
+  // the move as the browser tells it of a move of the hash. On the System only the hash moves, a new entry as the
+  // System's own menu makes.
+  function goToSystem(route) {
+    const step = systemStep(page, location.hash, pid, route);
+    setError('');
+    if (!step) return;
+    if (step.hash !== undefined) {
+      location.hash = step.hash;
+      return;
+    }
+    setAddress('pushState', step.push);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    setPage('system');
+    setPageParams({});
   }
   // People, agent connections and tasks are saved on the server; each request reloads the page state.
   const me = snapshot?.me || LOCAL_REVIEWER,
@@ -423,6 +598,24 @@ function App() {
   function openTask(task) {
     setTaskDetail(task);
     setOpenModal('task');
+  }
+  // openTask of pageProps: the task window of a task by its ID, in another project when one is given. The app
+  // switches to that project first, stays on the page (a workspace page keeps its parameters too) and opens the
+  // window once the project's tasks arrive. The switch is a new entry of the browser's history: Back returns to the
+  // page in the project left.
+  function openTaskById(taskId, projectId = pid) {
+    if (projectId && projectId !== pid) {
+      const keep = page;
+      const target = taskProjectTarget(keep, projectId, pageParams);
+      switchProject(projectId, true, target.address);
+      setPage(keep);
+      setPageParams(target.params);
+      entryTask.current = taskId;
+      return;
+    }
+    const task = publishedProject.tasks.find((item) => item.id === taskId);
+    if (task) openTask(task);
+    else msg(t('The task shows up after the project refreshes.'));
   }
   // The open task is part of the address too (?task=), and goes from it when the window closes.
   useEffect(() => {
@@ -449,6 +642,7 @@ function App() {
     const id = entryDraftRef.current;
     entryDraftRef.current = null;
     const found = snapshot.proposals.find((p) => p.id === id);
+    if (diagramDraft && found?.project_id === entryQuery.get('project')) return;
     if (found) showDraftInSystem(found.project_id, id, Boolean(pid));
     else {
       // The preview the link started would show only "not found" on every page of the System, also after a reload.
@@ -484,30 +678,40 @@ function App() {
     const task = item.task_id && publishedProject.tasks.find((each) => each.id === item.task_id);
     if (task) openTask(task);
   }
-  // An anchor unit:<address> names an element of the model by services: the System view shows it.
-  function showUnit(address) {
-    setModal('');
-    navigate('system');
-    location.hash = address;
+  // The inbox page decides in place, in the project the item belongs to: the body names the project, and the
+  // app refreshes itself and the inbox after the change.
+  function inboxRequest(path, body) {
+    return run(async () => {
+      await api(path, body);
+      await reload();
+      return true;
+    });
   }
-  // A pin of a task or a question: an element of the System, or another element of the map.
-  function showElement(id) {
-    if (id.startsWith('unit:')) return showUnit(id.slice(5));
-    return showInSystem(id);
-  }
-  function teamRequest(path, body) {
+  // A change of the team's data. onRefusal(error), when given, may show a refusal where the person is (a dialog's
+  // own line: the alert would sit behind its backdrop) and answer true; else the alert shows it.
+  function teamRequest(path, body, { onRefusal } = {}) {
     return run(async () => {
       const res = await api(path, body);
       await reload();
       return res;
-    });
+    }, onRefusal);
   }
-  // Several changes in order, as the board's bulk actions send them; the first refusal stops the rest.
+  // Several changes of tasks in order, as the Tasks page's bulk actions and its Undo send them. A change of the task
+  // the change before changed that names no version of its own goes to the version that change made (chainVersion).
+  // The first refusal stops the rest and shows as any refusal does. The answer is {answers, refused}: the answers of
+  // the changes that went through, in order, and the refused one ({index, error}) or null, so the page can say what
+  // was applied and undo it.
   function teamRequestAll(path, bodies) {
     return run(async () => {
+      const answers = [];
       try {
-        for (const body of bodies) await api(path, body);
-        return true;
+        for (const [index, body] of bodies.entries()) {
+          answers.push(await api(path, chainVersion(body, bodies[index - 1], answers[index - 1])));
+        }
+        return { answers, refused: null };
+      } catch (error) {
+        fail(error);
+        return { answers, refused: { index: answers.length, error } };
       } finally {
         await reload();
       }
@@ -519,17 +723,17 @@ function App() {
     members,
     busy,
     request: (body) => teamRequest('/api/question', { project_id: pid, ...body }),
-    onFocusElement: showElement,
+    onFocusElement: openElement,
     onProposal: (id) => showDraftInSystem(pid, id),
   };
   const ownerQuestions = openQuestions(publishedProject.questions);
-  async function run(fn) {
+  async function run(fn, onRefusal) {
     setError('');
     setBusy(true);
     try {
       return await fn();
     } catch (e) {
-      fail(e);
+      if (!onRefusal?.(e)) fail(e);
     } finally {
       setBusy(false);
     }
@@ -604,129 +808,244 @@ function App() {
     setModal(m);
     setError('');
   };
+  // The task window docks beside the agent panel (no modal: the page around it stays usable).
+  const windowDocked = modal === 'task' && agentOpen;
   const activeDrafts = (snapshot?.proposals || []).filter((p) => ['pending', 'changes_requested'].includes(p.status));
-  return (
-    <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '')}>
-      <aside
-        id="navigation"
-        aria-label={t('Navigation of the project')}
-        className={'sidebar ' + (menu ? 'mobile-open' : '')}
-      >
-        <a className="brand" href={(pid ? '/?' + new URLSearchParams({ project: pid }) : '/') + '#overview'} title={t('Architecture')}
-          onClick={(ev) => {
-            if (ev.ctrlKey || ev.metaKey || ev.shiftKey || emptyWorkspace) return;
-            ev.preventDefault();
-            if (page !== 'system') navigate('system');
-            setMenu(false);
-            if (location.hash.slice(1) !== 'overview') location.hash = 'overview';
-          }}>
-          <img src="/mark.svg" alt="Tenetmap" />
-          <span aria-hidden="true">Tenetmap</span>
-        </a>
-        <ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
-          onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />
-        {!emptyWorkspace && pid && (
-          <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
-            active={page === 'system'}
-            onOpen={(route) => {
-              if (page !== 'system') navigate('system');
-              setMenu(false);
-              if (location.hash.slice(1) !== route) location.hash = route;
-            }} />
+  // The shell (src/shell): the command menu, the keyboard shortcuts and their help, and the menu at the side.
+  const [shellDialog, setShellDialog] = useState('');
+  const [atlasSearchQuery, setAtlasSearchQuery] = useState('');
+  // openPage of pageProps and of the shell: goes to a page with its parameters. The task window closes first, so it
+  // never stays open over another page (its ?task= leaves the address with it).
+  function openPage(key, params = {}) {
+    if (key === 'atlas-artifacts') setAtlasOpenSlug(null);
+    if (modal === 'task') setModal('');
+    navigate(key, params);
+  }
+  // A place of the System by its route (proposals, history, assumptions, the address of an element): the System page
+  // with that hash, as the System's own menu and its shortcuts open it (goToSystem). The task window closes first.
+  function openSystem(route) {
+    if (modal === 'task') setModal('');
+    setMenu(false);
+    goToSystem(route);
+  }
+  // openElement of pageProps, of the task window and of the questions: the element a pin, a question or a note names,
+  // at its place in the System (elementRoute, src/shell/pages.mjs): an element of the System, by its address or as
+  // unit:<address>, on its own page, an assumption of the project on the Assumptions page, any other element of the
+  // map with the product functions. An element the map does not hold leaves a message and nothing else. The task
+  // window closes first; the page or the task window left keeps its entry in the browser's history, so the first Back
+  // returns to it (goToSystem).
+  function openElement(elementId) {
+    if (!elementId) return;
+    const route = elementRoute(publishedProject, elementId);
+    if (route === null) {
+      msg(t('This element is not on the current map.'));
+      return;
+    }
+    setModal('');
+    setMenu(false);
+    goToSystem(route);
+  }
+  // What the panel of the System shows about an element or an assumption of the project beside its own fields, as
+  // the panel of the old map did: its anchors in the code, once a repository is bound, and what the next agent will
+  // get about it. Only an element of the published map has them (a model outside the map, or an element only a draft
+  // adds, has none). kind is 'element' or 'rule'.
+  function elementExtras(id, kind) {
+    const onMap = publishedProject.nodes.some((node) => node.id === id) || publishedProject.edges.some((edge) => edge.id === id);
+    if (!onMap) return null;
+    return (
+      <>
+        {atlasRepo?.rootPath && (
+          <ElementCodeAnchors projectId={pid} targetType={kind} targetId={id} anchors={atlasAnchors}
+            onChanged={() => refreshAtlas(pid)} onOpenCode={(ref) => setAtlasCodeRef(ref)} />
         )}
-        <div className="navgroup">
-          <small>{t('Work views').toLocaleUpperCase(language)}</small>
-          <Nav icon={SquareKanban} active={page === 'board'} count={publishedProject.tasks.filter((task) => task.status !== 'done').length}
-            onClick={() => navigate('board')}>
-            {t('Task board')}
-          </Nav>
-          <Nav
-            icon={UsersRound}
-            active={page === 'work'}
-            count={waitingTotal(publishedProject, me)}
-            onClick={() => navigate('work')}
-          >
-            {t('Team work')}
-          </Nav>
-          <Nav icon={Network} active={page === 'deps'} onClick={() => navigate('deps')}>
-            {t('Task dependencies')}
-          </Nav>
-          <Nav icon={MembersIcon} active={page === 'people'} onClick={() => navigate('people')}>
-            {t('Members')}
-          </Nav>
-          <Nav icon={AgentAccessIcon} active={page === 'agents'} onClick={() => navigate('agents')}>
-            {t('Agent access')}
-          </Nav>
-          {!emptyWorkspace && (
-            <Nav icon={Settings} active={page === 'settings'} onClick={() => navigate('settings')}>
-              {t('Project settings')}
-            </Nav>
-          )}
-        </div>
-        <div className="sidefoot">
-          <button
-            type="button"
-            className="nav collapse-nav desktop-nav"
-            title={compact ? t('Expand the menu') : t('Collapse the menu')}
-            aria-label={compact ? t('Expand the menu') : t('Collapse the menu')}
-            aria-expanded={!compact}
-            aria-controls="navigation"
-            onClick={() => setCompact(!compact)}
-          >
-            {compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            <span>{compact ? t('Expand the menu') : t('Collapse the menu')}</span>
-          </button>
-          <button
-            className="connection"
-            title={t('MCP server')}
-            aria-label={t('MCP server')}
-            onClick={() => setOpenModal('mcp')}
-          >
-            <span className="online" />
-            <span>{t('MCP server')}</span>
-            <ArrowUpRight size={14} />
-          </button>
-          <UserMenu name={me} initials={initials(me)}
-            role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}
-            onSettings={() => setOpenModal('user-settings')} onProfile={() => navigate('people')} />
-        </div>
-      </aside>
+        <ElementKnowledge project={publishedProject} element={{ id }} />
+      </>
+    );
+  }
+  // openProject of pageProps: that page of another project (its architecture by default) with its parameters, as a new
+  // entry of the browser's history, so Back returns to where the user was. The current project is openPage; a
+  // project the workspace does not have is left alone.
+  function openProject(projectId, key = 'system', params = {}) {
+    if (projectId === pid) {
+      openPage(key, params);
+      return;
+    }
+    if (!projectId || !projects.some((item) => item.id === projectId)) return;
+    const target = pageTarget(key, projectId, params);
+    if (key === 'atlas-artifacts') setAtlasOpenSlug(null);
+    switchProject(projectId, true, target.address);
+    setPage(key);
+    setPageParams(target.params);
+  }
+  // The props every page receives. The pages are built against this list: change it only together with them.
+  const pageProps = {
+    snapshot,
+    project: publishedProject,
+    projects,
+    members,
+    me,
+    pid,
+    request: (body) => teamRequest('/api/task', { project_id: pid, ...body }),
+    teamRequest,
+    navigate: openPage,
+    openPage,
+    openTask: openTaskById,
+    openElement,
+    openProject,
+    // The app's own window for a new project; a page never builds a second one.
+    newProject: () => setOpenModal('new'),
+    busy,
+    params: pageParams,
+  };
+  const shellActions = {
+    navigate: openPage,
+    openSystem,
+    switchProject,
+    openTask,
+    newTask: () => {
+      if (emptyWorkspace) return;
+      openPage('board');
+      newTaskRequests.send();
+    },
+    setTheme,
+    openMcp: () => setOpenModal('mcp'),
+    // Ctrl+\ and the menu's own button fold the menu to its icons. Below 900 px the menu is an overlay (web/style.css)
+    // that never shows the folded rail, so there they open and close the overlay, as its button in the page does.
+    toggleSidebar: () => {
+      if (!matchMedia('(max-width: 900px)').matches) setCompact((value) => !value);
+      else if (menu) {
+        setMenu(false);
+        menuOpener.current?.focus();
+      } else {
+        menuOpener.current = document.activeElement;
+        setMenu(true);
+      }
+    },
+    // The search lies over the page, not in the top layer: the task window closes so it does not cover it.
+    searchKnowledge: (text) => {
+      if (modal === 'task') setModal('');
+      setAtlasSearchQuery(text);
+      setAtlasSearchOpen(true);
+    },
+    // The command menu's Copy task ID and Copy link: the message line says so; a browser that does not let the app
+    // write to the clipboard (an address without HTTPS) gets the text in the error line, to copy by hand.
+    copy: async (text, message) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        msg(message);
+      } catch {
+        setError(t('The browser did not let the app copy it. Copy it from here: {text}', { text }));
+      }
+    },
+  };
+  // Everything the app renders reads pageProps with usePage() (src/shell/PageContext.jsx): the pages, the task
+  // window and the other windows, the System's panel.
+  return (
+    <PageProvider value={pageProps}>
+    <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '')}>
+      <Sidebar
+        page={page}
+        compact={compact}
+        mobileOpen={menu}
+        emptyWorkspace={emptyWorkspace}
+        showTriage={Boolean(publishedProject.board?.triage) || publishedProject.tasks.some((task) => task.status === 'triage')}
+        counts={{
+          inbox: inbox?.counts?.[pid],
+          // The Tasks page opens on the Active tab, so the count is that tab's.
+          board: tabCount(publishedProject.tasks, defaultState().tab),
+          triage: publishedProject.tasks.filter((task) => task.status === 'triage').length,
+          work: waitingTotal(publishedProject, me),
+          'atlas-wiki': atlasWikiCount,
+          'atlas-memory': atlasMemories.length,
+          'atlas-artifacts': atlasArtifacts.length,
+          'atlas-tree': atlasFiles.length,
+        }}
+        projectSwitcher={<ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
+          onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />}
+        renderProjectNav={pid ? (taskLink, projectLinks, renderGroup) => (
+          <SystemNav key={pid} pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions}
+            members={members} me={me} active={page === 'system'} onOpen={openSystem}
+            taskLink={taskLink} projectLinks={projectLinks} renderGroup={renderGroup} />
+        ) : undefined}
+        userMenu={<UserMenu name={me} initials={initials(me)}
+          role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}
+          onSettings={() => setOpenModal('user-settings')} onProfile={() => navigate('people')} />}
+        onNavigate={openPage}
+        onToggleCompact={shellActions.toggleSidebar}
+        onCommands={() => setShellDialog('commands')}
+        onNewTask={shellActions.newTask}
+      />
       {menu && <button className="mobile-shade" onClick={() => setMenu(false)} aria-label={t('Close the menu')} />}
-      <div className="shell">
-        {!emptyWorkspace && (
+      <div className={'shell' + (ATLAS_PAGES.includes(page) ? ' atlas-fullbleed' : '')}>
+        {/* An empty workspace on the System shows the way to the first project in place of the page and its bar. */}
+        {!(emptyWorkspace && page === 'system') && (
           <div className="topbar">
             <div className="breadcrumbbar">
               {toggleNav}
               <nav className="crumb" aria-label={t('Where you are')}>
-                <Layers size={15} aria-hidden="true" /> <span className="crumb-root">{t('Workshop')}</span> <ChevronRight size={13} aria-hidden="true" className="crumb-root" />
-                <span className="crumb-project">{publishedProject.name}</span>
-                {publishedProject.revision > 0 && (
-                  <ProjectMenu name={publishedProject.name} disabled={busy}
-                    onSettings={() => navigate('settings')}
-                    onExport={() => exportProject(publishedProject.id)}
-                    onDelete={() => {
-                      setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
-                      setDeleteTyped('');
-                      setOpenModal('delete-project');
-                    }} />
+                <Layers size={15} aria-hidden="true" /> <span className="crumb-root">{t('Workspace')}</span>{' '}
+                <ChevronRight size={13} aria-hidden="true" className="crumb-root" />
+                {pageOf(page)?.scope !== 'workspace' && (
+                  <>
+                    <span className="crumb-project">{publishedProject.name}</span>
+                    {publishedProject.revision > 0 && (
+                      <ProjectMenu name={publishedProject.name} disabled={busy}
+                        onSettings={() => navigate('settings')}
+                        onExport={() => exportProject(publishedProject.id)}
+                        onDelete={() => {
+                          setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
+                          setDeleteTyped('');
+                          setOpenModal('delete-project');
+                        }} />
+                    )}
+                    <ChevronRight size={13} aria-hidden="true" />
+                  </>
                 )}
-                <ChevronRight size={13} aria-hidden="true" />
-                <h1 className="crumb-page">
-                  {
-                    {
-                      work: t('Team work'),
-                      board: t('Task board'),
-                      deps: t('Task dependencies'),
-                      people: t('Members'),
-                      agents: t('Agent access'),
-                      settings: t('Project settings'),
-                      system: t('System'),
-                    }[page]
-                  }
-                </h1>
+                <h1 className="crumb-page">{pageTitle(page)}</h1>
               </nav>
             </div>
             <div className="boardtools">
+              {ATLAS_PAGES.includes(page) && atlasRepo?.rootPath && (
+                <>
+                  {atlasBranches.length > 0 && (
+                    <label
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
+                      title={t('Switch the branch of the context (indexing leaves the working tree as it is)')}
+                    >
+                      <GitBranch size={13} style={{ color: 'var(--dim)' }} />
+                      <select
+                        className="at-input"
+                        style={{ height: 28, fontFamily: 'IBM Plex Mono, monospace', fontSize: 11.5, maxWidth: 210 }}
+                        value={atlasBranch || atlasRepo.activeBranch || atlasRepo.defaultBranch || ''}
+                        disabled={atlasIndexing}
+                        onChange={(e) => void switchAtlasBranch(e.target.value)}
+                      >
+                        {atlasBranches.map((b) => (
+                          <option key={b.name} value={b.name}>
+                            {b.name}
+                            {b.isCurrent ? ' *' : ''}
+                            {b.indexed ? (b.stale ? ' ↻' : ' ●') : ' ○'}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="at-btn"
+                    disabled={atlasIndexing}
+                    onClick={() => void triggerAtlasReindex()}
+                    title={t('Index the branch {branch} ({path})', { branch: atlasBranch || 'HEAD', path: atlasRepo.rootPath })}
+                  >
+                    <RefreshCw size={12} className={atlasIndexing ? 'spin' : ''} />{' '}
+                    {atlasIndexing
+                      ? t('Indexing…')
+                      : atlasRepo.lastIndexedSha
+                        ? atlasRepo.lastIndexedSha.slice(0, 7)
+                        : t('Index')}
+                  </button>
+                </>
+              )}
               <InboxMenu inbox={inbox} current={pid} onOpen={openInboxItem} />
               {!agentOpen && (
                 <Btn icon={Sparkles} className="primary small agentbutton" onClick={openAgent} aria-label={t('Assistant')} title={t('Assistant')}>
@@ -745,32 +1064,49 @@ function App() {
               </button>
             </div>
           )}
-          {notice && (
+          {/* Under a modal window the message shows in the window (its own line, below), which hides the page. */}
+          {notice && (!modal || windowDocked) && (
             <div className="toast" role="status">
               <Check size={16} />
               {notice}
             </div>
           )}
+          <ErrorBoundary resetKey={pid + ' ' + page}>
           {!snapshot || (!pid && !emptyWorkspace) ? (
             <div className="loading">
               <LoaderCircle size={22} /> {t('Loading the project…')}
             </div>
-          ) : emptyWorkspace ? (
-            <section className="projects-empty">
-              <div className="projects-empty-navigation">{toggleNav}</div>
-              <h1>{t('No projects')}</h1>
-              <Btn className="primary" icon={Plus} onClick={() => setOpenModal('new')}>{t('New project')}</Btn>
-            </section>
           ) : (
             <>
-              {page === 'system' && (
-                <SystemPage pid={pid} project={publishedProject} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)} onNavigate={navigate}
+              {page === 'system' && emptyWorkspace && (
+                <section className="projects-empty">
+                  <div className="projects-empty-navigation">{toggleNav}</div>
+                  <h1>{t('No projects')}</h1>
+                  <Btn className="primary" icon={Plus} onClick={() => setOpenModal('new')}>{t('New project')}</Btn>
+                </section>
+              )}
+              {/* Every page under a key of its project (pageIdentity): another project starts the page fresh, so its
+                  open forms and pending saves do not carry over. */}
+              <React.Fragment key={pageIdentity(page, pid)}>
+              {page === 'system' && !emptyWorkspace && (
+                <SystemPage pid={pid} project={publishedProject} tasks={publishedProject.tasks} questions={publishedProject.questions}
+                  members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)} onNavigate={openPage} elementExtras={elementExtras}
                   onCreateTask={async (body) =>
                     Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body }))} />
               )}
+              {page === 'inbox' && (
+                <InboxPage inbox={inbox} current={pid} busy={busy} request={inboxRequest} onOpen={openInboxItem} />
+              )}
+              {/* Pages with a module of their own: each gets pageProps. */}
+              {page === 'my' && <MyTasksPage {...pageProps} />}
+              {page === 'projects' && <ProjectsPage {...pageProps} />}
+              {page === 'overview' && <ProjectOverview {...pageProps} />}
+              {page === 'triage' && <TriagePage {...pageProps} />}
+              {page === 'cycles' && <CyclesPage {...pageProps} />}
+              {page === 'kb' && <WikiPage {...pageProps} />}
               {page === 'board' && (
                 <section className="listboard">
-                  <TaskBoard tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
+                  <TaskBoard {...pageProps} tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
                     busy={busy} onOpen={(task) => openTask(task)} pulls={pulls}
                     request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
                     requestAll={(bodies) => teamRequestAll('/api/task', bodies.map((body) => ({ project_id: pid, ...body })))} />
@@ -802,10 +1138,7 @@ function App() {
                           (p) => p.project_id === pid && p.status === 'pending' && p.source !== 'ui' && !isLocalReviewer(p.author),
                         ).length
                       }
-                      onDrafts={() => {
-                        navigate('system');
-                        location.hash = 'proposals';
-                      }}
+                      onDrafts={() => openSystem('proposals')}
                       inbox={<QuestionList questions={ownerQuestions} {...questionProps} />}
                       inboxCount={ownerQuestions.length}
                       onOpen={(task) => openTask(task)}
@@ -821,8 +1154,8 @@ function App() {
                   {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
                 </section>
               )}
-              {page === 'agents' && <AgentAccessPage />}
-              {page === 'settings' && (
+              {page === 'agents' && <AgentAccessPage onMembers={() => openPage('people')} />}
+              {page === 'settings' && snapshot && !emptyWorkspace && (
                 <ProjectSettings
                   key={pid}
                   project={publishedProject}
@@ -836,7 +1169,7 @@ function App() {
                   } : null}
                 />
               )}
-              {page === 'people' && (
+              {page === 'people' && snapshot && (
                 <MembersPage
                   members={members}
                   me={me}
@@ -845,13 +1178,138 @@ function App() {
                   tasks={publishedProject.tasks}
                   busy={busy}
                   origin={location.origin}
+                  onConnect={shellActions.openMcp}
                   request={(body) => teamRequest('/api/members', body)}
                 />
               )}
+              {page === 'atlas-artifacts' && (
+                <ArtifactsView
+                  projectId={pid}
+                  artifacts={atlasArtifacts}
+                  dark={atlasDark}
+                  openSlug={atlasOpenSlug}
+                  setOpenSlug={setAtlasOpenSlug}
+                  onOpenCode={(ref) => setAtlasCodeRef(ref)}
+                  onGenerateGraph={(mode) => {
+                    setAtlasGraphReq({ mode, prefix: '', nonce: Date.now() });
+                    navigate('atlas-graphs');
+                  }}
+                />
+              )}
+              {page === 'atlas-wiki' &&
+                (!atlasRepo?.rootPath ? (
+                  <RepoBindBanner projectId={pid} projectName={publishedProject.name} onBound={() => refreshAtlas(pid, '')} />
+                ) : (
+                  <WikiView
+                    projectId={pid}
+                    branch={atlasBranch}
+                    files={atlasFiles}
+                    dark={atlasDark}
+                    onOpenCode={(ref) => setAtlasCodeRef(ref)}
+                  />
+                ))}
+              {page === 'atlas-tree' &&
+                (!atlasRepo?.rootPath ? (
+                  <RepoBindBanner projectId={pid} projectName={publishedProject.name} onBound={() => refreshAtlas(pid, '')} />
+                ) : (
+                  <CodeTreeView
+                    projectId={pid}
+                    branch={atlasBranch}
+                    files={atlasFiles}
+                    initialPath={atlasTreePath}
+                    onOpenGraphForDir={(dirPrefix, mode) => {
+                      setAtlasGraphReq({ mode, prefix: dirPrefix, nonce: Date.now() });
+                      navigate('atlas-graphs');
+                    }}
+                    onOpenCallGraph={(sym) => {
+                      setAtlasGraphReq({ mode: 'calls', symbol: sym, prefix: '', nonce: Date.now() });
+                      navigate('atlas-graphs');
+                    }}
+                  />
+                ))}
+              {page === 'atlas-graphs' &&
+                (!atlasRepo?.rootPath ? (
+                  <RepoBindBanner projectId={pid} projectName={publishedProject.name} onBound={() => refreshAtlas(pid, '')} />
+                ) : (
+                  <GraphsSearchView
+                    projectId={pid}
+                    branch={atlasBranch}
+                    branches={atlasBranches}
+                    mapElements={publishedProject.nodes || []}
+                    anchors={atlasAnchors}
+                    dark={atlasDark}
+                    initialGraphReq={atlasGraphReq}
+                    onOpenCode={(ref) => setAtlasCodeRef(ref)}
+                    onAnchorsChanged={() => refreshAtlas(pid)}
+                    onSavedArtifact={async (slug) => {
+                      await refreshAtlas(pid);
+                      setAtlasOpenSlug(slug);
+                      navigate('atlas-artifacts');
+                      setNotice(t('Saved the artifact “{slug}”.', { slug }));
+                    }}
+                  />
+                ))}
+              {page === 'atlas-memory' && (
+                <MemoryView
+                  params={pageParams}
+                  projectId={pid}
+                  memories={atlasMemories}
+                  onChanged={() => refreshAtlas(pid)}
+                  onOpenCode={(ref) => setAtlasCodeRef(ref)}
+                />
+              )}
+              {page === 'atlas-commits' &&
+                (!atlasRepo?.rootPath ? (
+                  <RepoBindBanner projectId={pid} projectName={publishedProject.name} onBound={() => refreshAtlas(pid, '')} />
+                ) : (
+                  <CommitsView
+                    commits={atlasCommits}
+                    onOpenFileInTree={(fp) => {
+                      setAtlasTreePath(fp);
+                      navigate('atlas-tree');
+                    }}
+                  />
+                ))}
+              </React.Fragment>
             </>
           )}
+          </ErrorBoundary>
         </main>
       </div>
+      <CommandShell dialog={shellDialog} onDialog={setShellDialog} page={page} theme={theme} projects={projects} currentProject={pid}
+        tasks={publishedProject.tasks} repositoryBound={Boolean(atlasRepo?.rootPath)} actions={shellActions}
+        taskWindow={modal === 'task' && taskDetail ? taskDetail.id : null} />
+      <GlobalSearchModal
+        open={atlasSearchOpen}
+        query={atlasSearchQuery}
+        projectId={pid}
+        branch={atlasBranch}
+        onClose={() => setAtlasSearchOpen(false)}
+        onSelectHit={(hit) => {
+          // Where each kind of hit leads is hitTarget's (src/atlas/searchHits.mjs, tested for every kind the server
+          // emits): a page of the app with its parameters, or the code drawer.
+          const target = hitTarget(hit);
+          if (!target) return;
+          if (target.code) {
+            setAtlasCodeRef(target.code);
+            return;
+          }
+          if (target.artifact) setAtlasOpenSlug(target.artifact);
+          if (target.path) setAtlasTreePath(target.path);
+          navigate(target.page, target.params);
+        }}
+      />
+      <CodeSliceDrawer
+        projectId={pid}
+        branch={atlasBranch}
+        codeRef={atlasCodeRef}
+        onClose={() => setAtlasCodeRef(null)}
+        onSelectCodeRef={(ref) => setAtlasCodeRef(ref)}
+        onOpenCallGraph={(sym) => {
+          setAtlasGraphReq({ mode: 'calls', symbol: sym, prefix: '', nonce: Date.now() });
+          navigate('atlas-graphs');
+        }}
+      />
       {AGENT_PAGES.includes(page) && agentOpen && (
         <AgentPanel
           provider={provider}
@@ -888,8 +1346,31 @@ function App() {
       )}
       {modal && (
         <Modal
-          key={modal === 'task' && agentOpen ? 'docked' : 'modal'}
-          docked={modal === 'task' && agentOpen}
+          key={windowDocked ? 'docked' : 'modal'}
+          docked={windowDocked}
+          wide={modal === 'task'}
+          dialog={modal === 'task' ? 'task' : undefined}
+          header={
+            modal === 'task' && taskDetail ? (() => {
+              const liveTask = publishedProject.tasks.find((item) => item.id === taskDetail.id) || taskDetail;
+              const parentTask = liveTask.parent ? publishedProject.tasks.find((item) => item.id === liveTask.parent) : null;
+              return (
+                <div className="taskmodal-crumb">
+                  <span>{publishedProject.name}</span>
+                  {parentTask && (
+                    <>
+                      <span className="sep">/</span>
+                      <button type="button" className="textbtn" onClick={() => openTask(parentTask)}>
+                        {parentTask.label || parentTask.id}
+                      </button>
+                    </>
+                  )}
+                  <span className="sep">/</span>
+                  <code>{liveTask.id}</code>
+                </div>
+              );
+            })() : null
+          }
           actions={
             modal === 'task' &&
             !agentOpen && (
@@ -915,7 +1396,18 @@ function App() {
             if (modal !== 'delete-project' || !busy) setModal('');
           }}
         >
+          {/* A window that throws shows what happened in its place, and the rest of the app keeps working. */}
+          <ErrorBoundary
+            resetKey={[pid, modal, modal === 'task' ? taskDetail?.id : ''].join(' ')}
+            onClose={() => setModal('')}
+          >
           {error && <p className="alert">{error}</p>}
+          {notice && !windowDocked && (
+            <div className="toast" role="status">
+              <Check size={16} />
+              {notice}
+            </div>
+          )}
           {modal === 'delete-project' && (
             <>
               <p>{t('This permanently deletes the map, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}</p>
@@ -963,6 +1455,7 @@ function App() {
           )}
           {modal === 'task' && taskDetail && (
             <TaskModal
+              key={pid + ' ' + taskDetail.id}
               task={taskDetail}
               project={publishedProject}
               members={members}
@@ -972,16 +1465,13 @@ function App() {
               pulls={pulls}
               onQuestion={questionProps.request}
               onClose={() => setModal('')}
-              onFocusElement={showElement}
+              onFocusElement={openElement}
+              onOpenTask={openTask}
               onProposal={(id) => showDraftInSystem(pid, id)}
             />
           )}
           {modal === 'mcp' && (
             <>
-              <span className="status approved">
-                <i />
-                Online
-              </span>
               <p>{t('Agents can read the shared map and send a draft for review.')}</p>
               <label className="field">
                 Streamable HTTP
@@ -995,15 +1485,14 @@ function App() {
                   values={{ file: <code>/data/agent.token</code> }}
                 />
               </p>
-              <Btn
-                icon={MembersIcon}
-                onClick={() => {
+              {page !== 'people' && (
+                <Btn icon={MembersIcon} onClick={() => {
                   setModal('');
                   navigate('people');
-                }}
-              >
-                {t('Open Members')}
-              </Btn>
+                }}>
+                  {t('Open Members')}
+                </Btn>
+              )}
             </>
           )}
           {modal === 'new' && (
@@ -1024,9 +1513,11 @@ function App() {
               </button>
             </form>
           )}
+          </ErrorBoundary>
         </Modal>
       )}
     </div>
+    </PageProvider>
   );
 }
 document.documentElement.lang = language;

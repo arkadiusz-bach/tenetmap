@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { edgePath, edgePoints, layoutTasks, taskState } from '../src/taskGraph.mjs';
+import { GRAPH_STATES, edgePath, edgePoints, layoutTasks, taskState, unfinished } from '../src/taskGraph.mjs';
 
 const tasks = [
   { id: 'auth', label: 'Authorization', status: 'done', depends: [] },
@@ -17,6 +17,29 @@ test('a task to do is ready when its prerequisites are finished, otherwise it wa
   assert.equal(taskState(tasks[2], byId), 'waiting');
   assert.equal(taskState(tasks[3], byId), 'blocked');
   assert.equal(taskState({ id: 'x', status: 'todo', depends: ['gone'] }, byId), 'waiting');
+});
+
+test('a canceled prerequisite holds nothing up, as on the server, and every status has its name in the graph', async () => {
+  const all = [
+    { id: 'old', status: 'canceled', depends: [] },
+    { id: 'next', status: 'todo', depends: ['old', 'auth'] },
+    { id: 'auth', status: 'done', depends: [] },
+  ];
+  const map = new Map(all.map((t) => [t.id, t]));
+  assert.deepEqual(unfinished(all[1], map), []);
+  assert.equal(taskState(all[1], map), 'ready');
+  // A task of every status gets a state the graph names (TaskGraph.jsx shows GRAPH_STATES[state]).
+  for (const status of ['triage', 'backlog', 'todo', 'in_progress', 'blocked', 'review', 'done', 'canceled']) {
+    const state = taskState({ id: 'x', status, depends: [] }, map);
+    assert.ok(GRAPH_STATES[state], status);
+  }
+  assert.equal(GRAPH_STATES.canceled, 'Canceled');
+  // Their colours are the status tokens of both themes.
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/team.css', import.meta.url), 'utf8');
+  for (const status of ['triage', 'backlog', 'canceled']) {
+    assert.match(css, new RegExp(`\\.tg-${status} \\{\\s*--tg: var\\(--st-${status}\\);`), status);
+  }
 });
 
 test('columns follow the longest chain of prerequisites', () => {

@@ -7,16 +7,18 @@ import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
-  tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
+  meetingEnds, tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
-  wrapWords,
 } from './system.mjs';
-import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
+import { WORK_LENSES, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
-import { enterMarkAt } from './systemTree.mjs';
+import ScenarioMessage from './ScenarioMessage.jsx';
+import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
+import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
+import { diagramLevel, enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
@@ -66,6 +68,11 @@ let draftValue = (() => {
 })();
 const draftListeners = new Set();
 function setSystemDraft(next) {
+  const url = new URL(location.href);
+  if (url.searchParams.has('draft') && url.searchParams.get('draft') !== next?.id) {
+    url.searchParams.delete('draft');
+    history.replaceState(history.state, '', url);
+  }
   draftValue = next;
   try {
     next ? sessionStorage.setItem('tenetmap.system.draft', JSON.stringify(next)) : sessionStorage.removeItem('tenetmap.system.draft');
@@ -288,6 +295,7 @@ const KIND_LABELS = {
   'service:dane': t('Data store'),
   'service:lib': t('Shared part'),
   'service:zewn': t('External system'),
+  process: t('Process'),
   thread: t('Thread'),
   function: t('Function'),
   exchange: t('Exchange between services'),
@@ -345,7 +353,7 @@ function InfoButton({ children }) {
   );
 }
 
-function PanCanvas({ width, height, overview = false, resetKey, children }) {
+function PanCanvas({ width, height, overview = false, resetKey, focusLane, focusMessage, cameraStore, children }) {
   const page = useContext(FullPage);
   const full = Boolean(page);
   const box = useRef(null);
@@ -354,12 +362,14 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
   const drag = useRef(null);
   const moved = useRef(false);
   const [label, setLabel] = useState('100%');
-  const apply = () => {
+  const apply = (revealLane = false, revealMessage = false) => {
     const cv = box.current;
     const el = svg.current;
     if (!cv || !el) return;
     const v = z.current;
-    if (v.fit) {
+    const fitting = v.fit;
+    const overlayHeader = full && !(cv.closest('.scenario-sequence') && matchMedia('(max-width: 760px)').matches);
+    if (fitting) {
       const cw = cv.clientWidth;
       if (!overview && !full) {
         // A wide diagram keeps a readable size and pans sideways instead of shrinking to fit.
@@ -373,8 +383,30 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
       v.s = k;
       v.tx = overview ? (cw - width * k) / 2 : Math.max(12, (cw - width * k) / 2);
       // On a full page the title and the tools float at the top; the diagram starts below them.
-      v.ty = overview ? Math.max(full ? 52 : 0, (ch - height * k) / 2) : full ? 56 : 12;
+      v.ty = overview ? Math.max(full ? 52 : 0, (ch - height * k) / 2) : overlayHeader ? 56 : 12;
       v.fit = false;
+    }
+    if (focusMessage && (fitting || revealMessage)) {
+      const arrow = el.querySelector(`[data-message="${CSS.escape(focusMessage)}"] path.arr`)?.getBBox();
+      if (arrow) {
+        const k = v.s;
+        if (arrow.width * k + 32 <= cv.clientWidth)
+          v.tx = Math.max(16 - arrow.x * k, Math.min(v.tx, cv.clientWidth - 16 - (arrow.x + arrow.width) * k));
+        const top = overlayHeader ? 72 : 24;
+        const bottom = Math.max(top, cv.clientHeight - 55);
+        v.ty = Math.max(top - arrow.y * k, Math.min(v.ty, bottom - (arrow.y + arrow.height) * k));
+      }
+    }
+    if (focusLane && (fitting || revealLane)) {
+      const lane = el.querySelector(`[data-a="${CSS.escape(focusLane)}"] > rect.lane`)?.getBBox();
+      if (lane) {
+        const panel = cv.closest('.sys-page')?.querySelector('.sys-panel');
+        const viewport = cv.closest('.nl-diagram') || cv;
+        const room = panel ? panel.getBoundingClientRect().left - viewport.getBoundingClientRect().left : cv.clientWidth;
+        // A phone's inspector covers the canvas. Keep the whole lane in view when the inspector closes.
+        const right = room >= lane.width * v.s + 24 ? Math.min(room, cv.clientWidth) : cv.clientWidth;
+        v.tx = Math.max(12 - lane.x * v.s, Math.min(v.tx, right - 12 - (lane.x + lane.width) * v.s));
+      }
     }
     el.style.transform = `translate(${v.tx}px,${v.ty}px) scale(${v.s})`;
     if (overview) {
@@ -382,6 +414,9 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
       el.style.setProperty('--fs', (15 / v.s).toFixed(1));
     }
     setLabel(Math.round(v.s * 100) + '%');
+  };
+  const rememberCamera = () => {
+    cameraStore?.set(resetKey, { ...z.current, w: box.current.clientWidth, h: box.current.clientHeight });
   };
   const zoomBy = (f, cx, cy) => {
     const cv = box.current;
@@ -395,12 +430,33 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
     v.ty = cy - ((cy - v.ty) * ns) / v.s;
     v.s = ns;
     apply();
+    rememberCamera();
   };
   const fit = () => {
+    cameraStore?.delete(resetKey);
     z.current.fit = true;
     apply();
   };
-  useLayoutEffect(fit, [resetKey, width, height]);
+  const restoreCamera = () => {
+    const saved = cameraStore?.get(resetKey);
+    if (!saved || saved.w !== box.current.clientWidth || saved.h !== box.current.clientHeight) return fit();
+    z.current = { ...saved };
+    apply();
+  };
+  const onResize = useRef(restoreCamera);
+  useLayoutEffect(() => { onResize.current = restoreCamera; });
+  useLayoutEffect(restoreCamera, [resetKey, width, height, cameraStore]);
+  const lastMessage = useRef(focusMessage);
+  useLayoutEffect(() => {
+    if (focusMessage && focusMessage !== lastMessage.current) {
+      apply(false, true);
+      rememberCamera();
+    }
+    lastMessage.current = focusMessage;
+  }, [focusMessage]);
+  useLayoutEffect(() => {
+    if (focusLane) apply(true);
+  }, [focusLane]);
   useEffect(() => {
     const cv = box.current;
     const wheel = (ev) => {
@@ -409,7 +465,7 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
       const r = cv.getBoundingClientRect();
       zoomBy(ev.deltaY < 0 ? 1.12 : 0.89, ev.clientX - r.left, ev.clientY - r.top);
     };
-    const resize = () => fit();
+    const resize = () => onResize.current();
     cv.addEventListener('wheel', wheel, { passive: false });
     const observer = new ResizeObserver(resize);
     observer.observe(cv);
@@ -417,7 +473,7 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
       cv.removeEventListener('wheel', wheel);
       observer.disconnect();
     };
-  }, [overview]);
+  }, [overview, resetKey, cameraStore]);
   return (
     <div
       ref={box}
@@ -440,6 +496,7 @@ function PanCanvas({ width, height, overview = false, resetKey, children }) {
           z.current.tx = d.tx + dx;
           z.current.ty = d.ty + dy;
           apply();
+          rememberCamera();
         }
       }}
       onPointerUp={() => {
@@ -651,57 +708,61 @@ function Overview({ ix, ctx }) {
   );
 }
 
-// ---------- a service: threads side by side (parallel goroutines) or one thread in order
-function ServiceDiagram({ ix, s, ctx }) {
-  const threads = threadsOf(s);
-  if (!threads.length) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
-  const CW = 230, GAP = 56, CH = 70, CG = 26, TOP = 70, L = 30;
-  const pos = {};
-  let maxY = 0;
-  threads.forEach((th, i) =>
-    (th.f || []).forEach((f, j) => {
-      pos[th.id + '|' + f] = { x: L + i * (CW + GAP), y: TOP + j * (CH + CG) };
-      maxY = Math.max(maxY, TOP + j * (CH + CG) + CH);
-    }),
-  );
-  const W = L * 2 + threads.length * CW + (threads.length - 1) * GAP;
-  // The note under the threads is cut into lines that fit the frame of the process: with one thread the frame is
-  // narrower than the sentence.
-  const single = threads.length === 1;
-  const note = wrapWords(
-    single
-      ? t('One thread: the functions in order, as a user or a command goes through them.')
-      : t('⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.'),
-    Math.floor((W - 40) / 6.2),
-  );
-  // With one thread the note stands under the thread, inside the frame: under is the room it takes there.
-  const NL = 15, under = single ? (note.length - 1) * NL + 14 : 0;
-  const H = maxY + (single ? 40 : 150) + under;
-  const meetings = s.id === 'srv' ? ix.sync : [];
+// A service contains independent entry points, grouped by the process and thread that handle them.
+function ServiceDiagram({ ix, s, process, ctx }) {
+  const processes = process ? [process] : s.procs || [];
+  if (!processes.length) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
+  const CW = 230, GAP = 56, CH = 70, CG = 18, TOP = 70, L = 30;
+  const pos = new Map();
+  let maxY = TOP + 26;
+  let columns = 0;
+  const groups = processes.map((p) => {
+    const first = columns;
+    const lanes = (p.threads || []).map((th, i) => {
+      const x = L + (first + i) * (CW + GAP);
+      (th.f || []).forEach((f, j) => {
+        const y = TOP + j * (CH + CG);
+        pos.set(f, { x, y });
+        maxY = Math.max(maxY, y + CH);
+      });
+      return { th, x };
+    });
+    const count = Math.max(lanes.length, 1);
+    columns += count;
+    return { p, lanes, left: L + first * (CW + GAP) - 22, width: count * (CW + GAP) - GAP + 44 };
+  });
+  const W = L * 2 + columns * (CW + GAP) - GAP;
+  const H = maxY + 36;
+  const meetings = ix.sync.filter((y) => meetingEnds(ix, y).every((f) => f?.svc === s.id && pos.has(f.id)));
   return (
-    <PanCanvas width={W} height={H} resetKey={'u-' + s.id}>
-      <Arrowhead id="sys-ah2" />
-      <rect x="8" y="8" width={W - 16} height={H - 16} rx="12" fill="none" stroke="var(--line)" strokeDasharray="5 5" />
-      <text x="20" y="28" fontSize="12" className="mut mono">{s.procs?.[0]?.n}</text>
-      {threads.map((th, i) => {
-        const x = L + i * (CW + GAP);
+    <PanCanvas width={W} height={H} resetKey={process ? 'p-' + s.id + '-' + process.id : 'u-' + s.id} focusLane={ctx.focusLane}>
+      {groups.map(({ p, lanes, left, width }) => (
+        <g key={p.id} {...pick('p-' + s.id + '-' + p.id, ctx)}>
+          <title>{p.n}</title>
+          <rect x={left} y="8" width={width} height={H - 16} rx="12" fill="none" stroke="var(--line)" />
+          <text x={left + 12} y="28" fontSize="12" className="mut mono">{short(p.n || p.id, Math.floor((width - 24) / 7.5))}</text>
+          {!lanes.length && <text x={left + 12} y="59" fontSize="12" className="mut">{t('This part has no threads of its own.')}</text>}
+        </g>
+      ))}
+      {groups.flatMap(({ lanes }) => lanes).map(({ th, x }) => {
         const a = 't-' + s.id + '-' + th.id;
         return (
           <g key={th.id}>
             <g {...pick(a, { ...ctx, open: null })}>
-              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56 - under} rx="10" />
-              <text x={x} y="58" fontSize="14" fontWeight="700">{th.n}{th.par ? ' ⫴' : ''}</text>
+              <title>{th.n}{th.par ? ' · ' + t('Concurrent executions') : ''}</title>
+              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
+              <text x={x} y="58" fontSize="14" fontWeight="700">{short(th.n || th.id, 26)}{th.par ? ' ⫴' : ''}</text>
               <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
             </g>
-            {(th.f || []).map((f, j) => {
+            {(th.f || []).map((f) => {
               const F = ix.fn.get(f);
-              const p = pos[th.id + '|' + f];
+              const p = pos.get(f);
               if (!F) return null;
               const count = tasksAt(ix, ctx.tasks, 'f-' + f, true).length;
               return (
                 <g key={f}>
-                  {j > 0 && !th.par && <path d={`M${p.x + CW / 2},${p.y - CG + 2}V${p.y - 3}`} className="arr" markerEnd="url(#sys-ah2)" />}
                   <g {...pick('f-' + f, ctx)}>
+                    <title>{F.entry ? t('Entry point:') + ' ' + F.entry : F.n}</title>
                     <rect className={'box' + boxClass(describe(ix, 'f-' + f))} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
                     <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
                     <text x={p.x + 14} y={p.y + 24} fontSize="13.5" fontWeight="600">{short(F.n, ctx.enter ? 25 : 30)}</text>
@@ -720,23 +781,22 @@ function ServiceDiagram({ ix, s, ctx }) {
         );
       })}
       {meetings.map((y, k) => {
-        const pa = pos[y.a[0] + '|' + y.a[1]];
-        const pb = pos[y.b[0] + '|' + y.b[1]];
-        if (!pa || !pb) return null;
+        const pa = pos.get(y.a[1]);
+        const pb = pos.get(y.b[1]);
         const [A, B] = pa.x < pb.x ? [pa, pb] : [pb, pa];
-        const ya = A.y + CH / 2 + 8, yb = B.y + CH / 2 - 8, mx = (A.x + CW + B.x) / 2, my = (ya + yb) / 2;
+        const sameLane = A.x === B.x;
+        const ya = A.y + CH / 2 + 8, yb = B.y + CH / 2 - 8;
+        const mx = sameLane ? A.x + CW + 15 : (A.x + CW + B.x) / 2, my = (ya + yb) / 2;
         return (
           <g key={y.id} {...pick('s-' + y.id, { ...ctx, open: null })}>
-            <path className="sys-sync" d={`M${A.x + CW},${ya}H${mx}V${yb}H${B.x}`} />
+            <title>{y.k ? y.k + ' · ' + y.t : y.t}</title>
+            <path className="sys-sync" d={`M${A.x + CW},${ya}H${mx}V${yb}H${sameLane ? B.x + CW : B.x}`} />
             <rect className="syncd" x={mx - 11} y={my - 11} width="22" height="22" transform={`rotate(45 ${mx} ${my})`} />
             <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fontWeight="700" className="red">{k + 1}</text>
-            <SvgWork x={mx + 200} y={my - 30} entry={ctx.work?.get('s-' + y.id)} />
+            <SvgWork x={mx + 12} y={my - 30} entry={ctx.work?.get('s-' + y.id)} />
           </g>
         );
       })}
-      {note.map((line, j) => (
-        <text key={j} x={single ? 20 : L} y={(single ? H - 3 - under : H - 60) + j * NL} fontSize="12" className="mut">{line}</text>
-      ))}
     </PanCanvas>
   );
 }
@@ -794,28 +854,32 @@ function Activity({ ix, f, focus, ctx }) {
 }
 
 // ---------- a sequence: a lane for each participant, the calls grouped by the step that makes them
-function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }) {
+function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, cameraStore, activeMessage, onMessage, selectedOutcome }) {
   const G = 140, TOP = 64, RH = 40;
   const LW = Math.max(140, Math.min(lw, (ctx.width - 60 - G - 20) / Math.max(1, lanes.length)));
   const xi = Object.fromEntries(lanes.map((l, i) => [l, G + i * LW + LW / 2]));
   const W = G + lanes.length * LW + 20;
   const H = TOP + messages.length * RH + 30;
+  // An outcome explains the selected exchange. Later messages on the main path may never run on this branch.
+  // Keep the original canvas dimensions so switching an outcome or returning from its cause preserves the camera.
+  const end = selectedOutcome ? messages.indexOf(activeMessage) + 1 : messages.length;
+  const bottom = TOP + end * RH;
   const groups = [];
-  for (let i = 0; i < messages.length; ) {
+  for (let i = 0; i < end; ) {
     let j = i;
-    while (j + 1 < messages.length && messages[j + 1].group === messages[i].group) j++;
+    while (j + 1 < end && messages[j + 1].group === messages[i].group) j++;
     groups.push([i, j]);
     i = j + 1;
   }
   return (
-    <PanCanvas width={W} height={H} resetKey={resetKey}>
+    <PanCanvas width={W} height={H} resetKey={resetKey} cameraStore={cameraStore} focusMessage={activeMessage?.detail.id}>
       <Arrowhead id="sys-ah4" fill="var(--ink)" />
       {lanes.map((l) => {
         const x = xi[l];
         const p = ix.participants[l] || { n: l };
         return (
           <g key={l}>
-            <line className="life" x1={x} y1={TOP - 12} x2={x} y2={H - 8} />
+            <line className="life" x1={x} y1={TOP - 12} x2={x} y2={selectedOutcome ? bottom : H - 8} />
             <rect className="box" x={x - LW / 2 + 8} y="8" width={LW - 16} height="42" rx="8" style={{ stroke: colorOf(p.svc) }} />
             <text x={x} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{short(p.n, Math.floor(LW / 7.5))}</text>
             <text x={x} y="41" textAnchor="middle" fontSize="10.5" className="mut">{short(p.s || '', Math.floor(LW / 6))}</text>
@@ -825,7 +889,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }
       {groups.map(([a, b]) => {
         const m = messages[a];
         const y1 = TOP + a * RH - 4, y2 = TOP + (b + 1) * RH - 8;
-        const on = ctx.sel === m.group;
+        const on = ctx.sel === m.group || (activeMessage && activeMessage.group === m.group);
         const dim = link && ctx.sel?.startsWith('k-') && !on;
         const props = pick(m.group, ctx);
         return (
@@ -839,16 +903,29 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }
               const y = TOP + (a + r) * RH + 14;
               const x1 = xi[q.from], x2 = xi[q.to];
               if (x1 == null || x2 == null) return null;
+              const inspect = onMessage && q.detail ? {
+                role: 'button', tabIndex: 0, 'aria-label': q.label, 'data-message': q.detail.id,
+                'aria-pressed': activeMessage?.detail.id === q.detail.id,
+                onClick: (ev) => { ev.stopPropagation(); onMessage(q); },
+                onDoubleClick: (ev) => ev.stopPropagation(),
+                onKeyDown: (ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onMessage(q); }
+                },
+              } : null;
+              const hit = inspect && <rect className="sys-message-hit" x={G - 12} y={y - 19}
+                width={W - G + 6} height={RH - 3} rx="5" />;
               if (q.from === q.to)
                 return (
-                  <g key={r}>
+                  <g key={r} {...inspect}>
+                    {hit}
                     <path className="arr ink" d={`M${x1},${y - 6}h34v14h-30`} markerEnd="url(#sys-ah4)" />
                     <text x={x1 + 40} y={y + 4} fontSize="11.5" className="mono">{q.label}</text>
                   </g>
                 );
               const max = Math.abs(x2 - x1) / 6.6;
               return (
-                <g key={r}>
+                <g key={r} {...inspect}>
+                  {hit}
                   <path className={'arr ink' + (q.reply ? ' ret' : '')} d={`M${x1},${y}H${x2 + (x2 > x1 ? -3 : 3)}`} markerEnd="url(#sys-ah4)" />
                   <text x={(x1 + x2) / 2} y={y - 5} textAnchor="middle" fontSize="11.5" className={'mono' + (q.alt ? ' alt' : '')}>
                     <title>{q.label}</title>
@@ -860,6 +937,9 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }
           </g>
         );
       })}
+      {selectedOutcome && <text className="scenario-outcome-caption" x="16" y={bottom + 15} fontSize="12" fontWeight="600">
+        <title>{selectedOutcome.label}</title>{short(selectedOutcome.label, Math.floor((W - 32) / 8))}
+      </text>}
     </PanCanvas>
   );
 }
@@ -868,15 +948,14 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey }
 const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
 
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskLink, projectLinks, renderGroup }) {
   const { ix, data } = useUnits(pid);
   const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
-  const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
-  const hasFeatures = (data?.units?.features || []).length > 0;
+  const [open, setOpen] = useState(() => new Set());
   const c = counts(ix);
   const cur = active ? route : null;
   // A click stays in the app; Ctrl, Cmd or the middle button opens the address in a new tab.
@@ -892,8 +971,9 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       if (ev.button === 1) window.open(systemHref(pid, route), '_blank', 'noopener');
     },
   });
-  const item = (r, Icon, label, n, cls = '') => (
-    <button key={r} type="button" className={'nav sys-nav' + (cls ? ' ' + cls : '') + (cur === r ? ' active' : '')} title={label} aria-label={label} {...follow(r)}>
+  const item = (r, Icon, label, n, selected = cur === r) => (
+    <button key={r} type="button" className={'nav sys-nav' + (selected ? ' active' : '')}
+      title={label} aria-label={label} aria-current={selected ? 'page' : undefined} {...follow(r)}>
       <Icon size={18} />
       <span>{label}</span>
       {n > 0 && <b>{n}</b>}
@@ -901,6 +981,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   );
   const rows = useMemo(() => structureRows(ix), [ix]);
   const current = currentRow(rows, cur);
+  const treeOpen = open.has('root');
   // The branches above the open page open with it; a branch closed by hand stays closed until the page changes.
   useEffect(() => {
     if (!current) return;
@@ -915,32 +996,30 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
     if (!current) return;
     requestAnimationFrame(() => document.querySelector('.sys-structure [aria-current="location"]')?.scrollIntoView({ block: 'nearest' }));
   }, [current]);
-  // The root, Architecture, is an item of the menu like the others; the tree hangs under its text.
   const visible = rows.filter((r) => {
     if (r.key === 'root') return false;
     for (let p = r.parent; p; p = rows.find((x) => x.key === p)?.parent) if (!open.has(p)) return false;
     return true;
   });
-  const rootOpen = open.has('root');
   const toggle = (key) => setOpen((o) => {
     const n = new Set(o);
     n.has(key) ? n.delete(key) : n.add(key);
     return n;
   });
-  return (
-    <section className="navgroup sys-navgroup" aria-label={t('System')}>
-      <small>{t('Architecture').toLocaleUpperCase()}</small>
-      <div className="sys-navroot">
-        {item('overview', LayoutGrid, t('Architecture'))}
+  const projectNavigation = (
+    <>
+      <div className="sys-architecture-link">
+        {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current))}
         {data && rows.length > 1 && (
-          <button type="button" className="sys-navroot-toggle" aria-expanded={rootOpen}
-            aria-label={(rootOpen ? t('Collapse') : t('Expand')) + ' · ' + t('Architecture')} onClick={() => toggle('root')}>
-            {rootOpen ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+          <button type="button" className="sidebar-tree-toggle sys-architecture-toggle" aria-expanded={treeOpen}
+            aria-controls="sidebar-architecture-tree"
+            aria-label={(treeOpen ? t('Collapse') : t('Expand')) + ' · ' + t('Structure')} onClick={() => toggle('root')}>
+            {treeOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
           </button>
         )}
       </div>
-      {data && rootOpen && visible.length > 0 && (
-        <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
+      {data && rows.length > 1 && (
+        <section id="sidebar-architecture-tree" className="sidebar-explorer sys-structure" hidden={!treeOpen} aria-label={t('Structure')}>
           <div className="sidebar-map-tree">
             <div className="sidebar-explorer-panel">
               <ul aria-label={t('Structure')}>
@@ -948,12 +1027,11 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
                   const hasChildren = rows.some((x) => x.parent === r.key);
                   const expanded = open.has(r.key);
                   const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
-                  const entry = r.address ? work.get(r.address)
-                    : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
-                  const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
+                  const entry = work.get(r.address);
+                  const dim = lit && !lit.has(r.address);
                   const Icon = r.icon;
                   return (
-                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth - 1, 5) * 9 + 'px' }}>
+                    <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
                       <div className="sidebar-tree-row">
                         {hasChildren ? (
                           <button type="button" className="sidebar-tree-toggle" aria-expanded={expanded}
@@ -963,7 +1041,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
                         ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
                         <button type="button" className="sidebar-tree-name" title={r.label}
                           aria-current={current === r.key ? 'location' : undefined}
-                          {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
+                          {...follow(r.address)}>
                           {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
                           <span>{r.label}</span>
                         </button>
@@ -981,45 +1059,51 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
           </div>
         </section>
       )}
+      {taskLink}
+      {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
+      {projectLinks}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-      {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
-      <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
-      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-      {item('history', History, t('History'))}
-    </section>
+    </>
+  );
+  return (
+    <>
+      {renderGroup('project-pages', t('Project'), projectNavigation)}
+      {renderGroup('knowledge-changes', t('Knowledge and changes'), <>
+        {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+        {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+        {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+        {item('history', History, t('History'))}
+      </>)}
+    </>
   );
 }
 
-// The rows of the tree of the System in order: the overview of services as its root, the main view of the System, with
-// the services, their threads, functions and steps under it, then the flows (exchanges step by step). It is the first part of
-// the System's menu and the one tree of its canvas.
+// The architecture tree shows the services and the execution contexts and steps they own.
 function structureRows(ix) {
   const rows = [{ key: 'root', depth: 0, label: t('Architecture'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
     rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
-    for (const th of threadsOf(s)) {
-      const tk = 't:' + s.id + ':' + th.id;
-      rows.push({ key: tk, parent: sk, depth: 2, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
-      for (const f of th.f || []) {
-        const F = ix.fn.get(f);
-        if (!F) continue;
-        rows.push({ key: 'f:' + f, parent: tk, depth: 3, label: F.n, icon: SquareFunction, address: 'f-' + f,
-          count: (F.steps || []).length, countTitle: t('Steps') });
-        (F.steps || []).forEach((step, i) => {
-          const a = stepAddress(F, i);
-          rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: 4, label: step.n, icon: ChevronRight, address: a });
-        });
+    const showProcesses = s.procs?.length > 1;
+    for (const p of s.procs || []) {
+      const pk = 'p:' + s.id + ':' + p.id;
+      if (showProcesses) rows.push({ key: pk, parent: sk, depth: 2, label: p.n, icon: Layers, address: 'p-' + s.id + '-' + p.id });
+      for (const th of p.threads || []) {
+        const tk = 't:' + s.id + ':' + th.id;
+        const depth = showProcesses ? 3 : 2;
+        rows.push({ key: tk, parent: showProcesses ? pk : sk, depth, label: th.n, icon: Waypoints, address: 't-' + s.id + '-' + th.id });
+        for (const f of th.f || []) {
+          const F = ix.fn.get(f);
+          if (!F) continue;
+          rows.push({ key: 'f:' + f, parent: tk, depth: depth + 1, label: F.n, icon: SquareFunction, address: 'f-' + f,
+            count: (F.steps || []).length, countTitle: t('Steps') });
+          (F.steps || []).forEach((step, i) => {
+            const a = stepAddress(F, i);
+            rows.push({ key: 'k:' + a, parent: 'f:' + f, depth: depth + 2, label: step.n, icon: ChevronRight, address: a });
+          });
+        }
       }
     }
-  }
-  if (ix.scenarios.length) {
-    rows.push({ key: 'w:', parent: 'root', depth: 1, label: t('Flows'), icon: ArrowLeftRight });
-    for (const w of ix.scenarios)
-      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 2, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
-        count: (w.m || []).length, countTitle: t('Steps') });
   }
   return rows;
 }
@@ -1032,9 +1116,7 @@ function currentRow(rows, route) {
   if (!m) return null;
   const [, k, id] = m;
   if (k === 'k') return rows.some((r) => r.key === 'k:' + route) ? 'k:' + route : 'f:' + id.replace(/-\d+$/, '');
-  if (k === 'f' || k === 'w' || k === 'u') return rows.find((r) => r.address === route)?.key || null;
-  if (k === 't') return rows.find((r) => r.address === route)?.key || null;
-  return null;
+  return rows.find((r) => r.address === route)?.key || null;
 }
 
 // ---------- the panel at the right: the selected element or the page, its assumptions and tasks
@@ -1139,7 +1221,7 @@ function ElementHistory({ pid, address, revision }) {
 }
 
 // One assumption in the panel: the whole text, why, its state and level, where it stands, its tasks and history.
-function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, onEdit }) {
+function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, onEdit, extras }) {
   const place = a.at !== 'overview' ? describe(ix, a.at) : null;
   const pinned = (tasks || []).filter((task) =>
     (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : anchorAddress(x) === a.at)));
@@ -1203,6 +1285,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
       ) : (
         <div className="sys-place">{t('No tasks are pinned here.')}</div>
       )}
+      {extras && a.level === 'project' && a.id && extras(a.id, 'rule')}
       {revision != null && (
         <details className="sys-history-box" open>
           <summary>{a.level === 'project' ? t('History of the assumption') : t('History of the element')}</summary>
@@ -1213,7 +1296,10 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
   );
 }
 
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields }) {
+// extras(id, kind) is what the app adds about an element or an assumption of the project (its knowledge and its
+// anchors in the code; kind is 'element' or 'rule'): an element of the System is a node or an edge of the map with its
+// address as its id.
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1250,12 +1336,13 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
               <X size={15} />
             </button>
           </div>
-          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} onEdit={onEditAssumption} />
+          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} onEdit={onEditAssumption} extras={extras} />
         </div>
       </aside>
     );
   }
   if (!e) return null;
+  const openPage = e.kind === 'thread' ? e.address : e.open;
   const isPage = !sel || sel === page?.address;
   const service = e.service && ix.service.get(e.service);
   const stepAs = e.step ? e.step.as || [] : [];
@@ -1347,8 +1434,8 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           ))}
         </div>
       )}
-      <h5>{t('Description')}</h5>
-      <div className="sys-desc">{e.text}</div>
+      {e.kind === 'scenario' && <ScenarioIntent scenario={ix.scenario.get(e.address.slice(2))} />}
+      {(e.text || e.kind !== 'scenario') && <><h5>{t('Description')}</h5><div className="sys-desc">{e.text}</div></>}
       {e.run && <div className="sys-place">{t('Runs as: {where}', { where: e.run })}</div>}
       {e.where && <div className="sys-place">{t('Where: {where}', { where: e.where })}</div>}
       {e.entry && <div className="sys-place">{t('Entry point:')} <code>{e.entry}</code></div>}
@@ -1356,14 +1443,19 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       {!e.ref && e.fnRef && <div className="sys-place">{t('Its function in the code:')} <code>{e.fnRef}</code></div>}
       {e.note && <div className="sys-place">{e.note}</div>}
       {e.mechanism && <div className="sys-place">{t('Mechanism: {name}', { name: e.mechanism })}</div>}
+      {e.ends?.length > 0 && (
+        <div className="sys-place">{e.ends.map((f, index) => <React.Fragment key={index}>
+          {index > 0 && ' ↔ '}<a href={'#f-' + f.id}>{ix.service.get(f.svc)?.n} · {f.n}</a>
+        </React.Fragment>)}</div>
+      )}
       {(e.code || e.tests) && (
         <div className="sys-place">
           {t('Code:')} <code>{[...(e.code || []), ...(e.tests || [])].join(', ')}</code>
         </div>
       )}
-      {e.open && e.open !== page?.address && (
+      {openPage && openPage !== page?.address && (
         <p>
-          <a className="btn primary small" href={'#' + e.open}>{/^[uf]-/.test(e.open) ? t('Open the diagram') : t('Open the page')}</a>
+          <a className="btn primary small" href={'#' + openPage}>{/^[upft]-/.test(openPage) ? t('Open the diagram') : t('Open the page')}</a>
         </p>
       )}
       {e.exchange && (
@@ -1478,6 +1570,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           ))}
         </>
       )}
+      {extras && e.address && /^[uftkxws]-/.test(e.address) && extras(e.address, 'element')}
       {e.address && /^[uftkxws]-/.test(e.address) && revision != null && (
         <details className="sys-history-box">
           <summary>{t('History of the element')}</summary>
@@ -1830,7 +1923,7 @@ function DraftChanges({ ix, changes, onPick }) {
 }
 
 // ---------- the page
-export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate }) {
+export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate, elementExtras = null }) {
   // The open editor: of an assumption or a product function (T-28), {kind, node} or {kind, f}; of the assumptions or
   // the fields of an element of the System, {kind, address}; null when closed.
   const [edit, setEdit] = useState(null);
@@ -1843,6 +1936,28 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const route = useSystemRoute();
   const [hashQuery, setHashQuery] = useHashQuery();
   const filters = useMemo(() => readFilters(hashQuery), [hashQuery]);
+  const traceParams = new URLSearchParams(hashQuery);
+  const onScenario = route.startsWith('w-');
+  const scenarioRoute = onScenario ? route : traceParams.get('flow');
+  const scenario = scenarioRoute?.startsWith('w-') ? ix.scenario.get(scenarioRoute.slice(2)) : null;
+  const messages = useMemo(() => scenarioMessages(ix, scenario), [ix, scenario]);
+  const activeMessage = messages.find((m) => m.detail && m.detail.id === traceParams.get('message'));
+  const selectedOutcome = activeMessage?.detail.outcomes?.find((o) => o?.id === traceParams.get('outcome'));
+  const outcome = selectedOutcome?.id;
+  const cameras = useMemo(() => new Map(), [pid, draft?.id, draft?.version]);
+  function traceQuery(messageId, result, destination = scenarioRoute) {
+    const q = new URLSearchParams({ message: messageId });
+    if (destination !== scenarioRoute) q.set('flow', scenarioRoute);
+    if (result) q.set('outcome', result);
+    return q.toString();
+  }
+  const goFromMessage = (address) => {
+    if (!activeMessage) return go(address);
+    const q = new URLSearchParams(traceQuery(activeMessage.detail.id, outcome, address));
+    // On a phone, let the reader see the receiver's steps before opening its possible outcomes.
+    if (address === activeMessage.detail.receiver && matchMedia('(max-width: 760px)').matches) q.set('closed', '1');
+    go(address + '?' + q);
+  };
   // On the lists (Assumptions, Verification) the chosen row stays in the address (?sel=…), so a link opens it again.
   const listed = route === 'assumptions' || route === 'verification';
   const selParam = new URLSearchParams(hashQuery).get('sel');
@@ -1855,8 +1970,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const setFilters = (next) => setHashQuery(withSel(writeFilters(next), listed ? selParam : null));
   // The panel slides over the page, closed on every new page; choosing an element opens it, the empty background
   // of a diagram closes it.
-  const [sel, setSelected] = useState(() => (listed ? selParam : null));
-  const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || (listed && selParam)));
+  const routeSelection = route.startsWith('t-') ? route : listed ? selParam : null;
+  const [sel, setSelected] = useState(routeSelection);
+  const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || routeSelection));
   const setSel = (address) => {
     setSelected(address);
     setPanel(Boolean(address));
@@ -1879,7 +1995,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     previous.current = route;
     const pre = sessionStorage.getItem('tenetmap.system.preselect');
     sessionStorage.removeItem('tenetmap.system.preselect');
-    const next = pre || (listed ? selParam : null) || null;
+    const next = pre || routeSelection;
     setSelected(next);
     setPanel(Boolean(next));
     if (pre && listed) setHashQuery(withSel(hashQuery, pre));
@@ -1894,9 +2010,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   }, [data]);
   useEffect(() => {
     const key = (ev) => {
+      // A key the app's shell has handled (it prevents its default), such as Ctrl+\ for the side menu or the Escape
+      // that closes the task window, is not the panel's.
+      if (ev.defaultPrevented) return;
       if (ev.target.closest('input,textarea,select,[contenteditable="true"]')) return;
       if (ev.key === '\\') togglePanel();
-      else if (ev.key === 'Escape' && !document.querySelector('.modal, [role="dialog"]')) setPanel(false);
+      else if (ev.key === 'Escape' && !document.querySelector('.modal, [role="dialog"], dialog[open], .sidebar.mobile-open')) setPanel(false);
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -1913,19 +2032,29 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
   const canEdit = Boolean(project?.id === pid && project.nodes && !data.proposal && data.source === 'map');
-  const editDraft = (d) => {
+  const initialize = data.source === 'table' && data.revision === 0 && !Object.keys(data.units || {}).length;
+  const canAddScenario = canEdit || (initialize && project?.id === pid && !data.proposal);
+  const addScenario = canAddScenario ? () => setEdit({ kind: 'newScenario' }) : null;
+  const editDraft = (d, address) => {
     setEdit(null);
     forgetUnits(pid);
     setDraft({ pid, id: d.id, version: null });
+    if (address) go(address);
   };
-  // Without a model yet the project starts with three cards (T-23); its drafts, history and assumptions stay reachable.
-  if (!ix.services.length && route !== 'proposals' && route !== 'history' && route !== 'assumptions')
+  const scenarioForm = edit?.kind === 'newScenario' && (
+    <ElementFieldsEditor key={pid} pid={pid} ix={ix} revision={initialize ? project.revision : data.revision}
+      newScenario initialize={initialize} onDraft={editDraft} onClose={() => setEdit(null)}
+      onReload={() => { setEdit(null); forgetUnits(pid); }} />
+  );
+  // A scenario can describe behavior before the project has any services.
+  if (!ix.services.length && !onScenario && !['proposals', 'history', 'assumptions', 'relations', 'scenarios', 'features'].includes(route))
     return (
       <>
         <SystemStart pid={pid} name={ix.units.project?.name || project?.name} assumptions={ix.project.assumptions || []} tasks={tasks || []}
-          openDrafts={openDrafts} onNavigate={onNavigate}
+          openDrafts={openDrafts} onNavigate={onNavigate} scenarios={ix.scenarios} onAddScenario={addScenario}
           onAddAssumption={canEdit ? () => setEdit({ kind: 'assumption', node: null }) : null}
           draftBar={data.proposal ? <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} /> : null} />
+        {scenarioForm}
         {edit?.kind === 'assumption' && (
           <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
         )}
@@ -1936,6 +2065,16 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       sessionStorage.setItem('tenetmap.system.preselect', address);
       go(pageRoute);
     } else setSel(address);
+  };
+  function pickMessage(message) {
+    setSel(null);
+    setHashQuery(traceQuery(message.detail.id, null));
+  }
+  const receiverOpen = activeMessage && route === activeMessage.detail.receiver;
+  const showMessage = activeMessage && !panel && (onScenario || receiverOpen) && !traceParams.has('closed');
+  const closeMessage = () => {
+    traceParams.set('closed', '1');
+    setHashQuery(traceParams.toString());
   };
   const c = counts(ix);
   let pg = null;
@@ -1951,20 +2090,20 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       page: listPage('overview', t('Architecture'),
         t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
     };
-  } else if (route.startsWith('u-')) {
-    const s = ix.service.get(route.slice(2));
+  } else if (/^[upt]-/.test(route)) {
+    const level = diagramLevel(ix, route);
+    const at = ix.process.get(level);
+    const s = at?.s || ix.service.get(level?.slice(2));
     if (s) {
-      const multi = threadsOf(s).length > 1;
+      const threads = at ? at.p.threads || [] : threadsOf(s);
       pg = {
-        title: s.n,
-        lead: [s.tech, s.run].filter(Boolean).join(' · ') + '. ' +
-          (multi ? t('Many threads run in parallel; red diamonds are where they meet.') : t('One thread: the functions in order.')) +
-          ' ' + t('A double click opens a function.'),
+        title: at?.p.n || s.n,
+        lead: [s.tech, s.run, t('Choose an entry point to follow its steps.')].filter(Boolean).join(' · '),
         crumbs: [['overview', t('Architecture')]],
         full: true,
-        body: <ServiceDiagram ix={ix} s={s} ctx={ctx} />,
-        steps: threadsOf(s).flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: th.n, go: 'f-' + f }))),
-        stepsTitle: t('Functions in order'),
+        body: <ServiceDiagram ix={ix} s={s} process={at?.p} ctx={ctx} />,
+        steps: threads.flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: [th.n, ix.fn.get(f)?.entry].filter(Boolean).join(' · '), go: 'f-' + f }))),
+        stepsTitle: t('Entry points'),
         page: describe(ix, route),
       };
     }
@@ -2019,16 +2158,27 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       };
     }
   } else if (route.startsWith('w-')) {
-    const s = ix.scenario.get(route.slice(2));
+    const s = scenario;
     if (s) {
-      const messages = scenarioMessages(ix, s);
       pg = {
         title: s.n,
-        lead: s.d + ' ' + t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.'),
-        crumbs: [['overview', t('Architecture')]],
-        full: true,
-        body: <Sequence ix={ix} lanes={s.lanes} messages={messages} ctx={ctx} link lw={190} resetKey={route} />,
-        steps: messages.map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group })),
+        lead: messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
+        crumbs: [['overview', t('Architecture')], ['scenarios', t('Scenarios')]],
+        full: messages.length > 0,
+        body: !messages.length ? (
+          <section aria-label={t('Scenario details')}>
+            <ElementState e={describe(ix, route)} />
+            <ScenarioIntent scenario={s} />
+            <p className="sys-place">{t('This scenario has no modeled steps yet.')}</p>
+            {canEdit && <button type="button" className="btn small" onClick={() => setEdit({ kind: 'fields', address: route })}>
+              <Pencil size={14} /> {t('Edit')}
+            </button>}
+          </section>
+        ) : <Sequence ix={ix} lanes={s.lanes || lanesOf([], messages)} messages={messages} ctx={{ ...ctx, select: (address) => {
+          if (activeMessage) setHashQuery('');
+          setSel(address);
+        } }} link lw={190} resetKey={route} cameraStore={cameras} activeMessage={activeMessage} onMessage={pickMessage} selectedOutcome={selectedOutcome} />,
+        steps: (selectedOutcome ? messages.slice(0, messages.indexOf(activeMessage) + 1) : messages).map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group, message: q })),
         stepsTitle: t('The exchange in order'),
         page: describe(ix, route),
       };
@@ -2073,13 +2223,24 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       stepsTitle: t('Services'),
       page: listPage('services', t('Services'), t('All services, data stores, shared parts and external systems.')),
     };
+  } else if (route === 'scenarios') {
+    pg = {
+      title: t('Scenarios'),
+      body: (
+        <div className="sys-scenario-catalog">
+          {ix.scenarios.length ? <ScenarioList scenarios={ix.scenarios} /> : <p>{t('No scenario yet.')}</p>}
+        </div>
+      ),
+      steps: [],
+      page: listPage('scenarios', t('Scenarios'), ''),
+    };
   } else if (route === 'relations') {
     pg = {
       title: t('Relations between services'),
       lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
       body: (
         <table className="sys-table">
-          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Flows')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Scenarios')}</th><th className="num">{t('Tasks')}</th></tr></thead>
           <tbody>
             {ix.exchanges.map((x) => (
               <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
@@ -2095,8 +2256,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           </tbody>
         </table>
       ),
-      steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
-      stepsTitle: t('Flows'),
+      steps: [],
       page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} flows, each an exchange step by step.', c)),
     };
   } else if (route === 'assumptions') {
@@ -2347,47 +2507,90 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     </div>
   );
   // The diagrams of the System (overview, service, thread, function, step) share one canvas that zooms between them.
-  const navOn = route === 'overview' || (/^[uftk]-/.test(route) && Boolean(describe(ix, route)));
+  const navOn = route === 'overview' || (/^[upftk]-/.test(route) && Boolean(describe(ix, route)));
   // The window of the page's list says what it lists; pages that are lists already (the architecture with its flows
   // in the menu, the services, the relations) have none.
-  const orderLabel = route.startsWith('u-') ? t('Functions in order')
+  const orderLabel = /^[up]-/.test(route) ? t('Entry points')
     : route.startsWith('f-') ? t('Steps in order')
     : route.startsWith('k-') ? t('Calls in order')
     : route.startsWith('w-') ? t('Messages in order') : null;
+  const draftBar = data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />;
+  const compactReview = (onScenario && messages.some((m) => m.detail)) || activeMessage;
   const toolButtons = (
     <>
+      {route === 'scenarios' && (
+        <>
+          {(ix.units.features || []).length > 0 && <a className="btn small" href="#features">{t('Product functions')}</a>}
+          {addScenario && <button type="button" className="btn small primary" onClick={addScenario}>
+            <Plus size={14} /> {t('New scenario')}
+          </button>}
+        </>
+      )}
+      {onScenario && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
+        onChange={(messageId, outcomeId) => {
+          setSel(null);
+          setHashQuery(messageId ? traceQuery(messageId, outcomeId) : '');
+        }} />}
       {pg.steps.length > 0 && orderLabel && (
-        <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open}
+        <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open} aria-label={orderLabel}
           title={t('A window with the steps of this page')} onClick={() => setWin((w) => ({ ...w, open: !w.open }))}>
-          <ListOrdered size={15} /> {orderLabel}
+          <ListOrdered size={15} /> <span className="sys-tool-label">{orderLabel}</span>
         </button>
       )}
-      {!panel && (
-        <button type="button" className="btn small" onClick={() => setPanel(true)} title={t('Show the panel (key \\)')}>
-          <PanelRightOpen size={15} /> {t('Panel')}
+      {!panel && route !== 'scenarios' && (
+        <button type="button" className="btn small" onClick={() => setPanel(true)} aria-label={t('Panel')} title={t('Show the panel (key \\)')}>
+          <PanelRightOpen size={15} /> <span className="sys-tool-label">{t('Panel')}</span>
         </button>
       )}
     </>
   );
   return (
-    <div className="sys-page">
+    <div className="sys-page" onClickCapture={(ev) => {
+      if (!activeMessage || onScenario || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+      const href = ev.target.closest?.('a')?.getAttribute('href');
+      if (/^#[upftk]-[^?]+$/.test(href || '')) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        goFromMessage(href.slice(1));
+      }
+    }}>
       <main ref={main} className={'sys-main' + (pg.full || navOn ? ' full' : '') + (data.proposal ? ' drafting' : '') + (listed && panel ? ' aside' : '')} onClick={(ev) => {
         // The empty background of a diagram or of the page clears the choice and closes the panel.
         const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
           (ev.target.closest('svg') && !ev.target.closest('.clk'));
-        if (empty) setSel(null);
+        if (empty) {
+          setSel(null);
+          if (showMessage) closeMessage();
+        }
       }}>
-        {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
+        {draftBar && (compactReview ? (
+          <details className="sys-scenario-draft">
+            <summary>{t('A draft of the map')} · {t('Version')} {data.proposal.version}</summary>
+            {draftBar}
+          </details>
+        ) : draftBar)}
+        {activeMessage && !onScenario && (
+          <div className="sys-scenario-return">
+            <a className="btn small" href={'#' + scenarioRoute + '?' + traceQuery(activeMessage.detail.id, outcome)}>
+              ← {t('Back to {scenario}', { scenario: scenario.n })} · {activeMessage.label}
+            </a>
+            {receiverOpen && !showMessage && <button type="button" className="btn small" onClick={() => {
+              setSel(null);
+              traceParams.delete('closed');
+              setHashQuery(traceParams.toString());
+            }}>{t('Possible outcomes')}</button>}
+          </div>
+        )}
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
-              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={go}
+              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={activeMessage ? goFromMessage : go}
                 info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
                 tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} /><WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>
           </div>
         ) : pg.full ? (
-          <div className="sys-fullbody">
+          <div className={'sys-fullbody' + (onScenario ? ' scenario-sequence' : '')}>
             <div className="sys-fullhead">
               <div className="sys-headleft">
               <div className="sys-corner">
@@ -2422,22 +2625,30 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
                   </nav>
                 )}
                 <h2 className="sys-title">{pg.title}</h2>
-                <p className="sys-lead">{lead}</p>
+                {(pg.lead || pg.entry) && <p className="sys-lead">{lead}</p>}
               </div>
               <div className="sys-tools">{toolButtons}</div>
             </div>
             {pg.tools}
-            <div className="sys-lens">
-              <WorkLens value={lens} lenses={lenses} onChange={setLens} />
-            </div>
-            {legend}
+            {!onScenario && route !== 'scenarios' && <>
+              <div className="sys-lens">
+                <WorkLens value={lens} lenses={lenses} onChange={setLens} />
+              </div>
+              {legend}
+            </>}
             {pg.body}
           </>
         )}
       </main>
+      {scenarioForm}
+      {showMessage && (
+        <ScenarioMessage message={activeMessage} detail={activeMessage.detail} ix={ix} scenario={scenario}
+          outcome={outcome} atReceiver={receiverOpen} onOpen={goFromMessage} onClose={closeMessage}
+          onOutcome={(id) => setHashQuery(traceQuery(activeMessage.detail.id, id, route))} />
+      )}
       {panel && (
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
-          onOpenTask={onOpenTask} onCreateTask={onCreateTask}
+          onOpenTask={onOpenTask} onCreateTask={onCreateTask} extras={elementExtras}
           onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
           onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null}
           onEditFields={canEdit ? (address) => setEdit({ kind: 'fields', address }) : null} />
@@ -2456,7 +2667,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           onReload={() => { setEdit(null); forgetUnits(pid); }} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
-        onPick={(s) => (s.go ? go(s.go) : s.sel && setSel(s.sel))} />
+        onPick={(s) => {
+          if (s.message?.detail) pickMessage(s.message);
+          else if (s.go) goFromMessage(s.go);
+          else if (s.sel) { if (onScenario && activeMessage) setHashQuery(''); setSel(s.sel); }
+        }} />
     </div>
   );
 }

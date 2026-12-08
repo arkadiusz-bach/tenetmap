@@ -15,6 +15,7 @@ Tenetmap planuje się i buduje w Tenetmap: projekt `tenetmap` zawiera jego Syste
 - Założenia zmieniają się tylko przez szkic zatwierdzony przez człowieka. Nie edytuj ręcznie `examples/tenetmap/`; odświeżaj go skryptem `examples/update-tenetmap.sh`.
 - Go: `go test ./...`. Frontend: `node --test tests/*.test.mjs` i build esbuild (zob. `Dockerfile`). Teksty interfejsu są w kodzie po angielsku, a po polsku w `locales/pl.json`, posortowane według klucza.
 - Dokumentacja jest po angielsku, z wersją polską obok (`*.pl.md`).
-- Zmiana interfejsu trafia najpierw do podglądu: `sh scripts/podglad.sh <gałąź>` uruchamia ją na http://127.0.0.1:8790 ze świeżą kopią danych, a `scripts/podglad_porownanie.py` robi stronę porównania z działającą aplikacją (http://127.0.0.1:8791). Na 8765 wdraża się ją dopiero po akceptacji właściciela. Zmiany bez widocznego efektu (backend, testy) nie potrzebują podglądu.
+- Duża zmiana interfejsu (nowy układ, nowe strony, nawigacja, zmiana działania) trafia najpierw do podglądu: `sh scripts/podglad.sh <gałąź>` uruchamia ją na http://127.0.0.1:8790 ze świeżą kopią danych, a `scripts/podglad_porownanie.py` robi stronę porównania z działającą aplikacją (http://127.0.0.1:8791). Na 8765 wdraża się ją dopiero po akceptacji właściciela.
+- Drobna zmiana wyglądu (odstępy, wcięcia, kolory, położenie przycisków, teksty) idzie od razu na 8765, w osobnym commicie, po testach i kopii danych; raport podaje zmianę (pomiar przed i po) i zrzut ekranu. Jeśli właściciel jej nie chce, commit się cofa. Zmiany bez widocznego efektu (backend, testy) też nie potrzebują podglądu.
 
 [docs/agents.pl.md](docs/agents.pl.md) wyjaśnia, jak agenci dostają założenia z mapy, a [docs/decisions.pl.md](docs/decisions.pl.md) decyzje o zakresie i interfejsie.

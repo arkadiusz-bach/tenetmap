@@ -36,7 +36,7 @@ func TestATaskPinnedToTheSystemNamesItsElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := GetTask(ctx, id, task.Value("id"), nil)
+	read, err := GetTask(ctx, id, task.Value("id"), TaskRead{})
 	if err != nil {
 		t.Fatal(err)
 	}

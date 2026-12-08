@@ -87,13 +87,14 @@ const Instructions = "The project map is the source of truth for project assumpt
 	"Choose tools according to the user's request. " +
 	"Use list_work for questions about tasks. When asked to take on existing work, claim the matching task " +
 	"with claim_task before starting, keep its status current with update_task, log each meaningful step " +
-	"with comment_task, tick its checklist with check_item, then submit the result with record_result. " +
+	"with comment_task, plan the work into steps with add_checklist_items and tick them with check_item, then submit the result with record_result. " +
 	"People and other agents call you with @YourName in task comments: check list_mentions when you " +
 	"start, between steps and before you stop, and answer each mention in its thread (comment_task with " +
 	"reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary " +
 	"of the diff and tests). When asked to review tasks, follow the review_queue prompt or call " +
 	"list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map " +
-	"elements (anchors)."
+	"elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the " +
+	"parent's place on the map."
 
 // --- arguments ---------------------------------------------------------------------------------------------------
 
@@ -288,6 +289,30 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 	return update(out, "nodes", nodes, "edges", edges, "tasks", tasks), nil
 }
 
+// questionsAround is what the name of the list of questions and of its total take in the answer about an element.
+const questionsAround = 60
+
+// withQuestions puts the questions about an element into the answer that reads it. They take what the element and
+// the lists around it left of the budget of an answer, and none beside an element that left no room: the answer
+// then says only how many there are, and list_questions with element_id has them.
+func withQuestions(result py.Dict, questions []any) py.Dict {
+	store.Within(result, "questions", questions, store.QuestionsBudget, store.ReadBudget-store.Size(result)-questionsAround)
+	return result
+}
+
+// Optional context uses the space left by the main answer, whose task, history and rules must still fit.
+func setReadExtra(result py.Dict, key string, value any) {
+	room := store.ReadBudget - store.Size(result)
+	if store.Size(py.NewDict(key, value)) <= room {
+		result.Set(key, value)
+		return
+	}
+	omitted := key + "_omitted"
+	if store.Size(py.NewDict(omitted, true)) <= room {
+		result.Set(omitted, true)
+	}
+}
+
 // page is the part of a list the caller asks for.
 func page(a py.Dict) store.Page {
 	return store.Page{Limit: a.Value("limit"), Cursor: a.Value("cursor")}
@@ -327,8 +352,13 @@ func forbidden(ctx context.Context, scope string) error {
 	return apperr.Forbiddenf(i18n.T(ctx, "This connection has access only to the project {project}.", i18n.P{"project": scope}))
 }
 
-// CallTool runs one tool as actor. scope limits an agent connection to one project id ("": any project).
+// CallTool runs one tool as actor. scope limits an agent connection to one project id ("": any project). With Atlas
+// on, the answer also carries what agents and the owner keep about the work (withAtlas).
 func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
+	return withAtlas(ctx, name, a, actor, func() (any, error) { return callTool(ctx, name, a, actor, baseURL, scope) })
+}
+
+func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
 	if scope != "" {
 		if p, ok := a.Get("project_id"); ok && p != scope {
 			return nil, forbidden(ctx, scope)
@@ -373,7 +403,9 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		return store.CheckFit(found), nil
+		result := store.CheckFit(found)
+		enrichCheckChangeWithAtlas(ctx, project, result, a)
+		return result, nil
 	case "get_units":
 		// The outline, unless the caller asks for the whole model: with full, or with outline: false as before the
 		// outline became the default.
@@ -407,36 +439,37 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		store.Shorten(result, "questions", questions, store.QuestionsBudget) // the rest: list_questions with element_id
-		return result, nil
+		return withQuestions(result, questions), nil
 	case "list_work":
 		owner := arg("owner")
 		if py.Truthy(arg("mine")) {
 			owner = actor
 		}
 		return store.ListWork(ctx, project, store.WorkQuery{Status: arg("status"), Owner: owner, Label: arg("label"),
-			Anchor: arg("anchor"), Query: arg("query"), Full: py.Truthy(arg("full")), Page: page(a)})
+			Anchor: arg("anchor"), Query: arg("query"), Cycle: arg("cycle"), Milestone: arg("milestone"),
+			Full: py.Truthy(arg("full")), Page: page(a)})
 	case "get_task":
-		result, err := team.GetTask(ctx, project, arg("task_id"), arg("earlier_cursor"))
-		if err != nil || !store.Has(result, "task") { // with a cursor only the earlier part of the work log
-			return result, err
-		}
-		found, err := pulls.TaskPulls(ctx, project, result.Value("task").(py.Dict))
+		result, err := team.GetTask(ctx, project, arg("task_id"), team.TaskRead{Earlier: arg("earlier_cursor"), Part: arg("part"),
+			Page: page(a), Beside: func(task py.Dict) ([]team.TaskList, error) {
+				found, err := pulls.TaskPulls(ctx, project, task)
+				if err != nil {
+					return nil, err
+				}
+				drafts, err := store.TaskDrafts(ctx, project, task.Value("id"))
+				if err != nil {
+					return nil, err
+				}
+				for i, draft := range drafts {
+					drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
+				}
+				return []team.TaskList{{Key: "pull_requests", Items: found, Budget: team.TaskPullsBudget},
+					{Key: "drafts", Items: drafts, Budget: team.TaskDraftsBudget}}, nil
+			}})
 		if err != nil {
 			return nil, err
 		}
-		if len(found) > 0 {
-			result.Set("pull_requests", found)
-		}
-		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(py.Dict).Value("id"))
-		if err != nil {
-			return nil, err
-		}
-		if len(drafts) > 0 {
-			for i, draft := range drafts {
-				drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
-			}
-			result.Set("drafts", drafts)
+		if task, ok := result.Value("task").(py.Dict); ok && task != nil {
+			return withTaskPlan(ctx, project, result, task)
 		}
 		return result, nil
 	case "create_task":
@@ -456,12 +489,22 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 				values[field] = nil
 			}
 		}
+		internal, err := team.IsInternal(ctx, actor)
+		if err != nil {
+			return nil, err
+		}
 		return store.CreateTask(ctx, project, arg("task_id"), arg("label"), actor, store.NewTask{
 			Depends: arg("depends"), Anchors: arg("anchors"), Description: arg("description"), Criteria: arg("criteria"),
 			Owner: values["owner"], Reviewer: values["reviewer"], Priority: arg("priority"), Labels: arg("labels"),
-			Checklist: arg("checklist"), Start: arg("start"), Due: arg("due")})
+			Checklist: arg("checklist"), Start: arg("start"), Due: arg("due"), Parent: arg("parent"),
+			RequestID: arg("request_id"), Status: arg("status"), Estimate: arg("estimate"), Related: arg("related"),
+			Internal: internal})
 	case "claim_task":
-		return store.ClaimTask(ctx, project, arg("task_id"), actor)
+		task, err := store.ClaimTask(ctx, project, arg("task_id"), actor)
+		if err != nil {
+			return nil, err
+		}
+		return withTaskPlan(ctx, project, task, task)
 	case "update_task":
 		return store.UpdateTask(ctx, project, arg("task_id"), actor, arg("status"), arg("note"))
 	case "comment_task":
@@ -477,6 +520,8 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return team.AckMention(ctx, project, arg("task_id"), arg("comment_id"), actor, or(a, "state", "seen"))
 	case "check_item":
 		return team.CheckItem(ctx, project, arg("task_id"), actor, arg("item_id"), arg("done"), false)
+	case "add_checklist_items":
+		return team.AddChecklistItems(ctx, project, arg("task_id"), actor, arg("items"), false)
 	case "link_pull_request":
 		task, err := team.LinkPull(ctx, project, arg("task_id"), actor, arg("pull_request"))
 		if err != nil {
@@ -488,11 +533,19 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		out, err := page(a).Paged(ctx, py.NewDict(), "items", items, store.PageBudget)
+		result, err := page(a).Paged(ctx, py.NewDict(), "items", items, store.PageBudget)
 		if err != nil {
 			return nil, err
 		}
-		return out.Set("instructions", inbox.WorkQueue), nil
+		result.Set("instructions", inbox.WorkQueue)
+		plan, err := projectPlan(ctx, project)
+		if err != nil {
+			return nil, err
+		}
+		if plan.Len() > 0 {
+			setReadExtra(result, "plan", plan)
+		}
+		return result, nil
 	case "propose_task_change":
 		return team.ProposeTaskChange(ctx, project, arg("task_id"), actor, arg("values"), or(a, "reason", ""))
 	case "list_reviews":
@@ -506,7 +559,12 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return out.Set("how", queue.Value("how")), nil
 	case "get_review_brief":
-		return review.Brief(ctx, project, arg("task_id"), actor, arg("stage"))
+		res, err := review.Brief(ctx, project, arg("task_id"), actor, arg("stage"))
+		if err != nil {
+			return nil, err
+		}
+		enrichReviewBriefWithAtlas(ctx, project, res, a)
+		return res, nil
 	case "submit_review":
 		return review.Submit(ctx, project, arg("task_id"), actor, arg("stage"), arg("verdict"), arg("summary"),
 			arg("findings"))
@@ -564,6 +622,9 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 			rows[i] = withReviewURL(row.(py.Dict), baseURL)
 		}
 		return out, nil
+	}
+	if out, handled, err := callAtlasTool(ctx, name, a, actor, project, scope); handled {
+		return out, err
 	}
 	return nil, apperr.Invalidf("Unknown tool")
 }
@@ -678,7 +739,7 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 		result = py.NewDict("protocolVersion", version,
 			"serverInfo", py.NewDict("name", "tenetmap", "title", "Tenetmap", "version", "0.1.0"),
 			"capabilities", py.NewDict("tools", ojson.NewObject(), "prompts", ojson.NewObject()),
-			"instructions", Instructions)
+			"instructions", effectiveInstructions())
 	case "ping":
 		result = ojson.NewObject()
 	case "tools/list":

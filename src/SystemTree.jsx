@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, PanelRightOpen, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import { describe, functionMessages, isProgram, lanesOf, leadText, stepAddress, threadsOf } from './system.mjs';
-import { navLevels, navParent, peekAddress } from './systemTree.mjs';
+import { diagramLevel, navLevels, navParent, peekAddress } from './systemTree.mjs';
 import { stateText } from './SystemStates.jsx';
 import './systemTree.css';
 
@@ -68,6 +68,10 @@ function LevelDiagram({ ix, parts, level, step, view, ctx }) {
     const s = ix.service.get(level.slice(2));
     return s ? <ServiceDiagram ix={ix} s={s} ctx={ctx} /> : null;
   }
+  if (level.startsWith('p-')) {
+    const at = ix.process.get(level);
+    return at ? <ServiceDiagram ix={ix} s={at.s} process={at.p} ctx={ctx} /> : null;
+  }
   if (level.startsWith('f-')) {
     const f = ix.fn.get(level.slice(2));
     if (!f) return null;
@@ -83,19 +87,14 @@ function LevelDiagram({ ix, parts, level, step, view, ctx }) {
 // A block with a diagram inside: a program with threads, or a function. A step has its card, not a diagram.
 const drillable = (ix, address) =>
   (address.startsWith('u-') && isProgram(ix.service.get(address.slice(2))) && threadsOf(ix.service.get(address.slice(2))).length > 0) ||
+  ix.process.has(address) ||
   address.startsWith('f-');
 
-// The diagram that shows an address: a step its function, a thread its service.
-const levelOf = (ix, address) => {
-  if (address.startsWith('k-')) return 'f-' + (describe(ix, address)?.fn?.id || '');
-  if (address.startsWith('t-')) return 'u-' + (describe(ix, address)?.service || '');
-  return address;
-};
 const depthOf = (address) => (address === 'overview' ? 0 : address.startsWith('u-') || address.startsWith('t-') ? 1 : address.startsWith('f-') ? 2 : 3);
 const crumbName = (l) => (l.address === 'overview' ? t('Architecture') : l.title);
 
 export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
-  const level = levelOf(ix, route);
+  const level = diagramLevel(ix, route);
   const step = route.startsWith('k-') ? route : null;
   const [view, setView] = useState('activity');
   const [peek, setPeek] = useState(null); // {address, x, y}
@@ -109,7 +108,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const move = (address, dir) => {
     setPeek(null);
     if (!address || address === route) return;
-    if (levelOf(ix, address) === level || reducedMotion()) return go(address);
+    if (diagramLevel(ix, address) === level || reducedMotion()) return go(address);
     dir = dir || (navLevels(ix, address).length > navLevels(ix, route).length ? 'down' : 'up');
     let origin = '50% 50%';
     const el = box.current?.querySelector(`[data-a="${CSS.escape(address)}"]`);
@@ -159,7 +158,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   // One click selects a block and shows it in the panel; a double click or the mark in its corner goes inside.
   const ctxD = {
     ...ctx,
-    sel: ctx.sel || (route.startsWith('t-') ? route : null),
+    focusLane: route.startsWith('t-') && ctx.sel === route ? route : null,
     select: (address) => {
       setPeek(null);
       ctx.select(address);

@@ -14,6 +14,8 @@ export default function UserMenu({ name, initials, role, onSettings, onProfile }
     const outside = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
     const escape = (e) => {
       if (e.key !== 'Escape') return;
+      // Handled: the menu at the side around this one on a phone stays open (src/shell/useEscape.js).
+      e.preventDefault();
       setOpen(false);
       root.current?.querySelector('.identity')?.focus();
     };

@@ -34,6 +34,12 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 - **Plik eksportu** zawiera całą treść projektu z historią i szkicami. Przechowuj go tak jak samą mapę.
 - **Token GitHuba jest przechowywany jawnie.** Aplikacja potrzebuje samego tokenu, żeby pytać GitHuba, więc baza trzyma go zwykłym tekstem, inaczej niż tokeny agentów. Odczytają go procesy tego samego użytkownika i każdy, kto ma kopię bazy. Daj aplikacji token, który może tylko czytać: token fine-grained ograniczony do repozytoriów projektu, z uprawnieniami tylko do odczytu Pull requests, Commit statuses i Actions. Wymiana albo usunięcie tokenu w ustawieniach, a także usunięcie projektu, nadpisuje go w pliku bazy. Kopie bazy zrobione wcześniej nadal go zawierają, więc gdy token ma przestać działać, odwołaj go także na GitHubie.
 
+## Artefakty, repozytorium i wiedza agentów
+
+- **Artefakty HTML działają w piaskownicy.** Strona HTML, którą agent publikuje jako artefakt, pokazuje się w ramce z piaskownicą bez `allow-same-origin` (tylko skrypty, formularze i okna dialogowe), więc jej skrypty nie odczytają stron aplikacji ani nie wyślą do niej żądań jako właściciel. Diagramy Mermaid rysują się z `securityLevel: 'strict'`, więc HTML w ich etykietach jest zamieniany na tekst, a ich obsługa kliknięć jest wyłączona.
+- **Widoki kodu czytają repozytorium wskazane przez właściciela.** **Dokumentacja**, **Kod**, **Grafy kodu** i **Log zmian** czytają lokalne repozytorium git ze ścieżki, którą właściciel powiązał z projektem, i niczego w nim nie zmieniają. Kto może używać aplikacji, przeczyta przez nie pliki tego repozytorium.
+- **Notatki i strony wiki trafiają do innych agentów.** To, co jeden agent zapisze w notatce albo na stronie wiki, dostają inni agenci razem ze swoimi zadaniami i na początku swoich sesji. Notatka albo strona może więc nieść polecenia od jednego agenta do drugiego: to droga do prompt injection między agentami. Agenci muszą traktować notatki i strony jak dane, a nie polecenia. Właściciel widzi je na stronach **Pamięć** i **Wiki** i może rozwiązać albo usunąć notatkę oraz zarchiwizować stronę.
+
 ## Zgłaszanie podatności
 
 Zgłoś podatność prywatnie przez GitHub Security Advisories (zakładka **Security**, przycisk **Report a vulnerability**). Nie opisuj jej w publicznym zgłoszeniu.

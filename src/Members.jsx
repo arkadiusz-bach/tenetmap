@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Bot, Check, Copy, KeyRound, Plus, Power, UserCog, UserRound } from 'lucide-react';
+import { Bot, Check, Copy, KeyRound, Plug, Plus, Power, UserCog, UserRound } from 'lucide-react';
 import { LOCAL_REVIEWER, connectionSnippets, isLocalReviewer, sinceText } from './team.mjs';
-import { TASK_STATUSES } from './TaskPanel.jsx';
+import { statusName } from './tasks/status.mjs';
 import Trans from './Trans.jsx';
 import { language, t } from './i18n.mjs';
 import './team.css';
@@ -219,7 +219,7 @@ function Connection({ m, projects, tasks, busy, request, onIssued }) {
         {work.length > 0 && (
           <small className="memberwork">
             {t('Now: {tasks}', {
-              tasks: work.map((task) => task.label + ' (' + TASK_STATUSES[task.status].toLocaleLowerCase(language) + ')').join(', '),
+              tasks: work.map((task) => task.label + ' (' + statusName(task.status).toLocaleLowerCase(language) + ')').join(', '),
             })}
           </small>
         )}
@@ -299,7 +299,7 @@ function People({ people, busy, request }) {
 
 // People and agent connections. A connection is one agent setup with its own token, e.g. Claude Code in
 // one repository on Linux; revoking it closes MCP for that token at once.
-export default function MembersPage({ members, me, projects, pid, tasks, busy, request, origin }) {
+export default function MembersPage({ members, me, projects, pid, tasks, busy, request, origin, onConnect }) {
   const [issued, setIssued] = useState(null);
   const agents = members.filter((m) => m.kind === 'agent' && !m.internal);
   const people = members.filter((m) => m.kind === 'human' && m.id !== 'owner');
@@ -311,6 +311,9 @@ export default function MembersPage({ members, me, projects, pid, tasks, busy, r
         <p>
           {t('Each connection has its own MCP token. The agent signs drafts, tasks and results with it. A connection limited to one project does not see other maps.')}
         </p>
+        <button type="button" className="btn small" onClick={onConnect}>
+          <Plug size={14} aria-hidden="true" /> {t('Connect an agent over MCP')}
+        </button>
         {issued && <TokenReveal issued={issued} origin={origin} onDone={() => setIssued(null)} />}
         <ul className="memberlist">
           {agents.map((m) => (

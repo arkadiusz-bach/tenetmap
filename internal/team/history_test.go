@@ -41,7 +41,7 @@ func TestTheWorkLogOfATaskComesFromItsEndInParts(t *testing.T) {
 		}
 	}
 
-	first, err := GetTask(ctx, id, taskID, nil)
+	first, err := GetTask(ctx, id, taskID, TaskRead{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +52,11 @@ func TestTheWorkLogOfATaskComesFromItsEndInParts(t *testing.T) {
 	}
 	if size := store.Size(first); size > store.ReadBudget {
 		t.Fatalf("the task takes %d characters, over the budget of %d", size, store.ReadBudget)
+	}
+	// The task and the end of its log take a page, as they always did, also when nothing stands beside the task: the
+	// rest of the budget is for the lists beside it.
+	if size := store.Size(first.Value("task")) + store.Size(store.List(first, "history")); size > store.PageBudget || size+2100 <= store.PageBudget {
+		t.Fatalf("the task and the end of its log take %d characters, a page is %d", size, store.PageBudget)
 	}
 	if last := page[len(page)-1]; !strings.HasPrefix(py.Str(last.Value("comment")), fmt.Sprintf("Wpis %02d.", entries-1)) {
 		t.Fatalf("the answer does not end with the last entry: %s", py.Str(last.Value("comment"))[:20])
@@ -64,7 +69,7 @@ func TestTheWorkLogOfATaskComesFromItsEndInParts(t *testing.T) {
 	all := append([]py.Dict{}, page...)
 	cursor := first.Value("earlier_cursor")
 	for steps := 0; cursor != nil; steps++ {
-		part, err := GetTask(ctx, id, taskID, cursor)
+		part, err := GetTask(ctx, id, taskID, TaskRead{Earlier: cursor})
 		if err != nil || steps > entries {
 			t.Fatalf("part %d: %v", steps, err)
 		}
@@ -87,11 +92,11 @@ func TestTheWorkLogOfATaskComesFromItsEndInParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := GetTask(ctx, id, short.Value("id"), nil)
+	read, err := GetTask(ctx, id, short.Value("id"), TaskRead{})
 	if err != nil || store.Has(read, "earlier_cursor") || py.IntOr(read.Value("history_total"), 0) != 1 {
 		t.Fatalf("a short log: %v %s", err, store.JSON(read))
 	}
-	if _, err := GetTask(ctx, id, taskID, "x"); err == nil {
+	if _, err := GetTask(ctx, id, taskID, TaskRead{Earlier: "x"}); err == nil {
 		t.Fatal("a cursor that is not a number was accepted")
 	}
 }

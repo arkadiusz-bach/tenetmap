@@ -1,0 +1,41 @@
+.sys-scenario-intent {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  color: var(--ink);
+}
+.sys-scenario-intent dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sys-scenario-intent dd {
+  margin: 2px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sys-scenario-catalog {
+  margin-block: 14px;
+}
+.sys-scenario-catalog header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.sys-scenario-catalog h3 {
+  margin: 0;
+}
+.sys-scenario-catalog ul {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.sys-scenario-catalog li {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.sys-scenario-catalog li > span:last-child:not(.sys-badge) {
+  display: block;
+  color: var(--muted);
+}

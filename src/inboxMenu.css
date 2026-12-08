@@ -24,8 +24,8 @@
   min-width: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #d9820f;
-  color: #fff;
+  background: var(--st-review);
+  color: var(--surface);
   font-size: 10px;
   font-weight: 700;
   line-height: 14px;
@@ -33,7 +33,7 @@
   border: 2px solid var(--surface);
 }
 .inbox-trigger.has-items svg {
-  color: #c77a12;
+  color: var(--st-review);
 }
 .inbox-list {
   position: fixed;
@@ -116,7 +116,7 @@
   color: var(--accent);
 }
 .inbox-item.question svg {
-  color: #b86e0b;
+  color: var(--warn-ink);
 }
 .inbox-item span {
   display: flex;
@@ -139,8 +139,8 @@
   min-width: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #d9820f;
-  color: #fff;
+  background: var(--st-review);
+  color: var(--surface);
   font-size: 10px;
   font-weight: 700;
   line-height: 16px;
@@ -156,8 +156,8 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #d9820f;
-  border: 2px solid #1c2b43;
+  background: var(--st-review);
+  border: 2px solid var(--surface);
 }
 .inbox-scope {
   display: inline-flex;

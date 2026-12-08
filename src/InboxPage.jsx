@@ -1,0 +1,232 @@
+import React, { useRef, useState } from 'react';
+import { CircleHelp, FilePen, GitPullRequest, ListChecks, ListFilter, Send, X } from 'lucide-react';
+import { t } from './i18n.mjs';
+import { inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
+import { useConfirm } from './shell/ConfirmDialog.jsx';
+import { usePage } from './shell/PageContext.jsx';
+import InlineEditor from './tasks/InlineEditor.jsx';
+import './inboxPage.css';
+
+const KINDS = {
+  draft: { icon: GitPullRequest, name: () => t('Draft of the map to decide') },
+  result: { icon: ListChecks, name: () => t('Result to accept') },
+  task_change: { icon: FilePen, name: () => t('Proposed change of a task') },
+  question: { icon: CircleHelp, name: () => t('Question from an agent') },
+  triage: { icon: ListFilter, name: () => t('New task in Triage') },
+};
+const FILTERS = ['all', 'draft', 'result', 'task_change', 'question', 'triage'];
+const FILTER_NAMES = {
+  all: () => t('All'),
+  draft: () => t('Drafts'),
+  result: () => t('Results'),
+  task_change: () => t('Changes'),
+  question: () => t('Questions'),
+  triage: () => t('Triage'),
+};
+
+// A refusal with an optional note, asked in place: the reason a new task in Triage is declined with, or the note a
+// proposed change of a task is rejected with. Escape closes it, after a question when a note is typed.
+function RefusalForm({ value, onChange, busy, onSubmit, onClose, returnTo, placeholder, label, submitLabel, closeLabel }) {
+  return (
+    <InlineEditor onCancel={onClose} returnTo={returnTo} dirty={Boolean(value?.trim())}>
+      <form className="inbox-answer" onSubmit={(e) => {
+        e.preventDefault();
+        if (!busy) onSubmit();
+      }}>
+        <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={2}
+          placeholder={placeholder} aria-label={label} />
+        <div className="inbox-answer-tools">
+          <button type="submit" className="btn small danger" aria-disabled={busy || undefined}>{submitLabel}</button>
+          <button type="button" className="btn small" onClick={onClose}>{closeLabel}</button>
+        </div>
+      </form>
+    </InlineEditor>
+  );
+}
+
+// One thing that waits for the owner, with the decision taken right here: a result is accepted, a proposed
+// change is accepted or rejected, a question is answered without opening the task, and a new task in Triage is
+// accepted into To do or declined (canceled, with an optional reason).
+function InboxRow({ item, busy, request, onOpen }) {
+  const [answer, setAnswer] = useState(null);
+  const [reason, setReason] = useState(null);
+  const [rejection, setRejection] = useState(null);
+  const declineButton = useRef(null);
+  const rejectButton = useRef(null);
+  const [confirmDialog, askToConfirm] = useConfirm();
+  const { openProject } = usePage();
+  const kind = KINDS[item.kind] || KINDS.question;
+  const Icon = kind.icon;
+  const send = (path, body) => request(path, { ...body, project_id: item.project_id });
+  // A saved decision closes the answer form; after a refusal the form keeps the text for another try.
+  const onDone = (pending) => pending.then((saved) => saved && setAnswer(null));
+  const triaged = (status, extra = {}) => send('/api/task', triageMove(item, status, extra));
+  return (
+    <li className={'inbox-row ' + item.kind}>
+      <span className="inbox-kind" title={kind.name()}>
+        <Icon size={16} aria-hidden="true" />
+      </span>
+      <div className="inbox-main">
+        <strong>{item.label || item.id}</strong>
+        <small>
+          {kind.name()}
+          {item.actor ? ' · ' + item.actor : ''}
+          {item.project_name ? ' · ' + item.project_name : ''}
+          {item.at ? ' · ' + inboxTime(item.at) : ''}
+        </small>
+        {answer !== null && (
+          <form className="inbox-answer" onSubmit={(e) => {
+            e.preventDefault();
+            const text = answer.trim();
+            if (!text || busy) return;
+            onDone(send('/api/question', { action: 'answer', question_id: item.id, text }));
+          }}>
+            <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={2} autoFocus
+              placeholder={t('Write the answer')} aria-label={t('Write the answer')} />
+            <div className="inbox-answer-tools">
+              <button type="submit" className="btn small" disabled={busy || !answer.trim()}>
+                <Send size={13} aria-hidden="true" /> {t('Answer')}
+              </button>
+              <button type="button" className="btn small" onClick={() => setAnswer(null)}>
+                <X size={13} aria-hidden="true" /> {t('Cancel')}
+              </button>
+            </div>
+          </form>
+        )}
+        {item.kind === 'triage' && reason !== null && (
+          <RefusalForm value={reason} onChange={setReason} busy={busy} returnTo={declineButton}
+            placeholder={t('Why it will not be done (optional)')} label={t('Reason (optional)')}
+            submitLabel={t('Decline')} closeLabel={t('Keep the task')}
+            onClose={() => setReason(null)}
+            onSubmit={() => triaged('canceled', { feedback: reason.trim() }).then((saved) => saved && setReason(null))} />
+        )}
+        {item.kind === 'task_change' && rejection !== null && (
+          <RefusalForm value={rejection} onChange={setRejection} busy={busy} returnTo={rejectButton}
+            placeholder={t('Note of the rejection (optional)')} label={t('Note of the rejection (optional)')}
+            submitLabel={t('Reject the change')} closeLabel={t('Cancel')}
+            onClose={() => setRejection(null)}
+            onSubmit={() => send('/api/task', {
+              action: 'reject_change', task_id: item.task_id, proposal_id: item.id, note: rejection.trim(),
+            }).then((saved) => saved && setRejection(null))} />
+        )}
+      </div>
+      <div className="inbox-actions">
+        {item.kind === 'result' && (
+          <button type="button" className="btn small primary" disabled={busy}
+            onClick={async () => {
+              const yes = await askToConfirm({
+                title: t('Accept the result without reading it?'),
+                confirmLabel: t('Accept the result'),
+              });
+              if (yes) onDone(send('/api/task', { action: 'review', task_id: item.task_id, decision: 'accept', feedback: '' }));
+            }}>
+            {t('Accept the result')}
+          </button>
+        )}
+        {item.kind === 'task_change' && (
+          <>
+            <button type="button" className="btn small primary" disabled={busy}
+              onClick={() => onDone(send('/api/task', { action: 'accept_change', task_id: item.task_id, proposal_id: item.id }))}>
+              {t('Accept the change')}
+            </button>
+            <button ref={rejectButton} type="button" className="btn small" disabled={busy} aria-expanded={rejection !== null}
+              onClick={() => setRejection(rejection === null ? '' : null)}>
+              {t('Reject the change')}
+            </button>
+          </>
+        )}
+        {item.kind === 'triage' && (
+          <>
+            <button type="button" className="btn small primary" aria-disabled={busy || undefined}
+              onClick={() => !busy && triaged('todo')}>
+              {t('Accept')}
+            </button>
+            <button ref={declineButton} type="button" className="btn small" aria-expanded={reason !== null}
+              onClick={() => setReason(reason === null ? '' : null)}>
+              {t('Decline')}
+            </button>
+            <button type="button" className="btn small" onClick={() => openProject(item.project_id, 'triage')}>
+              {t('Open Triage')}
+            </button>
+          </>
+        )}
+        {item.kind === 'question' && answer === null && (
+          <button type="button" className="btn small" disabled={busy} onClick={() => setAnswer('')}>
+            {t('Answer')}
+          </button>
+        )}
+        <button type="button" className="btn small" onClick={() => { setAnswer(null); onOpen(item); }}>
+          {t('Open the item')}
+        </button>
+      </div>
+      {confirmDialog}
+    </li>
+  );
+}
+
+// The owner's inbox as a page: everything that waits for a decision in this project or in all of them, with
+// the decision taken in place. The bell in the top bar stays as the shortcut to here.
+// request(path, body) resolves to true once the change is saved, and to nothing after an error, which the app shows.
+export default function InboxPage({ inbox, current, busy, request, onOpen }) {
+  const [scope, setScopeState] = useState(() => {
+    try {
+      return localStorage.getItem('inboxPage.scope') === 'all' ? 'all' : 'project';
+    } catch {
+      return 'project';
+    }
+  });
+  const setScope = (value) => {
+    setScopeState(value);
+    try {
+      localStorage.setItem('inboxPage.scope', value);
+    } catch {
+      // Without storage the choice lasts until the page reloads.
+    }
+  };
+  const [kind, setKind] = useState('all');
+  const inScope = (inbox?.items || []).filter((item) => scope === 'all' || item.project_id === current);
+  const counts = { all: inScope.length };
+  for (const item of inScope) counts[item.kind] = (counts[item.kind] || 0) + 1;
+  const items = inScope.filter((item) => kind === 'all' || item.kind === kind);
+  const total = scope === 'all' ? inbox?.total || 0 : inbox?.counts?.[current] || 0;
+  return (
+    <section className="inbox-page listboard">
+      <div className="listbar">
+        <h2>{t('Inbox')}</h2>
+        <span className="inbox-scope" role="group" aria-label={t('Which projects')}>
+          <button type="button" aria-pressed={scope !== 'all'} onClick={() => setScope('project')}>
+            {t('This project')}
+          </button>
+          <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+            {t('All projects')}
+          </button>
+        </span>
+      </div>
+      <div className="inbox-filters" role="group" aria-label={t('Kind of work')}>
+        {FILTERS.map((key) => (
+          <button key={key} type="button" className={'workchip' + (kind === key ? ' sel' : '')}
+            aria-pressed={kind === key} onClick={() => setKind(key)}>
+            {FILTER_NAMES[key]()}
+            {counts[key] > 0 && <b>{counts[key]}</b>}
+          </button>
+        ))}
+      </div>
+      {items.length ? (
+        <ul className="inbox-rows">
+          {items.map((item) => (
+            <InboxRow key={inboxRowKey(item)} item={item} busy={busy} request={request} onOpen={onOpen} />
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">
+          {total
+            ? t('Nothing waits for you in this view.')
+            : t('Drafts, results, proposed changes of tasks, questions from agents and new tasks in Triage show up here.')}
+        </p>
+      )}
+      {inbox?.items?.length >= 200 && (
+        <p className="muted">{t('The newest 200 items show here; the counts cover everything.')}</p>
+      )}
+    </section>
+  );
+}

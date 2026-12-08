@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, FolderGit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import GitHubAccess from './GitHubAccess.jsx';
 import { t, tn } from './i18n.mjs';
+import { usePage } from './shell/PageContext.jsx';
+import Switch from './tasks/Switch.jsx';
+import { boardOptions, nextTaskId, optionValues, taskKey, validKey } from './tasks/projectOptions.mjs';
 import './projectSettings.css';
 
 const blank = () => ({ repo: '', purpose: '', branch: '' });
@@ -9,6 +12,100 @@ const blank = () => ({ repo: '', purpose: '', branch: '' });
 export const repoName = (value) =>
   String(value || '').trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//, '').replace(/(\.git)?\/*$/, '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// The Tasks section: the key of the task IDs with the ID the next new task gets, whether a task needs a place on the
+// map, whether new tasks from agents wait in Triage, and whether an ended iteration closes by itself (the option
+// keep_iterations_open, shown the other way round). Saved together (POST /api/project/meta, action options)
+// through the app's teamRequest, so the app reloads the project after it and shows a refusal of the server, while
+// the form keeps what was typed. A form nobody is editing follows the project.
+function TaskOptions({ project, disabled }) {
+  const { teamRequest } = usePage();
+  const fromProject = boardOptions(project);
+  const known = JSON.stringify(fromProject);
+  const [base, setBase] = useState(fromProject);
+  const [form, setForm] = useState(fromProject);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const hintId = useId();
+  useEffect(() => {
+    setForm((typed) => (same(typed, base) ? fromProject : typed));
+    setBase(fromProject);
+  }, [known]);
+
+  const key = form.key.trim();
+  const keyOk = key === '' || validKey(key);
+  const fallbackKey = useMemo(() => taskKey({ id: project.id }), [project.id]);
+  const example = useMemo(
+    () => (keyOk ? nextTaskId(project, key || fallbackKey) : ''),
+    [project, key, keyOk, fallbackKey],
+  );
+  const dirty = !same(form, base);
+  const set = (field, value) => {
+    setNote('');
+    setForm({ ...form, [field]: value });
+  };
+
+  async function save(event) {
+    event.preventDefault();
+    if (saving || disabled || !dirty) return;
+    if (!keyOk) {
+      setError(t('A project key has 1 to 7 capital letters or digits and starts with a letter.'));
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setNote('');
+    const values = optionValues(form);
+    const board = await teamRequest('/api/project/meta', { action: 'options', project_id: project.id, values });
+    setSaving(false);
+    if (!board) return;
+    const saved = boardOptions({ board });
+    setBase(saved);
+    setForm(saved);
+    setNote(t('Saved.'));
+  }
+
+  return (
+    <section className="settings-section" aria-labelledby="settings-tasks">
+      <h2 id="settings-tasks">{t('Tasks')}</h2>
+      <form className="settings-tasks" onSubmit={save}>
+        <label className="field settings-key">
+          <span>{t('Key of the task IDs')}</span>
+          <input value={form.key} onChange={(event) => set('key', event.target.value.toUpperCase())} maxLength={7}
+            placeholder={fallbackKey} autoComplete="off" spellCheck={false} aria-invalid={!keyOk}
+            aria-describedby={hintId} />
+        </label>
+        <p id={hintId} className={'settings-hint' + (keyOk ? '' : ' problem')}>
+          {keyOk
+            ? t('The next new task gets the ID {id}; the tasks the project has keep theirs.', { id: example })
+            : t('A project key has 1 to 7 capital letters or digits and starts with a letter.')}
+        </p>
+        <Switch checked={!form.free_tasks} onChange={(on) => set('free_tasks', !on)}
+          label={t('Tasks need a place on the map')}
+          hint={t('When this is off, a task can be created without an element of the map.')} />
+        <Switch checked={form.triage} onChange={(on) => set('triage', on)}
+          label={t('New tasks from agents wait in Triage')}
+          hint={t('You accept or decline each one before it joins the plan.')} />
+        <Switch checked={!form.keep_iterations_open} onChange={(on) => set('keep_iterations_open', !on)}
+          label={t('Close ended iterations automatically')}
+          hint={t('An ended iteration is completed when the next one begins; its unfinished tasks move into it.')} />
+        {error && <p className="alert" role="alert">{error}</p>}
+        {note && !error && !dirty && <p className="settings-saved" role="status">{note}</p>}
+        <div className="settings-actions">
+          {dirty && (
+            <button type="button" className="btn" onClick={() => { setForm(base); setError(''); }}>
+              <RefreshCw size={15} aria-hidden="true" /> {t('Undo the changes')}
+            </button>
+          )}
+          <button type="submit" className="btn primary" aria-disabled={saving || disabled || !dirty || undefined}>
+            {saving ? t('Saving…') : t('Save the task options')}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
 
 // The settings of one project: what it is, the GitHub repositories it works in, how their pull requests are
 // read, and deleting it. More settings of a project come here as sections. stamp changes when the project does.
@@ -82,6 +179,8 @@ export default function ProjectSettings({ project, api, busy: appBusy, onDelete,
           </div>
         </dl>
       </section>
+
+      <TaskOptions project={project} disabled={appBusy} />
 
       <section className="settings-section" aria-labelledby="settings-repos">
         <h2 id="settings-repos">{t('GitHub repositories')}</h2>

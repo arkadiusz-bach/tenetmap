@@ -1,0 +1,399 @@
+/* The parts of the task window built on the app's Menu (src/tasks/TaskWindowParts.jsx, src/tasks/Relations.jsx and
+   the inline editors of src/TaskPanel.jsx). Every class starts with tw-; colours come from the theme's variables
+   only, so both themes work. */
+
+/* An icon in a menu item, the size of the item's text. */
+.tw-menu-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}
+
+/* The status: a quiet button with the status icon, the name and a chevron. */
+.tw-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.tw-status:hover,
+.tw-status[aria-expanded='true'] {
+  background: var(--hover);
+}
+.tw-status svg:last-child {
+  color: var(--muted);
+}
+.tw-status[aria-disabled='true'],
+.tw-prop-btn[aria-disabled='true'],
+.tw-rel-add[aria-disabled='true'],
+.taskedit-btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The title as a button: it opens the title's editor, by a click or from the keyboard. */
+.tw-title-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: text;
+}
+.tw-title-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* The description and the criterion keep a small Edit button in their corner for the keyboard. */
+.tw-editable {
+  position: relative;
+}
+.tw-edit-corner {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0;
+}
+.tw-editable:hover .tw-edit-corner,
+.tw-edit-corner:focus-visible {
+  opacity: 1;
+}
+.tw-edit-corner:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.tw-edit-corner:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The form a move to Canceled opens under the status. */
+.tw-cancel {
+  margin-top: 12px;
+}
+.tw-cancel form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+}
+.tw-cancel-reason {
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.tw-cancel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tw-cancel-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tw-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+.tw-pick:hover,
+.tw-pick[aria-expanded='true'] {
+  background: var(--hover);
+}
+.tw-pick.empty {
+  color: var(--muted);
+}
+.tw-pick > svg {
+  flex: none;
+  color: var(--muted);
+}
+.tw-pick-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.tw-task-id {
+  flex: none;
+  color: var(--muted);
+  font: 11.5px 'IBM Plex Mono', ui-monospace, monospace;
+}
+.tw-task-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.tw-icon-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.tw-problem {
+  color: var(--danger-ink);
+  font-size: 12px;
+}
+.tw-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The question an inline editor asks when Escape would lose typed text (src/tasks/InlineEditor.jsx). */
+.tw-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--ink);
+  font-size: 12px;
+}
+.tw-leave-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* The strip of a closed task: who closed it and when, the original of a duplicate, the reason, and Reopen. */
+.tw-closed {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+.tw-closed > svg {
+  margin-top: 1px;
+}
+.tw-closed-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 3px;
+  min-width: 0;
+}
+.tw-closed-when {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tw-closed-reason {
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tw-task-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  color: var(--ink);
+  vertical-align: bottom;
+}
+.tw-task-link:hover:not(:disabled) .tw-task-title {
+  text-decoration: underline;
+}
+
+/* A property shown as a button that opens its menu, inside the grid's value cell. */
+.tw-prop-btn,
+.tw-prop-text {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 2px;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.tw-prop-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.tw-prop-btn.empty,
+.tw-prop-text.empty {
+  color: var(--muted);
+}
+.tw-prop-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Relations card: groups of small task lines under a 11 px heading, no box round a group. */
+.tw-rel-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tw-rel-add:hover:not([aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.tw-rel-group {
+  padding: 4px 0;
+}
+.tw-rel-group + .tw-rel-group {
+  border-top: 1px solid var(--line);
+}
+.tw-rel-head {
+  margin: 0;
+  padding: 4px 14px 2px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tw-rel-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tw-rel-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px 0 14px;
+}
+.tw-rel-row:hover {
+  background: var(--hover);
+}
+.tw-rel-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.tw-rel-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tw-rel-open:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.tw-rel-id {
+  flex: none;
+  min-width: 52px;
+  color: var(--muted);
+  font: 11.5px 'IBM Plex Mono', ui-monospace, monospace;
+}
+.tw-rel-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-rel-row.finished .tw-rel-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tw-rel-gone {
+  flex: none;
+  width: 14px;
+}
+.tw-rel-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+  opacity: 0;
+}
+.tw-rel-row:hover .tw-rel-remove,
+.tw-rel-remove:focus-visible {
+  opacity: 1;
+}
+.tw-rel-remove:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.tw-rel-remove[aria-disabled='true'] {
+  cursor: default;
+}
+.tw-rel-problem {
+  padding: 8px 14px 0;
+  color: var(--danger-ink);
+  font-size: 12px;
+}
+.tw-rel-empty {
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: 12px;
+}

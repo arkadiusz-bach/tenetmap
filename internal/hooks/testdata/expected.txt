@@ -760,7 +760,7 @@
 ### step 26
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "For Codex",
   "status": "todo",
   "owner": "Codex",
@@ -787,7 +787,7 @@
 }
 ### step 30
 {
- "ok": "# Assumptions of the project “Order system” · Tenetmap, revision 2\n\nBinding assumptions: 2. The project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nBefore you change something in the area of a group below, read the full text of its assumptions: MCP `get_rules` with `ids` = [ID of the group or the assumption] or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Search: `query` in MCP or `&q=word`. Before a specific change, describe it in MCP `check_change` or `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=DESCRIPTION OF THE CHANGE'`: you get the assumptions it may touch. Map: http://127.0.0.1:8765/?project=orders\n\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji banku\n- Shipping waits for the payment\n\n\nWaiting for you in Tenetmap (your connection: Codex):\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex please check the retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\n- ASSIGNED TO YOU in To do: T-1 „For Codex”\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
+ "ok": "# Assumptions of the project “Order system” · Tenetmap, revision 2\n\nBinding assumptions: 2. The project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nBefore you change something in the area of a group below, read the full text of its assumptions: MCP `get_rules` with `ids` = [ID of the group or the assumption] or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Search: `query` in MCP or `&q=word`. Before a specific change, describe it in MCP `check_change` or `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=DESCRIPTION OF THE CHANGE'`: you get the assumptions it may touch. Map: http://127.0.0.1:8765/?project=orders\n\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji banku\n- Shipping waits for the payment\n\n\nWaiting for you in Tenetmap (your connection: Codex):\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex please check the retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\n- ASSIGNED TO YOU in To do: ORD-1 „For Codex”\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
 }
 ### step 31
 {
@@ -1301,7 +1301,7 @@
     "rank": 6
    },
    {
-    "id": "T-1",
+    "id": "ORD-1",
     "label": "For Codex",
     "status": "todo",
     "owner": "Codex",
@@ -1411,7 +1411,7 @@
     "actor": "Anna",
     "time": "TIME",
     "revision": 2,
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "For Codex"
    },
    {
@@ -1513,6 +1513,9 @@
     ]
    }
   ],
+  "board": {
+   "last_number": 1
+  },
   "project_id": "orders",
   "main_diagram_id": null,
   "diagrams": [

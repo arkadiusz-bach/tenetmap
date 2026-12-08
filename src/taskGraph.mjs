@@ -1,14 +1,19 @@
 // Task dependencies as a graph: prerequisites on the left, the tasks that need them to the right.
 // Tested in tests/taskGraph.test.mjs.
 import { t } from './i18n.mjs';
+import { unfinishedPrerequisites } from './tasks/status.mjs';
 
+// The state of a task in the graph, by name: a task to do is ready or waiting, every other status is its own.
 export const GRAPH_STATES = {
+  triage: t('Triage'),
+  backlog: t('Backlog'),
   ready: t('Ready to claim'),
   waiting: t('Waits for other tasks'),
   in_progress: t('In progress'),
   review: t('To review'),
   blocked: t('Blocked'),
   done: t('Done'),
+  canceled: t('Canceled'),
 };
 
 // A task to do is ready once every prerequisite is finished; otherwise it waits for them.
@@ -17,8 +22,10 @@ export function taskState(task, byId) {
   return unfinished(task, byId).length ? 'waiting' : 'ready';
 }
 
+// The prerequisites not finished yet, as the server reads them: a done or a canceled task is finished, since work
+// that will not be done holds nothing up; a task that is gone is not.
 export function unfinished(task, byId) {
-  return (task.depends || []).filter((id) => byId.get(id)?.status !== 'done');
+  return unfinishedPrerequisites(task, byId);
 }
 
 /**

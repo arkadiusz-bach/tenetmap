@@ -1,0 +1,502 @@
+/* The agents' memory: the memory page (src/knowledge/MemoryPage.jsx), its note cards (NoteCard.jsx), the note form
+   (NoteForm.jsx), and the card of what the next agent gets in the task window and the element panel
+   (KnowledgeDigest.jsx). Colours come from the theme's tokens only, so both themes hold. The selectors carry two
+   classes where a window's or a panel's own rules (.dialogbody p, .inside h4) would otherwise win. */
+
+/* The memory page */
+.nt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.nt-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 260px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.nt-filter:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.nt-filter.on {
+  border-color: var(--line-strong);
+  background: var(--accentbg);
+  color: var(--ink);
+}
+.nt-filter-value {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.nt-toolbar .nt-search {
+  flex: 0 1 240px;
+  min-width: 140px;
+  height: 26px;
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.nt-body {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 18px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.nt-body:focus {
+  outline: none;
+}
+.nt-new {
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.nt-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.nt-group-count {
+  color: var(--dim);
+  font-weight: 500;
+}
+.nt-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.nt-show-more {
+  margin-top: 8px;
+}
+.nt-page p.nt-muted,
+.nt-card p.nt-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.nt-reason {
+  overflow-wrap: anywhere;
+}
+
+/* A note */
+.nt-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.nt-note.handoff,
+.nt-item.handoff {
+  border-left: 3px solid var(--accent);
+}
+.nt-note.resolved {
+  background: var(--soft);
+}
+.nt-note.editing {
+  padding: 12px;
+  border-color: var(--line-strong);
+}
+.nt-note-head,
+.nt-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.nt-cat {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.nt-cat.handoff {
+  border-color: var(--line-strong);
+  background: var(--accentbg);
+  color: var(--ink);
+}
+.nt-note .nt-note-title {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.nt-note.resolved .nt-note-title {
+  color: var(--muted);
+}
+.nt-more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.nt-more:hover,
+.nt-more[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.md.nt-content {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.md.nt-content p,
+.md.nt-content li {
+  color: var(--ink);
+  font-size: inherit;
+  line-height: 1.55;
+}
+.md.nt-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.md.nt-content img {
+  max-width: 100%;
+}
+.nt-fold {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: underline;
+}
+.nt-fold:hover {
+  color: var(--ink);
+}
+.nt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.nt-who,
+.nt-expires {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.nt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+button.nt-link:hover {
+  color: var(--ink);
+}
+button.nt-link:hover .nt-link-text {
+  text-decoration: underline;
+}
+.nt-link code {
+  font-size: 11px;
+}
+.nt-link-text {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-link.gone {
+  color: var(--dim);
+}
+.nt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.nt-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10.5px;
+}
+.nt-path > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.nt-path:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.nt-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-border);
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  font-size: 12px;
+}
+.nt-confirm > span {
+  flex: 1 1 auto;
+}
+.nt-error {
+  color: var(--danger-ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* The note form */
+.nt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.nt-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.nt-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+.nt-pick:hover,
+.nt-pick[aria-expanded='true'] {
+  background: var(--hover);
+}
+.nt-pick > svg {
+  color: var(--muted);
+}
+.nt-pick-value {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-form .nt-input {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.nt-form .nt-textarea {
+  min-height: 64px;
+  line-height: 1.5;
+}
+.nt-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* What the next agent will get: a card of the task window (.cu-card) or a part of the element panel (.panel) */
+.nt-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 14px 12px;
+}
+.nt-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--line);
+}
+.nt-card-foot .nt-form {
+  flex: 1 1 100%;
+}
+.nt-card.panel .nt-card-body,
+.nt-card.panel .nt-card-foot {
+  padding-inline: 0;
+}
+.nt-card.panel .nt-card-body {
+  padding-top: 0;
+}
+.nt-card .nt-card-head h4 > svg {
+  color: var(--muted);
+}
+/* In the element panel the card is one more section of it: a line and space above, like the code anchors */
+.nt-card.panel {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.nt-card.panel h4.nt-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+.nt-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.nt-action > svg {
+  color: var(--muted);
+}
+.nt-action:hover {
+  text-decoration: underline;
+}
+.nt-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.nt-card .nt-part-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.nt-digest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.nt-item-title {
+  min-width: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.nt-item-title:hover {
+  text-decoration: underline;
+}
+.nt-item-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+.nt-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.nt-ref-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.nt-ref-head > svg {
+  flex: none;
+  color: var(--muted);
+}
+.nt-ref-kind {
+  color: var(--dim);
+  font-size: 11px;
+}
+.nt-card p.nt-ref-summary {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

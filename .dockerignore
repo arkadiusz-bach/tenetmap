@@ -10,12 +10,13 @@
 !assets.go
 !cmd/
 !internal/
-!tests/*.test.mjs
+!tests/*.mjs
 !scripts/build.mjs
 web/app.js
 web/app.js.LEGAL.txt
 web/app.css
 web/app.css.LEGAL.txt
+web/chunks/
 web/assets/
 **/testdata/
 **/*_test.go

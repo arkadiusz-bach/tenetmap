@@ -1,0 +1,42 @@
+/* The app's confirmation (ConfirmDialog.jsx): the question, a line under it when there is one, and the two buttons
+   at the foot. The dialog keeps the colours, border, backdrop and shadow of every dialog of the app (web/style.css). */
+dialog.sh-confirm {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+}
+.sh-confirm-body {
+  padding: 18px 20px 16px;
+}
+.sh-confirm-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.sh-confirm-text {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sh-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+/* A danger confirmation is filled with the theme's danger colour, the way a primary button is filled with the accent;
+   the border rule of every button (src/atlas/theme.css) is an important one, so this one is too. */
+.sh-confirm .btn.sh-confirm-danger {
+  background: var(--danger-ink);
+  border-color: var(--danger-ink) !important;
+  color: var(--surface);
+}
+.sh-confirm .btn.sh-confirm-danger:hover:not(:disabled) {
+  background: var(--danger-ink);
+  opacity: 0.9;
+}

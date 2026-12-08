@@ -167,7 +167,8 @@ func QueueFor(ctx context.Context, projectID, actor string, stage any, scope str
 	return py.NewDict("items", items, "how", how), nil
 }
 
-// Brief is what a reviewer needs for one task: the instructions of its stage and the task with its history.
+// Brief is what a reviewer needs for one task: the instructions of its stage and the task as team.GetTask gives it,
+// within the budget of an answer: the end of its work log leaves room for the instructions.
 func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.Dict, error) {
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
@@ -186,11 +187,11 @@ func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.
 	if !isStage(stage) {
 		return nil, invalid(ctx, "A review stage is plan or result.")
 	}
-	detail, err := team.GetTask(ctx, projectID, taskID, nil)
+	result := py.NewDict("stage", stage, "instructions", Instructions(stage.(string)))
+	detail, err := team.GetTask(ctx, projectID, taskID, team.TaskRead{Reserve: store.Size(result)})
 	if err != nil {
 		return nil, err
 	}
-	result := py.NewDict("stage", stage, "instructions", Instructions(stage.(string)))
 	for _, k := range detail.Keys() {
 		result.Set(k, detail.Value(k))
 	}
@@ -246,6 +247,10 @@ func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict
 		}
 		if stage == "plan" && task.Value("status") == "done" {
 			return apperr.Conflictf(i18n.T(ctx, "The task is done."))
+		}
+		// Nobody will carry out a canceled task, so a review of its plan would only add noise to its history.
+		if stage == "plan" && task.Value("status") == "canceled" {
+			return apperr.Conflictf(i18n.T(ctx, "The task was canceled."))
 		}
 		stripped := []any{}
 		for _, item := range list {

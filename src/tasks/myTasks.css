@@ -1,0 +1,72 @@
+/* My tasks (src/tasks/MyTasksPage.jsx): a row of tabs and the switch, then one group per project: a header that
+   opens the project's board, and its rows. Every class starts with my-; colours come from the theme's variables
+   only, so both themes work. */
+.my-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.my-bar .ts-switch {
+  margin-left: auto;
+  font-size: 12px;
+}
+.my-group + .my-group {
+  margin-top: 20px;
+}
+.my-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+.my-group-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.my-group-open:hover .my-group-name {
+  text-decoration: underline;
+}
+.my-group-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.my-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.my-group-key {
+  flex: none;
+  color: var(--muted);
+  font: 11px 'IBM Plex Mono', ui-monospace, monospace;
+}
+.my-group-count {
+  color: var(--dim);
+  font-size: 11px;
+}
+.my-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+.my-status {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.my-status.problem {
+  color: var(--danger-ink);
+}

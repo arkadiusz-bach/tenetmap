@@ -2,9 +2,7 @@ package team
 
 import (
 	"context"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -106,12 +104,13 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 
 // TaskEditFields are the fields the owner edits on the board.
 var TaskEditFields = []string{"label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority",
-	"labels", "checklist", "start", "due", "pulls"}
+	"labels", "checklist", "start", "due", "pulls", "parent", "estimate", "related", "cycle", "milestone"}
 
 // shortFields keep their old and new values in a task_edited event (in before_after: "changes" is the diff of a
 // map proposal, which the board does not get). Long texts and lists of steps only name the field.
 var shortFields = map[string]bool{"label": true, "owner": true, "reviewer": true, "priority": true, "labels": true,
-	"start": true, "due": true, "anchors": true, "depends": true, "pulls": true}
+	"start": true, "due": true, "anchors": true, "depends": true, "pulls": true, "parent": true, "estimate": true,
+	"related": true, "cycle": true, "milestone": true}
 
 // TrashDays is how long the trash keeps a deleted task.
 const TrashDays = 30
@@ -158,12 +157,36 @@ func checkDepends(ctx context.Context, data py.Dict, taskID string, depends []st
 	return nil
 }
 
+// checkParent keeps a subtask under an existing task and its chain of parents free of cycles: setting this task
+// as the parent of one of its own ancestors would make a loop.
+func checkParent(ctx context.Context, data py.Dict, taskID, parentID string) error {
+	tasks := store.Index(store.List(data, "tasks"))
+	if parentID == taskID {
+		return invalid(ctx, "A task cannot be its own parent.")
+	}
+	if store.Item(tasks, parentID) == nil {
+		return invalid(ctx, "The parent task does not exist.")
+	}
+	seen := map[string]bool{}
+	for p := store.Item(tasks, parentID); p != nil && !seen[store.Str(p, "id")]; {
+		id := store.Str(p, "id")
+		if id == taskID {
+			return invalid(ctx, "These tasks would make a cycle: the subtask would sit under itself.")
+		}
+		seen[id] = true
+		p = store.Item(tasks, store.Str(p, "parent"))
+	}
+	return nil
+}
+
 func elementsOf(data py.Dict) *ojson.Object {
 	return store.Index(append(append([]any{}, store.List(data, "nodes")...), store.List(data, "edges")...))
 }
 
+// checkAnchors keeps a task on existing elements of the map, and on at least one unless the project allows free
+// tasks.
 func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
-	if len(anchors) == 0 {
+	if len(anchors) == 0 && !store.FreeTasks(data) {
 		return invalid(ctx, "Pin the task to at least one element of the map.")
 	}
 	elements := elementsOf(data)
@@ -245,6 +268,12 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 			var l []any
 			l, err = store.TaskChecklist(ctx, orEmptyList(value))
 			out = nilIfEmpty(l)
+		case "parent", "cycle", "milestone":
+			if py.Truthy(value) {
+				var id string
+				id, err = store.ID(ctx, value)
+				out = id
+			}
 		case "start", "due":
 			if py.Truthy(value) {
 				out, err = store.TaskDate(ctx, value, field)
@@ -253,6 +282,14 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 			var l []any
 			l, err = store.TaskPulls(ctx, orEmptyList(value))
 			out = nilIfEmpty(l)
+		case "estimate":
+			if value != nil && value != "" {
+				out, err = store.TaskEstimate(ctx, value)
+			}
+		case "related":
+			var l []any
+			l, err = store.TaskRelated(ctx, orEmptyList(value))
+			out = nilIfEmpty(l)
 		}
 		if err != nil {
 			return nil, err
@@ -260,37 +297,6 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 		result.Set(field, out)
 	}
 	return result, nil
-}
-
-var taskNumber = regexp.MustCompile(`^T-(\d+)$`)
-
-// newTaskID is the next free T-<n>. IDs of deleted tasks stay taken: the history still names them, and a new task
-// must not inherit their events.
-func newTaskID(data py.Dict) string {
-	taken := map[string]bool{}
-	for _, field := range []string{"tasks", "nodes", "edges"} {
-		for _, item := range store.Dicts(store.List(data, field)) {
-			taken[store.Str(item, "id")] = true
-		}
-	}
-	for _, event := range store.Dicts(store.List(data, "history")) {
-		if s, ok := event.Value("task_id").(string); ok {
-			taken[s] = true
-		}
-	}
-	number := int64(0)
-	for k := range taken {
-		if m := taskNumber.FindStringSubmatch(k); m != nil {
-			if n, err := strconv.ParseInt(m[1], 10, 64); err == nil && n > number {
-				number = n
-			}
-		}
-	}
-	number++
-	for taken["T-"+strconv.FormatInt(number, 10)] {
-		number++
-	}
-	return "T-" + strconv.FormatInt(number, 10)
 }
 
 // place puts a task right before another one in the board's order, or at the end of its column.
@@ -372,24 +378,94 @@ func SetBoard(ctx context.Context, projectID string, actor, wip, wipPerOwner any
 				kept.Set(k, limits.Value(k))
 			}
 		}
-		data.Set("board", py.NewDict("wip", kept, "wip_per_owner", wipPerOwner))
+		data.Set("board", board(data, kept, wipPerOwner, nil))
 		result = store.BoardSettings(data)
 		return store.Save(tx, data)
 	})
 	return result, err
 }
 
-// AddTask adds a task the owner made on the board. It gets the next free ID T-<n> and joins the end of To do, or
-// the place before another task. values holds the other fields of TaskEditFields, in the order given.
+// board is the project's body.board with these limits, and its project options changed by options (nil: kept). An
+// option set to null or false is left out. The counters (store.BoardCounters) stay as they were.
+func board(data py.Dict, wip, wipPerOwner any, options py.Dict) py.Dict {
+	current := store.BoardSettings(data)
+	result := py.NewDict("wip", wip, "wip_per_owner", wipPerOwner)
+	for _, option := range store.ProjectOptions {
+		value := current.Value(option)
+		if store.Has(options, option) {
+			value = options.Value(option)
+		}
+		if value != nil && value != false {
+			result.Set(option, value)
+		}
+	}
+	for _, counter := range store.BoardCounters {
+		if n, ok := store.Counter(data, counter); ok {
+			result.Set(counter, n)
+		}
+	}
+	return result
+}
+
+// SetProjectOptions changes the project options (store.ProjectOptions): key is the prefix of the IDs the app gives
+// new tasks, free_tasks lets a task go without a place on the map, triage makes a task an agent creates wait in
+// triage for the owner's decision, and keep_iterations_open stops the server from completing ended iterations
+// (CloseEndedIterations). null or false removes an option. It returns the board settings.
+func SetProjectOptions(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
+		return nil, err
+	}
+	ok := values != nil
+	if ok {
+		for _, k := range values.Keys() {
+			ok = ok && containsString(store.ProjectOptions, k)
+		}
+	}
+	if !ok {
+		return nil, invalid(ctx, "The project options are key, free_tasks, triage and keep_iterations_open.")
+	}
+	for _, k := range values.Keys() {
+		switch v := values.Value(k); {
+		case v == nil || v == false:
+		case k == "key":
+			if s, isString := v.(string); !isString || !store.ProjectKey.MatchString(s) {
+				return nil, invalid(ctx, "A project key has 1 to 7 capital letters or digits and starts with a letter.")
+			}
+		case v != true:
+			return nil, invalid(ctx, "The option {name} is true or false.", i18n.P{"name": k})
+		}
+	}
+	var result py.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		settings := store.BoardSettings(data)
+		data.Set("board", board(data, settings.Value("wip"), settings.Value("wip_per_owner"), values))
+		result = store.BoardSettings(data)
+		return store.Save(tx, data)
+	})
+	return result, err
+}
+
+// AddTask adds a task the owner made on the board. It gets the next free ID <key>-<n> (store.NumberTask) and joins
+// the end of its column, or the place before another task. values holds the other fields of TaskEditFields, in the
+// order given, and the status it starts in (store.NewTaskStatuses; todo when not given).
 func AddTask(ctx context.Context, projectID string, actor, label, anchors, before any, values py.Dict) (py.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
 	all := py.NewDict("label", label, "anchors", anchors)
+	var status any
 	if values != nil {
 		for _, k := range values.Keys() {
-			all.Set(k, values.Value(k))
+			if k == "status" {
+				status = values.Value(k)
+			} else {
+				all.Set(k, values.Value(k))
+			}
 		}
+	}
+	initial, err := store.NewTaskStatus(ctx, status)
+	if err != nil {
+		return nil, err
 	}
 	checked, err := taskValues(ctx, all)
 	if err != nil {
@@ -397,16 +473,33 @@ func AddTask(ctx context.Context, projectID string, actor, label, anchors, befor
 	}
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		taskID := store.NumberTask(data)
+		parent := store.Str(checked, "parent")
+		if parent != "" {
+			if err := checkParent(ctx, data, taskID, parent); err != nil {
+				return err
+			}
+		}
 		anchorIDs := store.StrList(checked.Value("anchors"))
+		if len(anchorIDs) == 0 && parent != "" {
+			// A subtask without its own anchors takes the parent's place on the map.
+			anchorIDs = store.StrList(store.Get(store.Item(store.Index(store.List(data, "tasks")), parent), "anchors"))
+			checked.Set("anchors", py.Strings(anchorIDs))
+		}
 		if err := checkAnchors(ctx, data, anchorIDs); err != nil {
 			return err
 		}
-		taskID := newTaskID(data)
 		depends := orEmptyList(checked.Value("depends"))
 		if err := checkDepends(ctx, data, taskID, store.StrList(depends)); err != nil {
 			return err
 		}
-		task := py.NewDict("id", taskID, "label", checked.Value("label"), "status", "todo", "owner", checked.Value("owner"),
+		if err := store.CheckRelated(ctx, data, taskID, store.StrList(checked.Value("related"))); err != nil {
+			return err
+		}
+		if err := checkPlan(ctx, data, nil, checked); err != nil {
+			return err
+		}
+		task := py.NewDict("id", taskID, "label", checked.Value("label"), "status", initial, "owner", checked.Value("owner"),
 			"depends", depends, "anchors", checked.Value("anchors"), "created_by", actor, "updated_at", store.Now())
 		for _, k := range checked.Keys() {
 			if !store.Has(task, k) && checked.Value(k) != nil {
@@ -435,6 +528,17 @@ func applyEdit(ctx context.Context, data, task py.Dict, actor any, values py.Dic
 		if err := checkDepends(ctx, data, store.Str(task, "id"), store.StrList(values.Value("depends"))); err != nil {
 			return nil, err
 		}
+	}
+	if v, ok := values.Value("parent").(string); ok && v != "" {
+		if err := checkParent(ctx, data, store.Str(task, "id"), v); err != nil {
+			return nil, err
+		}
+	}
+	if err := store.CheckRelated(ctx, data, store.Str(task, "id"), store.StrList(values.Value("related"))); err != nil {
+		return nil, err
+	}
+	if err := checkPlan(ctx, data, task, values); err != nil {
+		return nil, err
 	}
 	status := task.Value("status")
 	if store.Has(values, "owner") && !py.Truthy(values.Value("owner")) && (status == "in_progress" || status == "review") {
@@ -526,7 +630,7 @@ func EditTask(ctx context.Context, projectID string, taskID, actor, values, expe
 
 // ProposalFields are the fields another member may propose to change in a task; the owner accepts or rejects.
 var ProposalFields = []string{"label", "description", "criteria", "labels", "priority", "anchors", "depends", "start",
-	"due", "pulls"}
+	"due", "pulls", "checklist", "estimate", "related", "cycle"}
 
 // MaxPendingProposals is the number of proposals a task keeps waiting for the owner.
 const MaxPendingProposals = 20
@@ -630,6 +734,12 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 			if err := checkDepends(ctx, data, store.Str(task, "id"), store.StrList(checked.Value("depends"))); err != nil {
 				return err
 			}
+		}
+		if err := store.CheckRelated(ctx, data, store.Str(task, "id"), store.StrList(checked.Value("related"))); err != nil {
+			return err
+		}
+		if err := checkPlan(ctx, data, task, checked); err != nil {
+			return err
 		}
 		changes := ojson.NewObject()
 		for _, field := range checked.Keys() {
@@ -751,8 +861,11 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 //
 // Moving a result from To review to Done accepts it, and back to In progress asks for changes with the feedback.
 // Only an assignee submits a result, so no card moves into To review, and a person closes a task only by accepting
-// its result. Done reopens into To do, In progress or Blocked.
-func MoveTask(ctx context.Context, projectID string, taskID, actor, status, before, feedback, expectedUpdatedAt any) (py.Dict, error) {
+// its result. Done reopens into any open column but To review.
+//
+// Any open task but one waiting for review can be canceled: work that will not be done. The feedback is the reason,
+// and duplicateOf names the task that does the same work. A canceled task reopens into any open column but To review.
+func MoveTask(ctx context.Context, projectID string, taskID, actor, status, before, feedback, duplicateOf, expectedUpdatedAt any) (py.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -773,6 +886,12 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 			return nil, err
 		}
 	}
+	duplicate := ""
+	if duplicateOf != nil && duplicateOf != "" {
+		if duplicate, err = store.ID(ctx, duplicateOf); err != nil {
+			return nil, err
+		}
+	}
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
@@ -789,6 +908,17 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 		target := status
 		if !py.Truthy(target) {
 			target = previous
+		}
+		if duplicate != "" {
+			if target != "canceled" || previous == "canceled" {
+				return invalid(ctx, "Only a task moved to Canceled is marked as a duplicate.")
+			}
+			if duplicate == store.Str(task, "id") {
+				return invalid(ctx, "A task cannot be a duplicate of itself.")
+			}
+			if !store.Has(store.Index(store.List(data, "tasks")), duplicate) {
+				return invalid(ctx, "The task it duplicates does not exist: {id}.", i18n.P{"id": duplicate})
+			}
 		}
 		if !py.Equal(target, previous) {
 			switch {
@@ -807,6 +937,24 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 				return conflict(ctx, "Only the assignee submits a result for review.")
 			case target == "done":
 				return conflict(ctx, "A person closes a task by accepting its result in To review.")
+			case target == "canceled":
+				if previous == "done" {
+					return conflict(ctx, "A task that is done cannot be canceled. Reopen it first.")
+				}
+				now := store.Now()
+				task.Set("status", target)
+				task.Set("canceled_by", actor)
+				task.Set("canceled_at", now)
+				task.Set("updated_at", now)
+				fields := []any{"task_id", task.Value("id"), "label", task.Value("label"), "before", previous}
+				if duplicate != "" {
+					task.Set("duplicate_of", duplicate)
+					fields = append(fields, "duplicate_of", duplicate)
+				}
+				if reason := py.Strip(text); reason != "" {
+					fields = append(fields, "reason", reason)
+				}
+				store.History(data, "task_canceled", actor, fields...)
 			default:
 				if target == "in_progress" {
 					if !py.Truthy(task.Value("owner")) {
@@ -817,10 +965,11 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 					}
 				}
 				event := "task_updated"
-				if previous == "done" {
+				if store.TaskClosed(previous) {
 					event = "task_reopened"
-					task.Delete("accepted_by")
-					task.Delete("accepted_at")
+					for _, field := range []string{"accepted_by", "accepted_at", "canceled_by", "canceled_at", "duplicate_of"} {
+						task.Delete(field)
+					}
 				}
 				task.Set("status", target)
 				task.Set("updated_at", store.Now())
@@ -853,10 +1002,14 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 		}
 		id := store.Str(task, "id")
 		var dependents []string
+		var subtasks []string
 		kept := []any{}
 		for _, item := range store.Dicts(store.List(data, "tasks")) {
 			if containsString(store.StrList(item.Value("depends")), id) {
 				dependents = append(dependents, store.Str(item, "id"))
+			}
+			if store.Str(item, "parent") == id {
+				subtasks = append(subtasks, store.Str(item, "id"))
 			}
 			if item != task {
 				kept = append(kept, item)
@@ -866,7 +1019,18 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 			return conflict(ctx, "These tasks require this one: {tasks}. Remove it from their prerequisites first.",
 				i18n.P{"tasks": strings.Join(dependents, ", ")})
 		}
+		if len(subtasks) > 0 {
+			return conflict(ctx, "These tasks are its subtasks: {tasks}. Delete them first.",
+				i18n.P{"tasks": strings.Join(subtasks, ", ")})
+		}
 		data.Set("tasks", kept)
+		// No other task keeps pointing at it as related or as the task it duplicates.
+		for _, item := range store.Dicts(kept) {
+			keepRelated(item, func(other string) bool { return other != id })
+			if store.Str(item, "duplicate_of") == id {
+				item.Delete("duplicate_of")
+			}
+		}
 		// The trash keeps a deleted task for TrashDays days, so the owner can restore it.
 		now := store.Now()
 		cutoff := time.Now().UTC().Add(-TrashDays*24*time.Hour).Format("2006-01-02T15:04:05.000") + "+00:00"
@@ -880,11 +1044,37 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 		deleted.Set("deleted_at", now)
 		deleted.Set("deleted_by", actor)
 		data.Set("trash", append(trash, deleted))
-		store.History(data, "task_deleted", actor, "task_id", id, "label", task.Value("label"), "status", task.Value("status"))
+		// The event keeps what the report of an iteration replays once the trash lets the task go (cycleDays in
+		// src/projects/projects.mjs): its status, iteration and estimate, the last two only when the task has them.
+		fields := []any{"task_id", id, "label", task.Value("label"), "status", task.Value("status")}
+		for _, field := range []string{"cycle", "estimate"} {
+			if value := task.Value(field); value != nil && value != "" {
+				fields = append(fields, field, value)
+			}
+		}
+		store.History(data, "task_deleted", actor, fields...)
 		result = py.NewDict("deleted", id)
 		return store.Save(tx, data)
 	})
 	return result, err
+}
+
+// keepRelated keeps the related tasks of a task for which keep is true, and leaves the field out when none is left.
+func keepRelated(task py.Dict, keep func(id string) bool) {
+	if !store.Has(task, "related") {
+		return
+	}
+	related := []any{}
+	for _, id := range store.StrList(task.Value("related")) {
+		if keep(id) {
+			related = append(related, id)
+		}
+	}
+	if len(related) > 0 {
+		task.Set("related", related)
+	} else {
+		task.Delete("related")
+	}
 }
 
 func getOr(d py.Dict, key string, def any) any {
@@ -894,8 +1084,10 @@ func getOr(d py.Dict, key string, def any) any {
 	return def
 }
 
-// RestoreTask brings a deleted task back from the trash. Map elements and prerequisites that are gone meanwhile are
-// left out; a task with no element left on the map cannot come back.
+// RestoreTask brings a deleted task back from the trash. Map elements, prerequisites, related tasks, its cycle and its
+// milestone that are gone meanwhile are left out, and so is its iteration when that was completed meanwhile and the
+// task is not finished (with a task_edited event of the cycle after the task_restored one); a task with no element
+// left on the map cannot come back, unless the project allows free tasks.
 func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
@@ -929,7 +1121,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 			}
 		}
 		task.Set("anchors", anchors)
-		if len(anchors) == 0 {
+		if len(anchors) == 0 && !store.FreeTasks(data) {
 			return conflict(ctx, "The map elements of this task are gone, so it cannot come back.")
 		}
 		depends := []any{}
@@ -939,6 +1131,31 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 			}
 		}
 		task.Set("depends", depends)
+		keepRelated(task, func(id string) bool { return store.Has(tasks, id) })
+		if duplicate := store.Str(task, "duplicate_of"); duplicate != "" && !store.Has(tasks, duplicate) {
+			task.Delete("duplicate_of")
+		}
+		if parent := store.Str(task, "parent"); parent != "" && !store.Has(tasks, parent) {
+			task.Delete("parent") // the parent is gone meanwhile, so the task stands on its own again
+		}
+		// A cycle or milestone deleted while the task was in the trash is not brought back with it.
+		for field, list := range map[string]string{"cycle": "cycles", "milestone": "milestones"} {
+			if id := store.Str(task, field); id != "" && indexOf(store.Dicts(store.List(data, list)), id) < 0 {
+				task.Delete(field)
+			}
+		}
+		// Nor is an iteration completed meanwhile, for a task that is not finished: the close moved the iteration's
+		// unfinished work on, and a completed iteration takes no more tasks (checkPlan). Unlike a deleted one, the
+		// completed iteration keeps a report, which replays the history: an edit after the restore tells it the
+		// task was in the iteration until then.
+		left := ""
+		if id := store.Str(task, "cycle"); id != "" && !store.TaskClosed(task.Value("status")) {
+			cycles := store.Dicts(store.List(data, "cycles"))
+			if at := indexOf(cycles, id); at >= 0 && store.CycleClosed(cycles[at]) {
+				task.Delete("cycle")
+				left = id
+			}
+		}
 		for _, field := range []string{"deleted_at", "deleted_by", "rank"} {
 			task.Delete(field)
 		}
@@ -956,6 +1173,10 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		}
 		store.History(data, "task_restored", actor, "task_id", task.Value("id"), "label", task.Value("label"),
 			"status", task.Value("status"))
+		if left != "" {
+			store.History(data, "task_edited", actor, "task_id", task.Value("id"), "label", task.Value("label"),
+				"fields", []any{"cycle"}, "before_after", py.NewDict("cycle", []any{left, nil}))
+		}
 		result = task
 		return store.Save(tx, data)
 	})
@@ -1208,6 +1429,54 @@ func AckMention(ctx context.Context, projectID string, taskID, commentID, actor,
 	return result, err
 }
 
+// AddChecklistItems appends items to a task's checklist: the owner in the app, or the task's assignee while the
+// work goes on (an agent breaking the work into steps it can tick with check_item).
+func AddChecklistItems(ctx context.Context, projectID string, taskID, actor, items any, owner bool) (py.Dict, error) {
+	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
+		return nil, err
+	}
+	var list []any
+	switch v := items.(type) {
+	case string:
+		list = []any{v}
+	case []any:
+		list = v
+	default:
+		return nil, invalid(ctx, "Give the texts of the checklist items to add.")
+	}
+	if len(list) == 0 {
+		return nil, invalid(ctx, "Give the texts of the checklist items to add.")
+	}
+	var result py.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		var task py.Dict
+		var err error
+		if owner {
+			task, err = store.Task(ctx, data, taskID)
+		} else {
+			task, err = store.OwnedTask(ctx, data, taskID, actor)
+		}
+		if err != nil {
+			return err
+		}
+		if task.Value("status") == "done" && !owner {
+			return conflict(ctx, "A person has already accepted the result of this task.")
+		}
+		merged := append(append([]any{}, anyList(getOr(task, "checklist", []any{}))...), list...)
+		checklist, err := store.TaskChecklist(ctx, merged)
+		if err != nil {
+			return err
+		}
+		task.Set("checklist", checklist)
+		task.Set("updated_at", store.Now())
+		store.History(data, "task_checklist_added", actor, "task_id", task.Value("id"), "label", task.Value("label"),
+			"items", list, "count", int64(len(list)))
+		result = task
+		return store.Save(tx, data)
+	})
+	return result, err
+}
+
 // CheckItem ticks or unticks one item of a task's checklist: the owner (owner true), or the task's assignee.
 func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, done any, owner bool) (py.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
@@ -1252,14 +1521,104 @@ func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, don
 	return result, err
 }
 
+// taskBrief names another task: its ID, label (the ID when it has none) and status.
+func taskBrief(task py.Dict) py.Dict {
+	label := task.Value("label")
+	if !py.Truthy(label) {
+		label = task.Value("id")
+	}
+	return py.NewDict("id", task.Value("id"), "label", label, "status", task.Value("status"))
+}
+
+// taskRelations are the tasks linked to a task: blocks (the tasks that depend on it), related (the tasks it names
+// and the tasks that name it, each once) and duplicated_by (tasks canceled as its duplicates), each only when it is
+// not empty. Each list shares the task response budget and can be requested by part.
+func taskRelations(data, task py.Dict) []TaskList {
+	id := store.Str(task, "id")
+	index := store.Index(store.List(data, "tasks"))
+	var blocks, related, duplicatedBy []any
+	seen := map[string]bool{id: true}
+	relate := func(other py.Dict) {
+		if other != nil && !seen[store.Str(other, "id")] {
+			seen[store.Str(other, "id")] = true
+			related = append(related, taskBrief(other))
+		}
+	}
+	for _, other := range store.StrList(task.Value("related")) {
+		relate(store.Item(index, other))
+	}
+	for _, other := range store.Dicts(store.List(data, "tasks")) {
+		if containsString(store.StrList(other.Value("depends")), id) {
+			blocks = append(blocks, taskBrief(other))
+		}
+		if containsString(store.StrList(other.Value("related")), id) {
+			relate(other)
+		}
+		if store.Str(other, "duplicate_of") == id {
+			duplicatedBy = append(duplicatedBy, taskBrief(other))
+		}
+	}
+	return []TaskList{{"blocks", blocks, TaskFamilyBudget}, {"related", related, TaskFamilyBudget},
+		{"duplicated_by", duplicatedBy, TaskFamilyBudget}}
+}
+
 // HistoryMin is what the work log of a task gets in an answer even beside a very long task.
 const HistoryMin = 3500
 
-// GetTask is one task with the map elements it is pinned to, any rules changed under it and its history: the last
-// entries that fit the budget of an answer, with history_total and, when earlier entries were left out,
-// earlier_cursor. With before, the earlier_cursor of the answer before, the answer is only the entries before
-// those, again the last that fit.
-func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict, error) {
+// What the lists beside a task may take in the answer that reads it: the elements it is pinned to, the assumptions
+// that changed under it, its pull requests and the drafts sent for it. Beside a long task they get less: what the
+// task and HistoryMin for the work log leave, each list in its turn.
+const TaskAnchorsBudget, TaskDriftBudget, TaskPullsBudget, TaskDraftsBudget = 2000, 3000, 3000, 2500
+const TaskFamilyBudget = 1500
+
+// What stands around the entries of the work log in an answer (its keys), and around the rows of the lists beside the
+// task (their keys, their totals and the note that names the lists that were cut).
+const historyAround, besideAround = 100, 600
+
+// TaskParts are the lists beside a task that GetTask gives whole, in pages of their own.
+var TaskParts = []string{"anchors", "rules_drift", "pull_requests", "drafts", "subtasks", "blocks", "related", "duplicated_by"}
+
+// TaskList is a list an answer holds beside a task: all its rows, and the characters they may take there.
+type TaskList struct {
+	Key    string // one of TaskParts
+	Items  []any
+	Budget int
+}
+
+// TaskRead says what GetTask gives. Nil fields are not given.
+type TaskRead struct {
+	Earlier any // the earlier_cursor of the answer before: only the entries of the work log before those
+	Part    any // one of TaskParts: only that list, in pages (Page)
+	store.Page
+	// Beside reads the lists the caller keeps for the task, such as its pull requests; nil when it has none.
+	Beside func(task py.Dict) ([]TaskList, error)
+	// Reserve is the number of characters the caller puts into the answer afterwards, such as the instructions of a
+	// review: the work log leaves room for them.
+	Reserve int
+}
+
+// GetTask is one task within the budget of an answer: the task, the lists beside it (the elements it is pinned to,
+// the assumptions changed under it and those of the caller) and its work log. Each list holds the rows that fit its
+// own budget, with <list>_total when some were left out; note then names those lists, and Part gives one of them
+// whole, in pages. The log gets the room all that leaves: its last entries, with history_total and, when earlier
+// entries were left out, earlier_cursor. With Earlier, the earlier_cursor of the answer before, the answer is only
+// the entries before those, again the last that fit.
+//
+// The task and the last entry of its log always come whole, so the answer passes the budget only when these two
+// alone, with what the caller reserves, take about as much as it or more: the lists and the rest of the log give
+// way to them.
+func GetTask(ctx context.Context, projectID string, taskID any, q TaskRead) (py.Dict, error) {
+	part, err := store.Choice(ctx, q.Part, "part", TaskParts)
+	if err != nil {
+		return nil, err
+	}
+	onlyLog := q.Earlier != nil && q.Earlier != "" // only the work log, which then has the whole page
+	if part != "" && onlyLog {
+		return nil, invalid(ctx, "Give earlier_cursor for the work log or part for one of the lists, not both.")
+	}
+	if part == "" && (q.Limit != nil || (q.Cursor != nil && q.Cursor != "")) {
+		return nil, invalid(ctx, "limit and cursor read one of the lists, named by part; the work log reads with earlier_cursor.")
+	}
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -1274,27 +1633,23 @@ func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict
 			history = append(history, event)
 		}
 	}
-	whole := store.WholeTask(task)
-	only := before != nil && before != "" // only the log, which then has the whole page
-	budget := store.PageBudget
-	if !only {
-		// A long task leaves less room for its log, a short one more; some of the log always comes.
-		budget = max(store.PageBudget-store.Size(whole), HistoryMin)
+	only := func() py.Dict { // the head of an answer that is one part of the task
+		return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task_id", task.Value("id"))
 	}
-	page, earlier, err := store.Latest(ctx, history, before, budget)
-	if err != nil {
-		return nil, err
-	}
-	withHistory := func(result py.Dict) py.Dict {
+	withHistory := func(result py.Dict, budget int) (py.Dict, error) {
+		page, earlier, err := store.Latest(ctx, history, q.Earlier, budget)
+		if err != nil {
+			return nil, err
+		}
 		result.Set("history", page)
 		result.Set("history_total", int64(len(history)))
 		if earlier != "" {
 			result.Set("earlier_cursor", earlier)
 		}
-		return result
+		return result, nil
 	}
-	if only {
-		return withHistory(py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task_id", task.Value("id"))), nil
+	if onlyLog {
+		return withHistory(only(), store.PageBudget)
 	}
 	elements := elementsOf(data)
 	anchors := []any{}
@@ -1313,14 +1668,97 @@ func GetTask(ctx context.Context, projectID string, taskID, before any) (py.Dict
 		}
 		anchors = append(anchors, entry)
 	}
-	result := withHistory(py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", whole,
-		"anchors", anchors))
 	drift, err := store.TaskDrift(ctx, data, task)
 	if err != nil {
 		return nil, err
 	}
-	if len(drift) > 0 {
-		result.Set("rules_drift", drift)
+	lists := []TaskList{{"anchors", anchors, TaskAnchorsBudget}, {"rules_drift", drift, TaskDriftBudget}}
+	subtasks := []any{}
+	for _, child := range store.Dicts(store.List(data, "tasks")) {
+		if store.Str(child, "parent") == store.Str(task, "id") {
+			subtasks = append(subtasks, taskBrief(child).Set("owner", child.Value("owner")))
+		}
+	}
+	lists = append(lists, TaskList{"subtasks", subtasks, TaskFamilyBudget})
+	relationLists := taskRelations(data, task)
+	lists = append(lists, relationLists...)
+	if q.Beside != nil {
+		more, err := q.Beside(task)
+		if err != nil {
+			return nil, err
+		}
+		lists = append(lists, more...)
+	}
+	if part != "" {
+		var items []any
+		for _, list := range lists {
+			if list.Key == part {
+				items = list.Items
+			}
+		}
+		out := only()
+		out.Set("part", part)
+		return q.Page.Paged(ctx, out, part, items, store.PageBudget)
+	}
+	// The task comes whole, and the work log is promised HistoryMin and its last entry whole. The lists beside the
+	// task share what that leaves, each within its own budget and in its turn, so beside a long task or a long last
+	// entry they are shorter, down to no rows at all. A list that is empty is left out, but for the anchors, which
+	// every answer has.
+	whole := store.WholeTask(task)
+	result := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", whole)
+	fixed := store.Size(result) + q.Reserve + historyAround
+	least := HistoryMin
+	if n := len(history); n > 0 {
+		least = max(least, store.Size(history[n-1])+2)
+	}
+	if parentID := store.Str(task, "parent"); parentID != "" {
+		if parent := store.Item(store.Index(store.List(data, "tasks")), parentID); parent != nil {
+			brief := taskBrief(parent)
+			size := store.Size(brief) + len(`,"parent_task":`)
+			if size <= store.ReadBudget-fixed-least-besideAround {
+				result.Set("parent_task", brief)
+				fixed += size
+			}
+		}
+	}
+	beside := py.NewDict()
+	var cut []string
+	for _, list := range lists {
+		if len(list.Items) == 0 && list.Key != "anchors" {
+			continue
+		}
+		// One row also when it passes the budget of the list, and none when not even the first fits what is left.
+		store.Within(beside, list.Key, list.Items, list.Budget, store.ReadBudget-fixed-least-besideAround-store.Size(beside))
+		if store.Has(beside, list.Key+"_total") {
+			cut = append(cut, t(ctx, "{list} ({count} of {total})", i18n.P{"list": list.Key,
+				"count": len(store.List(beside, list.Key)), "total": len(list.Items)}))
+		}
+	}
+	if len(cut) > 0 {
+		beside.Set("note", t(ctx, "Lists cut to fit the answer: {lists}. get_task with part, the name of a list, gives that list whole, in pages.",
+			i18n.P{"lists": strings.Join(cut, ", ")}))
+	}
+	// A long task leaves less room for its log, a short one more, and so do the lists beside it and what the caller
+	// adds; some of the log always comes.
+	room := store.ReadBudget - fixed - store.Size(beside)
+	result.Set("anchors", beside.Value("anchors"))
+	if _, err := withHistory(result, max(min(store.PageBudget-store.Size(whole), room), HistoryMin)); err != nil {
+		return nil, err
+	}
+	relations := ojson.NewObject()
+	for _, list := range relationLists {
+		if rows, ok := beside.Get(list.Key); ok {
+			relations.Set(list.Key, rows)
+			beside.Delete(list.Key)
+		}
+	}
+	if relations.Len() > 0 {
+		result.Set("relations", relations)
+	}
+	for _, key := range beside.Keys() {
+		if key != "anchors" {
+			result.Set(key, beside.Value(key))
+		}
 	}
 	return result, nil
 }

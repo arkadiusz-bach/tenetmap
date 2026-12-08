@@ -1,0 +1,1646 @@
+/* ==========================================================================
+   The Atlas views (src/atlas/: AtlasViews, WikiView, CodeTreeView, CodeSliceDrawer, HtmlArtifactViewer,
+   ReactFlowViewer): the styles that were inline in their markup. They build on the tokens and the look of
+   theme.css and come right after it (src/app.jsx imports the two in this order), so the cascade is the one
+   they had at the end of theme.css. Keep that order.
+   ========================================================================== */
+
+/* Shared parts of the views */
+.at-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.at-row.wide {
+  gap: 8px;
+}
+
+.at-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.at-tools.wide {
+  gap: 8px;
+}
+
+.at-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.at-fill {
+  flex: 1;
+  min-height: 0;
+}
+
+.at-fill-column {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-cell {
+  min-width: 0;
+  flex: 1;
+}
+
+.at-shrink {
+  min-width: 0;
+}
+
+.at-grow {
+  flex: 1;
+}
+
+.at-no-shrink {
+  flex-shrink: 0;
+}
+
+.at-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-mono {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+}
+
+.at-mono-note {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.at-dim {
+  color: var(--dim);
+}
+
+.at-keep-case {
+  text-transform: none;
+}
+
+.at-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+
+.at-file-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.at-file-path {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-subbar.at-subbar-soft {
+  background: var(--soft);
+}
+
+.at-scroll.at-canvas {
+  background: var(--canvas);
+}
+
+.at-scroll.at-pad {
+  padding: 16px 20px;
+}
+
+.at-empty-note {
+  padding: 32px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-empty-note.roomy {
+  padding: 36px;
+}
+
+.at-icon-btn {
+  padding: 4px;
+  color: var(--dim);
+}
+
+.at-mini-btn {
+  padding: 2px;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.at-mini-btn.link {
+  color: var(--link);
+}
+
+.at-link-btn {
+  text-decoration: none;
+}
+
+.at-btn.at-btn-center {
+  justify-content: center;
+}
+
+.at-btn.compact {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.at-btn.small {
+  font-size: 11px;
+}
+
+.at-btn.tiny {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.at-pill.at-pill-small {
+  margin-left: 6px;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.at-badge.small {
+  font-size: 10px;
+}
+
+.at-input.mono {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+}
+
+.at-input.code {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.at-input.small {
+  height: 27px;
+  font-size: 11.5px;
+}
+
+.at-input.clearable {
+  padding-right: 26px;
+}
+
+.at-input-clear {
+  position: absolute;
+  right: 6px;
+  color: var(--dim);
+  padding: 2px;
+  display: inline-flex;
+}
+
+/* The search icon of a field sits at its left edge; the icon of the clear button stays inside its button. */
+.at-input-wrap .at-input-clear svg {
+  position: static;
+}
+
+.at-check {
+  font-size: 12px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* A choice from a list (ChoiceButton): the shared Menu opens under it. */
+.at-btn.at-choice {
+  max-width: 280px;
+  color: var(--ink);
+}
+
+.at-btn.at-choice[aria-expanded='true'] {
+  background: var(--soft);
+}
+
+.at-btn.at-choice svg {
+  color: var(--dim);
+}
+
+.at-choice-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-btn.at-choice.mono {
+  height: 28px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+}
+
+.at-btn.at-choice-kind {
+  width: 110px;
+  justify-content: space-between;
+}
+
+.at-table-head.soft {
+  background: var(--soft);
+}
+
+.at-table-head.caps {
+  text-transform: uppercase;
+}
+
+.at-table-head.warn {
+  background: var(--warn-bg);
+}
+
+.at-table-head.next {
+  border-top: 1px solid var(--line);
+}
+
+.at-table-note {
+  padding: 14px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-row-split {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.at-row-btn {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Code tree and the code of a file */
+.at-tree-filter {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.at-tree-filter .at-input {
+  width: 100%;
+}
+
+.at-tree-list {
+  flex: 1;
+  overflow: auto;
+  padding: 6px;
+}
+
+.at-tree-item.at-tree-dir {
+  color: var(--ink);
+}
+
+.at-tree-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.at-tree-name.dir {
+  gap: 5px;
+}
+
+.at-tree-chevron {
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.at-tree-dir-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-tree-count {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10px;
+  color: var(--dim);
+}
+
+.at-code-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.at-code-meta {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.at-code-empty {
+  padding: 32px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-code-focus {
+  background: var(--warn-bg);
+}
+
+.at-rail-list {
+  padding: 6px;
+}
+
+.at-rail-list.symbols {
+  max-height: 48%;
+  overflow: auto;
+}
+
+.at-rail-list.symbols.short {
+  max-height: 32%;
+}
+
+.at-rail-list.uses {
+  max-height: 30%;
+  overflow: auto;
+}
+
+.at-rail-note {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-rail-note.small {
+  font-size: 11.5px;
+}
+
+.at-rail-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.at-tree-item.at-symbol {
+  padding-left: 8px;
+  gap: 4px;
+}
+
+/* The symbol's name and kind: the button that jumps to its line. */
+.at-symbol-jump {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  text-align: left;
+}
+
+.at-symbol-name {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--ink);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-symbol-kind {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10px;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.at-tree-item.at-use {
+  padding: 4px 8px;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.at-use-place {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--link);
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.at-use-kind {
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.at-use-in {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.at-use-text {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--ink);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-tree-item.at-import {
+  padding-left: 8px;
+  color: var(--link);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+}
+
+/* The drawer with a slice of the code */
+.at-slice-refs {
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px 14px;
+}
+
+.at-slice-refs-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.at-slice-refs-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.at-slice-hide {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.at-slice-refs-empty {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+.at-slice-refs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.at-tree-item.at-slice-ref {
+  padding: 4px 6px;
+  height: auto;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.at-slice-ref-head {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.at-slice-ref-place {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--link);
+}
+
+.at-badge.at-slice-ref-kind {
+  font-size: 9.5px;
+}
+
+.at-slice-ref-text {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-slice-body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px 0;
+  background: var(--canvas);
+}
+
+.at-slice-note {
+  padding: 16px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-slice-note.error {
+  color: var(--danger-ink);
+}
+
+/* An HTML artifact */
+.at-html-viewer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.at-html-viewer.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--bg);
+}
+
+.at-subbar.at-html-bar {
+  justify-content: space-between;
+  padding: 6px 14px;
+  height: auto;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.at-badge.at-html-sandbox {
+  margin-left: 4px;
+}
+
+/* The artifact is a page of its own: it gets a page's white canvas in both themes, as in a tab of its own. */
+.at-html-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 420px;
+  border: 0;
+  background: #fff;
+}
+
+.at-scroll.at-html-source {
+  padding: 16px;
+  background: var(--canvas);
+  flex: 1;
+}
+
+.at-html-source pre {
+  margin: 0;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink);
+}
+
+/* Nodes and the inspector of a React Flow graph */
+.react-flow__handle.at-rf-handle {
+  width: 7px;
+  height: 7px;
+  background: var(--line-strong);
+  border-color: var(--surface);
+}
+
+.at-rf-node-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.at-rf-node-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.at-rf-kind-icon {
+  display: inline-flex;
+}
+
+.at-rf-kind-icon svg {
+  flex-shrink: 0;
+}
+
+.at-rf-node-label {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-rf-node-badge {
+  font-size: 10px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.at-rf-node-subtitle {
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-rf-node-text {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.at-rf-members {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+
+.at-rf-member {
+  font-size: 10px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-rf-member.method {
+  color: var(--ink);
+}
+
+.at-rf-more {
+  font-size: 10px;
+  color: var(--dim);
+}
+
+.at-rf-inspector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.at-rf-inspector-head h3 {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.at-rf-inspector-body {
+  padding: 14px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.at-rf-inspector-body p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.at-rf-inspector-body pre {
+  margin: 0;
+  font-size: 11px;
+}
+
+.at-rf-inspector-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+
+.at-rf-code {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.at-rf-code-path {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+/* Wiki: the reader of a document */
+.at-wiki-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.at-rail-left.at-wiki-rail {
+  width: 236px;
+}
+
+.at-tree-item.at-wiki-rail-doc {
+  padding-left: 8px;
+}
+
+.at-wiki-rail-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.at-wiki-drift-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn-ink);
+  flex-shrink: 0;
+}
+
+.at-scroll.at-wiki-reader {
+  padding: 24px 32px;
+}
+
+.at-wiki-note {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-wiki-page {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.at-wiki-inline-graph-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.at-wiki-hint {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.at-wiki-inline-graph-body {
+  height: 340px;
+}
+
+.at-wiki-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.at-wiki-meta-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+}
+
+.at-wiki-meta-key {
+  color: var(--dim);
+}
+
+.at-rail-right.at-wiki-outline {
+  width: 256px;
+}
+
+.at-wiki-outline-body {
+  padding: 14px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.at-wiki-outline-hint {
+  font-size: 11.5px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+/* Wiki: the list, the search and the map of relations */
+.at-subbar.at-wiki-bar {
+  flex-wrap: wrap;
+}
+
+.at-wiki-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.at-wiki-search {
+  width: 290px;
+}
+
+.at-wiki-search .at-input {
+  width: 100%;
+}
+
+/* The colours of the map's node kinds (ReactFlowViewer's ACCENT_BY_KIND): data, the same in both themes. */
+.at-swatch.service {
+  background: #0f4c81;
+}
+
+.at-swatch.class {
+  background: #047857;
+}
+
+.at-swatch.decision {
+  background: #b45309;
+}
+
+.at-swatch.module {
+  background: #33658a;
+}
+
+.at-wiki-legend-count {
+  margin-left: auto;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.at-wiki-empty {
+  padding: 40px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-center.at-wiki-results {
+  max-width: 860px;
+  padding: 20px 24px;
+}
+
+.at-wiki-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-wiki-no-hits {
+  padding: 36px 20px;
+  text-align: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.at-wiki-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.at-wiki-hit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.at-wiki-hit-title {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.at-wiki-path {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-wiki-doc-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.at-wiki-doc-title {
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-wiki-lines {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+  min-width: 58px;
+  text-align: right;
+}
+
+/* Repository: binding a repository */
+.at-bind-icon {
+  color: var(--dim);
+  margin: 0 auto 10px;
+}
+
+.at-bind-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.at-bind-text {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 16px;
+}
+
+.at-bind-form {
+  display: flex;
+  gap: 8px;
+}
+
+.at-bind-form .at-input {
+  flex: 1;
+}
+
+.at-bind-error {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--danger-ink);
+}
+
+/* Artifacts */
+.at-art-title {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-art-meta {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 12px;
+}
+
+.at-art-meta p {
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.at-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.at-scroll.at-art-diagram {
+  padding: 24px;
+}
+
+.at-art-diagram-body {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.at-scroll.at-art-report {
+  padding: 28px 32px;
+}
+
+.at-prose.at-art-prose {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.at-art-filter {
+  width: 210px;
+}
+
+.at-art-filter .at-input {
+  width: 100%;
+}
+
+.at-art-intro {
+  margin-bottom: 18px;
+}
+
+/* An artifact a link asked for that the project does not have, over the list. */
+.at-art-missing {
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  font-size: 12.5px;
+}
+
+.at-art-intro h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.at-art-intro p {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.at-bind-box.at-art-empty {
+  margin: 24px 0;
+}
+
+.at-art-empty-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.at-art-empty p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.at-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+/* Code anchors of a rule or a map element */
+.at-anchors {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.at-anchors-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.at-anchors-head h4 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.at-anchor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.at-anchor-form-row {
+  display: flex;
+  gap: 6px;
+}
+
+.at-anchors-empty {
+  font-size: 11.5px;
+  color: var(--dim);
+  margin: 4px 0 0;
+}
+
+.at-anchor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.at-anchor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+
+.at-anchor-path {
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Graphs and code: the search bar, the diff of branches and the anchors */
+.at-subbar.at-search-bar {
+  height: auto;
+  padding: 8px 18px;
+  flex-wrap: wrap;
+}
+
+.at-search-q {
+  flex: 1;
+  min-width: 200px;
+}
+
+.at-search-prefix {
+  width: 185px;
+}
+
+.at-diff-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.at-diff-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.at-diff-title {
+  font-size: 13px;
+}
+
+.at-arrow {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.at-diff-summary {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.at-anchor-target {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.at-anchor-target .at-badge {
+  margin-right: 6px;
+}
+
+.at-anchor-target .at-badge.warn {
+  margin: 0 0 0 6px;
+}
+
+.at-anchor-target.small {
+  font-size: 12px;
+}
+
+.at-anchor-target.small .at-badge {
+  margin-right: 5px;
+}
+
+.at-anchor-link {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--accent);
+  margin-top: 2px;
+}
+
+.at-anchor-link.small {
+  font-size: 11px;
+  text-align: left;
+  word-break: break-all;
+}
+
+.at-anchor-note {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.at-change-name {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.at-change-mark {
+  margin-right: 6px;
+  color: var(--warn-ink);
+}
+
+.at-change-mark.added {
+  color: var(--ok-ink);
+}
+
+.at-change-mark.removed {
+  color: var(--danger-ink);
+}
+
+.at-change-kind {
+  color: var(--dim);
+  margin-left: 8px;
+}
+
+.at-change-place {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.at-file-row {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  gap: 8px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.at-anchor-box {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.at-anchor-box-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Graphs and code: the repository map */
+.at-stack.at-repomap {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.at-repomap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.at-repomap-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.at-repomap-title {
+  font-size: 14px;
+}
+
+.at-repomap-stats {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.at-repomap-text {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow: auto;
+}
+
+.at-repomap-files {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.at-repomap-file {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.at-repomap-file-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.at-repomap-path {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--link);
+  text-align: left;
+}
+
+.at-repomap-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.at-repomap-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.at-repomap-symbol {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+
+/* Graphs and code: a graph with the references of its symbol */
+.at-refs-panel {
+  border-top: 1px solid var(--line);
+  padding: 10px 16px;
+  max-height: 210px;
+  overflow: auto;
+  background: var(--soft);
+}
+
+.at-refs-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+.at-refs-empty {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-refs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.at-doc-row.at-ref-row {
+  height: auto;
+  padding: 5px 10px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.at-ref-place {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--link);
+  flex-shrink: 0;
+}
+
+.at-ref-text {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--ink);
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-mmd-panel {
+  border-top: 1px solid var(--line);
+  padding: 14px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+/* Graphs and code: the symbols and the matches of a search; the results of the project search */
+.at-search-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.at-search-column.first {
+  border-right: 1px solid var(--line);
+}
+
+.at-search-note {
+  padding: 24px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.at-doc-row.at-hit-row {
+  height: auto;
+  padding: 9px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.at-doc-row.at-hit-row.symbol {
+  gap: 3px;
+  cursor: pointer;
+}
+
+.at-doc-row.at-hit-row.result {
+  padding: 10px 16px;
+}
+
+.at-hit-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.at-hit-open {
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.at-hit-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.at-hit-signature {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.at-hit-place {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--link);
+}
+
+.at-hit-code {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.at-hit-title {
+  font-size: 12.5px;
+}
+
+.at-hit-snippet {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.at-hit-mark {
+  background: var(--warn-bg);
+  color: var(--ink);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.at-cmdk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.at-cmdk-input {
+  flex: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.at-cmdk-input:focus-visible {
+  outline: none;
+}
+
+.at-cmdk-results {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.at-cmdk-note {
+  padding: 28px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+/* Commits */
+.at-commit {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.at-commit-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.at-commit-sha {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  color: var(--link);
+}
+
+.at-commit-subject {
+  font-size: 13px;
+}
+
+.at-commit-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}

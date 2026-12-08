@@ -1,0 +1,250 @@
+/* The Triage page (src/tasks/TriagePage.jsx). Every class starts with tr-; colours come from the theme's variables
+   only, so both themes work. */
+
+/* Triage: the queue on the left, the selected task on the right, one line between them; stacked under 900 px. */
+.tr-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 1fr);
+  border-top: 1px solid var(--line);
+}
+.tr-list {
+  min-width: 0;
+}
+.tr-side {
+  min-width: 0;
+  border-left: 1px solid var(--line);
+}
+.tr-detail {
+  position: sticky;
+  top: 0;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  color: var(--ink);
+  font-size: 13px;
+}
+/* The focus ring of a row takes the whole row, the creator and the age included: the row's button stops before
+   them. */
+.tr-list .tk-row:has(.tk-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tr-list .tk-open:focus-visible {
+  outline: none;
+}
+.tr-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+/* The empty state takes the focus after the last decision. */
+.tr-empty {
+  border-radius: 8px;
+}
+.tr-empty:focus {
+  outline: none;
+}
+.tr-empty:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.tr-row-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tr-row-by {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Where the list is narrow the creator is the avatar (its name in the tooltip and for screen readers), so the title
+   keeps its room. */
+@media (max-width: 1279px) and (min-width: 901px) {
+  .tr-row-by {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.tr-row-age {
+  min-width: 40px;
+  color: var(--dim);
+  font-size: 11px;
+  text-align: right;
+}
+
+.tr-detail-head {
+  display: grid;
+  gap: 4px;
+}
+.tr-detail-id,
+.tr-link-id {
+  color: var(--muted);
+  font: 11.5px 'IBM Plex Mono', ui-monospace, monospace;
+}
+.tr-detail-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.tr-detail-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tr-detail-props {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 12px;
+}
+.tr-prop-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.tr-split-btn {
+  display: inline-flex;
+  gap: 1px;
+}
+/* The theme rounds every button with an important rule (src/atlas/theme.css) that reads --btn-radius: the two
+   halves of the split button ask for square inner corners through it. */
+.tr-split-btn > .btn:first-child {
+  --btn-radius: 6px 0 0 6px;
+}
+.tr-split-btn > .tr-split-more {
+  --btn-radius: 0 6px 6px 0;
+  padding-right: 6px;
+  padding-left: 6px;
+}
+.tr-actions .btn[aria-disabled='true'],
+.tr-decline .btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+.tr-problem {
+  margin: 8px 0 0;
+  color: var(--danger-ink);
+  font-size: 12px;
+}
+.tr-decline form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tr-reason {
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.tr-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tr-text {
+  margin-top: 16px;
+}
+.tr-none {
+  margin: 16px 0 0;
+  color: var(--muted);
+}
+.tr-block {
+  margin-top: 16px;
+}
+.tr-block-head {
+  margin: 0 0 6px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tr-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+}
+.tr-link:hover:not(:disabled) {
+  background: var(--hover);
+}
+.tr-link:disabled {
+  color: var(--muted);
+}
+.tr-link > svg,
+.tr-link-id {
+  flex: none;
+}
+.tr-link > svg {
+  color: var(--muted);
+}
+.tr-link-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-open-line {
+  margin: 20px 0 0;
+  font-size: 12px;
+}
+.tr-open-line .textbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 900px) {
+  .tr-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-list {
+    max-height: 45dvh;
+    overflow-y: auto;
+  }
+  .tr-side {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .tr-detail {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 16px 4px 24px;
+  }
+}

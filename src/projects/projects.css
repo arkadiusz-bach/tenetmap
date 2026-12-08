@@ -1,0 +1,1439 @@
+/* The project pages: the overview of a project, Cycles and the workspace's Projects with its timeline
+   (src/projects). Every class starts with pj-, so the theme in atlas/theme.css, which restyles older classes with
+   !important, never reaches these by accident. Colours come from the theme's variables only (src/atlas/theme.css,
+   the status colours of src/shell/shell.css), so both themes work; a project's own colour arrives as --pj-color and
+   is only ever mixed with the surface. No shadows: a part is a line or a border, never a lifted box. */
+
+.pj-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  white-space: nowrap;
+}
+
+.pj-page {
+  min-width: 0;
+}
+.pj-loading {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pj-body {
+  padding: 12px 16px;
+}
+.pj-muted {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pj-fill {
+  flex: 1 1 auto;
+}
+.pj-count {
+  flex: none;
+  min-width: 36px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pj-empty-line {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Buttons of the pages' own: a link-like name, a property in the header, a category, a step. */
+.pj-link {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pj-link:hover {
+  text-decoration: underline;
+}
+.pj-link:focus-visible,
+.pj-prop:focus-visible,
+.pj-cat:focus-visible,
+.pj-step:focus-visible,
+.pj-text-button:focus-visible,
+.pj-more:focus-visible,
+.pj-sort:focus-visible,
+.pj-tl-bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* An update takes the focus only from the page (the first one "Show older updates" showed). */
+.pj-update:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* --- small parts (parts.jsx, ProgressBar.jsx, DateField.jsx) --------------------------------------------------- */
+
+.pj-stage-icon {
+  display: inline-flex;
+  flex: none;
+}
+.pj-health-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dim);
+}
+.pj-health-dot.ok {
+  background: var(--ok-ink);
+}
+.pj-health-dot.warn {
+  background: var(--warn-ink);
+}
+.pj-health-dot.danger {
+  background: var(--danger-ink);
+}
+
+.pj-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pj-icon.normal {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+}
+.pj-icon.small {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+.pj-icon.long {
+  font-size: 8px;
+  letter-spacing: -0.02em;
+}
+.pj-icon.small.long {
+  font-size: 6px;
+}
+.pj-icon.colored {
+  border-color: color-mix(in srgb, var(--pj-color) 45%, var(--surface));
+  background: color-mix(in srgb, var(--pj-color) 16%, var(--surface));
+  color: color-mix(in srgb, var(--pj-color) 80%, var(--ink));
+}
+
+.pj-bar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+  vertical-align: middle;
+}
+.pj-bar.small {
+  width: 64px;
+  height: 4px;
+}
+.pj-bar-done {
+  height: 100%;
+  background: var(--st-done);
+}
+.pj-bar-started {
+  height: 100%;
+  background: var(--st-progress);
+  opacity: 0.5;
+}
+
+.pj-prop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pj-prop:hover,
+.pj-prop[aria-expanded='true'] {
+  border-color: var(--line);
+  background: var(--hover);
+}
+.pj-prop.empty {
+  color: var(--dim);
+}
+.pj-prop svg {
+  flex: none;
+  color: var(--muted);
+}
+.pj-prop-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pj-date-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.pj-date-input,
+.pj-input {
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.pj-date-input {
+  height: 28px;
+  font-size: 12px;
+}
+textarea.pj-input {
+  height: auto;
+  min-height: 52px;
+  padding: 6px 8px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.pj-date-input:focus-visible,
+.pj-input:focus-visible {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+:root[data-theme='dark'] .pj-date-input,
+:root[data-theme='dark'] .pj-input[type='date'] {
+  color-scheme: dark;
+}
+
+.pj-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.pj-confirm-text {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+.btn.pj-danger {
+  border-color: var(--danger-border) !important;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+.btn.pj-danger:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: var(--danger-ink) !important;
+  background: var(--danger-bg);
+}
+
+/* --- forms (MilestoneForm, CycleForm, the update, the look of the project) ------------------------------------- */
+
+.pj-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+/* A form inside the box of an inline editor (the milestone form): its fields as the box lays them out, and the
+   editor's question about unsaved changes under them, in the box. */
+.pj-form-body {
+  display: grid;
+  gap: 8px;
+}
+.pj-form > .tw-leave {
+  margin-top: 0;
+}
+.pj-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pj-grow {
+  flex: 1 1 220px;
+}
+.pj-date-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-problem {
+  margin: 0;
+  color: var(--danger-ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pj-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* --- status updates (Updates.jsx) -------------------------------------------------------------------------------- */
+
+.pj-health-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pj-health-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pj-health-option.on {
+  border-color: var(--line-strong);
+  background: var(--accentbg);
+  color: var(--ink);
+  font-weight: 500;
+}
+.pj-health-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.pj-health-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pj-update {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pj-update-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 12px;
+}
+.pj-update-author {
+  color: var(--ink);
+  font-weight: 500;
+}
+.pj-update-time {
+  color: var(--dim);
+}
+.pj-update-delete {
+  margin-left: auto;
+}
+.pj-update-text {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.pj-update-iteration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  color: var(--ink);
+}
+.pj-update-iteration p {
+  margin: 0;
+}
+.pj-update-report {
+  font-size: 12px;
+}
+.pj-more {
+  display: block;
+  margin: 8px 16px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pj-more:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* --- milestones (Milestones.jsx) --------------------------------------------------------------------------------- */
+
+.pj-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pj-ms {
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pj-ms-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  font-size: 13px;
+}
+.pj-ms-mark {
+  flex: none;
+  color: var(--muted);
+}
+.pj-ms-name {
+  font-weight: 500;
+}
+.pj-ms-date {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pj-ms-date.late {
+  color: var(--danger-ink);
+}
+.pj-ms-desc {
+  margin: 0 0 8px 21px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* --- the overview (ProjectOverview.jsx) -------------------------------------------------------------------------- */
+
+.pj-overview {
+  max-width: 920px;
+}
+.pj-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.pj-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pj-about {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+/* A control whose request is on its way (a part of the about card, the button of a delete): it shows what the server
+   has until the reload, and takes no edit or press meanwhile. */
+.pj-page button[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+.pj-text-button {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+.pj-text-button:hover {
+  background: var(--hover);
+}
+.pj-text-button.empty {
+  color: var(--dim);
+}
+.pj-summary {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pj-summary-input {
+  width: 100%;
+  font-size: 14px;
+}
+.pj-props {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.pj-props-gap {
+  width: 8px;
+}
+.pj-arrow {
+  flex: none;
+  color: var(--dim);
+}
+.pj-description {
+  position: relative;
+  min-width: 0;
+  padding: 4px 36px 4px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.pj-description:hover {
+  background: var(--hover);
+}
+.pj-description-edit {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.pj-description-form {
+  display: grid;
+  gap: 8px;
+}
+.pj-description-form .pj-form-actions {
+  justify-content: flex-start;
+}
+.pj-look .pj-icon-input {
+  width: 88px;
+  text-align: center;
+}
+.pj-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pj-swatch {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--pj-color);
+  outline: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+.pj-swatch.none {
+  background: linear-gradient(135deg, transparent 44%, var(--dim) 44% 56%, transparent 56%), var(--surface);
+}
+.pj-swatch.on {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.pj-swatch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.pj-swatch:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pj-setup {
+  margin: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.pj-setup .pj-setup-title {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pj-setup-text {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pj-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pj-step {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pj-step:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+}
+.pj-step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accentbg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pj-step-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+.pj-step-text b {
+  font-weight: 600;
+}
+.pj-step-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pj-setup .pj-form {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.pj-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pj-progress .pj-bar {
+  flex: 1 1 auto;
+  width: auto;
+}
+.pj-percent {
+  flex: none;
+  min-width: 36px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pj-progress-text {
+  margin: 8px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+.pj-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pj-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pj-cat:hover:not(:disabled),
+.pj-cat[aria-expanded='true'] {
+  border-color: var(--line-strong);
+  background: var(--hover);
+}
+.pj-cat:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.pj-cat-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pj-cycle-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.pj-cycle-line > svg {
+  flex: none;
+  color: var(--muted);
+}
+.pj-cycle-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-cycle-number {
+  font-weight: 600;
+}
+.pj-cycle-name {
+  margin-left: 6px;
+}
+.pj-cycle-line .pj-bar {
+  width: 96px;
+}
+
+/* --- Cycles (CyclesPage.jsx) ------------------------------------------------------------------------------------- */
+
+.pj-cycle {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pj-cycle-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 13px;
+}
+.pj-cycle-open {
+  max-width: 100%;
+}
+.pj-cycle-dates {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pj-cycle-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.pj-cycle-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: 8px;
+}
+.pj-cycle-progress {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 6px;
+  min-width: 0;
+  max-width: 440px;
+}
+.pj-cycle-numbers {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-burnup {
+  flex: none;
+  width: 140px;
+  height: 36px;
+  overflow: visible;
+}
+.pj-burnup-scope {
+  fill: none;
+  stroke: var(--dim);
+  stroke-dasharray: 3 2;
+  stroke-width: 1.25;
+}
+.pj-burnup-done {
+  fill: none;
+  stroke: var(--st-done);
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+.pj-burnup-area {
+  fill: var(--st-done);
+  opacity: 0.14;
+}
+.pj-burnup-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.pj-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pj-group-count {
+  color: var(--dim);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Projects and the timeline (ProjectsPage.jsx, Timeline.jsx) ------------------------------------------------- */
+
+.pj-table-wrap {
+  overflow-x: auto;
+}
+/* The name has the room the other columns leave, and never less than about 160 px (the least width of the table less
+   theirs): it goes first, the others are cut short with their whole text in a tooltip. */
+.pj-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.pj-table th {
+  height: 32px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pj-table td {
+  height: 40px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pj-table th:first-child,
+.pj-table td:first-child {
+  padding-left: 16px;
+}
+.pj-table th:last-child,
+.pj-table td:last-child {
+  padding-right: 16px;
+}
+.pj-table tbody tr {
+  cursor: pointer;
+}
+.pj-table tbody tr:hover {
+  background: var(--hover);
+}
+.pj-table .pj-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pj-col-name {
+  width: auto;
+}
+.pj-col-status {
+  width: 100px;
+}
+.pj-col-health {
+  width: 100px;
+}
+.pj-col-lead {
+  width: 96px;
+}
+.pj-col-target {
+  width: 88px;
+}
+.pj-col-progress {
+  width: 92px;
+}
+.pj-col-open {
+  width: 64px;
+}
+.pj-col-waiting {
+  width: 78px;
+}
+.pj-table .pg-chip {
+  max-width: 100%;
+}
+.pj-table .pj-bar.small {
+  width: 36px;
+}
+.pj-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pj-sort:hover,
+.pj-sort.on {
+  color: var(--ink);
+}
+.pj-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pj-cell > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pj-name {
+  font-weight: 500;
+}
+.pj-key {
+  flex: none;
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pj-late {
+  color: var(--danger-ink);
+}
+.pj-waiting {
+  color: var(--dim);
+}
+.pj-waiting.some {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --pj-tl-label is the width of the names column, its padding and border included: the column and the box of the
+   month lines and today's line take it, so the lines start where the tracks of the bars and marks do. --pj-tl-month
+   is the least width of a month. */
+.pj-tl {
+  --pj-tl-label: 180px;
+  --pj-tl-month: 72px;
+}
+.pj-tl-scroll {
+  max-height: 62vh;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+.pj-tl-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pj-tl-inner {
+  position: relative;
+  min-width: calc(var(--pj-tl-label) + var(--pj-months, 6) * var(--pj-tl-month));
+}
+.pj-tl-row {
+  display: flex;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line);
+}
+/* Over the rows, from the bottom: the month lines, the bars, today's line and the marks, the sticky names, and the
+   sticky month header over all of them. */
+.pj-tl-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  min-height: 28px;
+  background: var(--soft);
+}
+.pj-tl-label {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  box-sizing: border-box;
+  flex: 0 0 var(--pj-tl-label);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px 0 16px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+}
+.pj-tl-head .pj-tl-label {
+  background: var(--soft);
+}
+.pj-tl-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pj-tl-month {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 7px 0 0 6px;
+  overflow: hidden;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* The month lines and today's line over the rows, from where the tracks start (no stacking context of their own: the
+   bars lie over the month lines, today's line over the bars, and the sticky names and months over all of them). */
+.pj-tl-lines {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--pj-tl-label);
+  pointer-events: none;
+}
+.pj-tl-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid var(--line);
+}
+.pj-tl-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 0;
+  border-left: 2px solid var(--danger-ink);
+}
+.pj-tl-bar {
+  position: absolute;
+  top: 8px;
+  z-index: 1;
+  height: 16px;
+  min-width: 4px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--pj-color, var(--st-progress)) 55%, var(--surface));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pj-color, var(--st-progress)) 18%, var(--surface));
+  cursor: pointer;
+}
+/* A bar that runs past an edge of the scale (a date years away): open on that side, square and dashed. */
+.pj-tl-bar.cut-start {
+  border-left-style: dashed;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.pj-tl-bar.cut-end {
+  border-right-style: dashed;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.pj-tl-fill {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--pj-color, var(--st-progress)) 50%, var(--surface));
+}
+.pj-tl-mark {
+  position: absolute;
+  top: 11px;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+.pj-tl-undated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-tl-undated-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+/* The close of an iteration (CompleteIteration.jsx): a modal of its own, sized as the app's questions. */
+dialog.pj-complete {
+  width: min(560px, calc(100vw - 32px));
+  padding: 0;
+}
+.pj-complete form {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 16px;
+}
+.pj-complete-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pj-complete-stats,
+.pj-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+.pj-complete-stats > div,
+.pj-stat {
+  display: grid;
+  gap: 2px;
+}
+.pj-complete-stats dt,
+.pj-stat dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-complete-stats dd,
+.pj-stat dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pj-stat-more {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+/* The lines under a number: the carried tasks by where they went. */
+.pj-stat .pj-stat-split {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pj-stat-split ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pj-complete-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.pj-complete-to .pj-prop {
+  border-color: var(--line);
+}
+.pj-complete-tasks {
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  list-style: none;
+}
+.pj-complete-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 4px 3px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+}
+.pj-complete-task:first-child {
+  border-top: none;
+}
+.pj-complete-id {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-complete-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pj-complete-place {
+  flex: none;
+  max-width: 45%;
+}
+
+/* The report of an iteration (IterationReport.jsx). */
+.pj-report-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-report .pj-stats {
+  padding: 4px 0 18px;
+}
+.pj-chart {
+  display: grid;
+  gap: 4px;
+  max-width: 760px;
+  margin: 0;
+  padding: 12px 0 4px;
+}
+.pj-chart-unit,
+.pj-chart-values,
+.pj-chart-days {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pj-chart-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+}
+/* The labels of the values line up with the lines of the chart: 8 px from its top and its bottom (PAD). */
+.pj-chart-values {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2.5px 0;
+  line-height: 11px;
+  text-align: right;
+}
+.pj-chart-days {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pj-burndown {
+  display: block;
+  width: 100%;
+  height: 200px;
+  overflow: visible;
+}
+.pj-bd-grid,
+.pj-bd-axis {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.pj-bd-grid {
+  stroke: var(--line);
+}
+.pj-bd-axis {
+  stroke: var(--line-strong);
+}
+.pj-bd-ideal {
+  fill: none;
+  stroke: var(--dim);
+  stroke-dasharray: 6 4;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.pj-bd-remaining {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+  vector-effect: non-scaling-stroke;
+}
+/* A dot: a line of no length with round ends, which keeps its size however the chart is stretched. */
+.pj-bd-added {
+  fill: none;
+  stroke: var(--warn-ink);
+  stroke-linecap: round;
+  stroke-width: 8;
+  vector-effect: non-scaling-stroke;
+}
+.pj-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pj-chart-legend > span::before {
+  display: inline-block;
+  width: 16px;
+  border-top: 2px solid var(--accent);
+  content: '';
+}
+.pj-chart-legend > .pj-legend-ideal::before {
+  border-top: 2px dashed var(--dim);
+}
+.pj-chart-legend > .pj-legend-added::before {
+  width: 8px;
+  height: 8px;
+  border: none;
+  border-radius: 50%;
+  background: var(--warn-ink);
+}
+.pj-days {
+  width: 100%;
+  max-width: 560px;
+  margin-top: 12px;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pj-days caption {
+  padding-bottom: 6px;
+  color: var(--muted);
+  text-align: left;
+}
+.pj-days th,
+.pj-days td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.pj-days thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.pj-days th:first-child {
+  text-align: left;
+}
+.pj-days tbody th {
+  font-weight: 400;
+}
+.pj-velocity {
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.pj-velocity-row {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.pj-velocity-name,
+.pj-velocity-value {
+  white-space: nowrap;
+}
+.pj-velocity-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pj-velocity-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--soft);
+}
+.pj-velocity-bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--st-done);
+}
+.pj-velocity-average {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pj-dest {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .pj-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pj-tl {
+    --pj-tl-label: 140px;
+    --pj-tl-month: 64px;
+  }
+}

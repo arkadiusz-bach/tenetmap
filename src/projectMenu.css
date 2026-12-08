@@ -49,11 +49,11 @@
 }
 .project-menu-list .danger-item,
 .boardtitle .project-menu-list .danger-item svg {
-  color: #c0362c;
+  color: var(--danger-ink);
 }
 .project-menu-list .danger-item:hover,
 .project-menu-list .danger-item:focus-visible {
-  background: rgba(192, 54, 44, 0.1);
+  background: var(--danger-bg);
 }
 .delete-confirm-name {
   font-family: ui-monospace, monospace;

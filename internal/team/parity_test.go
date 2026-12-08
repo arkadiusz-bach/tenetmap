@@ -76,7 +76,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return EditTask(ctx, project, arg("task_id"), arg("actor"), arg("values"), arg("expected_updated_at"))
 	case "move_task":
 		return MoveTask(ctx, project, arg("task_id"), arg("actor"), arg("status"), arg("before"), or(a, "feedback", ""),
-			arg("expected_updated_at"))
+			arg("duplicate_of"), arg("expected_updated_at"))
 	case "review_task":
 		return ReviewTask(ctx, project, arg("task_id"), arg("actor"), arg("decision"), or(a, "feedback", ""),
 			arg("expected_updated_at"))
@@ -108,7 +108,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "check_item":
 		return CheckItem(ctx, project, arg("task_id"), arg("actor"), arg("item_id"), arg("done"), py.Truthy(arg("owner")))
 	case "get_task":
-		return GetTask(ctx, project, arg("task_id"), nil)
+		return GetTask(ctx, project, arg("task_id"), TaskRead{})
 	case "ask_owner":
 		return AskOwner(ctx, project, arg("actor"), arg("question"), arg("request_id"), Question{
 			ElementID: arg("element_id"), TaskID: arg("task_id"), Options: arg("options"), Context: arg("context")})
