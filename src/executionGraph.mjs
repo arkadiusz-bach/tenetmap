@@ -1,6 +1,7 @@
 import { meetingEnds, stepAddress, threadOf } from './system.mjs';
 
 export const DEFAULT_EXECUTION_STYLE = 'lanes';
+export const documentedAsPlanned = ({ life, v }) => life ? life === 'planned' : v === 'plan' || v === 'brak';
 
 const geometry = {
   cards: { width: 202, height: 49, column: 50, row: 47, radius: 9 },
@@ -70,7 +71,9 @@ export function scenarioExecution(ix, scenario) {
 }
 
 export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
-  const { width: CARD, height: CARD_HEIGHT, column: COLUMN_GAP, row: ROW_GAP, radius } = geometry[style];
+  const composed = Boolean(fn?.phases?.length);
+  const sizes = composed ? { width: 238, height: 42, column: 52, row: 20, radius: 8 } : geometry[style];
+  const { width: CARD, height: CARD_HEIGHT, column: COLUMN_GAP, row: ROW_GAP, radius } = sizes;
   const path = (points) => svgPath(points, radius);
   const steps = fn?.steps || [];
   const addresses = steps.map((_, i) => stepAddress(fn, i));
@@ -125,20 +128,19 @@ export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
     places.get(to) <= places.get(from) || places.get(to) - places.get(from) > 1);
   const tracks = new Map(outerLinks.map((edge, i) => [edge, i]));
   const side = outerLinks.length ? 72 + 9 * (outerLinks.length - 1) : 0;
-  const phaseGutter = phaseRows.size ? 108 : 0;
-  const localWidth = columns * CARD + (columns - 1) * COLUMN_GAP + INSET * 2 + side + phaseGutter;
+  const localWidth = columns * CARD + (columns - 1) * COLUMN_GAP + INSET * 2 + side;
   const threadGap = style === 'lanes' ? 100 : 68;
   const spawnAt = localWidth + threadGap;
   const remoteWidth = CARD + INSET * 2;
   const width = localWidth + (handoffs.length ? remoteWidth + threadGap : 0) + INSET * 2;
   const phaseStarts = [...phaseRows.values()];
-  const topAt = (row) => TOP + row * (CARD_HEIGHT + ROW_GAP) + phaseStarts.filter((start) => start <= row).length * 34;
+  const topAt = (row) => TOP + row * (CARD_HEIGHT + ROW_GAP) + phaseStarts.filter((start) => start <= row).length * 46;
   const height = topAt(bottom) + CARD_HEIGHT + INSET * 2;
   const local = [...rows.values()].flatMap((items) => {
     const span = items.length * CARD + (items.length - 1) * COLUMN_GAP;
     return items.map((item, i) => ({
       ...item, width: CARD, height: CARD_HEIGHT,
-      x: INSET + phaseGutter + (localWidth - phaseGutter - side - span) / 2 + i * (CARD + COLUMN_GAP),
+      x: INSET + (localWidth - side - span) / 2 + i * (CARD + COLUMN_GAP),
       y: topAt(item.row),
     }));
   });
@@ -171,7 +173,9 @@ export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
         return { ...edge, d: path([[x, y], [x, startY], [track, startY], [track, arrival], ...end]), bend: true, backward: loop };
       }
       const mid = y + (endY - y) / 2;
-      return { ...edge, d: path([[x, y], [x, mid], [endX, mid], [endX, endY - 4]]), x: endX, y: mid - 8 };
+      const withinPhase = composed && from.step.phase === to.step.phase && !edge.label && x === endX;
+      return { ...edge, d: path([[x, y], [x, mid], [endX, mid], [endX, endY - (withinPhase ? 0 : 4)]]),
+        x: endX, y: mid - 8, withinPhase };
     }),
     ...launched.map((item) => {
       const from = positions.get(item.from);
@@ -191,7 +195,11 @@ export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
   return {
     local, launched, arrows, height: Math.max(height, ...launched.map((node) => node.y + CARD_HEIGHT + INSET * 2)),
     width, localWidth, remoteX: spawnAt + INSET, remoteWidth,
-    phases: (fn?.phases || []).map((phase) => ({ fn: phase, y: topAt(phaseRows.get(phase.id)) - 15 })),
+    phases: (fn?.phases || []).map((phase) => {
+      const y = topAt(phaseRows.get(phase.id)) - 41;
+      const last = Math.max(...local.filter((node) => node.step.phase === phase.id).map((node) => node.y + node.height));
+      return { fn: phase, x: INSET + 7, y, width: localWidth - 14, height: last - y + 7 };
+    }),
     thread: fn && threadOf(ix, fn.svc, fn.th),
   };
 }

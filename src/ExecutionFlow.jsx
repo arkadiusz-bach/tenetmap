@@ -1,9 +1,10 @@
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, CircleDot, PanelRightOpen, Play, Split } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, CircleDot, Layers, PanelRightOpen, Play, Split } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
+import ComposedSequence from './ComposedSequence.jsx';
 import { describe, functionMessages, threadOf } from './system.mjs';
-import { DEFAULT_EXECUTION_STYLE, executionGraph, executionTrace } from './executionGraph.mjs';
+import { DEFAULT_EXECUTION_STYLE, documentedAsPlanned, executionGraph, executionTrace } from './executionGraph.mjs';
 import './executionFlow.css';
 import './executionStyleCards.css';
 import './executionStyleLanes.css';
@@ -19,7 +20,6 @@ const typeLabel = (type) => ({
   decision: t('Condition'), terminal: t('Outcome'), handoff: t('Thread launch'),
 })[type];
 const draftLabel = (mark) => ({ added: t('new'), changed: t('changed'), removed: t('removed') })[mark];
-const documentedAsPlanned = ({ life, v }) => life ? life === 'planned' : v === 'plan' || v === 'brak';
 
 function comparisonStyle() {
   const name = new URLSearchParams(location.search).get('flowStyle');
@@ -36,11 +36,11 @@ function cardLines(name, max = 22) {
   return [title.slice(0, position), rest.length > max ? rest.slice(0, max - 1) + '…' : rest];
 }
 
-function Card({ item, selected, title, mark, muted, type, style, onPath, onPick }) {
-  const lines = cardLines(title, style === 'cards' || style === 'focus' ? 23 : 22);
+function Card({ item, selected, title, mark, muted, type, style, composed, onPath, onPick }) {
+  const lines = cardLines(title, composed ? 28 : style === 'cards' || style === 'focus' ? 23 : 22);
   const Icon = symbols[type];
-  const leading = style === 'cards' ? 40 : style === 'focus' ? 33 : 11;
-  const label = style === 'lanes' ? typeLabel(type) : null;
+  const leading = composed ? 34 : style === 'cards' ? 40 : style === 'focus' ? 33 : 11;
+  const label = !composed && style === 'lanes' ? typeLabel(type) : null;
   const middle = item.y + item.height / 2;
   const firstLine = label ? middle + 2 - (lines.length - 1) * 3 : middle + (lines.length === 1 ? 4 : -4);
   return (
@@ -62,6 +62,8 @@ function Card({ item, selected, title, mark, muted, type, style, onPath, onPick 
       {type !== 'terminal' && type !== 'handoff' && <circle className="ex-port" cx={item.x + item.width / 2} cy={item.y + item.height} r="2.5" />}
       {label && <text className="ex-node-type" x={item.x + leading} y={item.y + 13}>{label}</text>}
       {draftLabel(mark) && <circle className="ex-draft-dot" cx={item.x + item.width - 9} cy={item.y + 9} r="3" />}
+      {composed && item.step && <line className="ex-node-rule" x1={item.x + 10} x2={item.x + item.width - 10}
+        y1={item.y + item.height} y2={item.y + item.height} />}
       {lines.map((line, i) => <text className="ex-node-title" key={i}
         x={item.x + leading} y={firstLine + i * 16}>{line}</text>)}
     </g>
@@ -85,8 +87,8 @@ function Arrow({ edge, marker, style, active, related }) {
   const pillWidth = label.length * 6.3 + 14;
   return (
     <g>
-      <path className={['ex-edge', edge.spawn && 'is-spawn', related && 'is-related', active && 'is-active'].filter(Boolean).join(' ')}
-        d={edge.d} markerEnd={`url(#${marker}${edge.spawn || active ? '-spawn' : ''})`}>
+      <path className={['ex-edge', edge.spawn && 'is-spawn', edge.withinPhase && 'is-within-phase', related && 'is-related', active && 'is-active'].filter(Boolean).join(' ')}
+        d={edge.d} markerEnd={edge.withinPhase ? undefined : `url(#${marker}${edge.spawn || active ? '-spawn' : ''})`}>
         {label && <title>{label}</title>}
       </path>
       {pinned && <>
@@ -103,7 +105,8 @@ function Details({ ix, fn, item, mark, extra, onDetails, onEnter, back, onBack }
   const { address, target, meeting, step } = item;
   const detailAddress = meeting ? 's-' + meeting.id : address;
   const d = describe(ix, detailAddress);
-  const thread = target ? threadOf(ix, target.svc, target.th) : threadOf(ix, fn.svc, fn.th);
+  const context = target || d?.fn || fn;
+  const thread = threadOf(ix, context.svc, context.th);
   const calls = step ? functionMessages(d?.fn || fn, d?.number) : [];
   const phase = step?.phase ? ix.fn.get(step.phase) : null;
   const transitions = Array.isArray(step?.next) ? step.next.filter((connection) => connection?.label) : [];
@@ -190,13 +193,15 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
       }
     }
   }, [navigation?.restored]);
-  const item = [...model.local, ...model.launched].find((node) => node.address === selected) || model.local[0];
+  const externalStep = scenario?.sequence && selected ? describe(ix, selected) : null;
+  const externalItem = externalStep?.kind === 'step' ? { address: selected, step: externalStep.step } : null;
+  const item = [...model.local, ...model.launched].find((node) => node.address === selected) || externalItem || model.local[0];
   const scenarioKey = scenario?.key;
   const scrolls = scenario?.scrolls;
   function rememberScroll() {
     if (!scrolls || !canvas.current) return;
     const { scrollLeft: left, scrollTop: top } = canvas.current;
-    scrolls.set(scenarioKey, { left, top });
+    scrolls.set(scenarioKey, { left, top, address: item?.address });
   }
   function showStep(address, focus = false) {
     const viewport = canvas.current;
@@ -209,7 +214,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
   useLayoutEffect(() => {
     if (!scrolls || !canvas.current) return;
     const saved = scrolls.get(scenarioKey);
-    if (saved) canvas.current.scrollTo(saved.left, saved.top);
+    if (saved?.address === item?.address) canvas.current.scrollTo(saved.left, saved.top);
     else if (item && scenario.step) showStep(item.address);
   }, [scrolls, scenarioKey]);
   const following = scenario?.outcome?.from === item?.address ? scenario?.outcome?.next : undefined;
@@ -273,28 +278,33 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
       </div>
       {model.local.length ? (
         <div className="ex-body">
-          <div className="ex-canvas" ref={canvas} id={graphId} role="region" aria-label={t('Execution diagram')}
+          <div className={'ex-canvas' + (scenario?.sequence ? ' is-sequence' : '')} ref={canvas} id={graphId}
+            role="region" aria-label={t(scenario?.sequence ? 'Sequence' : 'Execution diagram')}
             onScroll={scrolls ? rememberScroll : undefined}>
-            <svg className="ex-graph" width={model.width} height={model.height} viewBox={`0 0 ${model.width} ${model.height}`}
+            {scenario?.sequence ? <ComposedSequence ix={ix} selected={item?.address} onStep={pickStep} {...scenario.sequence} /> : <svg className="ex-graph" width={model.width} height={model.height} viewBox={`0 0 ${model.width} ${model.height}`}
               style={{ '--ex-graph-width': model.width + 'px' }} aria-label={fn.n}>
               <defs>
-                <marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                <marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={scenario ? 5 : 7} markerHeight={scenario ? 5 : 7} orient="auto">
                   <path d="M0 0L8 4L0 8Z" fill="var(--ex-wire, var(--sys-wire))" />
                 </marker>
-                <marker id={marker + '-spawn'} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                <marker id={marker + '-spawn'} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={scenario ? 5 : 7} markerHeight={scenario ? 5 : 7} orient="auto">
                   <path d="M0 0L8 4L0 8Z" fill="var(--ex-active, var(--sys-focus))" />
                 </marker>
               </defs>
               <Lane x={16} width={model.localWidth} height={model.height} title={model.thread?.n || fn.n} />
               {model.launched.length > 0 && <Lane x={model.remoteX} width={model.remoteWidth}
                 height={model.height} title={t('Separate threads')} alt />}
-              {model.phases.map(({ fn: part, y }) => {
+              {model.phases.map(({ fn: part, x, y, width, height }) => {
                 const planned = documentedAsPlanned(part);
-                const title = planned ? part.n + ' · ' + t('Planned') : part.n;
+                const entry = [part.entry, planned ? t('Planned') : null].filter(Boolean).join(' · ');
                 return <g className="ex-phase" key={part.id} data-ex-phase={part.id}>
-                  <title>{title}</title>
-                  <line className="ex-phase-rule" x1="27" y1={y + 6} x2="221" y2={y + 6} />
-                  <text className="ex-phase-title" x="27" y={y}>{title}</text>
+                  <title>{[part.n, entry].filter(Boolean).join(' · ')}</title>
+                  <rect className="ex-phase-box" x={x} y={y} width={width} height={height} rx="9" />
+                  <rect className="ex-phase-accent" x={x + 9} y={y + 9} width="23" height="23" rx="6" />
+                  <Layers className="ex-phase-icon" x={x + 13.5} y={y + 13.5} width="14" height="14" />
+                  <text className="ex-phase-title" x={x + 40} y={y + (entry ? 17 : 25)}>{cardLines(part.n, 27)[0]}</text>
+                  {entry && <text className="ex-phase-entry" x={x + 40} y={y + 31}>{cardLines(entry, 36)[0]}</text>}
+                  <line className="ex-phase-rule" x1={x + 9} y1={y + 37} x2={x + width - 9} y2={y + 37} />
                 </g>;
               })}
               {model.arrows.map((edge) => <Arrow key={edge.from + ':' + edge.to} edge={edge} marker={marker} style={style}
@@ -303,13 +313,13 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                 const type = node.step.dec || node.step.next?.length > 1 ? 'decision'
                   : Array.isArray(node.step.next) && node.step.next.length === 0 ? 'terminal' : i === 0 ? 'start' : 'step';
                 return <Card key={node.address} item={node} selected={item?.address === node.address} title={node.step.n}
-                  type={type} style={style} onPath={trace.nodes.has(node.address)} muted={ctx.lit && !ctx.lit.has(node.address)}
+                  type={type} style={style} composed={Boolean(scenario)} onPath={trace.nodes.has(node.address)} muted={ctx.lit && !ctx.lit.has(node.address)}
                   mark={markFor(node)} onPick={() => pickStep(node.address)} />;
               })}
               {model.launched.map((node) => <Card key={node.address} item={node} selected={item?.address === node.address}
-                title={node.target.n} type="handoff" style={style} onPath={trace.nodes.has(node.address)}
+                title={node.target.n} type="handoff" style={style} composed={Boolean(scenario)} onPath={trace.nodes.has(node.address)}
                 mark={markFor(node)} onPick={() => pickStep(node.address)} />)}
-            </svg>
+            </svg>}
           </div>
           <Details key={item?.address} ix={ix} fn={fn} item={item} mark={item && markFor(item)} onDetails={ctx.select} onEnter={enter}
             extra={item && scenario?.renderStep(item.address, revealStep, rememberScroll)} back={Boolean(navigation?.back)} onBack={navigation?.back} />

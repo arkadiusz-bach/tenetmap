@@ -81,7 +81,7 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
         )}
         <div className="scenario-message-result" aria-live="polite">
           {selected?.description && <p>{selected.description}</p>}
-          {!detail && step?.text && <Markdown className="scenario-message-step">{step.text}</Markdown>}
+          {!embedded && !detail && step?.text && <Markdown className="scenario-message-step">{step.text}</Markdown>}
           {next && (
             <button type="button" className="scenario-message-next" onClick={() => onOpen(next.address)}>
               <ArrowRight size={14} aria-hidden="true" />
