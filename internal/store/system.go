@@ -145,6 +145,9 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	if err := checkUnitValues(ctx, units); err != nil {
 		return nil, nil, err
 	}
+	if err := checkExecutionFlow(ctx, units); err != nil {
+		return nil, nil, err
+	}
 	if err := checkScenarioDetails(ctx, units); err != nil {
 		return nil, nil, err
 	}

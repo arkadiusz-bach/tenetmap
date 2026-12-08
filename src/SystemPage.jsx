@@ -2265,7 +2265,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   };
   const setFilters = (next) => setHashQuery(withSel(writeFilters(next), listed ? selParam : null));
   // The panel slides over the page. A selection on a wide architecture canvas can put it on the clearer side.
-  const routeSelection = route.startsWith('t-') ? route : listed ? selParam : null;
+  const routeSelection = listed ? selParam : null;
   const [sel, setSelected] = useState(routeSelection);
   const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || routeSelection));
   const [leftPanel, setLeftPanel] = useState(false);
@@ -2957,7 +2957,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
-              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={activeMessage ? goFromMessage : go}
+              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Sequence }} route={route} ctx={ctx} go={activeMessage ? goFromMessage : go}
                 info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
                 tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} /><WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>
