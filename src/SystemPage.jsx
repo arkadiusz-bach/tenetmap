@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
   Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
@@ -19,7 +19,7 @@ import SystemTree from './SystemTree.jsx';
 import ScenarioMessage from './ScenarioMessage.jsx';
 import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
 import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
-import { diagramLevel, enterMarkAt } from './systemTree.mjs';
+import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
@@ -417,7 +417,8 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
     if (!cv || !el) return;
     const v = z.current;
     const fitting = v.fit;
-    const overlayHeader = full && !(cv.closest('.scenario-sequence') && matchMedia('(max-width: 760px)').matches);
+    const narrowSequence = cv.closest('.scenario-sequence') && matchMedia('(max-width: 760px)').matches;
+    const overlayHeader = full && !narrowSequence;
     if (fitting) {
       const cw = cv.clientWidth;
       if (!overview && !full) {
@@ -442,7 +443,9 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
         if (arrow.width * k + 32 <= cv.clientWidth)
           v.tx = Math.max(16 - arrow.x * k, Math.min(v.tx, cv.clientWidth - 16 - (arrow.x + arrow.width) * k));
         const top = overlayHeader ? 72 : 24;
-        const bottom = Math.max(top, cv.clientHeight - 55);
+        const detail = narrowSequence && cv.closest('.sys-page')?.querySelector('.scenario-message');
+        const panelTop = detail ? detail.getBoundingClientRect().top - cv.getBoundingClientRect().top - 14 : cv.clientHeight;
+        const bottom = Math.max(top, Math.min(cv.clientHeight - 55, panelTop));
         v.ty = Math.max(top - arrow.y * k, Math.min(v.ty, bottom - (arrow.y + arrow.height) * k));
       }
     }
@@ -577,9 +580,9 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
   );
 }
 
-const Arrowhead = ({ id, fill = 'var(--muted)' }) => (
+const Arrowhead = ({ id, fill = 'var(--sys-wire)', size = 7 }) => (
   <defs>
-    <marker id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth={size} markerHeight={size} orient="auto-start-reverse">
       <path d="M0,0L10,5L0,10z" fill={fill} />
     </marker>
   </defs>
@@ -667,24 +670,38 @@ function SvgWork({ x, y, entry, w = 190 }) {
 
 // ---------- the overview: services as blocks, exchanges as arrows
 function Overview({ ix, ctx }) {
-  const exchanges = ix.exchanges.map((x) => {
+  const marker = useId();
+  const trace = architectureTrace(ix, ctx.sel);
+  const labels = useMemo(() => architectureLabels(ix.services, ix.exchanges), [ix]);
+  const exchanges = [...ix.exchanges].sort((a, b) => Number(trace.links.has(a.id)) - Number(trace.links.has(b.id))).map((x) => {
     const pts = x.pts || [];
     if (pts.length < 2) return null;
     const d = 'M' + pts.map((p) => p.join(',')).join('L');
-    const lp = x.lp || [(pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2];
-    const w1 = x.pr || '';
-    const w2 = short(x.w || '', 30);
-    const W = Math.max(w1.length, w2.length) * 6.1 + 16;
+    const label = labels.get(x.id);
+    const related = trace.links.has(x.id);
+    const arrow = `url(#${marker}${related ? '-focus' : ''})`;
+    const edge = pick(x.id, { ...ctx, open: null });
+    const description = describe(ix, x.id);
+    const title = [description?.title, x.pr, x.w].filter(Boolean).join(' · ');
     return (
-      <g key={x.id} {...pick(x.id, { ...ctx, open: null })}>
-        <path d={d} className="arr" markerEnd="url(#sys-ah)" markerStart={x.both ? 'url(#sys-ah)' : undefined} />
-        <path d={d} stroke="transparent" strokeWidth="14" fill="none" />
-        <g className="near">
-          <rect className="lbl" x={lp[0] - W / 2} y={lp[1] - 17} width={W} height="34" rx="6" />
-          <text x={lp[0]} y={lp[1] - 3} textAnchor="middle" fontSize="11" fontWeight="600">{w1}</text>
-          <text x={lp[0]} y={lp[1] + 11} textAnchor="middle" fontSize="10.5" className="mut">{w2}</text>
-          <SvgWork x={lp[0] + W / 2 + 4} y={lp[1] - 30} entry={ctx.work?.get(x.id)} />
-        </g>
+      <g key={x.id} {...edge} className={edge.className + (related ? ' sys-trace' : '')}
+        role="button" tabIndex={0} aria-label={title} aria-pressed={ctx.sel === x.id}
+        onKeyDown={(ev) => {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          ev.preventDefault();
+          edge.onClick(ev);
+        }}>
+        <title>{title}</title>
+        <path d={d} className="arr" markerEnd={arrow} markerStart={x.both ? arrow : undefined} />
+        <path d={d} className="sys-exchange-hit" stroke="transparent" strokeWidth="16" fill="none" />
+        {label && (
+          <g className="near sys-exchange-label">
+            <rect className="lbl" x={label.x} y={label.y} width={label.w} height={label.h} rx="5" />
+            <text x={label.x + label.w / 2} y={label.y + label.h / 2} dominantBaseline="central"
+              textAnchor="middle" fontSize="12" fontWeight="600">{label.text}</text>
+            <SvgWork x={label.x + label.w} y={label.y - 20} entry={ctx.work?.get(x.id)} />
+          </g>
+        )}
       </g>
     );
   });
@@ -700,7 +717,7 @@ function Overview({ ix, ctx }) {
       procs.push(<text key={p.id + 'n'} x={s.x + 18} y={y + 4} fontSize="11" className="mut mono near">{p.n}</text>);
       y += 12;
       const ph = threads.length * (s.id === 'srv' ? 70 : Math.min(52, (s.h - 90) / Math.max(1, threads.length)));
-      procs.push(<rect key={p.id + 'r'} x={s.x + 14} y={y} width={s.w - 28} height={ph + 8} rx="8" fill="none" stroke="var(--line)" className="near" />);
+      procs.push(<rect key={p.id + 'r'} x={s.x + 14} y={y} width={s.w - 28} height={ph + 8} rx="8" className="near sys-process-outline" />);
       y += 6;
       const rh = ph / Math.max(1, threads.length);
       for (const th of threads) {
@@ -725,10 +742,18 @@ function Overview({ ix, ctx }) {
     const functions = threads.reduce((n, th) => n + (th.f || []).length, 0);
     // The mark that goes inside sits in the top right corner of the block, clear of the threads below its header.
     const enters = Boolean(ctx.enter) && isProgram(s) && threads.length > 0;
+    const address = 'u-' + s.id;
+    const card = pick(address, { ...ctx, open: isProgram(s) ? ctx.open : null });
     return (
-      <g key={s.id} {...pick('u-' + s.id, { ...ctx, open: isProgram(s) ? ctx.open : null })}>
-        <rect className={'box' + boxClass(describe(ix, 'u-' + s.id))} x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12}
-          strokeDasharray={ext || lib ? '6 5' : undefined} style={ext ? { fill: 'var(--soft)' } : undefined} />
+      <g key={s.id} {...card} className={card.className + (trace.services.has(s.id) ? ' sys-related' : '')}>
+        <rect className={'box' + (ext ? ' external' : '') + boxClass(describe(ix, address))}
+          x={s.x} y={s.y} width={s.w} height={s.h} rx={ext ? 22 : 12} strokeDasharray={ext || lib ? '6 5' : undefined}
+          role="button" tabIndex={0} aria-label={s.n} aria-pressed={ctx.sel === address}
+          onKeyDown={(ev) => {
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            ev.preventDefault();
+            card.onClick(ev);
+          }} />
         {!ext && <rect x={s.x} y={s.y} width="6" height={s.h} rx="3" fill={colorOf(s.id)} />}
         <text className="near" x={s.x + 18} y={s.y + 28} fontSize={ext ? 15 : 17} fontWeight="700">{s.n}</text>
         <text className="near mut" x={s.x + 18} y={s.y + 46} fontSize="11.5">{short(s.tech || '', Math.floor(s.w / 6.2))}</text>
@@ -751,8 +776,9 @@ function Overview({ ix, ctx }) {
   const H = Math.max(300, ...ix.services.filter((s) => s.x != null).map((s) => s.y + s.h + 60));
   return (
     <PanCanvas width={W} height={H} overview resetKey="overview">
-      <Arrowhead id="sys-ah" />
-      <g style={{ color: 'var(--muted)' }}>{exchanges}</g>
+      <Arrowhead id={marker} />
+      <Arrowhead id={marker + '-focus'} fill="var(--sys-focus)" size={5} />
+      <g>{exchanges}</g>
       {blocks}
     </PanCanvas>
   );
@@ -764,16 +790,20 @@ function ServiceDiagram({ ix, s, process, ctx }) {
   if (!processes.length) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
   const CW = 230, GAP = 56, CH = 70, CG = 18, TOP = 70, L = 30;
   const pos = new Map();
+  const selectedFunctions = new Set();
   let maxY = TOP + 26;
   let columns = 0;
   const groups = processes.map((p) => {
     const first = columns;
+    const processSelected = ctx.sel === 'p-' + s.id + '-' + p.id;
     const lanes = (p.threads || []).map((th, i) => {
       const x = L + (first + i) * (CW + GAP);
+      const threadSelected = ctx.sel === 't-' + s.id + '-' + th.id;
       (th.f || []).forEach((f, j) => {
         const y = TOP + j * (CH + CG);
         pos.set(f, { x, y });
         maxY = Math.max(maxY, y + CH);
+        if (processSelected || threadSelected || ctx.sel === 'f-' + f) selectedFunctions.add(f);
       });
       return { th, x };
     });
@@ -783,25 +813,41 @@ function ServiceDiagram({ ix, s, process, ctx }) {
   });
   const W = L * 2 + columns * (CW + GAP) - GAP;
   const H = maxY + 36;
-  const meetings = ix.sync.filter((y) => meetingEnds(ix, y).every((f) => f?.svc === s.id && pos.has(f.id)));
+  const meetings = ix.sync.flatMap((meeting) => {
+    const ends = meetingEnds(ix, meeting);
+    return ends.every((f) => f?.svc === s.id && pos.has(f.id)) ? [{ meeting, ends }] : [];
+  });
+  const tracedMeetings = new Set();
+  const relatedFunctions = new Set(selectedFunctions);
+  for (const { meeting, ends } of meetings) {
+    if (ctx.sel === 's-' + meeting.id || ends.some((f) => selectedFunctions.has(f.id))) {
+      tracedMeetings.add(meeting.id);
+      ends.forEach((f) => relatedFunctions.add(f.id));
+    }
+  }
   return (
     <PanCanvas width={W} height={H} resetKey={process ? 'p-' + s.id + '-' + process.id : 'u-' + s.id} focusLane={ctx.focusLane}>
       {groups.map(({ p, lanes, left, width }) => (
         <g key={p.id} {...pick('p-' + s.id + '-' + p.id, ctx)}>
           <title>{p.n}</title>
-          <rect x={left} y="8" width={width} height={H - 16} rx="12" fill="none" stroke="var(--line)" />
+          <rect className="sys-service-frame" x={left} y="8" width={width} height={H - 16} rx="12" />
           <text x={left + 12} y="28" fontSize="12" className="mut mono">{short(p.n || p.id, Math.floor((width - 24) / 7.5))}</text>
           {!lanes.length && <text x={left + 12} y="59" fontSize="12" className="mut">{t('This part has no threads of its own.')}</text>}
         </g>
       ))}
       {groups.flatMap(({ lanes }) => lanes).map(({ th, x }) => {
         const a = 't-' + s.id + '-' + th.id;
+        const lane = pick(a, { ...ctx, open: null });
+        const related = ctx.sel !== a && (th.f || []).some((id) => relatedFunctions.has(id));
         return (
           <g key={th.id}>
-            <g {...pick(a, { ...ctx, open: null })}>
+            <g {...lane} className={lane.className + (related ? ' sys-related' : '')}>
               <title>{th.n}{th.par ? ' · ' + t('Concurrent executions') : ''}</title>
-              <rect className="lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
-              <text x={x} y="58" fontSize="14" fontWeight="700">{short(th.n || th.id, 26)}{th.par ? ' ⫴' : ''}</text>
+              <rect className="lane sys-service-lane" x={x - 10} y="38" width={CW + 20} height={H - 56} rx="10" />
+              <rect className="sys-service-lane-head" x={x - 10} y="38" width={CW + 20} height="27" rx="8" />
+              {th.par && <path className="sys-service-lane-icon" aria-hidden="true"
+                d={`M${x},48h10m-3,-3l3,3l-3,3m3,4h-10m3,-3l-3,3l3,3`} />}
+              <text x={x + (th.par ? 17 : 0)} y="58" fontSize="14" fontWeight="700">{short(th.n || th.id, th.par ? 24 : 26)}</text>
               <SvgWork x={x + CW + 6} y="42" entry={ctx.work?.get(a)} />
             </g>
             {(th.f || []).map((f) => {
@@ -809,9 +855,10 @@ function ServiceDiagram({ ix, s, process, ctx }) {
               const p = pos.get(f);
               if (!F) return null;
               const count = tasksAt(ix, ctx.tasks, 'f-' + f, true).length;
+              const card = pick('f-' + f, ctx);
               return (
                 <g key={f}>
-                  <g {...pick('f-' + f, ctx)}>
+                  <g {...card} className={card.className + (ctx.sel !== 'f-' + f && relatedFunctions.has(f) ? ' sys-related' : '')}>
                     <title>{F.entry ? t('Entry point:') + ' ' + F.entry : F.n}</title>
                     <rect className={'box' + boxClass(describe(ix, 'f-' + f))} x={p.x} y={p.y} width={CW} height={CH} rx="9" />
                     <rect x={p.x} y={p.y} width="5" height={CH} rx="2" fill={colorOf(s.id)} />
@@ -830,20 +877,31 @@ function ServiceDiagram({ ix, s, process, ctx }) {
           </g>
         );
       })}
-      {meetings.map((y, k) => {
-        const pa = pos.get(y.a[1]);
-        const pb = pos.get(y.b[1]);
+      {meetings.map(({ meeting: y, ends }, k) => {
+        const [pa, pb] = ends.map((f) => pos.get(f.id));
         const [A, B] = pa.x < pb.x ? [pa, pb] : [pb, pa];
         const sameLane = A.x === B.x;
         const ya = A.y + CH / 2 + 8, yb = B.y + CH / 2 - 8;
         const mx = sameLane ? A.x + CW + 15 : (A.x + CW + B.x) / 2, my = (ya + yb) / 2;
+        const address = 's-' + y.id;
+        const connector = pick(address, { ...ctx, open: null });
+        const path = `M${A.x + CW},${ya}H${mx}V${yb}H${sameLane ? B.x + CW : B.x}`;
+        const label = [y.k, y.t].filter(Boolean).join(' · ') || t('Meeting point of threads');
         return (
-          <g key={y.id} {...pick('s-' + y.id, { ...ctx, open: null })}>
-            <title>{y.k ? y.k + ' · ' + y.t : y.t}</title>
-            <path className="sys-sync" d={`M${A.x + CW},${ya}H${mx}V${yb}H${sameLane ? B.x + CW : B.x}`} />
+          <g key={y.id} {...connector} className={connector.className + ' sys-service-meeting' + (tracedMeetings.has(y.id) ? ' sys-trace' : '')}
+            role="button" tabIndex={0} aria-label={label} aria-pressed={ctx.sel === address}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                connector.onClick(ev);
+              }
+            }}>
+            <title>{label}</title>
+            <path className="sys-sync" d={path} />
+            <path className="sys-sync-hit" d={path} />
             <rect className="syncd" x={mx - 11} y={my - 11} width="22" height="22" transform={`rotate(45 ${mx} ${my})`} />
-            <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fontWeight="700" className="red">{k + 1}</text>
-            <SvgWork x={mx + 12} y={my - 30} entry={ctx.work?.get('s-' + y.id)} />
+            <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fontWeight="700" className="sys-sync-number">{k + 1}</text>
+            <SvgWork x={mx + 12} y={my - 30} entry={ctx.work?.get(address)} />
           </g>
         );
       })}
@@ -858,15 +916,19 @@ function Activity({ ix, f, focus, ctx }) {
   const W = L + lanes.length * LW + 16;
   const H = TOP + (f.steps || []).length * RH + 14;
   const cx = (i) => L + Math.max(0, lanes.indexOf(f.steps[i].lane)) * LW + LW / 2;
+  const addresses = f.steps.map((_, i) => stepAddress(f, i));
+  const selected = addresses.indexOf(ctx.sel);
+  const active = selected === -1 ? (focus || 0) - 1 : selected;
   return (
-    <PanCanvas width={W} height={H} resetKey={'a-' + f.id + '-' + (focus || 0)}>
-      <Arrowhead id="sys-ah3" />
+    <PanCanvas width={W} height={H} resetKey={'a-' + f.id}>
+      <Arrowhead id="sys-ah3" fill="var(--sys-wire)" />
+      <Arrowhead id="sys-ah3-trace" fill="var(--sys-focus)" />
       {lanes.map((l, i) => {
         const x = L + i * LW;
         const p = ix.participants[l] || { n: l };
         return (
           <g key={l}>
-            <rect className={i % 2 ? 'lane2' : 'lane'} x={x} y="6" width={LW} height={H - 12} rx="6" />
+            <rect className={'sys-activity-lane ' + (i % 2 ? 'lane2' : 'lane')} x={x} y="6" width={LW} height={H - 12} rx="6" />
             <text x={x + LW / 2} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{p.n}</text>
             <text x={x + LW / 2} y="42" textAnchor="middle" fontSize="10.5" className="mut">{p.s}</text>
           </g>
@@ -875,19 +937,27 @@ function Activity({ ix, f, focus, ctx }) {
       {f.steps.map((s, i) => {
         if (!i) return null;
         const x1 = cx(i - 1), y1 = TOP + (i - 1) * RH + BH, x2 = cx(i), y2 = TOP + i * RH;
-        return <path key={'e' + i} className="arr" d={`M${x1},${y1}V${(y1 + y2) / 2}H${x2}V${y2 - 2}`} markerEnd="url(#sys-ah3)" />;
+        const trace = active === i - 1 || active === i;
+        return (
+          <g key={'e' + i} className={trace ? 'sys-trace' : undefined}>
+            <path className="arr" d={`M${x1},${y1}V${(y1 + y2) / 2}H${x2}V${y2 - 2}`} markerEnd={trace ? 'url(#sys-ah3-trace)' : 'url(#sys-ah3)'} />
+          </g>
+        );
       })}
       {f.steps.map((s, i) => {
-        const a = stepAddress(f, i);
+        const a = addresses[i];
         const x = cx(i) - BW / 2, y = TOP + i * RH;
         const count = tasksAt(ix, ctx.tasks, a).length;
-        const on = ctx.sel === a || focus === i + 1;
+        const on = active === i;
+        const related = active >= 0 && Math.abs(active - i) === 1;
         const cut = s.n.length > 21 ? s.n.lastIndexOf(' ', 21) : -1;
         const name = cut > 0 ? [s.n.slice(0, cut), short(s.n.slice(cut + 1), 22)] : [short(s.n, 22)];
         const props = pick(a, ctx);
         return (
-          <g key={a} {...props} className={props.className + (on ? ' sel' : '')} opacity={focus && focus !== i + 1 ? 0.45 : 1}>
-            <rect className={'box' + boxClass(describe(ix, a)) + (on ? ' hi' : '')} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
+          <g key={a} {...props} className={props.className + (on && selected < 0 ? ' sel' : '') + (related ? ' sys-related' : '')}
+            opacity={focus && !on && !related ? 0.55 : 1}>
+            <title>{s.n}</title>
+            <rect className={'box' + boxClass(describe(ix, a))} x={x} y={y} width={BW} height={BH} rx={s.dec ? 4 : 10} />
             <text x={x + 10} y={y + 16} fontSize="10.5" className="mut">
               {i + 1}{s.dec ? ' · ◇ ' + short(s.dec, 16) : ''}{s.sync ? ' · ◆' : ''}
             </text>
@@ -905,6 +975,8 @@ function Activity({ ix, f, focus, ctx }) {
 
 // ---------- a sequence: a lane for each participant, the calls grouped by the step that makes them
 function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, cameraStore, activeMessage, onMessage, selectedOutcome }) {
+  const marker = useId();
+  const focusMarker = marker + '-focus';
   const G = 140, TOP = 64, RH = 40;
   const LW = Math.max(140, Math.min(lw, (ctx.width - 60 - G - 20) / Math.max(1, lanes.length)));
   const xi = Object.fromEntries(lanes.map((l, i) => [l, G + i * LW + LW / 2]));
@@ -912,7 +984,9 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
   const H = TOP + messages.length * RH + 30;
   // An outcome explains the selected exchange. Later messages on the main path may never run on this branch.
   // Keep the original canvas dimensions so switching an outcome or returning from its cause preserves the camera.
-  const end = selectedOutcome ? messages.indexOf(activeMessage) + 1 : messages.length;
+  const activeIndex = messages.indexOf(activeMessage);
+  const focusY = TOP + activeIndex * RH + 14;
+  const end = selectedOutcome && activeIndex >= 0 ? activeIndex + 1 : messages.length;
   const bottom = TOP + end * RH;
   const groups = [];
   for (let i = 0; i < end; ) {
@@ -923,14 +997,17 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
   }
   return (
     <PanCanvas width={W} height={H} resetKey={resetKey} cameraStore={cameraStore} focusMessage={activeMessage?.number}>
-      <Arrowhead id="sys-ah4" fill="var(--ink)" />
+      <Arrowhead id={marker} fill="var(--sys-wire, var(--ink))" />
+      <Arrowhead id={focusMarker} fill="var(--sys-focus, var(--accent))" />
       {lanes.map((l) => {
         const x = xi[l];
         const p = ix.participants[l] || { n: l };
+        const connected = activeIndex >= 0 && (activeMessage.from === l || activeMessage.to === l);
         return (
-          <g key={l}>
+          <g key={l} className={'sys-sequence-participant' + (connected ? ' is-connected' : '')}>
             <line className="life" x1={x} y1={TOP - 12} x2={x} y2={selectedOutcome ? bottom : H - 8} />
-            <rect className="box" x={x - LW / 2 + 8} y="8" width={LW - 16} height="42" rx="8" style={{ stroke: colorOf(p.svc) }} />
+            {connected && <line className="life sys-sequence-focus" x1={x} y1={TOP - 12} x2={x} y2={focusY} />}
+            <rect className="box" x={x - LW / 2 + 8} y="8" width={LW - 16} height="42" rx="8" style={{ '--participant-border': colorOf(p.svc) }} />
             <text x={x} y="26" textAnchor="middle" fontSize="12.5" fontWeight="700">{short(p.n, Math.floor(LW / 7.5))}</text>
             <text x={x} y="41" textAnchor="middle" fontSize="10.5" className="mut">{short(p.s || '', Math.floor(LW / 6))}</text>
           </g>
@@ -939,8 +1016,8 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
       {groups.map(([a, b]) => {
         const m = messages[a];
         const y1 = TOP + a * RH - 4, y2 = TOP + (b + 1) * RH - 8;
-        const on = ctx.sel === m.group || (activeMessage && activeMessage.group === m.group);
-        const dim = link && ctx.sel?.startsWith('k-') && !on;
+        const on = ctx.sel === m.group;
+        const dim = link && ctx.sel?.startsWith('k-') && !on && activeMessage?.group !== m.group;
         const props = pick(m.group, ctx);
         return (
           <g key={a} {...props} className={props.className + ' grp' + (on ? ' hi' : '') + (dim ? ' dim' : '')}>
@@ -953,9 +1030,11 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
               const y = TOP + (a + r) * RH + 14;
               const x1 = xi[q.from], x2 = xi[q.to];
               if (x1 == null || x2 == null) return null;
+              const selected = activeMessage === q;
+              const markerEnd = 'url(#' + (selected ? focusMarker : marker) + ')';
               const inspect = onMessage ? {
                 role: 'button', tabIndex: 0, 'aria-label': q.label, 'data-message': q.detail?.id, 'data-seq-number': q.number,
-                'aria-pressed': activeMessage === q,
+                'aria-pressed': selected,
                 onClick: (ev) => { ev.stopPropagation(); onMessage(q); },
                 onDoubleClick: (ev) => ev.stopPropagation(),
                 onKeyDown: (ev) => {
@@ -968,7 +1047,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
                 return (
                   <g key={r} {...inspect}>
                     {hit}
-                    <path className="arr ink" d={`M${x1},${y - 6}h34v14h-30`} markerEnd="url(#sys-ah4)" />
+                    <path className="arr" d={`M${x1},${y - 6}h34v14h-30`} markerEnd={markerEnd} />
                     <text x={x1 + 40} y={y + 4} fontSize="11.5" className="mono">{q.label}</text>
                   </g>
                 );
@@ -976,7 +1055,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
               return (
                 <g key={r} {...inspect}>
                   {hit}
-                  <path className={'arr ink' + (q.reply ? ' ret' : '')} d={`M${x1},${y}H${x2 + (x2 > x1 ? -3 : 3)}`} markerEnd="url(#sys-ah4)" />
+                  <path className={'arr' + (q.reply ? ' ret' : '')} d={`M${x1},${y}H${x2 + (x2 > x1 ? -3 : 3)}`} markerEnd={markerEnd} />
                   <text x={(x1 + x2) / 2} y={y - 5} textAnchor="middle" fontSize="11.5" className={'mono' + (q.alt ? ' alt' : '')}>
                     <title>{q.label}</title>
                     {(q.alt ? t('[no]') + ' ' : '') + (q.label.length > max ? q.label.slice(0, Math.max(6, max - 1)) + '…' : q.label)}

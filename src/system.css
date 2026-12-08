@@ -12,6 +12,14 @@
   --sys-planbg: #e4f4ea;
   --sys-red: #c0392b;
   --sys-hi: #fff1c2;
+  --sys-canvas: #edf2f8;
+  --sys-grid: #c4cfdd;
+  --sys-card: #fff;
+  --sys-card-soft: #f5f7fb;
+  --sys-card-outline: #7688a0;
+  --sys-wire: #526882;
+  --sys-focus: #0759a6;
+  --sys-focus-bg: #e6f1ff;
 }
 :root[data-theme='dark'] {
   --sys-zal: #f0b45a;
@@ -20,6 +28,14 @@
   --sys-planbg: #173226;
   --sys-red: #ff8a7a;
   --sys-hi: #4a3d12;
+  --sys-canvas: #151d29;
+  --sys-grid: #354357;
+  --sys-card: #222c3c;
+  --sys-card-soft: #1d2735;
+  --sys-card-outline: #788ca7;
+  --sys-wire: #a0b2ca;
+  --sys-focus: #95caff;
+  --sys-focus-bg: #263d57;
 }
 
 /* the Structure tree in the sidebar: the rows of the map tree (sidebarExplorer.css), a colour dot for a service */
@@ -215,8 +231,10 @@ main:has(> .sys-page) {
   position: relative;
   height: 300px;
   margin: 6px 0 18px;
-  background: var(--surface);
-  border: solid var(--line);
+  background-color: var(--sys-canvas);
+  background-image: radial-gradient(circle, var(--sys-grid) 0.75px, transparent 0.85px);
+  background-size: 19px 19px;
+  border: solid var(--sys-card-outline);
   border-width: 1px 0;
   overflow: hidden;
   cursor: grab;
@@ -269,12 +287,17 @@ main:has(> .sys-page) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .sys-canvas svg .box {
-  fill: var(--surface);
-  stroke: var(--line);
-  stroke-width: 1.2;
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.15;
+  vector-effect: non-scaling-stroke;
 }
-.sys-canvas svg .box.soft {
-  fill: var(--soft);
+.sys-canvas svg .box.soft,
+.sys-canvas svg .box.external {
+  fill: var(--sys-card-soft);
+}
+.sys-canvas svg .box.external {
+  stroke-dasharray: 4 3;
 }
 .sys-canvas svg .box.hi {
   fill: var(--sys-hi);
@@ -295,28 +318,40 @@ main:has(> .sys-page) {
   cursor: pointer;
 }
 .sys-canvas svg .clk:hover > .box,
-.sys-canvas svg .clk:hover > rect.box {
-  stroke: var(--accent);
+.sys-canvas svg .box:focus-visible {
+  stroke: var(--sys-focus);
+}
+.sys-canvas svg .sys-related > .box {
+  stroke: var(--sys-focus);
+  stroke-width: 1.8;
 }
 .sys-canvas svg .sel > .box {
-  stroke: var(--accent);
-  stroke-width: 2.5;
+  fill: var(--sys-focus-bg);
+  stroke: var(--sys-focus);
+  stroke-width: 2.2;
   stroke-dasharray: none;
 }
+.sys-canvas svg .sys-process-outline {
+  fill: none;
+  stroke: var(--sys-grid);
+  vector-effect: non-scaling-stroke;
+}
 .sys-canvas svg .lane {
-  fill: var(--soft);
+  fill: var(--sys-card-soft);
 }
 .sys-canvas svg .lane2 {
   fill: transparent;
 }
 .sys-canvas svg .life {
-  stroke: var(--line);
+  stroke: var(--sys-card-outline);
   stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
 }
 .sys-canvas svg .arr {
-  stroke: var(--muted);
-  stroke-width: 1.6;
+  stroke: var(--sys-wire);
+  stroke-width: 1.55;
   fill: none;
+  vector-effect: non-scaling-stroke;
 }
 .sys-canvas svg .arr.ink {
   stroke: var(--ink);
@@ -325,13 +360,23 @@ main:has(> .sys-page) {
   stroke-dasharray: 5 4;
 }
 .sys-canvas svg .clk:hover > .arr,
-.sys-canvas svg .sel > .arr {
-  stroke: var(--accent);
-  stroke-width: 2.6;
+.sys-canvas svg .clk:focus-visible > .arr,
+.sys-canvas svg .sel > .arr,
+.sys-canvas svg .sys-trace > .arr {
+  stroke: var(--sys-focus);
+  stroke-width: 2.65;
 }
 .sys-canvas svg .lbl {
-  fill: var(--surface);
-  stroke: var(--line);
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+  vector-effect: non-scaling-stroke;
+}
+.sys-canvas svg .sys-exchange-hit {
+  vector-effect: non-scaling-stroke;
+}
+.sys-canvas svg .sys-trace > .sys-exchange-label .lbl {
+  stroke: var(--sys-focus);
+  fill: var(--sys-focus-bg);
 }
 .sys-canvas svg .grpbox {
   fill: transparent;
@@ -364,6 +409,76 @@ main:has(> .sys-page) {
 }
 .sys-canvas svg.far .near {
   display: none;
+}
+
+/* Process and activity lanes sit behind cards and the connections between them. */
+.sys-canvas svg .sys-service-frame,
+.sys-canvas svg .sys-service-lane,
+.sys-canvas svg .sys-activity-lane {
+  stroke: color-mix(in srgb, var(--sys-card-outline) 55%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.sys-canvas svg .sys-service-frame {
+  fill: none;
+}
+.sys-canvas svg .sel > .sys-service-frame {
+  stroke: var(--sys-focus);
+  stroke-width: 2;
+}
+.sys-canvas svg .sys-service-lane,
+.sys-canvas svg .sys-activity-lane.lane {
+  fill: var(--sys-card-soft);
+}
+.sys-canvas svg .sys-activity-lane.lane2 {
+  fill: color-mix(in srgb, var(--sys-card) 60%, transparent);
+}
+.sys-canvas svg .sys-service-lane-head {
+  fill: color-mix(in srgb, var(--sys-card-outline) 15%, var(--sys-card-soft));
+}
+.sys-canvas svg .sys-related > .sys-service-lane {
+  stroke: color-mix(in srgb, var(--sys-focus) 58%, var(--sys-card-outline));
+}
+.sys-canvas svg [data-a].sel > rect.sys-service-lane.lane {
+  stroke: var(--sys-focus);
+  stroke-width: 2;
+}
+.sys-canvas svg :is(.sys-related, .sel) > .sys-service-lane-head {
+  fill: var(--sys-focus-bg);
+}
+.sys-canvas svg .sys-service-lane-icon {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.sys-canvas svg .sys-service-meeting > :is(.sys-sync, .syncd) {
+  stroke: var(--sys-wire);
+  vector-effect: non-scaling-stroke;
+}
+.sys-canvas svg .sys-service-meeting > .syncd {
+  fill: var(--sys-card);
+}
+.sys-canvas svg .sys-service-meeting > .sys-sync-number {
+  fill: var(--sys-wire);
+}
+.sys-canvas svg .sys-sync-hit {
+  stroke: transparent;
+  stroke-width: 16;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.sys-canvas svg .sys-service-meeting:is(.sys-trace, :hover, :focus-visible) > :is(.sys-sync, .syncd) {
+  stroke: var(--sys-focus);
+  stroke-width: 2.6;
+}
+.sys-canvas svg .sys-service-meeting:is(.sys-trace, :hover, :focus-visible) > .syncd {
+  fill: var(--sys-focus-bg);
+}
+.sys-canvas svg .sys-service-meeting:is(.sys-trace, :hover, :focus-visible) > .sys-sync-number {
+  fill: var(--sys-focus);
 }
 
 /* lists */
@@ -1844,9 +1959,22 @@ dialog.sys-edit p.sys-err {
   border-bottom: 1px solid var(--line);
 }
 .sys-scenario-return a { white-space: normal; }
+.sys-canvas svg .sys-sequence-participant > .box {
+  stroke: var(--participant-border, var(--sys-card-outline, var(--line)));
+}
+.sys-canvas svg .sys-sequence-participant.is-connected > .box {
+  fill: var(--sys-focus-bg, var(--accentbg));
+  stroke: var(--sys-focus, var(--accent));
+  stroke-width: 2;
+}
+.sys-canvas svg .sys-sequence-focus {
+  stroke: var(--sys-focus, var(--accent));
+  stroke-opacity: .75;
+  stroke-width: 1.65;
+}
 .sys-canvas svg .sys-message-hit {
   fill: transparent;
-  stroke: var(--accent);
+  stroke: var(--sys-focus, var(--accent));
   stroke-opacity: 0;
 }
 .sys-canvas svg [data-message] .sys-message-hit {
@@ -1856,7 +1984,15 @@ dialog.sys-edit p.sys-err {
 .sys-canvas svg [data-seq-number]:is(:focus-visible, :hover, [aria-pressed=true]) .sys-message-hit {
   stroke-opacity: 1;
   stroke-dasharray: none;
-  fill: color-mix(in srgb, var(--accent) 8%, transparent);
+  fill: color-mix(in srgb, var(--sys-focus, var(--accent)) 8%, transparent);
+}
+.sys-canvas svg [data-seq-number][aria-pressed=true] > .arr {
+  stroke: var(--sys-focus, var(--accent));
+  stroke-width: 2.6;
+}
+.sys-canvas svg [data-seq-number][aria-pressed=true] > text {
+  fill: var(--sys-focus, var(--accent));
+  font-weight: 700;
 }
 .sys-scenario-draft {
   flex: none;

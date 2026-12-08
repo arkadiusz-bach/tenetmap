@@ -65,3 +65,54 @@ export const ENTER_MARK = 22;
 export function enterMarkAt(block, { top = 13, right = 6 } = {}) {
   return { x: block.x + block.w - ENTER_MARK - right, y: block.y + top, size: ENTER_MARK };
 }
+
+const LABEL_HEIGHT = 22;
+const LABEL_GAP = 7;
+
+/** Place the short label beside a segment, clear of the service cards and other labels. */
+export function architectureLabels(services, exchanges) {
+  const occupied = services.filter(({ x, y, w, h }) => [x, y, w, h].every(Number.isFinite));
+  const labels = new Map();
+  for (const exchange of exchanges) {
+    if (!exchange.pr || !exchange.pts || exchange.pts.length < 2) continue;
+    const text = exchange.pr.length > 30 ? exchange.pr.slice(0, 29) + '…' : exchange.pr;
+    const width = text.length * 6.7 + 16;
+    const segments = exchange.pts.slice(1).map(([x, y], i) => {
+      const [ax, ay] = exchange.pts[i];
+      const dx = x - ax, dy = y - ay, length = Math.hypot(dx, dy);
+      if (!length) return null;
+      const [px, py] = exchange.lp || [(x + ax) / 2, (y + ay) / 2];
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (length * length)));
+      const cx = ax + dx * t, cy = ay + dy * t;
+      const side = dx < 0 || (dx === 0 && dy < 0) ? -1 : 1;
+      return { cx, cy, nx: dy * side / length, ny: -dx * side / length,
+        rank: exchange.lp ? Math.hypot(px - cx, py - cy) : -length };
+    }).filter(Boolean).sort((a, b) => a.rank - b.rank);
+    for (const { cx, cy, nx, ny } of segments) {
+      const offset = Math.abs(nx) * width / 2 + Math.abs(ny) * LABEL_HEIGHT / 2 + LABEL_GAP;
+      const label = [1, -1].map((side) => ({
+        text, x: cx + side * nx * offset - width / 2, y: cy + side * ny * offset - LABEL_HEIGHT / 2,
+        w: width, h: LABEL_HEIGHT,
+      })).find((r) => r.x >= 0 && r.y >= 0 && !occupied.some((b) =>
+        r.x < b.x + b.w + 3 && r.x + r.w + 3 > b.x && r.y < b.y + b.h + 3 && r.y + r.h + 3 > b.y));
+      if (!label) continue;
+      labels.set(exchange.id, label);
+      occupied.push(label);
+      break;
+    }
+  }
+  return labels;
+}
+
+/** A selected service lights its direct exchanges; a selected exchange lights only its two endpoints. */
+export function architectureTrace(ix, selected) {
+  const exchange = ix.exchange.get(selected);
+  const service = selected?.startsWith('u-') ? selected.slice(2) : null;
+  const exchanges = exchange ? [exchange] : service && ix.service.has(service)
+    ? ix.exchanges.filter((link) => link.a === service || link.b === service)
+    : [];
+  return {
+    links: new Set(exchanges.map((link) => link.id)),
+    services: new Set(exchanges.flatMap((link) => [link.a, link.b])),
+  };
+}

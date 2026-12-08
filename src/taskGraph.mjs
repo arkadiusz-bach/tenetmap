@@ -28,11 +28,10 @@ export function unfinished(task, byId) {
   return unfinishedPrerequisites(task, byId);
 }
 
-// The selected task, everything it depends on, and everything that depends on it. Traversals in both directions
-// follow the chain without adding other branches of a prerequisite or of a task farther downstream.
-export function dependencyChain(tasks, id) {
+// Trace each direction separately so an edge that skips the selected task is outside its highlighted path.
+export function dependencyTrace(tasks, id) {
   const prerequisites = new Map(tasks.map((task) => [task.id, task.depends || []]));
-  if (!prerequisites.has(id)) return [];
+  if (!prerequisites.has(id)) return { before: new Set(), after: new Set() };
   const dependents = new Map();
   for (const [taskId, requiredIds] of prerequisites) {
     for (const requiredId of requiredIds) {
@@ -52,8 +51,12 @@ export function dependencyChain(tasks, id) {
     }
     return seen;
   }
-  const before = collect(prerequisites);
-  const after = collect(dependents);
+  return { before: collect(prerequisites), after: collect(dependents) };
+}
+
+// The selected task, everything it depends on, and everything that depends on it.
+export function dependencyChain(tasks, id) {
+  const { before, after } = dependencyTrace(tasks, id);
   return tasks.filter((task) => before.has(task.id) || after.has(task.id));
 }
 
@@ -62,7 +65,7 @@ export function dependencyChain(tasks, id) {
  * tasks: the tasks to draw; all: every task of the project, for the state of prerequisites outside the view.
  * A cycle cannot be created over MCP, but data from elsewhere could hold one: it is reported, not drawn.
  */
-export function layoutTasks(tasks, all = tasks, { width = 232, height = 66, gapX = 64, gapY = 18 } = {}) {
+export function layoutTasks(tasks, all = tasks, { width = 232, height = 66, gapX = 64, gapY = 18, focusedId } = {}) {
   const byId = new Map(all.map((t) => [t.id, t]));
   const shown = new Map(tasks.map((t) => [t.id, t]));
   const level = new Map();
@@ -94,7 +97,11 @@ export function layoutTasks(tasks, all = tasks, { width = 232, height = 66, gapX
       return rows.length ? rows.reduce((a, b) => a + b, 0) / rows.length : -1;
     };
     column.sort((a, b) => place(a) - place(b) || a.label.localeCompare(b.label, 'pl'));
-    column.forEach((t, i) => row.set(t.id, i));
+    if (column.length === 1 && column[0].id === focusedId) {
+      row.set(focusedId, Math.max(0, Math.round(place(column[0]))));
+    } else {
+      column.forEach((t, i) => row.set(t.id, i));
+    }
   }
 
   const boxes = tasks.map((t) => ({
@@ -110,6 +117,14 @@ export function layoutTasks(tasks, all = tasks, { width = 232, height = 66, gapX
   for (const t of tasks)
     for (const key of t.depends || [])
       if (shown.has(key) && key !== t.id) edges.push({ from: key, to: t.id, met: isClosed(byId.get(key)?.status) });
+  if (focusedId) {
+    const incoming = edges.filter((edge) => edge.to === focusedId).sort((a, b) => row.get(a.from) - row.get(b.from));
+    if (incoming.length > 1) {
+      const gaps = incoming.length - 1;
+      const spacing = Math.min(11, Math.max(0, height - 20) / gaps);
+      incoming.forEach((edge, index) => { edge.endOffset = (index - gaps / 2) * spacing; });
+    }
+  }
   const rows = Math.max(0, ...columns.map((column) => column?.length ?? 0));
   return {
     boxes,
@@ -125,11 +140,11 @@ export function layoutTasks(tasks, all = tasks, { width = 232, height = 66, gapX
 // An arrow from the right side of a prerequisite to the left side of the task that needs it.
 // Between neighbouring columns it is a curve. A longer arrow runs along the gap above or below the
 // task's row, so it never passes behind the tasks in the columns between.
-export function edgePoints(from, to, { gapX = 64, gapY = 18 } = {}) {
+export function edgePoints(from, to, { gapX = 64, gapY = 18 } = {}, endOffset = 0) {
   const x1 = from.x + from.width,
     y1 = from.y + from.height / 2,
     x2 = to.x,
-    y2 = to.y + to.height / 2;
+    y2 = to.y + to.height / 2 + endOffset;
   if (x2 - x1 <= gapX + 1) return null;
   const lane = to.y > 0 ? to.y - gapY / 2 : to.y + to.height + gapY / 2;
   return [
@@ -142,13 +157,13 @@ export function edgePoints(from, to, { gapX = 64, gapY = 18 } = {}) {
   ];
 }
 
-export function edgePath(from, to, gaps) {
-  const points = edgePoints(from, to, gaps);
+export function edgePath(from, to, gaps, endOffset = 0) {
+  const points = edgePoints(from, to, gaps, endOffset);
   if (points) return rounded(points);
   const x1 = from.x + from.width,
     y1 = from.y + from.height / 2,
     x2 = to.x,
-    y2 = to.y + to.height / 2;
+    y2 = to.y + to.height / 2 + endOffset;
   const bend = Math.max(24, (x2 - x1) / 2);
   return `M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`;
 }

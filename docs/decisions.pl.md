@@ -77,6 +77,7 @@
 
 - Najważniejszy scenariusz to edycja wskazanej strzałki. Człowiek opisuje zmianę, ogląda szkic i różnice, a następnie zatwierdza konkretną wersję, prosi o poprawkę lub odrzuca propozycję. Ta sama recenzja dotyczy szkiców z panelu i zewnętrznego klienta MCP.
 - Elementy można grupować, założenia i zadania są przypięte do węzłów i strzałek, a praca prowadzi do odpowiednich usług lub kroków scenariusza. **Zadania** zawierają widok pracy agentów, filtry gotowości oraz grafy otwierane z kart. **Architektura** zawiera listę wymian i kolejkę do weryfikacji. Wymiana prowadzi do jej komunikatu w scenariuszu, z powrotem po wejściu do funkcji odbiorcy albo wyniku.
+- Diagramy Systemu mają osobne kolory tła, kart i obrysów w obu motywach. Etykiety Architektury leżą obok linii. Wybór usługi podświetla jej bezpośrednie wymiany, a wybór komunikatu lub zależności wskazuje powiązane połączenia w tym samym układzie.
 - Fikcyjny proces zamówienia z odrzuconą płatnością jest przykładem do demonstracji. Pull requesty zadań i narzędzia kodu Atlasa wymagają repozytorium projektu, więc pojawiają się, gdy jakieś repozytorium trafi na listę albo zostanie podpięte.
 
 ## Decyzje techniczne

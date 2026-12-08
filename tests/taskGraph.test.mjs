@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRAPH_STATES, dependencyChain, edgePath, edgePoints, layoutTasks, taskState, unfinished } from '../src/taskGraph.mjs';
+import { GRAPH_STATES, dependencyChain, dependencyTrace, edgePath, edgePoints, layoutTasks, taskState, unfinished } from '../src/taskGraph.mjs';
 
 const tasks = [
   { id: 'auth', label: 'Authorization', status: 'done', depends: [] },
@@ -75,8 +75,25 @@ test('a focused graph includes the ancestor and descendant chains across assigne
   ];
   const chain = dependencyChain(all, 'retry');
   assert.deepEqual(chain.map((task) => task.id), ['auth', 'retry', 'copy', 'release']);
+  const trace = dependencyTrace(chain, 'retry');
+  assert.deepEqual(trace.before, new Set(['auth', 'retry']));
+  assert.deepEqual(trace.after, new Set(['retry', 'copy', 'release']));
   assert.deepEqual(dependencyChain(all, 'absent'), []);
   assert.equal(layoutTasks(chain, all).boxes.find((box) => box.task.id === 'release').state, 'waiting');
+});
+
+test('a sole focused task is centered on its prerequisites and their arrows use separate ends', () => {
+  const required = ['a', 'b', 'c'].map((id) => ({ id, label: id.toUpperCase(), status: 'todo' }));
+  const release = { id: 'release', label: 'Release', status: 'todo', depends: ['c', 'a', 'b'] };
+  const all = [...required, release];
+  const layout = layoutTasks(all, all, { ...size, focusedId: release.id });
+  const boxes = new Map(layout.boxes.map((box) => [box.task.id, box]));
+  assert.equal(boxes.get('release').y, boxes.get('b').y);
+  const ends = layout.edges.map(({ from, to, endOffset }) => {
+    const path = edgePath(boxes.get(from), boxes.get(to), layout, endOffset);
+    return [from, path.split(' ').at(-1)];
+  });
+  assert.deepEqual(ends, [['c', '80'], ['a', '60'], ['b', '70']]);
 });
 
 test('a dependency cycle from imported data is reported instead of looping', () => {

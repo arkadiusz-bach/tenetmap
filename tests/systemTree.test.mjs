@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexUnits } from '../src/system.mjs';
-import { diagramLevel, navLevels, navParent, navTree } from '../src/systemTree.mjs';
+import { architectureLabels, architectureTrace, diagramLevel, navLevels, navParent, navTree } from '../src/systemTree.mjs';
 
 const ix = indexUnits({
   services: [
@@ -65,4 +65,36 @@ test('the mark that goes inside stays in its block, below the badges and clear o
     assert.ok(inside(m, s));
     assert.ok(m.y >= s.y + 11 && m.y + m.size <= s.y + 62 - 12, 'between the badges and the first process');
   }
+});
+
+test('exchange labels leave the wire and the service cards visible', () => {
+  const services = [
+    { x: 400, y: 40, w: 420, h: 400 }, { x: 1000, y: 40, w: 240, h: 150 },
+    { x: 820, y: 60, w: 180, h: 50 },
+  ];
+  const request = { id: 'x-config', pr: 'HTTPS GET /v1/config', pts: [[820, 115], [1000, 115]] };
+  const label = architectureLabels(services, [request]).get(request.id);
+  assert.equal(label.text, request.pr);
+  assert.ok(label.x >= 820 && label.x + label.w <= 1000);
+  assert.ok(label.y > 115, 'the label uses the other side when a card occupies the space above');
+  const vertical = { id: 'x-start', pr: 'Touch', pts: [[140, 150], [140, 300]] };
+  assert.ok(architectureLabels([], [vertical]).get(vertical.id).x > 140);
+});
+
+test('an architecture selection highlights direct exchanges or the endpoints of one exchange', () => {
+  const exchanges = [
+    { id: 'x-app-worker', a: 'app', b: 'worker' },
+    { id: 'x-actor-app', a: 'actor', b: 'app' },
+    { id: 'x-worker-db', a: 'worker', b: 'db' },
+  ];
+  const model = indexUnits({
+    services: ['app', 'worker', 'actor', 'db'].map((id) => ({ id })), exchanges,
+  });
+  assert.deepEqual(architectureTrace(model, 'u-app'), {
+    links: new Set(['x-app-worker', 'x-actor-app']), services: new Set(['app', 'worker', 'actor']),
+  });
+  assert.deepEqual(architectureTrace(model, 'x-app-worker'), {
+    links: new Set(['x-app-worker']), services: new Set(['app', 'worker']),
+  });
+  assert.deepEqual(architectureTrace(model, null), { links: new Set(), services: new Set() });
 });
