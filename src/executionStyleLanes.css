@@ -1,0 +1,122 @@
+/* Swimlanes make ownership and a handoff between threads visible from the full diagram. */
+.ex-flow[data-style='lanes'] {
+  --ex-lane-colour: var(--sys-focus);
+  --ex-remote-colour: var(--sys-hdr);
+}
+
+.ex-flow[data-style='lanes'] .ex-canvas {
+  background-color: color-mix(in srgb, var(--sys-canvas) 65%, var(--surface));
+  background-image: none;
+}
+
+.ex-flow[data-style='lanes'] .ex-lane {
+  fill: color-mix(in srgb, var(--ex-lane-colour) 5%, var(--sys-card-soft));
+  stroke: color-mix(in srgb, var(--ex-lane-colour) 38%, var(--sys-card-outline));
+  stroke-width: 1.15;
+  rx: 7px;
+}
+
+.ex-flow[data-style='lanes'] .ex-lane-alt {
+  fill: color-mix(in srgb, var(--ex-remote-colour) 7%, var(--sys-card-soft));
+  stroke: color-mix(in srgb, var(--ex-remote-colour) 44%, var(--sys-card-outline));
+}
+
+.ex-flow[data-style='lanes'] .ex-lane-head {
+  fill: color-mix(in srgb, var(--ex-lane-colour) 11%, var(--sys-card));
+}
+
+.ex-flow[data-style='lanes'] .ex-lane-head-alt {
+  fill: color-mix(in srgb, var(--ex-remote-colour) 15%, var(--sys-card));
+}
+
+.ex-flow[data-style='lanes'] .ex-lane-title {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ex-flow[data-style='lanes'] .ex-edge {
+  stroke-width: 1.8;
+}
+
+.ex-flow[data-style='lanes'] .ex-edge.is-spawn {
+  stroke-dasharray: 6 4;
+  stroke-width: 2;
+}
+
+.ex-flow[data-style='lanes'] .ex-edge.is-active {
+  stroke: var(--sys-focus);
+  stroke-width: 2.3;
+}
+
+.ex-flow[data-style='lanes'] .ex-edge-label-bg {
+  fill: var(--sys-card-soft);
+  stroke: none;
+  rx: 3px;
+}
+
+.ex-flow[data-style='lanes'] .ex-edge-label {
+  stroke: none;
+  font-size: 11.5px;
+}
+
+.ex-flow[data-style='lanes'] .ex-node-box {
+  fill: var(--sys-card);
+  stroke: var(--ex-draft-tone, color-mix(in srgb, var(--sys-card-outline) 83%, var(--sys-card)));
+  stroke-width: 1;
+  rx: 4px;
+}
+
+.ex-flow[data-style='lanes'] .ex-node.is-decision > .ex-node-box {
+  fill: color-mix(in srgb, var(--sys-zalbg) 42%, var(--sys-card));
+}
+
+.ex-flow[data-style='lanes'] .ex-node.is-terminal > .ex-node-box {
+  fill: color-mix(in srgb, var(--sys-planbg) 46%, var(--sys-card));
+  rx: 16px;
+}
+
+.ex-flow[data-style='lanes'] .ex-node.is-handoff > .ex-node-box {
+  fill: color-mix(in srgb, var(--ex-remote-colour) 12%, var(--sys-card));
+}
+
+.ex-flow[data-style='lanes'] .ex-node:is(:hover, :focus-visible) > .ex-node-box {
+  stroke: var(--ex-draft-tone, var(--sys-focus));
+}
+
+.ex-flow[data-style='lanes'] .ex-node.is-selected > .ex-node-box {
+  fill: var(--sys-focus-bg);
+  stroke: var(--ex-draft-tone, var(--sys-focus));
+  stroke-width: 2;
+}
+
+.ex-flow[data-style='lanes'] .ex-node-type {
+  fill: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.ex-flow[data-style='lanes'] :is(.ex-node-icon, .ex-node-icon-bg, .ex-port) {
+  display: none;
+}
+
+.ex-flow[data-style='lanes'] .ex-node.d-added {
+  --ex-draft-tone: var(--sys-plan);
+}
+
+.ex-flow[data-style='lanes'] .ex-node.d-changed {
+  --ex-draft-tone: var(--sys-zal);
+}
+
+.ex-flow[data-style='lanes'] .ex-node.d-removed {
+  --ex-draft-tone: var(--sys-red);
+}
+
+.ex-flow[data-style='lanes'] .ex-draft-dot {
+  fill: var(--ex-draft-tone, var(--sys-zal));
+  stroke: var(--sys-card);
+  stroke-width: 1px;
+  pointer-events: none;
+}

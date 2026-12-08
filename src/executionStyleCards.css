@@ -1,0 +1,129 @@
+/* Compact cards give each step the same reading order: icon, title, then state. */
+.ex-flow[data-style='cards'] {
+  --ex-cards-canvas: color-mix(in srgb, var(--sys-canvas) 62%, var(--surface));
+  --ex-cards-outline: color-mix(in srgb, var(--sys-card-outline) 63%, var(--sys-card));
+}
+
+.ex-flow[data-style='cards'] .ex-canvas {
+  background-color: var(--ex-cards-canvas);
+  background-size: 15px 15px;
+}
+
+.ex-flow[data-style='cards'] :is(.ex-lane, .ex-lane-alt) {
+  fill: color-mix(in srgb, var(--sys-card) 32%, transparent);
+  stroke: color-mix(in srgb, var(--sys-card-outline) 26%, var(--ex-cards-canvas));
+  stroke-width: 1;
+  rx: 12px;
+}
+
+.ex-flow[data-style='cards'] .ex-lane-head {
+  display: none;
+}
+
+.ex-flow[data-style='cards'] .ex-lane-title {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ex-flow[data-style='cards'] .ex-edge {
+  stroke-width: 1.5;
+}
+
+.ex-flow[data-style='cards'] .ex-edge.is-active {
+  stroke: var(--sys-focus);
+  stroke-width: 2;
+}
+
+.ex-flow[data-style='cards'] .ex-edge-label-bg {
+  fill: var(--sys-card);
+  stroke: var(--ex-cards-outline);
+  stroke-width: 0.8;
+  rx: 8px;
+}
+
+.ex-flow[data-style='cards'] .ex-edge-label {
+  fill: var(--muted);
+  stroke: none;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ex-flow[data-style='cards'] .ex-node {
+  --ex-node-tone: var(--sys-wire);
+}
+
+.ex-flow[data-style='cards'] .ex-node.is-decision {
+  --ex-node-tone: var(--sys-zal);
+}
+
+.ex-flow[data-style='cards'] .ex-node.is-terminal {
+  --ex-node-tone: var(--sys-plan);
+}
+
+.ex-flow[data-style='cards'] .ex-node.is-handoff {
+  --ex-node-tone: var(--sys-focus);
+}
+
+.ex-flow[data-style='cards'] .ex-node-box {
+  stroke: var(--ex-draft-tone, var(--ex-cards-outline));
+  stroke-width: 1;
+  rx: 8px;
+}
+
+.ex-flow[data-style='cards'] .ex-node:is(:hover, :focus-visible) > .ex-node-box {
+  stroke: var(--ex-draft-tone, var(--sys-focus));
+}
+
+.ex-flow[data-style='cards'] .ex-node.is-selected > .ex-node-box {
+  fill: color-mix(in srgb, var(--sys-focus-bg) 54%, var(--sys-card));
+  stroke: var(--ex-draft-tone, var(--sys-focus));
+  stroke-width: 1.7;
+}
+
+.ex-flow[data-style='cards'] .ex-node-icon-bg {
+  fill: color-mix(in srgb, var(--ex-node-tone) 15%, var(--sys-card));
+  rx: 5px;
+}
+
+.ex-flow[data-style='cards'] .ex-node-icon {
+  color: var(--ex-node-tone);
+  stroke: var(--ex-node-tone);
+}
+
+.ex-flow[data-style='cards'] .ex-node-type {
+  fill: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.ex-flow[data-style='cards'] .ex-port {
+  fill: var(--sys-card);
+  stroke: var(--ex-cards-outline);
+  stroke-width: 1.15;
+  r: 2.4px;
+  pointer-events: none;
+}
+
+.ex-flow[data-style='cards'] .ex-node.is-selected .ex-port {
+  stroke: var(--sys-focus);
+}
+
+.ex-flow[data-style='cards'] .ex-node.d-added {
+  --ex-draft-tone: var(--sys-plan);
+}
+
+.ex-flow[data-style='cards'] .ex-node.d-changed {
+  --ex-draft-tone: var(--sys-zal);
+}
+
+.ex-flow[data-style='cards'] .ex-node.d-removed {
+  --ex-draft-tone: var(--sys-red);
+}
+
+.ex-flow[data-style='cards'] .ex-draft-dot {
+  fill: var(--ex-draft-tone, var(--sys-zal));
+  stroke: var(--sys-card);
+  stroke-width: 1px;
+  pointer-events: none;
+}

@@ -1,0 +1,286 @@
+/* The selected step changes the inspector while the diagram keeps its scroll position and width. */
+.ex-flow {
+  container: execution-flow / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ex-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ex-toolbar label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ex-toolbar select {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+:root[data-theme='dark'] .ex-toolbar select {
+  color-scheme: dark;
+}
+
+.ex-toolbar .btn[aria-pressed='true'] {
+  border-color: var(--sys-focus);
+  background: var(--sys-focus-bg);
+  color: var(--sys-focus);
+}
+
+.ex-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) clamp(248px, 30%, 360px);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.ex-canvas {
+  min-width: 0;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-color: var(--sys-canvas);
+  background-image: radial-gradient(circle, var(--sys-grid) 0.75px, transparent 0.85px);
+  background-size: 19px 19px;
+}
+
+.ex-graph {
+  display: block;
+  height: auto;
+  min-width: min(var(--ex-graph-width, 440px), 440px);
+  max-width: 100%;
+  margin-inline: auto;
+  font-family: inherit;
+}
+
+.ex-lane,
+.ex-lane-alt {
+  stroke: color-mix(in srgb, var(--sys-card-outline) 40%, var(--sys-canvas));
+  stroke-width: 1.2;
+}
+
+.ex-lane {
+  fill: color-mix(in srgb, var(--sys-card) 64%, var(--sys-canvas));
+}
+
+.ex-lane-alt {
+  fill: color-mix(in srgb, var(--sys-card-soft) 64%, var(--sys-canvas));
+}
+
+.ex-lane-title {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ex-edge {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ex-edge.is-spawn {
+  stroke: var(--sys-focus);
+  stroke-dasharray: 4 3;
+}
+
+.ex-edge.is-related {
+  stroke: var(--sys-focus);
+  stroke-width: 2.2;
+}
+
+.ex-edge-label {
+  fill: var(--ink);
+  stroke: var(--sys-canvas);
+  stroke-width: 4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.ex-node {
+  cursor: pointer;
+}
+
+.ex-node-box {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.2;
+}
+
+.ex-node:is(:hover, :focus-visible) > .ex-node-box {
+  stroke: var(--sys-focus);
+  stroke-width: 2;
+}
+
+.ex-node.is-selected > .ex-node-box {
+  fill: var(--sys-focus-bg);
+  stroke: var(--sys-focus);
+  stroke-width: 2;
+}
+
+.ex-node-title {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ex-node-sub {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.ex-node.d-added > .ex-node-box,
+.ex-node[data-changes~='added'] > .ex-node-box {
+  stroke: var(--sys-plan);
+  stroke-width: 2.5;
+}
+
+.ex-node.d-changed > .ex-node-box,
+.ex-node[data-changes~='changed'] > .ex-node-box {
+  stroke: var(--sys-zal);
+  stroke-width: 2.5;
+}
+
+.ex-node.d-removed > .ex-node-box,
+.ex-node[data-changes~='removed'] > .ex-node-box {
+  stroke: var(--sys-red);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+
+.ex-node.d-removed > .ex-node-title,
+.ex-node[data-changes~='removed'] > .ex-node-title {
+  text-decoration: line-through;
+}
+
+.ex-detail {
+  min-height: 0;
+  min-width: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.ex-detail-head {
+  margin-bottom: 8px;
+}
+
+.ex-detail-head h3 {
+  margin: 3px 0 0;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.ex-context {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ex-detail-body {
+  font-size: 13px;
+}
+
+.ex-detail-body > :first-child {
+  margin-top: 0;
+}
+
+.ex-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+@container execution-flow (max-width: 680px) {
+  .ex-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .ex-canvas {
+    padding: 10px;
+  }
+
+  .ex-detail {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+    padding: 10px 12px;
+  }
+}
+
+.ex-node.is-muted:not(.is-selected) {
+  opacity: 0.46;
+}
+
+.ex-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.ex-lane-head,
+.ex-node-type,
+.ex-node-icon-bg,
+.ex-node-icon,
+.ex-port,
+.ex-draft-dot,
+.ex-edge-label-bg {
+  pointer-events: none;
+}
+
+.ex-draft-dot {
+  fill: var(--sys-zal);
+}
+.ex-node[data-draft='added'] {
+  --ex-draft-tone: var(--sys-plan);
+}
+.ex-node[data-draft='removed'] {
+  --ex-draft-tone: var(--sys-red);
+}
+.ex-node[data-draft] .ex-draft-dot {
+  fill: var(--ex-draft-tone, var(--sys-zal));
+}
+
+.ex-call-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}

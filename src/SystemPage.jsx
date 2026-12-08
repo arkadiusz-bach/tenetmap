@@ -17,6 +17,11 @@ import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import ScenarioMessage from './ScenarioMessage.jsx';
+import ExecutionFlow from './ExecutionFlow.jsx';
+import SequenceArrow from './SequenceArrow.jsx';
+import { scenarioExecutionSequence } from './scenarioExecutionSequence.mjs';
+import { scenarioExecution } from './executionGraph.mjs';
+import './scenarioExecution.css';
 import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
 import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
 import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt, panelOnLeft } from './systemTree.mjs';
@@ -1028,40 +1033,10 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
             <text x="16" y={y1 + 33} fontSize="10.5" className="mut">{short(m.groupNote || '', 20)}</text>
             {messages.slice(a, b + 1).map((q, r) => {
               const y = TOP + (a + r) * RH + 14;
-              const x1 = xi[q.from], x2 = xi[q.to];
-              if (x1 == null || x2 == null) return null;
               const selected = activeMessage === q;
-              const markerEnd = 'url(#' + (selected ? focusMarker : marker) + ')';
-              const inspect = onMessage ? {
-                role: 'button', tabIndex: 0, 'aria-label': q.label, 'data-message': q.detail?.id, 'data-seq-number': q.number,
-                'aria-pressed': selected,
-                onClick: (ev) => { ev.stopPropagation(); onMessage(q); },
-                onDoubleClick: (ev) => ev.stopPropagation(),
-                onKeyDown: (ev) => {
-                  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onMessage(q); }
-                },
-              } : null;
-              const hit = inspect && <rect className="sys-message-hit" x={G - 12} y={y - 19}
-                width={W - G + 6} height={RH - 3} rx="5" />;
-              if (q.from === q.to)
-                return (
-                  <g key={r} {...inspect}>
-                    {hit}
-                    <path className="arr" d={`M${x1},${y - 6}h34v14h-30`} markerEnd={markerEnd} />
-                    <text x={x1 + 40} y={y + 4} fontSize="11.5" className="mono">{q.label}</text>
-                  </g>
-                );
-              const max = Math.abs(x2 - x1) / 6.6;
-              return (
-                <g key={r} {...inspect}>
-                  {hit}
-                  <path className={'arr' + (q.reply ? ' ret' : '')} d={`M${x1},${y}H${x2 + (x2 > x1 ? -3 : 3)}`} markerEnd={markerEnd} />
-                  <text x={(x1 + x2) / 2} y={y - 5} textAnchor="middle" fontSize="11.5" className={'mono' + (q.alt ? ' alt' : '')}>
-                    <title>{q.label}</title>
-                    {(q.alt ? t('[no]') + ' ' : '') + (q.label.length > max ? q.label.slice(0, Math.max(6, max - 1)) + '…' : q.label)}
-                  </text>
-                </g>
-              );
+              return <SequenceArrow key={r} message={q} x1={xi[q.from]} x2={xi[q.to]} y={y}
+                hitX={G - 12} hitWidth={W - G + 6} rowHeight={RH} selected={selected}
+                markerEnd={'url(#' + (selected ? focusMarker : marker) + ')'} onSelect={onMessage ? () => onMessage(q) : null} />;
             })}
           </g>
         );
@@ -2235,6 +2210,17 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const exchangeContext = ix.exchange.get(traceParams.get('exchange'));
   const exchangeService = ix.service.has(traceParams.get('service')) ? traceParams.get('service') : '';
   const exchangeProtocol = traceParams.get('protocol') || '';
+  const composed = useMemo(() => scenarioExecution(ix, scenario), [ix, scenario]);
+  const composedRows = useMemo(() => scenarioExecutionSequence(ix, composed, messages), [ix, composed, messages]);
+  const messageRow = composedRows?.find((row) => row.message === activeMessage && row.kind === 'message');
+  const scenarioView = traceParams.get('view');
+  const showExecution = Boolean(onScenario && composed && (scenarioView === 'execution'
+    || (scenarioView !== 'sequence' && !activeMessage && !exchangeContext)));
+  const showComposedSequence = Boolean(onScenario && composedRows && !showExecution);
+  const showComposed = showExecution || showComposedSequence;
+  const composedView = showComposedSequence ? 'sequence' : 'execution';
+  const executionStep = traceParams.get('runStep') || messageRow?.step?.id || (showComposedSequence ? activeMessage?.group : null);
+  const executionScrolls = useMemo(() => new Map(), [pid, draft?.id, draft?.version]);
   function traceQuery(message, result, destination = scenarioRoute) {
     const q = new URLSearchParams();
     if (exchangeContext) {
@@ -2245,6 +2231,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     if (message) q.set(...scenarioMessageRef(message));
     if (message && destination !== scenarioRoute) q.set('flow', scenarioRoute);
     if (result) q.set('outcome', result);
+    if (scenarioView) q.set('view', scenarioView);
+    if (scenarioView && composed && executionStep) q.set('runStep', executionStep);
     return q.toString();
   }
   const goFromMessage = (address) => {
@@ -2265,7 +2253,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   };
   const setFilters = (next) => setHashQuery(withSel(writeFilters(next), listed ? selParam : null));
   // The panel slides over the page. A selection on a wide architecture canvas can put it on the clearer side.
-  const routeSelection = route.startsWith('t-') ? route : listed ? selParam : null;
+  const routeSelection = listed ? selParam : null;
   const [sel, setSelected] = useState(routeSelection);
   const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || routeSelection));
   const [leftPanel, setLeftPanel] = useState(false);
@@ -2378,9 +2366,54 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     setSel(null);
     setHashQuery(traceQuery(message, activeMessage === message ? outcome : null));
   }
+  function pickExecutionStep(address) {
+    if (executionStep === address) return;
+    if (sel) setSel(null);
+    const q = new URLSearchParams(traceQuery());
+    q.set('view', composedView);
+    q.set('runStep', address);
+    setHashQuery(q.toString());
+  }
+  function executionMessageQuery(message, result, address, destination = scenarioRoute) {
+    const q = new URLSearchParams(traceQuery(message, result, destination));
+    q.set('view', composedView);
+    if (address) q.set('runStep', address);
+    return q;
+  }
+  function pickComposedMessage(message, address) {
+    if (sel) setSel(null);
+    const q = executionMessageQuery(message, message === activeMessage ? outcome : null, address || message.group);
+    setHashQuery(q.toString());
+  }
+  function renderExecutionStep(address, reveal, rememberScroll) {
+    const message = ((messageRow?.step?.id === address || activeMessage?.group === address) && activeMessage)
+      || messages.find((item) => item.group === address && (item.receiver || item.detail?.outcomes.length));
+    if (!message) return null;
+    const picked = message === activeMessage ? outcome : null;
+    return <ScenarioMessage embedded message={message} detail={message.detail} ix={ix} scenario={scenario} outcome={picked}
+      onOutcome={(id) => setHashQuery(executionMessageQuery(message, id, address).toString())}
+      onOpen={(destination) => {
+        if (composed.steps.some((step) => step.id === destination)) {
+          reveal(destination);
+          return;
+        }
+        rememberScroll();
+        const q = executionMessageQuery(message, picked, address, destination);
+        q.set('closed', '1');
+        go(destination + '?' + q.toString());
+      }} />;
+  }
+  function changeScenarioView(view) {
+    const q = new URLSearchParams(hashQuery);
+    q.set('view', view);
+    if (executionStep) q.set('runStep', executionStep);
+    setSel(null);
+    setHashQuery(q.toString());
+  }
+
   const receiverOpen = activeMessage && route === activeMessage.receiver;
   const receiverOutcomes = receiverOpen && activeMessage.detail?.outcomes.length > 0;
-  const showMessage = activeMessage && !panel && (onScenario || receiverOutcomes) && !traceParams.has('closed');
+  const showMessage = activeMessage && !panel && ((onScenario && !showComposed) || receiverOutcomes) && !traceParams.has('closed');
   const closeMessage = () => {
     traceParams.set('closed', '1');
     setHashQuery(traceParams.toString());
@@ -2471,10 +2504,16 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     if (s) {
       pg = {
         title: s.n,
-        lead: messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
+        lead: !showComposed && messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
         crumbs: [['overview', t('Architecture')], ['scenarios', t('Scenarios')]],
-        full: messages.length > 0,
-        body: !messages.length ? (
+        full: showComposed || messages.length > 0,
+        body: showComposed ? (
+          <ExecutionFlow key={route} ix={ix} service={ix.service.get(composed.svc)} initialFunction={composed} ctx={ctx}
+            scenario={{ key: route + ':' + composedView, step: executionStep, scrolls: executionScrolls, onPick: pickExecutionStep,
+              outcome: selectedOutcome ? { from: messageRow?.step?.id || activeMessage.group, next: selectedOutcome.next || null } : null,
+              sequence: showComposedSequence ? { rows: composedRows, lanes: s.lanes || lanesOf([], messages),
+                activeMessage, onMessage: pickComposedMessage } : null, onOpen: go, renderStep: renderExecutionStep }} />
+        ) : !messages.length ? (
           <section aria-label={t('Scenario details')}>
             <ElementState e={describe(ix, route)} />
             <ScenarioIntent scenario={s} />
@@ -2866,10 +2905,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const orderLabel = /^[up]-/.test(route) ? t('Entry points')
     : route.startsWith('f-') ? t('Steps in order')
     : route.startsWith('k-') ? t('Calls in order')
-    : route.startsWith('w-') ? t('Messages in order') : null;
+    : route.startsWith('w-') && !showComposed ? t('Messages in order') : null;
   const draftBar = data.proposal && <DraftBar pid={pid} ix={ix} data={data} draft={draft} setDraft={setDraft} before={before} setBefore={setBefore}
     onPick={(address, page) => selectAt(address, page)} />;
-  const compactReview = (onScenario && messages.some((m) => m.detail)) || activeMessage;
+  const compactReview = showComposed || (navOn && route !== 'overview')
+    || (onScenario && messages.some((m) => m.detail)) || activeMessage;
   const serviceAt = route.startsWith('u-') ? route.slice(2) : pg.page?.service;
   const toolButtons = (
     <>
@@ -2892,7 +2932,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           </button>}
         </>
       )}
-      {onScenario && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
+      {onScenario && composed && messages.length > 0 && (
+        <span className="nl-views" role="group" aria-label={t('Diagram')}>
+          <button type="button" className="btn small" aria-pressed={showExecution} onClick={() => changeScenarioView('execution')}>{t('Execution')}</button>
+          <button type="button" className="btn small" aria-pressed={!showExecution} onClick={() => changeScenarioView('sequence')}>{t('Sequence')}</button>
+        </span>
+      )}
+      {onScenario && !showComposed && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
         onChange={(messageId, outcomeId) => {
           setSel(null);
           setHashQuery(traceQuery(messageId ? messages.find((m) => m.detail?.id === messageId) : null, outcomeId));
@@ -2957,13 +3003,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
-              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Activity, Sequence }} route={route} ctx={ctx} go={activeMessage ? goFromMessage : go}
+              <SystemTree ix={ix} parts={{ Overview, ServiceDiagram, Sequence }} route={route} ctx={ctx} go={activeMessage ? goFromMessage : go}
                 info={<InfoButton><p>{lead}</p>{legend}</InfoButton>}
                 tools={<><WorkLens value={lens} lenses={lenses} onChange={setLens} /><WorkLensMenu value={lens} lenses={lenses} onChange={setLens} />{toolButtons}</>} />
             </FullPage.Provider>
           </div>
         ) : pg.full ? (
-          <div className={'sys-fullbody' + (onScenario ? ' scenario-sequence' : '')}>
+          <div className={'sys-fullbody' + (showComposed ? ' ex-scenario-page' : onScenario ? ' scenario-sequence' : '')}>
             <div className="sys-fullhead">
               <div className="sys-headleft">
               <div className="sys-corner">

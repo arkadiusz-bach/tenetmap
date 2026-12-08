@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, PanelRightOpen, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
+import ExecutionFlow from './ExecutionFlow.jsx';
 import { describe, functionMessages, isProgram, lanesOf, leadText, stepAddress, threadsOf } from './system.mjs';
 import { diagramLevel, navLevels, navParent, peekAddress } from './systemTree.mjs';
 import { stateText } from './SystemStates.jsx';
@@ -62,15 +63,17 @@ function StepCard({ ix, address, onGo, onDetails, onClose }) {
 }
 
 /** The diagram of one level: the overview, a service, or a function as an activity or a sequence. */
-function LevelDiagram({ ix, parts, level, step, view, ctx }) {
-  const { Overview, ServiceDiagram, Activity, Sequence } = parts;
-  if (level.startsWith('u-')) {
-    const s = ix.service.get(level.slice(2));
-    return s ? <ServiceDiagram ix={ix} s={s} ctx={ctx} /> : null;
-  }
-  if (level.startsWith('p-')) {
+function LevelDiagram({ ix, parts, level, route, step, view, ctx, executionNavigation }) {
+  const { Overview, ServiceDiagram, Sequence } = parts;
+  if (level.startsWith('u-') || level.startsWith('p-')) {
     const at = ix.process.get(level);
-    return at ? <ServiceDiagram ix={ix} s={at.s} process={at.p} ctx={ctx} /> : null;
+    const service = at?.s || ix.service.get(level.slice(2));
+    if (!service) return null;
+    const thread = route.startsWith('t-') ? route.slice(service.id.length + 3) : null;
+    if (view === 'structure' || !threadsOf(service).length) {
+      return <ServiceDiagram ix={ix} s={service} process={at?.p} ctx={ctx} />;
+    }
+    return <ExecutionFlow key={route} ix={ix} service={service} process={at?.p} thread={thread} ctx={ctx} navigation={executionNavigation} />;
   }
   if (level.startsWith('f-')) {
     const f = ix.fn.get(level.slice(2));
@@ -79,7 +82,7 @@ function LevelDiagram({ ix, parts, level, step, view, ctx }) {
       const messages = functionMessages(f);
       return <Sequence ix={ix} lanes={lanesOf(f.lanes, messages)} messages={messages} ctx={ctx} link resetKey={'s-' + f.id} />;
     }
-    return <Activity ix={ix} f={f} focus={step ? describe(ix, step)?.number || 0 : 0} ctx={ctx} />;
+    return <ExecutionFlow key={route} ix={ix} service={ix.service.get(f.svc)} initialFunction={f} initialStep={step} ctx={ctx} navigation={executionNavigation} />;
   }
   return <Overview ix={ix} ctx={ctx} />;
 }
@@ -96,7 +99,15 @@ const crumbName = (l) => (l.address === 'overview' ? t('Architecture') : l.title
 export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const level = diagramLevel(ix, route);
   const step = route.startsWith('k-') ? route : null;
-  const [view, setView] = useState('activity');
+  const [chosenView, setView] = useState('activity');
+  const [executionReturn, setExecutionReturn] = useState(null);
+  const [executionLocation, setExecutionLocation] = useState(null);
+  const functionLevel = level.startsWith('f-');
+  const serviceLevel = level.startsWith('u-') || level.startsWith('p-');
+  const service = ix.process.get(level)?.s || (level.startsWith('u-') ? ix.service.get(level.slice(2)) : null);
+  const alsoStructure = serviceLevel && threadsOf(service).length > 0;
+  const alternative = functionLevel ? 'sequence' : 'structure';
+  const view = chosenView === alternative ? alternative : 'activity';
   const [peek, setPeek] = useState(null); // {address, x, y}
   const [phase, setPhase] = useState(null); // {kind: 'out'|'in', dir: 'down'|'up', origin}
   const box = useRef(null);
@@ -124,6 +135,27 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
       setPhase({ kind: 'in', dir, origin });
       requestAnimationFrame(() => requestAnimationFrame(() => setPhase(null)));
     }, ZOOM_MS);
+  };
+  const reachedByLaunch = executionReturn?.destination === route ? executionReturn : null;
+  const previousStep = executionReturn?.source.route === route ? executionReturn.source : null;
+  const executionNavigation = {
+    restored: previousStep || (executionLocation?.route === route ? executionLocation : null),
+    choose(id) {
+      setExecutionReturn(null);
+      setExecutionLocation(null);
+      move('f-' + id);
+    },
+    enter(id, location) {
+      const destination = 'f-' + id;
+      setExecutionReturn({ source: { route, ...location }, destination, parent: reachedByLaunch });
+      setExecutionLocation(null);
+      move(destination, 'down');
+    },
+    back: reachedByLaunch ? () => {
+      setExecutionLocation(reachedByLaunch.source);
+      setExecutionReturn(reachedByLaunch.parent);
+      move(reachedByLaunch.source.route, 'up');
+    } : null,
   };
   // A level reached another way (the tree of the sidebar, a link, the browser's Back) zooms in from the middle.
   const shown = useRef(level);
@@ -158,7 +190,8 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   // One click selects a block and shows it in the panel; a double click or the mark in its corner goes inside.
   const ctxD = {
     ...ctx,
-    focusLane: route.startsWith('t-') && ctx.sel === route ? route : null,
+    sel: ctx.sel || (view === 'structure' && route.startsWith('t-') ? route : null),
+    focusLane: view === 'structure' && route.startsWith('t-') ? route : null,
     select: (address) => {
       setPeek(null);
       ctx.select(address);
@@ -174,7 +207,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const levels = navLevels(ix, route);
   const preview = peek && describe(ix, peek.address);
   return (
-    <div className="nl">
+    <div className={'nl' + (functionLevel || alsoStructure ? ' nl-execution' : '')}>
       <div className="nl-right" ref={right}
         onMouseOver={(ev) => {
           const address = peekAddress(ev.target);
@@ -199,10 +232,12 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
             {info}
           </nav>
           <div className="nl-tools">
-            {level.startsWith('f-') && (
+            {(functionLevel || alsoStructure) && (
               <span className="nl-views" role="group" aria-label={t('Diagram')}>
-                <button type="button" className={'btn small' + (view === 'activity' ? ' active' : '')} aria-pressed={view === 'activity'} onClick={() => setView('activity')}>{t('Activity')}</button>
-                <button type="button" className={'btn small' + (view === 'sequence' ? ' active' : '')} aria-pressed={view === 'sequence'} onClick={() => setView('sequence')}>{t('Sequence')}</button>
+                <button type="button" className={'btn small' + (view === 'activity' ? ' active' : '')} aria-pressed={view === 'activity'} onClick={() => setView('activity')}>{t('Execution')}</button>
+                <button type="button" className={'btn small' + (view === alternative ? ' active' : '')} aria-pressed={view === alternative} onClick={() => setView(alternative)}>
+                  {functionLevel ? t('Sequence') : t('Structure')}
+                </button>
               </span>
             )}
             {tools}
@@ -211,10 +246,10 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
         <div className="nl-diagram">
           <div ref={box} className={'nl-stage' + (phase ? ' nl-' + phase.kind + '-' + phase.dir : '')}
             style={phase ? { transformOrigin: phase.origin } : undefined}>
-            <LevelDiagram ix={ix} parts={parts} level={level} step={step} view={view} ctx={ctxD} />
+            <LevelDiagram ix={ix} parts={parts} level={level} route={route} step={step} view={view} ctx={ctxD} executionNavigation={executionNavigation} />
           </div>
         </div>
-        {step && <StepCard ix={ix} address={step} onGo={move} onDetails={(a) => ctx.select(a)} onClose={() => move(level, 'up')} />}
+        {step && view === 'sequence' && <StepCard ix={ix} address={step} onGo={move} onDetails={(a) => ctx.select(a)} onClose={() => move(level, 'up')} />}
         {preview && peek.address !== route && (
           <div className="nl-peek" style={{ left: peek.x, top: peek.y }} role="tooltip">
             <small>{withState(preview.kind === 'step' ? t('Step {number} of {count}', { number: preview.number, count: preview.of }) : preview.kind.startsWith('service') ? t('Service') : t('Function'), preview)}</small>

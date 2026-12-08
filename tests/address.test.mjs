@@ -50,3 +50,9 @@ test('a draft of a new project keeps its address, a link to a known draft waits 
   // A link to a draft the state does not know opens the first project; the app says that the draft is missing.
   assert.equal(projectToOpen({ project: null, projects, proposals }, null, 'nothing'), 'first');
 });
+
+test('changing the execution style keeps the System view and its navigation state', () => {
+  const view = '?project=tenetmap&page=system&draft=review';
+  assert.deepEqual(popstateAction(view + '&flowStyle=cards', view + '&flowStyle=lanes', ['system']), { action: 'stay' });
+  assert.deepEqual(popstateAction(view + '&flowStyle=cards', view.replace('review', 'another') + '&flowStyle=lanes', ['system']), { action: 'reload' });
+});
