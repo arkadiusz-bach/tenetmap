@@ -237,7 +237,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     setComparison(value);
   }
   const graphId = marker + '-diagram';
-  const related = scenario ? [] : ix.scenarios.filter((flow) => flow.execution?.includes(fn.id));
+  const related = scenario ? [] : ix.scenarios.filter((flow) => Array.isArray(flow.execution) && flow.execution.includes(fn.id));
   return (
     <div className={scenario ? "ex-flow ex-scenario" : "ex-flow"} data-style={style}>
       <div className="ex-toolbar">
