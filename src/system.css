@@ -799,6 +799,19 @@ main:has(> .sys-page) {
     z-index: 30;
   }
 }
+@media (min-width: 1101px) {
+  .sys-panel.sys-panel-left {
+    left: 0;
+    right: auto;
+    border-left: none;
+    border-right: 1px solid var(--line);
+    box-shadow: 8px 0 28px #1724381f;
+  }
+  .sys-panel.sys-panel-left .agentrail-resize {
+    left: auto;
+    right: 0;
+  }
+}
 @media (max-width: 700px) {
   .sys-main {
     padding: 0 0 40px;
@@ -1146,6 +1159,12 @@ main:has(> .sys-page) {
 @media (min-width: 801px) {
   .sys-page:has(> .sys-panel) .sys-draftbar {
     margin-right: var(--sys-panel-w, 0px);
+  }
+}
+@media (min-width: 1101px) {
+  .sys-page:has(> .sys-panel-left) .sys-draftbar {
+    margin-left: var(--sys-panel-w, 0px);
+    margin-right: 0;
   }
 }
 .sys-draftbar-row {

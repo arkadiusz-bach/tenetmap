@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexUnits } from '../src/system.mjs';
-import { architectureLabels, architectureTrace, diagramLevel, navLevels, navParent, navTree } from '../src/systemTree.mjs';
+import { architectureLabels, architectureTrace, diagramLevel, navLevels, navParent, navTree, panelOnLeft } from '../src/systemTree.mjs';
 
 const ix = indexUnits({
   services: [
@@ -79,6 +79,8 @@ test('exchange labels leave the wire and the service cards visible', () => {
   assert.ok(label.y > 115, 'the label uses the other side when a card occupies the space above');
   const vertical = { id: 'x-start', pr: 'Touch', pts: [[140, 150], [140, 300]] };
   assert.ok(architectureLabels([], [vertical]).get(vertical.id).x > 140);
+  const wideLabel = { ...request, pr: 'HTTP JSON /api, polling and draft details', lp: [940, 115] };
+  assert.match(architectureLabels(services, [wideLabel]).get(request.id).text, /^HTTP JSON.*…$/);
 });
 
 test('an architecture selection highlights direct exchanges or the endpoints of one exchange', () => {
@@ -97,4 +99,11 @@ test('an architecture selection highlights direct exchanges or the endpoints of 
     links: new Set(['x-app-worker']), services: new Set(['app', 'worker']),
   });
   assert.deepEqual(architectureTrace(model, null), { links: new Set(), services: new Set() });
+});
+
+test('the architecture panel covers less of the selection without changing the canvas', () => {
+  const canvas = { left: 240, right: 1440 };
+  assert.equal(panelOnLeft(canvas, { left: 1100, right: 1350 }, 380), true);
+  assert.equal(panelOnLeft(canvas, { left: 710, right: 880 }, 380), false);
+  assert.equal(panelOnLeft(canvas, { left: 280, right: 420 }, 380), false);
 });

@@ -75,8 +75,6 @@ export function architectureLabels(services, exchanges) {
   const labels = new Map();
   for (const exchange of exchanges) {
     if (!exchange.pr || !exchange.pts || exchange.pts.length < 2) continue;
-    const text = exchange.pr.length > 30 ? exchange.pr.slice(0, 29) + '…' : exchange.pr;
-    const width = text.length * 6.7 + 16;
     const segments = exchange.pts.slice(1).map(([x, y], i) => {
       const [ax, ay] = exchange.pts[i];
       const dx = x - ax, dy = y - ay, length = Math.hypot(dx, dy);
@@ -85,10 +83,17 @@ export function architectureLabels(services, exchanges) {
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (length * length)));
       const cx = ax + dx * t, cy = ay + dy * t;
       const side = dx < 0 || (dx === 0 && dy < 0) ? -1 : 1;
-      return { cx, cy, nx: dy * side / length, ny: -dx * side / length,
+      return { ax, ay, t, length, ux: dx / length, uy: dy / length, side,
         rank: exchange.lp ? Math.hypot(px - cx, py - cy) : -length };
     }).filter(Boolean).sort((a, b) => a.rank - b.rank);
-    for (const { cx, cy, nx, ny } of segments) {
+    for (const { ax, ay, ux, uy, t, length, side } of segments) {
+      const max = Math.abs(ux) > 0.9 ? Math.max(8, Math.min(30, Math.floor((length - 27) / 6.7))) : 30;
+      const text = exchange.pr.length > max ? exchange.pr.slice(0, max - 1).trimEnd() + '…' : exchange.pr;
+      const width = text.length * 6.7 + 16;
+      const inset = Math.min(length / 2, (Math.abs(ux) * width + Math.abs(uy) * LABEL_HEIGHT) / 2 + 5);
+      const along = Math.max(inset, Math.min(t * length, length - inset));
+      const cx = ax + ux * along, cy = ay + uy * along;
+      const nx = uy * side, ny = -ux * side;
       const offset = Math.abs(nx) * width / 2 + Math.abs(ny) * LABEL_HEIGHT / 2 + LABEL_GAP;
       const label = [1, -1].map((side) => ({
         text, x: cx + side * nx * offset - width / 2, y: cy + side * ny * offset - LABEL_HEIGHT / 2,
@@ -115,4 +120,10 @@ export function architectureTrace(ix, selected) {
     links: new Set(exchanges.map((link) => link.id)),
     services: new Set(exchanges.flatMap((link) => [link.a, link.b])),
   };
+}
+
+/** When the details overlay would cover the selection on the right, give it the clearer side of the canvas. */
+export function panelOnLeft(canvas, target, width) {
+  const overlap = (left, right) => Math.max(0, Math.min(target.right, right) - Math.max(target.left, left));
+  return overlap(canvas.right - width, canvas.right) > overlap(canvas.left, canvas.left + width);
 }

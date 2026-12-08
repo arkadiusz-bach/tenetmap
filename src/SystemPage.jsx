@@ -19,7 +19,7 @@ import SystemTree from './SystemTree.jsx';
 import ScenarioMessage from './ScenarioMessage.jsx';
 import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
 import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
-import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt } from './systemTree.mjs';
+import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt, panelOnLeft } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
@@ -1246,11 +1246,11 @@ function currentRow(rows, route) {
   return rows.find((r) => r.address === route)?.key || null;
 }
 
-// ---------- the panel at the right: the selected element or the page, its assumptions and tasks
-// The width of the panel: dragged at its left edge, kept in the browser; Enlarge widens it to 60% of the window.
+// ---------- the panel: the selected element or the page, its assumptions and tasks
+// The width of the panel: dragged at its inner edge, kept in the browser; Enlarge uses 60% of the window.
 const PANEL_MIN = 300;
 const clampPanel = (w) => Math.round(Math.min(Math.max(w, PANEL_MIN), Math.max(PANEL_MIN, innerWidth * 0.7)));
-function usePanelWidth() {
+function usePanelWidth(left) {
   const [state, setState] = useState(() => readJSON('tenetmap.system.panelwidth', { width: 380, before: null }));
   const save = (next) => {
     setState(next);
@@ -1259,23 +1259,28 @@ function usePanelWidth() {
   const startDrag = (ev) => {
     ev.preventDefault();
     const handle = ev.currentTarget;
+    const origin = ev.clientX;
+    const initial = clampPanel(state.width);
+    const direction = left && matchMedia('(min-width: 1101px)').matches ? 1 : -1;
+    const dragWidth = (e) => clampPanel(initial + (e.clientX - origin) * direction);
     handle.setPointerCapture?.(ev.pointerId);
     document.body.classList.add('agentrail-resizing');
-    const move = (e) => setState((s) => ({ ...s, width: clampPanel(innerWidth - e.clientX) }));
+    const move = (e) => setState((s) => ({ ...s, width: dragWidth(e) }));
     const stop = (e) => {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', stop);
       handle.removeEventListener('pointercancel', stop);
       document.body.classList.remove('agentrail-resizing');
-      save({ width: clampPanel(innerWidth - e.clientX), before: null });
+      save({ width: dragWidth(e), before: null });
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', stop);
     handle.addEventListener('pointercancel', stop);
   };
   const nudge = (ev) => {
-    if (ev.key === 'ArrowLeft') save({ width: clampPanel(state.width + 40), before: null });
-    else if (ev.key === 'ArrowRight') save({ width: clampPanel(state.width - 40), before: null });
+    const step = left && matchMedia('(min-width: 1101px)').matches ? -40 : 40;
+    if (ev.key === 'ArrowLeft') save({ width: clampPanel(state.width + step), before: null });
+    else if (ev.key === 'ArrowRight') save({ width: clampPanel(state.width - step), before: null });
     else return;
     ev.preventDefault();
   };
@@ -1426,8 +1431,9 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
 // extras(id, kind) is what the app adds about an element or an assumption of the project (its knowledge and its
 // anchors in the code; kind is 'element' or 'rule'): an element of the System is a node or an edge of the map with its
 // address as its id.
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras, exchangeService, exchangeProtocol }) {
-  const size = usePanelWidth();
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras, exchangeService, exchangeProtocol, left }) {
+  const size = usePanelWidth(left);
+  const panelClass = 'sys-panel' + (left ? ' sys-panel-left' : '');
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
   // The product functions an element carries out: its own links and those of the places above it.
@@ -1448,7 +1454,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
   const picked = sel?.startsWith('as:') ? assumptionRows(ix).find((r) => r.key === sel) : null;
   if (picked) {
     return (
-      <aside className="sys-panel" aria-label={t('Details')} style={{ width: size.width + 'px' }}>
+      <aside className={panelClass} aria-label={t('Details')} style={{ width: size.width + 'px' }}>
         <div className="agentrail-resize" role="separator" aria-orientation="vertical" tabIndex={0}
           aria-label={t('Change the width of the panel')}
           title={t('Drag to change the width. A double click restores the default.')}
@@ -1530,7 +1536,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
     if (ok !== false) setForm(null);
   };
   return (
-    <aside className="sys-panel" aria-label={t('Details')} style={{ width: size.width + 'px' }}>
+    <aside className={panelClass} aria-label={t('Details')} style={{ width: size.width + 'px' }}>
       <div className="agentrail-resize" role="separator" aria-orientation="vertical" tabIndex={0}
         aria-label={t('Change the width of the panel')}
         title={t('Drag to change the width. A double click restores the default.')}
@@ -2258,12 +2264,19 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     return q.toString();
   };
   const setFilters = (next) => setHashQuery(withSel(writeFilters(next), listed ? selParam : null));
-  // The panel slides over the page, closed on every new page; choosing an element opens it, the empty background
-  // of a diagram closes it.
+  // The panel slides over the page. A selection on a wide architecture canvas can put it on the clearer side.
   const routeSelection = route.startsWith('t-') ? route : listed ? selParam : null;
   const [sel, setSelected] = useState(routeSelection);
   const [panel, setPanel] = useState(() => Boolean(sessionStorage.getItem('tenetmap.system.preselect') || routeSelection));
+  const [leftPanel, setLeftPanel] = useState(false);
+  const main = useRef(null);
   const setSel = (address) => {
+    if (route === 'overview') {
+      const target = address && matchMedia('(min-width: 1101px)').matches
+        && main.current?.querySelector(`.sys-canvas [data-a="${CSS.escape(address)}"]`);
+      const width = clampPanel(readJSON('tenetmap.system.panelwidth', { width: 380 }).width);
+      setLeftPanel(Boolean(target && panelOnLeft(main.current.getBoundingClientRect(), target.getBoundingClientRect(), width)));
+    }
     setSelected(address);
     setPanel(Boolean(address));
     if (listed && (address || null) !== (selParam || null)) setHashQuery(withSel(hashQuery, address));
@@ -2271,7 +2284,6 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   // A row of a list opens its details; the same row again closes them.
   const toggleSel = (address) => setSel(sel === address && panel ? null : address);
   const [win, setWinState] = useState(() => readJSON('tenetmap.system.steps', { open: false, pin: false, x: null, y: 140 }));
-  const main = useRef(null);
   const [width, setWidth] = useState(1100);
   const setWin = (fn) => setWinState((w) => {
     const next = typeof fn === 'function' ? fn(w) : fn;
@@ -3009,6 +3021,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       )}
       {panel && (
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
+          left={route === 'overview' && Boolean(sel) && leftPanel}
           exchangeService={route === 'relations' ? exchangeService : undefined} exchangeProtocol={route === 'relations' ? exchangeProtocol : undefined}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask} extras={elementExtras}
           onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
