@@ -382,18 +382,18 @@ func TestListWorkLeavesCanceledTasksOutUnlessAsked(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if got := ids(must(ListWork(ctx, "orders", nil, nil))(t)); got != "t-retry,t-auth,t-copy,t-cart" {
+	if got := ids(List(must(ListWork(ctx, "orders", WorkQuery{}))(t), "tasks")); got != "t-cart,t-retry,t-auth,t-copy" {
 		t.Fatalf("list_work without a status: %s", got)
 	}
-	if got := ids(must(ListWork(ctx, "orders", "canceled", nil))(t)); got != "t-ship" {
+	if got := ids(List(must(ListWork(ctx, "orders", WorkQuery{Status: "canceled"}))(t), "tasks")); got != "t-ship" {
 		t.Fatalf("list_work of canceled tasks: %s", got)
 	}
-	if got := ids(must(ListWork(ctx, "orders", "backlog", nil))(t)); got != "t-cart" {
+	if got := ids(List(must(ListWork(ctx, "orders", WorkQuery{Status: "backlog"}))(t), "tasks")); got != "t-cart" {
 		t.Fatalf("list_work of the backlog: %s", got)
 	}
 }
 
-func TestListWorkFiltersByCycleAndMilestone(t *testing.T) {
+func TestListWorkQuerysByCycleAndMilestone(t *testing.T) {
 	ctx := openDemo(t)
 	today := time.Now()
 	day := func(offset int) string { return today.AddDate(0, 0, offset).Format("2006-01-02") }
@@ -416,24 +416,24 @@ func TestListWorkFiltersByCycleAndMilestone(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 	for _, c := range []struct {
-		filter WorkFilter
+		filter WorkQuery
 		want   string
 	}{
-		{WorkFilter{Cycle: "current"}, "t-auth,t-ship"},
-		{WorkFilter{Cycle: "cy-past0001"}, "t-retry"},
-		{WorkFilter{Milestone: "ms-beta0001"}, "t-auth"},
-		{WorkFilter{Cycle: "current", Status: "blocked"}, "t-ship"},
+		{WorkQuery{Cycle: "current"}, "t-auth,t-ship"},
+		{WorkQuery{Cycle: "cy-past0001"}, "t-retry"},
+		{WorkQuery{Milestone: "ms-beta0001"}, "t-auth"},
+		{WorkQuery{Cycle: "current", Status: "blocked"}, "t-ship"},
 	} {
-		if got := ids(must(FilterWork(ctx, "orders", c.filter))(t)); got != c.want {
+		if got := ids(List(must(ListWork(ctx, "orders", c.filter))(t), "tasks")); got != c.want {
 			t.Fatalf("list_work with %+v: %s, want %s", c.filter, got, c.want)
 		}
 	}
-	_, err := FilterWork(ctx, "orders", WorkFilter{Cycle: "cy-missing1"})
+	_, err := ListWork(ctx, "orders", WorkQuery{Cycle: "cy-missing1"})
 	wantError(t, err, apperr.Invalid, "Iteration cy-missing1 not found.")
-	_, err = FilterWork(ctx, "orders", WorkFilter{Milestone: "ms-missing1"})
+	_, err = ListWork(ctx, "orders", WorkQuery{Milestone: "ms-missing1"})
 	wantError(t, err, apperr.Invalid, "Milestone ms-missing1 not found.")
 	changeProject(t, ctx, func(data py.Dict) { data.Delete("cycles") })
-	if got := must(FilterWork(ctx, "orders", WorkFilter{Cycle: "current"}))(t); len(got) != 0 {
+	if got := List(must(ListWork(ctx, "orders", WorkQuery{Cycle: "current"}))(t), "tasks"); len(got) != 0 {
 		t.Fatalf("without a current cycle list_work lists %s", ids(got))
 	}
 }

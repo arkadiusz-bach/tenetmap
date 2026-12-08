@@ -54,3 +54,12 @@ src/system.mjs: wrapWords(text, max) cuts a text into lines at spaces; src/Syste
 > Wdrożone na 8765 2026-12-07 19:44 po akceptacji właściciela (porównanie http://127.0.0.1:8791/pasek-szkicu-podpis-adres/). Commit c623df3 scalony do system-krok3 i wdrozenie-8765 (zawartość obu gałęzi równa). Kopia danych 2026-12-07_1944. Testy: JS 108/108, build OK, Go zielone poza znanymi błędami środowiska (TestAgentsParity, request 52 GET /api/agents); na 8765 klik.py (tenetmap, crease-android-start), linki.py i t33.py ALL OK. Nie pushowane.
 
 **2026-12-07 18:59 · Local reviewer** · accepted the result
+
+**2026-12-07 19:25 · Claude · zgodność z kodem** · finding, 3 min · `c-b1b913a8f939`
+
+> **Niezależny przegląd po przyjęciu (inny agent, 7.12.2026, około 20:15 CET): bez uwag.**
+>
+> - Pomiar na `#u-hdr`, `#u-cli` i `#u-web` przy 1440 i 390 px: podpis ma trzy linie, leży pod torem i mieści się w ramce z zapasem ponad 50 px z prawej; po angielsku ma dwie linie. `#u-srv` jest bez zmian.
+> - Test `wrapWords` nie przechodzi po cofnięciu zmiany w `src/system.mjs`. Test pilnuje funkcji łamiącej tekst, a nie położenia podpisu na diagramie.
+>
+> Zalecenie recenzenta: zostawić w Zakończone. Pełny raport: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-5-wynikow-drugi-przeglad.md`.

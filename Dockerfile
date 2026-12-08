@@ -5,6 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY src/ src/
 COPY locales/ locales/
 COPY web/ web/
+COPY scripts/build.mjs scripts/
 # The Node tests import their helper modules (tests/*.mjs; tests/e2e/ stays out) and read Go sources of internal/
 # that the UI must agree with, and the tables shared with the Go tests (internal/store/testdata, the ones
 # .dockerignore lets in), so both sides check the same states.

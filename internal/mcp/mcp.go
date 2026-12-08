@@ -74,13 +74,16 @@ func init() {
 const Instructions = "The project map is the source of truth for project assumptions. Before planning or changing code, " +
 	"call get_rules for the project and follow those rules; before a specific change, call check_change " +
 	"with a short description to see which rules it may touch. Never change or work around rules silently. " +
-	"Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through " +
+	"Discover projects with list_projects and diagrams with list_project_diagrams; get_project_map gives the " +
+	"outline of a map, get_submap one level of it and get_element_context one element. Map edits go through " +
 	"propose_map_change and human review in the browser. A project moved into the System also has a model by " +
-	"services: read it before work on a service. The whole model (get_units) is large, so start from its outline " +
-	"(get_units with outline: true), read single elements with get_unit and list_units, and change them with " +
-	"propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units " +
-	"replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor " +
-	"unit:<address>, which get_rules, check_change and get_element_context take like an element id. " +
+	"services: read it before work on a service. get_units gives its outline; read single elements with get_unit " +
+	"and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map " +
+	"for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task " +
+	"pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take " +
+	"like an element id. Every answer is sized for your context: a list comes as rows in pages (total, count " +
+	"and next_cursor, which you pass as cursor), a work log from its end, and one thing whole by its id; ask " +
+	"for full: true only when a program needs everything at once. " +
 	"Choose tools according to the user's request. " +
 	"Use list_work for questions about tasks. When asked to take on existing work, claim the matching task " +
 	"with claim_task before starting, keep its status current with update_task, log each meaningful step " +
@@ -286,6 +289,44 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 	return update(out, "nodes", nodes, "edges", edges, "tasks", tasks), nil
 }
 
+// questionsAround is what the name of the list of questions and of its total take in the answer about an element.
+const questionsAround = 60
+
+// withQuestions puts the questions about an element into the answer that reads it. They take what the element and
+// the lists around it left of the budget of an answer, and none beside an element that left no room: the answer
+// then says only how many there are, and list_questions with element_id has them.
+func withQuestions(result py.Dict, questions []any) py.Dict {
+	store.Within(result, "questions", questions, store.QuestionsBudget, store.ReadBudget-store.Size(result)-questionsAround)
+	return result
+}
+
+// Optional context uses the space left by the main answer, whose task, history and rules must still fit.
+func setReadExtra(result py.Dict, key string, value any) {
+	room := store.ReadBudget - store.Size(result)
+	if store.Size(py.NewDict(key, value)) <= room {
+		result.Set(key, value)
+		return
+	}
+	omitted := key + "_omitted"
+	if store.Size(py.NewDict(omitted, true)) <= room {
+		result.Set(omitted, true)
+	}
+}
+
+// page is the part of a list the caller asks for.
+func page(a py.Dict) store.Page {
+	return store.Page{Limit: a.Value("limit"), Cursor: a.Value("cursor")}
+}
+
+// rows is a page of a list of short rows: without a limit from the caller, as many as fit the budget of an answer.
+func rows(a py.Dict) store.Page {
+	p := page(a)
+	if p.Limit == nil {
+		p.Limit = int64(store.PageMax)
+	}
+	return p
+}
+
 func update(d py.Dict, pairs ...any) py.Dict {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		d.Set(pairs[i].(string), pairs[i+1])
@@ -337,30 +378,41 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 				out = append(out, item)
 			}
 		}
-		return out, nil
+		return rows(a).Paged(ctx, py.NewDict(), "projects", out, store.PageBudget)
 	case "list_project_diagrams":
-		return store.ListProjectDiagrams(ctx, project)
+		directory, err := store.ListProjectDiagrams(ctx, project)
+		if err != nil {
+			return nil, err
+		}
+		out := py.NewDict("project_id", directory.Value("project_id"), "main_diagram_id", directory.Value("main_diagram_id"))
+		return rows(a).Paged(ctx, out, "diagrams", store.List(directory, "diagrams"), store.PageBudget)
 	case "get_project_map":
-		return ShallowMap(ctx, project, arg("max_depth"))
+		if py.Truthy(arg("full")) { // the whole map with its tasks and its history, for a program
+			return ShallowMap(ctx, project, arg("max_depth"))
+		}
+		return store.MapOutline(ctx, project, store.MapRead{MaxDepth: arg("max_depth"), Page: rows(a)})
 	case "get_submap":
-		return store.Submap(ctx, project, arg("parent_id"))
+		return store.Submap(ctx, project, arg("parent_id"), rows(a))
 	case "get_rules":
-		return store.ProjectRules(ctx, project, store.RulesQuery{IDs: arg("ids"), SinceRevision: arg("since_revision"),
-			Query: arg("query"), Full: py.Truthy(arg("full"))})
+		return store.RulesPage(ctx, project, store.RulesQuery{IDs: arg("ids"), SinceRevision: arg("since_revision"),
+			Query: arg("query"), Full: py.Truthy(arg("full"))}, rows(a))
 	case "check_change":
 		limit := or(a, "limit", int64(8))
-		res, err := store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
+		found, err := store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
 			Limit: limit, MinScore: 0.45, MinTerms: int64(1)})
 		if err != nil {
 			return nil, err
 		}
-		enrichCheckChangeWithAtlas(ctx, project, res, a)
-		return res, nil
+		result := store.CheckFit(found)
+		enrichCheckChangeWithAtlas(ctx, project, result, a)
+		return result, nil
 	case "get_units":
-		if py.Truthy(arg("outline")) {
-			return store.UnitsOutline(ctx, project)
+		// The outline, unless the caller asks for the whole model: with full, or with outline: false as before the
+		// outline became the default.
+		if outline, given := a.Get("outline"); py.Truthy(arg("full")) || (given && !py.Truthy(outline)) {
+			return store.Units(ctx, project)
 		}
-		return store.Units(ctx, project)
+		return store.UnitsOutline(ctx, project)
 	case "list_units":
 		return store.ListUnits(ctx, project, store.UnitQuery{Kind: arg("kind"), Under: arg("under"), Life: arg("life"),
 			Verification: arg("verification"), Query: arg("query"), Limit: arg("limit"), Cursor: arg("cursor")})
@@ -369,7 +421,8 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	case "propose_unit_change":
 		out, err := store.ProposeUnitChange(ctx, project, actor, store.UnitChange{Operations: arg("operations"),
 			Reason: arg("reason"), Expected: arg("expected_revision"), TaskID: arg("task_id"),
-			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version")})
+			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
+			Dropped: py.Truthy(arg("confirm_dropped"))})
 		if err != nil {
 			return nil, err
 		}
@@ -386,37 +439,39 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		return result.Set("questions", questions), nil
+		return withQuestions(result, questions), nil
 	case "list_work":
 		owner := arg("owner")
 		if py.Truthy(arg("mine")) {
 			owner = actor
 		}
-		return store.FilterWork(ctx, project, store.WorkFilter{Status: arg("status"), Owner: owner, Cycle: arg("cycle"),
-			Milestone: arg("milestone")})
+		return store.ListWork(ctx, project, store.WorkQuery{Status: arg("status"), Owner: owner, Label: arg("label"),
+			Anchor: arg("anchor"), Query: arg("query"), Cycle: arg("cycle"), Milestone: arg("milestone"),
+			Full: py.Truthy(arg("full")), Page: page(a)})
 	case "get_task":
-		result, err := team.GetTask(ctx, project, arg("task_id"))
+		result, err := team.GetTask(ctx, project, arg("task_id"), team.TaskRead{Earlier: arg("earlier_cursor"), Part: arg("part"),
+			Page: page(a), Beside: func(task py.Dict) ([]team.TaskList, error) {
+				found, err := pulls.TaskPulls(ctx, project, task)
+				if err != nil {
+					return nil, err
+				}
+				drafts, err := store.TaskDrafts(ctx, project, task.Value("id"))
+				if err != nil {
+					return nil, err
+				}
+				for i, draft := range drafts {
+					drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
+				}
+				return []team.TaskList{{Key: "pull_requests", Items: found, Budget: team.TaskPullsBudget},
+					{Key: "drafts", Items: drafts, Budget: team.TaskDraftsBudget}}, nil
+			}})
 		if err != nil {
 			return nil, err
 		}
-		found, err := pulls.TaskPulls(ctx, project, result.Value("task").(py.Dict))
-		if err != nil {
-			return nil, err
+		if task, ok := result.Value("task").(py.Dict); ok && task != nil {
+			return withTaskPlan(ctx, project, result, task)
 		}
-		if len(found) > 0 {
-			result.Set("pull_requests", found)
-		}
-		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(py.Dict).Value("id"))
-		if err != nil {
-			return nil, err
-		}
-		if len(drafts) > 0 {
-			for i, draft := range drafts {
-				drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
-			}
-			result.Set("drafts", drafts)
-		}
-		return withTaskPlan(ctx, project, result, result.Value("task").(py.Dict))
+		return result, nil
 	case "create_task":
 		values := map[string]any{}
 		for _, field := range []string{"owner", "reviewer"} {
@@ -456,7 +511,11 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return team.AddComment(ctx, project, arg("task_id"), actor, arg("comment"), or(a, "kind", "progress"),
 			arg("minutes"), arg("reply_to"))
 	case "list_mentions":
-		return team.ListMentions(ctx, project, actor, !py.Truthy(arg("all")), scope)
+		items, err := team.ListMentions(ctx, project, actor, !py.Truthy(arg("all")), scope)
+		if err != nil {
+			return nil, err
+		}
+		return page(a).Paged(ctx, py.NewDict(), "mentions", items, store.PageBudget)
 	case "ack_mention":
 		return team.AckMention(ctx, project, arg("task_id"), arg("comment_id"), actor, or(a, "state", "seen"))
 	case "check_item":
@@ -474,19 +533,31 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
+		result, err := page(a).Paged(ctx, py.NewDict(), "items", items, store.PageBudget)
+		if err != nil {
+			return nil, err
+		}
+		result.Set("instructions", inbox.WorkQueue)
 		plan, err := projectPlan(ctx, project)
 		if err != nil {
 			return nil, err
 		}
-		result := py.NewDict("items", items, "instructions", inbox.WorkQueue)
 		if plan.Len() > 0 {
-			result.Set("plan", plan)
+			setReadExtra(result, "plan", plan)
 		}
 		return result, nil
 	case "propose_task_change":
 		return team.ProposeTaskChange(ctx, project, arg("task_id"), actor, arg("values"), or(a, "reason", ""))
 	case "list_reviews":
-		return review.QueueFor(ctx, project, actor, arg("stage"), scope)
+		queue, err := review.QueueFor(ctx, project, actor, arg("stage"), scope)
+		if err != nil {
+			return nil, err
+		}
+		out, err := page(a).Paged(ctx, py.NewDict(), "items", store.List(queue, "items"), store.PageBudget)
+		if err != nil {
+			return nil, err
+		}
+		return out.Set("how", queue.Value("how")), nil
 	case "get_review_brief":
 		res, err := review.Brief(ctx, project, arg("task_id"), actor, arg("stage"))
 		if err != nil {
@@ -510,17 +581,22 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if py.Truthy(arg("mine")) {
 			askedBy = actor
 		}
-		return team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
+		items, err := team.ListQuestions(ctx, project, arg("status"), askedBy, arg("element_id"), nil)
+		if err != nil {
+			return nil, err
+		}
+		return page(a).Paged(ctx, py.NewDict("project_id", project), "questions", items, store.PageBudget)
 	case "propose_map_change":
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
-				ProjectName: arg("project_name")})
+				ProjectName: arg("project_name"), Dropped: py.Truthy(arg("confirm_dropped"))})
 		if err != nil {
 			return nil, err
 		}
 		return withReviewURL(item, baseURL), nil
 	case "get_change_proposal":
-		item, err := store.Proposal(ctx, arg("proposal_id"), nil, false)
+		item, err := store.ReadDraft(ctx, arg("proposal_id"), store.DraftRead{Part: arg("part"),
+			Full: py.Truthy(arg("full")), Page: page(a)})
 		if err != nil {
 			return nil, err
 		}
@@ -529,17 +605,21 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return withReviewURL(item, baseURL), nil
 	case "list_change_proposals":
-		var p any
+		var p, author any
 		if scope != "" {
 			p = scope
 		}
-		items, err := store.Proposals(ctx, or(a, "project_id", p))
+		if py.Truthy(arg("mine")) {
+			author = actor
+		}
+		out, err := store.ListDrafts(ctx, or(a, "project_id", p), store.DraftQuery{Status: arg("status"), Author: author,
+			Page: page(a)})
 		if err != nil {
 			return nil, err
 		}
-		out := []any{}
-		for _, item := range items {
-			out = append(out, withReviewURL(item.(py.Dict), baseURL))
+		rows := store.List(out, "proposals")
+		for i, row := range rows {
+			rows[i] = withReviewURL(row.(py.Dict), baseURL)
 		}
 		return out, nil
 	}

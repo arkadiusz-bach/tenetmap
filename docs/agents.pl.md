@@ -26,13 +26,15 @@ Rewizję mapy, którą widziała każda sesja, serwer zapisuje w tabeli `hook_se
 | Parametr MCP | Parametr HTTP | Działanie |
 |---|---|---|
 | bez filtrów | bez filtrów | Zwięzły indeks: `id`, `label`, `group_id`, `path`, `changed_revision` |
-| `ids` | `ids=a,b` | ID założeń albo ID grup, które je zawierają. Zwraca pełną treść |
+| `ids` | `ids=a,b` | ID założeń albo ID grup, które je zawierają. Zwraca pełną treść. ID elementu mapy daje założenia zapisane na nim: w `system` dla elementu Systemu, w `elements` dla każdego innego, a w `removed`, z tym, co mówił ostatnio, dla elementu, którego nie ma już na mapie |
 | `query` | `q=słowo` | Wyszukiwanie w nazwie, opisie i treści założeń |
 | `full` | `full=1` | Pełna treść dla całego wyboru |
 | `since_revision` | `since=N` | Tylko założenia zmienione po rewizji N oraz lista usuniętych |
 | — | `format=md`, `limit=znaki` | Tekst gotowy dla hooka albo terminala, opcjonalnie skrócony |
 
 Odpowiedź HTTP ma nagłówki `X-Tenetmap-Revision` i `X-Tenetmap-Count`. Założenia ze statusem propozycji albo nieaktualne nie trafiają do `rules`. Indeks wymienia je w `not_binding`. W trybie `since` te, które zmieniły się po rewizji N, są w `removed` ze statusem.
+
+Przez MCP odpowiedź jest stroną (zob. [Odpowiedzi w limicie kontekstu agenta](#odpowiedzi-w-limicie-kontekstu-agenta)): `binding` to liczba wiążących założeń projektu, `total` liczba wierszy, które znalazło zapytanie, a `count` liczba wierszy w tej odpowiedzi; po stronach przechodzi się przez `limit` i `cursor`. Pełna treść założeń całego projektu zajmuje kilka stron, dlatego agent prosi o potrzebne założenia przez `ids`. Odpowiedź HTTP nie ma stron: tam `total` liczy wiążące założenia.
 
 ### `check_change` i `/api/check`
 
@@ -53,13 +55,57 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Ponów płatność odrzuconą kartą jeszcze raz'
 ```
 
+## Odpowiedzi w limicie kontekstu agenta
+
+Projekt rośnie. Mapa samego Tenetmap z zadaniami, szkicami i historią ma blisko dwa miliony znaków, a przed tą zasadą sama lista jego zadań miała ponad trzysta tysięcy. Agent tyle nie pomieści, a jego klient obcina długie odpowiedzi narzędzi. Dlatego domyślna odpowiedź narzędzia do czytania ma najwyżej **30 000 znaków**, czyli około dziesięciu tysięcy tokenów, bez względu na wielkość projektu.
+
+| Zasada | Jak to widać |
+|---|---|
+| Lista przychodzi jako wiersze na stronach | Każda lista podaje `total`, `count`, wiersze i, gdy są dalsze, `next_cursor`, który następne wywołanie przekazuje jako `cursor`. `limit` ustawia liczbę wierszy, najwyżej 200, a strona kończy się wcześniej, gdy nie zmieściłaby się w limicie. Wiersz zawiera to, co odróżnia pozycje, bez ich tekstów |
+| Całość jednej rzeczy przychodzi po identyfikatorze | `get_task`, `get_change_proposal`, `get_element_context`, `get_unit` i `get_rules` z `ids` dają jedno zadanie, szkic, element albo założenie w całości |
+| Dziennik przychodzi od końca | `get_task` zawiera ostatnie wpisy dziennika pracy, które się mieszczą, oraz `history_total` i `earlier_cursor` do wpisów wcześniejszych |
+| Lista obok głównej rzeczy jest ucięta i to mówi | `<lista>_total` podaje liczbę wszystkich jej wierszy, a opis narzędzia wskazuje narzędzie, które daje je stronami. Zadanie wymienia swoje ucięte listy w `note` i każdą z nich daje w całości przez `part` |
+
+| Narzędzie | Odpowiedź domyślna | Reszta |
+|---|---|---|
+| `get_project_map` | Zarys mapy: wiersz dla każdego węzła i każdej krawędzi oraz `counts`, czyli liczby tego, co ma projekt | `get_submap` i `get_element_context` |
+| `get_submap` | Jeden poziom z całymi węzłami i krawędziami, stronami; usługa Systemu z wierszem dla każdego swojego założenia | `get_unit` z adresem z wiersza daje to założenie w całości |
+| `get_element_context` | Element w całości, usługa Systemu z wierszem dla każdego swojego założenia; sąsiedzi, krawędzie i zadania jako wiersze; założenia projektu jako indeks identyfikatorów i tytułów | `list_work` z `anchor`, `list_questions` z `element_id`, `get_rules` z `ids`, `get_unit` z adresem z wiersza |
+| `get_rules` | Indeks, stronami; z `ids`, `query` albo `full` pełna treść, stronami | |
+| `get_units` | Zarys modelu usług | `list_units` i `get_unit` |
+| `get_unit` | Jeden element z tyloma poziomami pod nim, ile się mieści; `depth` mówi, ile ich jest | `list_units` z `under` |
+| `list_work` | Wiersze zadań, 50 na stronie, z `by_status` | `get_task`; filtry `status`, `owner`, `mine`, `label`, `anchor`, `query`, `cycle` i `milestone` |
+| `get_task` | Zadanie w całości z końcem dziennika pracy; obok niego elementy, do których jest przypięte, `rules_drift`, jego pull requesty i szkice wysłane dla niego, każda lista z wierszami, które się mieszczą, a gdy została ucięta, z `<lista>_total` i wzmianką w `note` | `earlier_cursor` do wcześniejszych wpisów dziennika; `part`: `anchors`, `rules_drift`, `pull_requests`, `drafts`, `subtasks`, `blocks`, `related` albo `duplicated_by` do jednej listy w całości, stronami |
+| `get_review_brief` | Instrukcje etapu i zadanie takie, jak daje je `get_task`, bez pull requestów i szkiców; dziennik zostawia miejsce na instrukcje | `get_task` |
+| `list_change_proposals` | Wiersze szkiców z liczbami tego, co każdy zawiera | `get_change_proposal` |
+| `get_change_proposal` | Nagłówek szkicu, wiersz dla każdej zmiany i każdego założenia, którego szkic dotyka, oraz jego operacje: wszystkie, gdy mieszczą się w odpowiedzi, a inaczej strona z uwagą `note`, że są kolejne | `part`: `operations`, `unit_operations`, `changes` albo `rule_changes`. Zmiana zawiera z elementu zmienianego tylko pola, które się zmieniają, a z listy pozycji z identyfikatorami tylko pozycje, które się różnią |
+
+`get_project_map`, `get_units` i `get_change_proposal` z opcją `full: true` zwracają cały dokument. W `list_work` opcja `full: true` zwraca całe zadania podzielone na strony. Jedna rzecz przychodzi zawsze w całości, żeby to, co agent przeczytał, mogło wrócić w zmianie. Limit może więc przekroczyć tylko odpowiedź, której pojedyncza pozycja sama zajmuje mniej więcej tyle, co limit: element, którego własne teksty i listy mają razem tyle, co limit (jeden tekst mapy ma najwyżej 16 000 znaków). To, co stoi wokół dużego elementu, ustępuje mu miejsca: listy, pytania przy elemencie i jego własne założenia, które `get_element_context` powtarza obok elementu, dopóki są krótkie, dostają to, co element zostawia, aż do zera wierszy, i każda z tych list podaje wtedy, ile ma pozycji (`<lista>_total`, `values_total`).
+
+Założenia usługi Systemu są osobnymi elementami: każde czyta się i zmienia po adresie `u-<usługa>/<id>`. Dlatego `get_element_context` i `get_submap` dają usługę z wierszem dla każdego założenia zamiast ich tekstów. Tytuły są w `assumptions`, a `unit.as_meta` zawiera, w tej samej kolejności, adres każdego założenia i jego krótkie pola; `left_out` wymienia pola, których w wierszu nie ma, z reguły tekst `d`, i mówi o tym `note` w odpowiedzi. `get_unit` z tym adresem daje założenie w całości. Usługa mieści się więc w odpowiedzi bez względu na to, jak długie są teksty jej założeń. Tytuły i wiersze nadal się liczą, około dwustu znaków na założenie, więc dopiero usługa z dużo ponad setką założeń sama zajmuje tyle, co limit.
+
+Zadanie też przychodzi w całości, z co najmniej ostatnim wpisem dziennika pracy: obok długiego zadania albo długiego ostatniego wpisu listy i reszta dziennika dostają to, co zostaje, aż do zera wierszy, więc `get_task` i `get_review_brief` przekraczają limit tylko wtedy, gdy samo zadanie z tym wpisem zajmuje mniej więcej tyle, co limit.
+
+Nowa wersja szkicu zastępuje całą listę jego operacji, więc agent, który poprawia szkic, czyta najpierw każdą stronę operacji. Wersja napisana z jednej strony po cichu zgubiłaby resztę, dlatego serwer odrzuca wersję, która nie wymienia już elementów zmienianych przez poprzednią, a komunikat je wylicza. Element, który nowa wersja usuwa, nie jest pominięty. `confirm_dropped: true` wysyła krótszą wersję celowo, w `propose_map_change` i w `propose_unit_change`.
+
+Test w Go `TestReadToolsAnswerWithinAnAgentsContext` (`internal/mcp/budget_test.go`) pilnuje limitu na wyeksportowanym projekcie Tenetmap z `examples/tenetmap`. Wywołuje każde narzędzie do czytania z argumentami domyślnymi, przez wszystkie strony każdej listy i dla każdego identyfikatora w projekcie. Narzędzie do czytania bez wywołania w tym teście go nie przechodzi, więc nowe narzędzie przychodzi razem ze swoim limitem. `TestReadToolsAnswerWithinAnAgentsContextBesideALargeService` czyta mapę, założenia i System jeszcze raz na wariancie tego projektu, w którym serwer ma dwadzieścia założeń po około trzy tysiące znaków.
+
+Ten sam test pilnuje limitu na twoim projekcie. Wyeksportuj projekt i wskaż plik:
+
+```sh
+tenetmap export --project orders -o /tmp/orders.json
+TENETMAP_BUDGET_PROJECT=/tmp/orders.json go test ./internal/mcp -run ReadTools -v
+```
+
+Test wypisuje liczbę wywołań i największą odpowiedź każdego narzędzia, a gdy któreś wywołanie przekroczy limit, kończy się błędem i je wskazuje.
+
 ## System element po elemencie
 
-Projekt przeniesiony do Systemu ma model usług: usługi z ich procesami, wątkami, funkcjonalnościami i krokami, wymiany między usługami, punkty styku wątków i scenariusze. Cały model (`get_units`) potrafi mieć kilkaset tysięcy znaków, dlatego agent pracuje na pojedynczych elementach.
+Projekt przeniesiony do Systemu ma model usług: usługi z ich procesami, wątkami, funkcjonalnościami i krokami, wymiany między usługami, punkty styku wątków i scenariusze. Cały model (`get_units` z `full: true`) potrafi mieć kilkaset tysięcy znaków, dlatego agent pracuje na pojedynczych elementach.
 
 | Narzędzie | Co zwraca albo robi |
 |---|---|
-| `get_units` z `outline: true` | Zarys: usługi z wątkami i funkcjonalnościami, wymiany, punkty styku i scenariusze, każdy element z adresem, nazwą i stanami, oraz liczba elementów każdego rodzaju |
+| `get_units` | Zarys: usługi z wątkami i funkcjonalnościami, wymiany, punkty styku i scenariusze, każdy element z adresem, nazwą i stanami, oraz liczba elementów każdego rodzaju. Zarys modelu, który nie mieści się w odpowiedzi, pomija funkcjonalności, potem wątki, i mówi, co pominął |
 | `list_units` | Wiersze elementów (adres, rodzaj, tytuł, stany), zawężone przez `kind`, `under` (adres), `life`, `verification` i `query`, stronami |
 | `get_unit` | Jeden element po adresie: jego własne pola, elementy nad nim i pod nim, założenia wokół niego, otwarte szkice, które go zmieniają, i otwarte zadania przypięte do niego albo niżej |
 | `propose_unit_change` | Zmiana pojedynczych elementów: operacje `update`, `add`, `remove` i `move` po adresie. Wynikiem jest szkic mapy, który zatwierdza człowiek; narzędzie nie ma jak zatwierdzić |
@@ -115,7 +161,7 @@ tenetmap connect --project orders
 
 - **Recenzja szkicu.** Każda wersja szkicu ma listę `rule_changes`: dodane, zmienione i usunięte założenia projektu oraz zmienione listy założeń kroków. Panel recenzji pokazuje ją nad różnicami. Przycisk zatwierdzenia działa dopiero po zaznaczeniu potwierdzenia. API `/api/decision` odrzuca `approve` bez `confirm_rules: true`.
 - **Lista szkiców i historia.** Szkic zmieniający założenia ma znacznik „Założenia: N”. Zdarzenie zatwierdzenia w historii zapisuje, które założenia zmieniono.
-- **Zadania.** `record_result` odrzuca wynik, gdy po podjęciu zadania zmieniły się założenia projektu albo założenia elementów, do których przypięto zadanie. Komunikat wymienia zmiany. Agent czyta je przez `get_rules`, sprawdza wynik i ponawia zgłoszenie z `rules_revision` równym bieżącej rewizji. Zadanie zapisuje tę rewizję. Gdy założenie zmieni się po podjęciu pracy, zadanie dostaje w interfejsie znacznik **Do ponownego sprawdzenia**, a `get_task` zwraca te zmiany w `rules_drift`.
+- **Zadania.** `record_result` odrzuca wynik, gdy zadanie wiążą inne założenia niż te, z którymi pracował wykonawca: po podjęciu zadania zmieniły się założenia projektu albo założenia elementów, do których przypięto zadanie. Dla elementu Systemu są to jego własne założenia, założenia elementów nad nim i wszystkiego pod nim: liczy się nowy krok z założeniem i usunięty krok, który miał założenie, a nowy krok bez założeń nie. Liczy się też element, który wyszedł z tego zbioru ze swoimi założeniami albo do niego wszedł: krok przeniesiony do innej funkcjonalności, funkcjonalność przeniesiona pod inną usługę oraz element, do którego zadanie nie jest już przypięte, bo usunęła go zmiana mapy. Komunikat wymienia zmiany i oznacza element jako usunięty (`removed`), jako taki, który nie wiąże już zadania (`binds: false`), albo taki, który wiąże je od teraz (`binds: true`). Agent czyta je przez `get_rules` z `ids`, które odpowiada dla każdego identyfikatora z listy, także dla usuniętego elementu, sprawdza wynik i ponawia zgłoszenie z `rules_revision` równym bieżącej rewizji. Zadanie zapisuje tę rewizję. To, co było w zbiorze przy podjęciu pracy, serwer odczytuje ze zmian mapy zapisanych w historii; przepięcie zadania w oknie zadania nie jest liczone. Gdy założenie zmieni się po podjęciu pracy, zadanie dostaje w interfejsie znacznik **Do ponownego sprawdzenia**, a `get_task` zwraca te zmiany w `rules_drift`.
 - **Co jest zmianą założenia.** Zmiana nazwy, typu, opisu, treści założeń, statusu, następcy, uzasadnienia albo daty decyzji. Także wejście do zbioru założeń lub wyjście z niego, na przykład przez przeniesienie całej grupy. Przesunięcie karty, etykiety i przeniesienie w obrębie zbioru nie są zmianą.
 
 ## Zadania i odbiór wyniku

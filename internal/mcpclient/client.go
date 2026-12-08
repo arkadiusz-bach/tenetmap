@@ -257,6 +257,7 @@ func (c *Client) Demo() ([]string, error) {
 	lines = append(lines, fmt.Sprintf("New diagram, draft v%s → v%s: %s", py.Str(first.Value("version")),
 		py.Str(second.Value("version")), py.Str(second.Value("review_url"))))
 
+	// The outline of the map names the project and its revision; one element comes whole with its context.
 	acceptedValue, err := c.Call("get_project_map", py.NewDict("project_id", "orders"))
 	if err != nil {
 		return nil, err
@@ -266,13 +267,8 @@ func (c *Client) Demo() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var edge py.Dict
-	for _, e := range accepted.List("edges") {
-		if dict(e).Value("id") == "e-declined" {
-			edge = dict(e)
-		}
-	}
-	if edge == nil {
+	edge := dict(dict(context).Value("element"))
+	if edge == nil || edge.Value("id") != "e-declined" {
 		return nil, errors.New("the map orders has no arrow e-declined")
 	}
 	condition := ""
@@ -305,13 +301,12 @@ func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	listValue, err := c.Call("list_work", py.NewDict("project_id", projectID))
+	listValue, err := c.Call("list_work", py.NewDict("project_id", projectID, "query", taskID))
 	if err != nil {
 		return nil, err
 	}
-	list, _ := listValue.([]any)
 	var target py.Dict
-	for _, task := range list {
+	for _, task := range dict(listValue).List("tasks") {
 		if dict(task).Value("id") == taskID {
 			target = dict(task)
 		}

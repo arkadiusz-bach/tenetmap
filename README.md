@@ -375,16 +375,16 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 
 | Tool | What it returns or saves |
 |---|---|
-| `list_projects`, `get_project_map` | Approved projects and revisions, nodes, edges, tasks. `max_depth` limits the nesting depth, and level 0 is the main nodes. |
+| `list_projects`, `get_project_map` | Approved projects and revisions. The outline of a map: a row for each node and each edge and the numbers of what the project holds, in pages. `max_depth` limits the nesting depth, and level 0 is the main nodes. `full: true` gives the whole map with its tasks and history, for a program. |
 | `list_project_diagrams` | The catalog of the project's main map and subdiagrams: their IDs, types, parents and labels. |
-| `get_submap` | One level of the approved map. Give `project_id`. The optional `parent_id` names the node whose direct children you want. By default you get the main level. |
-| `get_rules` | The project's binding assumptions: a compact index, the full text for `ids` (assumptions or groups), search with `query`, changes and removals since `since_revision`. Proposals and superseded assumptions are listed separately in `not_binding`. `GET /api/rules?project=<id>&format=md` gives the same list as text. [docs/agents.md](docs/agents.md) describes the agents' hooks. |
-| `check_change` | Binding assumptions that a described change may concern: words matching the description, assumption IDs written in it and the assumptions of the given elements. The result quotes fragments of their text. `GET /api/check?project=<id>&text=…&format=md` gives the same result as text. Over MCP, `paths`, or `base_branch` with `target_branch`, add `code_anchors_impact`: the rules, map elements and tasks anchored to the code the change touches, directly or through imports. |
-| `get_element_context` | The element, its neighbors, connections, the paths of parent nodes, assumptions with their version, pinned tasks and the questions at the element. `knowledge` adds the notes, wiki pages and artifacts about the element when there are any. |
+| `get_submap` | One level of the approved map with its whole nodes and edges, in pages. Give `project_id`. The optional `parent_id` names the node whose direct children you want. By default you get the main level. A service of the System comes with a row for each of its assumptions; `get_unit` reads one whole. |
+| `get_rules` | The project's binding assumptions: a compact index, the full text for `ids` (assumptions, groups or elements of the map, also removed ones), search with `query`, changes and removals since `since_revision`. Proposals and superseded assumptions are listed separately in `not_binding`. `GET /api/rules?project=<id>&format=md` gives the same list as text. [docs/agents.md](docs/agents.md) describes the agents' hooks. |
+| `check_change` | Binding assumptions that a described change may concern: words matching the description, assumption IDs written in it and the assumptions of the given elements. The result quotes fragments of their text. `GET /api/check?project=<id>&text=…&format=md` gives the same result as text. Over MCP, `paths` or `base_branch` and `target_branch` add the impact on code anchors. |
+| `get_element_context` | The element whole, the paths of parent nodes and its assumptions with their version; its neighbors, connections and pinned tasks as rows, and the project's assumptions as an index. A service of the System comes with a row for each of its assumptions; `get_unit` reads one whole. `knowledge` adds matching notes, Wiki pages and artifacts when available. |
 | `propose_map_change` | A versioned draft of operations, the values before and after the change, and a `review_url`. |
-| `list_change_proposals`, `get_change_proposal` | Drafts, reviewer feedback and the current decisions. |
-| `list_work` | The tasks of the project in the order the owner set, without canceled ones unless `status` asks for them. It filters by `status` (one of the eight statuses), `owner`, `mine` (the tasks of this agent), `cycle` (the ID of an iteration, or `current` for the iteration that holds today and is not completed) and `milestone`. |
-| `get_task` | One task with its anchors, history and `rules_drift`, the assumptions changed after the work started. `relations` lists the tasks that wait for it, the related ones and its duplicates, `plan` its iteration and milestone, `pull_requests` its pull requests on GitHub with their state, the result of CI and the review, and `knowledge` the notes, wiki pages and artifacts about the task, its parent and its elements. |
+| `list_change_proposals`, `get_change_proposal` | Drafts as rows. One draft with the reviewer's feedback, the current decision, a row for each change, and its operations and changes in pages. |
+| `list_work` | Paged work in board order. Filters include status, person, iteration, milestone, label, map anchor and search words. |
+| `get_task` | One task with its anchors, recent history, planning context and changes to binding assumptions. Read longer lists in pages with `part` or earlier history with `earlier_cursor`. |
 | `create_task` | A new task. `label`, the title, is required. With `task_id` it keeps that ID; with `request_id` instead the app numbers it with the project's key, for example `ORD-12`, and a repeated call returns the same task. `anchors` pins it to map elements and is required unless the project allows tasks without a place on the map; a subtask (`parent`) without its own anchors takes its parent's. `status` is `todo` (the default), `backlog` or `triage`. The other fields are `depends`, `description`, `criteria`, `owner` and `reviewer` (named after members), `priority`, `labels`, `checklist`, `start`, `due`, `estimate` (0 to 100 points) and `related` (at most 20 tasks). |
 | `claim_task` | Atomic claim of a task in To do: the agent becomes its assignee and the task moves to In progress. It refuses a task that has another assignee or another status, unfinished prerequisites, and a claim over the owner's limit of tasks in progress per assignee. The answer carries `plan` and `knowledge` as `get_task` does. |
 | `update_task` | The progress `note` and the status of the agent's own task: `in_progress`, `blocked` (with the reason in `note`) or `todo`, which hands the task back. Only the owner moves a task to Triage, Backlog or Canceled, and only a person accepts a result into Done. |
@@ -407,6 +407,8 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 
 `list_branches`, `get_repo_map`, `find_references` and `query_code` read a local git repository bound to the project ([Knowledge](#knowledge)). The server also offers three prompts: `work_queue` goes through what waits for the agent, `review_queue` through the tasks waiting for an agent's review, and `review_task` reviews the plan or the result of one task.
 
+Every answer of a read tool fits an agent's context, at most 30,000 characters: a list comes as rows in pages with `total`, `count` and `next_cursor`, and the whole of one thing by its id. [docs/agents.md](docs/agents.md#answers-that-fit-an-agents-context) has the rules.
+
 An example change of an existing arrow. First read the current revision with `list_projects`. In the example, the fresh map `orders` is at revision 1.
 
 ```sh
@@ -425,7 +427,7 @@ JSON
 
 A new diagram comes from the same tool. Give a free `project_id`, a `project_name`, `base_revision: 0` and `add` operations for the nodes and arrows. The `demo` command has a runnable example. An edge names its nodes with `source` and `target`. The label and coordinates can change while the ID stays the same. One `update` operation of kind `task` with `values.anchors` pins a task to several elements.
 
-The original author submits a revision by passing `proposal_id`, `expected_version` and the full new list of operations against the base map. A concurrent edit of the project needs a new comparison. Validating references, saving the set, raising the revision and the acceptance entry in the history happen in one SQLite transaction. Loops in a project's flow are allowed. Deleting a parent node includes its remaining descendants, their transitions and task anchors. These effects show in the differences before acceptance.
+The original author submits a revision by passing `proposal_id`, `expected_version` and the full new list of operations against the base map. A revision that no longer names elements the version before it changes is refused, because a long list is read in pages and is easily sent back short; `confirm_dropped: true` says that they are left out on purpose. A concurrent edit of the project needs a new comparison. Validating references, saving the set, raising the revision and the acceptance entry in the history happen in one SQLite transaction. Loops in a project's flow are allowed. Deleting a parent node includes its remaining descendants, their transitions and task anchors. These effects show in the differences before acceptance.
 
 ### Reading a level and changing a sequence over MCP
 
@@ -552,7 +554,7 @@ The measurements were taken before embedded sequences and the single-subdiagram 
 
 ## Changing the code and running from the sources
 
-The interface uses React and React Flow (`@xyflow/react`). After changing the code, run `docker compose up --build -d --wait` again. The build in the image runs `npm ci` and builds `web/app.js` and `web/app.css`.
+The interface uses React and React Flow (`@xyflow/react`). After changing the code, run `docker compose up --build -d --wait` again. The build in the image runs `npm ci` and `npm run build` (`scripts/build.mjs`), which writes `web/assets/`: the scripts split into files named by the hash of their content, the libraries in files of their own, Mermaid only for pages with a diagram, and `index.html` pointing at them. The server keeps the hashed files in the browser's cache for a year and sends text files with gzip.
 
 To work without a container, you need Node.js 22 with npm and Go 1.26 or newer, on Linux (or macOS). Tenetmap runs in Linux containers; Windows is not supported. Run it in the project directory with port 8765 free.
 

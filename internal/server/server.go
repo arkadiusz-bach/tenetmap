@@ -668,18 +668,6 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	return data(code, reply), nil
 }
 
-var assets = map[string]string{
-	"/":                 "index.html",
-	"/app.js":           "app.js",
-	"/style.css":        "style.css",
-	"/app.css":          "app.css",
-	"/mark.svg":         "mark.svg",
-	"/app.js.LEGAL.txt": "app.js.LEGAL.txt",
-}
-
-var assetTypes = map[string]string{".html": "text/html", ".js": "text/javascript", ".css": "text/css",
-	".svg": "image/svg+xml", ".txt": "text/plain"}
-
 func (s *Server) get(ctx context.Context, r *http.Request, path string, q query) (*answer, error) {
 	ownerOnly := func(message string) *answer {
 		if owner(r) {
@@ -866,14 +854,8 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		}
 		return s.atlasGet(ctx, path, q)
 	}
-	if file, ok := assets[path]; ok {
-		return s.staticAnswer(r, file, revalidate)
-	}
-	// The parts of the app that load on demand (Mermaid, the file icons): web/chunks/ as the build wrote it.
-	if name, ok := strings.CutPrefix(path, "/chunks/"); ok {
-		if a, err := s.chunkAnswer(r, name); a != nil || err != nil {
-			return a, err
-		}
+	if file, err := s.static(r, path); file != nil || err != nil {
+		return file, err
 	}
 	return failure(404, i18n.T(ctx, "Resource not found.")), nil
 }

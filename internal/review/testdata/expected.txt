@@ -371,19 +371,6 @@
    "rank": 1,
    "updated_at": "TIME",
    "claimed_revision": 1,
-   "claimed_assumptions": {
-    "payment": {
-     "revision": 1,
-     "values": [
-      "An order goes to fulfillment only after the payment is confirmed.",
-      "A declined payment keeps the contents of the cart."
-     ]
-    },
-    "e-declined": {
-     "revision": 1,
-     "values": []
-    }
-   },
    "result": "Done",
    "rules_revision": 1,
    "result_request_id": "r1",
@@ -427,7 +414,8 @@
      "summary": "Retries"
     }
    }
-  ]
+  ],
+  "history_total": 2
  }
 }
 ### step 19
@@ -460,6 +448,7 @@
    }
   ],
   "history": [],
+  "history_total": 0,
   "relations": {
    "blocks": [
     {
@@ -501,6 +490,7 @@
    }
   ],
   "history": [],
+  "history_total": 0,
   "relations": {
    "blocks": [
     {
@@ -1067,6 +1057,7 @@
     "findings": []
    }
   ],
+  "history_total": 12,
   "relations": {
    "blocks": [
     {

@@ -1,6 +1,6 @@
 # Tenetmap: project export
 
-An export of the Tenetmap project `tenetmap` at map revision 18, with the last recorded change from 2026-12-07 19:00. The map in Tenetmap is the source of truth: change the project there and export it again with `tenetmap export --project tenetmap --md docs/export` or **Export** in the project menu. Do not edit these files by hand. The export is handed over as a zip or a directory outside git: keep `docs/export/` in `.gitignore`, so the project's data does not enter the repository's history.
+An export of the Tenetmap project `tenetmap` at map revision 18, with the last recorded change from 2026-12-08 00:57. The map in Tenetmap is the source of truth: change the project there and export it again with `tenetmap export --project tenetmap --md docs/export` or **Export** in the project menu. Do not edit these files by hand. The export is handed over as a zip or a directory outside git: keep `docs/export/` in `.gitignore`, so the project's data does not enter the repository's history.
 
 | File | What it holds |
 |---|---|
@@ -9,9 +9,9 @@ An export of the Tenetmap project `tenetmap` at map revision 18, with the last r
 | [map.md](map.md) | 255 elements of the map and 45 arrows, as a tree |
 | [system.md](system.md) | the System: 12 services and the exchanges between them, with Mermaid diagrams |
 | [system/](system/) | one page per program: its threads and functions, each with a sequence diagram of its steps |
-| [tasks.md](tasks.md) | 129 tasks: in progress 5, to review 2, blocked 0, to do 64, done 58 |
+| [tasks.md](tasks.md) | 154 tasks: in progress 4, to review 0, blocked 0, to do 83, done 67 |
 | [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |
-| [history.md](history.md) | 671 history entries and 30 drafts with their review decisions |
+| [history.md](history.md) | 749 history entries and 30 drafts with their review decisions |
 | [project.json](project.json) | the canonical data: the whole project for `tenetmap import` |
 
 ## Import the project into your own Tenetmap

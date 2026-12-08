@@ -36,6 +36,66 @@ var (
 // web/chunks/ or reaches a hidden file there.
 var chunkName = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.js(\.LEGAL\.txt)?$`)
 
+// buildName is a content-hashed file made by esbuild. The index and other fixed names are not immutable.
+var buildName = regexp.MustCompile(`^(?:(?:chunks|assets)/)?[A-Za-z0-9_-][A-Za-z0-9._-]*-[A-Z0-9]+\.(?:js|css|svg)(?:\.map|\.LEGAL\.txt)?$`)
+
+var staticEntries = map[string]string{
+	"/":                  "index.html",
+	"/app.js":            "app.js",
+	"/app.js.LEGAL.txt":  "app.js.LEGAL.txt",
+	"/app.css":           "app.css",
+	"/app.css.LEGAL.txt": "app.css.LEGAL.txt",
+	"/style.css":         "style.css",
+	"/mark.svg":          "mark.svg",
+}
+
+var staticTypes = map[string]string{
+	".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+	".svg": "image/svg+xml", ".txt": "text/plain", ".map": "application/json",
+}
+
+// static serves the current build under /assets/ and keeps the entry and chunk URLs used by older builds.
+func (s *Server) static(r *http.Request, urlPath string) (*answer, error) {
+	web := filepath.Join(s.Root, "web")
+	file, policy := staticEntries[urlPath], revalidate
+	if file == "index.html" && regularAsset(web, "assets/index.html") {
+		file = "assets/index.html"
+	}
+	if file == "" {
+		switch {
+		case strings.HasPrefix(urlPath, "/assets/") && buildName.MatchString(urlPath[len("/assets/"):]):
+			file, policy = urlPath[1:], immutable
+		case strings.HasPrefix(urlPath, "/chunks/") && chunkName.MatchString(urlPath[len("/chunks/"):]):
+			file, policy = urlPath[1:], immutable
+		default:
+			return nil, nil
+		}
+	}
+	if !regularAsset(web, file) {
+		return nil, nil
+	}
+	a, err := s.staticAnswer(r, file, policy)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil // removed while replacing a build
+	}
+	return a, err
+}
+
+// The build writes regular files and directories. Decline links at each level of its path.
+func regularAsset(root, file string) bool {
+	parts := strings.Split(file, "/")
+	last := len(parts) - 1
+	for _, dir := range parts[:last] {
+		root = filepath.Join(root, dir)
+		info, err := os.Lstat(root)
+		if err != nil || !info.IsDir() {
+			return false
+		}
+	}
+	info, err := os.Lstat(filepath.Join(root, parts[last]))
+	return err == nil && info.Mode().IsRegular()
+}
+
 // staticFile is one file of web/ as it is sent: the bytes, the validators and the compressed copy, all derived from
 // one read. size and modTime are what the file looked like before that read.
 type staticFile struct {
@@ -74,13 +134,15 @@ func (c *staticCache) load(full string, compressible bool) (*staticFile, error) 
 	f := &staticFile{size: info.Size(), modTime: info.ModTime(), body: body, tag: strongTag(body)}
 	if compressible && len(body) > compressAbove {
 		var buf bytes.Buffer
-		zw := gzip.NewWriter(&buf)
+		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
 		zw.Write(body)
 		if err := zw.Close(); err != nil {
 			return nil, err
 		}
-		f.zipped = buf.Bytes()
-		f.zipTag = strongTag(f.zipped)
+		if buf.Len() < len(body) {
+			f.zipped = buf.Bytes()
+			f.zipTag = strongTag(f.zipped)
+		}
 	}
 	if c.files == nil {
 		c.files = map[string]*staticFile{}
@@ -102,7 +164,7 @@ func (s *Server) staticAnswer(r *http.Request, file string, policy cachePolicy) 
 	if err != nil {
 		return nil, err
 	}
-	kind := assetTypes[filepath.Ext(file)]
+	kind := staticTypes[filepath.Ext(file)]
 	if kind == "" {
 		kind = "text/plain"
 	}
@@ -117,24 +179,6 @@ func (s *Server) staticAnswer(r *http.Request, file string, policy cachePolicy) 
 		return &answer{status: 304, mime: kind, headers: headers}, nil
 	}
 	return raw(200, body, kind, headers...), nil
-}
-
-// chunkAnswer answers /chunks/NAME from web/chunks/, the parts of the app that load on demand. Only a name the rule
-// allows and only a regular file are served: the build writes nothing else there, and a link could lead out of the
-// folder. For anything else the answer is nil and the caller answers the 404 of an unknown path, as it does for a
-// chunk of an older build that is gone; the viewer that wanted it then asks the person to reload.
-func (s *Server) chunkAnswer(r *http.Request, name string) (*answer, error) {
-	if !chunkName.MatchString(name) {
-		return nil, nil
-	}
-	if info, err := os.Lstat(filepath.Join(s.Root, "web", "chunks", name)); err != nil || !info.Mode().IsRegular() {
-		return nil, nil
-	}
-	a, err := s.staticAnswer(r, "chunks/"+name, immutable)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil // removed since the look above
-	}
-	return a, err
 }
 
 func compressible(file string) bool {

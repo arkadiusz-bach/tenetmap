@@ -2332,25 +2332,6 @@
    "updated_at": "TIME",
    "planned_at": "TIME",
    "claimed_revision": 1,
-   "claimed_assumptions": {
-    "payment": {
-     "revision": 1,
-     "values": [
-      "An order goes to fulfillment only after the payment is confirmed.",
-      "A declined payment keeps the contents of the cart."
-     ]
-    },
-    "e-declined": {
-     "revision": 1,
-     "values": []
-    },
-    "cart": {
-     "revision": 1,
-     "values": [
-      "The price includes the chosen delivery method."
-     ]
-    }
-   },
    "pulls": [
     "o/r#7"
    ]
@@ -2519,7 +2500,8 @@
      "Marek"
     ]
    }
-  ]
+  ],
+  "history_total": 10
  }
 }
 ### step 117
@@ -3277,25 +3259,6 @@
    "updated_at": "TIME",
    "planned_at": "TIME",
    "claimed_revision": 1,
-   "claimed_assumptions": {
-    "payment": {
-     "revision": 1,
-     "values": [
-      "An order goes to fulfillment only after the payment is confirmed.",
-      "A declined payment keeps the contents of the cart."
-     ]
-    },
-    "e-declined": {
-     "revision": 1,
-     "values": []
-    },
-    "cart": {
-     "revision": 1,
-     "values": [
-      "The price includes the chosen delivery method."
-     ]
-    }
-   },
    "pulls": [
     "o/r#7"
    ],
@@ -3523,7 +3486,8 @@
     "text": "b",
     "done": true
    }
-  ]
+  ],
+  "history_total": 14
  }
 }
 ### step 139
@@ -3943,25 +3907,6 @@
    "updated_at": "TIME",
    "planned_at": "TIME",
    "claimed_revision": 1,
-   "claimed_assumptions": {
-    "payment": {
-     "revision": 1,
-     "values": [
-      "An order goes to fulfillment only after the payment is confirmed.",
-      "A declined payment keeps the contents of the cart."
-     ]
-    },
-    "e-declined": {
-     "revision": 1,
-     "values": []
-    },
-    "cart": {
-     "revision": 1,
-     "values": [
-      "The price includes the chosen delivery method."
-     ]
-    }
-   },
    "pulls": [
     "o/r#7"
    ],
@@ -4207,6 +4152,7 @@
     "label": "Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word…",
     "task_id": "t-retry"
    }
-  ]
+  ],
+  "history_total": 16
  }
 }

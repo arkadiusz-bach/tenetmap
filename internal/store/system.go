@@ -136,6 +136,9 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	if err := checkUnits(ctx, units); err != nil {
 		return nil, nil, err
 	}
+	if err := checkUnitLists(ctx, units); err != nil {
+		return nil, nil, err
+	}
 	if err := checkSteps(ctx, units, nil); err != nil {
 		return nil, nil, err
 	}
@@ -618,7 +621,10 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 			return nil, invalid(ctx, "Give expected_revision: the revision get_units returned with the model you "+
 				"changed. Without it an older copy of the model would overwrite newer changes.")
 		}
-		body, kept = keepMissingParts(body, data)
+		body, kept, err = keepMissingParts(ctx, body, data)
+		if err != nil {
+			return nil, err
+		}
 		if err := checkSteps(ctx, body, current); err != nil {
 			return nil, err
 		}

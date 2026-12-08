@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -272,6 +273,10 @@ type ProposeArgs struct {
 	// keep with the version beside them. With it the draft stands on the current revision whatever baseRevision
 	// says: the builder itself refuses what the map moved under (ProposeUnitChange).
 	Build func(data py.Dict) (operations []any, fields py.Dict, err error)
+	// Dropped confirms that a new version leaves out, on purpose, elements that the version it replaces changes.
+	// Without it such a version is refused (leftOut), unless it comes from the owner's browser (UI), where a person
+	// sends what they see.
+	Dropped bool
 }
 
 // Propose stores a draft for review.
@@ -290,9 +295,10 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		number := int64(1)
 		projectName := opts.ProjectName
+		var old py.Dict // the version this one replaces
 		if opts.ProposalID != nil {
-			old, err := proposalTx(tx, opts.ProposalID, nil)
-			if err != nil {
+			var err error
+			if old, err = proposalTx(tx, opts.ProposalID, nil); err != nil {
 				return err
 			}
 			if err := checkVersion(ctx, old, opts.ExpectedVersion); err != nil {
@@ -324,6 +330,11 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		if err != nil {
 			return err
 		}
+		if old != nil && !opts.UI && !opts.Dropped { // after the operations were found valid: what is wrong with them comes first
+			if err := leftOut(ctx, old, operations, fields, changes); err != nil {
+				return err
+			}
+		}
 		id := opts.ProposalID
 		if !py.Truthy(id) {
 			id = UUIDHex()
@@ -344,6 +355,58 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		return err
 	})
 	return result, err
+}
+
+// leftOut refuses a new version of a draft that no longer changes elements the version before it changes. A new
+// version replaces the whole list of operations, and an agent reads a long list in pages (ReadDraft): a version
+// written from one page, even with operations added to it, would silently drop the rest. The versions are compared
+// by the elements their operations name: the addresses of the operations on elements of the System when both
+// versions were sent that way (fields holds those of the new one), else the kinds and ids of the operations of the
+// map. An element the new version removes, itself or with an element above it (changes), is not left out: the
+// version says what becomes of it. So is an assumption of a service (u-<service>/<id>) whose service it removes.
+// A version that leaves elements out on purpose says so (ProposeArgs.Dropped).
+func leftOut(ctx context.Context, old py.Dict, operations any, fields py.Dict, changes []any) error {
+	onMap := func(op py.Dict) (kind, id string) { return Str(op, "kind"), Str(op, "id") }
+	before, now, name := List(old, "operations"), anyList(operations), onMap
+	if own, earlier := List(fields, "unit_operations"), List(old, "unit_operations"); len(own) > 0 && len(earlier) > 0 {
+		// The address of an element of the System is the id of its element of the map.
+		before, now = earlier, own
+		name = func(op py.Dict) (kind, id string) { return "", plainAddress(Str(op, "address")) }
+	}
+	type element struct{ kind, id string }
+	named := map[element]bool{}
+	for _, op := range Dicts(now) {
+		kind, id := name(op)
+		named[element{kind, id}] = true
+	}
+	removed := map[element]bool{}
+	for _, change := range Dicts(changes) {
+		if change.Value("after") == nil {
+			removed[element{Str(change, "kind"), Str(change, "id")}] = true
+			removed[element{"", Str(change, "id")}] = true
+		}
+	}
+	var gone []string
+	for _, op := range Dicts(before) {
+		kind, id := name(op)
+		// An assumption of a service goes with its service; any other id holds no slash and stands for itself.
+		holder, _, _ := strings.Cut(id, "/")
+		if e := (element{kind, id}); !named[e] && !removed[element{kind, holder}] {
+			named[e] = true // named once, however many operations of the old version touch it
+			gone = append(gone, id)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	listed := strings.Join(gone[:min(len(gone), 5)], ", ")
+	if len(gone) > 5 {
+		listed += ", …"
+	}
+	return invalid(ctx, "This version leaves out {count} of the elements that version {version} of the draft changes: "+
+		"{ids}. A new version replaces the whole list of operations, and get_change_proposal gives a long list in "+
+		"pages: read every page (next_cursor) and send all the operations that stay. To leave these elements out on "+
+		"purpose, send confirm_dropped: true.", i18n.P{"version": old.Value("version"), "count": len(gone), "ids": listed})
 }
 
 // fromUI tells a draft from the local map editor, including drafts saved before drafts recorded a source.
@@ -487,97 +550,6 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 		return err
 	})
 	return result, err
-}
-
-// elementAssumptions are the assumptions written on an element and the last revision that changed them.
-func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
-	var version any = int64(1)
-	rules := getOr(item, "assumptions", []any{})
-	for _, event := range Dicts(List(data, "history")) {
-		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
-			if change.Value("id") != key {
-				continue
-			}
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
-			if !py.Equal(Get(before, "assumptions"), Get(after, "assumptions")) {
-				version = event.Value("revision")
-			}
-		}
-	}
-	return py.NewDict("revision", version, "values", rules)
-}
-
-// ElementContext is an element of the map with its neighbourhood: its groups, the elements it connects to, its
-// assumptions and the tasks pinned to it.
-func ElementContext(ctx context.Context, projectID string, elementID any) (py.Dict, error) {
-	data, err := MapData(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	nodes, edges := Index(List(data, "nodes")), Index(List(data, "edges"))
-	given, _ := elementID.(string)
-	if _, err := ID(ctx, elementID); err != nil {
-		return nil, err
-	}
-	find := inTables(nodes, edges)
-	key := anchorTarget(find, given) // an element of the System also by its anchor unit:<address>
-	kind := "edge"
-	if Has(nodes, key) {
-		kind = "node"
-	}
-	table := edges
-	if kind == "node" {
-		table = nodes
-	}
-	item := Item(table, key)
-	if key == "" || item == nil {
-		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": given})
-	}
-	var connected, neighbors []any
-	var groupNodes []py.Dict
-	if kind == "edge" {
-		connected = []any{item}
-		source, target := Item(nodes, Str(item, "source")), Item(nodes, Str(item, "target"))
-		neighbors = []any{source, target}
-		groupNodes = []py.Dict{source, target}
-	} else {
-		connected = []any{}
-		var adjacent []string
-		for _, k := range edges.Keys() {
-			edge := Item(edges, k)
-			if edge.Value("source") == key || edge.Value("target") == key {
-				connected = append(connected, edge)
-				for _, end := range []string{"source", "target"} {
-					if n := Str(edge, end); n != key {
-						adjacent = append(adjacent, n)
-					}
-				}
-			}
-		}
-		neighbors = []any{}
-		for _, n := range unique(adjacent) {
-			neighbors = append(neighbors, Item(nodes, n))
-		}
-		groupNodes = []py.Dict{item}
-	}
-	paths := ojson.NewObject()
-	for _, node := range groupNodes {
-		paths.Set(Str(node, "id"), py.Strings(ancestors(nodes, Str(node, "id"))))
-	}
-	tasks := []any{}
-	for _, task := range Dicts(List(data, "tasks")) {
-		for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
-			if anchorTarget(find, anchor) == key {
-				tasks = append(tasks, task)
-				break
-			}
-		}
-	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "kind", kind, "element", item,
-		"group_paths", paths, "neighbors", neighbors, "edges", connected,
-		"assumptions", elementAssumptions(data, key, item), "project_assumptions", data.Value("project_assumptions"),
-		"tasks", tasks), nil
 }
 
 // ancestors are the groups that hold a node, outermost first.

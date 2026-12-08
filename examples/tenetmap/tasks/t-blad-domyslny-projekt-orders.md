@@ -66,3 +66,15 @@ src/address.mjs: stateQuery and projectToOpen (pure, tested in tests/address.tes
 > Wdrożone na 8765 2026-12-07 19:44 po akceptacji właściciela (porównanie http://127.0.0.1:8791/pasek-szkicu-podpis-adres/). Commit 27a7f51 scalony do system-krok3 i wdrozenie-8765 (zawartość obu gałęzi równa). Kopia danych 2026-12-07_1944. Testy: JS 108/108, build OK, Go zielone poza znanymi błędami środowiska (TestAgentsParity, request 52 GET /api/agents); na 8765 klik.py (tenetmap, crease-android-start), linki.py i t33.py ALL OK. Nie pushowane.
 
 **2026-12-07 18:59 · Local reviewer** · accepted the result
+
+**2026-12-07 19:25 · Claude · zgodność z kodem** · finding, 8 min · `c-b9a18157402d`
+
+> **Niezależny przegląd po przyjęciu (inny agent, 7.12.2026, około 20:15 CET): działa, jeden przypadek z kryterium nie jest pokryty.**
+>
+> - Testy `TestTheStateWithoutAProjectHoldsNoProject` i `tests/address.test.mjs` nie przechodzą po cofnięciu zmian, których pilnują.
+> - W przeglądarce adresy `/`, `/?page=board`, `/#assumptions`, `/?page=people`, `/?task=…` oraz `/?proposal=` ze szkicem czekającym, zatwierdzonym i nieistniejącym nie dają odpowiedzi 4xx i otwierają właściwą stronę. Świeża instalacja z projektem `orders` i pusta pracownia działają bez błędów.
+> - Nie pokryte: link do szkicu **nowego projektu** (projektu jeszcze nie ma) daje trzy odpowiedzi 400 i stronę „Nie znaleziono mapy …” bez treści szkicu i bez przycisków decyzji. Tak było także przed tą poprawką. Odtworzyłem to w przeglądarce na prywatnej kopii; na 8765 czekają cztery takie szkice. Zadanie: `t-blad-szkic-nowego-projektu-bez-widoku` (wysoki priorytet), razem z adresem `/?project=nothing`, który daje dwie odpowiedzi 400 (to było w wyniku).
+> - Spięcie w `src/app.jsx` (`openFirstProject`) nie ma własnego testu; mają go funkcje pomocnicze.
+> - Pierwszy na liście projektów jest `crease-android-start`, więc sam adres 8765 otwiera Crease.
+>
+> Zalecenie recenzenta: zostawić w Zakończone, nowy projekt poprawić osobno. Pełny raport: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-5-wynikow-drugi-przeglad.md`.

@@ -82,8 +82,9 @@ func merge(d py.Dict, other py.Dict) {
 	}
 }
 
-// RulesQuery narrows project_rules: Ids lists rules or groups of rules (full text), Query searches the text,
-// SinceRevision lists what changed after a revision. Nil fields are not given.
+// RulesQuery narrows project_rules: Ids lists rules or groups of rules (full text) and other elements whose
+// assumptions are asked for, Query searches the text, SinceRevision lists what changed after a revision. Nil fields
+// are not given.
 type RulesQuery struct {
 	IDs           any
 	SinceRevision any
@@ -95,6 +96,11 @@ type RulesQuery struct {
 //
 // rules lists binding assumptions. Proposed and superseded ones go to not_binding, or into rules with their status
 // when ids or query asks for them; since_revision reports them together with removed rules.
+//
+// ids names what the lock on a result names (ruleDrift), so every id it lists can be read: an assumption of the
+// project or a group of them (rules), an element of the System (system: what binds work there), another element of
+// the map (elements: the assumptions written on it) and an element that is no longer on the map (removed: the
+// revision that removed it and the assumptions it last had).
 func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 	nodes := Index(List(data, "nodes"))
 	changed, removed := changedRevisions(List(data, "history"))
@@ -105,12 +111,15 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 	memberSet := set(members...)
 	var wanted map[string]bool
 	placed := []any{} // assumptions of System elements asked for by address
+	own := []any{}    // assumptions written on other elements of the map asked for by id
+	asked := []any{}  // elements asked for by id that are no longer on the map
 	if q.IDs != nil {
 		wanted = map[string]bool{}
 		ids, err := IDs(ctx, q.IDs)
 		if err != nil {
 			return nil, err
 		}
+		edges := Index(List(data, "edges"))
 		for _, given := range ids {
 			key := given // an element of the System also by its anchor unit:<address>
 			if target := anchorTarget(inIndex(nodes), given); target != "" {
@@ -123,14 +132,25 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 					covered = true
 				}
 			}
-			if !covered && isSystemElement("node", key, nil, nodes) {
+			if covered {
+				continue
+			}
+			if isSystemElement("node", key, nil, nodes) {
 				placed = append(placed, systemAssumptions(List(data, "nodes"), nodes, key)...)
 				continue
 			}
-			if !covered {
-				return nil, notFound(ctx, "“{id}” is neither an assumption of the project nor a group of assumptions.",
-					i18n.P{"id": given})
+			if item := inTables(nodes, edges)(key); item != nil {
+				written := elementAssumptions(data, key, item)
+				own = append(own, py.NewDict("id", key, "label", getOr(item, "label", ""),
+					"assumptions", ojson.Clone(written.Value("values")), "changed_revision", written.Value("revision")))
+				continue
 			}
+			if item := removedElement(data, key); item != nil {
+				asked = append(asked, item)
+				continue
+			}
+			return nil, notFound(ctx, "“{id}” is neither an assumption of the project, nor a group of assumptions, nor an "+
+				"element the map has or had.", i18n.P{"id": given})
 		}
 	}
 	needle := ""
@@ -222,6 +242,9 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 	if len(placed) > 0 {
 		out.Set("system", placed)
 	}
+	if len(own) > 0 {
+		out.Set("elements", own)
+	}
 	if hasSince {
 		out.Set("since_revision", q.SinceRevision)
 		gone := []any{}
@@ -235,7 +258,43 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 	} else if len(retired) > 0 {
 		out.Set("not_binding", retired)
 	}
+	if len(asked) > 0 {
+		out.Set("removed", append(asked, List(out, "removed")...))
+	}
 	return out, nil
+}
+
+// removedElement tells what the history holds of an element that is no longer on the map: its label, the revision
+// that removed it and the assumptions it last had, which are those it took out of what binds the work around it.
+// Nil when no approved change removed an element with this id.
+func removedElement(data py.Dict, id string) py.Dict {
+	var out py.Dict
+	last := []any{}
+	for _, event := range Dicts(List(data, "history")) {
+		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
+			if kind := change.Value("kind"); (kind != "node" && kind != "edge") || Str(change, "id") != id {
+				continue
+			}
+			before, _ := change.Value("before").(py.Dict)
+			after, _ := change.Value("after").(py.Dict)
+			for _, state := range []py.Dict{before, after} {
+				if texts := anyList(Get(state, "assumptions")); len(texts) > 0 {
+					last = texts
+				}
+			}
+			if before != nil && after == nil {
+				out = py.NewDict("id", id, "label", getOr(before, "label", ""))
+				if text := getOr(before, "description", ""); py.Truthy(text) {
+					out.Set("description", text)
+				}
+				out.Set("removed_revision", event.Value("revision"))
+			}
+		}
+	}
+	if out != nil {
+		out.Set("assumptions", ojson.Clone(last))
+	}
+	return out
 }
 
 // ProjectRules are the binding project assumptions for agents.
@@ -254,6 +313,38 @@ func ProjectRules(ctx context.Context, projectID string, q RulesQuery) (py.Dict,
 		return nil, err
 	}
 	return rules(ctx, data, q)
+}
+
+// RulesPage is ProjectRules as a read tool answers it, in pages. The rules the query selects come first, then what
+// else it found: the assumptions of the System it asked for by address (system), those written on other elements it
+// asked for (elements), what was removed (removed: the elements it asked for that are no longer on the map and, with
+// SinceRevision, the rules removed since) and the assumptions that do not bind (not_binding); all of them are read
+// together as one list (Page.Split), so an answer with full texts stays within the budget and the next page follows
+// by cursor. binding is the number of binding assumptions of the project; total counts the rows the query found and
+// count those given.
+func RulesPage(ctx context.Context, projectID string, q RulesQuery, page Page) (py.Dict, error) {
+	found, err := ProjectRules(ctx, projectID, q)
+	if err != nil {
+		return nil, err
+	}
+	out := py.NewDict("project_id", found.Value("project_id"), "name", found.Value("name"),
+		"revision", found.Value("revision"), "binding", found.Value("total"))
+	for _, key := range []string{"system_assumptions", "since_revision"} {
+		if Has(found, key) {
+			out.Set(key, found.Value(key))
+		}
+	}
+	entries := []Entry{}
+	keys := []string{"rules"}
+	for _, key := range []string{"rules", "system", "elements", "removed", "not_binding"} {
+		for _, item := range List(found, key) {
+			entries = append(entries, Entry{key, item})
+		}
+		if key == "removed" && Has(found, key) {
+			keys = append(keys, key)
+		}
+	}
+	return page.Split(ctx, out, entries, PageBudget, keys...)
 }
 
 var (
@@ -439,6 +530,9 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 			} else {
 				lines = append(lines, "- "+t(ctx, "REMOVED in revision {revision}:", i18n.P{"revision": item.Value("removed_revision")})+
 					" `"+py.Str(item.Value("id"))+"` "+py.Str(item.Value("label")))
+				for _, text := range anyList(item.Value("assumptions")) { // an element asked for by id: what it last said
+					lines = append(lines, "  - "+py.Str(text))
+				}
 			}
 		}
 		retired := Dicts(anyList(rules.Value("not_binding")))
@@ -468,6 +562,12 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 			}
 		}
 		head = append(head, lines...)
+	}
+	for _, item := range Dicts(anyList(rules.Value("elements"))) {
+		head = append(head, "", "## "+strings.TrimSpace(py.Str(item.Value("label"))+" · `"+Str(item, "id")+"`"))
+		for _, text := range anyList(item.Value("assumptions")) {
+			head = append(head, "- "+py.Str(text))
+		}
 	}
 	text := render(head, body(full, true))
 	if limit <= 0 || py.Len(text) <= limit {
@@ -611,7 +711,11 @@ func ruleImpactFromChanges(changes any) []any {
 	return impact
 }
 
-// ruleDrift lists the rules that changed after the revision an agent last read them, for one claimed task.
+// ruleDrift lists the rules that changed after the revision an agent last read them, for one claimed task: the
+// assumptions of the project, and the assumptions that bind work on the elements the task is pinned to. An entry of
+// an element says what happened to it: nothing more when its assumptions were written, changed or cleared, removed
+// when it left the map with them, binds false when it is on the map but no longer binds the task, and binds true
+// when it binds the task now and did not before (boundChanges).
 func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, error) {
 	drift := []any{}
 	current, err := rules(ctx, data, RulesQuery{SinceRevision: baseline})
@@ -628,12 +732,12 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 	}
 	// The assumptions of each element the task is pinned to, in either form of its anchor; for an element of the
 	// System also those of the elements above and below it (boundElements).
-	elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
-	nodes := Index(List(data, "nodes"))
+	now := stateOf(List(data, "nodes"), List(data, "edges"))
 	revisions := assumptionRevisions(data)
-	seen := map[string]bool{}
+	seen := map[string]bool{}   // elements looked at
+	listed := map[string]bool{} // elements with an entry
 	for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
-		for _, element := range boundElements(data, elements, nodes, anchor) {
+		for _, element := range boundElements(now.list, now.elements, now.nodes, anchor) {
 			key := Str(element, "id")
 			if seen[key] {
 				continue
@@ -644,10 +748,28 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 				revision = int64(1) // never changed since the element came, as elementAssumptions counts it
 			}
 			if r, _ := py.Number(revision); r > float64(baseline) {
+				listed[key] = true
 				drift = append(drift, py.NewDict("id", key, "label", getOr(element, "label", ""), "scope", "element",
 					"changed_revision", revision))
 			}
 		}
+		// A node with assumptions that was removed from below a pinned element of the System took them out of the
+		// set that binds the work.
+		if key := AnchorElement(now.elements, anchor); key != "" && Has(now.nodes, key) && inSystem(inIndex(now.nodes), key) {
+			for _, item := range removedBelow(data, now.nodes, key, baseline) {
+				if id := Str(item, "id"); !seen[id] {
+					seen[id], listed[id] = true, true
+					drift = append(drift, py.NewDict("id", id, "label", item.Value("label"), "scope", "element",
+						"changed_revision", item.Value("revision"), "removed", true))
+				}
+			}
+		}
+	}
+	// What the two rules above do not see: the set itself is another one than at the baseline, because an element
+	// with assumptions was moved, the task lost an anchor, an element was removed after its assumptions were
+	// cleared, or the task is pinned to the root of the System.
+	for _, item := range boundChanges(data, task, baseline, listed) {
+		drift = append(drift, item)
 	}
 	return drift, nil
 }

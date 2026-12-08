@@ -304,7 +304,7 @@ func enrichReviewBriefWithAtlas(ctx context.Context, project string, res py.Dict
 		evidence["codeDiff"] = diff
 	}
 	if v, verr := toPyValue(evidence); verr == nil {
-		res.Set("atlas_evidence", v)
+		setReadExtra(res, "atlas_evidence", v)
 	}
 }
 
@@ -327,7 +327,7 @@ func enrichCheckChangeWithAtlas(ctx context.Context, project string, res py.Dict
 		return
 	}
 	if v, verr := toPyValue(impact); verr == nil {
-		res.Set("code_anchors_impact", v)
+		setReadExtra(res, "code_anchors_impact", v)
 	}
 }
 

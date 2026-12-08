@@ -29,7 +29,9 @@ func withTaskPlan(ctx context.Context, project string, res, task py.Dict) (py.Di
 		return nil, err
 	}
 	if plan := team.TaskPlan(data, task); plan.Len() > 0 {
-		return copyDict(res).Set("plan", plan), nil
+		out := copyDict(res)
+		setReadExtra(out, "plan", plan)
+		return out, nil
 	}
 	return res, nil
 }

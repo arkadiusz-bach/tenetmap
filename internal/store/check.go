@@ -515,6 +515,24 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 		"rules", result, "element_assumptions", notes), nil
 }
 
+// CheckFit cuts the lists of a check (CheckChange) to what fits an answer: the rules, the best first, and the
+// assumptions written on the elements. A list that is cut says the number of all under <list>_total; a narrower
+// description or a deeper element brings the rest.
+func CheckFit(found py.Dict) py.Dict {
+	out := ojson.NewObject()
+	for _, key := range found.Keys() {
+		switch key {
+		case "rules":
+			Shorten(out, key, List(found, key), PageBudget*6/10)
+		case "element_assumptions":
+			Shorten(out, key, List(found, key), PageBudget*4/10)
+		default:
+			out.Set(key, found.Value(key))
+		}
+	}
+	return out
+}
+
 // pyInt is isinstance(value, int) with its value; Python counts a bool as an int.
 func pyInt(v any) (int64, bool) {
 	if b, ok := v.(bool); ok {

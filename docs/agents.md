@@ -24,13 +24,15 @@ The server records the map revision each session saw in the `hook_sessions` tabl
 | MCP parameter | HTTP parameter | Effect |
 |---|---|---|
 | no filters | no filters | A compact index: `id`, `label`, `group_id`, `path`, `changed_revision` |
-| `ids` | `ids=a,b` | IDs of assumptions or of groups that contain them. Returns the full text |
+| `ids` | `ids=a,b` | IDs of assumptions or of groups that contain them. Returns the full text. The id of an element of the map gives the assumptions written on it: under `system` for an element of the System, under `elements` for any other, and under `removed`, with what it last said, for one that is no longer on the map |
 | `query` | `q=word` | Search in the name, description and content of the assumptions |
 | `full` | `full=1` | The full text for the whole selection |
 | `since_revision` | `since=N` | Only the assumptions changed after revision N, and the list of removed ones |
 | — | `format=md`, `limit=characters` | Text ready for a hook or a terminal, optionally shortened |
 
 The HTTP response has the headers `X-Tenetmap-Revision` and `X-Tenetmap-Count`. Assumptions with the status proposal or superseded do not go into `rules`, and the index lists them in `not_binding`. In `since` mode, the ones that changed after revision N are in `removed` with their status.
+
+Over MCP the answer is a page (see [Answers that fit an agent's context](#answers-that-fit-an-agents-context)): `binding` is the number of binding assumptions of the project, `total` the number of rows the request found and `count` those in this answer; `limit` and `cursor` move through the pages. Full texts of a whole project take several pages, so an agent asks for the assumptions it needs with `ids`. The HTTP answer is not paged: there `total` counts the binding assumptions.
 
 ### `check_change` and `/api/check`
 
@@ -51,13 +53,57 @@ curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md \
   --data-urlencode 'text=Retry a payment declined by the card once more'
 ```
 
+## Answers that fit an agent's context
+
+A project grows. The map of Tenetmap itself takes close to two million characters with its tasks, drafts and history, and before this rule a list of its tasks alone took over three hundred thousand. An agent cannot hold that, and its client cuts long tool output. So what a read tool answers by default takes at most **30,000 characters**, about ten thousand tokens, however large the project is.
+
+| Rule | How it shows |
+|---|---|
+| A list comes as rows in pages | Every list answers `total`, `count`, its rows and, when more follow, `next_cursor`, which the next call passes as `cursor`. `limit` sets the number of rows, at most 200, and a page ends earlier when it would not fit. A row holds what tells items apart, not their texts |
+| The whole of one thing comes by its id | `get_task`, `get_change_proposal`, `get_element_context`, `get_unit` and `get_rules` with `ids` give one task, draft, element or assumption whole |
+| A log comes from its end | `get_task` holds the last entries of the work log that fit, with `history_total` and `earlier_cursor` for the entries before them |
+| A list beside the main thing is cut and says so | `<list>_total` gives the number of all its rows, and the description of the tool names the list tool that has them in pages. A task names its cut lists in `note` and gives each of them whole with `part` |
+
+| Tool | Default answer | The rest |
+|---|---|---|
+| `get_project_map` | The outline of the map: a row for each node and each edge, and `counts` of what the project holds | `get_submap` and `get_element_context` |
+| `get_submap` | One level with its whole nodes and edges, in pages; a service of the System with a row for each of its assumptions | `get_unit` with the address of a row for that assumption whole |
+| `get_element_context` | The element whole, a service of the System with a row for each of its assumptions; its neighbors, edges and tasks as rows; the assumptions of the project as an index of ids and titles | `list_work` with `anchor`, `list_questions` with `element_id`, `get_rules` with `ids`, `get_unit` with the address of a row |
+| `get_rules` | The index, in pages; with `ids`, `query` or `full` the texts, in pages | |
+| `get_units` | The outline of the model by services | `list_units` and `get_unit` |
+| `get_unit` | One element with the levels below it that fit; `depth` says how many | `list_units` with `under` |
+| `list_work` | Rows of tasks, 50 on a page, with `by_status` | `get_task`; the filters `status`, `owner`, `mine`, `label`, `anchor`, `query`, `cycle` and `milestone` |
+| `get_task` | The task whole with the end of its work log; beside it the elements it is pinned to, `rules_drift`, its pull requests and the drafts sent for it, each list with the rows that fit and, when it was cut, `<list>_total` and a line in `note` | `earlier_cursor` for the earlier entries of the log; `part`: `anchors`, `rules_drift`, `pull_requests`, `drafts`, `subtasks`, `blocks`, `related` or `duplicated_by` for one complete list in pages |
+| `get_review_brief` | The instructions of the stage and the task as `get_task` gives it, without its pull requests and drafts; the log leaves room for the instructions | `get_task` |
+| `list_change_proposals` | Rows of drafts with the numbers of what each holds | `get_change_proposal` |
+| `get_change_proposal` | The head of the draft, a row for each change and each assumption it touches, and its operations: all of them when they fit the answer, else a page with a `note` that more follow | `part`: `operations`, `unit_operations`, `changes` or `rule_changes`. A change holds of an updated element only the fields that change, and of a list of items with ids only the items that differ |
+
+`get_project_map`, `get_units` and `get_change_proposal` accept `full: true` to return the complete document. For `list_work`, `full: true` returns complete tasks in pages. One thing is always given whole, so that what an agent reads can go back in a change. The only answer that can pass the budget is therefore one whose single item alone takes about as much as it: an element whose own texts and lists add up to the budget (a text of the map takes at most 16,000 characters). What stands around a large element gives way to it: the lists, the questions about it and its own assumptions, which `get_element_context` repeats beside the element while they are short, get what the element leaves, down to no rows at all, and each then says how many it holds (`<list>_total`, `values_total`).
+
+The assumptions of a service of the System are elements of their own: each is read and changed by its address `u-<service>/<id>`. So `get_element_context` and `get_submap` give a service with a row for each of them in place of their texts. The titles stand in `assumptions`, and `unit.as_meta` holds, in the same order, the address of each assumption and its short fields; `left_out` names the fields a row leaves out, as a rule the text `d`, and a `note` in the answer says so. `get_unit` with the address gives the assumption whole. A service so fits an answer however long the texts of its assumptions are. The titles and the rows still count, about two hundred characters an assumption, so only a service with well over a hundred assumptions takes as much as the budget alone.
+
+A task comes whole too, with at least the last entry of its work log: beside a long task or a long last entry the lists and the rest of the log get what is left, down to no rows at all, so `get_task` and `get_review_brief` pass the budget only when the task and that entry alone take about as much as it.
+
+A new version of a draft replaces its whole list of operations, so an agent that corrects a draft reads every page of the operations first. A version written from one page would drop the rest without a word, so the server refuses a version that no longer names elements the version before it changes, and the message lists them. An element the new version removes is not left out. `confirm_dropped: true` sends a shorter version on purpose, with `propose_map_change` and with `propose_unit_change`.
+
+The Go test `TestReadToolsAnswerWithinAnAgentsContext` (`internal/mcp/budget_test.go`) keeps the budget on the exported Tenetmap project in `examples/tenetmap`. It calls every read tool with its default arguments, through all the pages of every list and for every id of the project. A read tool without a call there fails the test, so a new tool comes with its budget. `TestReadToolsAnswerWithinAnAgentsContextBesideALargeService` reads the map, the assumptions and the System once more on a variant of that project whose server has twenty assumptions of about three thousand characters each.
+
+The same test keeps the budget on your own project. Export the project and name the file:
+
+```sh
+tenetmap export --project orders -o /tmp/orders.json
+TENETMAP_BUDGET_PROJECT=/tmp/orders.json go test ./internal/mcp -run ReadTools -v
+```
+
+It prints the number of calls and the largest answer of each tool, and fails with the call that passed the budget.
+
 ## The System, one element at a time
 
-A project moved into the System keeps a model by services: services with their processes, threads, functions and steps, the exchanges between services, the points where threads meet and the scenarios. The whole model (`get_units`) can take a few hundred thousand characters, so an agent works on single elements.
+A project moved into the System keeps a model by services: services with their processes, threads, functions and steps, the exchanges between services, the points where threads meet and the scenarios. The whole model (`get_units` with `full: true`) can take a few hundred thousand characters, so an agent works on single elements.
 
 | Tool | What it returns or does |
 |---|---|
-| `get_units` with `outline: true` | The outline: services with their threads and functions, exchanges, meeting points and scenarios, each with its address, name and states, and the number of elements of each kind |
+| `get_units` | The outline: services with their threads and functions, exchanges, meeting points and scenarios, each with its address, name and states, and the number of elements of each kind. The outline of a model that outgrows an answer leaves out the functions, then the threads, and names what it left out |
 | `list_units` | Rows of elements (address, kind, title, states), narrowed by `kind`, `under` (an address), `life`, `verification` and `query`, in pages |
 | `get_unit` | One element by its address: its own fields, the elements above and below it, the assumptions around it, the open drafts that change it and the open tasks pinned to it or below it |
 | `propose_unit_change` | A change of single elements: operations `update`, `add`, `remove` and `move` by address. The result is a draft of the map that a person approves; the tool has no way to approve |
@@ -113,7 +159,7 @@ tenetmap connect --project orders
 
 - **Draft review.** Each version of a draft has a list `rule_changes`: added, changed and removed project assumptions and changed assumption lists of steps. The review panel shows it above the differences. The approve button works only after the confirmation is checked. The API `/api/decision` rejects `approve` without `confirm_rules: true`.
 - **Draft list and history.** A draft that changes assumptions has the mark “Assumptions: N”. The approval event in the history records which assumptions changed.
-- **Tasks.** `record_result` rejects a result when, after the task was claimed, the project's assumptions or the assumptions of the elements the task is pinned to changed. The message lists the changes. The agent reads them with `get_rules`, checks the result and submits it again with `rules_revision` equal to the current revision. The task records this revision. When an assumption changes after the work started, the task gets the mark **To check again** in the interface, and `get_task` returns these changes in `rules_drift`.
+- **Tasks.** `record_result` rejects a result when the assumptions that bind the task are not the ones its assignee worked from: after the task was claimed, the project's assumptions or the assumptions of the elements the task is pinned to changed. For an element of the System these are its own assumptions, those of the elements above it and of everything below it: a new step with an assumption and a removed step that had one both count, a new step without assumptions does not. An element that left this set with its assumptions or came into it counts too: a step moved to another function, a function moved under another service, and an element the task is no longer pinned to because a change of the map removed it. The message lists the changes and marks an element as removed (`removed`), as one that no longer binds the task (`binds: false`) or as one that binds it now (`binds: true`). The agent reads them with `get_rules` and `ids`, which answers for every id the list names, also for a removed element, checks the result and submits it again with `rules_revision` equal to the current revision. The task records this revision. What was in the set when the work began is read from the changes of the map kept in the history; pins changed in the task window are not counted. When an assumption changes after the work started, the task gets the mark **To check again** in the interface, and `get_task` returns these changes in `rules_drift`.
 - **What counts as a change of an assumption.** A change of the name, type, description, assumption text, status, successor, rationale or decision date. Also entering or leaving an assumption collection, e.g. by moving a whole group. Moving a card, a label, or moving within a collection is not a change.
 
 ## Tasks and accepting results

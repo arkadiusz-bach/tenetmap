@@ -33,6 +33,7 @@ type UnitChange struct {
 	ProposalID      any // a new version of this draft, with ExpectedVersion; nil for a new draft
 	ExpectedVersion any
 	UI              bool // from the owner's browser
+	Dropped         bool // the new version leaves out, on purpose, elements the version before it changes
 }
 
 // newAddress is the form of the address of a new element: the letter of its kind, a dash and its id.
@@ -984,7 +985,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	var assigned, kept []any
 	var count int
 	draft, err := Propose(ctx, projectID, since, nil, actor, c.Reason, ProposeArgs{ProposalID: c.ProposalID,
-		ExpectedVersion: c.ExpectedVersion, UI: c.UI,
+		ExpectedVersion: c.ExpectedVersion, UI: c.UI, Dropped: c.Dropped,
 		Build: func(data py.Dict) ([]any, py.Dict, error) {
 			fields := py.NewDict()
 			if c.TaskID != nil {

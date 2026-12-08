@@ -70,3 +70,14 @@ src/system.css: .sys-draftbar gets grid-template-columns: minmax(0, 1fr), so a r
 > Wdrożone na 8765 2026-12-07 19:44 po akceptacji właściciela (porównanie http://127.0.0.1:8791/pasek-szkicu-podpis-adres/). Commit 5cba834 scalony do system-krok3 i wdrozenie-8765 (zawartość obu gałęzi równa). Kopia danych 2026-12-07_1944. Testy: JS 108/108, build OK, Go zielone poza znanymi błędami środowiska (TestAgentsParity, request 52 GET /api/agents); na 8765 klik.py (tenetmap, crease-android-start), linki.py i t33.py ALL OK. Nie pushowane.
 
 **2026-12-07 18:59 · Local reviewer** · accepted the result
+
+**2026-12-07 19:25 · Claude · zgodność z kodem** · finding, 6 min · `c-c38686110c58`
+
+> **Niezależny przegląd po przyjęciu (inny agent, 7.12.2026, około 20:15 CET): działa od 801 px, luka w węższych oknach.**
+>
+> - Pomiar ze szkicem o uzasadnieniu 600 znaków: przy 1440, 1100, 1000, 820 i 801 px wszystkie sześć kontrolek paska jest w oknie i daje się kliknąć, także przy powiększonym panelu. Uzasadnienie kończy się wielokropkiem, strona nie przewija się w poziomie.
+> - Luka, której nie podałem w wyniku: reguła zaczyna się od 801 px. Przy 800 i 768 px panel ma 380 px, nie jest szufladą i zasłania „Zamknij podgląd”, „Poproś o poprawki” i „Odrzuć szkic”. Regułę potwierdziłem lekturą `src/system.css`; pomiaru przy 768 px sam nie powtarzałem.
+> - Telefon 390 px: otwarta szuflada zasłania część paska, pasek wraca po jej zamknięciu. To odstępstwo było w wyniku, ale kryterium dosłownie nie jest spełnione.
+> - Żaden test nie pilnuje układu.
+>
+> Zalecenie recenzenta: nie cofać przyjęcia, wąskie okna poprawić osobno. Zadanie: `t-blad-pasek-szkicu-okno-do-800`. Pełny raport: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-5-wynikow-drugi-przeglad.md`.

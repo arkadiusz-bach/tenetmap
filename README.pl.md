@@ -375,16 +375,16 @@ Zamiast zmiennej `.mcp.json` może odczytać token poleceniem `headersHelper`: `
 
 | Narzędzie | Co zwraca lub zapisuje |
 |---|---|
-| `list_projects`, `get_project_map` | Zatwierdzone projekty i rewizje, węzły, krawędzie, zadania. Parametr `max_depth` ogranicza głębokość zagnieżdżenia. Poziom 0 oznacza węzły główne. |
+| `list_projects`, `get_project_map` | Zatwierdzone projekty i rewizje. Zarys mapy: wiersz dla każdego węzła i każdej krawędzi oraz liczby tego, co ma projekt, stronami. Parametr `max_depth` ogranicza głębokość zagnieżdżenia. Poziom 0 oznacza węzły główne. `full: true` daje całą mapę z zadaniami i historią, dla programu. |
 | `list_project_diagrams` | Katalog mapy głównej i poddiagramów projektu, ich identyfikatory, typy, rodzice i etykiety. |
-| `get_submap` | Jeden poziom zatwierdzonej mapy. Podaj `project_id`. Opcjonalny `parent_id` wskazuje węzeł, którego bezpośrednie dzieci chcesz odczytać. Domyślnie zwracany jest poziom główny. |
-| `get_rules` | Wiążące założenia projektu: zwięzły indeks, pełna treść dla `ids` (założenia lub grupy), wyszukiwanie `query`, zmiany i usunięcia od `since_revision`. Propozycje i założenia nieaktualne są osobno w `not_binding`. Ten sam spis jako tekst daje `GET /api/rules?project=<id>&format=md`. Hooki agentów opisuje [docs/agents.pl.md](docs/agents.pl.md). |
-| `check_change` | Wiążące założenia, których może dotyczyć opisana zmiana: dopasowanie słów z opisu, ID założeń wpisane w opis i założenia wskazanych elementów. Wynik zawiera fragmenty treści. Ten sam wynik jako tekst daje `GET /api/check?project=<id>&text=…&format=md`. Przez MCP `paths` albo `base_branch` z `target_branch` dodają `code_anchors_impact`: zasady, elementy mapy i zadania zakotwiczone w kodzie, którego dotyka zmiana, wprost albo przez importy. |
-| `get_element_context` | Element, sąsiedzi, połączenia, ścieżki węzłów nadrzędnych, założenia z wersją, przypięte zadania i pytania przy elemencie. `knowledge` dodaje notatki, strony wiki i artefakty o elemencie, jeśli jakieś są. |
+| `get_submap` | Jeden poziom zatwierdzonej mapy z całymi węzłami i krawędziami, stronami. Podaj `project_id`. Opcjonalny `parent_id` wskazuje węzeł, którego bezpośrednie dzieci chcesz odczytać. Domyślnie zwracany jest poziom główny. Usługa Systemu przychodzi z wierszem dla każdego swojego założenia; jedno założenie w całości czyta `get_unit`. |
+| `get_rules` | Wiążące założenia projektu: zwięzły indeks, pełna treść dla `ids` (założenia, grupy albo elementy mapy, także usunięte), wyszukiwanie `query`, zmiany i usunięcia od `since_revision`. Propozycje i założenia nieaktualne są osobno w `not_binding`. Ten sam spis jako tekst daje `GET /api/rules?project=<id>&format=md`. Hooki agentów opisuje [docs/agents.pl.md](docs/agents.pl.md). |
+| `check_change` | Wiążące założenia, których może dotyczyć opisana zmiana: dopasowanie słów z opisu, ID założeń wpisane w opis i założenia wskazanych elementów. Wynik zawiera fragmenty treści. Ten sam wynik jako tekst daje `GET /api/check?project=<id>&text=…&format=md`. Przez MCP `paths` lub `base_branch` i `target_branch` dodają wpływ na powiązania z kodem. |
+| `get_element_context` | Element w całości, ścieżki węzłów nadrzędnych i jego założenia z wersją; sąsiedzi, połączenia i przypięte zadania jako wiersze oraz założenia projektu jako indeks. Usługa Systemu przychodzi z wierszem dla każdego swojego założenia; jedno założenie w całości czyta `get_unit`. `knowledge` dodaje pasujące notatki, strony Wiki i artefakty. |
 | `propose_map_change` | Wersjonowany szkic operacji, wartości przed i po zmianie oraz `review_url`. |
-| `list_change_proposals`, `get_change_proposal` | Szkice, uwagi recenzenta i aktualne decyzje. |
-| `list_work` | Zadania projektu w kolejności ustalonej przez właściciela, bez anulowanych, chyba że prosi o nie `status`. Filtruje według `status` (jeden z ośmiu statusów), `owner`, `mine` (zadania tego agenta), `cycle` (ID iteracji albo `current` dla iteracji, która obejmuje dzisiejszy dzień i nie jest zakończona) i `milestone`. |
-| `get_task` | Jedno zadanie z przypięciami, historią i `rules_drift`, czyli założeniami zmienionymi po podjęciu pracy. `relations` wymienia zadania, które na nie czekają, powiązane i jego duplikaty, `plan` jego iterację i kamień milowy, `pull_requests` jego pull requesty na GitHubie ze stanem, wynikiem CI i recenzją, a `knowledge` notatki, strony wiki i artefakty o zadaniu, jego zadaniu nadrzędnym i jego elementach. |
+| `list_change_proposals`, `get_change_proposal` | Szkice jako wiersze. Jeden szkic z uwagami recenzenta, aktualną decyzją, wierszem dla każdej zmiany oraz operacjami i zmianami na stronach. |
+| `list_work` | Paginowana lista zadań w kolejności tablicy. Można filtrować według statusu, osoby, iteracji, kamienia milowego, etykiety, elementu mapy i słów. |
+| `get_task` | Zadanie z przypięciami, końcem historii, zakresem planu i zmianami założeń. Dłuższe listy da się odczytać stronami przez `part`. Wcześniejszą historię czyta `earlier_cursor`. |
 | `create_task` | Nowe zadanie. Wymagany jest tytuł, `label`. Z `task_id` zachowuje to ID; z `request_id` zamiast niego aplikacja numeruje je kluczem projektu, na przykład `ORD-12`, a powtórzone wywołanie zwraca to samo zadanie. `anchors` przypina je do elementów mapy i jest wymagane, chyba że projekt dopuszcza zadania bez miejsca na mapie; podzadanie (`parent`) bez własnych przypięć dostaje przypięcia zadania nadrzędnego. `status` to `todo` (domyślnie), `backlog` albo `triage`. Pozostałe pola to `depends`, `description`, `criteria`, `owner` i `reviewer` (po nazwie uczestnika), `priority`, `labels`, `checklist`, `start`, `due`, `estimate` (od 0 do 100 punktów) i `related` (najwyżej 20 zadań). |
 | `claim_task` | Atomowe podjęcie zadania z Do zrobienia: agent zostaje jego wykonawcą, a zadanie przechodzi do W toku. Odmawia, gdy zadanie ma innego wykonawcę albo inny status, gdy zadania poprzedzające nie są skończone i gdy podjęcie przekroczyłoby ustalony przez właściciela limit zadań w toku na wykonawcę. Odpowiedź zawiera `plan` i `knowledge` tak jak `get_task`. |
 | `update_task` | Notatka postępu (`note`) i status własnego zadania agenta: `in_progress`, `blocked` (z powodem w `note`) albo `todo`, które oddaje zadanie. Do Triażu, Backlogu i Anulowanych zadanie przenosi tylko właściciel, a wynik do Zakończonych przyjmuje tylko człowiek. |
@@ -407,6 +407,8 @@ Zamiast zmiennej `.mcp.json` może odczytać token poleceniem `headersHelper`: `
 
 `list_branches`, `get_repo_map`, `find_references` i `query_code` czytają lokalne repozytorium git podpięte do projektu ([Wiedza](#wiedza)). Serwer udostępnia też trzy prompty: `work_queue` przechodzi przez to, co czeka na agenta, `review_queue` przez zadania czekające na recenzję agenta, a `review_task` recenzuje plan albo wynik jednego zadania.
 
+Każda odpowiedź narzędzia do czytania mieści się w kontekście agenta, najwyżej 30 000 znaków: lista przychodzi jako wiersze na stronach z `total`, `count` i `next_cursor`, a całość jednej rzeczy po jej identyfikatorze. Zasady opisuje [docs/agents.pl.md](docs/agents.pl.md#odpowiedzi-w-limicie-kontekstu-agenta).
+
 Przykład zmiany istniejącej strzałki. Najpierw pobierz aktualną rewizję przez `list_projects`. W przykładzie świeża mapa `orders` ma rewizję 1.
 
 ```sh
@@ -425,7 +427,7 @@ JSON
 
 Nowy diagram powstaje przez to samo narzędzie. Podaj wolne `project_id`, `project_name`, `base_revision: 0` oraz operacje `add` dla węzłów i strzałek. Przykład wykonywalny zawiera komenda `demo`. Krawędź wskazuje węzły przez `source` i `target`. Etykieta i współrzędne mogą się zmienić przy zachowaniu tego samego ID. Zadanie można przypiąć do kilku elementów jedną operacją `update` typu `task` z `values.anchors`.
 
-Poprawkę składa pierwotny autor, przekazując `proposal_id`, `expected_version` i pełną nową listę operacji względem mapy bazowej. Równoczesna edycja projektu wymaga nowego porównania. Walidacja referencji, zapis zestawu, zwiększenie rewizji i wpis historii akceptacji odbywają się w jednej transakcji SQLite. Projektowe pętle przepływu są dozwolone. Usunięcie węzła nadrzędnego obejmuje jego pozostawionych potomków, powiązane przejścia i przypięcia zadań. Te skutki pojawiają się w różnicach przed akceptacją.
+Poprawkę składa pierwotny autor, przekazując `proposal_id`, `expected_version` i pełną nową listę operacji względem mapy bazowej. Poprawka, która nie wymienia już elementów zmienianych przez poprzednią wersję, jest odrzucana, bo długą listę czyta się stronami i łatwo odesłać ją niepełną; `confirm_dropped: true` mówi, że pominięto je celowo. Równoczesna edycja projektu wymaga nowego porównania. Walidacja referencji, zapis zestawu, zwiększenie rewizji i wpis historii akceptacji odbywają się w jednej transakcji SQLite. Projektowe pętle przepływu są dozwolone. Usunięcie węzła nadrzędnego obejmuje jego pozostawionych potomków, powiązane przejścia i przypięcia zadań. Te skutki pojawiają się w różnicach przed akceptacją.
 
 ### Odczyt poziomu i zmiana sekwencji przez MCP
 
@@ -552,7 +554,7 @@ Pomiary wykonano przed dodaniem osadzonych sekwencji i widoku pojedynczego poddi
 
 ## Zmiany w kodzie i uruchomienie ze źródeł
 
-Interfejs używa React i biblioteki React Flow (`@xyflow/react`). Po zmianie kodu ponownie uruchom `docker compose up --build -d --wait`. Kompilacja w obrazie wywołuje `npm ci` i buduje `web/app.js` oraz `web/app.css`.
+Interfejs używa React i biblioteki React Flow (`@xyflow/react`). Po zmianie kodu ponownie uruchom `docker compose up --build -d --wait`. Kompilacja w obrazie wywołuje `npm ci` i `npm run build` (`scripts/build.mjs`), który zapisuje `web/assets/`: skrypty podzielone na pliki nazwane skrótem zawartości, biblioteki w osobnych plikach, Mermaid tylko dla stron z diagramem i `index.html`, który na nie wskazuje. Serwer pozwala przeglądarce trzymać pliki ze skrótem w pamięci podręcznej przez rok i wysyła pliki tekstowe skompresowane gzipem.
 
 Do pracy bez kontenera potrzebujesz Node.js 22 z npm i Go 1.26 lub nowszego, na Linuksie (albo macOS). Tenetmap działa w kontenerach z Linuksem; Windows nie jest obsługiwany. Uruchom w katalogu projektu na wolnym porcie 8765.
 

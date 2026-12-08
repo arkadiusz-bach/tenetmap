@@ -13,60 +13,6 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-// Submap is one level of the accepted flow, with project IDs and local coordinates.
-func Submap(ctx context.Context, projectID string, parentID any) (py.Dict, error) {
-	data, err := MapData(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	all := Index(List(data, "nodes"))
-	if parentID != nil {
-		key, err := ID(ctx, parentID)
-		if err != nil {
-			return nil, err
-		}
-		if !Has(all, key) {
-			return nil, notFound(ctx, "Parent node {id} not found.", i18n.P{"id": parentID})
-		}
-	}
-	nodes := []any{}
-	childCounts := ojson.NewObject()
-	for _, k := range all.Keys() {
-		node := Item(all, k)
-		if py.Equal(node.Value("parent"), parentID) {
-			nodes = append(nodes, node)
-			childCounts.Set(k, int64(0))
-		}
-	}
-	for _, k := range all.Keys() {
-		if parent, ok := Item(all, k).Value("parent").(string); ok && Has(childCounts, parent) {
-			childCounts.Set(parent, childCounts.Value(parent).(int64)+1)
-		}
-	}
-	edges, boundary := []any{}, []any{}
-	for _, edge := range Dicts(List(data, "edges")) {
-		hasSource, hasTarget := Has(childCounts, Str(edge, "source")), Has(childCounts, Str(edge, "target"))
-		if hasSource && hasTarget {
-			edges = append(edges, edge)
-		} else if hasSource || hasTarget {
-			boundary = append(boundary, edge)
-		}
-	}
-	breadcrumbs := []any{}
-	key := parentID
-	for key != nil {
-		node := Item(all, py.Str(key))
-		breadcrumbs = append(breadcrumbs, py.NewDict("id", key, "label", node.Value("label")))
-		key = node.Value("parent")
-	}
-	for i, j := 0, len(breadcrumbs)-1; i < j; i, j = i+1, j-1 {
-		breadcrumbs[i], breadcrumbs[j] = breadcrumbs[j], breadcrumbs[i]
-	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "parent_id", parentID,
-		"breadcrumbs", breadcrumbs, "nodes", nodes, "edges", edges, "boundary_edges", boundary,
-		"child_counts", childCounts, "project_assumptions", data.Value("project_assumptions")), nil
-}
-
 func rankOf(task py.Dict, index int) float64 {
 	if v, ok := task.Get("rank"); ok {
 		if f, ok := py.Number(v); ok {
@@ -398,49 +344,190 @@ func TaskPulls(ctx context.Context, values any) ([]any, error) {
 	return result, nil
 }
 
-// ListWork lists tasks in queue order, optionally of one status or assignee (owner nil: anyone). Canceled tasks are
-// listed only when asked for by their status.
-func ListWork(ctx context.Context, projectID string, status, owner any) ([]any, error) {
-	return FilterWork(ctx, projectID, WorkFilter{Status: status, Owner: owner})
+// WorkQuery narrows ListWork. Nil fields are not given.
+type WorkQuery struct {
+	Status    any // one state of a task
+	Owner     any // the assignee (nil: anyone)
+	Label     any // a label the owner gave
+	Anchor    any // an element of the map, or of the System as unit:<address>: the tasks pinned to it or below it
+	Query     any // words to find in the id, the title, the description, the criteria and the labels of a task
+	Cycle     any // an iteration ID, or "current" for the open one that contains today
+	Milestone any // a milestone ID
+	Full      bool
+	Page
 }
 
-// WorkFilter narrows ListWork; nil fields do not filter. Cycle is a cycle's ID, or "current" for the cycle that
-// contains today and is not completed; Milestone is a milestone's ID.
-type WorkFilter struct {
-	Status, Owner, Cycle, Milestone any
+// TaskColumns are the states of a task in the order of the columns of the board.
+var TaskColumns = TaskStatusOrder
+
+// taskHidden are the fields of a task the server keeps for itself: what the assumptions around the task said when
+// it was claimed, which the lock on a result compares with (rules_drift tells an agent what changed).
+var taskHidden = []string{"claimed_assumptions"}
+
+// TaskRow is a task as a list shows it: what tells tasks apart and what it takes to choose one. The description,
+// the criteria, the result and the work log come with get_task.
+func TaskRow(task py.Dict) py.Dict {
+	row := py.NewDict("id", task.Value("id"), "label", task.Value("label"), "status", task.Value("status"),
+		"owner", task.Value("owner"))
+	for _, field := range []string{"priority", "labels", "anchors", "depends", "reviewer", "start", "due", "cycle", "milestone", "estimate", "parent", "duplicate_of"} {
+		if v := task.Value(field); py.Truthy(v) {
+			row.Set(field, v)
+		}
+	}
+	if note, ok := task.Value("note").(string); ok && note != "" {
+		row.Set("note", brief(note, 200))
+	}
+	if py.Truthy(task.Value("review_feedback")) {
+		row.Set("changes_requested", true)
+	}
+	if at := task.Value("updated_at"); py.Truthy(at) {
+		row.Set("updated_at", at)
+	}
+	return row
 }
 
-// FilterWork is ListWork with the filters of list_work.
-func FilterWork(ctx context.Context, projectID string, f WorkFilter) ([]any, error) {
-	if f.Status != nil {
-		if s, ok := f.Status.(string); !ok || !TaskStates[s] {
+// WholeTask is a task as an agent reads it whole: every field but those the server keeps for itself.
+func WholeTask(task py.Dict) py.Dict {
+	out := ojson.NewObject()
+	for _, key := range task.Keys() {
+		if !contains(taskHidden, key) {
+			out.Set(key, task.Value(key))
+		}
+	}
+	return out
+}
+
+// byColumn puts tasks in the order of the columns of the board; within a column they keep their order.
+func byColumn(tasks []py.Dict) {
+	column := map[string]int{}
+	for i, state := range TaskColumns {
+		column[state] = i
+	}
+	sort.SliceStable(tasks, func(i, j int) bool {
+		return column[Str(tasks[i], "status")] < column[Str(tasks[j], "status")]
+	})
+}
+
+// ListWork lists the tasks of a project as the board shows them: column by column (TaskColumns), each column in the
+// order the owner set. Canceled tasks are listed only when requested. The answer is a page of rows (TaskRow), or of whole tasks
+// with Full, with total, the number of tasks in each state as by_status (of the tasks that pass every filter but
+// Status) and next_cursor when more follow.
+func ListWork(ctx context.Context, projectID string, q WorkQuery) (py.Dict, error) {
+	if q.Status != nil {
+		if s, ok := q.Status.(string); !ok || !TaskStates[s] {
 			return nil, invalid(ctx, "Unknown task status.")
 		}
+	}
+	label := ""
+	if q.Label != nil {
+		text, err := Text(ctx, q.Label, "label", true)
+		if err != nil {
+			return nil, err
+		}
+		label = py.Casefold(py.Strip(text))
+	}
+	var words []string
+	if q.Query != nil {
+		text, err := Text(ctx, q.Query, "query", false)
+		if err != nil {
+			return nil, err
+		}
+		words = strings.Fields(py.Casefold(text))
 	}
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	cycle, err := planned(ctx, data, f.Cycle, "cycles", i18n.N_("Iteration {id} not found."))
+	cycle, err := planned(ctx, data, q.Cycle, "cycles", i18n.N_("Iteration {id} not found."))
 	if err != nil {
 		return nil, err
 	}
-	milestone, err := planned(ctx, data, f.Milestone, "milestones", i18n.N_("Milestone {id} not found."))
+	milestone, err := planned(ctx, data, q.Milestone, "milestones", i18n.N_("Milestone {id} not found."))
 	if err != nil {
 		return nil, err
 	}
-	out := []any{}
-	if f.Cycle != nil && cycle == "" {
-		return out, nil // no cycle contains today
+	nodes := Index(List(data, "nodes"))
+	find := inTables(nodes, Index(List(data, "edges")))
+	element := ""
+	if q.Anchor != nil {
+		given, ok := q.Anchor.(string)
+		if !ok || given == "" || !anchorExists(find, given) {
+			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": q.Anchor})
+		}
+		element = anchorTarget(find, given)
 	}
+	pinned := func(task py.Dict) bool {
+		for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
+			if q.Anchor == anchor {
+				return true
+			}
+			target := anchorTarget(find, anchor)
+			if element != "" && target != "" && (target == element || contains(ancestors(nodes, target), element)) {
+				return true
+			}
+		}
+		return false
+	}
+	matches := func(task py.Dict) bool {
+		if q.Owner != nil && !py.Equal(task.Value("owner"), q.Owner) {
+			return false
+		}
+		if q.Cycle != nil && (cycle == "" || Str(task, "cycle") != cycle) ||
+			milestone != "" && Str(task, "milestone") != milestone {
+			return false
+		}
+		if label != "" {
+			found := false
+			for _, l := range StrList(getOr(task, "labels", []any{})) {
+				found = found || py.Casefold(l) == label
+			}
+			if !found {
+				return false
+			}
+		}
+		if q.Anchor != nil && !pinned(task) {
+			return false
+		}
+		if len(words) > 0 {
+			parts := []string{Str(task, "id"), Str(task, "label"), py.Str(getOr(task, "description", "")),
+				py.Str(getOr(task, "criteria", ""))}
+			parts = append(parts, StrList(getOr(task, "labels", []any{}))...)
+			text := py.Casefold(strings.Join(parts, "\n"))
+			for _, w := range words {
+				if !strings.Contains(text, w) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	byStatus := ojson.NewObject()
+	for _, state := range TaskColumns {
+		byStatus.Set(state, int64(0))
+	}
+	found := []py.Dict{}
 	for _, task := range Dicts(TaskQueue(List(data, "tasks"))) {
-		listed := task.Value("status") == f.Status || !py.Truthy(f.Status) && task.Value("status") != "canceled"
-		if listed && (f.Owner == nil || py.Equal(task.Value("owner"), f.Owner)) &&
-			(cycle == "" || Str(task, "cycle") == cycle) && (milestone == "" || Str(task, "milestone") == milestone) {
-			out = append(out, task)
+		if !matches(task) {
+			continue
+		}
+		if state := Str(task, "status"); Has(byStatus, state) {
+			byStatus.Set(state, byStatus.Value(state).(int64)+1)
+		}
+		if state := task.Value("status"); state == q.Status || q.Status == nil && state != "canceled" {
+			found = append(found, task)
 		}
 	}
-	return out, nil
+	byColumn(found)
+	items := make([]any, len(found))
+	for i, task := range found {
+		if q.Full {
+			items[i] = WholeTask(task)
+		} else {
+			items[i] = TaskRow(task)
+		}
+	}
+	out := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "by_status", byStatus)
+	return q.Page.Paged(ctx, out, "tasks", items, PageBudget)
 }
 
 // planned is the ID of the cycle or milestone a filter names ("" for none). "current" names the cycle that contains
@@ -812,7 +899,7 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 		rules := ojson.NewObject()
 		for _, anchor := range StrList(task.Value("anchors")) {
 			target := AnchorElement(elements, anchor)
-			for _, element := range boundElements(data, elements, nodes, anchor) {
+			for _, element := range boundElements(List(data, "nodes"), elements, nodes, anchor) {
 				key := Str(element, "id")
 				if key != target && len(anyList(getOr(element, "assumptions", []any{}))) == 0 {
 					continue
@@ -1222,7 +1309,17 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 				if i == 10 {
 					break
 				}
-				parts = append(parts, py.Str(d.Value("label"))+" ("+py.Str(d.Value("id"))+", r"+py.Str(d.Value("changed_revision"))+")")
+				part := py.Str(d.Value("label")) + " (" + py.Str(d.Value("id")) + ", r" + py.Str(d.Value("changed_revision")) + ")"
+				named := i18n.P{"label": d.Value("label"), "id": d.Value("id"), "revision": d.Value("changed_revision")}
+				switch {
+				case d.Value("removed") == true:
+					part = t(ctx, "{label} ({id}, removed in r{revision})", named)
+				case d.Value("binds") == false:
+					part = t(ctx, "{label} ({id}, no longer binds the task since r{revision})", named)
+				case d.Value("binds") == true:
+					part = t(ctx, "{label} ({id}, binds the task since r{revision})", named)
+				}
+				parts = append(parts, part)
 			}
 			listed := strings.Join(parts, "; ")
 			if len(drift) > 10 {

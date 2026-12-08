@@ -54,7 +54,8 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := ojson.Dumps(py.NewDict("items", items, "instructions", inbox.WorkQueue), -1)
+	page := planned((store.Page{}).Paged(ctx, py.NewDict(), "items", items, store.PageBudget))(t)
+	before := ojson.Dumps(page.Set("instructions", inbox.WorkQueue), -1)
 	if text, _ := tool(t, ctx, "Codex", "get_inbox"); text != before {
 		t.Fatalf("without a plan get_inbox changed:\n%s", text)
 	}
@@ -76,7 +77,7 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 	update := planned(team.PostUpdate(ctx, "orders", owner, "at_risk", "The payment provider changed its retry rules."))(t)
 
 	inboxAnswer := answer(t, ctx, "Codex", "get_inbox")
-	if got := strings.Join(inboxAnswer.Keys(), ","); got != "items,instructions,plan" {
+	if got := strings.Join(inboxAnswer.Keys(), ","); got != "total,count,items,instructions,plan" {
 		t.Fatalf("keys of get_inbox: %s", got)
 	}
 	want := `{"summary":"Orders and payments",` +
@@ -88,6 +89,16 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 		`"author":"Local reviewer","time":"` + py.Str(update.Value("time")) + `"}}`
 	if got := ojson.DumpsCompact(inboxAnswer.Value("plan")); got != want {
 		t.Fatalf("plan:\n%s\nwant\n%s", got, want)
+	}
+
+	filters := []any{"cycle", "current", "milestone", milestone.Value("id"), "limit", int64(1)}
+	work := answer(t, ctx, "Codex", "list_work", filters...)
+	if work.Value("total") != int64(2) || len(store.List(work, "tasks")) != 1 || work.Value("next_cursor") == nil {
+		t.Fatalf("first page of the tasks in the current cycle and milestone: %v", work)
+	}
+	more := answer(t, ctx, "Codex", "list_work", append(filters, "cursor", work.Value("next_cursor"))...)
+	if more.Value("total") != int64(2) || len(store.List(more, "tasks")) != 1 || more.Value("next_cursor") != nil {
+		t.Fatalf("last page of the tasks in the current cycle and milestone: %v", more)
 	}
 }
 

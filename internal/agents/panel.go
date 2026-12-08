@@ -458,7 +458,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	var old any
 	if py.Truthy(data.Value("proposal_id")) {
 		var err error
-		if old, err = call("get_change_proposal", py.NewDict("proposal_id", data.Value("proposal_id"))); err != nil {
+		if old, err = call("get_change_proposal", py.NewDict("proposal_id", data.Value("proposal_id"), "full", true)); err != nil {
 			return nil, err
 		}
 	}
@@ -466,7 +466,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	if py.Truthy(data.Value("project_name")) {
 		project = py.NewDict("id", pid, "revision", int64(0), "nodes", []any{}, "edges", []any{})
 	} else {
-		value, err := call("get_project_map", py.NewDict("project_id", pid))
+		value, err := call("get_project_map", py.NewDict("project_id", pid, "full", true))
 		if err != nil {
 			return nil, err
 		}
@@ -498,6 +498,11 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		if v := data.Value(k); v != nil {
 			args.Set(k, v)
 		}
+	}
+	if py.Truthy(data.Value("proposal_id")) {
+		// The program read the whole draft (full above) and wrote its operations anew: what the new version leaves
+		// out, it leaves out on purpose, and the owner sees the result in the review.
+		args.Set("confirm_dropped", true)
 	}
 	return call("propose_map_change", args)
 }

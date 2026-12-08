@@ -365,7 +365,7 @@ func TestDeletingATaskLeavesNoRelationPointingAtIt(t *testing.T) {
 
 func TestGetTaskShowsRelationsOnlyWhenThereAreSome(t *testing.T) {
 	ctx := openDemo(t)
-	if detail := must(GetTask(ctx, "orders", "t-retry"))(t); store.Has(detail, "relations") {
+	if detail := must(GetTask(ctx, "orders", "t-retry", TaskRead{}))(t); store.Has(detail, "relations") {
 		t.Fatalf("a task without relations: %s", ojson.DumpsCompact(detail.Value("relations")))
 	}
 	must(store.CreateTask(ctx, "orders", "t-next", "Next", "Codex", store.NewTask{Anchors: []any{"payment"}, Depends: []any{"t-retry"}}))(t)
@@ -373,7 +373,7 @@ func TestGetTaskShowsRelationsOnlyWhenThereAreSome(t *testing.T) {
 	must(EditTask(ctx, "orders", "t-copy", me, values("related", []any{"t-retry", "t-auth"}), nil))(t)
 	must(EditTask(ctx, "orders", "t-auth", me, values("related", []any{"t-retry"}), nil))(t)
 	must(move(ctx, "t-ship", "canceled", "t-retry", ""))(t)
-	relations := must(GetTask(ctx, "orders", "t-retry"))(t).Value("relations")
+	relations := must(GetTask(ctx, "orders", "t-retry", TaskRead{}))(t).Value("relations")
 	want := `{"blocks":[{"id":"t-next","label":"Next","status":"todo"}],` +
 		`"related":[{"id":"t-auth","label":"Check the authorization result","status":"in_progress"},` +
 		`{"id":"t-copy","label":"Prepare the refusal message","status":"review"}],` +
@@ -381,7 +381,19 @@ func TestGetTaskShowsRelationsOnlyWhenThereAreSome(t *testing.T) {
 	if got := ojson.DumpsCompact(relations); got != want {
 		t.Fatalf("relations:\n%s\nwant\n%s", got, want)
 	}
-	if got := ojson.DumpsCompact(must(GetTask(ctx, "orders", "t-next"))(t).Value("relations")); got != `null` {
+	first := must(GetTask(ctx, "orders", "t-retry", TaskRead{Part: "related", Page: store.Page{Limit: int64(1)}}))(t)
+	items := store.Dicts(store.List(first, "related"))
+	if len(items) != 1 || items[0].Value("id") != "t-auth" || first.Value("next_cursor") != "1" {
+		t.Fatalf("the first related task: %s", ojson.DumpsCompact(first))
+	}
+	next := must(GetTask(ctx, "orders", "t-retry", TaskRead{
+		Part: "related", Page: store.Page{Cursor: first.Value("next_cursor")},
+	}))(t)
+	items = store.Dicts(store.List(next, "related"))
+	if len(items) != 1 || items[0].Value("id") != "t-copy" || store.Has(next, "next_cursor") {
+		t.Fatalf("the next related task: %s", ojson.DumpsCompact(next))
+	}
+	if got := ojson.DumpsCompact(must(GetTask(ctx, "orders", "t-next", TaskRead{}))(t).Value("relations")); got != `null` {
 		t.Fatalf("a task that only depends on another: %s", got)
 	}
 }
@@ -408,7 +420,7 @@ func TestAFreeTaskGoesThroughTheWholeLifecycle(t *testing.T) {
 
 	must(store.ClaimTask(ctx, "orders", id, "Codex"))(t)
 	must(store.RecordResult(ctx, "orders", id, "Codex", "Done.", "r-1", nil, nil))(t)
-	if brief := must(GetTask(ctx, "orders", id))(t); ojson.DumpsCompact(brief.Value("anchors")) != "[]" {
+	if brief := must(GetTask(ctx, "orders", id, TaskRead{}))(t); ojson.DumpsCompact(brief.Value("anchors")) != "[]" {
 		t.Fatalf("get_task of a free task: %s", ojson.DumpsCompact(brief))
 	}
 	accepted := must(ReviewTask(ctx, "orders", id, me, "accept", "", nil))(t)

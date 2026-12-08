@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('web/chunks', {recursive: true, force: true})\" && esbuild src/app.jsx --bundle --splitting --format=esm --minify --outdir=web --entry-names=[name] --chunk-names=chunks/[name]-[hash] --legal-comments=linked"
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
@@ -19,7 +19,7 @@
     "highlight.js": "^11.12.0",
     "lucide-react": "1.25.0",
     "material-file-icons": "^2.4.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "12.4.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "react-markdown": "10.1.0",

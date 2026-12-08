@@ -10,6 +10,11 @@ package store
 // The assumptions that bind work on an element of the System are those of the element, of the elements above it up
 // to its service and of everything below it: a service assumption binds every step of the service, and a function is
 // made of its steps. Elements of the map outside the System keep their own assumptions only.
+//
+// A result waits when that set is not the one its assignee worked from (ruleDrift): an assumption in it was written,
+// changed or cleared, or an element with assumptions came into the set or went out of it. An element goes out when
+// it is removed or moved elsewhere, and when the task loses the anchor that reached it; it comes in when it is added
+// or moved here. What was in the set when the work began is read from the history of the map (boundChanges).
 
 import (
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -104,15 +109,22 @@ func systemScope(list []any, nodes *ojson.Object, key string) []py.Dict {
 	return out
 }
 
+// assumptionsChanged tells whether a change of an element changed the assumptions written on it. An element that
+// comes or goes without assumptions changes none.
+func assumptionsChanged(change py.Dict) bool {
+	before, _ := change.Value("before").(py.Dict)
+	after, _ := change.Value("after").(py.Dict)
+	was, is := anyList(Get(before, "assumptions")), anyList(Get(after, "assumptions"))
+	return (len(was) > 0 || len(is) > 0) && !py.Equal(was, is)
+}
+
 // assumptionRevisions is, for every element, the last revision that changed the assumptions written on it (as
 // elementAssumptions finds it for one element).
 func assumptionRevisions(data py.Dict) map[string]any {
 	out := map[string]any{}
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
-			if !py.Equal(Get(before, "assumptions"), Get(after, "assumptions")) {
+			if assumptionsChanged(change) {
 				out[Str(change, "id")] = event.Value("revision")
 			}
 		}
@@ -120,18 +132,269 @@ func assumptionRevisions(data py.Dict) map[string]any {
 	return out
 }
 
+// removedBelow lists the nodes with assumptions that stood below the node key and left the map after the revision
+// baseline: their assumptions bound work on key and no longer do. Each entry has the id and the label of the node
+// and the revision that removed it, the last one for a node that left the map more than once.
+func removedBelow(data py.Dict, nodes *ojson.Object, key string, baseline int64) []py.Dict {
+	parent := map[string]string{} // where a removed node stood
+	var gone []py.Dict
+	place := map[string]int{} // of a node in gone
+	for _, event := range Dicts(List(data, "history")) {
+		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
+			before, _ := change.Value("before").(py.Dict)
+			after, _ := change.Value("after").(py.Dict)
+			id := Str(change, "id")
+			if change.Value("kind") != "node" || before == nil || after != nil || Has(nodes, id) {
+				continue // not a removal, or the node is back on the map
+			}
+			parent[id] = py.Str(getOr(before, "parent", ""))
+			if r, _ := py.Number(event.Value("revision")); r > float64(baseline) &&
+				len(anyList(before.Value("assumptions"))) > 0 {
+				item := py.NewDict("id", id, "label", getOr(before, "label", ""), "revision", event.Value("revision"))
+				if at, listed := place[id]; listed {
+					gone[at] = item
+				} else {
+					place[id] = len(gone)
+					gone = append(gone, item)
+				}
+			}
+		}
+	}
+	var out []py.Dict
+	for _, item := range gone {
+		at := parent[Str(item, "id")]
+		for depth := 0; at != "" && depth < 64; depth++ {
+			if at == key {
+				out = append(out, item)
+				break
+			}
+			if node := Item(nodes, at); node != nil {
+				at = py.Str(getOr(node, "parent", ""))
+			} else {
+				at = parent[at]
+			}
+		}
+	}
+	return out
+}
+
 // boundElements are the elements whose assumptions bind work pinned with anchor: the System scope of an element of
-// the System, else the element itself. Nil when the anchor names no element of the map.
-func boundElements(data py.Dict, elements, nodes *ojson.Object, anchor string) []py.Dict {
+// the System, else the element itself. Nil when the anchor names no element of the map. list are the nodes of the map
+// in their order, nodes the same by id and elements the nodes and the edges by id.
+func boundElements(list []any, elements, nodes *ojson.Object, anchor string) []py.Dict {
 	key := AnchorElement(elements, anchor)
 	item := Item(elements, key)
 	if key == "" || item == nil {
 		return nil
 	}
 	if Has(nodes, key) {
-		if scope := systemScope(List(data, "nodes"), nodes, key); scope != nil {
+		if scope := systemScope(list, nodes, key); scope != nil {
 			return scope
 		}
 	}
 	return []py.Dict{item}
+}
+
+// mapState is the map at one revision as the lock on a result reads it: the nodes in their order and by id, and the
+// nodes and the edges together by id.
+type mapState struct {
+	list     []any
+	nodes    *ojson.Object
+	elements *ojson.Object
+}
+
+func stateOf(nodes, edges []any) mapState {
+	return mapState{nodes, Index(nodes), Index(append(append([]any{}, nodes...), edges...))}
+}
+
+// bound are the elements whose assumptions bind work pinned with the anchors (boundElements of each anchor), every
+// element once in the order they are found, and the same by id.
+func (m mapState) bound(anchors []string) ([]py.Dict, map[string]py.Dict) {
+	var order []py.Dict
+	byID := map[string]py.Dict{}
+	for _, anchor := range anchors {
+		for _, element := range boundElements(m.list, m.elements, m.nodes, anchor) {
+			if id := Str(element, "id"); byID[id] == nil {
+				byID[id] = element
+				order = append(order, element)
+			}
+		}
+	}
+	return order, byID
+}
+
+// mapChange is one approved change of the map: the revision it made and what it changed, element by element.
+type mapChange struct {
+	revision any
+	changes  []py.Dict
+}
+
+// approvedAfter are the approved changes of the map after a revision, newest first. ok is false when the history does
+// not hold every one of them with what it changed.
+func approvedAfter(data py.Dict, revision int64) (found []mapChange, ok bool) {
+	at := py.IntOr(data.Value("revision"), 0)
+	history := Dicts(List(data, "history"))
+	for i := len(history) - 1; i >= 0 && at > revision; i-- {
+		event := history[i]
+		if event.Value("event") != "approved" {
+			continue
+		}
+		if py.IntOr(event.Value("revision"), -1) != at || !Has(event, "changes") {
+			return nil, false
+		}
+		found = append(found, mapChange{event.Value("revision"), Dicts(List(event, "changes"))})
+		at--
+	}
+	return found, at == revision
+}
+
+// across takes the nodes and the edges of the map and the anchors of one task across the change: forward to the map
+// the change made, or back to the map before it. Of the anchors it moves what the change did to them: an anchor
+// dropped with its element and a task pinned elsewhere by the draft. Anchors the owner set on the task itself are not
+// part of a change of the map and stay as they are.
+func (c mapChange) across(nodes, edges *ojson.Object, taskID string, anchors []string, forward bool) []string {
+	put := func(table *ojson.Object, id string, item py.Dict) {
+		if item == nil {
+			table.Delete(id)
+		} else {
+			table.Set(id, item)
+		}
+	}
+	for _, change := range c.changes {
+		from, _ := change.Value("before").(py.Dict)
+		to, _ := change.Value("after").(py.Dict)
+		if !forward {
+			from, to = to, from
+		}
+		id := Str(change, "id")
+		switch change.Value("kind") {
+		case "node":
+			put(nodes, id, to)
+		case "edge":
+			put(edges, id, to)
+		case "task":
+			if id == taskID {
+				old, newer := StrList(Get(from, "anchors")), StrList(Get(to, "anchors"))
+				var kept []string
+				for _, anchor := range anchors {
+					if !contains(old, anchor) || contains(newer, anchor) {
+						kept = append(kept, anchor)
+					}
+				}
+				for _, anchor := range newer {
+					if !contains(old, anchor) && !contains(kept, anchor) {
+						kept = append(kept, anchor)
+					}
+				}
+				anchors = kept
+			}
+		}
+	}
+	return anchors
+}
+
+// reshapes tells whether a change of the map can take an element out of what binds the work of a task, or bring in
+// one that the map already had: a node went or moved under another parent, or the anchors of the task changed. Any
+// other change leaves the same elements around the task or adds new ones, and what it does to their assumptions the
+// history tells element by element (assumptionRevisions).
+func reshapes(change py.Dict, taskID string) bool {
+	before, _ := change.Value("before").(py.Dict)
+	after, _ := change.Value("after").(py.Dict)
+	switch change.Value("kind") {
+	case "node":
+		return after == nil || (before != nil && !py.Equal(before.Value("parent"), after.Value("parent")))
+	case "task":
+		return Str(change, "id") == taskID && !py.Equal(Get(before, "anchors"), Get(after, "anchors"))
+	}
+	return false
+}
+
+// boundChanges lists the elements with assumptions that went out of what binds a task, or came into it, between the
+// revision baseline and now, as entries of rules_drift: an element that is no longer on the map (removed), one that
+// is on the map but no longer binds the task because it was moved away or the task lost the anchor that reached it
+// (binds false), and one that binds the task now and did not then, though its assumptions are as they were (binds
+// true). changed_revision is the revision that removed the element, or the last one that took it out of the set or
+// brought it in. listed are the elements the caller has named already. Nil when the history does not hold the changes
+// since the baseline.
+func boundChanges(data, task py.Dict, baseline int64, listed map[string]bool) []py.Dict {
+	events, ok := approvedAfter(data, baseline)
+	taskID := Str(task, "id")
+	reshaped := false
+	for _, event := range events {
+		for _, change := range event.changes {
+			reshaped = reshaped || reshapes(change, taskID)
+		}
+	}
+	if !ok || !reshaped {
+		return nil
+	}
+	now := stateOf(List(data, "nodes"), List(data, "edges"))
+	here, is := now.bound(StrList(getOr(task, "anchors", []any{})))
+	// The map and the anchors as they were at the baseline.
+	nodes, edges := Index(List(data, "nodes")), Index(List(data, "edges"))
+	anchors := StrList(getOr(task, "anchors", []any{}))
+	removedAt := map[string]any{}
+	for _, event := range events {
+		for _, change := range event.changes {
+			kind, id := change.Value("kind"), Str(change, "id")
+			if _, known := removedAt[id]; !known && (kind == "node" || kind == "edge") && change.Value("after") == nil {
+				removedAt[id] = event.revision
+			}
+		}
+		anchors = event.across(nodes, edges, taskID, anchors, false)
+	}
+	then := stateOf(Values(nodes), Values(edges))
+	there, was := then.bound(anchors)
+	entry := func(element py.Dict) py.Dict {
+		return py.NewDict("id", element.Value("id"), "label", getOr(element, "label", ""), "scope", "element",
+			"changed_revision", data.Value("revision"))
+	}
+	var out []py.Dict
+	moved := map[string]py.Dict{} // on the map then and now: the second pass finds the revision
+	for _, element := range there {
+		id := Str(element, "id")
+		if listed[id] || is[id] != nil || len(anyList(Get(element, "assumptions"))) == 0 {
+			continue
+		}
+		item := entry(element)
+		if Item(now.elements, id) == nil {
+			if revision, known := removedAt[id]; known {
+				item.Set("changed_revision", revision)
+			}
+			item.Set("removed", true)
+		} else {
+			item.Set("binds", false)
+			moved[id] = item
+		}
+		out = append(out, item)
+	}
+	for _, element := range here {
+		id := Str(element, "id")
+		if listed[id] || was[id] != nil || len(anyList(Get(element, "assumptions"))) == 0 {
+			continue
+		}
+		item := entry(element)
+		item.Set("binds", true)
+		moved[id] = item
+		out = append(out, item)
+	}
+	if len(moved) == 0 {
+		return out
+	}
+	// The same changes again, oldest first: the last revision at which each of them went out or came in.
+	inside := map[string]bool{}
+	for id := range moved {
+		inside[id] = was[id] != nil
+	}
+	for i := len(events) - 1; i >= 0; i-- {
+		anchors = events[i].across(nodes, edges, taskID, anchors, true)
+		_, bound := stateOf(Values(nodes), Values(edges)).bound(anchors)
+		for id, item := range moved {
+			if in := bound[id] != nil; in != inside[id] {
+				inside[id] = in
+				item.Set("changed_revision", events[i].revision)
+			}
+		}
+	}
+	return out
 }

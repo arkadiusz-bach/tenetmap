@@ -140,7 +140,9 @@ func withKnowledge(res py.Dict, k *atlas.Knowledge, err error) py.Dict {
 	if err != nil {
 		return res
 	}
-	return copyDict(res).Set("knowledge", v)
+	out := copyDict(res)
+	setReadExtra(out, "knowledge", v)
+	return out
 }
 
 // withHandoff saves what the agent leaves for the next one as a long-term note of the task, linked to the element of
