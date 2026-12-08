@@ -417,28 +417,22 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return store.ListWork(ctx, project, store.WorkQuery{Status: arg("status"), Owner: owner, Label: arg("label"),
 			Anchor: arg("anchor"), Query: arg("query"), Full: py.Truthy(arg("full")), Page: page(a)})
 	case "get_task":
-		result, err := team.GetTask(ctx, project, arg("task_id"), arg("earlier_cursor"))
-		if err != nil || !store.Has(result, "task") { // with a cursor only the earlier part of the work log
-			return result, err
-		}
-		found, err := pulls.TaskPulls(ctx, project, result.Value("task").(py.Dict))
-		if err != nil {
-			return nil, err
-		}
-		if len(found) > 0 {
-			result.Set("pull_requests", found)
-		}
-		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(py.Dict).Value("id"))
-		if err != nil {
-			return nil, err
-		}
-		if len(drafts) > 0 {
-			for i, draft := range drafts {
-				drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
-			}
-			result.Set("drafts", drafts)
-		}
-		return result, nil
+		return team.GetTask(ctx, project, arg("task_id"), team.TaskRead{Earlier: arg("earlier_cursor"), Part: arg("part"),
+			Page: page(a), Beside: func(task py.Dict) ([]team.TaskList, error) {
+				found, err := pulls.TaskPulls(ctx, project, task)
+				if err != nil {
+					return nil, err
+				}
+				drafts, err := store.TaskDrafts(ctx, project, task.Value("id"))
+				if err != nil {
+					return nil, err
+				}
+				for i, draft := range drafts {
+					drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
+				}
+				return []team.TaskList{{Key: "pull_requests", Items: found, Budget: team.TaskPullsBudget},
+					{Key: "drafts", Items: drafts, Budget: team.TaskDraftsBudget}}, nil
+			}})
 	case "create_task":
 		values := map[string]any{}
 		for _, field := range []string{"owner", "reviewer"} {

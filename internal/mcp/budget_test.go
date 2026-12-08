@@ -11,6 +11,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/team"
 	"github.com/arkadiusz-bach/tenetmap/internal/transfer"
 )
 
@@ -210,8 +211,8 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 		}
 	}
 
-	// The tasks: each with the end of its work log, the whole log of each through its earlier parts, and the brief
-	// of each for a reviewer.
+	// The tasks: each with the end of its work log, the whole log of each through its earlier parts, each list
+	// beside it through its pages, and the brief of each for a reviewer at both stages.
 	for _, id := range ids(every(tasks), "id") {
 		task := read("get_task", with("task_id", id)...)
 		entries := len(store.List(task, "history"))
@@ -223,7 +224,16 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 		if total := py.IntOr(task.Value("history_total"), -1); total != int64(entries) {
 			t.Fatalf("get_task %s: %d entries of the work log, history_total %d", id, entries, total)
 		}
-		read("get_review_brief", with("task_id", id)...)
+		for _, part := range team.TaskParts {
+			rows := pages("get_task", []string{part}, with("task_id", id, "part", part)...)
+			// What the task shows of a list is its beginning; a list that was cut says how many rows it has.
+			shown := int64(len(store.List(task, part)))
+			if total := py.IntOr(task.Value(part+"_total"), shown); total != int64(len(rows)) || shown > total {
+				t.Fatalf("get_task %s: %s shows %d rows and says %d, its pages hold %d", id, part, shown, total, len(rows))
+			}
+		}
+		read("get_review_brief", with("task_id", id, "stage", "plan")...)
+		read("get_review_brief", with("task_id", id, "stage", "result")...)
 	}
 
 	// The drafts: each with its head, and each of its long lists through all its pages.
