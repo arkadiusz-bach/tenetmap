@@ -1,8 +1,9 @@
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, CircleDot, Layers, PanelRightOpen, Play, Split } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, CircleDot, GitBranch, Layers, PanelRightOpen, Play, Split } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import ComposedSequence from './ComposedSequence.jsx';
+import StepDecisionFlow from './StepDecisionFlow.jsx';
 import { describe, functionMessages, threadOf } from './system.mjs';
 import { DEFAULT_EXECUTION_STYLE, documentedAsPlanned, executionGraph, executionTrace } from './executionGraph.mjs';
 import './executionFlow.css';
@@ -100,6 +101,44 @@ function Arrow({ edge, marker, style, active, related }) {
   );
 }
 
+function StepLogic({ step }) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef(null);
+  const dialog = useRef(null);
+  const titleId = useId();
+  useLayoutEffect(() => {
+    if (!open) return;
+    const element = dialog.current;
+    element.showModal();
+    return () => { if (element.open) element.close(); };
+  }, [open]);
+  const close = () => {
+    dialog.current.close();
+    setOpen(false);
+    opener.current?.focus({ preventScroll: true });
+  };
+  return (
+    <>
+      <button ref={opener} className="btn small ex-step-logic" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <GitBranch size={15} aria-hidden="true" /> {t('Open step logic')}
+      </button>
+      {open && <dialog ref={dialog} className="ex-step-dialog" aria-labelledby={titleId}
+        onCancel={(event) => { event.preventDefault(); event.stopPropagation(); close(); }}
+        onKeyDown={(event) => event.stopPropagation()}>
+        <header className="ex-step-dialog-head">
+          <h2 id={titleId}>{step.n}</h2>
+          <button className="btn small" type="button" onClick={close}>
+            <ArrowLeft size={15} aria-hidden="true" /> {t('Back to the step')}
+          </button>
+        </header>
+        <div className="ex-step-dialog-body">
+          <StepDecisionFlow flow={step.flow} title={step.n} />
+        </div>
+      </dialog>}
+    </>
+  );
+}
+
 function Details({ ix, fn, item, mark, extra, onDetails, onEnter, back, onBack }) {
   if (!item) return null;
   const { address, target, meeting, step } = item;
@@ -119,6 +158,7 @@ function Details({ ix, fn, item, mark, extra, onDetails, onEnter, back, onBack }
         {draftLabel(mark) && <span className="ex-context">{draftLabel(mark)}</span>}
       </header>
       <div className="ex-detail-body">
+        {step?.flow && <StepLogic key={detailAddress} step={step} />}
         {extra}
         {step && <Markdown className="sys-md">{step.d}</Markdown>}
         {step?.dec && <p><strong>{step.dec}</strong></p>}

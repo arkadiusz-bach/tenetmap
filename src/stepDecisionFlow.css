@@ -1,0 +1,194 @@
+.step-decision-flow {
+  container: step-decision / inline-size;
+  min-width: 0;
+  color: var(--ink);
+  --decision-paper: color-mix(in srgb, var(--sys-canvas) 62%, var(--surface));
+  --decision-outline: color-mix(in srgb, var(--sys-card-outline) 58%, var(--line));
+}
+
+.step-decision-flow [data-decision-kind] {
+  --decision-tone: var(--sys-wire);
+}
+
+.step-decision-flow [data-decision-kind='decision'] {
+  --decision-tone: var(--sys-focus);
+}
+
+.step-decision-flow [data-decision-kind='blocked'] {
+  --decision-tone: var(--sys-red);
+}
+
+.step-decision-flow [data-decision-kind='end'] {
+  --decision-tone: var(--sys-plan);
+}
+
+.step-decision-diagram {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--decision-paper);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--sys-grid) 55%, transparent) 0.65px, transparent 0.8px);
+  background-size: 15px 15px;
+}
+
+.step-decision-diagram:focus-visible {
+  outline: 2px solid var(--sys-focus);
+  outline-offset: -2px;
+}
+
+.step-decision-diagram > svg {
+  display: block;
+  margin-inline: auto;
+  max-width: none;
+}
+
+.step-decision-route > path {
+  fill: none;
+  stroke: var(--decision-tone);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.step-decision-route-label {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding-inline: 5px;
+  overflow: hidden;
+  background: var(--sys-card);
+  border: 1px solid var(--decision-outline);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.step-decision-route-label > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-decision-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--decision-tone) 50%, var(--decision-outline));
+  border-radius: 9px;
+  background: var(--sys-card);
+}
+
+.step-decision-flow [data-decision-kind='blocked'] > .step-decision-card,
+.step-decision-flow [data-decision-kind='blocked'] > foreignObject > .step-decision-card {
+  background: color-mix(in srgb, var(--sys-red) 7%, var(--sys-card));
+}
+
+.step-decision-icon {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--decision-tone) 14%, var(--sys-card));
+  color: var(--decision-tone);
+}
+
+.step-decision-node-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.step-decision-node-label > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.step-decision-diagram .step-decision-node-label > :is(strong, p) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.step-decision-diagram .step-decision-node-label > strong {
+  -webkit-line-clamp: 3;
+}
+
+/* The textual equivalent remains in the accessibility tree when the graphic is visible. */
+.step-decision-list {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container step-decision (max-width: 540px) {
+  .step-decision-diagram {
+    display: none;
+  }
+
+  .step-decision-list {
+    position: static;
+    display: grid;
+    gap: 12px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .step-decision-list li {
+    list-style: none;
+  }
+
+  .step-decision-list .step-decision-card {
+    min-height: 46px;
+    height: auto;
+  }
+
+  .step-decision-list ul {
+    display: grid;
+    gap: 6px;
+    margin: 5px 0 0 21px;
+    padding: 3px 0 3px 10px;
+    border-inline-start: 1px solid var(--line-strong);
+  }
+
+  .step-decision-list ul > li {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    color: var(--decision-tone);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .step-decision-list ul > li > svg {
+    flex: none;
+    align-self: center;
+  }
+
+  .step-decision-list-label {
+    flex: 0 1 auto;
+    color: var(--ink);
+    font-weight: 650;
+  }
+}
