@@ -1,0 +1,16 @@
+# Test shop
+
+English · [Polski](README.pl.md)
+
+An online shop that does not exist, as an example of the scenario map (`?page=scenario-map`): two people, three
+external systems, one system with seven containers, 30 components and tables, and nine scenarios (sign-up, log-in,
+deleting the account, adding to the cart, placing, paying through a webhook, changing and cancelling an order,
+shipping by the staff) with 177 steps, their error branches and frames.
+
+- `build_units.py` writes the model, `internal/store/testdata/units-sklep-testowy.json`; the Go and the frontend
+  tests read it.
+- `load.sh [URL]` creates the project `sklep-testowy` in a running Tenetmap and loads the model. Run it on a preview
+  with a copy of the data.
+
+The model is an ordinary model by services with a few more fields: `c4`, `sys` and `parts` on a service, `systems` at
+the root, `steps` and `frames` on a scenario. `src/scenarioMap.mjs` describes them.

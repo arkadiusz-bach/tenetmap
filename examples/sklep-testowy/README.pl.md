@@ -1,0 +1,15 @@
+# Sklep testowy
+
+[English](README.md) · Polski
+
+Nieistniejący sklep internetowy jako przykład mapy scenariuszy (`?page=scenario-map`): dwie osoby, trzy systemy
+zewnętrzne, jeden system z siedmioma kontenerami, 30 komponentów i tabel oraz dziewięć scenariuszy (rejestracja,
+logowanie, usunięcie konta, dodanie do koszyka, złożenie, opłacenie przez webhook, edycja i anulowanie zamówienia,
+wysyłka przez obsługę) ze 177 krokami, gałęziami błędów i ramkami.
+
+- `build_units.py` zapisuje model, `internal/store/testdata/units-sklep-testowy.json`; czytają go testy Go i frontu.
+- `load.sh [URL]` zakłada projekt `sklep-testowy` w działającym Tenetmap i wgrywa model. Uruchamiaj go na podglądzie
+  z kopią danych.
+
+Model to zwykły model usług z kilkoma dodatkowymi polami: `c4`, `sys` i `parts` przy usłudze, `systems` w korzeniu,
+`steps` i `frames` przy scenariuszu. Opisuje je `src/scenarioMap.mjs`.
