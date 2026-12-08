@@ -38,22 +38,23 @@ test('the registry holds every page once, in the order of the menu', () => {
     'people', 'agents', 'settings',
   ]);
   for (const page of PAGES) {
-    assert.ok(['top', 'workspace', 'project', 'system', 'knowledge', 'project-menu'].includes(page.group), page.key);
+    assert.ok(['top', 'workspace', 'project', 'task-views', 'system', 'knowledge', 'repository', 'project-menu'].includes(page.group), page.key);
     assert.ok(['workspace', 'project'].includes(page.scope), page.key);
     assert.equal(typeof page.title, 'string', page.key);
     assert.ok(page.title, page.key);
   }
   assert.deepEqual(pagesOfGroup('top').map((page) => page.key), ['inbox', 'my']);
   assert.deepEqual(pagesOfGroup('workspace').map((page) => page.key), ['projects', 'people', 'agents']);
-  assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['overview', 'board', 'triage', 'cycles', 'work', 'deps']);
+  assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['board']);
+  assert.deepEqual(pagesOfGroup('task-views').map((page) => page.key), ['triage', 'cycles', 'work', 'deps']);
   // The System's own menu (SystemNav) stands for its page, right after the project's group.
   assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system']);
   // The pages of the old map are places of the System: no page of the registry, a route of the System's address.
   for (const key of ['map', 'assumptions', 'proposals', 'history']) assert.equal(pageOf(key), null, key);
   assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['scenarios', 'assumptions', 'proposals', 'history']);
-  assert.deepEqual(pagesOfGroup('knowledge').map((page) => page.key),
-    ['kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits']);
-  assert.deepEqual(pagesOfGroup('project-menu').map((page) => page.key), ['settings']);
+  assert.deepEqual(pagesOfGroup('knowledge').map((page) => page.key), ['kb', 'atlas-memory', 'atlas-artifacts']);
+  assert.deepEqual(pagesOfGroup('repository').map((page) => page.key), ['atlas-wiki', 'atlas-tree', 'atlas-graphs', 'atlas-commits']);
+  assert.deepEqual(pagesOfGroup('project-menu').map((page) => page.key), ['overview', 'settings']);
   assert.deepEqual(PAGES.filter((page) => page.scope === 'workspace').map((page) => page.key),
     ['inbox', 'my', 'projects', 'people', 'agents']);
 });
@@ -61,7 +62,7 @@ test('the registry holds every page once, in the order of the menu', () => {
 test('the pages keep or get their titles', () => {
   assert.equal(pageTitle('board'), 'Tasks');
   assert.equal(pageTitle('kb'), 'Wiki');
-  assert.equal(pageTitle('atlas-wiki'), 'Repository docs');
+  assert.equal(pageTitle('atlas-wiki'), 'Repository documentation');
   assert.equal(pageTitle('my'), 'My tasks');
   assert.equal(pageTitle('triage'), 'Triage');
   assert.equal(pageTitle('system'), 'System');
@@ -283,7 +284,7 @@ test('the app derives the address and the params of a page from pageTarget, and 
   assert.ok(props, 'pageProps');
   const names = props[1].split('\n').map((line) => line.trim().match(/^([a-zA-Z]+)[,:]/)?.[1]).filter(Boolean);
   assert.deepEqual(names, ['snapshot', 'project', 'projects', 'members', 'me', 'pid', 'request', 'teamRequest', 'navigate',
-    'openPage', 'openTask', 'openElement', 'openProject', 'newProject', 'busy', 'params']);
+    'openPage', 'openSystem', 'openTask', 'openElement', 'openProject', 'newProject', 'busy', 'params']);
   // Everything App renders sits in one provider of the same object (usePage, src/shell/PageContext.jsx).
   assert.match(app, /return \(\n {4}<PageProvider value=\{pageProps\}>\n {4}<div className=\{'app '/);
   assert.match(app, /<\/div>\n {4}<\/PageProvider>\n {2}\);\n\}\ndocument\.documentElement\.lang = language;/);

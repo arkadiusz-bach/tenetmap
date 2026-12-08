@@ -2,20 +2,24 @@ import React, { useMemo } from 'react';
 import { Bot, UserRound } from 'lucide-react';
 import { WarnIcon } from './RuleStatus.jsx';
 import { memberByName } from './team.mjs';
-import { GRAPH_STATES, edgePath, layoutTasks } from './taskGraph.mjs';
+import { GRAPH_STATES, dependencyChain, edgePath, layoutTasks } from './taskGraph.mjs';
 import { t } from './i18n.mjs';
 import './team.css';
 
 // Task dependencies as the owner reads them: what can start now, what waits for which task.
-export function TaskGraph({ tasks, allTasks, members, onOpen }) {
-  const layout = useMemo(() => layoutTasks(tasks, allTasks), [tasks, allTasks]);
+export function TaskGraph({ tasks, allTasks, members, onOpen, focusedId }) {
+  const layout = useMemo(() => {
+    const shown = focusedId ? dependencyChain(allTasks, focusedId) : tasks;
+    return layoutTasks(shown, allTasks);
+  }, [tasks, allTasks, focusedId]);
   const boxes = new Map(layout.boxes.map((box) => [box.task.id, box]));
+  const states = focusedId ? new Set(layout.boxes.map((box) => box.state)) : null;
   const label = (id) => allTasks.find((item) => item.id === id)?.label || id;
-  if (!tasks.length) return null;
+  if (!layout.boxes.length) return focusedId ? <p className="muted">{t('No matching tasks.')}</p> : null;
   return (
     <div className="taskgraph-wrap">
       <ul className="taskgraph-legend" aria-label={t('Legend of the task states')}>
-        {Object.entries(GRAPH_STATES).map(([key, text]) => (
+        {Object.entries(GRAPH_STATES).filter(([key]) => !states || states.has(key)).map(([key, text]) => (
           <li key={key} className={'tg-' + key}>
             <i aria-hidden="true" />
             {text}
@@ -58,6 +62,7 @@ export function TaskGraph({ tasks, allTasks, members, onOpen }) {
                 className={'taskbox tg-' + state}
                 style={{ left: x, top: y, width, height }}
                 aria-label={task.label + ' · ' + status + (needs ? ' · ' + t('Requires: {tasks}', { tasks: needs }) : '')}
+                aria-current={focusedId === task.id ? 'true' : undefined}
                 title={needs ? t('Requires: {tasks}', { tasks: needs }) : t('No prerequisites')}
                 onClick={() => onOpen(task)}
               >

@@ -72,7 +72,7 @@ const columns = (html) => [...html.matchAll(/<section class="board-column ([a-z_
 
 test('the page opens on the Active tab as a list grouped by status, the result to review first', async () => {
   const html = await render();
-  assert.deepEqual(tabs(html), [['Active', true], ['Backlog', false], ['All', false], ['Agents at work', false]]);
+  assert.deepEqual(tabs(html), [['Active', true], ['Backlog', false], ['All', false], ['Agents', false], ['Agents at work', false]]);
   assert.deepEqual(groups(html), ['review', 'in_progress', 'blocked', 'todo']);
   assert.deepEqual(rows(html), ['ORD-6', 'ORD-4', 'ORD-5', 'ORD-3']);
   assert.match(html, /role="grid"/);
@@ -104,6 +104,13 @@ test('the board has a column for each status of the tab and a card for each task
 test('a saved view is a tab of its own, opened by the address too', async () => {
   const html = await render({ params: { view: 'v-1234abcd' } });
   assert.deepEqual(tabs(html).find(([, selected]) => selected), ['Agents at work', true]);
+  assert.deepEqual(groups(html), ['Codex']);
+  assert.deepEqual(rows(html), ['ORD-4', 'ORD-5', 'ORD-6']);
+});
+
+test('the built-in Agents tab shows active assignments grouped by agent', async () => {
+  const html = await render({ params: { view: 'agents' } }, { 'tasks.view.p1': { tab: 'all', group: 'status' } });
+  assert.deepEqual(tabs(html).find(([, selected]) => selected), ['Agents', true]);
   assert.deepEqual(groups(html), ['Codex']);
   assert.deepEqual(rows(html), ['ORD-4', 'ORD-5', 'ORD-6']);
 });

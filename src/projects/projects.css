@@ -1437,3 +1437,14 @@ dialog.pj-complete {
     --pj-tl-month: 64px;
   }
 }
+.pj-scope-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pj-planning > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 550;
+}

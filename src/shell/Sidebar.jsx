@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { ChevronRight, FolderGit2, PanelLeftClose, PanelLeftOpen, Search, Users } from 'lucide-react';
 import { t } from '../i18n.mjs';
 import { loadStored, saveStored } from '../stored.mjs';
 import { ACTION_KEYS } from './buildCommands.mjs';
@@ -32,10 +32,12 @@ function Nav({ icon: Icon, active, children, count, onClick }) {
 // project and its links are always available. Triage shows when the project uses it or tasks wait there.
 export default function Sidebar({
   page,
+  pageParams,
   compact,
   mobileOpen,
   emptyWorkspace,
   showTriage = false,
+  repositoryBound = false,
   counts = {},
   projectSwitcher,
   renderProjectNav,
@@ -46,19 +48,47 @@ export default function Sidebar({
   onNewTask,
 }) {
   const [folded, setFolded] = useState(() => loadStored('sidebar.groups', {}));
+  const [tasksExpanded, setTasksExpanded] = useState(null);
   function toggleGroup(id) {
     const next = { ...folded, [id]: folded[id] !== true };
     setFolded(next);
     saveStored('sidebar.groups', next);
   }
-  const link = (key) => (
-    <Nav key={key} icon={ICONS[key]} active={page === key} count={counts[key]} onClick={() => onNavigate(key)}>
+  const link = (key, active = page === key) => (
+    <Nav key={key} icon={ICONS[key]} active={active} count={counts[key]} onClick={() => onNavigate(key)}>
       {pageTitle(key)}
     </Nav>
   );
   const collapseLabel = compact ? t('Expand the menu') : t('Collapse the menu to icons');
-  const projectLinks = pagesOfGroup('project').filter(({ key }) =>
-    key !== 'board' && (key !== 'triage' || showTriage)).map(({ key }) => link(key));
+  const agentWork = page === 'board' && pageParams?.view === 'agents';
+  const taskSubview = pagesOfGroup('task-views').some(({ key }) => page === key) || agentWork;
+  const showTaskViews = tasksExpanded ?? taskSubview;
+  const taskNav = (
+    <>
+      <div className="sh-nav-branch">
+        {link('board', page === 'board' || taskSubview)}
+        <button type="button" className="sidebar-tree-toggle sh-nav-branch-toggle"
+          aria-expanded={showTaskViews} aria-controls="sidebar-task-views" aria-label={t('Task views')}
+          onClick={() => setTasksExpanded(!showTaskViews)}>
+          <ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+      <div id="sidebar-task-views" className="sh-nav-children" hidden={!showTaskViews}>
+        <Nav icon={Users} active={agentWork} onClick={() => onNavigate('board', { view: 'agents' })}>
+          {t('Agent work')}
+        </Nav>
+        {showTriage && link('triage')}
+        {link('cycles')}
+      </div>
+    </>
+  );
+  const wikiLink = link('kb', pagesOfGroup('knowledge').some(({ key }) => page === key));
+  const repositoryLink = repositoryBound && (
+    <Nav icon={FolderGit2} active={pagesOfGroup('repository').some(({ key }) => page === key)}
+      onClick={() => onNavigate('atlas-wiki')}>
+      {t('Repository')}
+    </Nav>
+  );
   const renderGroup = (id, title, children) => (
     <div className="navgroup">
       <button type="button" className="sh-side-group" aria-expanded={folded[id] !== true}
@@ -98,8 +128,7 @@ export default function Sidebar({
       </div>
       <div className="sidebar-scroll">
         <div className="navgroup">{pagesOfGroup('top').map(({ key }) => link(key))}</div>
-        {!emptyWorkspace && renderProjectNav?.(link('board'), projectLinks, renderGroup)}
-        {renderGroup('knowledge', t('Knowledge'), pagesOfGroup('knowledge').map(({ key }) => link(key)))}
+        {!emptyWorkspace && renderProjectNav?.(taskNav, wikiLink, repositoryLink, renderGroup)}
         {renderGroup('workspace', t('Workspace'), pagesOfGroup('workspace').map(({ key }) => link(key)))}
       </div>
       <div className="sidefoot">{userMenu}</div>

@@ -44,7 +44,7 @@ Pracę planuje się i śledzi na stronach menu bocznego oraz w oknie zadania. Ta
 
 ### Menu boczne
 
-Na górze menu bocznego przełącznik projektów zmienia bieżący projekt, **Szukaj…** otwiera menu poleceń, a przycisk obok zaczyna nowe zadanie. Dalej są **Skrzynka** i **Moje zadania**, a potem trzy grupy, które zwija kliknięcie ich nazwy: **Pracownia**, a w niej **Projekty**; bieżący projekt pod własną nazwą, a w nim **Przegląd**, **Zadania**, **Triaż**, **Iteracje**, **Praca zespołu** i **Zależności**; oraz **Wiedza**, a w niej **Wiki**, **Dokumentacja**, **Pamięć**, **Artefakty**, **Kod**, **Grafy kodu** i **Log zmian**. Między projektem a **Wiedzą** stoi menu Systemu, czyli modelu projektu według usług: pod **Architekturą** są drzewo Systemu od przeglądu usług aż po kroki każdej funkcji, **Relacje** i, gdy model je ma, **Funkcje produktu**, a pod **Wiedzą i zmianami** są **Założenia**, **Weryfikacja z kodem**, **Propozycje** i **Historia**. **Triaż** jest widoczny, dopóki projekt ma włączoną jego opcję albo czekają w nim zadania. Na dole są **Uczestnicy**, **Dostęp agentów**, **Ustawienia projektu**, przycisk **Serwer MCP** i Twoje menu użytkownika.
+Przełącznik otwiera projekty oraz **Cel i zakres** i **Ustawienia projektu**. **Szukaj…** otwiera menu poleceń, a przycisk obok tworzy zadanie. Pod **Skrzynką** i **Moimi zadaniami** projekt pokazuje **Architekturę**, **Zadania**, **Scenariusze**, **Założenia**, **Wiki** i **Zmiany**. Rozwiń **Architekturę**, aby zobaczyć drzewo, wymiany i kolejkę do weryfikacji. Rozwiń **Zadania**, aby przejść do **Pracy agentów**, **Iteracji** i używanego w projekcie **Triażu**. W **Wiki** są zakładki notatek agentów i artefaktów. **Zmiany** zawierają Propozycje i Historię. Po podpięciu lokalnego repozytorium w ustawieniach pozycja **Repozytorium** otwiera dokumentację, pliki, grafy kodu i commity. **Pracownia** zawiera **Projekty**, **Uczestników** z połączeniami MCP i **Dostęp asystenta**.
 
 ### Skrzynka i Moje zadania
 
@@ -54,9 +54,9 @@ Na górze menu bocznego przełącznik projektów zmienia bieżący projekt, **Sz
 
 ### Projekty i przegląd projektu
 
-**Projekty** to tabela wszystkich projektów z ich statusem, kondycją według ostatniej aktualizacji, liderem, terminem, postępem, otwartymi zadaniami i tym, co w nich czeka na Ciebie, sortowana według nazwy, terminu albo postępu. Pod nią oś czasu pokazuje projekty, które mają datę rozpoczęcia i termin, z kamieniami milowymi otwartego projektu, najbliższym kamieniem milowym każdego innego projektu i linią dzisiejszego dnia. Wiersz otwiera **Przegląd** projektu.
+**Projekty** to tabela wszystkich projektów z ich statusem, kondycją według ostatniej aktualizacji, liderem, terminem, postępem, otwartymi zadaniami i tym, co w nich czeka na Ciebie, sortowana według nazwy, terminu albo postępu. Pod nią oś czasu pokazuje projekty, które mają datę rozpoczęcia i termin, z kamieniami milowymi otwartego projektu, najbliższym kamieniem milowym każdego innego projektu i linią dzisiejszego dnia. Wiersz otwiera **Cel i zakres** projektu.
 
-**Przegląd** zawiera kartę projektu edytowaną na miejscu: podsumowanie w jednym zdaniu, status projektu (**Backlog**, **Zaplanowane**, **W toku**, **Wstrzymane**, **Ukończone** albo **Anulowane**), lidera, datę rozpoczęcia i termin, ikonę i kolor oraz opis w Markdownie. Pod nią są postęp pracy z odnośnikami do pasujących zadań, bieżąca iteracja, kamienie milowe i aktualizacje statusu. Aktualizacja ma kondycję, **Zgodnie z planem**, **Zagrożony** albo **Poza planem**, i treść, a agenci czytają najnowszą. Zakończenie iteracji dodaje aktualizację, która ją podsumowuje ([Iteracje i kamienie milowe](#iteracje-i-kamienie-milowe)). Projekt, w którym nic jeszcze nie zaplanowano, w miejscu iteracji i kamieni milowych pokazuje trzy kroki: opisz projekt, dodaj kamień milowy i zaplanuj iterację.
+**Cel i zakres** zawiera kartę projektu edytowaną na miejscu: podsumowanie w jednym zdaniu, status projektu (**Backlog**, **Zaplanowane**, **W toku**, **Wstrzymane**, **Ukończone** albo **Anulowane**), lidera, datę rozpoczęcia i termin, ikonę i kolor oraz opis w Markdownie. Pod nią są postęp pracy z odnośnikami do pasujących zadań, bieżąca iteracja, kamienie milowe i aktualizacje statusu. Aktualizacja ma kondycję, **Zgodnie z planem**, **Zagrożony** albo **Poza planem**, i treść, a agenci czytają najnowszą. Zakończenie iteracji dodaje aktualizację, która ją podsumowuje ([Iteracje i kamienie milowe](#iteracje-i-kamienie-milowe)). Projekt, w którym nic jeszcze nie zaplanowano, w miejscu iteracji i kamieni milowych pokazuje trzy kroki: opisz projekt, dodaj kamień milowy i zaplanuj iterację.
 
 ### Strona Zadania
 
@@ -114,7 +114,7 @@ Raport iteracji otwiera się z jej tytułu, gdy jest zakończona, przyciskiem **
 
 **Wiki** zawiera strony projektu w Markdownie, pisane przez ludzi i agentów. Drzewo stron jest po lewej, a strona pośrodku, ze spisem treści i odnośnikami do niej i z niej. Każdy zapis zachowuje całą wersję: historia pokazuje, co zmieniła każda wersja, a **Przywróć tę wersję** przywraca starszą. Strona linkuje do innej przez `[[slug]]`, a link do strony, której jeszcze nie ma, pozwala ją utworzyć. Menu strony podpina ją dla każdego agenta, chroni ją przed agentami, tak że zmieniasz ją tylko Ty, albo ją archiwizuje. Gdy kod zmienił się po ostatnim sprawdzeniu strony, strona mówi, o ile commitów, a **Oznacz jako sprawdzoną** zapisuje ponowne sprawdzenie.
 
-**Pamięć** wymienia notatki, które agenci i ludzie prowadzą dla siebie nawzajem: przypięte, przekazania, pozostałe i rozwiązane, z filtrami statusu, kategorii, zakresu i tekstu. Notatkę dodaje się, edytuje, przypina, rozwiązuje albo usuwa na miejscu. Okno zadania i panel elementu w Systemie pokazują notatki, strony i artefakty tego zadania albo elementu, z formularzem nowej notatki. **Artefakty** pokazują diagramy, raporty i strony, które agenci publikują przez `get_artifact`, oraz grafy zapisane w **Grafach kodu**.
+**Notatki agentów** wymieniają notatki, które agenci i ludzie prowadzą dla siebie nawzajem: przypięte, przekazania, pozostałe i rozwiązane, z filtrami statusu, kategorii, zakresu i tekstu. Notatkę dodaje się, edytuje, przypina, rozwiązuje albo usuwa na miejscu. Okno zadania i panel elementu w Systemie pokazują notatki, strony i artefakty tego zadania albo elementu, z formularzem nowej notatki. **Artefakty** pokazują diagramy, raporty i strony, które agenci publikują przez `get_artifact`, oraz grafy zapisane w **Grafach kodu**.
 
 **Dokumentacja**, **Kod**, **Grafy kodu** i **Log zmian** czytają lokalne repozytorium git podpięte do projektu, niczego w nim nie zmieniając. Dopóki repozytorium nie jest podpięte, proszą o jego ścieżkę.
 
@@ -133,7 +133,7 @@ Pojedyncze klawisze i sekwencje z G działają, gdy fokus nie jest w polu teksto
 | `Ctrl+\` albo `Cmd+\` | Każda strona | Zwiń menu boczne do ikonek albo je rozwiń |
 | `c` | Każda strona | Nowe zadanie: otwiera się strona Zadania z formularzem |
 | `?` | Każda strona | Pokaż skróty klawiszowe |
-| `g`, potem litera w ciągu sekundy | Każda strona | Przejdź do strony: `i` Skrzynka, `y` Moje zadania, `p` Projekty, `o` Przegląd, `b` Zadania, `t` Triaż, `c` Iteracje, `m` System, `r` Propozycje i `h` Historia w Systemie, `w` Wiki, `d` Dokumentacja, `e` Pamięć, `a` Artefakty |
+| `g`, potem litera w ciągu sekundy | Każda strona | Przejdź do strony: `i` Skrzynka, `y` Moje zadania, `p` Projekty, `o` Cel i zakres, `b` Zadania, `t` Triaż, `c` Iteracje, `m` System, `r` Propozycje i `h` Historia w Systemie, `w` Wiki, `d` Dokumentacja, `e` Notatki agentów, `a` Artefakty |
 | `\` | System | Pokaż albo ukryj panel |
 | `Escape` | System | Zamknij panel, potem przejdź poziom wyżej |
 | `n` | Zadania | Nowe zadanie |
@@ -241,7 +241,7 @@ docker compose exec tenetmap codex login --device-auth
 docker compose exec tenetmap claude auth login
 ```
 
-Wykonaj polecenie logowania dla wybranego dostawcy i postępuj zgodnie z instrukcjami CLI. Strona **Dostęp agentów** w aplikacji pokazuje, czy każde CLI jest w obrazie i czy jest zalogowane, i prowadzi przez logowanie. Dane logowania znajdują się w osobnym wolumenie Compose `tenetmap_agent-home`, w katalogu `/home/tenetmap` z prawami `0700` dla użytkownika usługi. Kontener korzysta z własnej konfiguracji. Aby sprawdzić sesje, użyj `docker compose exec tenetmap codex login status` lub `docker compose exec tenetmap claude auth status`. Potem wybierz dostawcę w panelu **Asystent**, wskaż fragment diagramu i wpisz własne polecenie.
+Wykonaj polecenie logowania dla wybranego dostawcy i postępuj zgodnie z instrukcjami CLI. Strona **Dostęp asystenta** w aplikacji pokazuje, czy każde CLI jest w obrazie i czy jest zalogowane, i prowadzi przez logowanie. Dane logowania znajdują się w osobnym wolumenie Compose `tenetmap_agent-home`, w katalogu `/home/tenetmap` z prawami `0700` dla użytkownika usługi. Kontener korzysta z własnej konfiguracji. Aby sprawdzić sesje, użyj `docker compose exec tenetmap codex login status` lub `docker compose exec tenetmap claude auth status`. Potem wybierz dostawcę w panelu **Asystent**, wskaż fragment diagramu i wpisz własne polecenie.
 
 W jednorazowych kontenerach z wyłączoną siecią sprawdzono uruchomienie `codex-cli 0.174.0` i `Claude Code 2.1.336` jako użytkownik usługi oraz dostępność opcji logowania i adapterów. Próba generowania przez płatnego dostawcę wymaga własnego zalogowanego konta.
 
@@ -251,7 +251,7 @@ Z **Demo lokalnym** panel przygotowuje szkice. Z Codex albo Claude jest rozmową
 
 **Agent zewnętrzny** może sam wykryć narzędzia, pobrać kontekst wybranej strzałki i przygotować szkic. Wklej mu na przykład „W projekcie orders obejrzyj e-declined i zaproponuj dodatkową ścieżkę powrotu do wyboru metody. Zwróć link do recenzji”.
 
-Widok **Praca zespołu** grupuje zadania według wykonawców. Filtr **Czeka na mnie** zbiera wyniki do odbioru, pytania agentów i ich szkice do recenzji, **Moje** pokazuje zadania przypisane Tobie, a **Agenci** pracę połączeń MCP. Zadanie, przy którym po podjęciu pracy zmieniono przypięte założenia, ma znacznik **Do ponownego sprawdzenia** z odnośnikiem do szkicu, który je zmienił.
+Otwórz **Zadania → Praca agentów**, aby zobaczyć otwarte zadania przypisane agentom, pogrupowane według wykonawcy. **Skrzynka** zbiera sprawy wymagające Twojej decyzji. Filtr **Zależności zadań** pokazuje, co jest gotowe do podjęcia i co czeka na inne zadanie. Graf zależności otwierany z karty pokazuje jej wymagania oraz zadania, które od niej zależą. Zadanie, przy którym po podjęciu pracy zmieniono przypięte założenia, ma znacznik **Do ponownego sprawdzenia** z odnośnikiem do szkicu, który je zmienił.
 
 Kolumna **Aktywność** w oknie zadania zawiera historię i dziennik pracy: zmiany statusu, wpisy agentów z `comment_task` (postęp, ustalenie, decyzja, podsumowanie), Twoje komentarze i czas pracy. Komentarz piszesz w edytorze z paskiem formatowania, a treść zapisuje się jako Markdown, który czytają też agenci. Tę samą oś czasu dla wszystkich zadań elementu pokazuje zakładka **Zadania** w inspektorze.
 

@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, History, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
-  anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
+  anchorAddress, assumptionRows, counts, describe, exchangeScenarios, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessageRef, scenarioMessages,
   meetingEnds, tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
@@ -266,6 +266,54 @@ const go = (route) => {
   if (location.hash.slice(1) !== route) location.hash = route;
 };
 
+function exchangeRoute(service, protocol, selection) {
+  const q = new URLSearchParams();
+  if (service) q.set('service', service);
+  if (protocol) q.set('protocol', protocol);
+  if (selection) q.set('sel', selection);
+  return 'relations' + (q.size ? '?' + q : '');
+}
+
+function ExchangeScenarios({ ix, exchange, service, protocol, detailed = false }) {
+  const traces = exchangeScenarios(ix, exchange);
+  if (!traces.length) return detailed ? <div className="sys-place">{t('No scenario yet.')}</div> : '—';
+  return (
+    <ul className="sys-exchange-scenarios">
+      {traces.map(({ scenario, messages }) => {
+        const q = new URLSearchParams({ exchange: exchange.id });
+        if (service) q.set('service', service);
+        if (protocol) q.set('protocol', protocol);
+        const path = '#w-' + scenario.id;
+        const messagePath = (m) => path + '?' + new URLSearchParams([...q, scenarioMessageRef(m)]);
+        return (
+          <li key={scenario.id}>
+            {detailed || !messages.length
+              ? <a href={path + '?' + q}>{scenario.n}</a>
+              : <a href={messagePath(messages.find((m) => !m.reply) || messages[0])}>{scenario.n}</a>}
+            {detailed && messages.length > 0 && (
+              <ul>
+                {messages.map((m) => {
+                  const handler = m.receiver && describe(ix, m.receiver);
+                  return (
+                    <li key={m.number}>
+                      <a href={messagePath(m)}>{m.label}</a>
+                      {handler && (
+                        <a className="sys-exchange-handler" href={'#' + m.receiver + '?' + new URLSearchParams([
+                          ...q, scenarioMessageRef(m), ['flow', 'w-' + scenario.id], ['closed', '1'],
+                        ])}>{t('Receiving function')} · {handler.title}</a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 const SERVICE_COLORS = { srv: 'var(--sys-srv)', web: 'var(--sys-web)', hdr: 'var(--sys-hdr)', cli: 'var(--sys-cli)', db: 'var(--sys-db)' };
 const colorOf = (id) => SERVICE_COLORS[id] || 'var(--sys-ext)';
 const STATE_LABELS = {
@@ -275,7 +323,7 @@ const STATE_LABELS = {
   brak: t('not in the code'),
 };
 const STATE_HINTS = {
-  kod: t('Confirmed in the code, with the file and symbol.'),
+  kod: t('The model marks this assumption as checked against the code.'),
   plan: t('From the plan, the roadmap or decisions; to check against the code.'),
   zal: t('Assumed in the model; to check against the code.'),
   brak: t('In the plan, not in the code yet.'),
@@ -313,6 +361,10 @@ const CHECKS = {
   exchange: t('Name the client and the handler on both sides (route, MCP tool, command).'),
   scenario: t('Go through the scenario in the application and compare the order of the calls.'),
   meeting: t('Name the channel, lock or write through which the threads meet.'),
+};
+const sourceReference = (ix, e) => {
+  const ref = e.ref ?? unitItem(ix, e.address)?.item?.ref;
+  return typeof ref === 'string' ? ref.trim() : '';
 };
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
@@ -387,7 +439,7 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
       v.fit = false;
     }
     if (focusMessage && (fitting || revealMessage)) {
-      const arrow = el.querySelector(`[data-message="${CSS.escape(focusMessage)}"] path.arr`)?.getBBox();
+      const arrow = el.querySelector(`[data-seq-number="${CSS.escape(focusMessage)}"] path.arr`)?.getBBox();
       if (arrow) {
         const k = v.s;
         if (arrow.width * k + 32 <= cv.clientWidth)
@@ -416,7 +468,7 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
     setLabel(Math.round(v.s * 100) + '%');
   };
   const rememberCamera = () => {
-    cameraStore?.set(resetKey, { ...z.current, w: box.current.clientWidth, h: box.current.clientHeight });
+    cameraStore?.set(resetKey, { ...z.current, w: box.current.clientWidth, h: box.current.clientHeight, message: focusMessage });
   };
   const zoomBy = (f, cx, cy) => {
     const cv = box.current;
@@ -441,7 +493,8 @@ function PanCanvas({ width, height, overview = false, resetKey, focusLane, focus
     const saved = cameraStore?.get(resetKey);
     if (!saved || saved.w !== box.current.clientWidth || saved.h !== box.current.clientHeight) return fit();
     z.current = { ...saved };
-    apply();
+    apply(false, saved.message !== focusMessage);
+    if (saved.message !== focusMessage) rememberCamera();
   };
   const onResize = useRef(restoreCamera);
   useLayoutEffect(() => { onResize.current = restoreCamera; });
@@ -872,7 +925,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
     i = j + 1;
   }
   return (
-    <PanCanvas width={W} height={H} resetKey={resetKey} cameraStore={cameraStore} focusMessage={activeMessage?.detail.id}>
+    <PanCanvas width={W} height={H} resetKey={resetKey} cameraStore={cameraStore} focusMessage={activeMessage?.number}>
       <Arrowhead id="sys-ah4" fill="var(--ink)" />
       {lanes.map((l) => {
         const x = xi[l];
@@ -903,9 +956,9 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
               const y = TOP + (a + r) * RH + 14;
               const x1 = xi[q.from], x2 = xi[q.to];
               if (x1 == null || x2 == null) return null;
-              const inspect = onMessage && q.detail ? {
-                role: 'button', tabIndex: 0, 'aria-label': q.label, 'data-message': q.detail.id,
-                'aria-pressed': activeMessage?.detail.id === q.detail.id,
+              const inspect = onMessage ? {
+                role: 'button', tabIndex: 0, 'aria-label': q.label, 'data-message': q.detail?.id, 'data-seq-number': q.number,
+                'aria-pressed': activeMessage === q,
                 onClick: (ev) => { ev.stopPropagation(); onMessage(q); },
                 onDoubleClick: (ev) => ev.stopPropagation(),
                 onKeyDown: (ev) => {
@@ -948,7 +1001,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
 const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
 
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskLink, projectLinks, renderGroup }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskNav, wikiLink, repositoryLink, renderGroup }) {
   const { ix, data } = useUnits(pid);
   const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
@@ -982,15 +1035,17 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
   const rows = useMemo(() => structureRows(ix), [ix]);
   const current = currentRow(rows, cur);
   const treeOpen = open.has('root');
+  const architectureSubview = cur === 'relations' || cur === 'verification';
   // The branches above the open page open with it; a branch closed by hand stays closed until the page changes.
   useEffect(() => {
-    if (!current) return;
+    if (!current && !architectureSubview) return;
     setOpen((o) => {
       const n = new Set(o);
+      if (architectureSubview) n.add('root');
       for (let r = rows.find((x) => x.key === current)?.parent; r; r = rows.find((x) => x.key === r)?.parent) n.add(r);
       return n.size === o.size ? o : n;
     });
-  }, [current, rows]);
+  }, [architectureSubview, current, rows]);
   // The row of the open level comes into view, whether a click in the tree or on the diagram chose it.
   useEffect(() => {
     if (!current) return;
@@ -1009,7 +1064,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
   const projectNavigation = (
     <>
       <div className="sys-architecture-link">
-        {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current))}
+        {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current) || architectureSubview)}
         {data && rows.length > 1 && (
           <button type="button" className="sidebar-tree-toggle sys-architecture-toggle" aria-expanded={treeOpen}
             aria-controls="sidebar-architecture-tree"
@@ -1020,6 +1075,10 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
       </div>
       {data && rows.length > 1 && (
         <section id="sidebar-architecture-tree" className="sidebar-explorer sys-structure" hidden={!treeOpen} aria-label={t('Structure')}>
+          <div className="sh-nav-children">
+            {item('relations', ArrowLeftRight, t('Service exchanges'), c.exchanges)}
+            {item('verification', ListChecks, t('To verify'), c.unverified)}
+          </div>
           <div className="sidebar-map-tree">
             <div className="sidebar-explorer-panel">
               <ul aria-label={t('Structure')}>
@@ -1059,23 +1118,15 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
           </div>
         </section>
       )}
-      {taskLink}
+      {taskNav}
       {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
-      {projectLinks}
-      {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
+      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+      {wikiLink}
+      {item('proposals', GitPullRequest, t('Model changes'), openDrafts.length, cur === 'proposals' || cur === 'history')}
+      {repositoryLink}
     </>
   );
-  return (
-    <>
-      {renderGroup('project-pages', t('Project'), projectNavigation)}
-      {renderGroup('knowledge-changes', t('Knowledge and changes'), <>
-        {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-        {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-        {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-        {item('history', History, t('History'))}
-      </>)}
-    </>
-  );
+  return renderGroup('project-pages', t('Project'), projectNavigation);
 }
 
 // The architecture tree shows the services and the execution contexts and steps they own.
@@ -1299,7 +1350,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
 // extras(id, kind) is what the app adds about an element or an assumption of the project (its knowledge and its
 // anchors in the code; kind is 'element' or 'rule'): an element of the System is a node or an edge of the map with its
 // address as its id.
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras }) {
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras, exchangeService, exchangeProtocol }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1346,6 +1397,10 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
   const isPage = !sel || sel === page?.address;
   const service = e.service && ix.service.get(e.service);
   const stepAs = e.step ? e.step.as || [] : [];
+  const projectAssumptions = ix.project.assumptions || [];
+  const currentAssumptions = projectAssumptions.filter((a) => !a.status || a.status === 'accepted');
+  const otherAssumptions = projectAssumptions.filter((a) => a.status && a.status !== 'accepted');
+  const ref = sourceReference(ix, e);
   const own = e.address && /^[uftkxws]-/.test(e.address) ? tasksAt(ix, tasks, e.address) : [];
   const below = e.address && /^[utf]-/.test(e.address) ? tasksAt(ix, tasks, e.address, true).filter((task) => !own.includes(task)) : [];
   const Assumption = ({ a, go }) => {
@@ -1435,12 +1490,12 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
         </div>
       )}
       {e.kind === 'scenario' && <ScenarioIntent scenario={ix.scenario.get(e.address.slice(2))} />}
-      {(e.text || e.kind !== 'scenario') && <><h5>{t('Description')}</h5><div className="sys-desc">{e.text}</div></>}
+      {(e.text || e.kind !== 'scenario') && <><h5>{t('Description')}</h5><Markdown className="sys-desc sys-md">{e.text || ''}</Markdown></>}
       {e.run && <div className="sys-place">{t('Runs as: {where}', { where: e.run })}</div>}
       {e.where && <div className="sys-place">{t('Where: {where}', { where: e.where })}</div>}
       {e.entry && <div className="sys-place">{t('Entry point:')} <code>{e.entry}</code></div>}
-      {e.ref && <div className="sys-place">{t('In the code:')} <code>{e.ref}</code></div>}
-      {!e.ref && e.fnRef && <div className="sys-place">{t('Its function in the code:')} <code>{e.fnRef}</code></div>}
+      {ref && <div className="sys-place">{t('Recorded source reference')} <code>{ref}</code></div>}
+      {!ref && e.fnRef && <div className="sys-place">{t('Reference for its function')} <code>{e.fnRef}</code></div>}
       {e.note && <div className="sys-place">{e.note}</div>}
       {e.mechanism && <div className="sys-place">{t('Mechanism: {name}', { name: e.mechanism })}</div>}
       {e.ends?.length > 0 && (
@@ -1461,12 +1516,11 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
       {e.exchange && (
         <>
           <h5>{t('Sequence diagrams with this exchange')}</h5>
-          {(e.exchange.sc || []).length ? (
-            e.exchange.sc.map((s) => <div key={s}><a href={'#w-' + s}>{ix.scenario.get(s)?.n || s}</a></div>)
-          ) : (
-            <div className="sys-place">{t('No scenario yet.')}</div>
-          )}
+          <ExchangeScenarios ix={ix} exchange={e.exchange} service={exchangeService} protocol={exchangeProtocol} detailed />
         </>
+      )}
+      {e.address?.startsWith('u-') && ix.exchanges.some((x) => x.a === e.address.slice(2) || x.b === e.address.slice(2)) && (
+        <p><a className="btn small" href={'#' + exchangeRoute(e.address.slice(2))}>{t('Service exchanges')}</a></p>
       )}
       {e.meeting && ix.meeting.get(e.meeting) && e.kind === 'step' && (
         <>
@@ -1517,10 +1571,18 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           <button type="button" className="btn small" onClick={() => onEditElement('u-' + service.id, service.n)}><Pencil size={14} /> {t('Edit the assumptions of the service')}</button>
         </div>
       )}
-      <details open={!service}>
-        <summary>{t('Project ({count})', { count: (ix.project.assumptions || []).length })}</summary>
-        {(ix.project.assumptions || []).map((a, i) => <Assumption key={i} a={a} go={a.id ? () => onSelect('as:' + a.id, 'assumptions') : null} />)}
-      </details>
+      {currentAssumptions.length > 0 && (
+        <details open={!service && !e.exchange}>
+          <summary>{t('Project ({count})', { count: currentAssumptions.length })}</summary>
+          {currentAssumptions.map((a, i) => <Assumption key={a.id || i} a={a} go={a.id ? () => onSelect('as:' + a.id, 'assumptions') : null} />)}
+        </details>
+      )}
+      {otherAssumptions.length > 0 && (
+        <details>
+          <summary>{t('Proposed and superseded project assumptions ({count})', { count: otherAssumptions.length })}</summary>
+          {otherAssumptions.map((a, i) => <Assumption key={a.id || i} a={a} go={a.id ? () => onSelect('as:' + a.id, 'assumptions') : null} />)}
+        </details>
+      )}
       {e.address && /^[uftkxws]-/.test(e.address) && (
         <>
           <h5>
@@ -1941,25 +2003,37 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const scenarioRoute = onScenario ? route : traceParams.get('flow');
   const scenario = scenarioRoute?.startsWith('w-') ? ix.scenario.get(scenarioRoute.slice(2)) : null;
   const messages = useMemo(() => scenarioMessages(ix, scenario), [ix, scenario]);
-  const activeMessage = messages.find((m) => m.detail && m.detail.id === traceParams.get('message'));
-  const selectedOutcome = activeMessage?.detail.outcomes?.find((o) => o?.id === traceParams.get('outcome'));
+  const activeMessage = messages.find((m) => {
+    const [key, value] = scenarioMessageRef(m);
+    return traceParams.get(key) === value;
+  });
+  const selectedOutcome = activeMessage?.detail?.outcomes.find((o) => o.id === traceParams.get('outcome'));
   const outcome = selectedOutcome?.id;
   const cameras = useMemo(() => new Map(), [pid, draft?.id, draft?.version]);
-  function traceQuery(messageId, result, destination = scenarioRoute) {
-    const q = new URLSearchParams({ message: messageId });
-    if (destination !== scenarioRoute) q.set('flow', scenarioRoute);
+  const exchangeContext = ix.exchange.get(traceParams.get('exchange'));
+  const exchangeService = ix.service.has(traceParams.get('service')) ? traceParams.get('service') : '';
+  const exchangeProtocol = traceParams.get('protocol') || '';
+  function traceQuery(message, result, destination = scenarioRoute) {
+    const q = new URLSearchParams();
+    if (exchangeContext) {
+      q.set('exchange', exchangeContext.id);
+      if (exchangeService) q.set('service', exchangeService);
+      if (exchangeProtocol) q.set('protocol', exchangeProtocol);
+    }
+    if (message) q.set(...scenarioMessageRef(message));
+    if (message && destination !== scenarioRoute) q.set('flow', scenarioRoute);
     if (result) q.set('outcome', result);
     return q.toString();
   }
   const goFromMessage = (address) => {
     if (!activeMessage) return go(address);
-    const q = new URLSearchParams(traceQuery(activeMessage.detail.id, outcome, address));
+    const q = new URLSearchParams(traceQuery(activeMessage, outcome, address));
     // On a phone, let the reader see the receiver's steps before opening its possible outcomes.
-    if (address === activeMessage.detail.receiver && matchMedia('(max-width: 760px)').matches) q.set('closed', '1');
+    if (address === activeMessage.receiver && matchMedia('(max-width: 760px)').matches) q.set('closed', '1');
     go(address + '?' + q);
   };
-  // On the lists (Assumptions, Verification) the chosen row stays in the address (?sel=…), so a link opens it again.
-  const listed = route === 'assumptions' || route === 'verification';
+  // The chosen row stays in the list's address, so a link opens it again.
+  const listed = route === 'assumptions' || route === 'verification' || route === 'relations';
   const selParam = new URLSearchParams(hashQuery).get('sel');
   const withSel = (query, address) => {
     const q = new URLSearchParams(query);
@@ -2001,6 +2075,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     if (pre && listed) setHashQuery(withSel(hashQuery, pre));
     if (!win.pin && win.open) setWin((w) => ({ ...w, open: false }));
   }, [route]);
+  const linkedExchange = route === 'relations' && ix.exchange.has(selParam) ? selParam : null;
+  useEffect(() => {
+    if (route !== 'relations') return;
+    setSelected(linkedExchange);
+    setPanel(Boolean(linkedExchange));
+  }, [route, linkedExchange]);
   useEffect(() => {
     const el = main.current;
     if (!el) return;
@@ -2068,10 +2148,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   };
   function pickMessage(message) {
     setSel(null);
-    setHashQuery(traceQuery(message.detail.id, null));
+    setHashQuery(traceQuery(message, activeMessage === message ? outcome : null));
   }
-  const receiverOpen = activeMessage && route === activeMessage.detail.receiver;
-  const showMessage = activeMessage && !panel && (onScenario || receiverOpen) && !traceParams.has('closed');
+  const receiverOpen = activeMessage && route === activeMessage.receiver;
+  const receiverOutcomes = receiverOpen && activeMessage.detail?.outcomes.length > 0;
+  const showMessage = activeMessage && !panel && (onScenario || receiverOutcomes) && !traceParams.has('closed');
   const closeMessage = () => {
     traceParams.set('closed', '1');
     setHashQuery(traceParams.toString());
@@ -2175,7 +2256,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             </button>}
           </section>
         ) : <Sequence ix={ix} lanes={s.lanes || lanesOf([], messages)} messages={messages} ctx={{ ...ctx, select: (address) => {
-          if (activeMessage) setHashQuery('');
+          if (activeMessage) setHashQuery(traceQuery());
           setSel(address);
         } }} link lw={190} resetKey={route} cameraStore={cameras} activeMessage={activeMessage} onMessage={pickMessage} selectedOutcome={selectedOutcome} />,
         steps: (selectedOutcome ? messages.slice(0, messages.indexOf(activeMessage) + 1) : messages).map((q) => ({ title: q.label, sub: (ix.participants[q.from]?.n || q.from) + ' → ' + (ix.participants[q.to]?.n || q.to), sel: q.group, message: q })),
@@ -2235,29 +2316,60 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       page: listPage('scenarios', t('Scenarios'), ''),
     };
   } else if (route === 'relations') {
+    const protocols = [...new Set(ix.exchanges.map((x) => x.pr).filter(Boolean))].sort();
+    const rows = ix.exchanges.filter((x) => (!exchangeService || x.a === exchangeService || x.b === exchangeService)
+      && (!exchangeProtocol || x.pr === exchangeProtocol));
+    const setExchangeFilters = (service, protocol) => {
+      setSelected(null);
+      setPanel(false);
+      setHashQuery(exchangeRoute(service, protocol).split('?')[1] || '');
+    };
     pg = {
-      title: t('Relations between services'),
+      title: t('Service exchanges'),
       lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
+      crumbs: [['overview', t('Architecture')]],
       body: (
-        <table className="sys-table">
-          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Scenarios')}</th><th className="num">{t('Tasks')}</th></tr></thead>
-          <tbody>
-            {ix.exchanges.map((x) => (
-              <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
-                <td><i className="sys-dot" style={{ background: colorOf(x.a) }} />{ix.service.get(x.a)?.n || x.a}</td>
-                <td>{x.both ? '⇄' : '→'}</td>
-                <td><i className="sys-dot" style={{ background: colorOf(x.b) }} />{ix.service.get(x.b)?.n || x.b}</td>
-                <td><code>{x.pr}</code></td>
-                <td>{x.w}</td>
-                <td>{(x.sc || []).map((s) => <div key={s}><a href={'#w-' + s} onClick={(ev) => ev.stopPropagation()}>{ix.scenario.get(s)?.n || s}</a></div>)}{!(x.sc || []).length && '—'}</td>
-                <td className="num">{tasksAt(ix, tasks, x.id).length || ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <div className="sys-exchange-filters">
+            <label>{t('Service')}
+              <select value={exchangeService} onChange={(ev) => setExchangeFilters(ev.target.value, exchangeProtocol)}>
+                <option value="">{t('All services')}</option>
+                {ix.services.map((s) => <option key={s.id} value={s.id}>{s.n || s.id}</option>)}
+              </select>
+            </label>
+            <label>{t('Protocol')}
+              <select value={exchangeProtocol} onChange={(ev) => setExchangeFilters(exchangeService, ev.target.value)}>
+                <option value="">{t('All protocols')}</option>
+                {protocols.map((p) => <option key={p}>{p}</option>)}
+              </select>
+            </label>
+          </div>
+          {rows.length ? (
+            <div className="sys-exchanges-table">
+              <table className="sys-table">
+                <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Scenarios')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')}
+                      onClick={(ev) => { if (!ev.target.closest('button,a')) toggleSel(x.id); }}>
+                      <td><i className="sys-dot" style={{ background: colorOf(x.a) }} />{ix.service.get(x.a)?.n || x.a}</td>
+                      <td>{x.both ? '⇄' : '→'}</td>
+                      <td><i className="sys-dot" style={{ background: colorOf(x.b) }} />{ix.service.get(x.b)?.n || x.b}</td>
+                      <td><button className="sys-exchange-details" type="button" aria-expanded={sel === x.id && panel}
+                        onClick={() => toggleSel(x.id)}><code>{x.pr || t('Details')}</code></button></td>
+                      <td>{x.w}</td>
+                      <td><ExchangeScenarios ix={ix} exchange={x} service={exchangeService} protocol={exchangeProtocol} /></td>
+                      <td className="num">{tasksAt(ix, tasks, x.id).length || ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="sys-lead">{t('No exchanges match the filters.')}</p>}
+        </>
       ),
       steps: [],
-      page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} flows, each an exchange step by step.', c)),
+      page: listPage('relations', t('Service exchanges'), t('{exchanges} relations between services and {scenarios} flows, each an exchange step by step.', c)),
     };
   } else if (route === 'assumptions') {
     const all = assumptionRows(ix);
@@ -2439,32 +2551,47 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
     };
   } else if (route === 'verification') {
-    // What should be in the code, the least certain first; below it what is not expected there, which nobody has to
-    // check: ideas, planned and retired elements.
+    // Recorded reviews are shown with their references. The model revision and source commit apply to the model as a whole.
     const words = filters.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    const shown = (e) => inScope(ix, e.address, filters.scope) &&
-      words.every((w) => (e.title + ' ' + (e.ref || '')).toLocaleLowerCase().includes(w));
+    const shown = (e) => {
+      if (!inScope(ix, e.address, filters.scope)) return false;
+      const text = (e.title + ' ' + sourceReference(ix, e)).toLocaleLowerCase();
+      return words.every((w) => text.includes(w));
+    };
     const every = verificationList(ix);
     const later = unbuiltList(ix);
     const list = every.filter(shown);
     const unbuilt = later.filter(shown);
-    const done = list.filter((e) => e.verification === 'confirmed').length;
-    const row = (e) => (
-      <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
-        <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
-        <td>{kindLabel(e)}</td>
-        <td><ElementState e={e} /></td>
-        <td>{e.ref ? <code>{e.ref}</code> : (e.verification && CHECKS[e.check]) || ''}</td>
-      </tr>
-    );
+    const reviewed = list.filter((e) => e.verification === 'confirmed').length;
+    const row = (e) => {
+      const ref = sourceReference(ix, e);
+      const nextCheck = e.verification && e.verification !== 'confirmed' && CHECKS[e.check];
+      return (
+        <tr key={e.address} className={'clk' + (sel === e.address && panel ? ' selr' : '')} onClick={() => toggleSel(e.address)}>
+          <td>{e.open ? <a href={'#' + e.open} onClick={(ev) => { ev.stopPropagation(); if (e.open !== e.address) selectAt(e.address, e.open); else go(e.open); ev.preventDefault(); }}>{e.title}</a> : e.title}</td>
+          <td>{kindLabel(e)}</td>
+          <td><ElementState e={e} /></td>
+          <td>
+            {ref && <code>{ref}</code>}
+            {nextCheck && <div className="sys-where">{nextCheck}</div>}
+          </td>
+        </tr>
+      );
+    };
     pg = {
-      title: t('Verification with the code: {done} of {count} confirmed', { done, count: list.length }),
-      lead: t('What should be in the code, the least certain first. “Confirmed” has its own file and symbol; “to confirm” names a place nobody checked; “no reference” has none. Ideas, planned and retired elements stand below and do not count.') +
-        (ix.units.commit ? ' ' + t('Checked at commit {commit}.', { commit: ix.units.commit }) : ''),
+      title: t('Verification with the code · {reviewed} of {count} with a recorded review', { reviewed, count: list.length }),
+      lead: t('This view shows reviews and source references recorded in the model.') +
+        ' ' + t('Model revision {revision}.', { revision: data.revision }) +
+        ' ' + (ix.units.commit ? t('Source commit recorded in the model is {commit}.', { commit: ix.units.commit }) : t('The model has no recorded source commit.')),
       tools: <ListFilters ix={ix} f={filters} set={setFilters} shown={list.length + unbuilt.length} total={every.length + later.length} levels={false} />,
       body: (
         <table className="sys-table">
-          <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('State')}</th><th>{t('In the code, or what to check')}</th></tr></thead>
+          <thead><tr>
+            <th scope="col">{t('Element')}</th>
+            <th scope="col">{t('Kind')}</th>
+            <th scope="col">{t('State')}</th>
+            <th scope="col">{t('Source reference or next check')}</th>
+          </tr></thead>
           <tbody>
             {unbuilt.length > 0 && <tr className="grp"><td colSpan="4">{t('Expected in the code: {count}', { count: list.length })}</td></tr>}
             {list.map(row)}
@@ -2497,13 +2624,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   // The assumptions carry their state v; every other page shows the two states of the elements.
   const legend = route === 'assumptions' ? (
     <div className="sys-legend">
-      <StateBadge v="kod" /> {t('confirmed, with file and symbol')} · <StateBadge v="plan" /> {t('from the plan')} ·{' '}
-      <StateBadge v="zal" /> {t('assumed')} · <StateBadge v="brak" /> {t('only planned')}
+      <StateBadge v="kod" /> · <StateBadge v="plan" /> · <StateBadge v="zal" /> · <StateBadge v="brak" />
     </div>
   ) : (
     <div className="sys-legend">
-      <CheckBadge state="confirmed" /> {t('its own file and symbol, checked')} · <CheckBadge state="anchored" /> {t('a place nobody confirmed')} ·{' '}
-      <CheckBadge state="unanchored" /> {t('no place in the code')} · <LifeBadge life="planned" /> {t('not built yet')}
+      <CheckBadge state="confirmed" /> · <CheckBadge state="anchored" /> · <CheckBadge state="unanchored" /> · <LifeBadge life="planned" />
     </div>
   );
   // The diagrams of the System (overview, service, thread, function, step) share one canvas that zooms between them.
@@ -2516,8 +2641,20 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     : route.startsWith('w-') ? t('Messages in order') : null;
   const draftBar = data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />;
   const compactReview = (onScenario && messages.some((m) => m.detail)) || activeMessage;
+  const serviceAt = route.startsWith('u-') ? route.slice(2) : pg.page?.service;
   const toolButtons = (
     <>
+      {/^[upt]-/.test(route) && serviceAt && ix.exchanges.some((x) => x.a === serviceAt || x.b === serviceAt) && (
+        <a className="btn small" href={'#' + exchangeRoute(serviceAt)}>{t('Service exchanges')}</a>
+      )}
+      {(route === 'proposals' || route === 'history') && (
+        <nav className="sys-change-links" aria-label={t('Model changes')}>
+          <a className={'btn small' + (route === 'proposals' ? ' active' : '')} href="#proposals"
+            aria-current={route === 'proposals' ? 'page' : undefined}>{t('Proposals')}</a>
+          <a className={'btn small' + (route === 'history' ? ' active' : '')} href="#history"
+            aria-current={route === 'history' ? 'page' : undefined}>{t('History')}</a>
+        </nav>
+      )}
       {route === 'scenarios' && (
         <>
           {(ix.units.features || []).length > 0 && <a className="btn small" href="#features">{t('Product functions')}</a>}
@@ -2529,7 +2666,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       {onScenario && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
         onChange={(messageId, outcomeId) => {
           setSel(null);
-          setHashQuery(messageId ? traceQuery(messageId, outcomeId) : '');
+          setHashQuery(traceQuery(messageId ? messages.find((m) => m.detail?.id === messageId) : null, outcomeId));
         }} />}
       {pg.steps.length > 0 && orderLabel && (
         <button type="button" className={'btn small' + (win.open ? ' active' : '')} aria-pressed={win.open} aria-label={orderLabel}
@@ -2569,12 +2706,19 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             {draftBar}
           </details>
         ) : draftBar)}
+        {onScenario && exchangeContext && (
+          <div className="sys-scenario-return">
+            <a className="btn small" href={'#' + exchangeRoute(exchangeService, exchangeProtocol, exchangeContext.id)}>
+              ← {t('Back to exchanges')}
+            </a>
+          </div>
+        )}
         {activeMessage && !onScenario && (
           <div className="sys-scenario-return">
-            <a className="btn small" href={'#' + scenarioRoute + '?' + traceQuery(activeMessage.detail.id, outcome)}>
+            <a className="btn small" href={'#' + scenarioRoute + '?' + traceQuery(activeMessage, outcome)}>
               ← {t('Back to {scenario}', { scenario: scenario.n })} · {activeMessage.label}
             </a>
-            {receiverOpen && !showMessage && <button type="button" className="btn small" onClick={() => {
+            {receiverOutcomes && !showMessage && <button type="button" className="btn small" onClick={() => {
               setSel(null);
               traceParams.delete('closed');
               setHashQuery(traceParams.toString());
@@ -2644,10 +2788,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       {showMessage && (
         <ScenarioMessage message={activeMessage} detail={activeMessage.detail} ix={ix} scenario={scenario}
           outcome={outcome} atReceiver={receiverOpen} onOpen={goFromMessage} onClose={closeMessage}
-          onOutcome={(id) => setHashQuery(traceQuery(activeMessage.detail.id, id, route))} />
+          onOutcome={(id) => setHashQuery(traceQuery(activeMessage, id, route))} />
       )}
       {panel && (
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
+          exchangeService={route === 'relations' ? exchangeService : undefined} exchangeProtocol={route === 'relations' ? exchangeProtocol : undefined}
           onOpenTask={onOpenTask} onCreateTask={onCreateTask} extras={elementExtras}
           onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
           onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null}
@@ -2668,9 +2813,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}
         onPick={(s) => {
-          if (s.message?.detail) pickMessage(s.message);
+          if (s.message) pickMessage(s.message);
           else if (s.go) goFromMessage(s.go);
-          else if (s.sel) { if (onScenario && activeMessage) setHashQuery(''); setSel(s.sel); }
+          else if (s.sel) { if (onScenario && activeMessage) setHashQuery(traceQuery()); setSel(s.sel); }
         }} />
     </div>
   );

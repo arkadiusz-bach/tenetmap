@@ -304,6 +304,12 @@
 .tw-rel-group + .tw-rel-group {
   border-top: 1px solid var(--line);
 }
+.tw-rel-graph {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 14px 8px;
+}
 .tw-rel-head {
   margin: 0;
   padding: 4px 14px 2px;

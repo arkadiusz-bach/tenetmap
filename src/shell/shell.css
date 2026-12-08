@@ -294,7 +294,51 @@ dialog.sh-palette[open] {
 .sidebar .nav > b {
   flex: none;
 }
-/* The rail shows every page as an icon: no heads of groups, folded groups open, the two buttons one above the other. */
+.sh-nav-branch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+}
+.sh-nav-branch-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sh-nav-children {
+  border-left: 1px solid var(--line);
+  margin: 2px 0 4px 16px;
+  padding-left: 6px;
+}
+.sh-page-links {
+  display: flex;
+  gap: 14px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  flex-shrink: 0;
+}
+.sh-page-links a {
+  padding: 9px 5px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sh-page-links a:hover,
+.sh-page-links a[aria-current='page'] {
+  color: var(--ink);
+}
+.sh-page-links a[aria-current='page'] {
+  border-bottom-color: var(--accent);
+}
+.sh-page-links small {
+  margin-left: 6px;
+  color: var(--dim);
+}
+.sys-change-links {
+  display: flex;
+  gap: 4px;
+}
+/* The rail shows the project entries as icons and unfolds the section headings. */
 @media (min-width: 901px) {
   .rail-compact .sh-side-actions {
     flex-direction: column;
@@ -308,6 +352,13 @@ dialog.sh-palette[open] {
   }
   .rail-compact .sh-side-pages[hidden] {
     display: block;
+  }
+  .rail-compact .sh-nav-branch {
+    display: block;
+  }
+  .rail-compact .sh-nav-branch-toggle,
+  .rail-compact .sh-nav-children {
+    display: none;
   }
 }
 

@@ -3,7 +3,7 @@ import { t } from './i18n.mjs';
 
 // The two states of an element of the System as the views name them; src/system.mjs works them out (unitStates).
 // The life state says whether the thing exists and is shown unless the thing simply works; the verification state
-// says how far its description was checked against the code. An assumption has only its state v (StateBadge).
+// describes what the model records about a review of its code. An assumption has only its state v (StateBadge).
 
 export const LIFE_LABELS = {
   idea: t('idea'),
@@ -20,16 +20,16 @@ const LIFE_HINTS = {
   retired: t('Retired: it left the code or is leaving it.'),
 };
 export const CHECK_LABELS = {
-  confirmed: t('confirmed'),
+  confirmed: t('review recorded'),
   anchored: t('to confirm'),
   unanchored: t('no reference'),
   not_in_code: t('not found in the code'),
 };
 const CHECK_HINTS = {
-  confirmed: t('Confirmed in the code, with its own file and symbol.'),
-  anchored: t('Names a place in the code that nobody confirmed yet.'),
-  unanchored: t('Described without its own place in the code.'),
-  not_in_code: t('Said to work, but looked for in the code and not found.'),
+  confirmed: t('The model records a review and a source reference.'),
+  anchored: t('The model records a source reference that still needs review.'),
+  unanchored: t('The model has no source reference of its own for this element.'),
+  not_in_code: t('The model records that this element was not found in the code.'),
 };
 
 export function LifeBadge({ life }) {

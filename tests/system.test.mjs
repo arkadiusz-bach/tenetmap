@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  anchorAddress, childrenOf, counts, describe, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessages,
+  anchorAddress, childrenOf, counts, describe, exchangeScenarios, functionMessages, indexUnits, isUnitAnchor, lanesOf, routeOf, scenarioMessageRef, scenarioMessages,
   tasksAt, unitAnchor, verificationList, assumptionRows, unitParents, withUnitPlaces, unitPlaces, unitQuestions,
   workPeople, draftMarks, changeLines, filterAssumptions, systemTargets, findTargets,
 } from '../src/system.mjs';
@@ -46,11 +46,37 @@ test('scenario outcomes belong to the exact message in its handling step', () =>
   const scenario = { m: [response, request], details: { 'k-claim-1': [detail] } };
   const messages = scenarioMessages(ix, scenario);
   assert.deepEqual(messages[1].detail, detail);
+  assert.deepEqual(scenarioMessageRef(messages[1]), ['message', 'read-request']);
+  assert.deepEqual(scenarioMessageRef(messages[0]), ['occurrence', '1']);
   assert.equal(messages[0].detail, undefined);
   assert.equal(scenarioMessages(ix, { m: [request] })[0].detail, undefined);
   assert.deepEqual(scenarioMessages(ix, { m: [request], details: {
     'k-claim-1': [{ ...detail, outcomes: [null, 'bad', outcome] }],
   } })[0].detail.outcomes, [outcome]);
+});
+
+test('exchanges open the messages with matching service endpoints and disambiguate parallel exchanges by protocol', () => {
+  const exchanges = [
+    { id: 'x-http', a: 'gh', b: 'srv', pr: 'HTTPS GET /v1/config', sc: ['flow'] },
+    { id: 'x-mcp', a: 'gh', b: 'srv', pr: 'MCP claim_task', sc: ['flow'] },
+    { id: 'x-other', a: 'srv', b: 'gh', pr: 'webhook', sc: ['other'] },
+  ];
+  const model = indexUnits({
+    ...units, exchanges,
+    participants: { agent: { svc: 'gh' }, mcp: { svc: 'srv' }, store: { svc: 'srv' } },
+    functions: [{ ...units.functions[0], entry: 'GET /v1/config' }],
+    scenarios: [{ id: 'flow', m: [
+      ['agent', 'mcp', 'GET /v1/config', 'claim', 1],
+      ['agent', 'mcp', 'generic call', 'claim', 1],
+      ['agent', 'mcp', 'claim_task', 'claim', 2],
+      ['mcp', 'agent', 'reply with no protocol', 'claim', 2, 1],
+    ] }],
+  });
+  const [http] = exchangeScenarios(model, exchanges[0]);
+  assert.deepEqual(http.messages.map((m) => [m.label, m.receiver]), [['GET /v1/config', 'f-claim']]);
+  assert.deepEqual(exchangeScenarios(model, exchanges[1])[0].messages.map((m) => m.label), ['claim_task']);
+  const onlyHTTP = indexUnits({ ...model.units, exchanges: [exchanges[0]] });
+  assert.deepEqual(exchangeScenarios(onlyHTTP, exchanges[0])[0].messages.map((m) => m.number), [1, 2, 3, 4]);
 });
 
 test('anchors name addresses of the model', () => {

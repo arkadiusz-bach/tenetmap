@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronsUpDown, Plus, Settings } from 'lucide-react';
+import { Check, ChevronsUpDown, House, Plus, Settings } from 'lucide-react';
 import { t } from './i18n.mjs';
 import './projectSwitcher.css';
 
@@ -10,7 +10,7 @@ export const projectInitial = (name) => (String(name || '').trim()[0] || '?').to
 // and the settings of the current one. In the collapsed menu only the square with the initial shows,
 // and the list opens beside the menu.
 // waiting: how many things wait for the owner in each project; a dot on the button tells about the others.
-export default function ProjectSwitcher({ projects, current, waiting = {}, onSwitch, onNew, onSettings }) {
+export default function ProjectSwitcher({ projects, current, waiting = {}, onSwitch, onNew, onSettings, onOverview }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const root = useRef(null);
@@ -90,10 +90,16 @@ export default function ProjectSwitcher({ projects, current, waiting = {}, onSwi
           </div>
           <hr />
           {active && (
-            <button type="button" role="menuitem" onClick={choose(onSettings)}>
-              <Settings size={15} aria-hidden="true" />
-              {t('Project settings')}
-            </button>
+            <>
+              <button type="button" role="menuitem" onClick={choose(onOverview)}>
+                <House size={15} aria-hidden="true" />
+                {t('Purpose and scope')}
+              </button>
+              <button type="button" role="menuitem" onClick={choose(onSettings)}>
+                <Settings size={15} aria-hidden="true" />
+                {t('Project settings')}
+              </button>
+            </>
           )}
           <button type="button" role="menuitem" onClick={choose(onNew)}>
             <Plus size={15} aria-hidden="true" />

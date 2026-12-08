@@ -35,7 +35,19 @@
   padding: 4px 0;
   overflow-wrap: anywhere;
 }
-.sys-scenario-catalog li > span:last-child:not(.sys-badge) {
-  display: block;
+.sys-scenario-catalog .sys-scenario-intent {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 6px 18px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.sys-scenario-catalog .sys-scenario-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 90ch;
+  margin: 4px 0;
   color: var(--muted);
+  font-size: 13px;
 }
