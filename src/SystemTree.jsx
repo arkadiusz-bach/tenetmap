@@ -63,7 +63,7 @@ function StepCard({ ix, address, onGo, onDetails, onClose }) {
 }
 
 /** The diagram of one level: the overview, a service, or a function as an activity or a sequence. */
-function LevelDiagram({ ix, parts, level, route, step, view, ctx }) {
+function LevelDiagram({ ix, parts, level, route, step, view, ctx, executionNavigation }) {
   const { Overview, ServiceDiagram, Sequence } = parts;
   if (level.startsWith('u-') || level.startsWith('p-')) {
     const at = ix.process.get(level);
@@ -73,7 +73,7 @@ function LevelDiagram({ ix, parts, level, route, step, view, ctx }) {
     if (view === 'structure' || !threadsOf(service).length) {
       return <ServiceDiagram ix={ix} s={service} process={at?.p} ctx={ctx} />;
     }
-    return <ExecutionFlow key={route} ix={ix} service={service} process={at?.p} thread={thread} ctx={ctx} />;
+    return <ExecutionFlow key={route} ix={ix} service={service} process={at?.p} thread={thread} ctx={ctx} navigation={executionNavigation} />;
   }
   if (level.startsWith('f-')) {
     const f = ix.fn.get(level.slice(2));
@@ -82,7 +82,7 @@ function LevelDiagram({ ix, parts, level, route, step, view, ctx }) {
       const messages = functionMessages(f);
       return <Sequence ix={ix} lanes={lanesOf(f.lanes, messages)} messages={messages} ctx={ctx} link resetKey={'s-' + f.id} />;
     }
-    return <ExecutionFlow key={route} ix={ix} service={ix.service.get(f.svc)} initialFunction={f} initialStep={step} ctx={ctx} />;
+    return <ExecutionFlow key={route} ix={ix} service={ix.service.get(f.svc)} initialFunction={f} initialStep={step} ctx={ctx} navigation={executionNavigation} />;
   }
   return <Overview ix={ix} ctx={ctx} />;
 }
@@ -100,6 +100,8 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const level = diagramLevel(ix, route);
   const step = route.startsWith('k-') ? route : null;
   const [chosenView, setView] = useState('activity');
+  const [executionReturn, setExecutionReturn] = useState(null);
+  const [executionLocation, setExecutionLocation] = useState(null);
   const functionLevel = level.startsWith('f-');
   const serviceLevel = level.startsWith('u-') || level.startsWith('p-');
   const service = ix.process.get(level)?.s || (level.startsWith('u-') ? ix.service.get(level.slice(2)) : null);
@@ -134,6 +136,27 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
       requestAnimationFrame(() => requestAnimationFrame(() => setPhase(null)));
     }, ZOOM_MS);
   };
+  const reachedByLaunch = executionReturn?.destination === route ? executionReturn : null;
+  const previousStep = executionReturn?.source.route === route ? executionReturn.source : null;
+  const executionNavigation = {
+    restored: previousStep || (executionLocation?.route === route ? executionLocation : null),
+    choose(id) {
+      setExecutionReturn(null);
+      setExecutionLocation(null);
+      move('f-' + id);
+    },
+    enter(id, location) {
+      const destination = 'f-' + id;
+      setExecutionReturn({ source: { route, ...location }, destination, parent: reachedByLaunch });
+      setExecutionLocation(null);
+      move(destination, 'down');
+    },
+    back: reachedByLaunch ? () => {
+      setExecutionLocation(reachedByLaunch.source);
+      setExecutionReturn(reachedByLaunch.parent);
+      move(reachedByLaunch.source.route, 'up');
+    } : null,
+  };
   // A level reached another way (the tree of the sidebar, a link, the browser's Back) zooms in from the middle.
   const shown = useRef(level);
   useEffect(() => {
@@ -167,7 +190,8 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   // One click selects a block and shows it in the panel; a double click or the mark in its corner goes inside.
   const ctxD = {
     ...ctx,
-    focusLane: route.startsWith('t-') && ctx.sel === route ? route : null,
+    sel: ctx.sel || (view === 'structure' && route.startsWith('t-') ? route : null),
+    focusLane: view === 'structure' && route.startsWith('t-') ? route : null,
     select: (address) => {
       setPeek(null);
       ctx.select(address);
@@ -222,7 +246,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
         <div className="nl-diagram">
           <div ref={box} className={'nl-stage' + (phase ? ' nl-' + phase.kind + '-' + phase.dir : '')}
             style={phase ? { transformOrigin: phase.origin } : undefined}>
-            <LevelDiagram ix={ix} parts={parts} level={level} route={route} step={step} view={view} ctx={ctxD} />
+            <LevelDiagram ix={ix} parts={parts} level={level} route={route} step={step} view={view} ctx={ctxD} executionNavigation={executionNavigation} />
           </div>
         </div>
         {step && view === 'sequence' && <StepCard ix={ix} address={step} onGo={move} onDetails={(a) => ctx.select(a)} onClose={() => move(level, 'up')} />}

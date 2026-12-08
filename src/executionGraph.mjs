@@ -46,8 +46,10 @@ export function executionGraph(ix, fn) {
     return [{ address, target, meeting, from: addresses[i], to: address, row: places.get(addresses[i]) }];
   });
   const columns = Math.max(1, ...Array.from(rows.values(), (row) => row.length));
-  const loops = links.some(({ from, to }) => indices.get(to) <= indices.get(from));
-  const side = loops ? 30 : 0;
+  const outerLinks = links.filter(({ from, to }) =>
+    places.get(to) <= places.get(from) || places.get(to) - places.get(from) > 1);
+  const tracks = new Map(outerLinks.map((edge, i) => [edge, i]));
+  const side = outerLinks.length ? 72 + 9 * (outerLinks.length - 1) : 0;
   const localWidth = columns * CARD + (columns - 1) * COLUMN_GAP + INSET * 2 + side;
   const spawnAt = localWidth + 58;
   const remoteWidth = CARD + INSET * 2;
@@ -81,13 +83,13 @@ export function executionGraph(ix, fn) {
       const y = from.y + CARD_HEIGHT;
       const endX = to.x + CARD / 2;
       const endY = to.y;
-      if (indices.get(edge.to) <= indices.get(edge.from)) {
-        const loopX = INSET + localWidth - side / 2;
-        const midY = from.y + CARD_HEIGHT / 2;
-        const targetY = to.y + CARD_HEIGHT / 2;
-        const startY = edge.from === edge.to ? midY + 12 : midY;
-        const arrival = edge.from === edge.to ? targetY - 12 : targetY;
-        return { ...edge, d: `M${from.x + CARD},${startY}H${loopX}V${arrival}H${to.x + CARD + 4}`, x: loopX, y: arrival - 8 };
+      if (tracks.has(edge)) {
+        const track = INSET + localWidth - side + 30 + tracks.get(edge) * 9;
+        const startY = y + 10;
+        const loop = to.row <= from.row;
+        const arrival = loop ? to.y + CARD_HEIGHT / 2 - (edge.from === edge.to ? 10 : 0) : endY - 12;
+        const end = loop ? `H${to.x + CARD + 4}` : `H${endX}V${endY - 4}`;
+        return { ...edge, d: `M${x},${y}V${startY}H${track}V${arrival}${end}`, x: track + 12, y: startY - 5 };
       }
       const mid = y + (endY - y) / 2;
       return { ...edge, d: `M${x},${y}V${mid}H${endX}V${endY - 4}`, x: endX, y: mid - 5 };
@@ -97,9 +99,13 @@ export function executionGraph(ix, fn) {
       const y = from.y + CARD_HEIGHT / 2;
       const endY = item.y + CARD_HEIGHT / 2;
       const x = INSET + localWidth + 29;
+      const throughRowGap = local.some((node) => node.row === from.row && node.x > from.x);
+      const start = throughRowGap
+        ? `M${from.x + CARD / 2},${from.y + CARD_HEIGHT}V${from.y + CARD_HEIGHT + 12}`
+        : `M${from.x + CARD},${y}`;
       return {
         from: item.from, to: item.to, spawn: true,
-        d: `M${from.x + CARD},${y}H${x}V${endY}H${item.x - 4}`, x, y: y - 9,
+        d: `${start}H${x}V${endY}H${item.x - 4}`, x, y: endY - 9,
       };
     }),
   ];

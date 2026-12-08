@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowLeft, PanelRightOpen } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
@@ -80,7 +80,9 @@ function Details({ ix, fn, item, onDetails, onEnter, back, onBack }) {
   );
 }
 
-export default function ExecutionFlow({ ix, service, process, thread, initialFunction, initialStep, ctx }) {
+const entryLabel = (fn) => [fn.n, fn.entry].filter(Boolean).join(' · ');
+
+export default function ExecutionFlow({ ix, service, process, thread, initialFunction, initialStep, ctx, navigation }) {
   const marker = useId();
   const groups = useMemo(() => (process ? [process] : service?.procs || []).flatMap((p) =>
     (p.threads || []).filter((item) => !thread || item.id === thread).map((item) => ({
@@ -94,15 +96,29 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     || functions.find((fn) => fn.steps?.some((step) => step.next?.length > 1))
     || functions.find((fn) => fn.steps?.length) || functions[0];
   const [picked, setPicked] = useState(null);
-  const fn = (picked && ix.fn.get(picked.fn)) || defaultFunction;
+  const canvas = useRef(null);
+  const fn = defaultFunction;
   const model = useMemo(() => executionGraph(ix, fn), [ix, fn]);
-  const selected = picked?.address || initialStep;
+  const selected = model.local.some((node) => node.address === ctx.sel)
+    ? ctx.sel : picked || navigation.restored?.address || initialStep;
+  useLayoutEffect(() => {
+    const saved = navigation.restored;
+    if (saved && canvas.current) {
+      canvas.current.scrollTo(saved.left, saved.top);
+      for (const card of canvas.current.querySelectorAll('[data-ex-step]')) {
+        if (card.dataset.exStep === saved.address) card.focus({ preventScroll: true });
+      }
+    }
+  }, [navigation.restored]);
   const item = [...model.local, ...model.launched].find((node) => node.address === selected) || model.local[0];
   if (!fn) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
-  const selectFn = (id) => setPicked({ fn: id, back: null });
-  const select = (address) => setPicked({ fn: fn.id, address, back: picked?.back });
-  const enter = (target) => setPicked({ fn: target.id, back: { fn: fn.id, address: item.address, back: picked?.back } });
-  const returnToSource = () => setPicked(picked.back);
+  const pickStep = (address) => {
+    if (ctx.sel && ctx.sel !== address) ctx.select(null);
+    setPicked(address);
+  };
+  const enter = (target) => navigation.enter(target.id, {
+    address: item.address, left: canvas.current.scrollLeft, top: canvas.current.scrollTop,
+  });
   const knownOption = functions.some((entry) => entry.id === fn.id);
   const edgeTitle = (edge) => edge.spawn ? t('Starts') : edge.label;
   const graphId = marker + '-diagram';
@@ -111,19 +127,20 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
       <div className="ex-toolbar">
         <label>
           <span>{t('Entry point')}</span>
-          <select value={fn.id} aria-controls={graphId} onChange={(event) => selectFn(event.target.value)}>
-            {!knownOption && <option value={fn.id}>{fn.entry || fn.n}</option>}
+          <select value={fn.id} aria-controls={graphId} onChange={(event) => navigation.choose(event.target.value)}>
+            {!knownOption && <option value={fn.id}>{entryLabel(fn)}</option>}
             {groups.map((group) => (
               <optgroup key={group.key} label={group.title}>
-                {group.functions.map((entry) => <option key={entry.id} value={entry.id}>{entry.entry || entry.n}</option>)}
+                {group.functions.map((entry) => <option key={entry.id} value={entry.id}>{entryLabel(entry)}</option>)}
               </optgroup>
             ))}
           </select>
         </label>
+        {model.thread?.proc?.n && <span className="ex-context">{model.thread.proc.n}</span>}
       </div>
       {model.local.length ? (
         <div className="ex-body">
-          <div className="ex-canvas" id={graphId} role="region" aria-label={t('Execution diagram')}>
+          <div className="ex-canvas" ref={canvas} id={graphId} role="region" aria-label={t('Execution diagram')}>
             <svg className="ex-graph" width={model.width} height={model.height} viewBox={`0 0 ${model.width} ${model.height}`}
               style={{ '--ex-graph-width': model.width + 'px' }} aria-label={fn.n}>
               <defs>
@@ -142,7 +159,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
               </>}
               {model.arrows.map((edge) => (
                 <g key={edge.from + ':' + edge.to}>
-                  <path className={'ex-edge' + (edge.spawn ? ' is-spawn' : '')} d={edge.d}
+                  <path className={'ex-edge' + (edge.spawn ? ' is-spawn' : '') +
+                    ([edge.from, edge.to].includes(item?.address) ? ' is-related' : '')} d={edge.d}
                     markerEnd={`url(#${marker}${edge.spawn ? '-spawn' : ''})`} />
                   {edgeTitle(edge) && (
                     <text className="ex-edge-label" x={edge.x} y={edge.y}>
@@ -153,15 +171,15 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
               ))}
               {model.local.map((node) => (
                 <Card key={node.address} item={node} selected={item?.address === node.address} title={node.step.n}
-                  muted={ctx.lit && !ctx.lit.has(node.address)} mark={ctx.marks?.get(node.address)} onPick={() => select(node.address)} />
+                  muted={ctx.lit && !ctx.lit.has(node.address)} mark={ctx.marks?.get(node.address)} onPick={() => pickStep(node.address)} />
               ))}
               {model.launched.map((node) => (
                 <Card key={node.address} item={node} selected={item?.address === node.address} title={node.target.n}
-                  mark={ctx.marks?.get('s-' + node.meeting.id)} onPick={() => select(node.address)} />
+                  mark={ctx.marks?.get('s-' + node.meeting.id)} onPick={() => pickStep(node.address)} />
               ))}
             </svg>
           </div>
-          <Details ix={ix} fn={fn} item={item} onDetails={ctx.select} onEnter={enter} back={picked?.back} onBack={returnToSource} />
+          <Details ix={ix} fn={fn} item={item} onDetails={ctx.select} onEnter={enter} back={Boolean(navigation.back)} onBack={navigation.back} />
         </div>
       ) : <p className="sys-lead">{t('This function has no documented steps.')}</p>}
     </div>
