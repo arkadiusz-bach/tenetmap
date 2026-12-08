@@ -1,7 +1,7 @@
 // Task dependencies as a graph: prerequisites on the left, the tasks that need them to the right.
 // Tested in tests/taskGraph.test.mjs.
 import { t } from './i18n.mjs';
-import { unfinishedPrerequisites } from './tasks/status.mjs';
+import { isClosed, unfinishedPrerequisites } from './tasks/status.mjs';
 
 // The state of a task in the graph, by name: a task to do is ready or waiting, every other status is its own.
 export const GRAPH_STATES = {
@@ -26,6 +26,35 @@ export function taskState(task, byId) {
 // that will not be done holds nothing up; a task that is gone is not.
 export function unfinished(task, byId) {
   return unfinishedPrerequisites(task, byId);
+}
+
+// The selected task, everything it depends on, and everything that depends on it. Traversals in both directions
+// follow the chain without adding other branches of a prerequisite or of a task farther downstream.
+export function dependencyChain(tasks, id) {
+  const prerequisites = new Map(tasks.map((task) => [task.id, task.depends || []]));
+  if (!prerequisites.has(id)) return [];
+  const dependents = new Map();
+  for (const [taskId, requiredIds] of prerequisites) {
+    for (const requiredId of requiredIds) {
+      if (!dependents.has(requiredId)) dependents.set(requiredId, []);
+      dependents.get(requiredId).push(taskId);
+    }
+  }
+  function collect(links) {
+    const seen = new Set([id]);
+    const queue = [id];
+    for (const key of queue) {
+      for (const next of links.get(key) || []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+    return seen;
+  }
+  const before = collect(prerequisites);
+  const after = collect(dependents);
+  return tasks.filter((task) => before.has(task.id) || after.has(task.id));
 }
 
 /**
@@ -80,7 +109,7 @@ export function layoutTasks(tasks, all = tasks, { width = 232, height = 66, gapX
   const edges = [];
   for (const t of tasks)
     for (const key of t.depends || [])
-      if (shown.has(key) && key !== t.id) edges.push({ from: key, to: t.id, met: byId.get(key).status === 'done' });
+      if (shown.has(key) && key !== t.id) edges.push({ from: key, to: t.id, met: isClosed(byId.get(key)?.status) });
   const rows = Math.max(0, ...columns.map((column) => column?.length ?? 0));
   return {
     boxes,

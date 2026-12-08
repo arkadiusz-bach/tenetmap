@@ -44,7 +44,7 @@ A person plans and follows the work on the pages of the side menu and in the tas
 
 ### The side menu
 
-At the top of the side menu, the project switcher changes the current project, **Search…** opens the command menu and the button next to it starts a new task. **Inbox** and **My tasks** follow, then three groups that fold with a click on their name: **Workspace** with **Projects**; the current project under its own name, with **Overview**, **Tasks**, **Triage**, **Iterations**, **Team work** and **Dependencies**; and **Knowledge** with **Wiki**, **Repository docs**, **Memory**, **Artifacts**, **Code**, **Code graphs** and **Change log**. Between the project and **Knowledge** stands the menu of the System, the model of the project by services: under **Architecture**, the tree of the System from the overview of services down to the steps of each function, **Relations** and, when the model has them, **Product functions**; under **Knowledge and changes**, **Assumptions**, **Verification with the code**, **Proposals** and **History**. **Triage** shows while its option is on in the project or tasks wait in it. At the foot are **Members**, **Agent access**, **Project settings**, the **MCP server** button and your user menu.
+The project switcher changes projects and opens **Purpose and scope** and **Project settings**. **Search…** opens the command menu, and the button next to it starts a task. Under **Inbox** and **My tasks**, the project shows **Architecture**, **Tasks**, **Scenarios**, **Assumptions**, **Wiki** and **Model changes**. Expand **Architecture** for its tree, exchanges and verification queue. Expand **Tasks** for **Agent work**, **Iterations** and **Triage** when it is in use. **Wiki** has tabs for agent notes and artifacts. **Model changes** has Proposals and History. Once a local repository is connected in Project settings, **Repository** opens its documentation, files, code graphs and commits. **Workspace** holds **Projects**, **Members** with their MCP connections, and **Assistant access**.
 
 ### Inbox and My tasks
 
@@ -114,7 +114,7 @@ The report of an iteration opens from its title once it is completed, from **Rep
 
 **Wiki** holds the project's pages in Markdown, written by people and agents. The tree of the pages is on the left, and the page in the middle, with its outline and the links to it and from it. Every save keeps a whole version: the history shows what each version changed, and **Restore this version** brings an old one back. A page links to another with `[[slug]]`, and a link to a page that does not exist yet offers to create it. The menu of a page pins it for every agent, protects it from agents so that only you change it, or archives it. When the code changed after a page was checked against it, the page says by how many commits, and **Verify** marks it as checked again.
 
-**Memory** lists the notes agents and people keep for each other: pinned notes, handoffs, other notes and resolved ones, with filters by status, category, scope and text. A note is added, edited, pinned, resolved or deleted in place. The task window and the panel of an element in the System show the notes, pages and artifacts of that task or element, with a form for a new note. **Artifacts** shows the diagrams, reports and pages agents publish with `get_artifact`, and the graphs saved from **Code graphs**.
+**Agent notes** lists the notes agents and people keep for each other: pinned notes, handoffs, other notes and resolved ones, with filters by status, category, scope and text. A note is added, edited, pinned, resolved or deleted in place. The task window and the panel of an element in the System show the notes, pages and artifacts of that task or element, with a form for a new note. **Artifacts** shows the diagrams, reports and pages agents publish with `get_artifact`, and the graphs saved from **Code graphs**.
 
 **Repository docs**, **Code**, **Code graphs** and **Change log** read a local git repository bound to the project, without changing it. Until a repository is bound, they ask for its path.
 
@@ -133,7 +133,7 @@ Single keys and the sequences with G act while the focus is not in a text field 
 | `Ctrl+\` or `Cmd+\` | Any page | Collapse the side menu to icons or expand it |
 | `c` | Any page | Start a new task: the Tasks page opens with the form |
 | `?` | Any page | Show the keyboard shortcuts |
-| `g`, then a letter within a second | Any page | Go to a page: `i` Inbox, `y` My tasks, `p` Projects, `o` Overview, `b` Tasks, `t` Triage, `c` Iterations, `m` System, `r` Proposals and `h` History in the System, `w` Wiki, `d` Repository docs, `e` Memory, `a` Artifacts |
+| `g`, then a letter within a second | Any page | Go to a page: `i` Inbox, `y` My tasks, `p` Projects, `o` Purpose and scope, `b` Tasks, `t` Triage, `c` Iterations, `m` System, `r` Proposals and `h` History in the System, `w` Wiki, `d` Repository docs, `e` Agent notes, `a` Artifacts |
 | `\` | System | Show or hide the panel |
 | `Escape` | System | Close the panel, then go one level up |
 | `n` | Tasks | Start a new task |
@@ -241,7 +241,7 @@ docker compose exec tenetmap codex login --device-auth
 docker compose exec tenetmap claude auth login
 ```
 
-Run the login command of the provider you want and follow the CLI's instructions. The **Agent access** page in the app shows whether each CLI is in the image and signed in, and walks you through the sign-in. The login data lives in a separate Compose volume, `tenetmap_agent-home`, in `/home/tenetmap` with mode `0700` for the service user. The container uses its own configuration. To check the sessions, use `docker compose exec tenetmap codex login status` or `docker compose exec tenetmap claude auth status`. Then choose the provider in the **Assistant** panel, point at a part of the diagram and type your own command.
+Run the login command of the provider you want and follow the CLI's instructions. The **Assistant access** page in the app shows whether each CLI is in the image and signed in, and walks you through the sign-in. The login data lives in a separate Compose volume, `tenetmap_agent-home`, in `/home/tenetmap` with mode `0700` for the service user. The container uses its own configuration. To check the sessions, use `docker compose exec tenetmap codex login status` or `docker compose exec tenetmap claude auth status`. Then choose the provider in the **Assistant** panel, point at a part of the diagram and type your own command.
 
 The startup of `codex-cli 0.174.0` and `Claude Code 2.1.336` as the service user, and the availability of the login options and adapters, were checked in throwaway containers with the network off. Generating with a paid provider needs your own signed-in account.
 
@@ -251,7 +251,7 @@ With **Local demo** the panel prepares drafts. With Codex or Claude it is a conv
 
 **An external agent** can discover the tools on its own, read the context of a chosen arrow and prepare a draft. Paste it, for example, “In the project orders, look at e-declined and propose an extra path back to choosing the payment method. Return the review link.”
 
-The **Team work** view groups tasks by assignee. The filter **Waiting for me** gathers results to accept, agents' questions and their drafts to review, **Mine** shows the tasks assigned to you, and **Agents** the work of MCP connections. A task whose pinned assumptions changed after the work started has the mark **To check again** with a link to the draft that changed them.
+Open **Tasks → Agent work** to see open tasks assigned to agents, grouped by assignee. **Inbox** collects the items that need your decision. The **Prerequisites** task filter shows work ready to claim or waiting for another task. Open a dependency graph from a task to follow its prerequisites and the tasks that depend on it. A task whose pinned assumptions changed after the work started has the mark **To check again** with a link to the draft that changed them.
 
 The **Activity** column of the task window holds the history and the work log: status changes, agents' entries from `comment_task` (progress, finding, decision, summary), your comments and the time spent. You write a comment in an editor with a formatting bar, and the text is saved as Markdown, which agents read too. The **Tasks** tab in the inspector shows the same timeline for all tasks of an element.
 

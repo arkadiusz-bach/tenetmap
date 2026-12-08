@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { CalendarDays, CircleDashed, IterationCcw, ListFilter, MapPin, Milestone, PenLine, SignalHigh, Tag, UserRound, Zap } from 'lucide-react';
+import { CalendarDays, CircleDashed, IterationCcw, ListFilter, MapPin, Milestone, Network, PenLine, SignalHigh, Tag, UserRound, UsersRound, Zap } from 'lucide-react';
 import { t } from '../i18n.mjs';
 import Menu from '../shell/Menu.jsx';
 import { Chip } from '../shell/Page.jsx';
@@ -18,6 +18,8 @@ const PROPERTIES = FILTER_KEYS.filter((key) => key !== 'quick');
 const ICONS = {
   status: CircleDashed,
   assignee: UserRound,
+  assigneeType: UsersRound,
+  prerequisites: Network,
   priority: SignalHigh,
   label: Tag,
   cycle: IterationCcw,

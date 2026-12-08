@@ -280,7 +280,7 @@ export default function MemoryPage({ params, projectId, onChanged, onOpenCode })
 
   return (
     <div className="at-root nt-page">
-      <PageHeader title={t('Memory')} subtitle={list.notes ? tn('{count} note', '{count} notes', count) : ''}
+      <PageHeader title={t('Agent notes')} subtitle={list.notes ? tn('{count} note', '{count} notes', count) : ''}
         actions={(
           <button ref={newButton} type="button" className="btn small primary"
             onClick={() => (creating ? body.current?.querySelector('.nt-new .nt-input')?.focus() : setCreating(true))}>

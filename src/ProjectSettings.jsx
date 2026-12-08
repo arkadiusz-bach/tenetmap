@@ -109,7 +109,7 @@ function TaskOptions({ project, disabled }) {
 
 // The settings of one project: what it is, the GitHub repositories it works in, how their pull requests are
 // read, and deleting it. More settings of a project come here as sections. stamp changes when the project does.
-export default function ProjectSettings({ project, api, busy: appBusy, onDelete, stamp = null }) {
+export default function ProjectSettings({ project, api, busy: appBusy, onDelete, stamp = null, localRepository }) {
   const [saved, setSaved] = useState(null);
   const [repos, setRepos] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -181,6 +181,10 @@ export default function ProjectSettings({ project, api, busy: appBusy, onDelete,
       </section>
 
       <TaskOptions project={project} disabled={appBusy} />
+      <section className="settings-section" aria-labelledby="settings-local-repository">
+        <h2 id="settings-local-repository">{t('Local repository')}</h2>
+        {localRepository}
+      </section>
 
       <section className="settings-section" aria-labelledby="settings-repos">
         <h2 id="settings-repos">{t('GitHub repositories')}</h2>

@@ -38,7 +38,7 @@ const PART_KEYS = { summary: ['summary'], description: ['description'], look: ['
 // the project has none, else the target when it has none; with both set, none.
 const missingDate = (about) => (!about.start ? 'start' : !about.target ? 'target' : '');
 
-function Overview({ project, members, me, pid, teamRequest, openPage, params, day: fixedDay }) {
+function Overview({ project, members, me, pid, teamRequest, openPage, openSystem, params, day: fixedDay }) {
   const day = fixedDay || today();
   // Every save of the page waits for the one before it and for the reload after it (createQueue).
   const queue = useMemo(createQueue, []);
@@ -56,12 +56,11 @@ function Overview({ project, members, me, pid, teamRequest, openPage, params, da
   const updates = project.updates || [];
   const planned = Boolean(about.summary || about.description) || milestones.length > 0 || cycles.length > 0;
 
-  // Deleting the only thing planned (the last milestone) takes its part off the page with the focus in it, and the
-  // steps that plan the project come in its place: the focus goes to their first step, not to the page's body.
+  // When the last planned item disappears with focus in it, move focus to the planning section.
   const wasPlanned = useRef(planned);
   useEffect(() => {
     if (wasPlanned.current && !planned && document.activeElement === document.body) {
-      focusKey(root.current, 'step:describe')?.focus();
+      focusKey(root.current, 'planning')?.focus();
     }
     wasPlanned.current = planned;
   }, [planned]);
@@ -125,20 +124,27 @@ function Overview({ project, members, me, pid, teamRequest, openPage, params, da
           <Description value={about.description} editing={editing === 'description'}
             busy={waiting.has('description')} onEdit={(open) => edit('description', open)}
             onSave={(description) => save({ description: description || null })} />
+          <div className="pj-scope-links">
+            <button type="button" className="btn small" onClick={() => openSystem('overview')}>{t('Architecture')}</button>
+            <button type="button" className="btn small" onClick={() => openSystem('scenarios')}>{t('Scenarios')}</button>
+          </div>
         </div>
         {!planned && (
-          <Setup planning={planning} onStep={(step) => {
-            if (step === 'describe') edit('summary', true);
-            else setPlanning(step);
-          }}>
-            {planning === 'milestone' && (
-              <MilestoneForm milestones={milestones} onSave={addMilestone}
-                onCancel={() => closePlanning('step:milestone')} />
-            )}
-            {planning === 'cycle' && (
-              <CycleForm cycles={cycles} day={day} onSave={addCycle} onCancel={() => closePlanning('step:cycle')} />
-            )}
-          </Setup>
+          <details className="pj-planning">
+            <summary id="pj-setup-title" data-focus="planning">{t('Plan this project')}</summary>
+            <Setup planning={planning} onStep={(step) => {
+              if (step === 'describe') edit('summary', true);
+              else setPlanning(step);
+            }}>
+              {planning === 'milestone' && (
+                <MilestoneForm milestones={milestones} onSave={addMilestone}
+                  onCancel={() => closePlanning('step:milestone')} />
+              )}
+              {planning === 'cycle' && (
+                <CycleForm cycles={cycles} day={day} onSave={addCycle} onCancel={() => closePlanning('step:cycle')} />
+              )}
+            </Setup>
+          </details>
         )}
         <Progress tasks={tasks} openPage={openPage} />
         {planned && (
@@ -168,7 +174,6 @@ function Setup({ planning, onStep, children }) {
   ];
   return (
     <section className="pj-setup" aria-labelledby="pj-setup-title">
-      <h3 id="pj-setup-title" className="pj-setup-title">{t('Plan this project')}</h3>
       <p className="pj-setup-text">
         {t('Three steps give people and agents a picture of where the project is going.')}
       </p>

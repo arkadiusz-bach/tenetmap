@@ -672,6 +672,11 @@ test('in the reader wiki links open pages in place, a link to a missing page off
   assert.match(markup, /<a href="\/\?project=orders&amp;page=kb&amp;slug=payments%2Foverview">the overview<\/a>/);
   assert.match(markup, /<a href="\/\?project=orders&amp;page=kb&amp;view=new&amp;slug=payments%2Frefunds" class="kb-missing" title="No page payments\/refunds yet. Create this page.">payments\/refunds<\/a>/);
   assert.match(markup, /<span class="kb-link-off" title="internal\/pay\/retry.go">the code<\/span>/, 'a file of the repository is not a page');
+  const withScenario = readerOf(await parts, {
+    ...retries, body: '[Scenario](/?project=orders&page=system#w-pay?message=request)',
+  });
+  assert.match(withScenario,
+    /<a href="\/\?project=orders&amp;page=system#w-pay\?message=request">Scenario<\/a>/);
   // The rail: the outline, the pages that link here, the pages it links to (the missing one to create), the code.
   const rail = textOf(markup.slice(markup.indexOf('<aside class="kb-rail"')));
   assert.equal(rail, 'On this page Rules Limits Linked from Getting started Links to Payments overview payments/refunds Create this page Related code internal/pay/retry.go');

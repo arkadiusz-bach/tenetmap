@@ -145,7 +145,7 @@ test('G and a letter: one letter per page, as the plan gives them', () => {
   assert.deepEqual(help.find((item) => item.keys === 'g p').title, 'Projects');
   assert.deepEqual(help.find((item) => item.keys === 'g r').title, 'Proposals');
   assert.deepEqual(help.find((item) => item.keys === 'g w').title, 'Wiki');
-  assert.deepEqual(help.find((item) => item.keys === 'g d').title, 'Repository docs');
+  assert.deepEqual(help.find((item) => item.keys === 'g d').title, 'Repository documentation');
   // No key of the board's own starts with G or is C.
   for (const item of BOARD_SHORTCUTS) for (const keys of item.keys) assert.ok(keys !== 'g' && keys !== 'c', keys);
 });

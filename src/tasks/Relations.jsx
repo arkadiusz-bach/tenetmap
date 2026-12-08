@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Link2, Plus, X } from 'lucide-react';
+import { Link2, Network, Plus, X } from 'lucide-react';
 import { t } from '../i18n.mjs';
 import StatusIcon from '../shell/icons/StatusIcon.jsx';
 import { isClosed } from './status.mjs';
@@ -27,7 +27,7 @@ function TaskLine({ link, finished = false, onOpen, trailing = null }) {
 // (both ways; added with a TaskPicker and removed here), Duplicate of and Duplicated by. Computed from the project's
 // task list (src/tasks/relations.mjs). request is the task window's: {action: 'edit', task_id, values, …}; without
 // it the card only shows. onOpenTask(task) opens a linked task.
-export default function Relations({ task, project, busy, request, onOpenTask }) {
+export default function Relations({ task, project, busy, request, onOpenTask, onDependencies }) {
   const tasks = project.tasks;
   const relations = useMemo(() => relationsOf(task, tasks), [task, tasks]);
   const [picking, setPicking] = useState(false);
@@ -97,6 +97,11 @@ export default function Relations({ task, project, busy, request, onOpenTask }) 
       {problem && <p className="tw-rel-problem" role="alert">{problem}</p>}
       {group(t('Blocked by'), blockedBy, (link) => line(link, { finished: isClosed(link.task?.status) }))}
       {group(t('Blocks'), blocks, (link) => line(link))}
+      {onDependencies && (blockedBy.length > 0 || blocks.length > 0) && (
+        <button type="button" className="textbtn tw-rel-graph" onClick={() => onDependencies(task)}>
+          <Network size={13} aria-hidden="true" /> {t('Dependency graph')}
+        </button>
+      )}
       {group(t('Related'), related, (link) =>
         line(link, {
           trailing: request && (

@@ -240,7 +240,7 @@ export function WorkBoard({ tasks, total, members, me, drafts = 0, inbox = null,
 
 // One task in a dialog, kept current by the polled project, with the owner's decision on a result.
 // pulls is what the server read about the project's pull requests on GitHub (`pulls` of /api/state).
-export function TaskModal({ task, project, members, me, busy, request, pulls = null, onQuestion, onFocusElement, onProposal, onClose, onOpenTask }) {
+export function TaskModal({ task, project, members, me, busy, request, pulls = null, onQuestion, onFocusElement, onProposal, onClose, onOpenTask, onDependencies }) {
   const live = project.tasks.find((item) => item.id === task.id);
   const [editing, setEditing] = useState(false);
   // The Edit button, which gets the focus back when the Edit form closes.
@@ -300,6 +300,7 @@ export function TaskModal({ task, project, members, me, busy, request, pulls = n
         onFocusElement={onFocusElement}
         onProposal={onProposal}
         onOpenTask={onOpenTask}
+        onDependencies={onDependencies}
       />
     );
   return (
@@ -310,7 +311,7 @@ export function TaskModal({ task, project, members, me, busy, request, pulls = n
   );
 }
 
-function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onReview, onComment, request, pulls, onQuestion, onFocusElement, onProposal, onOpenTask }) {
+function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onReview, onComment, request, pulls, onQuestion, onFocusElement, onProposal, onOpenTask, onDependencies }) {
   const [replyTo, setReplyTo] = useState(null);
   const [feedback, setFeedback] = useState('');
   // The comment is the draft of this task until it is sent (src/tasks/commentDraft.mjs): the app gives every task a
@@ -902,7 +903,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
 
         <TaskKnowledge project={project} task={task} />
 
-        <Relations task={task} project={project} busy={busy} request={request} onOpenTask={onOpenTask} />
+        <Relations task={task} project={project} busy={busy} request={request} onOpenTask={onOpenTask} onDependencies={onDependencies} />
 
         {task.note && (
           <section className="tasksection">

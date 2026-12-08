@@ -27,11 +27,12 @@ function wordsOf(target, children, known) {
 
 // The way the wiki shows a link of a body (onLink of RichMarkdown): [[slug]], wiki:slug and a relative path that is
 // a slug open that page in place (and its #heading), named by its title; a link to a page that does not exist is
-// marked and creates it; another relative path (a file of the repository) is only text. known: catalogOf(pages);
+// marked and creates it. A root query links to an app view; a repository file path stays text. known: catalogOf(pages);
 // address(params) and open(params) as in RecentChanges.
 export function useWikiLinks(known, address, open) {
   return useCallback(
     ({ href, title, children }) => {
+      if (href.startsWith('/?')) return undefined;
       const target = linkTarget(href);
       if (!target) {
         return (

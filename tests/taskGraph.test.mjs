@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRAPH_STATES, edgePath, edgePoints, layoutTasks, taskState, unfinished } from '../src/taskGraph.mjs';
+import { GRAPH_STATES, dependencyChain, edgePath, edgePoints, layoutTasks, taskState, unfinished } from '../src/taskGraph.mjs';
 
 const tasks = [
   { id: 'auth', label: 'Authorization', status: 'done', depends: [] },
@@ -21,13 +21,14 @@ test('a task to do is ready when its prerequisites are finished, otherwise it wa
 
 test('a canceled prerequisite holds nothing up, as on the server, and every status has its name in the graph', async () => {
   const all = [
-    { id: 'old', status: 'canceled', depends: [] },
-    { id: 'next', status: 'todo', depends: ['old', 'auth'] },
-    { id: 'auth', status: 'done', depends: [] },
+    { id: 'old', label: 'Old task', status: 'canceled', depends: [] },
+    { id: 'next', label: 'Next task', status: 'todo', depends: ['old', 'auth'] },
+    { id: 'auth', label: 'Authorization', status: 'done', depends: [] },
   ];
   const map = new Map(all.map((t) => [t.id, t]));
   assert.deepEqual(unfinished(all[1], map), []);
   assert.equal(taskState(all[1], map), 'ready');
+  assert.ok(layoutTasks(all).edges.every((edge) => edge.met));
   // A task of every status gets a state the graph names (TaskGraph.jsx shows GRAPH_STATES[state]).
   for (const status of ['triage', 'backlog', 'todo', 'in_progress', 'blocked', 'review', 'done', 'canceled']) {
     const state = taskState({ id: 'x', status, depends: [] }, map);
@@ -65,6 +66,17 @@ test('a filtered view keeps the state of prerequisites it does not draw', () => 
   assert.equal(layout.boxes[0].state, 'waiting');
   assert.equal(layout.boxes[0].x, 0);
   assert.deepEqual(layout.edges, []);
+});
+
+test('a focused graph includes the ancestor and descendant chains across assignees', () => {
+  const all = [
+    ...tasks,
+    { id: 'release', label: 'Release', status: 'todo', owner: 'Codex', depends: ['copy', 'cart'] },
+  ];
+  const chain = dependencyChain(all, 'retry');
+  assert.deepEqual(chain.map((task) => task.id), ['auth', 'retry', 'copy', 'release']);
+  assert.deepEqual(dependencyChain(all, 'absent'), []);
+  assert.equal(layoutTasks(chain, all).boxes.find((box) => box.task.id === 'release').state, 'waiting');
 });
 
 test('a dependency cycle from imported data is reported instead of looping', () => {

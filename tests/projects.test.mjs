@@ -600,7 +600,7 @@ function pageProps({ project = ORDERS, snapshot, ...rest } = {}) {
   return {
     snapshot: snapshot === undefined ? { project, projects, members: MEMBERS, me: 'Alex', generation: 3 } : snapshot,
     project, projects, members: MEMBERS, me: 'Alex', pid: project.id, request: noop, teamRequest: noop, navigate: noop,
-    openPage: noop, openTask: noop, openElement: noop, openProject: noop, newProject: noop, busy: false, params: {},
+    openPage: noop, openSystem: noop, openTask: noop, openElement: noop, openProject: noop, newProject: noop, busy: false, params: {},
     day: DAY, ...rest,
   };
 }
@@ -1260,7 +1260,7 @@ test('the focus never drops to the page: a control that went falls back to its s
   assert.match(updates, /focusTarget\(root\.current, removed \? 'post' : key\)/);
   assert.match(updates, /focusTarget\(root\.current, 'update:' \+ feed\[FEED_PAGE\]\.id\)/, 'the first older update');
   const overview = await projectSource('ProjectOverview.jsx');
-  assert.match(overview, /focusKey\(root\.current, 'step:describe'\)/, 'the plan in place of the last milestone');
+  assert.match(overview, /focusKey\(root\.current, 'planning'\)/, 'the planning section in place of the last milestone');
   const projects = await projectSource('ProjectsPage.jsx');
   assert.match(projects, /retried\.current/, 'after Retry the focus goes to the list');
 });

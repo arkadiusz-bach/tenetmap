@@ -411,6 +411,53 @@ main:has(> .sys-page) {
 .sys-table a {
   color: var(--accent);
 }
+.sys-exchange-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.sys-exchange-filters label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+.sys-exchange-filters select {
+  max-width: min(270px, 56vw);
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.sys-exchanges-table {
+  overflow: auto;
+}
+.sys-exchange-details {
+  color: var(--accent);
+  text-align: start;
+  text-decoration: underline;
+}
+.sys-exchange-scenarios,
+.sys-exchange-scenarios ul {
+  list-style: none;
+  padding-inline-start: 0;
+  margin: 0;
+}
+.sys-exchange-scenarios li + li {
+  margin-block-start: 4px;
+}
+.sys-exchange-scenarios ul {
+  padding-inline-start: 12px;
+  margin-block: 4px 8px;
+}
+.sys-exchange-handler {
+  display: block;
+  margin-inline-start: 12px;
+  font-size: .9em;
+}
 .sys-dot {
   display: inline-block;
   width: 8px;
@@ -1800,10 +1847,13 @@ dialog.sys-edit p.sys-err {
 .sys-canvas svg .sys-message-hit {
   fill: transparent;
   stroke: var(--accent);
+  stroke-opacity: 0;
+}
+.sys-canvas svg [data-message] .sys-message-hit {
   stroke-opacity: .45;
   stroke-dasharray: 3 4;
 }
-.sys-canvas svg [data-message]:is(:focus-visible, :hover, [aria-pressed=true]) .sys-message-hit {
+.sys-canvas svg [data-seq-number]:is(:focus-visible, :hover, [aria-pressed=true]) .sys-message-hit {
   stroke-opacity: 1;
   stroke-dasharray: none;
   fill: color-mix(in srgb, var(--accent) 8%, transparent);

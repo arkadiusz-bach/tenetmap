@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import { describe } from './system.mjs';
 import { outcomeContext } from './scenarioOutcome.mjs';
+import Markdown from './Markdown.jsx';
 import './scenarioMessage.css';
 
 export default function ScenarioMessage({ message, detail, ix, scenario, outcome, atReceiver = false, onOutcome, onOpen, onClose }) {
@@ -19,7 +20,7 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
   }, [scenario?.id, message?.group, message?.from, message?.to, message?.label]);
 
   if (!message) return null;
-  const receiver = describe(ix, detail?.receiver);
+  const receiver = describe(ix, message.receiver);
   const serviceName = receiver?.service && ix.service.get(receiver.service)?.n;
   const outcomes = Array.isArray(detail?.outcomes) ? detail.outcomes : [];
   const selected = outcomes.find((item) => item.id === outcome);
@@ -78,6 +79,7 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
         )}
         <div className="scenario-message-result" aria-live="polite">
           {selected?.description && <p>{selected.description}</p>}
+          {!detail && step?.text && <Markdown className="scenario-message-step">{step.text}</Markdown>}
           {next && (
             <button type="button" className="scenario-message-next" onClick={() => onOpen(next.address)}>
               <ArrowRight size={14} aria-hidden="true" />

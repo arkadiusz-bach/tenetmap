@@ -667,6 +667,10 @@
   border-color: var(--accent);
   border-left-color: var(--tg);
 }
+.taskbox[aria-current='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .taskbox strong {
   overflow: hidden;
   text-overflow: ellipsis;

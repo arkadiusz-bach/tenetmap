@@ -29,6 +29,7 @@ import {
   TAB_NAMES,
   VIEW_NAME_LIMIT,
   addressWithout,
+  agentsState,
   applyView,
   boardLanes,
   createValues,
@@ -45,7 +46,7 @@ import {
 } from './tasks/viewState.mjs';
 import './taskBoard.css';
 
-// The Tasks page of a project: a bar of tabs (Active, Backlog, All and the project's saved views)
+// The Tasks page of a project: a bar of tabs with built-in and saved views
 // with the search, the filters, the display options and the switch between the list and the board; the filters in
 // force as chips; the tasks as a list grouped by status (or by another property) or as a board of columns. Tasks
 // change from the keyboard (src/boardKeys.mjs lists the keys and the ? help shows them), from their menus, by
@@ -305,7 +306,7 @@ function CancelForm({ targets, busy, onDone, onClose }) {
 function firstPage(key, params, views) {
   const remembered = loadStored(key, null);
   const stored = readState(remembered);
-  const visit = startState(params, remembered, views);
+  const visit = startState(params, remembered, views) || (stored.tab === 'agents' ? agentsState() : null);
   return visit ? { tab: visit.tab, stored, draft: visit } : { tab: stored.tab, stored, draft: null };
 }
 
@@ -318,7 +319,7 @@ export default function TaskBoard(props) {
   return <TasksPage key={[pid, JSON.stringify(props.params || {}), arrived].join('\u0000')} {...props} pid={pid} />;
 }
 
-function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOpen, request, requestAll, teamRequest, params, pulls = null }) {
+function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOpen, request, requestAll, teamRequest, openPage, params, pulls = null }) {
   const tasks = given || EMPTY;
   const members = people || EMPTY;
   const views = useMemo(() => savedViews(project), [project?.views]);
@@ -534,7 +535,17 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
     }
   }
   function selectTab(id) {
-    setPage((old) => ({ tab: id, stored: { ...old.stored, tab: id }, draft: null }));
+    if (openPage && (id === 'agents' || current.tab === 'agents' || TABS.includes(params?.view))) {
+      if (id === current.tab) return;
+      const query = new URLSearchParams(params);
+      const remaining = addressWithout(query, current.filters);
+      const next = Object.fromEntries(remaining === null ? query : new URLSearchParams(remaining));
+      openPage('board', { ...next, view: id });
+      // The address remounts this board. Keep keyboard navigation on the selected tab in the new instance.
+      requestAnimationFrame(() => document.querySelector('.tv-page .pg-tab[aria-selected="true"]')?.focus());
+      return;
+    }
+    setPage((old) => ({ tab: id, stored: { ...old.stored, tab: id }, draft: id === 'agents' ? agentsState() : null }));
     dispatchSelection({ type: 'clear' });
     setAdding(null);
     setCancel(null);
@@ -1036,6 +1047,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   const tabEmpty = {
     active: t('Tasks show here while they are planned or under way: in To do, In progress, Blocked and To review.'),
     backlog: t('Accepted tasks wait here until they are planned.'),
+    agents: t('No active tasks assigned to agents.'),
   };
   const menuTargets = menu ? menu.ids.map((id) => byId.get(id)).filter(Boolean) : EMPTY;
   const question = selection.question;
@@ -1140,7 +1152,9 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
       )}
       {body === 'empty' && (
         <EmptyState icon={ListTodo} title={t('No tasks here')} text={tabEmpty[current.tab] || t('No tasks in this view.')}
-          action={{ label: t('New task'), onClick: () => startAdd({ where: 'top', status: current.tab === 'backlog' ? 'backlog' : 'todo' }) }} />
+          action={current.tab === 'agents'
+            ? { label: t('Active'), onClick: () => selectTab('active') }
+            : { label: t('New task'), onClick: () => startAdd({ where: 'top', status: current.tab === 'backlog' ? 'backlog' : 'todo' }) }} />
       )}
       {body === 'list' && (
         <TaskList groups={shown.groups} grouping={current.group} ctx={ctx} folded={folded} onFold={fold}

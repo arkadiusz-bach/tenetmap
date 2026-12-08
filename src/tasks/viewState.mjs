@@ -1,10 +1,10 @@
-// What the Tasks page shows and how: the tab (Active, Backlog, All or a saved view), the layout (a list or a board),
+// What the Tasks page shows and how: the tab (Active, Backlog, All, Agents or a saved view), the layout,
 // the grouping, the ordering, the filters and the display options; the groups of the list and the lanes of the board
 // for a list of tasks; a saved view as the server keeps it; the filters the page's address starts it with; the views
 // the old board kept in the browser. Pure, tested in tests/viewState.test.mjs.
 //
 // A state is {tab, layout, group, order, filters, display}:
-// - tab: 'active' (the planned work that is not finished), 'backlog', 'all', or the ID of a saved view;
+// - tab: 'active' (the planned work that is not finished), 'backlog', 'all', 'agents', or the ID of a saved view;
 // - layout: 'list' or 'board'; group: one of GROUPS; order: one of ORDERS;
 // - filters: {key: [values]} for keys of FILTER_KEYS, AND across keys and OR within one; '' stands for "none" (no
 //   assignee, no priority, no label, no cycle, no milestone, not on the map);
@@ -23,18 +23,20 @@ import {
   today,
 } from '../taskBoard.mjs';
 import { anchorAddress } from '../system.mjs';
-import { elementName } from '../team.mjs';
+import { elementName, memberByName } from '../team.mjs';
 import { cycleTitle } from './fields.mjs';
-import { ACTIVE, STATUSES, moveAllowed, statusName } from './status.mjs';
+import { ACTIVE, STATUSES, moveAllowed, statusName, unfinishedPrerequisites } from './status.mjs';
 
-export const TABS = ['active', 'backlog', 'all'];
-const TAB_STATUSES = { active: ACTIVE, backlog: ['backlog'] };
+export const TABS = ['active', 'backlog', 'all', 'agents'];
+const TAB_STATUSES = { active: ACTIVE, backlog: ['backlog'], agents: ACTIVE };
 export const LAYOUTS = ['list', 'board'];
 export const GROUPS = ['status', 'assignee', 'priority', 'cycle', 'milestone', 'area', 'label', 'none'];
 export const ORDERS = ['rank', 'priority', 'due', 'updated', 'created', 'estimate'];
 export const PROPERTIES = ['id', 'status', 'assignee', 'priority', 'labels', 'due', 'estimate', 'cycle', 'milestone', 'element', 'updated'];
 export const DEFAULT_PROPERTIES = ['id', 'status', 'assignee', 'priority', 'labels', 'due', 'estimate', 'cycle', 'milestone'];
-export const FILTER_KEYS = ['status', 'assignee', 'priority', 'label', 'cycle', 'milestone', 'creator', 'element', 'due', 'quick'];
+export const FILTER_KEYS = ['status', 'assignee', 'assigneeType', 'prerequisites', 'priority', 'label', 'cycle', 'milestone', 'creator', 'element', 'due', 'quick'];
+const ASSIGNEE_TYPES = ['agent', 'human'];
+const PREREQUISITES = ['ready', 'waiting'];
 export const DUE_FILTERS = ['overdue', 'week', 'none'];
 // The quick filters of the old board: a result waiting for my review, my open work, open work of agents, open work
 // nobody took.
@@ -49,7 +51,7 @@ export const CREATE_STATUSES = ['triage', 'backlog', 'todo'];
 export const MAX_VIEWS = 50;
 export const VIEW_NAME_LIMIT = 60;
 
-export const TAB_NAMES = { active: t('Active'), backlog: t('Backlog'), all: t('All') };
+export const TAB_NAMES = { active: t('Active'), backlog: t('Backlog'), all: t('All'), agents: t('Agents') };
 export const LAYOUT_NAMES = { list: t('List'), board: t('Board') };
 export const GROUP_NAMES = {
   status: t('Status'),
@@ -85,6 +87,8 @@ export const PROPERTY_NAMES = {
 export const FILTER_NAMES = {
   status: t('Status'),
   assignee: t('Assignee'),
+  assigneeType: t('Assignee type'),
+  prerequisites: t('Task prerequisites'),
   priority: t('Priority'),
   label: t('Label'),
   cycle: t('Iteration'),
@@ -96,6 +100,8 @@ export const FILTER_NAMES = {
 };
 export const DUE_NAMES = { overdue: t('Overdue'), week: t('Due this week'), none: t('No due date') };
 export const QUICK_NAMES = { waiting: t('Waiting for me'), mine: t('Mine'), agents: t('Agents'), unassigned: t('Unassigned') };
+const ASSIGNEE_TYPE_NAMES = { agent: t('Agent'), human: t('Person') };
+const PREREQUISITE_NAMES = { ready: t('Ready to claim'), waiting: t('Waits for other tasks') };
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const lower = (text) => String(text ?? '').toLocaleLowerCase(language);
@@ -115,9 +121,13 @@ export function defaultState() {
   };
 }
 
-// Values a filter of due days or a quick filter can hold; any text goes for the others (a status, a priority or a
-// person of a newer server still filters, and shows with its word).
-const KNOWN_VALUES = { due: DUE_FILTERS, quick: QUICK };
+export function agentsState() {
+  return { ...defaultState(), tab: 'agents', group: 'assignee' };
+}
+
+// Some filters offer a fixed set of values. A status, a priority or a person of a newer server still filters,
+// and shows with its word.
+const KNOWN_VALUES = { assigneeType: ASSIGNEE_TYPES, prerequisites: PREREQUISITES, due: DUE_FILTERS, quick: QUICK };
 
 function readFilters(raw) {
   const filters = {};
@@ -197,10 +207,8 @@ export function tabStatuses(tab) {
 
 // How many of the tasks a tab shows before any filter: the count of the Tasks page in the menu at the side is the one
 // of the tab the page opens on.
-export function tabCount(tasks, tab) {
-  const statuses = tabStatuses(tab);
-  const list = tasks || [];
-  return statuses ? list.filter((task) => statuses.includes(task.status)).length : list.length;
+export function tabCount(tasks, tab, ctx = {}) {
+  return filterWith(tasks || [], { tab, filters: {} }, ctx).length;
 }
 
 // The state to save as a view from a tab: what the tab showed, its statuses turned into a status filter (kept within
@@ -212,6 +220,7 @@ export function viewOfTab(state) {
   if (!statuses) return view;
   const chosen = view.filters.status?.filter((status) => statuses.includes(status));
   view.filters = { ...view.filters, status: chosen?.length ? chosen : statuses };
+  if (state.tab === 'agents') view.filters.assigneeType = ['agent'];
   return view;
 }
 
@@ -234,6 +243,10 @@ function matcher(key, values, ctx) {
       return (task) => wanted.has(task.status);
     case 'assignee':
       return (task) => wanted.has(task.owner || '');
+    case 'assigneeType':
+      return (task) => wanted.has(memberByName(ctx.members, task.owner)?.kind);
+    case 'prerequisites':
+      return (task) => task.status === 'todo' && wanted.has(unfinishedPrerequisites(task, ctx.byId).length ? 'waiting' : 'ready');
     case 'priority':
       return (task) => wanted.has(task.priority || '');
     case 'cycle':
@@ -270,7 +283,9 @@ function filterWith(tasks, state, ctx) {
   const tests = [];
   const statuses = tabStatuses(state.tab);
   if (statuses) tests.push((task) => statuses.includes(task.status));
-  for (const [key, values] of Object.entries(state.filters)) tests.push(matcher(key, values, ctx));
+  if (state.tab === 'agents') tests.push(matcher('assigneeType', ['agent'], ctx));
+  const filterCtx = state.filters.prerequisites ? { ...ctx, byId: new Map(tasks.map((task) => [task.id, task])) } : ctx;
+  for (const [key, values] of Object.entries(state.filters)) tests.push(matcher(key, values, filterCtx));
   const query = lower(String(ctx.query || '').trim());
   if (query) {
     tests.push((task) => [task.id, task.label, task.owner, task.description, ...(task.labels || [])]
@@ -635,6 +650,10 @@ export function valueName(key, value, ctx = {}) {
       return statusName(text);
     case 'assignee':
       return text || t('No assignee');
+    case 'assigneeType':
+      return ASSIGNEE_TYPE_NAMES[text] || text;
+    case 'prerequisites':
+      return PREREQUISITE_NAMES[text] || text;
     case 'creator':
       return text || '—';
     case 'priority':
@@ -681,6 +700,10 @@ export function filterOptions(key, tasks, ctx = {}) {
       return items([...STATUSES, ...unknownStatuses(list)]);
     case 'assignee':
       return items(['', ...people([...activeNames(ctx.members), ...list.map((task) => task.owner)], ctx.me)]);
+    case 'assigneeType':
+      return items(ASSIGNEE_TYPES);
+    case 'prerequisites':
+      return items(PREREQUISITES);
     case 'priority':
       return items(['', ...PRIORITIES]);
     case 'label':
@@ -713,24 +736,28 @@ export function filterOptions(key, tasks, ctx = {}) {
 
 // --- the address and the old board ---------------------------------------------------------------------------------
 
-// The filters of the page's address: ?cycle=, ?milestone=, ?status= and ?assignee= (several values separated by
-// commas).
-const ADDRESS_FILTERS = ['status', 'assignee', 'cycle', 'milestone'];
+// The filters of the page's address (several values separated by commas).
+const ADDRESS_FILTERS = ['status', 'assignee', 'cycle', 'milestone', 'prerequisites'];
 
-// The state a visit starts with when the address asks for one, or null: ?view= opens that saved view, and the
-// filters of the address join its filters, or replace the remembered ones on the All tab. The page does not remember
-// what the visit changes; the remembered state is left as it was.
+// The state a visit starts with when the address asks for one, or null: ?view= opens a built-in or saved view.
+// Address filters join its filters, or replace the remembered ones on the All tab.
 export function startState(params, remembered, views = []) {
   const given = isObject(params) ? params : {};
   const filters = {};
   for (const key of ADDRESS_FILTERS) {
     const raw = given[key];
+    const known = KNOWN_VALUES[key];
     const values = (Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [])
       .map((value) => String(value).trim())
-      .filter(Boolean);
+      .filter((value) => value && (!known || known.includes(value)));
     if (values.length) filters[key] = [...new Set(values)];
   }
   const view = typeof given.view === 'string' && Array.isArray(views) ? views.find((item) => item?.id === given.view) : null;
+  if (given.view === 'agents') return { ...agentsState(), filters };
+  if (TABS.includes(given.view)) {
+    const state = readState(remembered);
+    return { ...state, tab: given.view, filters: { ...state.filters, ...filters } };
+  }
   if (view) {
     const state = decodeView(view);
     return { ...state, filters: { ...state.filters, ...filters } };

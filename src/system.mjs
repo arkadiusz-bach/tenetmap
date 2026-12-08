@@ -117,7 +117,7 @@ export function functionMessages(f, only) {
 
 /** The messages of a scenario, each in the group of the step that handles it. */
 export function scenarioMessages(ix, scenario) {
-  return (scenario?.m || []).map((q) => {
+  return (scenario?.m || []).map((q, i) => {
     const f = ix.fn.get(q[3]);
     const group = f ? stepAddress(f, q[4] - 1) : 'k-' + q[3] + '-' + q[4];
     // Optional message details belong to the scenario, keyed by the stable address of its handling step.
@@ -126,11 +126,43 @@ export function scenarioMessages(ix, scenario) {
       typeof d?.id === 'string' && d.id && d.from === q[0] && d.to === q[1] && d.label === q[2]);
     const outcomes = Array.isArray(detail?.outcomes) ? detail.outcomes.filter((o) =>
       typeof o?.id === 'string' && typeof o.label === 'string' && typeof o.description === 'string') : [];
+    const destination = ix.participants[q[1]]?.svc || q[1];
+    const sender = ix.participants[q[0]]?.svc || q[0];
+    const handlers = !detail?.receiver && q[5] !== 1 && sender !== destination
+      ? ix.functions.filter((f) => f.svc === destination && f.entry === q[2]) : [];
     return {
       from: q[0], to: q[1], label: q[2], reply: q[5] === 1, alt: false,
+      number: i + 1,
+      receiver: detail?.receiver || (handlers.length === 1 ? 'f-' + handlers[0].id : null),
       group, ...(detail ? { detail: { ...detail, outcomes } } : {}), groupTitle: f ? f.n : q[3], groupNote: f?.steps?.[q[4] - 1]?.n || '',
     };
   });
+}
+
+/** Only show messages the endpoints distinguish within a scenario already linked to the exchange. */
+export function exchangeScenarios(ix, exchange) {
+  return (exchange.sc || []).map((id) => ix.scenario.get(id)).filter(Boolean).map((scenario) => {
+    const linked = ix.exchanges.filter((x) => x.sc?.includes(scenario.id));
+    const messages = scenarioMessages(ix, scenario).filter((m) => {
+      const from = ix.participants[m.from]?.svc || m.from;
+      const to = ix.participants[m.to]?.svc || m.to;
+      const direct = linked.filter((x) => x.a === from && x.b === to || x.both && x.a === to && x.b === from);
+      if (direct.length === 1) return direct[0] === exchange;
+      if (direct.length > 1) {
+        const named = direct.filter((x) => m.label && (x.pr === m.label || x.pr?.endsWith(' ' + m.label)));
+        return named.length === 1 && named[0] === exchange;
+      }
+      if (!m.reply) return false;
+      const requests = linked.filter((x) => x.a === to && x.b === from);
+      return requests.length === 1 && requests[0] === exchange;
+    });
+    return { scenario, messages };
+  });
+}
+
+/** Older scenarios have a numbered occurrence while annotated messages keep their explicit id. */
+export function scenarioMessageRef(message) {
+  return message.detail ? ['message', message.detail.id] : ['occurrence', String(message.number)];
 }
 
 /** The lanes of a sequence: the given order first, then any participant the messages add. */

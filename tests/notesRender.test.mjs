@@ -188,7 +188,7 @@ test('the memory page starts with the filter of its address as a chip that remov
   const render = (params) => renderToStaticMarkup(h(PageProvider, { value }, h(MemoryPage, { params, projectId: 'orders' })));
 
   const html = render({ for_task: 'ORD-5' });
-  for (const text of ['<h2 class="pg-title">Memory</h2>', 'New note', 'Status: Active', 'Category: All categories', 'Scope: All',
+  for (const text of ['<h2 class="pg-title">Agent notes</h2>', 'New note', 'Status: Active', 'Category: All categories', 'Scope: All',
     'aria-label="Remove Task ORD-5"', 'Loading the notes…', 'aria-label="Search the notes"']) {
     assert.ok(html.includes(text), text);
   }

@@ -12,6 +12,7 @@ import {
   PROPERTIES,
   TABS,
   addressWithout,
+  agentsState,
   applyView,
   boardLanes,
   createValues,
@@ -84,7 +85,7 @@ const groups = (change, list = tasks, extra = {}) => applyView(list, state(chang
 const keys = (result) => result.map((group) => group.key);
 
 test('the tabs select their statuses, and every status is reachable in some tab', () => {
-  assert.deepEqual(TABS, ['active', 'backlog', 'all']);
+  assert.deepEqual(TABS, ['active', 'backlog', 'all', 'agents']);
   assert.deepEqual(ids(filterTasks(tasks, state({ tab: 'active' }), ctx)), ['ORD-3', 'ORD-4', 'ORD-5', 'ORD-6']);
   assert.deepEqual(ids(filterTasks(tasks, state({ tab: 'backlog' }), ctx)), ['ORD-2']);
   assert.deepEqual(ids(filterTasks(tasks, state({ tab: 'all' }), ctx)), ids(tasks));
@@ -101,13 +102,40 @@ test('the tabs select their statuses, and every status is reachable in some tab'
 
 test('the side menu counts the tasks of the Active tab, the tab the Tasks page opens on', () => {
   for (const tab of [...TABS, 'v-1234abcd']) {
-    assert.equal(tabCount(tasks, tab), filterTasks(tasks, state({ tab }), ctx).length, tab);
+    assert.equal(tabCount(tasks, tab, ctx), filterTasks(tasks, state({ tab }), ctx).length, tab);
   }
   assert.equal(defaultState().tab, 'active');
   assert.equal(tabCount(tasks, 'active'), 4, 'not triage, backlog, closed or a status the app does not know');
   assert.equal(tabCount(undefined, 'active'), 0);
   const app = readFileSync(new URL('../src/app.jsx', import.meta.url), 'utf8');
   assert.match(app, /board: tabCount\(publishedProject\.tasks, defaultState\(\)\.tab\),/);
+});
+
+test('the Agents tab opens grouped by assignee and keeps its scope when saved as a view', () => {
+  const view = startState({ view: 'agents', milestone: 'ms-2' }, state({ group: 'priority' }));
+  assert.equal(view.group, 'assignee');
+  assert.deepEqual(view.filters, { milestone: ['ms-2'] });
+  assert.deepEqual(ids(filterTasks(tasks, view, ctx)), ['ORD-6']);
+  assert.deepEqual(ids(filterTasks(tasks, agentsState(), ctx)), ['ORD-4', 'ORD-5', 'ORD-6']);
+  assert.deepEqual(ids(filterTasks(tasks, viewOfTab(view), ctx)), ['ORD-6']);
+  assert.equal(startState({ view: 'all', milestone: 'ms-2' }, agentsState()).tab, 'all');
+});
+
+test('prerequisite filters distinguish waiting and ready To do tasks even if a requirement is hidden', () => {
+  const all = [
+    { id: 'todo', status: 'todo' },
+    { id: 'done', status: 'done' },
+    { id: 'canceled', status: 'canceled' },
+    { id: 'waiting', status: 'todo', depends: ['todo'] },
+    { id: 'ready', status: 'todo', depends: ['done', 'canceled'] },
+    { id: 'missing', status: 'todo', depends: ['gone'] },
+    { id: 'blocked', status: 'blocked', depends: ['todo'] },
+  ];
+  const waiting = startState({ prerequisites: 'waiting' });
+  assert.deepEqual(ids(filterTasks(all, waiting, ctx)), ['waiting', 'missing']);
+  const ready = startState({ status: 'todo', prerequisites: 'ready' });
+  assert.deepEqual(ids(filterTasks(all, ready, ctx)), ['todo', 'ready']);
+  assert.equal(startState({ prerequisites: 'unknown' }), null);
 });
 
 test('grouping by status: the work that needs a look first, closed last, a status the app does not know after them', () => {
@@ -205,7 +233,7 @@ test('filters combine with AND across properties and OR within one', () => {
   assert.deepEqual(found({}, 'all', { query: 'retry' }), ['ORD-3']);
   assert.deepEqual(found({}, 'all', { query: 'ord-5' }), ['ORD-5']);
   assert.deepEqual(found({ assignee: ['Codex'] }, 'all', { query: 'ui' }), []);
-  assert.deepEqual(FILTER_KEYS, ['status', 'assignee', 'priority', 'label', 'cycle', 'milestone', 'creator', 'element', 'due', 'quick']);
+  assert.deepEqual(FILTER_KEYS, ['status', 'assignee', 'assigneeType', 'prerequisites', 'priority', 'label', 'cycle', 'milestone', 'creator', 'element', 'due', 'quick']);
 });
 
 test('a filter is toggled value by value, and its last value removes it', () => {

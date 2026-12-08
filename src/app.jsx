@@ -28,7 +28,7 @@ import AgentAccessPage from './AgentAccess.jsx';
 import { TaskModal, WorkBoard } from './TaskPanel.jsx';
 import { QuestionList } from './Questions.jsx';
 import { TaskGraph } from './TaskGraph.jsx';
-import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal } from './team.mjs';
+import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions } from './team.mjs';
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import SystemPage, { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
@@ -66,6 +66,7 @@ import {
   pageOf,
   pageTarget,
   pageTitle,
+  pagesOfGroup,
   readPageParams,
   systemAddress,
   systemStep,
@@ -458,7 +459,6 @@ function App() {
 
   const atlasDark =
     theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-  const atlasWikiCount = atlasFiles.filter((f) => f.language === 'markdown').length;
 
   async function reload(id = latestPid.current) {
     const data = await api('/api/state?' + stateQuery(id, received.current));
@@ -889,6 +889,7 @@ function App() {
     teamRequest,
     navigate: openPage,
     openPage,
+    openSystem,
     openTask: openTaskById,
     openElement,
     openProject,
@@ -897,6 +898,10 @@ function App() {
     busy,
     params: pageParams,
   };
+  const pageGroup = pageOf(page)?.group;
+  const pageLinks = !emptyWorkspace && (pageGroup === 'knowledge' || (pageGroup === 'repository' && atlasRepo?.rootPath))
+    ? pagesOfGroup(pageGroup)
+    : [];
   const shellActions = {
     navigate: openPage,
     openSystem,
@@ -945,27 +950,24 @@ function App() {
     <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '')}>
       <Sidebar
         page={page}
+        pageParams={pageParams}
         compact={compact}
         mobileOpen={menu}
         emptyWorkspace={emptyWorkspace}
         showTriage={Boolean(publishedProject.board?.triage) || publishedProject.tasks.some((task) => task.status === 'triage')}
+        repositoryBound={Boolean(atlasRepo?.rootPath)}
         counts={{
           inbox: inbox?.counts?.[pid],
           // The Tasks page opens on the Active tab, so the count is that tab's.
           board: tabCount(publishedProject.tasks, defaultState().tab),
           triage: publishedProject.tasks.filter((task) => task.status === 'triage').length,
-          work: waitingTotal(publishedProject, me),
-          'atlas-wiki': atlasWikiCount,
-          'atlas-memory': atlasMemories.length,
-          'atlas-artifacts': atlasArtifacts.length,
-          'atlas-tree': atlasFiles.length,
         }}
         projectSwitcher={<ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
-          onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />}
-        renderProjectNav={pid ? (taskLink, projectLinks, renderGroup) => (
+          onNew={() => setOpenModal('new')} onSettings={() => openPage('settings')} onOverview={() => openPage('overview')} />}
+        renderProjectNav={pid ? (taskNav, wikiLink, repositoryLink, renderGroup) => (
           <SystemNav key={pid} pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions}
             members={members} me={me} active={page === 'system'} onOpen={openSystem}
-            taskLink={taskLink} projectLinks={projectLinks} renderGroup={renderGroup} />
+            taskNav={taskNav} wikiLink={wikiLink} repositoryLink={repositoryLink} renderGroup={renderGroup} />
         ) : undefined}
         userMenu={<UserMenu name={me} initials={initials(me)}
           role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}
@@ -1055,6 +1057,21 @@ function App() {
             </div>
           </div>
         )}
+        {pageLinks.length > 0 && (
+          <nav className="sh-page-links" aria-label={pageGroup === 'knowledge' ? t('Wiki') : t('Repository')}>
+            {pageLinks.map(({ key, title }) => (
+              <a key={key} href={pageTarget(key, pid).address} aria-current={page === key ? 'page' : undefined}
+                onClick={(event) => {
+                  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                  event.preventDefault();
+                  openPage(key);
+                }}>
+                {title}
+                {key === 'atlas-memory' && atlasMemories.length > 0 && <small>{atlasMemories.length}</small>}
+              </a>
+            ))}
+          </nav>
+        )}
         <main>
           {error && (
             <div className="alert" role="alert">
@@ -1116,7 +1133,7 @@ function App() {
                 <section className="listboard">
                   <div className="listbar">
                     <h2>{page === 'work' ? t('Team tasks') : t('Prerequisites')}</h2>
-                    <select
+                    {!(page === 'deps' && pageParams.focus) && <select
                       aria-label={t('Filter by assignee')}
                       value={owner}
                       onChange={(e) => setOwner(e.target.value)}
@@ -1125,7 +1142,7 @@ function App() {
                       {names.map((n) => (
                         <option key={n}>{n}</option>
                       ))}
-                    </select>
+                    </select>}
                   </div>
                   {page === 'work' ? (
                     <WorkBoard
@@ -1148,10 +1165,11 @@ function App() {
                       tasks={visibleTasks}
                       allTasks={publishedProject.tasks}
                       members={members}
+                      focusedId={pageParams.focus}
                       onOpen={(task) => openTask(task)}
                     />
                   )}
-                  {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
+                  {!visibleTasks.length && !(page === 'deps' && pageParams.focus) && <p className="muted">{t('No matching tasks.')}</p>}
                 </section>
               )}
               {page === 'agents' && <AgentAccessPage onMembers={() => openPage('people')} />}
@@ -1162,6 +1180,9 @@ function App() {
                   api={api}
                   busy={busy}
                   stamp={snapshot.generation}
+                  localRepository={atlasRepo?.rootPath ? (
+                    <button type="button" className="btn small" onClick={() => openPage('atlas-wiki')}>{t('Open the repository')}</button>
+                  ) : <RepoBindBanner projectId={pid} projectName={publishedProject.name} onBound={() => refreshAtlas(pid, '')} />}
                   onDelete={publishedProject.revision > 0 ? () => {
                     setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
                     setDeleteTyped('');
@@ -1467,6 +1488,7 @@ function App() {
               onClose={() => setModal('')}
               onFocusElement={openElement}
               onOpenTask={openTask}
+              onDependencies={(task) => openPage('deps', { focus: task.id })}
               onProposal={(id) => showDraftInSystem(pid, id)}
             />
           )}

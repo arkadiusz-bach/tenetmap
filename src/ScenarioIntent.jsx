@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { t } from './i18n.mjs';
 import { unitStates } from './system.mjs';
 import { scenarioIntentFields } from './systemEdit.mjs';
-import { ElementState } from './SystemStates.jsx';
+import { ElementState, LifeBadge } from './SystemStates.jsx';
 import './scenarioIntent.css';
 
 export function ScenarioIntent({ scenario }) {
@@ -31,12 +31,17 @@ export function ScenarioCatalog({ scenarios, onAdd }) {
 
 export function ScenarioList({ scenarios }) {
   if (!scenarios.length) return null;
-  return (
-    <ul>{scenarios.map((scenario) => (
+  return <ul>{scenarios.map((scenario) => {
+    const state = unitStates('scenario', scenario);
+    const hasIntent = scenarioIntentFields().some(({ key }) => typeof scenario[key] === 'string' && scenario[key].trim());
+    return (
       <li key={scenario.id}>
-        <a href={'#w-' + scenario.id}>{scenario.n}</a> <ElementState e={unitStates('scenario', scenario)} />
-        {typeof scenario.goal === 'string' && scenario.goal && <span>{scenario.goal}</span>}
+        <a href={'#w-' + scenario.id}>{scenario.n}</a>{' '}
+        {scenario.life === 'live' && <><LifeBadge life="live" />{' '}</>}
+        <ElementState e={state} />
+        {hasIntent ? <ScenarioIntent scenario={scenario} />
+          : typeof scenario.d === 'string' && scenario.d.trim() && <p className="sys-scenario-summary">{scenario.d}</p>}
       </li>
-    ))}</ul>
-  );
+    );
+  })}</ul>;
 }
