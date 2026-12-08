@@ -1,0 +1,86 @@
+.sys-architecture-diagram svg .box {
+  stroke: var(--sys-diagram-outline);
+  stroke-width: 1;
+}
+
+.sys-architecture-diagram svg .sys-process-outline,
+.sys-architecture-diagram svg .sys-service-frame,
+.sys-architecture-diagram svg .sys-service-lane {
+  stroke: color-mix(in srgb, var(--sys-diagram-outline) 68%, var(--sys-diagram-track));
+}
+
+.sys-architecture-diagram svg .sys-service-lane {
+  fill: var(--sys-diagram-track);
+}
+
+.sys-architecture-diagram svg .sys-service-lane-head {
+  fill: transparent;
+}
+
+.sys-architecture-diagram svg .sys-architecture-overview-thread {
+  fill: var(--sys-diagram-track);
+}
+
+.sys-architecture-diagram svg .arr {
+  stroke: var(--sys-diagram-wire);
+  stroke-width: 1.35;
+}
+
+.sys-architecture-diagram svg .lbl {
+  stroke: var(--sys-diagram-outline);
+}
+
+.sys-architecture-icon,
+.sys-architecture-caption,
+.sys-architecture-empty {
+  pointer-events: none;
+}
+
+.sys-architecture-icon {
+  color: color-mix(in srgb, var(--sys-architecture-icon) 70%, var(--ink));
+}
+
+.sys-architecture-icon > rect {
+  fill: color-mix(in srgb, var(--sys-architecture-icon) 14%, var(--sys-card));
+}
+
+.sys-architecture-caption strong,
+.sys-architecture-caption span,
+.sys-architecture-caption small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sys-architecture-caption strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 17px;
+}
+
+.sys-architecture-caption.near strong {
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.sys-architecture-caption span,
+.sys-architecture-caption small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.sys-architecture-caption .sys-architecture-count {
+  display: inline;
+  color: var(--sys-diagram-active);
+}
+
+.sys-architecture-empty rect {
+  fill: var(--sys-card);
+  stroke: var(--sys-diagram-outline);
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}

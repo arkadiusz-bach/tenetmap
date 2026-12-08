@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, PanelRightOpen, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
-import ExecutionFlow from './ExecutionFlow.jsx';
+import ExecutionFlow, { StepLogic } from './ExecutionFlow.jsx';
 import { describe, functionMessages, isProgram, lanesOf, leadText, stepAddress, threadsOf } from './system.mjs';
 import { diagramLevel, navLevels, navParent, peekAddress } from './systemTree.mjs';
 import { stateText } from './SystemStates.jsx';
@@ -39,6 +39,7 @@ function StepCard({ ix, address, onGo, onDetails, onClose }) {
         <button type="button" className="btn small nl-x" aria-label={t('Close')} onClick={onClose}><X size={14} /></button>
       </header>
       <div className="nl-card-body">
+        {d.step?.flow && <StepLogic key={address} step={d.step} />}
         <Markdown className="sys-md">{d.text}</Markdown>
         {calls.length > 0 && (
           <>
@@ -63,17 +64,14 @@ function StepCard({ ix, address, onGo, onDetails, onClose }) {
 }
 
 /** The diagram of one level: the overview, a service, or a function as an activity or a sequence. */
-function LevelDiagram({ ix, parts, level, route, step, view, ctx, executionNavigation }) {
+function LevelDiagram({ ix, parts, level, route, step, view, ctx, executionNavigation, scopedRun }) {
   const { Overview, ServiceDiagram, Sequence } = parts;
   if (level.startsWith('u-') || level.startsWith('p-')) {
     const at = ix.process.get(level);
     const service = at?.s || ix.service.get(level.slice(2));
     if (!service) return null;
-    const thread = route.startsWith('t-') ? route.slice(service.id.length + 3) : null;
-    if (view === 'structure' || !threadsOf(service).length) {
-      return <ServiceDiagram ix={ix} s={service} process={at?.p} ctx={ctx} />;
-    }
-    return <ExecutionFlow key={route} ix={ix} service={service} process={at?.p} thread={thread} ctx={ctx} navigation={executionNavigation} />;
+    if (scopedRun) return scopedRun;
+    return <ServiceDiagram ix={ix} s={service} process={at?.p} ctx={ctx} />;
   }
   if (level.startsWith('f-')) {
     const f = ix.fn.get(level.slice(2));
@@ -96,18 +94,16 @@ const drillable = (ix, address) =>
 const depthOf = (address) => (address === 'overview' ? 0 : address.startsWith('u-') || address.startsWith('t-') ? 1 : address.startsWith('f-') ? 2 : 3);
 const crumbName = (l) => (l.address === 'overview' ? t('Architecture') : l.title);
 
-export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
+export default function SystemTree({ ix, parts, route, ctx, go, info, tools, scopedRun, scopedTools }) {
   const level = diagramLevel(ix, route);
   const step = route.startsWith('k-') ? route : null;
-  const [chosenView, setView] = useState('activity');
+  const [sequenceAt, setSequenceAt] = useState(null);
   const [executionReturn, setExecutionReturn] = useState(null);
   const [executionLocation, setExecutionLocation] = useState(null);
   const functionLevel = level.startsWith('f-');
   const serviceLevel = level.startsWith('u-') || level.startsWith('p-');
-  const service = ix.process.get(level)?.s || (level.startsWith('u-') ? ix.service.get(level.slice(2)) : null);
-  const alsoStructure = serviceLevel && threadsOf(service).length > 0;
-  const alternative = functionLevel ? 'sequence' : 'structure';
-  const view = chosenView === alternative ? alternative : 'activity';
+  const view = serviceLevel && !scopedRun ? 'structure' : functionLevel && sequenceAt === level ? 'sequence' : 'activity';
+  useEffect(() => setSequenceAt(null), [level]);
   const [peek, setPeek] = useState(null); // {address, x, y}
   const [phase, setPhase] = useState(null); // {kind: 'out'|'in', dir: 'down'|'up', origin}
   const box = useRef(null);
@@ -207,7 +203,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
   const levels = navLevels(ix, route);
   const preview = peek && describe(ix, peek.address);
   return (
-    <div className={'nl' + (functionLevel || alsoStructure ? ' nl-execution' : '')}>
+    <div className={'nl' + (functionLevel || serviceLevel ? ' nl-execution' : '')}>
       <div className="nl-right" ref={right}
         onMouseOver={(ev) => {
           const address = peekAddress(ev.target);
@@ -232,12 +228,11 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
             {info}
           </nav>
           <div className="nl-tools">
-            {(functionLevel || alsoStructure) && (
+            {scopedTools}
+            {functionLevel && (
               <span className="nl-views" role="group" aria-label={t('Diagram')}>
-                <button type="button" className={'btn small' + (view === 'activity' ? ' active' : '')} aria-pressed={view === 'activity'} onClick={() => setView('activity')}>{t('Execution')}</button>
-                <button type="button" className={'btn small' + (view === alternative ? ' active' : '')} aria-pressed={view === alternative} onClick={() => setView(alternative)}>
-                  {functionLevel ? t('Sequence') : t('Structure')}
-                </button>
+                <button type="button" className="btn small" aria-pressed={view === 'activity'} onClick={() => setSequenceAt(null)}>{t('Execution')}</button>
+                <button type="button" className="btn small" aria-pressed={view === 'sequence'} onClick={() => setSequenceAt(level)}>{t('Sequence')}</button>
               </span>
             )}
             {tools}
@@ -246,7 +241,7 @@ export default function SystemTree({ ix, parts, route, ctx, go, info, tools }) {
         <div className="nl-diagram">
           <div ref={box} className={'nl-stage' + (phase ? ' nl-' + phase.kind + '-' + phase.dir : '')}
             style={phase ? { transformOrigin: phase.origin } : undefined}>
-            <LevelDiagram ix={ix} parts={parts} level={level} route={route} step={step} view={view} ctx={ctxD} executionNavigation={executionNavigation} />
+            <LevelDiagram ix={ix} parts={parts} level={level} route={route} step={step} view={view} ctx={ctxD} executionNavigation={executionNavigation} scopedRun={scopedRun} />
           </div>
         </div>
         {step && view === 'sequence' && <StepCard ix={ix} address={step} onGo={move} onDetails={(a) => ctx.select(a)} onClose={() => move(level, 'up')} />}

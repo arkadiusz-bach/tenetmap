@@ -3,7 +3,10 @@ import { meetingEnds, stepAddress, threadOf } from './system.mjs';
 export const DEFAULT_EXECUTION_STYLE = 'lanes';
 export const documentedAsPlanned = ({ life, v }) => life ? life === 'planned' : v === 'plan' || v === 'brak';
 
+const compactGeometry = { width: 238, height: 42, column: 52, row: 20, radius: 8 };
+
 const geometry = {
+  compact: { ...compactGeometry, row: 40 },
   cards: { width: 202, height: 49, column: 50, row: 47, radius: 9 },
   lanes: { width: 184, height: 61, column: 68, row: 62, radius: 4 },
   focus: { width: 202, height: 50, column: 58, row: 55, radius: 8 },
@@ -74,7 +77,7 @@ export function scenarioExecution(ix, scenario) {
 
 export function executionGraph(ix, fn, style = DEFAULT_EXECUTION_STYLE) {
   const composed = Boolean(fn?.phases?.length);
-  const sizes = composed ? { width: 238, height: 42, column: 52, row: 20, radius: 8 } : geometry[style];
+  const sizes = composed ? compactGeometry : geometry[style];
   const { width: CARD, height: CARD_HEIGHT, column: COLUMN_GAP, row: ROW_GAP, radius } = sizes;
   const path = (points) => svgPath(points, radius);
   const steps = fn?.steps || [];

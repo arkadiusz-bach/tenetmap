@@ -48,41 +48,32 @@
   }
 }
 
-/* A composed scenario keeps its execution lane continuous and groups the steps of each phase. */
-.ex-flow.ex-scenario {
-  --ex-scenario-paper: color-mix(in srgb, var(--surface) 63%, var(--sys-canvas));
-  --ex-scenario-track: color-mix(in srgb, var(--surface) 84%, var(--sys-canvas));
-  --ex-scenario-outline: color-mix(in srgb, var(--sys-card-outline) 40%, var(--line-strong));
-  --ex-wire: color-mix(in srgb, var(--sys-wire) 74%, var(--ex-scenario-track));
-  --ex-active: color-mix(in srgb, var(--sys-focus) 84%, var(--sys-wire));
+/* Functions and composed scenarios share the compact cards and tracks. */
+.ex-flow:is(.ex-scenario, [data-style='compact']) {
+  --ex-wire: var(--sys-diagram-wire);
+  --ex-active: var(--sys-diagram-active);
 }
 
-.ex-flow.ex-scenario .ex-toolbar {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-toolbar {
   padding-block: 6px;
 }
 
-.ex-flow.ex-scenario .ex-canvas {
-  background-color: var(--ex-scenario-paper);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--sys-grid) 55%, transparent) 0.65px, transparent 0.8px);
-  background-size: 15px 15px;
-}
-
-.ex-flow.ex-scenario .ex-lane {
-  fill: var(--ex-scenario-track);
-  stroke: color-mix(in srgb, var(--ex-scenario-outline) 68%, var(--ex-scenario-track));
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-lane {
+  fill: var(--sys-diagram-track);
+  stroke: color-mix(in srgb, var(--sys-diagram-outline) 68%, var(--sys-diagram-track));
   stroke-width: 1;
   rx: 12px;
 }
 
-.ex-flow.ex-scenario .ex-lane-alt {
-  fill: color-mix(in srgb, var(--sys-hdr) 6%, var(--ex-scenario-track));
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-lane-alt {
+  fill: color-mix(in srgb, var(--sys-hdr) 6%, var(--sys-diagram-track));
 }
 
-.ex-flow.ex-scenario .ex-lane-head {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-lane-head {
   fill: transparent;
 }
 
-.ex-flow.ex-scenario .ex-lane-title {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-lane-title {
   fill: var(--muted);
   font-size: 12px;
   font-weight: 650;
@@ -90,7 +81,7 @@
 
 .ex-flow.ex-scenario .ex-phase-box {
   fill: var(--sys-card);
-  stroke: var(--ex-scenario-outline);
+  stroke: var(--sys-diagram-outline);
   stroke-width: 1;
   rx: 10px;
 }
@@ -104,7 +95,7 @@
 }
 
 .ex-flow.ex-scenario .ex-phase-rule {
-  stroke: color-mix(in srgb, var(--ex-scenario-outline) 67%, var(--sys-card));
+  stroke: color-mix(in srgb, var(--sys-diagram-outline) 67%, var(--sys-card));
   stroke-width: 0.8;
   pointer-events: none;
 }
@@ -129,23 +120,23 @@
   text-overflow: ellipsis;
 }
 
-.ex-flow.ex-scenario .ex-edge {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-edge {
   stroke: var(--ex-wire);
   stroke-width: 1.15;
 }
 
-.ex-flow.ex-scenario .ex-edge.is-spawn {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-edge.is-spawn {
   stroke: var(--ex-active);
   stroke-dasharray: 4 3;
 }
 
-.ex-flow.ex-scenario .ex-edge:is(.is-related, .is-active) {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-edge:is(.is-related, .is-active) {
   stroke: var(--ex-active);
   stroke-width: 1.7;
 }
 
 .ex-flow.ex-scenario .ex-edge.is-within-phase {
-  stroke: var(--ex-scenario-outline);
+  stroke: var(--sys-diagram-outline);
   stroke-width: 1;
 }
 
@@ -154,86 +145,92 @@
   stroke-width: 1.15;
 }
 
-.ex-flow.ex-scenario .ex-edge-label-bg {
-  fill: var(--ex-scenario-track);
-  stroke: var(--ex-scenario-outline);
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-edge-label-bg {
+  fill: var(--sys-diagram-track);
+  stroke: var(--sys-diagram-outline);
   stroke-width: 0.7;
   rx: 8px;
 }
 
-.ex-flow.ex-scenario .ex-edge-label {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-edge-label {
   fill: var(--ink);
   stroke: none;
   font-size: 11px;
   font-weight: 600;
 }
 
-.ex-flow.ex-scenario .ex-node {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node {
   --ex-step-tone: var(--sys-wire);
 }
 
-.ex-flow.ex-scenario .ex-node:is(.is-start, .is-handoff) {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node:is(.is-start, .is-handoff) {
   --ex-step-tone: var(--sys-focus);
 }
 
-.ex-flow.ex-scenario .ex-node.is-decision {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node.is-decision {
   --ex-step-tone: var(--sys-zal);
 }
 
-.ex-flow.ex-scenario .ex-node.is-terminal {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node.is-terminal {
   --ex-step-tone: var(--sys-plan);
 }
 
-.ex-flow.ex-scenario .ex-node[data-draft='changed'] {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node[data-draft='changed'] {
   --ex-draft-tone: var(--sys-zal);
 }
 
-.ex-flow.ex-scenario .ex-node > .ex-node-box {
+.ex-flow[data-style='compact'] .ex-draft-dot {
+  stroke: var(--sys-card);
+  stroke-width: 1;
+}
+
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node > .ex-node-box {
   fill: transparent;
   stroke: var(--ex-draft-tone, transparent);
   stroke-width: 1;
   rx: 6px;
 }
 
-.ex-flow.ex-scenario .ex-node.is-handoff > .ex-node-box {
+.ex-flow.ex-scenario .ex-node.is-handoff > .ex-node-box,
+.ex-flow[data-style='compact'] .ex-node > .ex-node-box {
   fill: var(--sys-card);
-  stroke: var(--ex-draft-tone, var(--ex-scenario-outline));
+  stroke: var(--ex-draft-tone, var(--sys-diagram-outline));
 }
 
 .ex-flow.ex-scenario .ex-node-rule {
-  stroke: color-mix(in srgb, var(--ex-scenario-outline) 62%, var(--sys-card));
+  stroke: color-mix(in srgb, var(--sys-diagram-outline) 62%, var(--sys-card));
   stroke-width: 0.8;
   pointer-events: none;
 }
 
-.ex-flow.ex-scenario .ex-node:hover > .ex-node-box {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node:hover > .ex-node-box {
   fill: color-mix(in srgb, var(--sys-focus-bg) 35%, var(--sys-card));
 }
 
-.ex-flow.ex-scenario .ex-node:focus-visible > .ex-node-box,
-.ex-flow.ex-scenario .ex-node.is-selected > .ex-node-box {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node:focus-visible > .ex-node-box,
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node.is-selected > .ex-node-box {
   fill: color-mix(in srgb, var(--sys-focus-bg) 69%, var(--sys-card));
   stroke: var(--ex-draft-tone, var(--ex-active));
   stroke-width: 1.25;
 }
 
-.ex-flow.ex-scenario .ex-node-title {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node-title {
   fill: var(--ink);
   font-size: 13px;
   font-weight: 625;
 }
 
-.ex-flow.ex-scenario .ex-node-icon-bg {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node-icon-bg {
   display: initial;
   fill: color-mix(in srgb, var(--ex-step-tone) 13%, var(--sys-card));
 }
 
-.ex-flow.ex-scenario .ex-node-icon {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-node-icon {
   display: initial;
   color: var(--ex-step-tone);
 }
 
-.ex-flow.ex-scenario .ex-port {
+.ex-flow:is(.ex-scenario, [data-style='compact']) .ex-port {
   display: none;
 }
 
@@ -302,7 +299,7 @@
 
 /* The matching sequence keeps the phase bands soft and emphasizes only the selected step. */
 .ex-sequence {
-  --ex-sequence-outline: var(--ex-scenario-outline);
+  --ex-sequence-outline: var(--sys-diagram-outline);
 }
 
 .ex-sequence text {
@@ -354,7 +351,7 @@
 }
 
 .ex-sequence .ex-sequence-lifeline {
-  stroke: color-mix(in srgb, var(--sys-wire) 60%, var(--ex-scenario-paper));
+  stroke: color-mix(in srgb, var(--sys-wire) 60%, var(--sys-diagram-paper));
   stroke-width: 1;
 }
 

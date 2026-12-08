@@ -1,5 +1,6 @@
 // The plain data behind the System's tree and crumbs: levels, the parent of a level, the tree.
-import { describe, isProgram, stepAddress, threadsOf } from './system.mjs';
+import { childrenOf, describe, isProgram, stepAddress, threadsOf } from './system.mjs';
+import { scenarioExecution } from './executionGraph.mjs';
 
 /** A thread is shown on its service diagram, a step on its function diagram. */
 export function diagramLevel(ix, address) {
@@ -32,6 +33,24 @@ export function navLevels(ix, route) {
 export function navParent(ix, route) {
   const levels = navLevels(ix, route);
   return levels.length > 1 ? levels[levels.length - 2].address : null;
+}
+
+/** Composed runs explicitly attached to functions inside this architecture level. */
+export function runsAt(ix, address) {
+  if (!/^[upt]-/.test(address || '')) return [];
+  const functions = new Set();
+  function collect(parent) {
+    for (const child of childrenOf(ix, parent)) {
+      if (child.startsWith('f-')) functions.add(child.slice(2));
+      else collect(child);
+    }
+  }
+  collect(address);
+  return ix.scenarios.flatMap((scenario) => {
+    if (!Array.isArray(scenario.execution) || !scenario.execution.every((id) => functions.has(id))) return [];
+    const execution = scenarioExecution(ix, scenario);
+    return execution ? [{ scenario, execution }] : [];
+  });
 }
 
 /** Services with their threads, functions and steps, programs first. */

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexUnits } from '../src/system.mjs';
-import { architectureLabels, architectureTrace, diagramLevel, navLevels, navParent, navTree, panelOnLeft } from '../src/systemTree.mjs';
+import { architectureLabels, architectureTrace, diagramLevel, navLevels, navParent, navTree, panelOnLeft, runsAt } from '../src/systemTree.mjs';
 
 const ix = indexUnits({
   services: [
@@ -33,6 +33,28 @@ test('a thread link opens its service canvas and has its own place in the crumbs
   assert.deepEqual(navLevels(ix, thread.address).map((l) => l.title), ['Overview', 'Server', 'Main']);
   assert.equal(navParent(ix, thread.address), 'u-srv');
   assert.equal(diagramLevel(ix, 't-srv-absent'), null);
+});
+
+test('architecture opens composed runs from their service, process and actual thread', () => {
+  const model = indexUnits({
+    services: [{ id: 'app', procs: [{ id: 'game', threads: [
+      { id: 'main', f: ['start', 'configure'] }, { id: 'pool', f: [] },
+    ] }] }],
+    functions: [
+      { id: 'start', svc: 'app', th: 'main', steps: [{ n: 'Start' }] },
+      { id: 'configure', svc: 'app', th: 'main', steps: [{ n: 'Configure' }] },
+    ],
+    scenarios: [{ id: 'launch', execution: ['start', 'configure'] }, { id: 'legacy', m: [] }],
+  });
+  for (const address of ['u-app', 'p-app-game', 't-app-main']) {
+    const [run] = runsAt(model, address);
+    assert.equal(run.scenario.id, 'launch');
+    assert.deepEqual(run.execution.phases.map(({ id }) => id), ['start', 'configure']);
+    assert.deepEqual(run.execution.steps.map(({ n }) => n), ['Start', 'Configure']);
+  }
+  for (const address of ['t-app-pool', 'u-unknown', 'f-start', 'overview']) {
+    assert.deepEqual(runsAt(model, address), []);
+  }
 });
 
 test('the preview shows only over a block and goes over empty canvas or the mark that goes inside', async () => {

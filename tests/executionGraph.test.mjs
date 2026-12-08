@@ -34,6 +34,14 @@ test('explicit outcome branches share a row, end explicitly, and can link back',
   assert.deepEqual(diagram.arrows.map(({ from, to }) => [from, to]), [
     ['k-check', 'k-full'], ['k-check', 'k-cached'], ['k-full', 'k-done'], ['k-done', 'k-check'],
   ]);
+  const compact = executionGraph(ix, ix.fn.get('request'), 'compact');
+  assert.deepEqual(compact.arrows.map(({ from, to, label }) => ({ from, to, label })),
+    diagram.arrows.map(({ from, to, label }) => ({ from, to, label })));
+  assert.ok(compact.arrows.find(({ from }) => from === 'k-done').backward);
+  const source = compact.local.find(({ address }) => address === 'k-check');
+  for (const edge of compact.arrows.filter(({ label }) => label)) {
+    assert.ok(edge.y - 11 >= source.y + source.height, 'the branch label fits below its source card');
+  }
 });
 
 test('a typed meeting starts the receiving thread only from its initiating step', () => {
@@ -41,6 +49,9 @@ test('a typed meeting starts the receiving thread only from its initiating step'
   const diagram = executionGraph(ix, ix.fn.get('request'));
   assert.equal(diagram.launched[0].target.id, 'worker');
   assert.equal(diagram.arrows.find(({ spawn }) => spawn).from, 'k-start');
+  const compact = executionGraph(ix, ix.fn.get('request'), 'compact');
+  assert.equal(compact.launched[0].address, diagram.launched[0].address);
+  assert.equal(compact.arrows.find(({ spawn }) => spawn).from, 'k-start');
   assert.equal(executionGraph(ix, ix.fn.get('worker')).launched.length, 0);
 });
 
