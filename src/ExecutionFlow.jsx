@@ -279,7 +279,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
       {model.local.length ? (
         <div className="ex-body">
           <div className={'ex-canvas' + (scenario?.sequence ? ' is-sequence' : '')} ref={canvas} id={graphId}
-            role="region" aria-label={t(scenario?.sequence ? 'Sequence' : 'Execution diagram')}
+            role="region" aria-label={scenario?.sequence ? t('Sequence') : t('Execution diagram')}
             onScroll={scrolls ? rememberScroll : undefined}>
             {scenario?.sequence ? <ComposedSequence ix={ix} selected={item?.address} onStep={pickStep} {...scenario.sequence} /> : <svg className="ex-graph" width={model.width} height={model.height} viewBox={`0 0 ${model.width} ${model.height}`}
               style={{ '--ex-graph-width': model.width + 'px' }} aria-label={fn.n}>
