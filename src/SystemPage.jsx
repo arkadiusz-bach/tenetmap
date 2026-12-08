@@ -2529,6 +2529,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         body: showExecution ? (
           <ExecutionFlow key={route} ix={ix} service={ix.service.get(composed.svc)} initialFunction={composed} ctx={ctx}
             scenario={{ key: route, step: executionStep, scrolls: executionScrolls, onPick: pickExecutionStep,
+              outcome: selectedOutcome ? { from: activeMessage.group, next: selectedOutcome.next || null } : null,
               onOpen: go, renderStep: renderExecutionStep }} />
         ) : !messages.length ? (
           <section aria-label={t('Scenario details')}>

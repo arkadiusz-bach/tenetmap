@@ -212,7 +212,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     if (saved) canvas.current.scrollTo(saved.left, saved.top);
     else if (item && scenario.step) showStep(item.address);
   }, [scrolls, scenarioKey]);
-  const trace = useMemo(() => executionTrace(model.arrows, item?.address), [model.arrows, item?.address]);
+  const following = scenario?.outcome?.from === item?.address ? scenario?.outcome?.next : undefined;
+  const trace = useMemo(() => executionTrace(model.arrows, item?.address, following), [model.arrows, item?.address, following]);
   if (!fn) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
   const pickStep = (address) => {
     if (ctx.sel && ctx.sel !== address) ctx.select(null);
@@ -297,7 +298,7 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                 </g>;
               })}
               {model.arrows.map((edge) => <Arrow key={edge.from + ':' + edge.to} edge={edge} marker={marker} style={style}
-                active={trace.active.has(edge)} related={edge.from === item?.address || edge.to === item?.address} />)}
+                active={trace.active.has(edge)} related={edge.to === item?.address || (edge.from === item?.address && trace.active.has(edge))} />)}
               {model.local.map((node, i) => {
                 const type = node.step.dec || node.step.next?.length > 1 ? 'decision'
                   : Array.isArray(node.step.next) && node.step.next.length === 0 ? 'terminal' : i === 0 ? 'start' : 'step';

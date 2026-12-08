@@ -27,12 +27,12 @@ function svgPath(points, cornerRadius) {
   }, 'M' + first.join(','));
 }
 
-export function executionTrace(arrows, selected) {
+export function executionTrace(arrows, selected, following) {
   const nodes = new Set([selected]);
   const active = new Set();
   const incoming = new Map();
   for (const edge of arrows) {
-    if (edge.from === selected) active.add(edge);
+    if (edge.from === selected && (following === undefined || edge.to === following)) active.add(edge);
     if (edge.backward) continue;
     const parents = incoming.get(edge.to) || [];
     parents.push(edge);

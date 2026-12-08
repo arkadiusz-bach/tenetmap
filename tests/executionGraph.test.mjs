@@ -92,3 +92,12 @@ test('composing a scenario leaves explicitly terminal paths closed', () => {
   const fn = scenarioExecution(ix, { execution: ['a', 'b'] });
   assert.deepEqual(executionGraph(ix, fn).arrows, []);
 });
+
+test('a selected outcome highlights only its documented continuation', () => {
+  const edges = [
+    { from: 'k-entry', to: 'k-config' },
+    { from: 'k-config', to: 'k-next' },
+  ];
+  assert.deepEqual([...executionTrace(edges, 'k-config', 'k-next').active], [edges[1], edges[0]]);
+  assert.deepEqual([...executionTrace(edges, 'k-config', null).active], [edges[0]]);
+});
