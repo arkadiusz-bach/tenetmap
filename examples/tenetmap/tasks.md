@@ -2,24 +2,16 @@
 
 Grouped by status; To do is in the order agents take the work. Each task has its own file with the description, the acceptance criterion and the log.
 
-## In progress (5)
+## In progress (4)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
 | [Przepisać backend i CLI z Pythona na Go](tasks/t-backend-go.md) `t-backend-go` | Claude · Go | medium | [React, jeden serwer Go, SQLite](map.md#z-stos), [Docker Compose](map.md#wy-docker), [CI w GitHub Actions](map.md#wy-ci), [unit:u-ci](map.md#unit:u-ci) |
 | [Wiki: czytelna strona po oddaleniu](tasks/t-wiki-widok-z-daleka.md) `t-wiki-widok-z-daleka` | Claude · widoki | high | [Przegląd projektu](map.md#mapa-przeglad) |
 | [Wiki od usług do kroków: jedna spójna wersja prototypu](tasks/t-wiki-od-uslug-do-krokow.md) `t-wiki-od-uslug-do-krokow` | Claude · widoki | high | [Przegląd projektu](map.md#mapa-przeglad) |
-| [Etap 1b: odpowiedzi narzędzi mieszczą się w kontekście agenta](tasks/t-etap1b-budzet-kontekstu.md) `t-etap1b-budzet-kontekstu` | Claude · zgodność z kodem | high | [unit:t-srv-http](map.md#unit:t-srv-http), [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules), [Agenci pracują przez MCP](map.md#z-mcp) |
-| [Błąd: zapis całego modelu po cichu usuwa założenia i kroki, których zabrakło w elemencie](tasks/t-blad-zapis-modelu-czesci-zagniezdzone.md) `t-blad-zapis-modelu-czesci-zagniezdzone` | Claude · zgodność z kodem | high | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Błąd: limit `get_task` i `get_review_brief` nie liczy dryfu założeń, kotwic, pull requestów, szkiców ani instrukcji recenzji](tasks/t-blad-budzet-zadania-cala-odpowiedz.md) `t-blad-budzet-zadania-cala-odpowiedz` | Claude · zgodność z kodem | medium | [unit:t-srv-http](map.md#unit:t-srv-http), [Agenci pracują przez MCP](map.md#z-mcp) |
 
-## To review (2)
-
-| Task | Assignee | Priority | Map elements |
-|---|---|---|---|
-| [Model: hooki sesji w Serwerze, mcp-headers z funkcjonalnością „Nagłówki MCP z tokenem”](tasks/t-model-hooki-w-serwerze.md) `t-model-hooki-w-serwerze` | Claude · zgodność z kodem | medium | [unit:u-hdr](map.md#unit:u-hdr), [unit:f-hdr-start](map.md#unit:f-hdr-start), [unit:f-hdr-prompt](map.md#unit:f-hdr-prompt), [unit:t-srv-http](map.md#unit:t-srv-http) |
-| [Błąd: ask_owner odrzuca element Systemu podany jako unit:<adres>](tasks/t-blad-pytanie-adres-unit.md) `t-blad-pytanie-adres-unit` | Claude · zgodność z kodem | low | [unit:t-srv-http](map.md#unit:t-srv-http) |
-
-## To do (64)
+## To do (83)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
@@ -84,11 +76,30 @@ Grouped by status; To do is in the order agents take the work. Each task has its
 | [Niewygoda: w zmianach szkicu zmiana jednego pola słownika pokazuje cały JSON przed i po](tasks/t-niewygoda-zmiany-szkicu-caly-json.md) `t-niewygoda-zmiany-szkicu-caly-json` |  | low | [unit:f-web-review](map.md#unit:f-web-review) |
 | [Niewygoda: założenia usługi nie da się przenieść do innej usługi](tasks/t-niewygoda-zalozenie-uslugi-przeniesienie.md) `t-niewygoda-zalozenie-uslugi-przeniesienie` |  | low | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
 | [Niewygoda: agent nie może zaproponować usunięcia zadania](tasks/t-niewygoda-agent-nie-proponuje-usuniecia.md) `t-niewygoda-agent-nie-proponuje-usuniecia` |  | low | [unit:f-web-tasks](map.md#unit:f-web-tasks) |
-| [Błąd: nowy krok bez założeń blokuje wynik zadań przy jego funkcjonalności i usłudze](tasks/t-blad-blokada-wyniku-nowy-krok.md) `t-blad-blokada-wyniku-nowy-krok` |  | high | [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
 | [Błąd: kotwica unit: w projekcie bez Systemu, w zarysie mapy i w eksporcie Markdown](tasks/t-blad-kotwica-unit-brzegi.md) `t-blad-kotwica-unit-brzegi` |  | medium | [unit:f-srv-http-claim](map.md#unit:f-srv-http-claim), [unit:f-cli-export](map.md#unit:f-cli-export) |
 | [Założenia zgodne z kodem po przeglądzie: z-przypiete, z-zmiana-zalozen, z-kod-zgodny](tasks/t-zalozenia-po-przegladzie-kotwic.md) `t-zalozenia-po-przegladzie-kotwic` |  | medium | [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules) |
+| [Niewygoda: nazwa kroku w ramce „Do ponownego sprawdzenia” otwiera Funkcje zamiast kroku](tasks/t-niewygoda-do-sprawdzenia-otwiera-funkcje.md) `t-niewygoda-do-sprawdzenia-otwiera-funkcje` |  | low | [unit:f-web-tasks](map.md#unit:f-web-tasks) |
+| [Błąd: szkicu nowego projektu nie da się otworzyć ani rozstrzygnąć w aplikacji](tasks/t-blad-szkic-nowego-projektu-bez-widoku.md) `t-blad-szkic-nowego-projektu-bez-widoku` |  | high | [unit:f-web-review](map.md#unit:f-web-review), [unit:f-web-open](map.md#unit:f-web-open) |
+| [Błąd: przypięcie do wątku, wymiany albo punktu styku otwiera „Tego elementu nie ma w modelu”](tasks/t-blad-przypiecie-do-watku-bez-strony.md) `t-blad-przypiecie-do-watku-bez-strony` |  | medium | [unit:f-web-wiki](map.md#unit:f-web-wiki), [unit:f-web-tasks](map.md#unit:f-web-tasks) |
+| [Błąd: w oknie do 800 px otwarty panel elementu zasłania przyciski paska szkicu](tasks/t-blad-pasek-szkicu-okno-do-800.md) `t-blad-pasek-szkicu-okno-do-800` |  | low | [unit:f-web-review](map.md#unit:f-web-review) |
+| [Model: scenariusz „Start sesji agenta” łączy mcp-headers z hookami z `tenetmap connect`; nieścisłości opisu hooków](tasks/t-model-scenariusz-start-sesji.md) `t-model-scenariusz-start-sesji` |  | medium | [unit:w-sesja](map.md#unit:w-sesja), [unit:u-hdr](map.md#unit:u-hdr), [unit:f-hdr-start](map.md#unit:f-hdr-start), [unit:f-hdr-prompt](map.md#unit:f-hdr-prompt) |
+| [Niewygoda: okno zadania nie odróżnia zmiany założeń przez usunięcie elementu](tasks/t-niewygoda-okno-zadania-usuniety-element.md) `t-niewygoda-okno-zadania-usuniety-element` |  | low | [unit:f-web-tasks](map.md#unit:f-web-tasks) |
+| [Błąd: Asystent w panelu przekazuje programowi planującemu całą mapę z zadaniami i historią](tasks/t-blad-asystent-cala-mapa-do-programu.md) `t-blad-asystent-cala-mapa-do-programu` |  | medium | [unit:f-srv-asst-run](map.md#unit:f-srv-asst-run) |
+| [Niewygoda: narzędzia zapisu zadań odsyłają całe zadanie z wewnętrznym claimed_assumptions](tasks/t-niewygoda-zapis-zadania-odsyla-cale-zadanie.md) `t-niewygoda-zapis-zadania-odsyla-cale-zadanie` |  | low | [unit:t-srv-http](map.md#unit:t-srv-http), [Agenci pracują przez MCP](map.md#z-mcp) |
+| [Błąd: usługa z dziewięcioma założeniami przekracza limit w `get_element_context`, z dziesięcioma na stronie `get_submap`](tasks/t-blad-budzet-usluga-z-wieloma-zalozeniami.md) `t-blad-budzet-usluga-z-wieloma-zalozeniami` |  | medium | [unit:t-srv-http](map.md#unit:t-srv-http), [Agenci pracują przez MCP](map.md#z-mcp) |
+| [Test budżetu pilnuje limitów, a nie dzisiejszych rozmiarów projektu przykładowego](tasks/t-test-budzetu-pilnuje-limitow.md) `t-test-budzetu-pilnuje-limitow` |  | medium | [unit:t-srv-http](map.md#unit:t-srv-http), [Agenci pracują przez MCP](map.md#z-mcp) |
+| [Drobne po przeglądzie etapu 1b: `review_url` w stronie listy szkiców, kursor przy zmieniającej się liście, zdania dokumentacji](tasks/t-blad-drobne-po-przegladzie-budzetu.md) `t-blad-drobne-po-przegladzie-budzetu` |  | low | [unit:t-srv-http](map.md#unit:t-srv-http), [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft), [Agenci pracują przez MCP](map.md#z-mcp) |
+| [Niewygoda: narzędzia zapisu szkicu odsyłają cały szkic, do 277 tys. znaków](tasks/t-niewygoda-zapis-szkicu-odsyla-caly-szkic.md) `t-niewygoda-zapis-szkicu-odsyla-caly-szkic` |  | low | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft), [Agenci pracują przez MCP](map.md#z-mcp) |
+| [Błąd: przepięcie zadania w toku w oknie zadania nie wstrzymuje wyniku](tasks/t-blad-blokada-wyniku-przepiecie-w-oknie-zadania.md) `t-blad-blokada-wyniku-przepiecie-w-oknie-zadania` |  | low | [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
+| [Błąd: `put_units` przyjmuje jako model całą odpowiedź `get_units` i zapisuje jej pola na korzeniu Systemu](tasks/t-blad-put-units-przyjmuje-odpowiedz-get-units.md) `t-blad-put-units-przyjmuje-odpowiedz-get-units` |  | low | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Błąd: `put_units` i `propose_unit_change` przyjmują tekst pod kluczem listy, której element jeszcze nie ma](tasks/t-blad-put-units-tekst-pod-kluczem-bez-listy.md) `t-blad-put-units-tekst-pod-kluczem-bez-listy` |  | medium | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Błąd: strona Systemu przestaje się rysować, gdy mapa trzyma tekst pod kluczem listy](tasks/t-blad-strona-systemu-tekst-w-miejscu-listy.md) `t-blad-strona-systemu-tekst-w-miejscu-listy` |  | low | [unit:f-web-wiki](map.md#unit:f-web-wiki) |
+| [Wydajność: migawka stanu liczy blokadę wyniku od nowa dla każdego zadania w toku](tasks/t-wydajnosc-migawka-stanu-blokada-wyniku.md) `t-wydajnosc-migawka-stanu-blokada-wyniku` |  | low | [unit:f-srv-http-api](map.md#unit:f-srv-http-api), [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
+| [Błąd: wynik czeka z powodu elementu, który nie zmienił tego, co wiąże zadanie](tasks/t-blad-blokada-wyniku-falszywe-wstrzymania.md) `t-blad-blokada-wyniku-falszywe-wstrzymania` |  | low | [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
+| [Test: pięć celowych usterek w zapisie modelu i blokadzie wyniku nie psuje żadnego testu](tasks/t-test-piec-usterek-po-piatym-przegladzie.md) `t-test-piec-usterek-po-piatym-przegladzie` |  | low | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft), [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
+| [Drobne po piątym przeglądzie: sygnały zapisu modelu, opis odmowy wyniku, `get_rules` z wieloma krokami](tasks/t-blad-drobne-po-piatym-przegladzie.md) `t-blad-drobne-po-piatym-przegladzie` |  | low | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft), [unit:f-srv-http-result](map.md#unit:f-srv-http-result), [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules) |
 
-## Done (58)
+## Done (67)
 
 | Task | Assignee | Priority | Map elements |
 |---|---|---|---|
@@ -150,6 +161,15 @@ Grouped by status; To do is in the order agents take the work. Each task has its
 | [Błąd: przyciski paska szkicu wychodzą poza ekran albo chowają się pod panelem](tasks/t-blad-pasek-szkicu-poza-ekranem.md) `t-blad-pasek-szkicu-poza-ekranem` | Claude · zgodność z kodem | medium | [unit:f-web-review](map.md#unit:f-web-review), [unit:f-web-wiki](map.md#unit:f-web-wiki) |
 | [Błąd: adres bez project= pyta o projekt orders, którego już nie ma](tasks/t-blad-domyslny-projekt-orders.md) `t-blad-domyslny-projekt-orders` | Claude · zgodność z kodem | low | [unit:f-web-open](map.md#unit:f-web-open), [unit:f-srv-http-api](map.md#unit:f-srv-http-api) |
 | [Menu Systemu w dwóch grupach: Architektura oraz Wiedza i zmiany](tasks/T-44.md) `T-44` | Claude · przebudowa Systemu |  | [unit:u-web](map.md#unit:u-web) |
+| [Etap 1b: odpowiedzi narzędzi mieszczą się w kontekście agenta](tasks/t-etap1b-budzet-kontekstu.md) `t-etap1b-budzet-kontekstu` | Claude · zgodność z kodem | high | [unit:t-srv-http](map.md#unit:t-srv-http), [unit:f-srv-http-rules](map.md#unit:f-srv-http-rules), [Agenci pracują przez MCP](map.md#z-mcp) |
+| [Model: hooki sesji w Serwerze, mcp-headers z funkcjonalnością „Nagłówki MCP z tokenem”](tasks/t-model-hooki-w-serwerze.md) `t-model-hooki-w-serwerze` | Claude · zgodność z kodem | medium | [unit:u-hdr](map.md#unit:u-hdr), [unit:f-hdr-start](map.md#unit:f-hdr-start), [unit:f-hdr-prompt](map.md#unit:f-hdr-prompt), [unit:t-srv-http](map.md#unit:t-srv-http) |
+| [Błąd: ask_owner odrzuca element Systemu podany jako unit:<adres>](tasks/t-blad-pytanie-adres-unit.md) `t-blad-pytanie-adres-unit` | Claude · zgodność z kodem | low | [unit:t-srv-http](map.md#unit:t-srv-http) |
+| [Błąd: nowy krok bez założeń blokuje wynik zadań przy jego funkcjonalności i usłudze](tasks/t-blad-blokada-wyniku-nowy-krok.md) `t-blad-blokada-wyniku-nowy-krok` | Claude · zgodność z kodem | high | [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
+| [Błąd: zapis całego modelu po cichu usuwa założenia i kroki, których zabrakło w elemencie](tasks/t-blad-zapis-modelu-czesci-zagniezdzone.md) `t-blad-zapis-modelu-czesci-zagniezdzone` | Claude · zgodność z kodem | high | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Aplikacja w plikach z cache i gzip, Mermaid w opisach, Architektura wyrównana w menu](tasks/T-45.md) `T-45` | Claude · przebudowa Systemu |  | [unit:u-web](map.md#unit:u-web), [unit:u-srv](map.md#unit:u-srv) |
+| [Błąd: zapis modelu czyści listę, gdy w jej miejscu jest inna wartość, i gubi listy przeniesionego kroku](tasks/t-blad-zapis-modelu-nie-lista-i-przeniesienie.md) `t-blad-zapis-modelu-nie-lista-i-przeniesienie` | Claude · zgodność z kodem | high | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft) |
+| [Błąd: wynik zadania przechodzi bez sprawdzenia po przeniesieniu kroku z założeniem i po utracie kotwicy](tasks/t-blad-blokada-wyniku-przeniesienia-i-kotwice.md) `t-blad-blokada-wyniku-przeniesienia-i-kotwice` | Claude · zgodność z kodem | medium | [unit:f-srv-http-result](map.md#unit:f-srv-http-result) |
+| [Błąd: nowa wersja szkicu odesłana z pierwszej strony odczytu po cichu usuwa pozostałe operacje](tasks/t-blad-nowa-wersja-szkicu-z-pierwszej-strony.md) `t-blad-nowa-wersja-szkicu-z-pierwszej-strony` | Claude · zgodność z kodem | high | [unit:f-srv-http-draft](map.md#unit:f-srv-http-draft), [Agenci pracują przez MCP](map.md#z-mcp) |
 
 ## Deleted
 

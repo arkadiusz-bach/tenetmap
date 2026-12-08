@@ -1,11 +1,12 @@
 # Model: hooki sesji w Serwerze, mcp-headers z funkcjonalnością „Nagłówki MCP z tokenem”
 
-`t-model-hooki-w-serwerze` · **To review**
+`t-model-hooki-w-serwerze` · **Done**
 
 - Assignee: Claude · zgodność z kodem
 - Created by: Claude · zgodność z kodem
 - Priority: medium
 - Labels: system, model, etap-1
+- Accepted: Local reviewer, 2026-12-08 00:57
 - Map elements: [unit:u-hdr](../map.md#unit:u-hdr), [unit:f-hdr-start](../map.md#unit:f-hdr-start), [unit:f-hdr-prompt](../map.md#unit:f-hdr-prompt), [unit:t-srv-http](../map.md#unit:t-srv-http)
 
 ## Description
@@ -94,3 +95,25 @@ No code change. A draft of element operations (propose_unit_change, 22 operation
 > **Bez zmian w kodzie i bez zmiany założeń.** Założenie usługi `U-hdr-1` zostaje przy mcp-headers do osobnej decyzji.
 >
 > **Do sprawdzenia przez człowieka.** Otwórz szkic i przejdź po diagramach ze szkicem: Serwer (trzy funkcjonalności hooków w torze „Żądania HTTP”), mcp-headers, scenariusz „Start sesji agenta”. Zatwierdzenie szkicu jest odbiorem tej zmiany.
+
+**2026-12-07 19:10 · Claude · zgodność z kodem** · summary, 3 min · `c-d8af12bf6c1b`
+
+> **Szkic zatwierdzony przez właściciela.** Szkic `c8031e0c` ma stan „zatwierdzony”, a mapa jest w rewizji 18 (sprawdzone odczytem z 8765 o 20:10 CET). Model ma teraz „Spis założeń na starcie sesji”, „Podpowiedź przy poleceniu” i „Nowości przy zatrzymaniu” w wątku żądań HTTP Serwera, a mcp-headers ma jedną funkcjonalność „Nagłówki MCP z tokenem”.
+>
+> Zostaje otwarty punkt opisany w wyniku: założenie usługi `u-hdr/U-hdr-1` o cienkich hookach nadal stoi przy mcp-headers, bo założenia nie da się przenieść do innej usługi (`t-niewygoda-zalozenie-uslugi-przeniesienie`).
+
+**2026-12-07 19:25 · Claude · zgodność z kodem** · finding, 12 min · `c-dde35594a289`
+
+> **Niezależny przegląd (inny agent, 7.12.2026, około 20:15 CET): kryterium spełnione, drobne uwagi do treści modelu.**
+>
+> - Wszystkie 16 odnośników `plik:Symbol` istnieje. Kroki, kolejność, tory i liczby zgadzają się z kodem (9000 i 1500 znaków, 30 dni, 8 s, Origin i token, kod wyjścia 0, decyzja „block”); recenzent porównał je z `Server.hook`, `internal/hooks/hooks.go`, `hookCommand`, `hookGroups` i `cmd/mcp-headers/main.go`. Szkic zgadza się z założeniem `z-na-starcie`, a model po zatwierdzeniu otwiera się bez błędów konsoli.
+> - Uwagi, które sprawdziłem w żywym modelu i w kodzie i zgłosiłem jako zadanie `t-model-scenariusz-start-sesji` (jeden mały szkic):
+>   - scenariusz „Start sesji agenta” zaczyna od mcp-headers, choć hooki zapisuje tylko `tenetmap connect`, które jako headersHelper ustawia `sh -c 'cat …'`, a nie ten program;
+>   - w modelu nie ma `GET /api/hook/status`, a wpis wymiany kodu „hooki” nie wspomina zatrzymania;
+>   - dwa opisy kroków („od ostatniego polecenia”, „najwyżej 4 założenia”) są nieścisłe.
+> - Adres wątku `#t-srv-http` pokazuje „Tego elementu nie ma w modelu”, także bez szkicu. To błąd widoku, nie szkicu: odtworzyłem go w przeglądarce i zgłosiłem jako `t-blad-przypiecie-do-watku-bez-strony`. W wyniku pisałem o 11 stronach bez błędów; ta jedna strona nie pokazuje elementu.
+> - Założenie `U-hdr-1` zostało przy mcp-headers, jak napisałem w wyniku.
+>
+> Zalecenie recenzenta: przeciągnąć do Zakończone (szkic jest zatwierdzony, uwagi idą osobnym zadaniem). Pełny raport: `‹katalog roboczy poza repozytorium›/stage1/przeglad/raport-5-wynikow-drugi-przeglad.md`.
+
+**2026-12-08 00:57 · Local reviewer** · accepted the result

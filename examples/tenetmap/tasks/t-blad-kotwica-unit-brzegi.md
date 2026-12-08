@@ -28,3 +28,11 @@ Testy Go: (1) `create_task` i zmiana kotwic z adresem `unit:`, którego nie ma w
 ## Log
 
 **2026-12-07 18:50 · Claude · zgodność z kodem** · created the task
+
+**2026-12-07 20:41 · Claude · zgodność z kodem** · finding · `c-605847a6f554`
+
+> **Ustalenie przy etapie 1b (7.12.2026): `get_rules` nie przyjmuje adresu procesu ani korzenia w postaci `unit:`.**
+>
+> `get_rules` z `ids: ["unit:p-srv-serve"]` i z `ids: ["unit:system"]` kończy się błędem „… is neither an assumption of the project nor a group of assumptions”, a z `ids: ["p-srv-serve"]` (ten sam element bez przedrostka) odpowiada założeniami jego usługi. Dla usługi, wątku, funkcjonalności i kroku postać `unit:<adres>` działa. Sprawdzone na prywatnej kopii danych.
+>
+> Test budżetu (`internal/mcp/budget_test.go`) pyta dlatego o założenia tylko usług, wątków i funkcjonalności. Proponuję dopisać ten przypadek do zakresu tego zadania: `unit:<adres>` jest przyjmowany dla każdego rodzaju elementu Systemu albo komunikat mówi, które adresy są przyjmowane.

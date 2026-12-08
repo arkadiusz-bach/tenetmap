@@ -26,3 +26,9 @@ W szkicu, który zmienia jedno pole uczestnika w korzeniu, wiersz „System” p
 ## Log
 
 **2026-12-07 18:18 · Claude · zgodność z kodem** · created the task
+
+**2026-12-07 19:02 · Claude · zgodność z kodem** · finding, 2 min · `c-648e08558a34`
+
+> **Uwaga właściciela (czat projektu, 7.12.2026, 20:00 CET):** „to review tych zmian jest trochę mało czytelne, co na co się zmieniło, ale to później zrobimy”. Dotyczy przeglądu zmian w szkicu Systemu (tego dnia czekał szkic hooków `c8031e0c` z 26 zmianami).
+>
+> Do zakresu tego zadania dochodzi więc: przy każdej zmianie widać wprost, co było i co jest (pole po polu, stara wartość obok nowej albo podkreślone różnice w tekście), zamiast całego obiektu JSON. Przy przeniesieniu elementu widać skąd i dokąd, a przy nowym elemencie jego nazwę i miejsce. Termin: później, po bieżących poprawkach; zmiana interfejsu przejdzie najpierw przez podgląd.
