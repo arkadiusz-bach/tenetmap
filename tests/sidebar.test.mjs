@@ -4,8 +4,7 @@ import { readFileSync } from 'node:fs';
 import { bundle } from './render.mjs';
 import { PAGES } from '../src/shell/pages.mjs';
 
-// The rows of the menu at the side (src/shell/Sidebar.jsx): one line each, the full title on hover, and the System's
-// own menu between the project's group and the knowledge.
+// The rows of the side menu stay on one line. The navigation for the selected project is between Workspace and Knowledge.
 const css = readFileSync(new URL('../src/shell/shell.css', import.meta.url), 'utf8');
 const pl = JSON.parse(readFileSync(new URL('../locales/pl.json', import.meta.url), 'utf8'));
 const rule = (selector) => {
@@ -18,9 +17,11 @@ test('a row of the side menu stays on one line and carries its full title', asyn
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
-export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, props));
+export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, {
+  ...props, renderProjectNav: (taskLink, projectLinks) => React.createElement(React.Fragment, {}, taskLink, projectLinks),
+}));
 `);
-  const markup = html({ page: 'board', projectName: 'Orders', showTriage: true, counts: { 'atlas-wiki': 128, board: 12 },
+  const markup = html({ page: 'board', showTriage: true, counts: { 'atlas-wiki': 128, board: 12 },
     onNavigate() {} });
   const rows = [...markup.matchAll(/<button title="([^"]*)" aria-label="([^"]*)"[^>]*class="nav[^"]*"><svg[\s\S]*?<\/svg><span>([^<]*)<\/span>(?:<b>(\d+)<\/b>)?/g)];
   // The System's page has no row of its own: its menu (SystemNav) comes in ready-made, and stands for it.
@@ -41,21 +42,17 @@ export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar,
   assert.equal(pl['Repository docs'], 'Dokumentacja');
 });
 
-test('the group of the project carries the project\'s full name, which its line may cut', async () => {
+test('only Workspace and Knowledge have a folding group header', async () => {
   const { html } = await bundle(`
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
 export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, props));
 `);
-  const name = 'Payments and the refunds of the marketplace in every country';
-  const markup = html({ page: 'board', projectName: name, counts: {}, onNavigate() {} });
+  const markup = html({ page: 'board', counts: {}, onNavigate() {} });
   const groups = [...markup.matchAll(/<button type="button" class="sh-side-group"([^>]*)>[\s\S]*?<span>([^<]*)<\/span><\/button>/g)]
     .map(([, attributes, text]) => [text, attributes.match(/title="([^"]*)"/)?.[1] ?? null]);
-  assert.deepEqual(groups, [['Workspace', null], [name, name], ['Knowledge', null]]);
-  // The line cuts the name with an ellipsis.
-  const label = rule('.sh-side-group span');
-  for (const part of ['overflow: hidden', 'text-overflow: ellipsis', 'white-space: nowrap']) assert.ok(label.includes(part), part);
+  assert.deepEqual(groups, [['Workspace', null], ['Knowledge', null]]);
 });
 
 test('a memory note saved in a knowledge card refreshes the count of Memory in the menu at once', () => {
@@ -78,20 +75,24 @@ test('the breadcrumb names the workspace with the side menu\'s word', () => {
   assert.equal(pl.Workspace, 'Pracownia');
 });
 
-test('the System\'s menu comes right after the project\'s group and before the knowledge', async () => {
+test('the project navigation embeds Tasks between Architecture and Scenarios', async () => {
   const { html } = await bundle(`
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
 export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, {
-  ...props, systemNav: React.createElement('section', { className: 'navgroup sys-navgroup' }, 'SYSTEM'),
+  ...props, renderProjectNav: (taskLink, others) => <section className="sys-navgroup">
+    <button>Architecture</button>{taskLink}<button>Scenarios</button>{others}
+  </section>,
 }));
 `);
-  const markup = html({ page: 'system', projectName: 'Orders', counts: {}, onNavigate() {} });
-  const project = markup.indexOf('id="sidebar-group-project"');
-  const system = markup.indexOf('sys-navgroup');
+  const markup = html({ page: 'system', counts: {}, onNavigate() {} });
+  const workspace = markup.indexOf('id="sidebar-group-workspace"');
+  const project = markup.indexOf('sys-navgroup');
   const knowledge = markup.indexOf('aria-controls="sidebar-group-knowledge"');
-  assert.ok(project > 0 && project < system && system < knowledge, 'project, System, knowledge');
-  // Folding the project's group leaves the System's menu out of the fold.
-  assert.ok(markup.indexOf('</div></div>', project) < system);
+  assert.ok(workspace > 0 && workspace < project && project < knowledge, 'workspace, project, knowledge');
+  const projectNav = markup.slice(project, knowledge);
+  assert.ok(projectNav.indexOf('Architecture') < projectNav.indexOf('>Tasks<'));
+  assert.ok(projectNav.indexOf('>Tasks<') < projectNav.indexOf('Scenarios'));
+  assert.ok(projectNav.indexOf('Scenarios') < projectNav.indexOf('>Overview<'));
 });

@@ -24,14 +24,19 @@ export function ScenarioCatalog({ scenarios, onAdd }) {
         <h3>{t('Scenarios')}</h3>
         {onAdd && <button type="button" className="btn small" onClick={onAdd}><Plus size={14} /> {t('New scenario')}</button>}
       </header>
-      {scenarios.length > 0 && (
-        <ul>{scenarios.map((scenario) => (
-          <li key={scenario.id}>
-            <a href={'#w-' + scenario.id}>{scenario.n}</a> <ElementState e={unitStates('scenario', scenario)} />
-            {typeof scenario.goal === 'string' && scenario.goal && <span>{scenario.goal}</span>}
-          </li>
-        ))}</ul>
-      )}
+      <ScenarioList scenarios={scenarios} />
     </section>
+  );
+}
+
+export function ScenarioList({ scenarios }) {
+  if (!scenarios.length) return null;
+  return (
+    <ul>{scenarios.map((scenario) => (
+      <li key={scenario.id}>
+        <a href={'#w-' + scenario.id}>{scenario.n}</a> <ElementState e={unitStates('scenario', scenario)} />
+        {typeof scenario.goal === 'string' && scenario.goal && <span>{scenario.goal}</span>}
+      </li>
+    ))}</ul>
   );
 }

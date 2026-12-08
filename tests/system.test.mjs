@@ -30,6 +30,9 @@ test('routes come from the hash, with or without the unit: prefix', () => {
   assert.equal(routeOf('#u-srv'), 'u-srv');
   assert.equal(routeOf('#unit:k-claim-2'), 'k-claim-2');
   assert.equal(routeOf('#relations'), 'relations');
+  assert.equal(routeOf('#scenarios'), 'scenarios');
+  assert.equal(routeOf('#w-flow?message=read-request&outcome=timeout'), 'w-flow');
+  assert.equal(routeOf('#features'), 'features');
   assert.equal(routeOf(''), 'overview');
   assert.equal(routeOf('#nonsense'), 'overview');
   assert.equal(routeOf('#%E0%A4%A'), 'overview');

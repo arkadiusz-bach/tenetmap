@@ -50,7 +50,7 @@ test('the registry holds every page once, in the order of the menu', () => {
   assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system']);
   // The pages of the old map are places of the System: no page of the registry, a route of the System's address.
   for (const key of ['map', 'assumptions', 'proposals', 'history']) assert.equal(pageOf(key), null, key);
-  assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['assumptions', 'proposals', 'history']);
+  assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['scenarios', 'assumptions', 'proposals', 'history']);
   assert.deepEqual(pagesOfGroup('knowledge').map((page) => page.key),
     ['kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits']);
   assert.deepEqual(pagesOfGroup('footer').map((page) => page.key), ['people', 'agents', 'settings']);

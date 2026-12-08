@@ -9,7 +9,7 @@
 // verification).
 
 export const UNIT_ANCHOR = 'unit:';
-export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features', 'history'];
+export const LIST_ROUTES = ['overview', 'services', 'relations', 'scenarios', 'assumptions', 'verification', 'proposals', 'features', 'history'];
 export const STATES = ['brak', 'zal', 'plan', 'kod'];
 /** The life states of an element, from the first thought to the end. */
 export const LIVES = ['idea', 'planned', 'building', 'live', 'retired'];

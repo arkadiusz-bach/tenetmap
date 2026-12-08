@@ -1661,13 +1661,22 @@ dialog.sys-edit p.sys-err {
   font-size: 13px;
 }
 
-/* The menu of the System: Architecture, shown as an icon when the menu is collapsed and the tree hides. */
-.sys-railonly {
-  display: none;
+.sys-architecture-link {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.sys-architecture-link > .nav {
+  flex: 1;
+  min-width: 0;
+}
+.sys-architecture-link .sys-architecture-toggle {
+  width: 28px;
+  min-height: 28px;
 }
 @media (min-width: 901px) {
-  .rail-compact .sys-railonly {
-    display: flex;
+  .rail-compact .sys-architecture-link .sys-architecture-toggle {
+    display: none;
   }
 }
 .sys-navsub {

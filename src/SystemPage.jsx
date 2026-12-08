@@ -11,12 +11,12 @@ import {
   unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
   assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
 } from './system.mjs';
-import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
+import { WORK_LENSES, workIndex, workLens, workMarks } from './workMarks.mjs';
 import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import ScenarioMessage from './ScenarioMessage.jsx';
-import { ScenarioCatalog, ScenarioIntent } from './ScenarioIntent.jsx';
+import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
 import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
 import { diagramLevel, enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
@@ -948,15 +948,14 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
 const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
 
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskLink, projectLinks }) {
   const { ix, data } = useUnits(pid);
   const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
-  const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
-  const hasFeatures = (data?.units?.features || []).length > 0;
+  const [open, setOpen] = useState(() => new Set());
   const c = counts(ix);
   const cur = active ? route : null;
   // A click stays in the app; Ctrl, Cmd or the middle button opens the address in a new tab.
@@ -972,8 +971,9 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       if (ev.button === 1) window.open(systemHref(pid, route), '_blank', 'noopener');
     },
   });
-  const item = (r, Icon, label, n, cls = '') => (
-    <button key={r} type="button" className={'nav sys-nav' + (cls ? ' ' + cls : '') + (cur === r ? ' active' : '')} title={label} aria-label={label} {...follow(r)}>
+  const item = (r, Icon, label, n, selected = cur === r) => (
+    <button key={r} type="button" className={'nav sys-nav' + (selected ? ' active' : '')}
+      title={label} aria-label={label} aria-current={selected ? 'page' : undefined} {...follow(r)}>
       <Icon size={18} />
       <span>{label}</span>
       {n > 0 && <b>{n}</b>}
@@ -981,6 +981,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   );
   const rows = useMemo(() => structureRows(ix), [ix]);
   const current = currentRow(rows, cur);
+  const treeOpen = open.has('root');
   // The branches above the open page open with it; a branch closed by hand stays closed until the page changes.
   useEffect(() => {
     if (!current) return;
@@ -996,6 +997,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
     requestAnimationFrame(() => document.querySelector('.sys-structure [aria-current="location"]')?.scrollIntoView({ block: 'nearest' }));
   }, [current]);
   const visible = rows.filter((r) => {
+    if (r.key === 'root') return false;
     for (let p = r.parent; p; p = rows.find((x) => x.key === p)?.parent) if (!open.has(p)) return false;
     return true;
   });
@@ -1005,11 +1007,19 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
     return n;
   });
   return (
-    <section className="navgroup sys-navgroup" aria-label={t('System')}>
-      <small>{t('Architecture').toLocaleUpperCase()}</small>
-      {item('overview', LayoutGrid, t('Architecture'), 0, 'sys-railonly')}
-      {data && rows.length > 0 && (
-        <section className="sidebar-explorer sys-structure" aria-label={t('Structure')}>
+    <section className="navgroup sys-navgroup" aria-label={t('Project')}>
+      <div className="sys-architecture-link">
+        {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current))}
+        {data && rows.length > 1 && (
+          <button type="button" className="sidebar-tree-toggle sys-architecture-toggle" aria-expanded={treeOpen}
+            aria-controls="sidebar-architecture-tree"
+            aria-label={(treeOpen ? t('Collapse') : t('Expand')) + ' · ' + t('Structure')} onClick={() => toggle('root')}>
+            {treeOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+      {data && rows.length > 1 && (
+        <section id="sidebar-architecture-tree" className="sidebar-explorer sys-structure" hidden={!treeOpen} aria-label={t('Structure')}>
           <div className="sidebar-map-tree">
             <div className="sidebar-explorer-panel">
               <ul aria-label={t('Structure')}>
@@ -1017,9 +1027,8 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
                   const hasChildren = rows.some((x) => x.parent === r.key);
                   const expanded = open.has(r.key);
                   const taskCount = r.address ? tasksAt(ix, tasks, r.address, true).length : 0;
-                  const entry = r.address ? work.get(r.address)
-                    : rows.filter((x) => x.parent === r.key).reduce((acc, x) => mergeWork(acc, work.get(x.address)), null);
-                  const dim = lit && !(r.address ? lit.has(r.address) : rows.some((x) => x.parent === r.key && lit.has(x.address)));
+                  const entry = work.get(r.address);
+                  const dim = lit && !lit.has(r.address);
                   const Icon = r.icon;
                   return (
                     <li key={r.key} className={'sidebar-tree-item' + (dim ? ' sys-dim' : '')} style={{ '--tree-indent': Math.min(r.depth, 6) * 9 + 'px' }}>
@@ -1032,7 +1041,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
                         ) : <span aria-hidden="true" className="sidebar-tree-toggle-space" />}
                         <button type="button" className="sidebar-tree-name" title={r.label}
                           aria-current={current === r.key ? 'location' : undefined}
-                          {...(r.address ? follow(r.address) : { onClick: () => toggle(r.key) })}>
+                          {...follow(r.address)}>
                           {r.color ? <i className="sys-dot" aria-hidden="true" style={{ background: r.color }} /> : <Icon size={14} aria-hidden="true" />}
                           <span>{r.label}</span>
                         </button>
@@ -1050,8 +1059,10 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
           </div>
         </section>
       )}
+      {taskLink}
+      {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
+      {projectLinks}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-      {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
       <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
@@ -1061,9 +1072,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   );
 }
 
-// The rows of the tree of the System in order: the overview of services as its root, the main view of the System, with
-// the services, their threads, functions and steps under it, then the flows (exchanges step by step). It is the first part of
-// the System's menu and the one tree of its canvas.
+// The architecture tree shows the services and the execution contexts and steps they own.
 function structureRows(ix) {
   const rows = [{ key: 'root', depth: 0, label: t('Architecture'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
@@ -1090,12 +1099,6 @@ function structureRows(ix) {
       }
     }
   }
-  if (ix.scenarios.length) {
-    rows.push({ key: 'w:', parent: 'root', depth: 1, label: t('Flows'), icon: ArrowLeftRight });
-    for (const w of ix.scenarios)
-      rows.push({ key: 'w:' + w.id, parent: 'w:', depth: 2, label: w.n, icon: ListOrdered, address: 'w-' + w.id,
-        count: (w.m || []).length, countTitle: t('Steps') });
-  }
   return rows;
 }
 
@@ -1107,9 +1110,7 @@ function currentRow(rows, route) {
   if (!m) return null;
   const [, k, id] = m;
   if (k === 'k') return rows.some((r) => r.key === 'k:' + route) ? 'k:' + route : 'f:' + id.replace(/-\d+$/, '');
-  if (k === 'f' || k === 'w' || k === 'u') return rows.find((r) => r.address === route)?.key || null;
-  if (k === 't' || k === 'p') return rows.find((r) => r.address === route)?.key || null;
-  return null;
+  return rows.find((r) => r.address === route)?.key || null;
 }
 
 // ---------- the panel at the right: the selected element or the page, its assumptions and tasks
@@ -2040,7 +2041,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       onReload={() => { setEdit(null); forgetUnits(pid); }} />
   );
   // A scenario can describe behavior before the project has any services.
-  if (!ix.services.length && !onScenario && !['proposals', 'history', 'assumptions', 'relations'].includes(route))
+  if (!ix.services.length && !onScenario && !['proposals', 'history', 'assumptions', 'relations', 'scenarios', 'features'].includes(route))
     return (
       <>
         <SystemStart pid={pid} name={ix.units.project?.name || project?.name} assumptions={ix.project.assumptions || []} tasks={tasks || []}
@@ -2156,7 +2157,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: s.n,
         lead: messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
-        crumbs: [['overview', t('Architecture')], ['relations', t('Scenarios')]],
+        crumbs: [['overview', t('Architecture')], ['scenarios', t('Scenarios')]],
         full: messages.length > 0,
         body: !messages.length ? (
           <section aria-label={t('Scenario details')}>
@@ -2216,14 +2217,24 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       stepsTitle: t('Services'),
       page: listPage('services', t('Services'), t('All services, data stores, shared parts and external systems.')),
     };
+  } else if (route === 'scenarios') {
+    pg = {
+      title: t('Scenarios'),
+      body: (
+        <div className="sys-scenario-catalog">
+          {ix.scenarios.length ? <ScenarioList scenarios={ix.scenarios} /> : <p>{t('No scenario yet.')}</p>}
+        </div>
+      ),
+      steps: [],
+      page: listPage('scenarios', t('Scenarios'), ''),
+    };
   } else if (route === 'relations') {
     pg = {
       title: t('Relations between services'),
       lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
-      tools: <ScenarioCatalog scenarios={ix.scenarios} onAdd={addScenario} />,
       body: (
         <table className="sys-table">
-          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Flows')}</th><th className="num">{t('Tasks')}</th></tr></thead>
+          <thead><tr><th>{t('From')}</th><th /><th>{t('To')}</th><th>{t('Protocol')}</th><th>{t('What it sends')}</th><th>{t('Scenarios')}</th><th className="num">{t('Tasks')}</th></tr></thead>
           <tbody>
             {ix.exchanges.map((x) => (
               <tr key={x.id} className={'clk' + (sel === x.id ? ' selr' : '')} onClick={() => setSel(x.id)}>
@@ -2239,8 +2250,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           </tbody>
         </table>
       ),
-      steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
-      stepsTitle: t('Flows'),
+      steps: [],
       page: listPage('relations', t('Relations'), t('{exchanges} relations between services and {scenarios} flows, each an exchange step by step.', c)),
     };
   } else if (route === 'assumptions') {
@@ -2502,7 +2512,14 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const compactReview = (onScenario && messages.some((m) => m.detail)) || activeMessage;
   const toolButtons = (
     <>
-      {route === 'overview' && <a className="btn small" href="#relations"><ListOrdered size={15} /> {t('Scenarios')}</a>}
+      {route === 'scenarios' && (
+        <>
+          {(ix.units.features || []).length > 0 && <a className="btn small" href="#features">{t('Product functions')}</a>}
+          {addScenario && <button type="button" className="btn small primary" onClick={addScenario}>
+            <Plus size={14} /> {t('New scenario')}
+          </button>}
+        </>
+      )}
       {onScenario && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
         onChange={(messageId, outcomeId) => {
           setSel(null);
@@ -2514,7 +2531,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           <ListOrdered size={15} /> <span className="sys-tool-label">{orderLabel}</span>
         </button>
       )}
-      {!panel && (
+      {!panel && route !== 'scenarios' && (
         <button type="button" className="btn small" onClick={() => setPanel(true)} aria-label={t('Panel')} title={t('Show the panel (key \\)')}>
           <PanelRightOpen size={15} /> <span className="sys-tool-label">{t('Panel')}</span>
         </button>
@@ -2602,12 +2619,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
                   </nav>
                 )}
                 <h2 className="sys-title">{pg.title}</h2>
-                <p className="sys-lead">{lead}</p>
+                {(pg.lead || pg.entry) && <p className="sys-lead">{lead}</p>}
               </div>
               <div className="sys-tools">{toolButtons}</div>
             </div>
             {pg.tools}
-            {!onScenario && <>
+            {!onScenario && route !== 'scenarios' && <>
               <div className="sys-lens">
                 <WorkLens value={lens} lenses={lenses} onChange={setLens} />
               </div>

@@ -5,9 +5,8 @@ import { anchorAddress, isUnitAnchor, routeOf } from '../system.mjs';
 // and the menu at the side, the command menu, the shortcuts and the top bar read their names, groups and keys from
 // here. Tested in tests/pages.test.mjs.
 //
-// group: where the menu at the side lists the page: top (above the groups), workspace, project (the group under
-// the project's name), system (the System's own menu, SystemNav of src/SystemPage.jsx, right after the project's
-// group), knowledge, footer. scope: workspace for a page about the whole workspace (the top bar then names no
+// group: where the menu lists the page: top, workspace, project, system (the Architecture and its places,
+// rendered with the project links by SystemNav), knowledge, footer. scope: workspace for a page about the whole workspace (the top bar then names no
 // project), project for a page of the current project. shortcut: G and a letter.
 export const PAGES = [
   { key: 'inbox', group: 'top', scope: 'workspace', title: t('Inbox'), shortcut: 'g i' },
@@ -37,6 +36,7 @@ const BY_KEY = new Map(PAGES.map((page) => [page.key, page]));
 // The places of the System (src/SystemPage.jsx) that were pages of the old project map, by the route of the System
 // (the hash of its address): the shell opens them on the System page, two with G and a letter.
 export const SYSTEM_PLACES = [
+  { route: 'scenarios', title: t('Scenarios') },
   { route: 'assumptions', title: t('Assumptions') },
   { route: 'proposals', title: t('Proposals'), shortcut: 'g r' },
   { route: 'history', title: t('History'), shortcut: 'g h' },

@@ -152,7 +152,7 @@ test('G and a letter: one letter per page, as the plan gives them', () => {
 
 test('the pages of the old map are places of the System, in the command menu of a project', () => {
   const { byId, calls } = commandsFor();
-  assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['assumptions', 'proposals', 'history']);
+  assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['scenarios', 'assumptions', 'proposals', 'history']);
   for (const { route, title } of SYSTEM_PLACES) {
     const item = byId.get('system:' + route);
     assert.equal(item.title, title);
@@ -162,7 +162,7 @@ test('the pages of the old map are places of the System, in the command menu of 
     assert.ok(item.keywords.includes(pageTitle('system')), route);
     item.run();
   }
-  assert.deepEqual(calls, [['openSystem', 'assumptions'], ['openSystem', 'proposals'], ['openSystem', 'history']]);
+  assert.deepEqual(calls, [['openSystem', 'scenarios'], ['openSystem', 'assumptions'], ['openSystem', 'proposals'], ['openSystem', 'history']]);
   for (const page of ['map', 'assumptions', 'proposals', 'history']) assert.equal(byId.has('go:' + page), false, page);
   // A workspace without projects has no System to open.
   assert.equal([...commandsFor({ projects: [] }).byId.keys()].some((id) => id.startsWith('system:')), false);

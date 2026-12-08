@@ -862,10 +862,10 @@ function App() {
       </>
     );
   }
-  // openProject of pageProps: that page of another project (its overview by default) with its parameters, as a new
+  // openProject of pageProps: that page of another project (its architecture by default) with its parameters, as a new
   // entry of the browser's history, so Back returns to where the user was. The current project is openPage; a
   // project the workspace does not have is left alone.
-  function openProject(projectId, key = 'overview', params = {}) {
+  function openProject(projectId, key = 'system', params = {}) {
     if (projectId === pid) {
       openPage(key, params);
       return;
@@ -948,7 +948,6 @@ function App() {
         compact={compact}
         mobileOpen={menu}
         emptyWorkspace={emptyWorkspace}
-        projectName={publishedProject.name}
         showTriage={Boolean(publishedProject.board?.triage) || publishedProject.tasks.some((task) => task.status === 'triage')}
         counts={{
           inbox: inbox?.counts?.[pid],
@@ -963,10 +962,11 @@ function App() {
         }}
         projectSwitcher={<ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />}
-        systemNav={!emptyWorkspace && pid && (
-          <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
-            active={page === 'system'} onOpen={openSystem} />
-        )}
+        renderProjectNav={pid ? (taskLink, projectLinks) => (
+          <SystemNav key={pid} pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions}
+            members={members} me={me} active={page === 'system'} onOpen={openSystem}
+            taskLink={taskLink} projectLinks={projectLinks} />
+        ) : undefined}
         userMenu={<UserMenu name={me} initials={initials(me)}
           role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}
           onSettings={() => setOpenModal('user-settings')} onProfile={() => navigate('people')} />}
