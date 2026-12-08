@@ -288,6 +288,17 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 	return update(out, "nodes", nodes, "edges", edges, "tasks", tasks), nil
 }
 
+// questionsAround is what the name of the list of questions and of its total take in the answer about an element.
+const questionsAround = 60
+
+// withQuestions puts the questions about an element into the answer that reads it. They take what the element and
+// the lists around it left of the budget of an answer, and none beside an element that left no room: the answer
+// then says only how many there are, and list_questions with element_id has them.
+func withQuestions(result py.Dict, questions []any) py.Dict {
+	store.Within(result, "questions", questions, store.QuestionsBudget, store.ReadBudget-store.Size(result)-questionsAround)
+	return result
+}
+
 // page is the part of a list the caller asks for.
 func page(a py.Dict) store.Page {
 	return store.Page{Limit: a.Value("limit"), Cursor: a.Value("cursor")}
@@ -407,8 +418,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		store.Shorten(result, "questions", questions, store.QuestionsBudget) // the rest: list_questions with element_id
-		return result, nil
+		return withQuestions(result, questions), nil
 	case "list_work":
 		owner := arg("owner")
 		if py.Truthy(arg("mine")) {
