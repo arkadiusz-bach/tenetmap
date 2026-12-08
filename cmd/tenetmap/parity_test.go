@@ -21,17 +21,29 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
 )
 
 var goBinary string
 
+// systemPath is the PATH of the program under test: the system's programs without the agent CLIs.
+var systemPath string
+
 func TestMain(m *testing.M) {
+	syscall.Umask(0o022) // the records hold the modes of the files the program writes, and those follow the umask
 	dir, err := os.MkdirTemp("", "tenetmap-go-")
 	if err != nil {
 		panic(err)
 	}
+	systemPath = filepath.Join(dir, "path")
+	if err := os.Mkdir(systemPath, 0o777); err != nil {
+		panic(err)
+	}
+	paritytest.SystemPath(systemPath)
 	goBinary = filepath.Join(dir, "tenetmap")
 	build := exec.Command("go", "build", "-o", goBinary, ".")
 	build.Stderr = os.Stderr
@@ -279,7 +291,7 @@ func execute(t *testing.T, sc scenario, d dirs, url string, program []string, f 
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = d.work
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + d.work, "XDG_CONFIG_HOME=" + d.config,
+	cmd.Env = []string{"PATH=" + systemPath, "HOME=" + d.work, "XDG_CONFIG_HOME=" + d.config,
 		"TZ=Europe/Warsaw", "LANG=C.UTF-8", "PYTHONIOENCODING=utf-8", "TENETMAP_URL=" + url}
 	for _, e := range sc.env {
 		cmd.Env = append(cmd.Env, strings.ReplaceAll(e, "{server}", url))

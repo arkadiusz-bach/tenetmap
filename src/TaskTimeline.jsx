@@ -1,18 +1,18 @@
-import React, { useState } from 'react';
-import { REVIEW_STAGES, TASK_EVENTS, VERDICTS, mentionStates } from './team.mjs';
-import { PRIORITY_NAMES } from './taskBoard.mjs';
+import React, { useMemo, useRef, useState } from 'react';
+import { mentionStates, sinceText } from './team.mjs';
+import { Avatar } from './TaskFields.jsx';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import { language, t } from './i18n.mjs';
+import { usePage } from './shell/PageContext.jsx';
+import InlineEditor from './tasks/InlineEditor.jsx';
+import { FIELD_NAMES, eventContext, eventDetail, eventName, fieldValue, statusAfter, statusChangeText } from './tasks/eventText.mjs';
 import './taskTimeline.css';
 
-const STATUS = {
-  todo: t('To do'),
-  in_progress: t('In progress'),
-  blocked: t('Blocked'),
-  review: t('To review'),
-  done: t('Done'),
-};
+// The names of the fields and their values as the history shows them (src/tasks/eventText.mjs), for the proposed
+// changes of a task too (src/TaskProposals.jsx).
+export { FIELD_NAMES, fieldValue as shown };
+
 const COMMENT_KINDS = {
   comment: t('Comment'),
   progress: t('Progress'),
@@ -20,8 +20,6 @@ const COMMENT_KINDS = {
   decision: t('Decision'),
   summary: t('Summary'),
 };
-const AFTER = { task_created: 'todo', task_claimed: 'in_progress', task_result: 'review', task_accepted: 'done',
-  task_changes_requested: 'in_progress' };
 const when = (time) => (time ? new Date(time).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 // Working time from the history: the periods in the state “In progress” (until now while the task goes on)
@@ -35,7 +33,7 @@ export function workTime(events, now = Date.now()) {
       reported += e.minutes || 0;
       continue;
     }
-    const after = e.after || AFTER[e.event];
+    const after = statusAfter(e);
     if (!after || !e.time) continue;
     const at = Date.parse(e.time);
     if (since !== null) active += at - since;
@@ -58,49 +56,6 @@ export function timelineEvents(history, taskIds) {
   return (history || []).filter((e) => e.task_id && ids.has(e.task_id) && (e.event.startsWith('task_') || e.event.startsWith('question_')));
 }
 
-export const FIELD_NAMES = {
-  label: t('title'),
-  description: t('description'),
-  criteria: t('acceptance criterion'),
-  owner: t('assignee'),
-  reviewer: t('reviewer'),
-  anchors: t('map elements'),
-  depends: t('prerequisites'),
-  priority: t('priority'),
-  labels: t('labels'),
-  checklist: t('checklist'),
-  start: t('start'),
-  due: t('due date'),
-  pulls: t('pull requests'),
-};
-
-// An old or a new value of a field in the history of edits.
-export function shown(field, value) {
-  if (value == null || value === '' || (Array.isArray(value) && !value.length)) return '—';
-  if (field === 'priority') return PRIORITY_NAMES[value] || value;
-  return Array.isArray(value) ? value.join(', ') : String(value);
-}
-
-function entryText(e) {
-  if (e.event === 'task_checked') return (e.done ? '☑ ' : '☐ ') + e.text;
-  if (e.event === 'task_agent_review')
-    return ['**' + (REVIEW_STAGES[e.stage] || e.stage) + ': ' + (VERDICTS[e.verdict] || e.verdict) + '.** ' + e.summary,
-      ...(e.findings || []).map((item) => '- ' + item)].join('\n');
-  if (e.event === 'task_edited')
-    return (e.fields || [])
-      .map((f) => {
-        const change = e.before_after?.[f];
-        const name = FIELD_NAMES[f] || f;
-        return change ? name + ': ' + shown(f, change[0]) + ' → ' + shown(f, change[1]) : name;
-      })
-      .join('; ');
-  if (e.event === 'task_change_proposed')
-    return [(e.fields || []).map((f) => FIELD_NAMES[f] || f).join(', '), e.reason].filter(Boolean).join(': ');
-  if (e.event === 'task_change_accepted' || e.event === 'task_change_rejected')
-    return [t('by {name}', { name: e.author }), e.note].filter(Boolean).join(': ');
-  return e.comment || e.note || e.feedback || (e.event === 'task_result' ? e.result : '') || e.question || e.answer;
-}
-
 // One entry. Comments with an ID can be answered, and their author (me) can correct or delete them.
 const MENTION_NAMES = {
   open: t('waiting'),
@@ -115,12 +70,14 @@ const MENTION_HINTS = {
   done: (name) => t('{name} handled it without a reply.', { name }),
 };
 
-function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
+function Entry({ e, ctx, taskLabel, onTask, me, actions, replies = [], mentions }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const after = e.after || AFTER[e.event];
+  const editButton = useRef(null);
+  const after = statusAfter(e);
   const comment = e.event === 'task_comment';
-  const text = entryText(e);
+  const text = eventDetail(e, ctx);
+  const change = comment ? '' : statusChangeText(e);
   const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at;
   async function save() {
     const value = draft.trim();
@@ -132,13 +89,8 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
       <i className={'tl-dot ' + (after || '')} aria-hidden="true" />
       <div>
         <div className="tl-head">
-          <b>{comment ? (e.reply_to ? t('Reply') : COMMENT_KINDS[e.kind] || t('Comment')) : TASK_EVENTS[e.event] || e.event}</b>
-          {!comment && e.before && after && e.before !== after && (
-            <span className="tl-change">{STATUS[e.before] || e.before} → {STATUS[after] || after}</span>
-          )}
-          {!comment && !e.before && after && e.event !== 'task_updated' && (
-            <span className="tl-change">→ {STATUS[after] || after}</span>
-          )}
+          <b>{comment ? (e.reply_to ? t('Reply') : COMMENT_KINDS[e.kind] || t('Comment')) : eventName(e)}</b>
+          {change && <span className="tl-change">{change}</span>}
         </div>
         {taskLabel && (
           <button type="button" className="tl-task" onClick={() => onTask?.(e.task_id)}>{taskLabel(e.task_id)}</button>
@@ -146,13 +98,14 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
         {e.deleted_at ? (
           <p className="tl-text tl-deleted">{t('Comment deleted')}</p>
         ) : editing ? (
-          <div className="tl-edit">
+          <InlineEditor className="tl-edit" onCancel={() => setEditing(false)} returnTo={editButton}
+            dirty={draft.trim() !== (e.comment || '').trim()}>
             <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} />
             <div className="tl-actions">
               <button type="button" className="btn small primary" disabled={!draft.trim()} onClick={save}>{t('Save')}</button>
               <button type="button" className="btn small" onClick={() => setEditing(false)}>{t('Cancel')}</button>
             </div>
-          </div>
+          </InlineEditor>
         ) : (
           text && <Markdown className="tl-text">{text}</Markdown>
         )}
@@ -174,14 +127,14 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
           )}
           {own && !editing && (
             <>
-              <button type="button" className="tl-act" onClick={() => { setDraft(e.comment); setEditing(true); }}>{t('Edit')}</button>
+              <button ref={editButton} type="button" className="tl-act" onClick={() => { setDraft(e.comment); setEditing(true); }}>{t('Edit')}</button>
               <button type="button" className="tl-act danger" onClick={() => actions.remove(e)}>{t('Delete')}</button>
             </>
           )}
         </small>
         {replies.length > 0 && (
           <ol className="task-timeline tl-replies">
-            {replies.map((r, i) => <Entry key={r.comment_id || i} e={r} me={me} actions={actions} mentions={mentions} />)}
+            {replies.map((r, i) => <Entry key={r.comment_id || i} e={r} ctx={ctx} me={me} actions={actions} mentions={mentions} />)}
           </ol>
         )}
       </div>
@@ -189,13 +142,110 @@ function Entry({ e, taskLabel, onTask, me, actions, replies = [], mentions }) {
   );
 }
 
-// The work log: changes of state and comments of agents, the newest on top.
+// One entry in the activity pane: comments stand out as clean cards with the author's avatar,
+// while status and field changes stay compact one-line notes so the conversation stays easy to scan.
+function ChatEntry({ e, ctx, me, members, actions, replies = [], mentions, isReply = false }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const editButton = useRef(null);
+  const after = statusAfter(e);
+  const comment = e.event === 'task_comment';
+  // The one-line events show their detail as plain text; a comment is Markdown.
+  const text = eventDetail(e, ctx, { plain: !comment });
+  const own = comment && actions && e.comment_id && e.actor === me && !e.deleted_at;
+  async function save() {
+    const value = draft.trim();
+    if (!value) return;
+    if (await actions.edit(e, value)) setEditing(false);
+  }
+  if (!comment) {
+    const statusDelta = statusChangeText(e);
+    return (
+      <li className="cu-event">
+        <i className={'cu-event-dot ' + (after || '')} aria-hidden="true" />
+        <div className="cu-event-body">
+          <span className="cu-event-line">
+            <b>{e.actor}</b>{' '}
+            <span>{eventName(e)}</span>
+            {statusDelta && <span className="cu-event-delta">{statusDelta}</span>}
+          </span>
+          {text && <div className="cu-event-detail">{text}</div>}
+        </div>
+        <time title={when(e.time)}>{e.time ? sinceText(e.time) : ''}</time>
+      </li>
+    );
+  }
+  const kindBadge = !e.reply_to && e.kind && e.kind !== 'comment' ? COMMENT_KINDS[e.kind] : null;
+  return (
+    <li className={'cu-comment' + (isReply ? ' is-reply' : '')}>
+      <div className="cu-comment-head">
+        <Avatar name={e.actor} members={members} size={isReply ? 20 : 24} />
+        <strong className="cu-comment-author">{e.actor}</strong>
+        {kindBadge && <span className={'cu-comment-kind ' + e.kind}>{kindBadge}</span>}
+        {e.minutes > 0 && <span className="cu-comment-min">{duration(e.minutes)}</span>}
+        <time title={when(e.time)}>
+          {e.time ? sinceText(e.time) : ''}
+          {e.edited_at && !e.deleted_at ? ' · ' + t('edited') : ''}
+        </time>
+      </div>
+      {e.deleted_at ? (
+        <p className="cu-comment-body tl-deleted">{t('Comment deleted')}</p>
+      ) : editing ? (
+        <InlineEditor className="tl-edit" onCancel={() => setEditing(false)} returnTo={editButton}
+          dirty={draft.trim() !== (e.comment || '').trim()}>
+          <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} />
+          <div className="tl-actions">
+            <button type="button" className="btn small primary" disabled={!draft.trim()} onClick={save}>{t('Save')}</button>
+            <button type="button" className="btn small" onClick={() => setEditing(false)}>{t('Cancel')}</button>
+          </div>
+        </InlineEditor>
+      ) : (
+        text && <Markdown className="cu-comment-body">{text}</Markdown>
+      )}
+      {mentions?.get(e.comment_id)?.length > 0 && (
+        <span className="tl-mentions">
+          {mentions.get(e.comment_id).map(([name, state]) => (
+            <span key={name} className={'tl-mention ' + state} title={MENTION_HINTS[state]?.(name)}>
+              @{name} · {MENTION_NAMES[state] || state}
+            </span>
+          ))}
+        </span>
+      )}
+      {!editing && !e.deleted_at && (own || (actions && e.comment_id && !e.reply_to)) && (
+        <div className="cu-comment-actions">
+          {actions && e.comment_id && !e.reply_to && (
+            <button type="button" className="tl-act" onClick={() => actions.reply(e)}>{t('Reply')}</button>
+          )}
+          {own && (
+            <>
+              <button ref={editButton} type="button" className="tl-act" onClick={() => { setDraft(e.comment); setEditing(true); }}>{t('Edit')}</button>
+              <button type="button" className="tl-act danger" onClick={() => actions.remove(e)}>{t('Delete')}</button>
+            </>
+          )}
+        </div>
+      )}
+      {replies.length > 0 && (
+        <ol className="cu-replies">
+          {replies.map((r, i) => (
+            <ChatEntry key={r.comment_id || i} e={r} ctx={ctx} me={me} members={members} actions={actions} mentions={mentions} isReply />
+          ))}
+        </ol>
+      )}
+    </li>
+  );
+}
+
+// The work log: changes of state and comments of agents, the newest on top (or oldest-to-newest in chat variant).
 // taskLabel shows which task an entry belongs to (the view of a map element with many tasks).
 // me and actions ({reply, edit, remove}) turn on replies and corrections of one's own comments; replies show
-// under the comment they answer, oldest first.
-export default function TaskTimeline({ events, taskLabel, onTask, limit = 20, me = null, actions = null }) {
+// under the comment they answer, oldest first. project names the cycles, milestones, tasks and map elements in the
+// texts of the entries (src/tasks/eventText.mjs); the page's project (usePage) when not given.
+export default function TaskTimeline({ events, taskLabel, onTask, limit = 20, me = null, actions = null, variant = 'default', members = [], project = null }) {
   const [all, setAll] = useState(false);
-  if (!events.length) return <p className="muted">{t('No entries.')}</p>;
+  const page = usePage();
+  const source = project || page.project;
+  const ctx = useMemo(() => (source ? eventContext(source) : null), [source]);
+  if (!events.length) return <p className="muted cu-empty">{t('No entries.')}</p>;
   const ids = new Set(events.map((e) => e.comment_id).filter(Boolean));
   const replies = new Map();
   for (const e of events) {
@@ -204,14 +254,34 @@ export default function TaskTimeline({ events, taskLabel, onTask, limit = 20, me
       replies.get(e.reply_to).push(e);
     }
   }
-  const ordered = events.filter((e) => !(e.reply_to && ids.has(e.reply_to))).reverse();
+  const roots = events.filter((e) => !(e.reply_to && ids.has(e.reply_to)));
   const mentions = mentionStates(events);
+  if (variant === 'chat') {
+    const hidden = all ? 0 : Math.max(0, roots.length - limit);
+    const shown = hidden > 0 ? roots.slice(hidden) : roots;
+    return (
+      <>
+        {hidden > 0 && (
+          <button type="button" className="textbtn tl-more" onClick={() => setAll(true)}>
+            {t('Show older entries ({count})', { count: hidden })}
+          </button>
+        )}
+        <ol className="cu-feed">
+          {shown.map((e, i) => (
+            <ChatEntry key={e.comment_id || i} e={e} ctx={ctx} me={me} members={members} actions={actions}
+              replies={replies.get(e.comment_id) || []} mentions={mentions} />
+          ))}
+        </ol>
+      </>
+    );
+  }
+  const ordered = [...roots].reverse();
   const shown = all ? ordered : ordered.slice(0, limit);
   return (
     <>
       <ol className="task-timeline">
         {shown.map((e, i) => (
-          <Entry key={e.comment_id || i} e={e} taskLabel={taskLabel} onTask={onTask} me={me} actions={actions}
+          <Entry key={e.comment_id || i} e={e} ctx={ctx} taskLabel={taskLabel} onTask={onTask} me={me} actions={actions}
             replies={replies.get(e.comment_id) || []} mentions={mentions} />
         ))}
       </ol>

@@ -457,7 +457,7 @@ main {
   padding: 5px;
 }
 .btn.danger {
-  color: #bc4452;
+  color: var(--danger-ink);
 }
 .listicon {
   width: 32px;
@@ -468,20 +468,8 @@ main {
   flex: none;
 }
 .listicon {
-  background: #eaf0ff;
-  color: #4068d1;
-}
-.purple {
-  background: #f1edfc;
-  color: #8056c4;
-}
-.orange {
-  background: #fff1df;
-  color: #af712d;
-}
-.green {
-  background: #e4f4ed;
-  color: #348867;
+  background: var(--info-bg);
+  color: var(--info-ink);
 }
 .board,
 .listboard {
@@ -1004,25 +992,27 @@ h4 b,
   border-radius: 50%;
   background: currentColor;
 }
+/* The state pairs of the theme (src/atlas/theme.css), a tint and its ink in each theme; the status colours
+   (--st-*) are made for icons and dots, and as text on their own tint they would read poorly in the light theme. */
 .status.approved,
 .status.done {
-  background: #e0f3e8;
-  color: #2c7952;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
 }
 .status.pending,
 .status.review,
 .status.changes_requested {
-  background: #fff0d4;
-  color: #905d11;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 .status.in_progress {
-  background: #e3edff;
-  color: #356ac7;
+  background: var(--info-bg);
+  color: var(--info-ink);
 }
 .status.rejected,
 .status.blocked {
-  background: #fae3e6;
-  color: #aa4555;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
 }
 .tasklist {
   display: grid;

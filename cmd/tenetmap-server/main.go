@@ -21,9 +21,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
+	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
 	"github.com/arkadiusz-bach/tenetmap/internal/server"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
 func main() {
@@ -56,6 +60,8 @@ func main() {
 		os.Exit(2)
 	}
 	s := server.New(*root, *port)
+	mcp.EnableAtlasTools()
+	hooks.Knowledge = mcp.SessionKnowledge
 	if err := s.Init(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, "tenetmap-server:", err)
 		os.Exit(1)
@@ -66,6 +72,7 @@ func main() {
 		os.Exit(1)
 	}
 	pulls.Start()
+	team.StartIterationCloser()
 	fmt.Printf("Tenetmap: %s\nMCP: %s/mcp\n", s.Origin, s.Origin)
 	httpServer := &http.Server{Handler: s, ReadHeaderTimeout: 30 * time.Second}
 	stop := make(chan os.Signal, 1)
@@ -80,5 +87,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "tenetmap-server:", err)
 		os.Exit(1)
 	}
+	atlas.CloseDefault()
 	store.Close()
 }

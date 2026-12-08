@@ -1,0 +1,107 @@
+import React from 'react';
+import { AtSign, FilePen, GitBranch, ListChecks, MessageCircleQuestion, ShieldCheck } from 'lucide-react';
+import { t, tn } from '../i18n.mjs';
+import { pendingProposals } from '../taskBoard.mjs';
+import { VERDICTS, currentReview, waitsFor } from '../team.mjs';
+import { PullChip } from '../PullRequests.jsx';
+import { unfinishedPrerequisites } from './status.mjs';
+
+// The number of changes and comments by others on a task since this browser last opened it. seen is {since, tasks}:
+// when the counting started, and when each task was last opened.
+export function newsCount(history, task, seen, me) {
+  const since = seen.tasks[task.id] || seen.since;
+  let count = 0;
+  for (const e of history) if (e.task_id === task.id && e.actor !== me && String(e.time || '') > since) count += 1;
+  return count;
+}
+
+// The times of the events by others on each task, read once per history rather than once per row: task_id -> times.
+export function newsIndex(history, me) {
+  const index = new Map();
+  for (const e of history || []) {
+    if (!e.task_id || e.actor === me) continue;
+    const times = index.get(e.task_id);
+    if (times) times.push(String(e.time || ''));
+    else index.set(e.task_id, [String(e.time || '')]);
+  }
+  return index;
+}
+
+const EMPTY = [];
+
+// The signals of a task that ask for attention, as small chips: a result that waits for the viewer, proposed
+// changes, a result sent back for changes, assumptions to check again, an agent's review, the pull request,
+// unfinished prerequisites of a task in To do, the checklist, news since this browser last opened the task, agents
+// asked by name and open questions. Most tasks have none, so a row or a card stays quiet. ctx: {me, byId, pulls,
+// news (newsIndex), seen, mentioned (task_id -> names), asked (task_id -> open questions)}.
+export default function TaskSignals({ task, ctx, checklist = false }) {
+  const items = [];
+  if (waitsFor(task, ctx.me)) items.push(<span key="you" className="board-chip you">{t('Waits for you')}</span>);
+  const proposals = pendingProposals(task);
+  if (proposals > 0) {
+    items.push(
+      <span key="proposals" className="board-chip you" title={t('Proposed changes')}>
+        <FilePen size={11} aria-hidden="true" /> {tn('{count} proposal', '{count} proposals', proposals)}
+      </span>,
+    );
+  }
+  if (task.status === 'in_progress' && task.review_feedback) items.push(<span key="fix" className="board-chip fix">{t('Changes')}</span>);
+  if (task.rules_drift?.length > 0) items.push(<span key="drift" className="board-chip drift">{t('To check')}</span>);
+  const review = currentReview(task);
+  if (review) {
+    items.push(
+      <span key="review" className={'board-chip review ' + review.verdict}
+        title={t('Agent review by {name}: {summary}', { name: review.reviewer, summary: review.summary })}>
+        <ShieldCheck size={11} aria-hidden="true" /> {VERDICTS[review.verdict]}
+      </span>,
+    );
+  }
+  const pull = ctx.pulls?.[task.id];
+  if (pull) items.push(<PullChip key="pull" pulls={pull} />);
+  if (task.status === 'todo' && task.depends?.length) {
+    const unmet = unfinishedPrerequisites(task, ctx.byId);
+    if (unmet.length) {
+      items.push(
+        <span key="wait" className="board-chip wait" title={t('Waits for: {tasks}', { tasks: unmet.join(', ') })}>
+          <GitBranch size={11} aria-hidden="true" /> {t('waits for {count}', { count: unmet.length })}
+        </span>,
+      );
+    }
+  }
+  if (checklist && task.checklist?.length > 0) {
+    const done = task.checklist.filter((item) => item.done).length;
+    items.push(
+      <span key="check" className={'board-chip check' + (done === task.checklist.length ? ' full' : '')} title={t('Checklist')}>
+        <ListChecks size={11} aria-hidden="true" /> {done}/{task.checklist.length}
+      </span>,
+    );
+  }
+  if (ctx.seen && ctx.news) {
+    const since = ctx.seen.tasks[task.id] || ctx.seen.since;
+    const count = (ctx.news.get(task.id) || EMPTY).filter((time) => time > since).length;
+    if (count) {
+      items.push(
+        <span key="news" className="board-chip news" title={t('Changes and comments by others since you last opened the task')}>
+          {tn('{count} new', '{count} new', count)}
+        </span>,
+      );
+    }
+  }
+  const asked = ctx.mentioned?.get(task.id);
+  if (asked?.length) {
+    items.push(
+      <span key="mentions" className="board-chip ask" title={t('Waits for an answer from {names}', { names: [...new Set(asked)].join(', ') })}>
+        <AtSign size={11} aria-hidden="true" /> {asked.length}
+      </span>,
+    );
+  }
+  const questions = ctx.asked?.get(task.id) || 0;
+  if (questions > 0) {
+    items.push(
+      <span key="questions" className="board-chip ask" title={tn('{count} open question', '{count} open questions', questions)}>
+        <MessageCircleQuestion size={11} aria-hidden="true" /> {questions}
+      </span>,
+    );
+  }
+  return items.length ? <span className="tv-signals">{items}</span> : null;
+}

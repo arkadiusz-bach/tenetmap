@@ -26,6 +26,7 @@ import {
 import AgentUsage from './AgentUsage.jsx';
 import Trans from './Trans.jsx';
 import { t } from './i18n.mjs';
+import { useConfirm } from './shell/ConfirmDialog.jsx';
 import './agentAccess.css';
 
 export const AgentAccessIcon = KeyRound;
@@ -306,6 +307,7 @@ export default function AgentAccessPage() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
+  const [confirmDialog, askToConfirm] = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -413,15 +415,20 @@ export default function AgentAccessPage() {
             onLogin={() => act('/api/agents/login', { provider: provider.id }, setLogin)}
             onCancel={() => act('/api/agents/login/cancel', {}, setLogin)}
             onRefresh={load}
-            onLogout={() => {
-              if (window.confirm(t('Sign {name} out on the server?', { name: provider.name })))
-                act('/api/agents/logout', { provider: provider.id }, setStatus);
+            onLogout={async () => {
+              const yes = await askToConfirm({
+                title: t('Sign {name} out on the server?', { name: provider.name }),
+                confirmLabel: t('Sign out'),
+                danger: true,
+              });
+              if (yes) act('/api/agents/logout', { provider: provider.id }, setStatus);
             }}
           />
         ))}
       </div>
 
       <AgentUsage />
+      {confirmDialog}
     </section>
   );
 }

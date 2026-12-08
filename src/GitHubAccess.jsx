@@ -3,6 +3,7 @@ import { ArrowUpRight, KeyRound, RefreshCw, Trash2 } from 'lucide-react';
 import Trans from './Trans.jsx';
 import { repoNote } from './pulls.mjs';
 import { language, t, tn } from './i18n.mjs';
+import { useConfirm } from './shell/ConfirmDialog.jsx';
 import './pullRequests.css';
 
 const NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new';
@@ -31,6 +32,7 @@ export default function GitHubAccess({ projectId, api, disabled, repos, stamp })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [confirmDialog, askToConfirm] = useConfirm();
   const read = useRef(() => {});
   const listed = JSON.stringify(repos || []);
 
@@ -77,9 +79,13 @@ export default function GitHubAccess({ projectId, api, disabled, repos, stamp })
       setNote(t('GitHub accepted the token. It is saved.'));
     });
   }
-  function remove() {
-    if (window.confirm(t('Remove the token? Tenetmap will then read only public repositories.')))
-      act({ action: 'token', token: '' }, () => setNote(t('The token is removed.')));
+  async function remove() {
+    const yes = await askToConfirm({
+      title: t('Remove the token? Tenetmap will then read only public repositories.'),
+      confirmLabel: t('Remove the token'),
+      danger: true,
+    });
+    if (yes) act({ action: 'token', token: '' }, () => setNote(t('The token is removed.')));
   }
   const off = busy || disabled;
   const minutes = view ? Math.round(view.interval / 60) : 0;
@@ -200,14 +206,15 @@ export default function GitHubAccess({ projectId, api, disabled, repos, stamp })
           <details className="github-help">
             <summary>{t('How a pull request finds its task')}</summary>
             <ul>
-              <li>{t('Its title or the name of its branch holds the task ID, for example “T-12: retry the payment” or the branch t-12-retry.')}</li>
-              <li>{t('Its description has a line that names the task: “Task: T-12”.')}</li>
+              <li>{t('Its title or the name of its branch holds the task ID, for example “ORD-12: retry the payment” or the branch ord-12-retry.')}</li>
+              <li>{t('Its description has a line that names the task: “Task: ORD-12”.')}</li>
               <li>{t('Someone pins it in the task, or the assignee gives its address with the result.')}</li>
             </ul>
             <p>{t('In a public repository the first two count only for pull requests of people who may push to it, because anyone can open a pull request there. A merged pull request closes no task: you still accept the result.')}</p>
           </details>
         </>
       )}
+      {confirmDialog}
     </section>
   );
 }

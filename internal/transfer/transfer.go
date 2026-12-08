@@ -8,6 +8,7 @@ package transfer
 
 import (
 	"context"
+	"slices"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -400,7 +401,108 @@ func checkProject(ctx context.Context, value any) (py.Dict, error) {
 	if _, err := objects(ctx, orDefault(project, "questions", []any{}), "questions"); err != nil {
 		return nil, err
 	}
+	if err := checkPlanning(ctx, project); err != nil {
+		return nil, err
+	}
+	if err := checkBoard(ctx, project); err != nil {
+		return nil, err
+	}
 	return project, nil
+}
+
+// checkBoard checks the project options and counters on the board as the app writes them, so an import never shows
+// an option the server does not apply: key matches store.ProjectKey, the other store.ProjectOptions are true or
+// false, and each of store.BoardCounters is a whole number of at least 0. A document without a board, or without one
+// of them, passes.
+func checkBoard(ctx context.Context, project py.Dict) error {
+	value, ok := project.Get("board")
+	if !ok {
+		return nil
+	}
+	board, isObject := value.(py.Dict)
+	if !isObject || board == nil {
+		return invalid(ctx, "The export file has an invalid structure.")
+	}
+	if key, ok := board.Get("key"); ok {
+		if s, isText := key.(string); !isText || !store.ProjectKey.MatchString(s) {
+			return invalid(ctx, "A project key has 1 to 7 capital letters or digits and starts with a letter.")
+		}
+	}
+	for _, option := range store.ProjectOptions {
+		if option == "key" {
+			continue // a text, checked above
+		}
+		if v, ok := board.Get(option); ok {
+			if _, isBool := v.(bool); !isBool {
+				return invalid(ctx, "The option {name} is true or false.", i18n.P{"name": option})
+			}
+		}
+	}
+	for _, counter := range store.BoardCounters {
+		if v, ok := board.Get(counter); ok {
+			if n, whole := py.Int(v); !whole || n < 0 {
+				return invalid(ctx, "The board counter {name} is a whole number of at least 0.", i18n.P{"name": counter})
+			}
+		}
+	}
+	return nil
+}
+
+// checkPlanning checks the shapes of the planning data: cycles, milestones, the about card, status updates and saved
+// views. Each is optional, so a document from before they existed passes unchanged. A completed cycle's closed record
+// is an object that tells at least when the cycle was completed (at), since the app reads any closed record as a
+// completed cycle.
+func checkPlanning(ctx context.Context, project py.Dict) error {
+	date := func(v any) bool {
+		_, err := store.TaskDate(ctx, v, "date")
+		return err == nil
+	}
+	text := func(v any) bool {
+		s, ok := v.(string)
+		return ok && py.Strip(s) != ""
+	}
+	oneOf := func(v any, options []string) bool {
+		s, ok := v.(string)
+		return ok && slices.Contains(options, s)
+	}
+	lists := []struct {
+		field string
+		valid func(item py.Dict) bool
+	}{
+		{"cycles", func(c py.Dict) bool {
+			_, numbered := c.Value("number").(int64)
+			if closed, ok := c.Get("closed"); ok {
+				if record, isObject := closed.(py.Dict); !isObject || !text(record.Value("at")) {
+					return false
+				}
+			}
+			return numbered && date(c.Value("start")) && date(c.Value("end"))
+		}},
+		{"milestones", func(m py.Dict) bool { return text(m.Value("name")) }},
+		{"updates", func(u py.Dict) bool { return oneOf(u.Value("health"), store.UpdateHealth) && text(u.Value("text")) }},
+		{"views", func(v py.Dict) bool { return text(v.Value("name")) && oneOf(v.Value("layout"), store.ViewLayouts) }},
+	}
+	for _, l := range lists {
+		value, ok := project.Get(l.field)
+		if !ok {
+			continue
+		}
+		items, err := indexed(ctx, value, l.field)
+		if err != nil {
+			return err
+		}
+		for _, k := range items.Keys() {
+			if !l.valid(items.Value(k).(py.Dict)) {
+				return invalid(ctx, "The export file has an invalid structure.")
+			}
+		}
+	}
+	if about, ok := project.Get("about"); ok {
+		if _, isObject := about.(py.Dict); !isObject {
+			return invalid(ctx, "The export file has an invalid structure.")
+		}
+	}
+	return nil
 }
 
 func draft(ctx context.Context, d py.Dict, projectID string) (py.Dict, error) {

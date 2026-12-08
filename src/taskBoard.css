@@ -1,98 +1,6 @@
-.task-board {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
-.board-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.board-search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 220px;
-  max-width: 340px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--muted);
-}
-.board-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  padding: 7px 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-}
-.board-search button {
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-}
-.board-columns {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(230px, 1fr);
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  align-items: start;
-}
-.board-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-height: calc(100vh - 220px);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--soft);
-}
-.board-column h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-}
-.board-column ul {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1;
-  min-height: 56px;
-  margin: 0;
-  padding: 10px;
-  list-style: none;
-  overflow-y: auto;
-}
-.board-owner {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  color: var(--muted);
-}
-.board-owner span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.board-owner.none {
-  font-style: italic;
-}
+/* The chips and fields of tasks that the Tasks page, the task window and the other lists share, and the parts of
+   the Tasks page that open under its bar: the trash, the work-in-progress limits and the window of a decision. The
+   page's own layout (the bar, the list, the board) is under tv- in src/tasks/tasks.css. */
 .board-chip {
   display: inline-flex;
   align-items: center;
@@ -110,152 +18,6 @@
   background: var(--warnbg);
   color: var(--warnink);
 }
-.board-column-empty {
-  list-style: none;
-  margin: 0;
-  padding: 14px 12px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.board-more {
-  margin: 0 10px 10px;
-  padding: 6px;
-  border-radius: 6px;
-  color: var(--accent);
-  font-size: 12px;
-}
-.board-more:hover {
-  background: var(--surface);
-}
-.board-empty {
-  max-width: 560px;
-}
-@media (max-width: 760px) {
-  .board-columns {
-    grid-auto-columns: minmax(240px, 82vw);
-    scroll-snap-type: x mandatory;
-  }
-  .board-column {
-    scroll-snap-align: start;
-    max-height: none;
-  }
-}
-
-/* Cards: a button that opens the task, and the menu of quick actions in the corner. */
-.board-card {
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04);
-  cursor: grab;
-}
-.board-card:hover,
-.board-card:focus-within {
-  border-color: var(--accent);
-}
-.board-card.dragging {
-  opacity: 0.4;
-}
-.board-card.waiting {
-  border-left: 3px solid var(--accent);
-}
-.board-card.p-urgent {
-  border-left: 3px solid var(--prio-urgent);
-}
-.board-card-open {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 9px 30px 9px 10px;
-  color: var(--ink);
-  text-align: left;
-  cursor: inherit;
-}
-.board-card-open strong {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.board-card-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 16px;
-}
-.board-card-id {
-  color: var(--muted);
-  font-size: 11px;
-  font-family: ui-monospace, monospace;
-}
-.board-card-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.board-card-anchor {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-.board-card-anchor span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.board-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-}
-.board-card-age {
-  margin-left: auto;
-  color: var(--dim);
-}
-.board-card-menu {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  color: var(--muted);
-  opacity: 0;
-}
-.board-card:hover .board-card-menu,
-.board-card:focus-within .board-card-menu,
-.board-card-menu[aria-expanded='true'] {
-  opacity: 1;
-}
-.board-card-menu:hover {
-  background: var(--soft);
-  color: var(--ink);
-}
-@media (hover: none) {
-  .board-card-menu {
-    opacity: 1;
-  }
-}
-.board-owner {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  max-width: 100%;
-  color: var(--muted);
-}
-.board-owner .none {
-  font-style: italic;
-}
 .board-chip.fix {
   background: var(--warnbg);
   color: var(--warnink);
@@ -264,300 +26,46 @@
   background: var(--accentbg);
   color: var(--accent);
 }
-
-/* Menu of a card */
-.card-menu {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 236px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
-  cursor: default;
-  font-size: 12px;
+.board-chip.check.full {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
 }
-.card-menu > button,
-.card-menu-row button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  color: var(--ink);
-  text-align: left;
-}
-.card-menu > button:hover,
-.card-menu-row button:hover:not(:disabled) {
-  background: var(--soft);
-}
-.card-menu button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.card-menu .danger-item {
-  color: var(--danger, #b4232c);
-}
-.card-menu-section,
-.card-menu-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 8px 6px;
-  color: var(--muted);
-}
-.card-menu-field select {
-  width: 100%;
-}
-.card-menu-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--ink);
-  font-size: 11px;
-}
-.status-chip i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.status-chip.in_progress i { background: #356ac7; }
-.status-chip.blocked i { background: #aa4555; }
-.status-chip.review i { background: #c98a1b; }
-.status-chip.done i { background: #2c7952; }
-.status-chip:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-.card-menu-row {
-  display: flex;
-  gap: 2px;
-}
-.card-menu-row button {
-  flex: 1;
-}
-
-/* Dragging */
-.board-column.over {
-  border-color: var(--accent);
-  background: var(--accentbg);
-}
-.board-column.over.refuse {
-  border-color: var(--line);
-  background: var(--soft);
-}
-.board-drop-line {
-  height: 3px;
-  margin: -4px 0;
-  border-radius: 2px;
+.board-chip.news {
   background: var(--accent);
-  list-style: none;
-}
-.board-drop-note {
-  margin: 8px 10px 0;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: var(--warnbg);
-  color: var(--warnink);
-  font-size: 11px;
-}
-.board-drop-note.ok {
-  background: #e0f3e8;
-  color: #2c7952;
-}
-.board-notice {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--warnline);
-  border-radius: 8px;
-  background: var(--warnbg);
-  color: var(--warnink);
-  font-size: 13px;
-}
-
-/* Adding a task */
-.board-column-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.board-add-btn {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  color: var(--muted);
-}
-.board-add-btn:hover {
-  background: var(--surface);
-  color: var(--accent);
-}
-.board-add {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 10px 10px 0;
-  padding: 8px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.board-add > input,
-.board-add select,
-.tpicker input {
-  width: 100%;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-}
-.board-add-row {
-  display: flex;
-  gap: 6px;
-}
-.board-add-row select {
-  flex: 1;
-}
-
-/* Rows, view switch, list */
-.board-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.board-quick .workchip {
-  padding: 4px 9px;
-}
-.board-view {
-  display: inline-flex;
-  margin-left: auto;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  overflow: hidden;
-}
-.board-view button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 28px;
-  color: var(--muted);
-}
-.board-view button.sel {
-  background: var(--accentbg);
-  color: var(--accent);
-}
-.board-lanes {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-}
-.board-lanes.grouped .board-column {
-  max-height: none;
-}
-.board-lane-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 6px;
-  font-size: 13px;
-}
-.board-lane-title small {
-  color: var(--muted);
-  font-weight: 400;
-}
-.board-lane-title .count,
-.board-column .count {
-  color: var(--muted);
-  font-weight: 500;
-}
-.board-list-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.board-list {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.board-list th,
-.board-list td {
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-.board-list td:nth-child(3) {
-  white-space: normal;
-  min-width: 220px;
-}
-.board-list td:nth-child(3) .board-chip {
-  margin-left: 6px;
-}
-.board-list th {
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--surface);
   font-weight: 600;
 }
-.board-list th button {
-  color: inherit;
-  font: inherit;
+.board-chip.due.today,
+.board-chip.due.soon {
+  background: var(--warnbg);
+  color: var(--warnink);
 }
-.board-list tr.sel td {
-  background: var(--accentbg);
+.board-chip.due.overdue {
+  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
+  color: var(--danger-ink);
+  font-weight: 600;
 }
-.board-list .pick {
-  width: 28px;
+.board-chip.review.ok {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
 }
-.board-bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--accent);
-  border-radius: 9px;
-  background: var(--accentbg);
-  font-size: 13px;
+.board-chip.review.concerns {
+  background: var(--warnbg);
+  color: var(--warnink);
 }
-.board-bulk input {
-  width: 150px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
+.board-chip.review.blocking {
+  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
+  color: var(--danger-ink);
+  font-weight: 600;
 }
+
 .board-decision {
   width: min(520px, calc(100vw - 32px));
+  padding: 20px 22px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
-}
-.board-decision {
-  padding: 20px 22px;
 }
 .board-decision p {
   margin: 0 0 10px;
@@ -666,6 +174,17 @@
   flex-direction: column;
   gap: 4px;
 }
+.tpicker input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
 .tpicker-chosen {
   display: flex;
   flex-wrap: wrap;
@@ -721,54 +240,6 @@
   color: var(--muted);
   font-size: 10px;
 }
-
-.board-tools select {
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-}
-.card-menu select,
-.board-bulk select {
-  padding: 5px 7px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-}
-.board-heads {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-.board-heads .board-column {
-  max-height: none;
-}
-.board-heads .board-column h3 {
-  border-bottom: 0;
-}
-.board-heads .board-add {
-  margin-bottom: 10px;
-}
-.board-column.compact {
-  background: transparent;
-  border-style: dashed;
-}
-.board-column.compact ul {
-  min-height: 44px;
-}
-.board-lanes.grouped {
-  gap: 10px;
-}
-.board-lane {
-  padding-top: 4px;
-  border-top: 1px solid var(--line);
-}
 .tchecklist-edit {
   display: flex;
   flex-direction: column;
@@ -804,46 +275,10 @@
 .tchecklist-row button:hover:not(:disabled) {
   background: var(--soft);
 }
-.board-chip.check.full {
-  background: #e0f3e8;
-  color: #2c7952;
-}
-.board-chip.news {
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-.board-notice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.board-notice .textbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-}
-.board-trash-btn,
-.board-help-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 12px;
-}
-.board-help-btn {
-  padding: 5px 7px;
-}
-.board-trash-btn.sel {
-  border-color: var(--accent);
-  color: var(--accent);
-}
+
+/* The trash and the work-in-progress limits, opened from the menu of the Tasks page. */
 .board-trash {
+  margin: 8px 16px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -875,73 +310,11 @@
 .board-trash li .btn {
   margin-left: auto;
 }
-.board-keys td {
-  padding: 4px 12px 4px 0;
-  font-size: 13px;
-}
-.board-keys kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--soft);
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-}
-.board-card-open:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
-
-/* Due days, limits, compact cards and saved views. */
-.board-chip.due.today,
-.board-chip.due.soon {
-  background: var(--warnbg);
-  color: var(--warnink);
-}
-.board-chip.due.overdue {
-  background: color-mix(in srgb, #e0443a 16%, transparent);
-  color: #d0392f;
-  font-weight: 600;
-}
-.board-column .count.over {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, #e0443a 16%, transparent);
-  color: #d0392f;
-  font-weight: 600;
-}
-.board-card.slim .board-card-open {
-  gap: 3px;
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-.board-card.slim .board-card-id {
-  display: none;
-}
-.board-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 7px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--muted);
-}
-.board-icon-btn.sel {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.board-views {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-}
 .board-limits {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin: 8px 16px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -965,17 +338,4 @@
 }
 .board-limits-grid input {
   width: 90px;
-}
-.board-chip.review.ok {
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-  color: var(--green);
-}
-.board-chip.review.concerns {
-  background: var(--warnbg);
-  color: var(--warnink);
-}
-.board-chip.review.blocking {
-  background: color-mix(in srgb, #e0443a 16%, transparent);
-  color: #d0392f;
-  font-weight: 600;
 }

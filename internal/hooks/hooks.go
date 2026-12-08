@@ -4,12 +4,13 @@
 // before each user prompt. The command posts the hook's own JSON (session_id, prompt, ...) here and prints the
 // reply, which the agent receives as context:
 //
-//   - session-start: the binding rules index (fits the hook output caps). Remembers the map revision for the
-//     session.
+//   - session-start: the binding rules index (fits the hook output caps), the project's plan (current cycle, next
+//     milestone, latest status update) when it has one, and with Atlas the titles of the notes and pages pinned for
+//     every agent. Remembers the map revision for the session.
 //   - prompt: the rules that changed on the map since the revision this session last saw, with their full text,
 //     and the rules that clearly match the prompt's words (check_change). Empty otherwise. A session that never got
 //     the index (the map was down when it started, or the repository was connected later) gets it with its first
-//     prompt.
+//     prompt, with the plan and the pinned knowledge a start gives.
 //
 // Both also list comments that call agents by @name and wait for an answer: all open ones at the start, then the
 // ones written since the session's previous prompt.
@@ -51,6 +52,10 @@ const (
 )
 
 var clientRe = regexp.MustCompile(`^[a-z0-9-]{1,20}$`)
+
+// Knowledge, when set, is what the project's agents and owner keep for every agent (the pinned notes and pages of
+// Atlas), which SessionStart adds after the index. The server sets it when Atlas is on; nil adds nothing.
+var Knowledge func(ctx context.Context, projectID string) string
 
 const (
 	changed = "WARNING: the project's binding rules on the map changed during this session. " +
@@ -218,15 +223,38 @@ func SessionStart(ctx context.Context, projectID string, payload any, clientName
 	if err != nil {
 		return "", err
 	}
-	limit := IndexChars
-	if mentions != "" {
-		limit -= py.Len(mentions) + 2
+	plan, knowledge, err := startBlocks(ctx, projectID)
+	if err != nil {
+		return "", err
 	}
-	rules := store.RulesMarkdown(ctx, data, baseURL, limitArg(limit))
-	if mentions != "" {
-		return rules + "\n\n" + mentions, nil
+	return withIndex(ctx, data, baseURL, "", IndexChars, plan, mentions, knowledge), nil
+}
+
+// startBlocks are what a session learns at its start after the rules index: the project's plan and the knowledge
+// kept for every agent, each "" when there is none. A late start (Prompt) gets them too.
+func startBlocks(ctx context.Context, projectID string) (plan, knowledge string, err error) {
+	if plan, err = planBlock(ctx, projectID); err != nil {
+		return "", "", err
 	}
-	return rules, nil
+	if Knowledge != nil {
+		knowledge = Knowledge(ctx, projectID)
+	}
+	return plan, knowledge, nil
+}
+
+// withIndex is intro, the rules index and then the blocks that are not empty, a blank line apart, within room
+// characters: the blocks stay whole and the index shrinks to leave them room.
+func withIndex(ctx context.Context, data py.Dict, baseURL, intro string, room int, blocks ...string) string {
+	kept := []string{}
+	limit := room - py.Len(intro)
+	for _, block := range blocks {
+		if block != "" {
+			kept = append(kept, block)
+			limit -= py.Len(block) + 2
+		}
+	}
+	index := store.RulesMarkdown(ctx, data, baseURL, limitArg(limit))
+	return intro + strings.Join(append([]string{index}, kept...), "\n\n")
 }
 
 // limitArg passes a limit to RulesMarkdown and CheckMarkdown, where 0 means none: Python's limit of 0 or less cuts
@@ -318,13 +346,17 @@ func Prompt(ctx context.Context, projectID string, payload any, clientName, base
 	}
 	var output []string
 	if seen == nil {
-		// The start hook failed (the map was down) or the session predates the connection.
+		// The start hook failed (the map was down) or the session predates the connection: the session gets what a
+		// start gives, the index, the plan and the knowledge.
 		data, err := store.ProjectRules(ctx, projectID, store.RulesQuery{})
 		if err != nil {
 			return "", err
 		}
-		intro := i18n.T(ctx, late) + "\n\n"
-		output = append(output, intro+store.RulesMarkdown(ctx, data, baseURL, limitArg(room-py.Len(intro))))
+		plan, knowledge, err := startBlocks(ctx, projectID)
+		if err != nil {
+			return "", err
+		}
+		output = append(output, withIndex(ctx, data, baseURL, i18n.T(ctx, late)+"\n\n", room, plan, knowledge))
 		if err := remember(ctx, projectID, s, c, data.Value("revision"), true); err != nil {
 			return "", err
 		}

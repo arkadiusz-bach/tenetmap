@@ -1128,7 +1128,7 @@ function ElementHistory({ pid, address, revision }) {
 }
 
 // One assumption in the panel: the whole text, why, its state and level, where it stands, its tasks and history.
-function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, onEdit }) {
+function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, onEdit, extras }) {
   const place = a.at !== 'overview' ? describe(ix, a.at) : null;
   const pinned = (tasks || []).filter((task) =>
     (task.anchors || []).some((x) => (a.level === 'project' ? x === a.id : anchorAddress(x) === a.at)));
@@ -1192,6 +1192,7 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
       ) : (
         <div className="sys-place">{t('No tasks are pinned here.')}</div>
       )}
+      {extras && a.level === 'project' && a.id && extras(a.id, 'rule')}
       {revision != null && (
         <details className="sys-history-box" open>
           <summary>{a.level === 'project' ? t('History of the assumption') : t('History of the element')}</summary>
@@ -1202,7 +1203,10 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
   );
 }
 
-function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields }) {
+// extras(id, kind) is what the app adds about an element or an assumption of the project (its knowledge and its
+// anchors in the code; kind is 'element' or 'rule'): an element of the System is a node or an edge of the map with its
+// address as its id.
+function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
   const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
@@ -1239,7 +1243,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
               <X size={15} />
             </button>
           </div>
-          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} onEdit={onEditAssumption} />
+          <AssumptionDetails ix={ix} pid={pid} revision={revision} a={picked} tasks={tasks} onOpenTask={onOpenTask} onSelect={onSelect} onEdit={onEditAssumption} extras={extras} />
         </div>
       </aside>
     );
@@ -1467,6 +1471,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           ))}
         </>
       )}
+      {extras && e.address && /^[uftkxws]-/.test(e.address) && extras(e.address, 'element')}
       {e.address && /^[uftkxws]-/.test(e.address) && revision != null && (
         <details className="sys-history-box">
           <summary>{t('History of the element')}</summary>
@@ -1819,7 +1824,7 @@ function DraftChanges({ ix, changes, onPick }) {
 }
 
 // ---------- the page
-export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate }) {
+export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate, elementExtras = null }) {
   // The open editor: of an assumption or a product function (T-28), {kind, node} or {kind, f}; of the assumptions or
   // the fields of an element of the System, {kind, address}; null when closed.
   const [edit, setEdit] = useState(null);
@@ -1883,9 +1888,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   }, [data]);
   useEffect(() => {
     const key = (ev) => {
+      // A key the app's shell has handled (it prevents its default), such as Ctrl+\ for the side menu or the Escape
+      // that closes the task window, is not the panel's.
+      if (ev.defaultPrevented) return;
       if (ev.target.closest('input,textarea,select,[contenteditable="true"]')) return;
       if (ev.key === '\\') togglePanel();
-      else if (ev.key === 'Escape' && !document.querySelector('.modal, [role="dialog"]')) setPanel(false);
+      else if (ev.key === 'Escape' && !document.querySelector('.modal, [role="dialog"], dialog[open], .sidebar.mobile-open')) setPanel(false);
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -2426,7 +2434,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       </main>
       {panel && (
         <Panel ix={ix} pid={pid} revision={data.source === 'map' ? data.revision : null} page={pg.page} sel={sel} tasks={tasks} members={members} busy={busy} onClose={() => setSel(null)} onSelect={selectAt}
-          onOpenTask={onOpenTask} onCreateTask={onCreateTask}
+          onOpenTask={onOpenTask} onCreateTask={onCreateTask} extras={elementExtras}
           onEditAssumption={canEdit ? (id) => setEdit({ kind: 'assumption', node: project.nodes.find((n) => n.id === id) }) : null}
           onEditElement={canEdit ? (address, title) => setEdit({ kind: 'element', address, title }) : null}
           onEditFields={canEdit ? (address) => setEdit({ kind: 'fields', address }) : null} />

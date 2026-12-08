@@ -1,0 +1,810 @@
+/* The task lists. Colours come from the theme's variables only, so both themes work.
+
+   One row of a task list (src/tasks/TaskRow.jsx): 36 px high, the focused row on --hover with a 2 px bar on the
+   left, the ID in 11.5 px mono, chips as 11 px pills. Every class of the row starts with tk-row or tk-; the pages
+   that use the row add their own classes below this block, under their own prefix. */
+.tk-row {
+  --tk-depth: 0;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-left: calc(var(--tk-depth) * 20px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.tk-row:hover {
+  background: var(--hover);
+}
+.tk-row.selected {
+  background: var(--sidebar-active);
+}
+.tk-row.focused {
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+.tk-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 100%;
+  padding-left: 8px;
+}
+.tk-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  accent-color: var(--ink);
+}
+.tk-row:hover .tk-check input,
+.tk-row:focus-within .tk-check input,
+.tk-row.selected .tk-check input {
+  opacity: 1;
+}
+.tk-cell {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+.tk-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+  border-radius: 0;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+.tk-check + .tk-cell .tk-open {
+  padding-left: 8px;
+}
+.tk-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tk-id {
+  flex: none;
+  min-width: 52px;
+  color: var(--muted);
+  font: 11.5px 'IBM Plex Mono', ui-monospace, monospace;
+  white-space: nowrap;
+}
+.tk-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-title.closed {
+  color: var(--muted);
+}
+.tk-title.canceled {
+  text-decoration: line-through;
+}
+.tk-fill {
+  flex: 1 1 auto;
+  min-width: 8px;
+}
+.tk-open .tlabel {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-more {
+  flex: none;
+  color: var(--dim);
+  font-size: 11px;
+}
+.tk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  max-width: 140px;
+  height: 20px;
+  padding: 0 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-chip.full {
+  color: var(--ok-ink);
+}
+.tk-due {
+  flex: none;
+  min-width: 44px;
+  color: var(--dim);
+  font-size: 11.5px;
+  text-align: right;
+  white-space: nowrap;
+}
+.tk-due.today,
+.tk-due.soon {
+  color: var(--warn-ink);
+}
+.tk-due.overdue {
+  color: var(--st-blocked);
+}
+.tk-open .tavatar {
+  flex: none;
+}
+.tk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tk-trailing {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 100%;
+  padding-right: 8px;
+}
+
+/* The Tasks page (src/TaskBoard.jsx and its parts in src/tasks/): the bar of tabs and tools, the chips of the
+   filters, the bar of selected tasks, the list and the board. Every class starts with tv-; the cells of the board
+   keep board-column, which the tests read. Colours come from the theme's variables only. */
+.listboard:has(> .tv-page) {
+  padding: 0;
+  overflow: clip;
+}
+.tv-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tv-fill {
+  flex: 1 1 auto;
+}
+
+/* The bar: the tabs on the left, the tools on the right; the tools go under the tabs when the window is narrow. */
+.tv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+  padding: 0 12px 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tv-bar > .pg-tabs {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 44px;
+  border-bottom: 0;
+  /* The strip scrolls once its tabs are as narrow as they go; its end fades rather than cutting a name off. */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+/* A narrow bar narrows the tabs, and a tab's name ends with an ellipsis (src/TaskBoard.jsx gives it a span). */
+.tv-bar > .pg-tabs > .pg-tab {
+  flex: 0 1 auto;
+  min-width: 52px;
+}
+.tv-tab-name {
+  display: block;
+  min-width: 0;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-bar-views,
+.tv-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tv-bar-views {
+  gap: 2px;
+}
+.tv-tools {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+  padding: 6px 0;
+}
+.tv-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tv-tool:hover:not(:disabled) {
+  background: var(--hover);
+}
+.tv-tool.on,
+.tv-tool[aria-expanded='true'] {
+  border-color: var(--line-strong);
+  background: var(--sidebar-active);
+}
+.tv-tool.danger {
+  color: var(--danger-ink);
+}
+.tv-tool.wanted {
+  border-style: dashed;
+  color: var(--muted);
+}
+.tv-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.tv-icon:hover:not(:disabled),
+.tv-icon[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.tv-dirty {
+  position: relative;
+}
+.tv-dirty::after {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--st-review);
+  content: '';
+}
+.tv-tool:focus-visible,
+.tv-icon:focus-visible,
+.tv-switch button:focus-visible,
+.tv-group-fold:focus-visible,
+.tv-col-fold:focus-visible,
+.tv-more:focus-visible,
+.tv-chip-open:focus-visible,
+.tv-card-menu:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tv-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 200px;
+  min-width: 120px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.tv-search:focus-within {
+  border-color: var(--line-strong);
+}
+.tv-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+}
+.tv-search button {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.tv-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.tv-switch button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+.tv-switch button[aria-pressed='true'] {
+  background: var(--sidebar-active);
+  color: var(--ink);
+}
+
+/* Rows under the bar: the chips of the filters, a short form, an offer, the bar of selected tasks. */
+.tv-chips,
+.tv-form,
+.tv-offer,
+.tv-bulk,
+.tv-add-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.tv-chip-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.tv-chip-key {
+  color: var(--muted);
+}
+.tv-clear {
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tv-summary {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tv-form,
+.tv-bulk {
+  background: var(--soft);
+}
+.tv-form input {
+  width: min(320px, 100%);
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.tv-offer {
+  background: var(--accentbg);
+}
+.tv-offer > span {
+  flex: 1 1 320px;
+}
+.tv-bulk {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 12px;
+}
+.tv-bulk-count {
+  margin-right: 4px;
+  font-weight: 600;
+}
+.tv-add-top {
+  display: block;
+}
+
+/* The form for a new task. */
+.tv-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.tv-add-title {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.tv-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tv-add-row .tv-tool > span {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-add-cell {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+
+/* The list: a heading for each group over its rows. */
+.tv-list {
+  display: flex;
+  flex-direction: column;
+}
+.tv-group-head {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-right: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+.tv-group-cell {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+.tv-group-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 12px;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.tv-chevron {
+  flex: none;
+  color: var(--dim);
+  transition: transform 120ms ease;
+}
+.tv-group-fold[aria-expanded='true'] .tv-chevron {
+  transform: rotate(90deg);
+}
+.tv-group-title,
+.tv-lane-title,
+.tv-col-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-group-count,
+.tv-col-count {
+  flex: none;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.tv-more-row {
+  border-bottom: 1px solid var(--line);
+}
+.tv-more {
+  width: 100%;
+  padding: 8px 16px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+}
+.tv-more:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.tv-hide-id .tk-id,
+.tv-hide-status .tk-open > .sh-status-icon,
+.tv-hide-priority .tk-open > .sh-priority-icon {
+  display: none;
+}
+.tv-extras,
+.tv-signals {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+.tv-extras {
+  gap: 6px;
+}
+.tv-extras:empty {
+  display: none;
+}
+.tv-extra-element {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-extra-updated {
+  color: var(--dim);
+  white-space: nowrap;
+}
+.tlabel.tv-dot,
+:root[data-theme='dark'] .tlabel.tv-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--lc-ink);
+}
+
+/* The board: the heads of the columns, then for each lane a row of cells. A narrow window scrolls it sideways. */
+.tv-board {
+  overflow-x: auto;
+  padding: 12px 16px 4px;
+}
+.tv-board-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--tv-columns), minmax(264px, 1fr));
+  gap: 0 12px;
+  min-width: min-content;
+}
+.tv-col-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px 8px;
+}
+.tv-col-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tv-col-count.over {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  font-weight: 600;
+}
+.tv-col-fold {
+  align-self: flex-start;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tv-col-fold:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.tv-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+  height: 32px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+}
+.tv-board .board-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 64px;
+  margin-bottom: 12px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.tv-board .board-column.over {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: var(--hover);
+}
+.tv-board .board-column.refuse {
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
+  background: transparent;
+  opacity: 0.55;
+}
+.tv-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv-drop-line {
+  height: 2px;
+  margin: -4px 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.tv-drop-note {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 11px;
+}
+.tv-drop-note.ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.tv-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.tv-card:hover,
+.tv-card.focused {
+  border-color: var(--line-strong);
+}
+.tv-card.selected {
+  background: var(--sidebar-active);
+}
+.tv-card.dragging {
+  opacity: 0.4;
+}
+.tv-card-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-align: left;
+  cursor: default;
+}
+.tv-card-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tv-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  padding-right: 22px;
+}
+.tv-card-id {
+  color: var(--muted);
+  font: 11.5px 'IBM Plex Mono', ui-monospace, monospace;
+  white-space: nowrap;
+}
+.tv-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.tv-card-title.canceled {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tv-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+.tv-card-meta:empty {
+  display: none;
+}
+/* A long name ends with an ellipsis: a label is a block for it, a chip holds its text in a span (title: the whole). */
+.tv-card-meta .tlabel {
+  display: block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-card-menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--muted);
+  opacity: 0;
+}
+.tv-card:hover .tv-card-menu,
+.tv-card:focus-within .tv-card-menu {
+  opacity: 1;
+}
+.tv-card-menu:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+@media (hover: none) {
+  .tv-card-menu {
+    opacity: 1;
+  }
+}
+
+/* The notice of the last change, with its Undo, at the bottom of the window. */
+.tv-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.tv-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 13px;
+  pointer-events: auto;
+}
+.tv-notice .textbtn {
+  gap: 4px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-chevron {
+    transition: none;
+  }
+}

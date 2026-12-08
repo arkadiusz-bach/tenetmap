@@ -311,7 +311,7 @@ func TestAgentsParity(t *testing.T) {
 			dir := t.TempDir()
 			os.Mkdir(filepath.Join(dir, "bin"), 0o777)
 			testDirs = append(testDirs, dir)
-			return []string{"FAKE_CLI_DIR=" + dir, "PATH=" + filepath.Join(dir, "bin") + ":/usr/bin:/bin",
+			return []string{"FAKE_CLI_DIR=" + dir, "PATH=" + filepath.Join(dir, "bin") + ":" + paritytest.SystemPath(t.TempDir()),
 				"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}
 		},
 		Normalize: func(s string) string {

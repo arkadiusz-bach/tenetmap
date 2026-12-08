@@ -107,7 +107,7 @@
   opacity: 0.35;
 }
 .settings-repo-actions .danger-icon:hover:not(:disabled) {
-  color: #c0362c;
+  color: var(--danger-ink);
 }
 .settings-actions {
   display: flex;
@@ -119,15 +119,51 @@
   margin-left: auto;
 }
 .settings-saved {
-  color: #2f9157;
+  color: var(--ok-ink);
   font-size: 13px;
   margin: 0 0 10px;
 }
 .settings-danger {
-  border-color: #e3b4ae;
+  border-color: var(--danger-border);
 }
 .settings-danger .btn.danger {
   margin-left: 0;
+}
+/* The Tasks section: the key with the example of the next ID under it, then the two switches. */
+.settings-tasks {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 10px;
+}
+.settings-tasks .settings-key {
+  margin-bottom: 0;
+}
+.settings-key input {
+  width: 140px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+.settings-key input[aria-invalid='true'] {
+  border-color: var(--danger-border);
+}
+.settings-hint {
+  margin: -8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.settings-hint.problem {
+  color: var(--danger-ink);
+}
+.settings-tasks .settings-actions,
+.settings-tasks .alert {
+  justify-self: stretch;
+}
+.settings-tasks .settings-saved {
+  margin: 0;
+}
+.settings-actions .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
 }
 @media (max-width: 760px) {
   .settings-section {

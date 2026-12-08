@@ -1,0 +1,808 @@
+/* The shell of the app: the menu at the side, the command menu, the help with the keyboard shortcuts and the
+   message of a page that stopped working. Every class starts with sh- so the theme in atlas/theme.css, which
+   restyles the older classes with !important, never reaches these by accident. Colours come from the theme's
+   variables only, so both themes work. */
+
+/* The colours of the task statuses: the status icons (src/shell/icons/StatusIcon.jsx) and every dot of a status. */
+:root {
+  --st-triage: #8250df;
+  --st-backlog: #9ca3af;
+  --st-todo: #6b7280;
+  --st-progress: #2563eb;
+  --st-blocked: #dc2626;
+  --st-review: #d97706;
+  --st-done: #16a34a;
+  --st-canceled: #9ca3af;
+}
+:root[data-theme='dark'] {
+  --st-triage: #a78bfa;
+  --st-backlog: #6b7280;
+  --st-todo: #9ca3af;
+  --st-progress: #60a5fa;
+  --st-blocked: #f87171;
+  --st-review: #fbbf24;
+  --st-done: #4ade80;
+  --st-canceled: #6b7280;
+}
+
+.sh-status-icon,
+.sh-priority-icon {
+  flex: none;
+  vertical-align: middle;
+}
+.sh-priority-icon {
+  color: var(--muted);
+}
+
+/* The three statuses the older chips and dots of the board, the task window and the timeline did not know. */
+.status.triage i,
+.status-chip.triage i,
+.cu-dot.triage,
+.tl-dot.triage,
+.cu-event-dot.triage {
+  background: var(--st-triage);
+}
+.status.backlog i,
+.status-chip.backlog i,
+.cu-dot.backlog,
+.tl-dot.backlog,
+.cu-event-dot.backlog {
+  background: var(--st-backlog);
+}
+.status.canceled i,
+.status-chip.canceled i,
+.cu-dot.canceled,
+.tl-dot.canceled,
+.cu-event-dot.canceled {
+  background: var(--st-canceled);
+}
+
+.sh-crash {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.sh-crash svg {
+  color: var(--muted);
+}
+.sh-crash h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sh-crash p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sh-crash .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* Key caps: Ctrl K, or G then I. */
+.sh-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sh-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1;
+}
+.sh-keys-then {
+  padding: 0 2px;
+}
+
+/* The command menu: a field, the commands under their sections, and the keys at the foot. The dialog keeps the
+   colours, border and shadow of every dialog of the app (web/style.css). */
+dialog.sh-palette {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(560px, 80dvh);
+  margin-top: min(12dvh, 120px);
+  padding: 0;
+  overflow: hidden;
+  flex-direction: column;
+}
+dialog.sh-palette[open] {
+  display: flex;
+}
+.sh-palette-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+}
+.sh-palette-field input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+}
+.sh-palette-field input:focus-visible {
+  outline: none;
+}
+.sh-palette-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.sh-palette-list:empty {
+  display: none;
+}
+.sh-palette-section {
+  padding: 8px 10px 4px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 500;
+}
+.sh-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.sh-palette-row[aria-selected='true'] {
+  background: var(--hover);
+}
+.sh-palette-icon {
+  flex: none;
+  color: var(--muted);
+}
+.sh-palette-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-palette-hint {
+  flex: none;
+  color: var(--dim);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+}
+.sh-palette-empty {
+  padding: 22px 16px;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: center;
+}
+.sh-palette-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11.5px;
+}
+.sh-palette-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The menu at the side (Sidebar.jsx). Its rows keep the classes of the older menu (.nav, .navgroup, .sidefoot,
+   .atlas-sidebar-search), which web/style.css and atlas/theme.css style; these rules add the row of the search and
+   the new task, and the heads of the groups that fold. */
+.sh-side-actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sh-side-actions .atlas-sidebar-search {
+  flex: auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+}
+.atlas-sidebar-search .sh-keys {
+  gap: 3px;
+}
+.sh-side-new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--dim);
+}
+.sh-side-new:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.sh-side-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+}
+.sh-side-group:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.sh-side-group:focus-visible {
+  outline-offset: -2px;
+}
+.sh-side-group svg {
+  flex: none;
+  transition: transform 0.12s ease;
+}
+/* The group of the project carries the project's name, which can be long. */
+.sh-side-group span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-side-group[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+/* A row stays one line: a long title (Polish ones are) ends in an ellipsis, its full text in the row's title, and the
+   count keeps its width. */
+.sidebar .nav > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar .nav > b {
+  flex: none;
+}
+/* atlas/theme.css gives every button of the foot the muted colour with !important; the open page stays marked. */
+.sidebar .sidefoot .nav.active {
+  color: var(--ink) !important;
+}
+/* The rail shows every page as an icon: no heads of groups, folded groups open, the two buttons one above the other. */
+@media (min-width: 901px) {
+  .rail-compact .sh-side-actions {
+    flex-direction: column;
+  }
+  .rail-compact .sh-side-new {
+    width: 100%;
+  }
+  .rail-compact .atlas-sidebar-search .sh-keys,
+  .rail-compact .sh-side-group {
+    display: none;
+  }
+  .rail-compact .sh-side-pages[hidden] {
+    display: block;
+  }
+}
+
+/* The help with the keyboard shortcuts. */
+dialog.sh-help {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: hidden;
+  flex-direction: column;
+}
+dialog.sh-help[open] {
+  display: flex;
+}
+.sh-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.sh-help-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sh-help-body {
+  overflow-y: auto;
+  padding: 6px 20px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.sh-help-body h3 {
+  margin: 14px 0 6px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 500;
+}
+.sh-help-body dl {
+  margin: 0;
+}
+.sh-help-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.sh-help-row:last-child {
+  border-bottom: 0;
+}
+.sh-help-row dt {
+  color: var(--ink);
+}
+.sh-help-row dd {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0;
+}
+.sh-keys-or {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* The anchored menu of every picker (src/shell/Menu.jsx). It is placed by script (position, width, maxHeight);
+   these rules give it its look: rows of 30 px, section labels, a column for the check mark, the hint on the right. */
+.sh-menu {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 16px);
+  max-height: min(360px, calc(100dvh - 16px));
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  font-size: 12.5px;
+  overflow: hidden;
+}
+.sh-menu-title {
+  flex: none;
+  padding: 8px 10px 4px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 500;
+}
+.sh-menu-search {
+  flex: none;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+/* The field is the menu's only text field and its caret shows the focus; the ring of web/style.css
+   (input:focus-visible) would be cut at the menu's sides. The line under the field stays. */
+.sh-menu .sh-menu-search:focus-visible {
+  outline: none;
+}
+.sh-menu-search::placeholder {
+  color: var(--dim);
+}
+.sh-menu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.sh-menu-section {
+  padding: 8px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.sh-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 5px;
+  color: var(--ink);
+  cursor: default;
+  user-select: none;
+}
+.sh-menu-item svg {
+  flex: none;
+}
+.sh-menu-item > svg:not(.sh-status-icon):not(.sh-priority-icon) {
+  color: var(--muted);
+}
+.sh-menu-item.active {
+  background: var(--hover);
+}
+.sh-menu-list:focus-visible .sh-menu-item.active,
+.sh-menu-search:focus-visible ~ .sh-menu-list .sh-menu-item.active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.sh-menu-item[aria-disabled='true'] {
+  color: var(--dim);
+}
+.sh-menu-item.danger,
+.sh-menu-item.danger > svg:not(.sh-status-icon):not(.sh-priority-icon) {
+  color: var(--danger-ink);
+}
+.sh-menu-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  color: var(--ink);
+}
+.sh-menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-menu-hint {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-menu-empty {
+  padding: 8px;
+  color: var(--dim);
+}
+
+/* The shared parts of a page (src/shell/Page.jsx): the header, the tabs, the empty state, the chip, the section and
+   the field. Every class starts with pg-; the colours come from the theme's variables only, so both themes work. No
+   part has a shadow, and a section is a header over a line, not a box. The headings are named through their part
+   (.pg-header .pg-title), so the heading rules of a window or of prose around a part (.dialogbody h3) do not win. */
+.pg-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pg-header .pg-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-subtitle {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pg-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+
+.pg-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.pg-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pg-tab:hover {
+  color: var(--ink);
+}
+.pg-tab.selected {
+  color: var(--ink);
+  font-weight: 500;
+}
+.pg-tab.selected::after {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 2px;
+  background: var(--ink);
+  content: '';
+}
+.pg-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pg-tab-count {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.pg-empty {
+  max-width: 420px;
+  margin: 72px auto;
+  padding: 0 16px;
+  color: var(--ink);
+  text-align: center;
+}
+.pg-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+}
+.pg-empty .pg-empty-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pg-empty-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pg-empty-action {
+  margin-top: 16px;
+}
+
+.pg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.pg-chip.accent {
+  border-color: var(--line-strong);
+  background: var(--accentbg);
+  color: var(--ink);
+}
+.pg-chip.ok {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.pg-chip.warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.pg-chip.danger {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+.pg-chip-icon {
+  display: inline-flex;
+  flex: none;
+}
+.pg-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-chip:has(.pg-chip-remove) {
+  padding-right: 2px;
+}
+.pg-chip-remove {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 999px;
+  color: inherit;
+  opacity: 0.7;
+}
+.pg-chip-remove:hover {
+  background: var(--hover);
+  opacity: 1;
+}
+.pg-chip-remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.pg-section,
+.pg-section-body {
+  min-width: 0;
+}
+.pg-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+.pg-section-head .pg-section-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-section-count {
+  flex: none;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pg-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: auto;
+}
+
+.pg-field {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.pg-field-label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-field-value {
+  min-width: 0;
+  color: var(--ink);
+}
+/* end of the page parts */
+
+/* Up to 900 px wide the menu at the side is a drawer. web/style.css puts the top bar's items at its start there, so
+   the tools of a page (the bell, the assistant) sat right after the page's title. */
+@media (max-width: 900px) {
+  .shell > .topbar > .boardtools {
+    margin-left: auto;
+  }
+}
+
+/* The command menu acting on a task (src/shell/taskCommands.mjs). A level of a list has its breadcrumb before the
+   field, which a long task ID never pushes out of the menu (the breadcrumb takes at most a little over half of the
+   line and ends in an ellipsis); a row of a list shows its status, priority or person where a command has its icon;
+   the current value is shown but cannot be chosen; the section named after the task stays on one line. */
+.sh-palette-crumb {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-palette-crumb-sep {
+  padding: 0 5px;
+  color: var(--dim);
+}
+.sh-palette-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.sh-palette-row[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+.sh-palette-hint.sh-palette-note {
+  font-family: inherit;
+  font-size: 12px;
+}
+.sh-palette-section {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The task window takes the focus itself when Escape leaves a field with typed text (windowEscape in
+   src/shell/shortcuts.mjs): a ring inside its edge shows it to the keyboard; a click on its empty space shows none. */
+dialog[data-shell-dialog='task']:focus {
+  outline: none;
+}
+dialog[data-shell-dialog='task']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

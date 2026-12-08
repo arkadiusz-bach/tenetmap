@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { bundle, quiet } from './render.mjs';
 import {
   LOCAL_REVIEWER,
   connectionSnippets,
@@ -42,6 +43,34 @@ test('“Waiting for me” holds results without a reviewer or with the owner as
   assert.deepEqual(ids(filterTasks(tasks, 'mine', { me: 'Alex', members })), ['t3', 't6']);
   assert.deepEqual(ids(filterTasks(tasks, 'agents', { me: 'Alex', members })), ['t1', 't5']);
   assert.equal(filterTasks(tasks, 'all', {}).length, tasks.length);
+});
+
+test('Mine and Agents hold open work only: a canceled task is closed as a done one is', () => {
+  const ids = (list) => list.map((t) => t.id);
+  const closed = [
+    ...tasks,
+    { id: 't8', status: 'canceled', owner: 'Alex' },
+    { id: 't9', status: 'canceled', owner: 'Claude · Linux · Shop' },
+  ];
+  assert.deepEqual(ids(filterTasks(closed, 'mine', { me: 'Alex', members })), ['t3', 't6']);
+  assert.deepEqual(ids(filterTasks(closed, 'agents', { me: 'Alex', members })), ['t1', 't5']);
+});
+
+test('the Team work page draws at most 50 tasks of an assignee until asked for all of them', async () => {
+  const { React, renderToStaticMarkup, WorkBoard } = await bundle(`
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { WorkBoard } from './src/TaskPanel.jsx';
+export { React, renderToStaticMarkup, WorkBoard };
+`);
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: 'ORD-' + (i + 1), label: 'Task ' + (i + 1), status: 'todo', owner: 'Eve' }));
+  const few = [{ id: 'ORD-99', label: 'Alone', status: 'todo', owner: 'Alex' }];
+  const html = quiet(() => renderToStaticMarkup(React.createElement(WorkBoard, {
+    tasks: [...many, ...few], total: 61, members, me: 'Alex', onOpen() {}, onDrafts() {},
+  })));
+  assert.equal((html.match(/<button class="task"/g) || []).length, 51, '50 of Eve and the one of Alex');
+  assert.match(html, /<button type="button" class="btn small workgroup-more">Show all tasks \(60\)<\/button>/);
+  assert.equal((html.match(/workgroup-more/g) || []).length, 1, 'only the group over the limit has the button');
 });
 
 test('team work starts with the owner, and unassigned tasks come last', () => {

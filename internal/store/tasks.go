@@ -2,9 +2,11 @@ package store
 
 import (
 	"context"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -139,14 +141,196 @@ func TaskDate(ctx context.Context, value any, field string) (string, error) {
 	return "", invalid(ctx, "The date “{field}” has the format YYYY-MM-DD.", i18n.P{"field": field})
 }
 
-// BoardSettings are the work-in-progress limits the owner set: per column, and per assignee for tasks in progress.
+// ProjectOptions are the owner's settings of a project kept in body.board next to the work-in-progress limits, each
+// only while it is set: key (the prefix of the IDs the app gives new tasks), free_tasks (a task needs no place on
+// the map), triage (a task an agent creates waits for the owner's decision) and keep_iterations_open (the server
+// does not complete an ended iteration by itself).
+var ProjectOptions = []string{"key", "free_tasks", "triage", "keep_iterations_open"}
+
+// ProjectKey is the form of a project key, such as ORD.
+var ProjectKey = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,6}$`)
+
+// BoardSettings are the work-in-progress limits the owner set (per column, and per assignee for tasks in progress)
+// and the project options that are set.
 func BoardSettings(data py.Dict) py.Dict {
 	board, _ := data.Value("board").(py.Dict)
 	wip := ojson.NewObject()
 	if w, ok := Get(board, "wip").(py.Dict); ok {
 		wip = CopyDict(w)
 	}
-	return py.NewDict("wip", wip, "wip_per_owner", Get(board, "wip_per_owner"))
+	settings := py.NewDict("wip", wip, "wip_per_owner", Get(board, "wip_per_owner"))
+	for _, option := range ProjectOptions {
+		if v := Get(board, option); py.Truthy(v) {
+			settings.Set(option, v)
+		}
+	}
+	return settings
+}
+
+func boardOption(data py.Dict, option string) bool {
+	board, _ := data.Value("board").(py.Dict)
+	return Get(board, option) == true
+}
+
+// FreeTasks tells whether the project lets a task go without a place on the map.
+func FreeTasks(data py.Dict) bool { return boardOption(data, "free_tasks") }
+
+// KeepIterationsOpen tells whether the project keeps its ended iterations open until the owner completes them.
+func KeepIterationsOpen(data py.Dict) bool { return boardOption(data, "keep_iterations_open") }
+
+// CycleClosed tells whether an iteration (an item of body.cycles) is completed: it has the record of its close.
+func CycleClosed(cycle py.Dict) bool { return py.Truthy(Get(cycle, "closed")) }
+
+// TaskKey is the prefix of the IDs the app gives new tasks: the project's key, or the first three letters and
+// digits of the project ID in upper case (orders: ORD), or T when those are none or start with a digit.
+func TaskKey(data py.Dict) string {
+	board, _ := data.Value("board").(py.Dict)
+	if key, ok := Get(board, "key").(string); ok && ProjectKey.MatchString(key) {
+		return key
+	}
+	var key []byte
+	for _, c := range []byte(Str(data, "id")) {
+		if len(key) == 3 {
+			break
+		}
+		if c >= 'a' && c <= 'z' {
+			c -= 'a' - 'A'
+		}
+		if c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			key = append(key, c)
+		}
+	}
+	if len(key) == 0 || key[0] <= '9' {
+		return "T"
+	}
+	return string(key)
+}
+
+// oldBoardID is an ID the board gave before projects had keys.
+var oldBoardID = regexp.MustCompile(`^T-(\d+)$`)
+
+// NumberTask gives a new task the next ID <key>-<n> and keeps n in the project's counter, board.last_number, which
+// only grows: changing the key goes on counting, and a deleted task's number never comes back. A document without
+// the counter starts it from the highest T-<n>, the IDs the board gave before projects had keys, in the tasks, the
+// trash or the history. An ID an agent chooses never sets the count, whatever it looks like (gh-4521 would push the
+// numbers into the thousands for good); an ID that is taken (a task's, present, deleted or named by the history,
+// or a map element's) is only skipped.
+func NumberTask(data py.Dict) string {
+	taken := map[string]bool{}
+	for _, field := range []string{"tasks", "trash", "nodes", "edges"} {
+		for _, item := range Dicts(List(data, field)) {
+			taken[Str(item, "id")] = true
+		}
+	}
+	for _, event := range Dicts(List(data, "history")) {
+		if s, ok := event.Value("task_id").(string); ok {
+			taken[s] = true
+		}
+	}
+	number, counted := Counter(data, "last_number")
+	if !counted {
+		number = 0
+		for _, field := range []string{"tasks", "trash"} {
+			for _, item := range Dicts(List(data, field)) {
+				number = max(number, oldBoardNumber(Str(item, "id")))
+			}
+		}
+		for _, event := range Dicts(List(data, "history")) {
+			number = max(number, oldBoardNumber(Str(event, "task_id")))
+		}
+	}
+	key := TaskKey(data)
+	for {
+		number++
+		if id := key + "-" + strconv.FormatInt(number, 10); !taken[id] {
+			SetCounter(data, "last_number", number)
+			return id
+		}
+	}
+}
+
+func oldBoardNumber(id string) int64 {
+	if m := oldBoardID.FindStringSubmatch(id); m != nil {
+		if n, err := strconv.ParseInt(m[1], 10, 64); err == nil {
+			return n
+		}
+	}
+	return 0
+}
+
+// BoardCounters are the counters in body.board that only grow: the number of the last task the app numbered and of
+// the last cycle. The board settings leave them out, and every change of the board keeps them.
+var BoardCounters = []string{"last_number", "last_cycle"}
+
+func boardOf(data py.Dict) py.Dict {
+	board, _ := data.Value("board").(py.Dict)
+	return board
+}
+
+// Counter is one of BoardCounters, and whether the document has it.
+func Counter(data py.Dict, counter string) (int64, bool) {
+	return py.Int(Get(boardOf(data), counter))
+}
+
+// SetCounter stores one of BoardCounters, adding the board when the document has none.
+func SetCounter(data py.Dict, counter string, value int64) {
+	board := boardOf(data)
+	if board == nil {
+		board = ojson.NewObject()
+		data.Set("board", board)
+	}
+	board.Set(counter, value)
+}
+
+// NewTaskStatus checks the status a new task starts in; nil is todo.
+func NewTaskStatus(ctx context.Context, value any) (string, error) {
+	if value == nil {
+		return "todo", nil
+	}
+	if s, ok := value.(string); ok && contains(NewTaskStatuses, s) {
+		return s, nil
+	}
+	return "", invalid(ctx, "A new task starts in triage, backlog or todo.")
+}
+
+// TaskEstimate checks the estimate of a task: a whole number of points.
+func TaskEstimate(ctx context.Context, value any) (int64, error) {
+	n, ok := py.Int(value)
+	if !ok || n < 0 || n > MaxEstimate {
+		return 0, invalid(ctx, "The estimate is a whole number from 0 to {max}.", i18n.P{"max": MaxEstimate})
+	}
+	return n, nil
+}
+
+// TaskRelated checks the list of tasks a task relates to: distinct IDs, at most MaxTaskRelated of them.
+func TaskRelated(ctx context.Context, value any) ([]any, error) {
+	list, ok := value.([]any)
+	if !ok || len(list) > MaxTaskRelated {
+		return nil, invalid(ctx, "A task relates to at most {count} other tasks.", i18n.P{"count": MaxTaskRelated})
+	}
+	ids, err := IDs(ctx, list)
+	if err != nil {
+		return nil, err
+	}
+	return py.Strings(ids), nil
+}
+
+// CheckRelated refuses related tasks the project does not have, and the task itself.
+func CheckRelated(ctx context.Context, data py.Dict, taskID string, related []string) error {
+	tasks := Index(List(data, "tasks"))
+	var missing []string
+	for _, id := range related {
+		if id == taskID {
+			return invalid(ctx, "A task cannot be related to itself.")
+		}
+		if !Has(tasks, id) {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		return invalid(ctx, "These related tasks do not exist: {tasks}.", i18n.P{"tasks": strings.Join(missing, ", ")})
+	}
+	return nil
 }
 
 // TaskLabels checks the labels of a task: short names, repeated ones (in any letter case) given once.
@@ -214,10 +398,22 @@ func TaskPulls(ctx context.Context, values any) ([]any, error) {
 	return result, nil
 }
 
-// ListWork lists tasks in queue order, optionally of one status or assignee (owner nil: anyone).
+// ListWork lists tasks in queue order, optionally of one status or assignee (owner nil: anyone). Canceled tasks are
+// listed only when asked for by their status.
 func ListWork(ctx context.Context, projectID string, status, owner any) ([]any, error) {
-	if status != nil {
-		if s, ok := status.(string); !ok || !TaskStates[s] {
+	return FilterWork(ctx, projectID, WorkFilter{Status: status, Owner: owner})
+}
+
+// WorkFilter narrows ListWork; nil fields do not filter. Cycle is a cycle's ID, or "current" for the cycle that
+// contains today and is not completed; Milestone is a milestone's ID.
+type WorkFilter struct {
+	Status, Owner, Cycle, Milestone any
+}
+
+// FilterWork is ListWork with the filters of list_work.
+func FilterWork(ctx context.Context, projectID string, f WorkFilter) ([]any, error) {
+	if f.Status != nil {
+		if s, ok := f.Status.(string); !ok || !TaskStates[s] {
 			return nil, invalid(ctx, "Unknown task status.")
 		}
 	}
@@ -225,13 +421,52 @@ func ListWork(ctx context.Context, projectID string, status, owner any) ([]any, 
 	if err != nil {
 		return nil, err
 	}
+	cycle, err := planned(ctx, data, f.Cycle, "cycles", i18n.N_("Iteration {id} not found."))
+	if err != nil {
+		return nil, err
+	}
+	milestone, err := planned(ctx, data, f.Milestone, "milestones", i18n.N_("Milestone {id} not found."))
+	if err != nil {
+		return nil, err
+	}
 	out := []any{}
+	if f.Cycle != nil && cycle == "" {
+		return out, nil // no cycle contains today
+	}
 	for _, task := range Dicts(TaskQueue(List(data, "tasks"))) {
-		if (!py.Truthy(status) || task.Value("status") == status) && (owner == nil || py.Equal(task.Value("owner"), owner)) {
+		listed := task.Value("status") == f.Status || !py.Truthy(f.Status) && task.Value("status") != "canceled"
+		if listed && (f.Owner == nil || py.Equal(task.Value("owner"), f.Owner)) &&
+			(cycle == "" || Str(task, "cycle") == cycle) && (milestone == "" || Str(task, "milestone") == milestone) {
 			out = append(out, task)
 		}
 	}
 	return out, nil
+}
+
+// planned is the ID of the cycle or milestone a filter names ("" for none). "current" names the cycle that contains
+// today's date on this machine and is not completed, and is "" too when no cycle does.
+func planned(ctx context.Context, data py.Dict, value any, list, missing string) (string, error) {
+	if value == nil {
+		return "", nil
+	}
+	items := Dicts(List(data, list))
+	if value == "current" && list == "cycles" {
+		today := time.Now().Format("2006-01-02")
+		for _, item := range items {
+			if Str(item, "start") <= today && today <= Str(item, "end") && !CycleClosed(item) {
+				return Str(item, "id"), nil
+			}
+		}
+		return "", nil
+	}
+	key, err := ID(ctx, value)
+	if err != nil {
+		return "", err
+	}
+	if !Has(Index(List(data, list)), key) {
+		return "", invalid(ctx, missing, i18n.P{"id": key})
+	}
+	return key, nil
 }
 
 // Task finds a task of a project document.
@@ -247,16 +482,38 @@ func Task(ctx context.Context, data py.Dict, taskID any) (py.Dict, error) {
 	return task, nil
 }
 
-// NewTask holds the optional fields of CreateTask; nil fields are not given.
+// NewTask holds the optional fields of CreateTask; nil fields are not given. RequestID makes a call without a task
+// ID safe to repeat. Internal says the author is one of the app's own agents (the panel's planner), whose tasks
+// skip triage.
 type NewTask struct {
-	Depends, Anchors, Description, Criteria, Owner, Reviewer, Priority, Labels, Checklist, Start, Due any
+	Depends, Anchors, Description, Criteria, Owner, Reviewer, Priority, Labels, Checklist, Start, Due, Parent any
+
+	RequestID, Status, Estimate, Related any
+
+	Internal bool
 }
 
 // CreateTask creates a task over MCP. Anchors pin it to at least one map element (node or edge), so every task
-// belongs to a visible part of the project. Owner assigns it to a member, who claims it to start; Criteria tell the
-// reviewer when to accept the result. Repeating the same call returns the same task.
+// belongs to a visible part of the project, unless the project allows free tasks. Owner assigns it to a member, who
+// claims it to start; Criteria tell the reviewer when to accept the result. Repeating the same call returns the same
+// task. Without a taskID the app numbers the task (NumberTask), and the same RequestID of the same author finds it
+// again. With the project option triage on, a task starts in triage whatever status was asked for, unless the author
+// is Internal or it is a subtask of the author's own open work (ownOpenWork).
 func CreateTask(ctx context.Context, projectID string, taskID, label, author any, f NewTask) (py.Dict, error) {
-	key, err := ID(ctx, taskID)
+	var key, request string
+	var err error
+	switch {
+	case taskID != nil:
+		key, err = ID(ctx, taskID)
+	case f.RequestID != nil:
+		request, err = ID(ctx, f.RequestID)
+	default:
+		err = invalid(ctx, "Give task_id, or request_id to let the app number the task.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	status, err := NewTaskStatus(ctx, f.Status)
 	if err != nil {
 		return nil, err
 	}
@@ -342,6 +599,22 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			details.Set(p.field, d)
 		}
 	}
+	if f.Estimate != nil {
+		estimate, err := TaskEstimate(ctx, f.Estimate)
+		if err != nil {
+			return nil, err
+		}
+		details.Set("estimate", estimate)
+	}
+	var related []any
+	if f.Related != nil {
+		if related, err = TaskRelated(ctx, f.Related); err != nil {
+			return nil, err
+		}
+		if len(related) > 0 {
+			details.Set("related", related)
+		}
+	}
 	var result py.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, projectID)
@@ -349,9 +622,32 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			return err
 		}
 		tasks := Index(List(data, "tasks"))
+		parentKey := ""
+		if f.Parent != nil && py.Str(f.Parent) != "" {
+			p, err := ID(ctx, f.Parent)
+			if err != nil {
+				return err
+			}
+			parentKey = p
+		}
+		same := func(existing py.Dict) bool {
+			return py.Equal(existing.Value("created_by"), author) && py.Equal(existing.Value("label"), label) &&
+				py.Equal(existing.Value("depends"), py.Strings(depends)) && Str(existing, "parent") == parentKey
+		}
+		if request != "" {
+			for _, existing := range Dicts(List(data, "tasks")) {
+				if Str(existing, "created_request_id") == request && py.Equal(existing.Value("created_by"), author) {
+					if !same(existing) {
+						return conflict(ctx, "This request ID was used for another task.")
+					}
+					result = existing
+					return nil
+				}
+			}
+			key = NumberTask(data)
+		}
 		if existing := Item(tasks, key); py.Truthy(existing) {
-			if py.Equal(existing.Value("created_by"), author) && py.Equal(existing.Value("label"), label) &&
-				py.Equal(existing.Value("depends"), py.Strings(depends)) {
+			if same(existing) {
 				result = existing
 				return nil
 			}
@@ -373,7 +669,33 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			return invalid(ctx, "These required tasks do not exist: {tasks}. A task can depend only on existing tasks, "+
 				"so dependencies never make a cycle.", i18n.P{"tasks": strings.Join(missing, ", ")})
 		}
-		if len(anchors) == 0 {
+		// A subtask points at an existing task, and the chain of parents never loops back to this one.
+		if parentKey == key {
+			return invalid(ctx, "A task cannot be its own parent.")
+		}
+		if parentKey != "" {
+			parent := Item(tasks, parentKey)
+			if parent == nil {
+				return invalid(ctx, "The parent task does not exist. A subtask needs an existing parent task.")
+			}
+			seen := map[string]bool{}
+			for a := parent; a != nil && !seen[Str(a, "id")]; {
+				id := Str(a, "id")
+				if id == key {
+					return invalid(ctx, "These tasks would make a cycle: the subtask would sit under itself.")
+				}
+				seen[id] = true
+				a = Item(tasks, Str(a, "parent"))
+			}
+		}
+		if err := CheckRelated(ctx, data, key, StrList(related)); err != nil {
+			return err
+		}
+		if len(anchors) == 0 && parentKey != "" {
+			// A subtask without its own anchors takes the parent's place on the map.
+			anchors = StrList(Item(tasks, parentKey).Value("anchors"))
+		}
+		if len(anchors) == 0 && !FreeTasks(data) {
 			return invalid(ctx, "Pin the task to at least one element of the map (anchors: the ID of a node or an "+
 				"arrow). A task without a place on the map cannot be created.")
 		}
@@ -388,9 +710,18 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			return invalid(ctx, "These elements are not on the map: {ids}. Read the map with get_project_map and give "+
 				"existing IDs.", i18n.P{"ids": strings.Join(unknown, ", ")})
 		}
-		task := py.NewDict("id", key, "label", label, "status", "todo", "owner", nil, "depends", py.Strings(depends),
+		if boardOption(data, "triage") && !f.Internal && !ownOpenWork(Item(tasks, parentKey), author) {
+			status = "triage" // the owner decides first whether the work is wanted
+		}
+		task := py.NewDict("id", key, "label", label, "status", status, "owner", nil, "depends", py.Strings(depends),
 			"anchors", py.Strings(anchors), "created_by", author, "updated_at", Now(), "rank", NextRank(List(data, "tasks")))
 		merge(task, details)
+		if parentKey != "" {
+			task.Set("parent", parentKey)
+		}
+		if request != "" {
+			task.Set("created_request_id", request)
+		}
 		data.Set("tasks", append(List(data, "tasks"), task))
 		History(data, "task_created", author, "task_id", key, "label", label)
 		if err := Save(tx, data); err != nil {
@@ -402,12 +733,28 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 	return result, err
 }
 
-// Prerequisites refuses work on a task whose required tasks are not done.
+// ownOpenWork tells whether a parent task is work the owner let through and the author is doing: open past triage
+// and backlog, and assigned to the author. Only a subtask of such a task skips triage; any other parent (one in
+// triage or backlog, a closed one, or one assigned to someone else or to nobody) would let an agent file new work
+// under an unrelated task and walk around the owner's triage.
+func ownOpenWork(parent py.Dict, author any) bool {
+	if parent == nil {
+		return false
+	}
+	switch parent.Value("status") {
+	case "todo", "in_progress", "blocked", "review":
+		return py.Truthy(parent.Value("owner")) && py.Equal(parent.Value("owner"), author)
+	}
+	return false
+}
+
+// Prerequisites refuses work on a task whose required tasks are not finished: done, or canceled, since work that
+// will not be done holds nothing up.
 func Prerequisites(ctx context.Context, data, task py.Dict) error {
 	tasks := Index(List(data, "tasks"))
 	var unfinished []string
 	for _, key := range StrList(task.Value("depends")) {
-		if Get(Item(tasks, key), "status") != "done" {
+		if !TaskClosed(Get(Item(tasks, key), "status")) {
 			unfinished = append(unfinished, key)
 		}
 	}
@@ -505,6 +852,24 @@ func OwnedTask(ctx context.Context, data py.Dict, taskID, actor any) (py.Dict, e
 	return task, nil
 }
 
+// ownerStatuses are the statuses only the owner moves a task into and out of: triage and backlog wait for the
+// owner's plan, canceled closes work that will not be done.
+var ownerStatuses = set("triage", "backlog", "canceled")
+
+// outOfAgentsHands refuses work on a task whose status a person set and only a person changes: accepted, canceled,
+// or moved back to triage or backlog. The refusal says why, so the agent is not sent to claim the task again.
+func outOfAgentsHands(ctx context.Context, task py.Dict) error {
+	switch task.Value("status") {
+	case "done":
+		return conflict(ctx, "A person has already accepted the result of this task.")
+	case "canceled":
+		return conflict(ctx, "The task was canceled.")
+	case "triage", "backlog":
+		return conflict(ctx, "The owner has not planned this task for work yet.")
+	}
+	return nil
+}
+
 // UpdateTask changes the status or the note of the actor's task.
 func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, note any) (py.Dict, error) {
 	if status == nil && note == nil {
@@ -513,6 +878,9 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 	if status != nil {
 		if s, ok := status.(string); !ok || !TaskStates[s] {
 			return nil, invalid(ctx, "Unknown task status.")
+		}
+		if ownerStatuses[status.(string)] {
+			return nil, forbidden(ctx, "Only the owner moves a task to triage, backlog or canceled.")
 		}
 	}
 	if status == "review" {
@@ -538,8 +906,8 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 		if err != nil {
 			return err
 		}
-		if task.Value("status") == "done" {
-			return conflict(ctx, "A person has already accepted the result of this task.")
+		if err := outOfAgentsHands(ctx, task); err != nil {
+			return err
 		}
 		newStatus := status
 		if !py.Truthy(newStatus) {
@@ -823,6 +1191,9 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 		}
 		task, err := OwnedTask(ctx, data, taskID, actor)
 		if err != nil {
+			return err
+		}
+		if err := outOfAgentsHands(ctx, task); err != nil {
 			return err
 		}
 		if s := task.Value("status"); s != "in_progress" && s != "review" {

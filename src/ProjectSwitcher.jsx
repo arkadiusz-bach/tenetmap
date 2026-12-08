@@ -21,6 +21,8 @@ export default function ProjectSwitcher({ projects, current, waiting = {}, onSwi
     const outside = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
     const keys = (e) => {
       if (e.key === 'Escape') {
+        // Handled: the menu at the side around the switcher on a phone stays open (src/shell/useEscape.js).
+        e.preventDefault();
         setOpen(false);
         root.current?.querySelector('.project-switcher-trigger')?.focus();
         return;

@@ -226,7 +226,7 @@
      "tools": {},
      "prompts": {}
     },
-    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, tick its checklist with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors)."
+    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, plan the work into steps with add_checklist_items and tick them with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the parent's place on the map."
    }
   }
  ]
@@ -249,7 +249,7 @@
      "tools": {},
      "prompts": {}
     },
-    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, tick its checklist with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors)."
+    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, plan the work into steps with add_checklist_items and tick them with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the parent's place on the map."
    }
   }
  ]
@@ -685,7 +685,7 @@
      },
      {
       "name": "list_work",
-      "description": "List work in the project in the order the owner set on the task board: in todo, take the first task you may claim before later ones. Optionally filter by status or owner. Listing a task does not reserve it. priority (urgent, high, medium, low) and labels come from the owner.",
+      "description": "List work in the project in the order the owner set on the task board: in todo, take the first task you may claim before later ones. Optionally filter by status or owner. Without status it lists every task except canceled ones, which come only with status canceled. Listing a task does not reserve it. priority (urgent, high, medium, low) and labels come from the owner. cycle: \"current\" lists the current iteration's tasks.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -695,11 +695,14 @@
         "status": {
          "type": "string",
          "enum": [
+          "triage",
+          "backlog",
           "todo",
           "in_progress",
           "blocked",
           "review",
-          "done"
+          "done",
+          "canceled"
          ]
         },
         "owner": {
@@ -708,6 +711,14 @@
         "mine": {
          "type": "boolean",
          "description": "true lists only the tasks assigned to you. A task shows its status, owner, anchors (map elements), description, criteria (when a human accepts the result), result and review_feedback (what a human asked you to change)."
+        },
+        "cycle": {
+         "type": "string",
+         "description": "Only the tasks planned for this iteration (cycle id), or current for the iteration that contains today and is not completed."
+        },
+        "milestone": {
+         "type": "string",
+         "description": "Only the tasks of this milestone (its id)."
         }
        },
        "required": [
@@ -746,7 +757,7 @@
      },
      {
       "name": "create_task",
-      "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units; once the project has its System on the map, the address must be one of its elements). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
+      "description": "Create a task with a stable task_id, or without one and with a request_id: the app then numbers the task with the project's key (e.g. ORD-12), and repeating the call with the same request_id returns the same task. Every task must be pinned to the map unless the project allows free tasks: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units; once the project has its System on the map, the address must be one of its elements); a subtask of another task (parent) without its own anchors takes the parent's place on the map. If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. status is todo (ready to be claimed, the default), backlog (accepted for later) or triage (waits for the owner's decision); in a project with triage on, a new task waits in triage unless it is a subtask of your own task in todo, in_progress, blocked or review. owner assigns it to a member by name, e.g. another agent connection; no one else can claim it, and that member claims it once it is in todo. description says what to do, criteria how a human will accept the result, reviewer which person accepts it, estimate its size in points and related the ids of tasks it relates to. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -756,14 +767,30 @@
         "task_id": {
          "type": "string"
         },
+        "request_id": {
+         "type": "string",
+         "description": "Without task_id: a unique id of this call, so a retry does not make a second task."
+        },
         "label": {
          "type": "string"
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "triage",
+          "backlog",
+          "todo"
+         ]
         },
         "anchors": {
          "type": "array",
          "items": {
           "type": "string"
          }
+        },
+        "parent": {
+         "type": "string",
+         "description": "ID of an existing task this one is a subtask of; it shows in that task's subtasks."
         },
         "depends": {
          "type": "array",
@@ -812,13 +839,23 @@
         "due": {
          "type": "string",
          "description": "Due date, YYYY-MM-DD."
+        },
+        "estimate": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "related": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20
         }
        },
        "required": [
         "project_id",
-        "task_id",
-        "label",
-        "anchors"
+        "label"
        ],
        "additionalProperties": false
       },
@@ -1023,6 +1060,37 @@
       }
      },
      {
+      "name": "add_checklist_items",
+      "description": "Append items to the checklist of a task you are assigned to, when the work needs steps you can tick with check_item as you go. Give the texts of the items; they get their ids. On a task you are not assigned to, propose the whole checklist with propose_task_change instead.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string"
+        },
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       },
+       "required": [
+        "project_id",
+        "task_id",
+        "items"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": false,
+       "openWorldHint": false
+      }
+     },
+     {
       "name": "record_result",
       "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
       "inputSchema": {
@@ -1108,7 +1176,7 @@
      },
      {
       "name": "propose_task_change",
-      "description": "Propose new values for fields of a task you may not edit, e.g. a clearer description or a testable acceptance criterion found in a review. Nothing changes until the owner accepts it in the app with one click; the history names you as the author. values holds only the fields to change: label, description, criteria, labels, priority, anchors, depends, start, due, pulls (the pull requests pinned to the task, each as its address or owner/name#number); null clears one. reason says why. If the task changes before the owner decides, the proposal is outdated.",
+      "description": "Propose new values for fields of a task you may not edit, e.g. a clearer description or a testable acceptance criterion found in a review. Nothing changes until the owner accepts it in the app with one click; the history names you as the author. values holds only the fields to change: label, description, criteria, labels, priority, anchors, depends, start, due, pulls (the pull requests pinned to the task, each as its address or owner/name#number), estimate, related, cycle (the iteration, by its cycle id); null clears one. reason says why. If the task changes before the owner decides, the proposal is outdated.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -1193,6 +1261,31 @@
            "items": {
             "type": "string"
            }
+          },
+          "estimate": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "minimum": 0,
+           "maximum": 100
+          },
+          "related": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "string"
+           },
+           "maxItems": 20
+          },
+          "cycle": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The iteration (cycle id) or null for none."
           }
          },
          "required": [],
@@ -1217,7 +1310,7 @@
      },
      {
       "name": "get_inbox",
-      "description": "What waits for you in a project, most urgent first: changes a person requested on your results (with review_feedback), mentions to answer, tasks assigned to you in To do. Check it when you start and before you stop; the prompt work_queue gives the steps.",
+      "description": "What waits for you in a project, most urgent first: changes a person requested on your results (with review_feedback), mentions to answer, tasks assigned to you in To do. Check it when you start and before you stop; the prompt work_queue gives the steps. plan tells what the project works towards now: its current iteration, next milestone and latest status update.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -2197,7 +2290,7 @@
     "content": [
      {
       "type": "text",
-      "text": "arguments.status: choose one of todo, in_progress, blocked, review, done"
+      "text": "arguments.status: choose one of triage, backlog, todo, in_progress, blocked, review, done, canceled"
      }
     ],
     "isError": true
@@ -2820,7 +2913,7 @@
     "content": [
      {
       "type": "text",
-      "text": "{\"project_id\": \"orders\", \"revision\": 1, \"task\": {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, \"anchors\": [{\"id\": \"payment\", \"label\": \"Payment result\"}, {\"id\": \"authorize\", \"label\": \"Authorization\"}], \"history\": []}"
+      "text": "{\"project_id\": \"orders\", \"revision\": 1, \"task\": {\"id\": \"t-auth\", \"label\": \"Check the authorization result\", \"status\": \"in_progress\", \"owner\": \"Codex\", \"anchors\": [\"payment\", \"authorize\"], \"depends\": []}, \"anchors\": [{\"id\": \"payment\", \"label\": \"Payment result\"}, {\"id\": \"authorize\", \"label\": \"Authorization\"}], \"history\": [], \"relations\": {\"blocks\": [{\"id\": \"t-ship\", \"label\": \"Check the handover to fulfillment\", \"status\": \"blocked\"}]}}"
      }
     ]
    }
@@ -4373,7 +4466,7 @@
      "tools": {},
      "prompts": {}
     },
-    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, tick its checklist with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors).",
+    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, plan the work into steps with add_checklist_items and tick them with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the parent's place on the map.",
     "ttlMs": 60000,
     "cacheScope": "private",
     "resultType": "complete",
@@ -4808,7 +4901,7 @@
      },
      {
       "name": "list_work",
-      "description": "List work in the project in the order the owner set on the task board: in todo, take the first task you may claim before later ones. Optionally filter by status or owner. Listing a task does not reserve it. priority (urgent, high, medium, low) and labels come from the owner.",
+      "description": "List work in the project in the order the owner set on the task board: in todo, take the first task you may claim before later ones. Optionally filter by status or owner. Without status it lists every task except canceled ones, which come only with status canceled. Listing a task does not reserve it. priority (urgent, high, medium, low) and labels come from the owner. cycle: \"current\" lists the current iteration's tasks.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -4818,11 +4911,14 @@
         "status": {
          "type": "string",
          "enum": [
+          "triage",
+          "backlog",
           "todo",
           "in_progress",
           "blocked",
           "review",
-          "done"
+          "done",
+          "canceled"
          ]
         },
         "owner": {
@@ -4831,6 +4927,14 @@
         "mine": {
          "type": "boolean",
          "description": "true lists only the tasks assigned to you. A task shows its status, owner, anchors (map elements), description, criteria (when a human accepts the result), result and review_feedback (what a human asked you to change)."
+        },
+        "cycle": {
+         "type": "string",
+         "description": "Only the tasks planned for this iteration (cycle id), or current for the iteration that contains today and is not completed."
+        },
+        "milestone": {
+         "type": "string",
+         "description": "Only the tasks of this milestone (its id)."
         }
        },
        "required": [
@@ -4869,7 +4973,7 @@
      },
      {
       "name": "create_task",
-      "description": "Create a task using a stable task_id. Every task must be pinned to the map: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units; once the project has its System on the map, the address must be one of its elements). If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. owner assigns it to a member by name, e.g. another agent connection; it stays todo until that member claims it, and no one else can claim it. description says what to do, criteria how a human will accept the result, reviewer which person accepts it. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
+      "description": "Create a task with a stable task_id, or without one and with a request_id: the app then numbers the task with the project's key (e.g. ORD-12), and repeating the call with the same request_id returns the same task. Every task must be pinned to the map unless the project allows free tasks: anchors lists at least one existing node or edge id the work belongs to (read them with get_project_map), or an element of the model by services as unit:<address> (read the addresses with get_units; once the project has its System on the map, the address must be one of its elements); a subtask of another task (parent) without its own anchors takes the parent's place on the map. If the work fits no element, do not create the task: propose the missing element with propose_map_change or ask_owner. status is todo (ready to be claimed, the default), backlog (accepted for later) or triage (waits for the owner's decision); in a project with triage on, a new task waits in triage unless it is a subtask of your own task in todo, in_progress, blocked or review. owner assigns it to a member by name, e.g. another agent connection; no one else can claim it, and that member claims it once it is in todo. description says what to do, criteria how a human will accept the result, reviewer which person accepts it, estimate its size in points and related the ids of tasks it relates to. To move the task to other elements later, submit a task update with anchors in propose_map_change.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -4879,14 +4983,30 @@
         "task_id": {
          "type": "string"
         },
+        "request_id": {
+         "type": "string",
+         "description": "Without task_id: a unique id of this call, so a retry does not make a second task."
+        },
         "label": {
          "type": "string"
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "triage",
+          "backlog",
+          "todo"
+         ]
         },
         "anchors": {
          "type": "array",
          "items": {
           "type": "string"
          }
+        },
+        "parent": {
+         "type": "string",
+         "description": "ID of an existing task this one is a subtask of; it shows in that task's subtasks."
         },
         "depends": {
          "type": "array",
@@ -4935,13 +5055,23 @@
         "due": {
          "type": "string",
          "description": "Due date, YYYY-MM-DD."
+        },
+        "estimate": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "related": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20
         }
        },
        "required": [
         "project_id",
-        "task_id",
-        "label",
-        "anchors"
+        "label"
        ],
        "additionalProperties": false
       },
@@ -5146,6 +5276,37 @@
       }
      },
      {
+      "name": "add_checklist_items",
+      "description": "Append items to the checklist of a task you are assigned to, when the work needs steps you can tick with check_item as you go. Give the texts of the items; they get their ids. On a task you are not assigned to, propose the whole checklist with propose_task_change instead.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string"
+        },
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       },
+       "required": [
+        "project_id",
+        "task_id",
+        "items"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": false,
+       "openWorldHint": false
+      }
+     },
+     {
       "name": "record_result",
       "description": "Record the agent's result and submit it for review. Reuse request_id to safely retry the same result. If binding rules changed after you claimed the task (or after rules_revision), the call fails and lists them; for a task pinned to an element of the System these include the assumptions of that element, of the elements above it and of everything below it: read them with get_rules, check your result against them, then retry with rules_revision set to the current map revision. A human then accepts the result (status done) or asks for changes: the task returns to in_progress with review_feedback, and you submit a new result with a new request_id.",
       "inputSchema": {
@@ -5231,7 +5392,7 @@
      },
      {
       "name": "propose_task_change",
-      "description": "Propose new values for fields of a task you may not edit, e.g. a clearer description or a testable acceptance criterion found in a review. Nothing changes until the owner accepts it in the app with one click; the history names you as the author. values holds only the fields to change: label, description, criteria, labels, priority, anchors, depends, start, due, pulls (the pull requests pinned to the task, each as its address or owner/name#number); null clears one. reason says why. If the task changes before the owner decides, the proposal is outdated.",
+      "description": "Propose new values for fields of a task you may not edit, e.g. a clearer description or a testable acceptance criterion found in a review. Nothing changes until the owner accepts it in the app with one click; the history names you as the author. values holds only the fields to change: label, description, criteria, labels, priority, anchors, depends, start, due, pulls (the pull requests pinned to the task, each as its address or owner/name#number), estimate, related, cycle (the iteration, by its cycle id); null clears one. reason says why. If the task changes before the owner decides, the proposal is outdated.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -5316,6 +5477,31 @@
            "items": {
             "type": "string"
            }
+          },
+          "estimate": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "minimum": 0,
+           "maximum": 100
+          },
+          "related": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "string"
+           },
+           "maxItems": 20
+          },
+          "cycle": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The iteration (cycle id) or null for none."
           }
          },
          "required": [],
@@ -5340,7 +5526,7 @@
      },
      {
       "name": "get_inbox",
-      "description": "What waits for you in a project, most urgent first: changes a person requested on your results (with review_feedback), mentions to answer, tasks assigned to you in To do. Check it when you start and before you stop; the prompt work_queue gives the steps.",
+      "description": "What waits for you in a project, most urgent first: changes a person requested on your results (with review_feedback), mentions to answer, tasks assigned to you in To do. Check it when you start and before you stop; the prompt work_queue gives the steps. plan tells what the project works towards now: its current iteration, next milestone and latest status update.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -6148,6 +6334,153 @@
 ### step 139
 {
  "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 134,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\": \"T-90\", \"label\": \"Parent work\", \"status\": \"todo\", \"owner\": null, \"depends\": [], \"anchors\": [\"payment\"], \"created_by\": \"Claude\", \"updated_at\": \"TIME\", \"rank\": 7}"
+     }
+    ]
+   }
+  }
+ ]
+}
+### step 140
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 135,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\": \"T-91\", \"label\": \"Sub work\", \"status\": \"todo\", \"owner\": \"Claude\", \"depends\": [], \"anchors\": [\"payment\"], \"created_by\": \"Claude\", \"updated_at\": \"TIME\", \"rank\": 8, \"parent\": \"T-90\"}"
+     }
+    ]
+   }
+  }
+ ]
+}
+### step 141
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 136,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "The parent task does not exist. A subtask needs an existing parent task."
+     }
+    ],
+    "isError": true
+   }
+  }
+ ]
+}
+### step 142
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 137,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "A task cannot be its own parent."
+     }
+    ],
+    "isError": true
+   }
+  }
+ ]
+}
+### step 143
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 138,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\": \"T-91\", \"label\": \"Sub work\", \"status\": \"todo\", \"owner\": \"Claude\", \"depends\": [], \"anchors\": [\"payment\"], \"created_by\": \"Claude\", \"updated_at\": \"TIME\", \"rank\": 8, \"parent\": \"T-90\", \"checklist\": [{\"id\": \"i-ID\", \"text\": \"step one\", \"done\": false}, {\"id\": \"i-ID\", \"text\": \"step two\", \"done\": false}]}"
+     }
+    ]
+   }
+  }
+ ]
+}
+### step 144
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 139,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Only the assignee can update this task."
+     }
+    ],
+    "isError": true
+   }
+  }
+ ]
+}
+### step 145
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 140,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"project_id\": \"orders\", \"revision\": 1, \"task\": {\"id\": \"T-91\", \"label\": \"Sub work\", \"status\": \"todo\", \"owner\": \"Claude\", \"depends\": [], \"anchors\": [\"payment\"], \"created_by\": \"Claude\", \"updated_at\": \"TIME\", \"rank\": 8, \"parent\": \"T-90\", \"checklist\": [{\"id\": \"i-ID\", \"text\": \"step one\", \"done\": false}, {\"id\": \"i-ID\", \"text\": \"step two\", \"done\": false}]}, \"anchors\": [{\"id\": \"payment\", \"label\": \"Payment result\"}], \"history\": [{\"event\": \"task_created\", \"actor\": \"Claude\", \"time\": \"TIME\", \"revision\": 1, \"task_id\": \"T-91\", \"label\": \"Sub work\"}, {\"event\": \"task_checklist_added\", \"actor\": \"Claude\", \"time\": \"TIME\", \"revision\": 1, \"task_id\": \"T-91\", \"label\": \"Sub work\", \"items\": [\"step one\", \"step two\"], \"count\": 2}], \"parent_task\": {\"id\": \"T-90\", \"label\": \"Parent work\", \"status\": \"todo\"}}"
+     }
+    ]
+   }
+  }
+ ]
+}
+### step 146
+{
+ "ok": [
+  200,
+  {
+   "jsonrpc": "2.0",
+   "id": 141,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"project_id\": \"orders\", \"revision\": 1, \"task\": {\"id\": \"T-90\", \"label\": \"Parent work\", \"status\": \"todo\", \"owner\": null, \"depends\": [], \"anchors\": [\"payment\"], \"created_by\": \"Claude\", \"updated_at\": \"TIME\", \"rank\": 7}, \"anchors\": [{\"id\": \"payment\", \"label\": \"Payment result\"}], \"history\": [{\"event\": \"task_created\", \"actor\": \"Claude\", \"time\": \"TIME\", \"revision\": 1, \"task_id\": \"T-90\", \"label\": \"Parent work\"}], \"subtasks\": [{\"id\": \"T-91\", \"label\": \"Sub work\", \"status\": \"todo\", \"owner\": \"Claude\"}]}"
+     }
+    ]
+   }
+  }
+ ]
+}
+### step 147
+{
+ "ok": [
   404,
   {
    "jsonrpc": "2.0",
@@ -6159,7 +6492,7 @@
   }
  ]
 }
-### step 140
+### step 148
 {
  "ok": [
   400,
@@ -6173,7 +6506,7 @@
   }
  ]
 }
-### step 141
+### step 149
 {
  "ok": [
   400,
@@ -6187,7 +6520,7 @@
   }
  ]
 }
-### step 142
+### step 150
 {
  "ok": [
   200,
@@ -6207,7 +6540,7 @@
   }
  ]
 }
-### step 143
+### step 151
 {
  "ok": [
   400,
@@ -6230,7 +6563,7 @@
   }
  ]
 }
-### step 144
+### step 152
 {
  "ok": [
   400,
@@ -6244,7 +6577,7 @@
   }
  ]
 }
-### step 145
+### step 153
 {
  "ok": [
   400,
@@ -6258,7 +6591,7 @@
   }
  ]
 }
-### step 146
+### step 154
 {
  "ok": [
   400,
@@ -6272,7 +6605,7 @@
   }
  ]
 }
-### step 147
+### step 155
 {
  "ok": [
   400,
@@ -6295,7 +6628,7 @@
   }
  ]
 }
-### step 148
+### step 156
 {
  "ok": [
   400,
@@ -6318,7 +6651,7 @@
   }
  ]
 }
-### step 149
+### step 157
 {
  "ok": [
   400,
@@ -6341,7 +6674,7 @@
   }
  ]
 }
-### step 150
+### step 158
 {
  "ok": [
   400,
@@ -6355,7 +6688,7 @@
   }
  ]
 }
-### step 151
+### step 159
 {
  "ok": [
   400,
@@ -6369,14 +6702,14 @@
   }
  ]
 }
-### step 152
+### step 160
 {
  "ok": [
   202,
   null
  ]
 }
-### step 153
+### step 161
 {
  "ok": [
   400,
@@ -6390,7 +6723,7 @@
   }
  ]
 }
-### step 154
+### step 162
 {
  "ok": [
   200,
@@ -6408,12 +6741,12 @@
      "tools": {},
      "prompts": {}
     },
-    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, tick its checklist with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors)."
+    "instructions": "The project map is the source of truth for project assumptions. Before planning or changing code, call get_rules for the project and follow those rules; before a specific change, call check_change with a short description to see which rules it may touch. Never change or work around rules silently. Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through propose_map_change and human review in the browser. A project moved into the System also has a model by services: read it before work on a service. The whole model (get_units) is large, so start from its outline (get_units with outline: true), read single elements with get_unit and list_units, and change them with propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor unit:<address>, which get_rules, check_change and get_element_context take like an element id. Choose tools according to the user's request. Use list_work for questions about tasks. When asked to take on existing work, claim the matching task with claim_task before starting, keep its status current with update_task, log each meaningful step with comment_task, plan the work into steps with add_checklist_items and tick them with check_item, then submit the result with record_result. People and other agents call you with @YourName in task comments: check list_mentions when you start, between steps and before you stop, and answer each mention in its thread (comment_task with reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary of the diff and tests). When asked to review tasks, follow the review_queue prompt or call list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the parent's place on the map."
    }
   }
  ]
 }
-### step 155
+### step 163
 {
  "ok": [
   400,

@@ -2,11 +2,13 @@
 // Tested in tests/taskBoard.test.mjs.
 import { language, t } from './i18n.mjs';
 import { memberByName, waitsFor } from './team.mjs';
+import { STATUSES, isClosed, moveAllowed } from './tasks/status.mjs';
 import { anchorAddress } from './system.mjs';
 
 const SYSTEM_ROOT = 'system'; // the node that holds the System of a project (store.SystemRoot)
 
-// Columns in the order of the work.
+// The columns the board always shows, in the order of the work. triage, backlog and canceled join them, in the
+// order of STATUSES, while they hold tasks (boardColumns).
 export const COLUMNS = ['todo', 'in_progress', 'blocked', 'review', 'done'];
 // Most pressing first, the same values as store.TASK_PRIORITIES.
 export const PRIORITIES = ['urgent', 'high', 'medium', 'low'];
@@ -42,31 +44,37 @@ export function queueOrder(tasks) {
     .map(([task]) => task);
 }
 
-const finished = (task) => String(task.accepted_at || task.updated_at || '');
+const finished = (task) => String(task.accepted_at || task.canceled_at || task.updated_at || '');
 
-// Tasks by column: the queue order, and in Done the most recently finished first.
+// The columns of the board for these tasks: COLUMNS, triage, backlog and canceled when a task has them, and after
+// Canceled one column for each status the app does not know (a newer server's), named with its word, so no task
+// vanishes.
+export function boardColumns(tasks) {
+  const used = new Set(tasks.map((task) => task.status));
+  const unknown = [...used].filter((status) => typeof status === 'string' && status && !STATUSES.includes(status));
+  return [...STATUSES.filter((status) => COLUMNS.includes(status) || used.has(status)), ...unknown.sort()];
+}
+
+// Tasks by status: the queue order, and in Done and Canceled the most recently closed first. Every status has its
+// list, and a status the app does not know gets one too (as it gets a column of boardColumns), so no task vanishes.
 export function columnsOf(tasks) {
-  const groups = Object.fromEntries(COLUMNS.map((status) => [status, []]));
+  const groups = Object.fromEntries(STATUSES.map((status) => [status, []]));
   for (const task of queueOrder(tasks)) (groups[task.status] || (groups[task.status] = [])).push(task);
   groups.done.sort((a, b) => finished(b).localeCompare(finished(a)));
+  groups.canceled.sort((a, b) => finished(b).localeCompare(finished(a)));
   return groups;
 }
 
-// What dropping a task into a column means. A result in To review is accepted in Done and goes back with feedback
-// to In progress; only an assignee submits a result, and a person closes a task only by accepting its result.
-export function dropAction(task, status) {
-  const from = task.status;
-  if (status === from) return { kind: 'order' };
-  if (from === 'review') {
-    if (status === 'done') return { kind: 'accept' };
-    if (status === 'in_progress') return { kind: 'changes' };
-    return { kind: 'refuse', reason: t('A result waits for review: accept it or ask for changes.') };
-  }
-  if (status === 'review') return { kind: 'refuse', reason: t('Only the assignee submits a result for review.') };
-  if (status === 'done') return { kind: 'refuse', reason: t('A person closes a task by accepting its result in To review.') };
-  if (status === 'in_progress' && !task.owner)
-    return { kind: 'refuse', reason: t('Assign the task to someone before it moves to In progress.') };
-  return { kind: 'move' };
+// What dropping a task into a column means, by the rules of the server (moveAllowed in src/tasks/status.mjs): a
+// result in To review is accepted in Done and goes back with feedback to In progress; only an assignee submits a
+// result, a person closes a task only by accepting its result, and a task moves to In progress only with an
+// assignee and with its prerequisites finished. tasks are the project's tasks, for those prerequisites.
+export function dropAction(task, status, tasks = []) {
+  if (status === task.status) return { kind: 'order' };
+  const move = moveAllowed(task, status, { tasks });
+  if (!move.ok) return { kind: 'refuse', reason: move.reason };
+  // A cancel and a reopen are ordinary moves of the board.
+  return { kind: move.kind === 'accept' || move.kind === 'changes' ? move.kind : 'move' };
 }
 
 // The task a dropped card goes before, from the order of a column without the dragged card, or null for the end.
@@ -96,6 +104,18 @@ export function projectLabels(tasks) {
   return [...names.values()].sort((a, b) => a.localeCompare(b, language));
 }
 
+// What a key press does in the field of new labels (LabelsInput in src/TaskFields.jsx), from the typed text and the
+// number of labels: 'add' the typed label (Enter); 'clear' the typed text and add nothing (Escape with typed text,
+// which is then the field's own: the window around it does not act on it and the focus stays); 'remove-last' label
+// (Backspace in an empty field); null leaves the press to the field and the window around it, as Escape in an empty
+// field (the window's, as before) and Escape while an input method composes (the input method's).
+export function labelsKey({ key, isComposing = false }, text, count) {
+  if (key === 'Enter') return 'add';
+  if (key === 'Escape') return text && !isComposing ? 'clear' : null;
+  if (key === 'Backspace') return !text && count > 0 ? 'remove-last' : null;
+  return null;
+}
+
 // The top of the map above the first element a task is pinned to: the part of the project it belongs to. In the
 // System that is the service, below the root of the System; an anchor names its element in either form.
 export function areaOf(task, elements) {
@@ -123,7 +143,7 @@ export function addDays(day, count) {
 
 // How pressing the due day of an open task is: 'overdue' after it, 'today', 'soon' within a week, else ''.
 export function dueState(task, day = today()) {
-  if (!task.due || task.status === 'done') return '';
+  if (!task.due || isClosed(task.status)) return '';
   if (task.due < day) return 'overdue';
   if (task.due === day) return 'today';
   return task.due <= addDays(day, 7) ? 'soon' : '';
@@ -138,9 +158,9 @@ export function matchesQuick(task, quick, { me, members, day }) {
   if (quick === 'overdue') return dueState(task, day) === 'overdue';
   if (quick === 'week') return Boolean(dueState(task, day));
   if (quick === 'waiting') return waitsFor(task, me) || pendingProposals(task) > 0;
-  if (quick === 'mine') return task.owner === me && task.status !== 'done';
-  if (quick === 'agents') return memberByName(members, task.owner)?.kind === 'agent' && task.status !== 'done';
-  if (quick === 'unassigned') return !task.owner && task.status !== 'done';
+  if (quick === 'mine') return task.owner === me && !isClosed(task.status);
+  if (quick === 'agents') return memberByName(members, task.owner)?.kind === 'agent' && !isClosed(task.status);
+  if (quick === 'unassigned') return !task.owner && !isClosed(task.status);
   return true;
 }
 
@@ -198,10 +218,10 @@ export function laneChange(task, groupBy, key) {
 }
 
 // Sorting of the list view by a column; ties keep the queue order.
-const STATUS_ORDER = Object.fromEntries(COLUMNS.map((status, index) => [status, index]));
+const STATUS_ORDER = Object.fromEntries(STATUSES.map((status, index) => [status, index]));
 export function sortList(tasks, key, descending = false) {
   const value = {
-    status: (task) => STATUS_ORDER[task.status] ?? COLUMNS.length,
+    status: (task) => STATUS_ORDER[task.status] ?? STATUSES.length,
     priority: (task) => (task.priority ? PRIORITIES.indexOf(task.priority) : PRIORITIES.length),
     owner: (task) => (task.owner || '￿').toLocaleLowerCase(language),
     label: (task) => (task.label || '').toLocaleLowerCase(language),
@@ -248,4 +268,48 @@ export function parseQuick(text, members = []) {
 // Number of cards in a column against the owner's limit for it.
 export function overLimit(count, limit) {
   return Boolean(limit) && count > limit;
+}
+
+// The Restore button of the trash that takes the focus once a restored task has left it, of the count left: the one
+// now at the restored row's place (index), the last one when that row was the last, or -1 when the trash is empty
+// (its Close takes the focus then).
+export function trashFocus(index, count) {
+  return count > 0 ? Math.min(index, count - 1) : -1;
+}
+
+// The sub-tasks of every task of a list, by parent: {done, total}. A list of 5,000 tasks is read once per list (the
+// app gets a new list with each poll), not once per card or row.
+const progressByList = new WeakMap();
+const NO_SUBTASKS = Object.freeze({ done: 0, total: 0 });
+
+// How far the sub-tasks of a task are: {done, total} of the tasks whose parent it is; a canceled sub-task counts in
+// neither. The one rule of the board's cards and of the task rows (src/tasks/taskRow.mjs re-exports it).
+export function subtaskProgress(task, tasks) {
+  if (!Array.isArray(tasks) || !tasks.length) return NO_SUBTASKS;
+  let index = progressByList.get(tasks);
+  if (!index) {
+    index = new Map();
+    for (const item of tasks) {
+      if (!item.parent || item.status === 'canceled') continue;
+      const counts = index.get(item.parent) || { done: 0, total: 0 };
+      counts.total += 1;
+      if (item.status === 'done') counts.done += 1;
+      index.set(item.parent, counts);
+    }
+    progressByList.set(tasks, index);
+  }
+  const counts = index.get(task.id);
+  return counts ? { done: counts.done, total: counts.total } : NO_SUBTASKS;
+}
+
+// Subtasks of a task and their progress as [done, all], the form of the board's cards (subtaskProgress).
+export function subtaskStats(tasks, task) {
+  const { done, total } = subtaskProgress(task, tasks);
+  return [done, total];
+}
+
+// Checklist progress of a task: [done, all] counts of its items.
+export function checklistStats(task) {
+  const items = task.checklist || [];
+  return [items.filter((item) => item.done).length, items.length];
 }

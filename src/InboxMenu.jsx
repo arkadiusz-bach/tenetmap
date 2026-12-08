@@ -91,7 +91,7 @@ export default function InboxMenu({ inbox, current, onOpen }) {
           {total === 0 && !everywhere && elsewhere > 0 && (
             <p className="inbox-empty">{tn('{count} thing waits in other projects.', '{count} things wait in other projects.', elsewhere)}</p>
           )}
-          {total === 0 && (everywhere || !elsewhere) && <p className="inbox-empty">{t('Drafts, results, proposed changes of tasks and questions from agents show up here.')}</p>}
+          {total === 0 && (everywhere || !elsewhere) && <p className="inbox-empty">{t('Drafts, results, proposed changes of tasks, questions from agents and new tasks in Triage show up here.')}</p>}
           <div className="inbox-scroll">
             {projects.map((pid) => {
               const own = items.filter((item) => item.project_id === pid);

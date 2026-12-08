@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown as MarkdownExtension } from '@tiptap/markdown';
@@ -10,6 +10,7 @@ import {
   Strikethrough, Table, Undo2,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
+import { LINK_START, isLinkChord, linkAddress, wrapLink } from './textEdits.mjs';
 import './markdownEditor.css';
 
 // A WYSIWYG editor as in Jira or Azure DevOps (Tiptap/ProseMirror). The text is saved as Markdown,
@@ -37,7 +38,8 @@ function Tool({ icon: Icon, label, active, disabled, onClick }) {
   );
 }
 
-function Toolbar({ editor, disabled }) {
+// onLink opens the form of the link's address under the toolbar (LinkForm).
+function Toolbar({ editor, disabled, onLink }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -49,13 +51,6 @@ function Toolbar({ editor, disabled }) {
     }),
   });
   const chain = () => editor.chain().focus();
-  function link() {
-    const previous = editor.getAttributes('link').href || 'https://';
-    const href = window.prompt(t('Link address (empty removes the link)'), previous);
-    if (href === null) return;
-    if (!href.trim()) chain().extendMarkRange('link').unsetLink().run();
-    else chain().extendMarkRange('link').setLink({ href: href.trim() }).run();
-  }
   const tools = [
     [Bold, t('Bold (Ctrl+B)'), state.bold, () => chain().toggleBold().run()],
     [Italic, t('Italic (Ctrl+I)'), state.italic, () => chain().toggleItalic().run()],
@@ -69,7 +64,7 @@ function Toolbar({ editor, disabled }) {
     [Code, t('Inline code'), state.code, () => chain().toggleCode().run()],
     [SquareCode, t('Code block'), state.block, () => chain().toggleCodeBlock().run()],
     [Quote, t('Quote'), state.quote, () => chain().toggleBlockquote().run()],
-    [Link, LINK_LABEL, state.link, link],
+    [Link, LINK_LABEL, state.link, onLink],
     [Table, state.table ? t('Remove the table') : t('Insert a table'), state.table,
       () => (state.table ? chain().deleteTable().run() : chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())],
     null,
@@ -86,11 +81,71 @@ function Toolbar({ editor, disabled }) {
   );
 }
 
+// The address of a link, asked in place under the toolbar. The field starts with the link's address, or with the
+// start of one, selected to type over. Enter applies it and an empty address removes the link; Escape (or Cancel)
+// leaves the link as it was, and the Escape stops here: the window around the editor stays open. An address that
+// cannot be a link (onApply answers false) keeps the form open and says so under the field. No <form>: the editor
+// often sits in a form of its own (the Edit form of a task), and Enter here sends nothing of it.
+function LinkForm({ address, linked, onApply, onClose }) {
+  const [href, setHref] = useState(address);
+  const [refused, setRefused] = useState(false);
+  const field = useRef(null);
+  const problem = useId();
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  function apply(value) {
+    if (onApply(value) === false) {
+      setRefused(true);
+      field.current?.focus();
+    }
+  }
+  return (
+    <div className="md-link-form"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}>
+      <input ref={field} type="text" inputMode="url" value={href}
+        onChange={(e) => {
+          setHref(e.target.value);
+          setRefused(false);
+        }}
+        aria-label={t('Link address')} placeholder={LINK_START} spellCheck={false} autoComplete="off"
+        aria-invalid={refused || undefined} aria-describedby={refused ? problem : undefined}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          e.stopPropagation();
+          apply(href.trim());
+        }} />
+      <button type="button" className="btn small primary" onClick={() => apply(href.trim())}>{t('Apply')}</button>
+      {linked && <button type="button" className="btn small" onClick={() => apply('')}>{t('Remove link')}</button>}
+      <button type="button" className="btn small" onClick={onClose}>{t('Cancel')}</button>
+      {refused && (
+        <p id={problem} className="md-link-problem" role="alert">
+          {t('This address cannot be a link. Use a web address, an e-mail address or a place in the app.')}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function MarkdownEditor({ value, onChange, onSubmit, placeholder, disabled, label }) {
   const [source, setSource] = useState(false);
+  // The link whose address is asked (LinkForm): its address, whether there is a link already, and a number that
+  // opens the form anew when it is asked for again.
+  const [linking, setLinking] = useState(null);
   const emitted = useRef(value);
   const submit = useRef(onSubmit);
   submit.current = onSubmit;
+  const openLink = useRef(null);
+  // The selection the source takes once its new text is on the page (Ctrl/Cmd+K there).
+  const sourceArea = useRef(null);
+  const sourceSelection = useRef(null);
   const editor = useEditor({
     extensions: extensions(placeholder || ''),
     content: value,
@@ -104,9 +159,9 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
           submit.current();
           return true;
         }
-        if (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) {
+        if (isLinkChord(event)) {
           event.preventDefault();
-          view.dom.closest('.md-editor')?.querySelector(`[aria-label="${LINK_LABEL}"]`)?.click();
+          openLink.current?.();
           return true;
         }
         return false;
@@ -118,6 +173,11 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
       onChange(md);
     },
   });
+  openLink.current = () => {
+    if (!editor || disabled) return;
+    const href = editor.getAttributes('link').href;
+    setLinking((open) => ({ address: href || LINK_START, linked: Boolean(href), asked: (open?.asked || 0) + 1 }));
+  };
   // A change from outside (e.g. clearing after sending, or an edit of the source) reaches the editor.
   useEffect(() => {
     if (!editor || value === emitted.current) return;
@@ -127,27 +187,79 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
+  useLayoutEffect(() => {
+    const area = sourceArea.current;
+    const next = sourceSelection.current;
+    if (!area || !next || area.value !== next.text) return;
+    sourceSelection.current = null;
+    area.setSelectionRange(next.start, next.end);
+  }, [value, source]);
   if (!editor) return null;
+
+  // LinkForm goes and the focus comes back to the text, at its selection. The focus moves first, while the form is
+  // still on the page, so it never falls to the page's body in between: tiptap's focus command would only move it
+  // at the next frame.
+  function leaveLinkForm() {
+    editor.view.focus();
+    setLinking(null);
+  }
+  // The address typed in LinkForm, made a link's address by linkAddress (src/textEdits.mjs): on the link the caret is
+  // in or on the selected text; with nothing selected the typed address goes in as the link's text. An empty address
+  // removes the link. The focus goes back to the editor, at the link; an address that cannot be a link answers false
+  // and the form stays.
+  function applyLink(typed) {
+    const href = typed ? linkAddress(typed) : '';
+    if (href === null) return false;
+    leaveLinkForm();
+    const chain = editor.chain().focus().extendMarkRange('link');
+    if (!href) chain.unsetLink().run();
+    else if (editor.state.selection.empty && !editor.isActive('link')) {
+      chain.insertContent({ type: 'text', text: typed, marks: [{ type: 'link', attrs: { href } }] }).run();
+    } else chain.setLink({ href }).run();
+    return true;
+  }
+  // Ctrl/Cmd+K in the source: the selection becomes a link's text, or the link under it gets its address selected.
+  function linkInSource(area) {
+    const done = wrapLink(area.value, area.selectionStart, area.selectionEnd);
+    if (done.text === area.value) {
+      area.setSelectionRange(done.start, done.end);
+      return;
+    }
+    sourceSelection.current = done;
+    onChange(done.text);
+  }
+
   return (
     <div className={'md-editor' + (disabled ? ' disabled' : '')}>
       <div className="md-editor-bar">
-        {source ? <span className="md-editor-mode">{t('Markdown source')}</span> : <Toolbar editor={editor} disabled={disabled} />}
+        {source ? <span className="md-editor-mode">{t('Markdown source')}</span>
+          : <Toolbar editor={editor} disabled={disabled} onLink={() => openLink.current?.()} />}
         <button type="button" className={'md-source-toggle' + (source ? ' on' : '')} aria-pressed={source}
-          title={source ? t('Back to the editor') : t('Edit the Markdown source')} onClick={() => setSource((v) => !v)}>
+          title={source ? t('Back to the editor') : t('Edit the Markdown source')}
+          onClick={() => {
+            setLinking(null);
+            setSource((v) => !v);
+          }}>
           <FileCode size={14} aria-hidden="true" /> Markdown
         </button>
       </div>
+      {linking && !source && (
+        <LinkForm key={linking.asked} address={linking.address} linked={linking.linked} onApply={applyLink} onClose={leaveLinkForm} />
+      )}
       {source ? (
-        <textarea className="md-editor-source" aria-label={(label || t('Text editor')) + ' (Markdown)'} value={value}
-          disabled={disabled} onChange={(e) => onChange(e.target.value)}
+        <textarea ref={sourceArea} data-own-keys="mod+k" className="md-editor-source" value={value}
+          aria-label={(label || t('Text editor')) + ' (Markdown)'} disabled={disabled} onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && onSubmit) {
               e.preventDefault();
               onSubmit();
+            } else if (isLinkChord(e.nativeEvent)) {
+              e.preventDefault();
+              linkInSource(e.currentTarget);
             }
           }} />
       ) : (
-        <EditorContent editor={editor} className="md-editor-content md" />
+        <EditorContent editor={editor} className="md-editor-content md" data-own-keys="mod+k" />
       )}
       {onSubmit && <div className="md-editor-foot">{t('Ctrl+Enter sends. You can also write Markdown, e.g. **text**, - [ ] task.')}</div>}
     </div>

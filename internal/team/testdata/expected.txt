@@ -1095,7 +1095,7 @@
 ### step 54
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "Write the copy",
   "status": "todo",
   "owner": "Marek",
@@ -1117,7 +1117,7 @@
 ### step 55
 {
  "ok": {
-  "id": "T-2",
+  "id": "ORD-2",
   "label": "Before",
   "status": "todo",
   "owner": null,
@@ -1181,7 +1181,7 @@
 ### step 62
 {
  "ok": {
-  "id": "T-3",
+  "id": "ORD-3",
   "label": "X",
   "status": "todo",
   "owner": null,
@@ -1199,7 +1199,7 @@
 ### step 63
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "Copy",
   "status": "todo",
   "owner": null,
@@ -1223,7 +1223,7 @@
 ### step 64
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "Copy",
   "status": "todo",
   "owner": null,
@@ -1324,7 +1324,7 @@
 ### step 75
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "Copy",
   "status": "todo",
   "owner": null,
@@ -1348,7 +1348,7 @@
 ### step 76
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "Copy",
   "status": "todo",
   "owner": null,
@@ -1499,18 +1499,18 @@
 ### step 91
 {
  "ok": {
-  "deleted": "T-2"
+  "deleted": "ORD-2"
  }
 }
 ### step 92
 {
  "error": "not_found",
- "message": "Task T-9 is not in the trash."
+ "message": "Task ORD-9 is not in the trash."
 }
 ### step 93
 {
  "ok": {
-  "id": "T-2",
+  "id": "ORD-2",
   "label": "Before",
   "status": "todo",
   "owner": null,
@@ -1544,13 +1544,13 @@
 ### step 94
 {
  "ok": {
-  "deleted": "T-2"
+  "deleted": "ORD-2"
  }
 }
 ### step 95
 {
  "ok": {
-  "id": "T-4",
+  "id": "ORD-4",
   "label": "After delete",
   "status": "todo",
   "owner": null,
@@ -1586,12 +1586,12 @@
 ### step 97
 {
  "error": "invalid",
- "message": "A proposal changes some of these fields: label, description, criteria, labels, priority, anchors, depends, start, due, pulls."
+ "message": "A proposal changes some of these fields: label, description, criteria, labels, priority, anchors, depends, start, due, pulls, checklist, estimate, related, cycle."
 }
 ### step 98
 {
  "error": "invalid",
- "message": "A proposal changes some of these fields: label, description, criteria, labels, priority, anchors, depends, start, due, pulls."
+ "message": "A proposal changes some of these fields: label, description, criteria, labels, priority, anchors, depends, start, due, pulls, checklist, estimate, related, cycle."
 }
 ### step 99
 {

@@ -1,0 +1,100 @@
+/* The inbox page: one row per thing that waits for the owner's decision, with the decision taken in place. */
+.inbox-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.inbox-scope {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.inbox-scope button {
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.inbox-scope button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.inbox-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inbox-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+}
+.inbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.inbox-kind {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.inbox-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.inbox-main strong {
+  overflow-wrap: anywhere;
+}
+.inbox-main small {
+  color: var(--muted);
+}
+.inbox-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.inbox-answer {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.inbox-answer textarea {
+  resize: vertical;
+}
+.inbox-answer-tools {
+  display: flex;
+  gap: 6px;
+}
+.inbox-row .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 640px) {
+  .inbox-row {
+    flex-direction: column;
+  }
+  .inbox-actions {
+    justify-content: flex-end;
+  }
+}

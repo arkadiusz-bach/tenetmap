@@ -247,6 +247,10 @@ func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict
 		if stage == "plan" && task.Value("status") == "done" {
 			return apperr.Conflictf(i18n.T(ctx, "The task is done."))
 		}
+		// Nobody will carry out a canceled task, so a review of its plan would only add noise to its history.
+		if stage == "plan" && task.Value("status") == "canceled" {
+			return apperr.Conflictf(i18n.T(ctx, "The task was canceled."))
+		}
 		stripped := []any{}
 		for _, item := range list {
 			stripped = append(stripped, py.Strip(item.(string)))

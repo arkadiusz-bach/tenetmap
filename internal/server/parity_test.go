@@ -217,7 +217,7 @@ func TestServerParity(t *testing.T) {
 	}
 	script := scriptValue.([]any)
 	repos := t.TempDir()
-	env := []string{"TENETMAP_GITHUB=off", "PATH=/usr/bin:/bin", "TENETMAP_REPOS=" + repos,
+	env := []string{"TENETMAP_GITHUB=off", "PATH=" + paritytest.SystemPath(t.TempDir()), "TENETMAP_REPOS=" + repos,
 		"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}
 
 	var expected []string

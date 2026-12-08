@@ -3,9 +3,10 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "esbuild src/app.jsx --bundle --format=esm --minify --outfile=web/app.js --legal-comments=linked"
+    "build": "node -e \"require('fs').rmSync('web/chunks', {recursive: true, force: true})\" && esbuild src/app.jsx --bundle --splitting --format=esm --minify --outdir=web --entry-names=[name] --chunk-names=chunks/[name]-[hash] --legal-comments=linked"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
     "@tiptap/core": "3.35.1",
     "@tiptap/extension-list": "3.35.1",
     "@tiptap/extension-table": "3.35.1",
@@ -14,7 +15,11 @@
     "@tiptap/pm": "3.35.1",
     "@tiptap/react": "3.35.1",
     "@tiptap/starter-kit": "3.35.1",
+    "@xyflow/react": "12.12.1",
+    "highlight.js": "^11.12.0",
     "lucide-react": "1.25.0",
+    "material-file-icons": "^2.4.0",
+    "mermaid": "^12.4.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "react-markdown": "10.1.0",

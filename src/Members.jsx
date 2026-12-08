@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Check, Copy, KeyRound, Plus, Power, UserCog, UserRound } from 'lucide-react';
 import { LOCAL_REVIEWER, connectionSnippets, isLocalReviewer, sinceText } from './team.mjs';
-import { TASK_STATUSES } from './TaskPanel.jsx';
+import { statusName } from './tasks/status.mjs';
 import Trans from './Trans.jsx';
 import { language, t } from './i18n.mjs';
 import './team.css';
@@ -219,7 +219,7 @@ function Connection({ m, projects, tasks, busy, request, onIssued }) {
         {work.length > 0 && (
           <small className="memberwork">
             {t('Now: {tasks}', {
-              tasks: work.map((task) => task.label + ' (' + TASK_STATUSES[task.status].toLocaleLowerCase(language) + ')').join(', '),
+              tasks: work.map((task) => task.label + ' (' + statusName(task.status).toLocaleLowerCase(language) + ')').join(', '),
             })}
           </small>
         )}

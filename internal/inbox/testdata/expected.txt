@@ -494,7 +494,7 @@
 ### step 10
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "For Codex",
   "status": "todo",
   "owner": "Codex",
@@ -512,7 +512,7 @@
 ### step 11
 {
  "ok": {
-  "id": "T-2",
+  "id": "ORD-2",
   "label": "For Codex too",
   "status": "todo",
   "owner": "Codex",
@@ -718,7 +718,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-1",
+   "task_id": "ORD-1",
    "label": "For Codex",
    "priority": "high",
    "due": "2026-12-24",
@@ -726,7 +726,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-2",
+   "task_id": "ORD-2",
    "label": "For Codex too",
    "priority": null,
    "due": null,
@@ -736,11 +736,11 @@
 }
 ### step 21
 {
- "ok": "Waiting for you in Tenetmap (your connection: Codex):\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…\n- ASSIGNED TO YOU in To do: T-1 „For Codex”, priority high, due 2026-12-24\n- ASSIGNED TO YOU in To do: T-2 „For Codex too”\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
+ "ok": "Waiting for you in Tenetmap (your connection: Codex):\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…\n- ASSIGNED TO YOU in To do: ORD-1 „For Codex”, priority high, due 2026-12-24\n- ASSIGNED TO YOU in To do: ORD-2 „For Codex too”\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
 }
 ### step 22
 {
- "ok": "Since the last prompt:\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…\n- ASSIGNED TO YOU in To do: T-1 „For Codex”, priority high, due 2026-12-24\n- ASSIGNED TO YOU in To do: T-2 „For Codex too”\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
+ "ok": "Since the last prompt:\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…\n- ASSIGNED TO YOU in To do: ORD-1 „For Codex”, priority high, due 2026-12-24\n- ASSIGNED TO YOU in To do: ORD-2 „For Codex too”\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
 }
 ### step 23
 {
@@ -787,7 +787,7 @@
 ### step 29
 {
  "ok": {
-  "id": "T-3",
+  "id": "ORD-3",
   "label": "Bulk 0",
   "status": "todo",
   "owner": "Codex",
@@ -803,7 +803,7 @@
 ### step 30
 {
  "ok": {
-  "id": "T-4",
+  "id": "ORD-4",
   "label": "Bulk 1",
   "status": "todo",
   "owner": "Codex",
@@ -819,7 +819,7 @@
 ### step 31
 {
  "ok": {
-  "id": "T-5",
+  "id": "ORD-5",
   "label": "Bulk 2",
   "status": "todo",
   "owner": "Codex",
@@ -835,7 +835,7 @@
 ### step 32
 {
  "ok": {
-  "id": "T-6",
+  "id": "ORD-6",
   "label": "Bulk 3",
   "status": "todo",
   "owner": "Codex",
@@ -851,7 +851,7 @@
 ### step 33
 {
  "ok": {
-  "id": "T-7",
+  "id": "ORD-7",
   "label": "Bulk 4",
   "status": "todo",
   "owner": "Codex",
@@ -867,7 +867,7 @@
 ### step 34
 {
  "ok": {
-  "id": "T-8",
+  "id": "ORD-8",
   "label": "Bulk 5",
   "status": "todo",
   "owner": "Codex",
@@ -883,7 +883,7 @@
 ### step 35
 {
  "ok": {
-  "id": "T-9",
+  "id": "ORD-9",
   "label": "Bulk 6",
   "status": "todo",
   "owner": "Codex",
@@ -899,7 +899,7 @@
 ### step 36
 {
  "ok": {
-  "id": "T-10",
+  "id": "ORD-10",
   "label": "Bulk 7",
   "status": "todo",
   "owner": "Codex",
@@ -915,7 +915,7 @@
 ### step 37
 {
  "ok": {
-  "id": "T-11",
+  "id": "ORD-11",
   "label": "Bulk 8",
   "status": "todo",
   "owner": "Codex",
@@ -942,7 +942,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-1",
+   "task_id": "ORD-1",
    "label": "For Codex",
    "priority": "high",
    "due": "2026-12-24",
@@ -950,7 +950,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-2",
+   "task_id": "ORD-2",
    "label": "For Codex too",
    "priority": null,
    "due": null,
@@ -958,7 +958,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-3",
+   "task_id": "ORD-3",
    "label": "Bulk 0",
    "priority": null,
    "due": null,
@@ -966,7 +966,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-4",
+   "task_id": "ORD-4",
    "label": "Bulk 1",
    "priority": null,
    "due": null,
@@ -974,7 +974,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-5",
+   "task_id": "ORD-5",
    "label": "Bulk 2",
    "priority": null,
    "due": null,
@@ -982,7 +982,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-6",
+   "task_id": "ORD-6",
    "label": "Bulk 3",
    "priority": null,
    "due": null,
@@ -990,7 +990,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-7",
+   "task_id": "ORD-7",
    "label": "Bulk 4",
    "priority": null,
    "due": null,
@@ -998,7 +998,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-8",
+   "task_id": "ORD-8",
    "label": "Bulk 5",
    "priority": null,
    "due": null,
@@ -1006,7 +1006,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-9",
+   "task_id": "ORD-9",
    "label": "Bulk 6",
    "priority": null,
    "due": null,
@@ -1014,7 +1014,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-10",
+   "task_id": "ORD-10",
    "label": "Bulk 7",
    "priority": null,
    "due": null,
@@ -1022,7 +1022,7 @@
   },
   {
    "kind": "assigned",
-   "task_id": "T-11",
+   "task_id": "ORD-11",
    "label": "Bulk 8",
    "priority": null,
    "due": null,
@@ -1032,7 +1032,7 @@
 }
 ### step 39
 {
- "ok": "Waiting for you in Tenetmap (your connection: Codex):\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…\n- ASSIGNED TO YOU in To do: T-1 „For Codex”, priority high, due 2026-12-24\n- ASSIGNED TO YOU in To do: T-2 „For Codex too”\n- ASSIGNED TO YOU in To do: T-3 „Bulk 0”\n- ASSIGNED TO YOU in To do: T-4 „Bulk 1”\n- ASSIGNED TO YOU in To do: T-5 „Bulk 2”\n- ASSIGNED TO YOU in To do: T-6 „Bulk 3”\n- ASSIGNED TO YOU in To do: T-7 „Bulk 4”\n- … and 4 more (get_inbox).\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
+ "ok": "Waiting for you in Tenetmap (your connection: Codex):\n- MENTION on t-retry „Handle a payment retry” by Anna (comment_id c-ID): @Codex and @Claude look yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…\n- ASSIGNED TO YOU in To do: ORD-1 „For Codex”, priority high, due 2026-12-24\n- ASSIGNED TO YOU in To do: ORD-2 „For Codex too”\n- ASSIGNED TO YOU in To do: ORD-3 „Bulk 0”\n- ASSIGNED TO YOU in To do: ORD-4 „Bulk 1”\n- ASSIGNED TO YOU in To do: ORD-5 „Bulk 2”\n- ASSIGNED TO YOU in To do: ORD-6 „Bulk 3”\n- ASSIGNED TO YOU in To do: ORD-7 „Bulk 4”\n- … and 4 more (get_inbox).\n\nHandle it before other work unless the user asks otherwise: requested changes first (get_task shows the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue has the steps."
 }
 ### step 40
 {

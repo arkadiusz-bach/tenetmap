@@ -79,6 +79,7 @@ jobs:
           go run ./tests/e2e --url http://127.0.0.1:8765 --steps mcp,transfer \
             --token="$(docker exec tenetmap-mcp-2026 cat /data/agent.token)"
           node tests/e2e/browser.mjs http://127.0.0.1:8765
+          node tests/e2e/wiki.mjs http://127.0.0.1:8765
       - name: Server log
         if: failure()
         run: docker logs tenetmap-mcp-2025 || docker logs tenetmap-mcp-2026 || true

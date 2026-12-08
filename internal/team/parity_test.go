@@ -76,7 +76,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return EditTask(ctx, project, arg("task_id"), arg("actor"), arg("values"), arg("expected_updated_at"))
 	case "move_task":
 		return MoveTask(ctx, project, arg("task_id"), arg("actor"), arg("status"), arg("before"), or(a, "feedback", ""),
-			arg("expected_updated_at"))
+			arg("duplicate_of"), arg("expected_updated_at"))
 	case "review_task":
 		return ReviewTask(ctx, project, arg("task_id"), arg("actor"), arg("decision"), or(a, "feedback", ""),
 			arg("expected_updated_at"))

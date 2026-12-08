@@ -146,7 +146,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "team.review_task":
 		return team.ReviewTask(ctx, project, arg("task_id"), arg("actor"), arg("decision"), arg("feedback"), nil)
 	case "team.move_task":
-		return team.MoveTask(ctx, project, arg("task_id"), arg("actor"), arg("status"), nil, "", nil)
+		return team.MoveTask(ctx, project, arg("task_id"), arg("actor"), arg("status"), nil, "", nil, nil)
 	case "team.delete_task":
 		return team.DeleteTask(ctx, project, arg("task_id"), arg("actor"), nil)
 	case "team.ask_owner":

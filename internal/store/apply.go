@@ -501,6 +501,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		}
 	}
 	var orphaned []string
+	free := FreeTasks(data)
 	was := inTables(before["node"], before["edge"]) // anchors name elements of the map as it was
 	for _, key := range tasks.Keys() {
 		task := Item(tasks, key)
@@ -515,8 +516,9 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 			}
 		}
 		task.Set("anchors", kept)
-		// An open task always stays pinned to the map, so nobody works on something the map does not show.
-		if len(kept) == 0 && task.Value("status") != "done" && py.Truthy(Get(Item(before["task"], key), "anchors")) {
+		// An open task always stays pinned to the map, so nobody works on something the map does not show, unless the
+		// project lets tasks go without a place on the map.
+		if len(kept) == 0 && !TaskClosed(task.Value("status")) && !free && py.Truthy(Get(Item(before["task"], key), "anchors")) {
 			orphaned = append(orphaned, key)
 		}
 	}

@@ -72,6 +72,29 @@
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--line);
 }
+/* The address of a link, asked under the toolbar (LinkForm). */
+.md-link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.md-link-form input {
+  flex: 1;
+  min-width: 160px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+/* Under the field, on a line of its own: an address that cannot be a link. */
+.md-link-problem {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger-ink);
+}
 .md-editor-content .tiptap {
   min-height: 96px;
   max-height: 420px;
@@ -143,7 +166,4 @@
 }
 .md-editor.disabled {
   opacity: 0.7;
-}
-dialog:has(.taskdetail) {
-  width: min(780px, calc(100vw - 28px));
 }

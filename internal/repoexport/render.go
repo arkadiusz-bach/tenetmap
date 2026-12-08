@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -30,16 +31,22 @@ const (
 	Marker    = "project.json" // a directory with this file holds an earlier export, which a new one may replace
 )
 
-var taskOrder = []string{"in_progress", "review", "blocked", "todo", "done"}
+// taskOrder is the order of the groups in tasks.md: the work under way first, then what waits, then closed tasks.
+var taskOrder = []string{"in_progress", "review", "blocked", "todo", "triage", "backlog", "done", "canceled"}
 
 var taskStatus = map[string]string{"todo": "To do", "in_progress": "In progress", "blocked": "Blocked",
-	"review": "To review", "done": "Done"}
+	"review": "To review", "done": "Done", "triage": "Triage", "backlog": "Backlog", "canceled": "Canceled"}
+
+// countedWhenUsed are statuses the README counts only when a task has one, so a project that never used them exports
+// the same README as before they existed.
+var countedWhenUsed = map[string]bool{"triage": true, "backlog": true, "canceled": true}
 
 var eventText = map[string]string{
 	"task_created": "created the task", "task_claimed": "claimed the task", "task_result": "submitted a result",
 	"task_accepted": "accepted the result", "task_changes_requested": "requested changes",
 	"task_edited": "edited", "task_moved": "moved the task", "task_deleted": "deleted the task",
 	"task_restored": "restored the task", "task_checked": "checked a step", "task_status": "changed the status",
+	"task_canceled": "canceled the task", "task_reopened": "reopened the task",
 	"task_change_proposed": "proposed a change", "task_change_accepted": "accepted a proposed change",
 	"task_change_rejected": "rejected a proposed change", "task_agent_review": "reviewed the task",
 	"approved": "approved a draft", "rejected": "rejected a draft", "question_asked": "asked a question",
@@ -207,6 +214,9 @@ func Render(data py.Dict) *ojson.Object {
 	out.Set("map.md", mapFile(project))
 	systemFiles(out, project)
 	out.Set("tasks.md", taskIndex(project, tasks))
+	if plan := planFile(project); plan != "" {
+		out.Set("plan.md", plan)
+	}
 	out.Set("history.md", history(data))
 	out.Set(Marker, ojson.Dumps(data, 1)+"\n")
 	for _, task := range tasks {
@@ -368,6 +378,9 @@ func readme(data py.Dict, tasks []py.Dict) string {
 	}
 	var statusCounts []string
 	for _, s := range taskOrder {
+		if countedWhenUsed[s] && counts[s] == 0 {
+			continue
+		}
 		statusCounts = append(statusCounts, fmt.Sprintf("%s %d", strings.ToLower(taskStatus[s]), counts[s]))
 	}
 	lines := []string{
@@ -393,7 +406,7 @@ func readme(data py.Dict, tasks []py.Dict) string {
 	}
 	lines = append(lines,
 		fmt.Sprintf("| [tasks.md](tasks.md) | %d tasks: ", len(tasks))+strings.Join(statusCounts, ", ")+" |",
-		"| [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |",
+		taskFilesRow,
 		fmt.Sprintf("| [history.md](history.md) | %d history entries and %d drafts with their review decisions |",
 			len(historyList), len(list(data.Value("drafts")))),
 		"| ["+Marker+"]("+Marker+") | the canonical data: the whole project for `tenetmap import` |",
@@ -427,8 +440,14 @@ func readme(data py.Dict, tasks []py.Dict) string {
 			"with access enters them into Tenetmap.",
 		"",
 	)
+	if holds := planContents(project); holds != "" {
+		// The plan follows the task files in the table; a project without planning data keeps its README as it was.
+		lines = slices.Insert(lines, slices.Index(lines, taskFilesRow)+1, "| [plan.md](plan.md) | "+holds+" |")
+	}
 	return strings.Join(lines, "\n")
 }
+
+const taskFilesRow = "| [tasks/](tasks/) | one file per task: description, acceptance criterion, result and the whole log |"
 
 // --- assumptions ---------------------------------------------------------------------------------------------------
 
@@ -766,25 +785,45 @@ func taskFile(project py.Dict, task py.Dict) string {
 	if py.Truthy(task.Value("accepted_by")) {
 		accepted = py.Str(task.Value("accepted_by")) + ", " + date(task.Value("accepted_at"))
 	}
+	canceled := ""
+	if py.Truthy(task.Value("canceled_by")) {
+		canceled = py.Str(task.Value("canceled_by")) + ", " + date(task.Value("canceled_at"))
+	}
+	// An estimate of 0 is a real estimate, so it is written as text and only a missing one is left out.
+	estimate := ""
+	if v := task.Value("estimate"); v != nil {
+		estimate = py.Str(v)
+	}
 	facts := []struct {
 		name  string
 		value any
 	}{{"Assignee", task.Value("owner")}, {"Reviewer", task.Value("reviewer")}, {"Created by", task.Value("created_by")},
-		{"Priority", task.Value("priority")}, {"Labels", strings.Join(labels, ", ")}, {"Start", task.Value("start")},
-		{"Due", task.Value("due")}, {"Accepted", accepted}}
+		{"Priority", task.Value("priority")}, {"Estimate", estimate}, {"Iteration", cycleOf(project, task)},
+		{"Milestone", or(node(index(list(project.Value("milestones"))), task.Value("milestone")), "name",
+			task.Value("milestone"))}, {"Labels", strings.Join(labels, ", ")},
+		{"Start", task.Value("start")}, {"Due", task.Value("due")}, {"Accepted", accepted}, {"Canceled", canceled}}
 	for _, f := range facts {
 		if py.Truthy(f.value) {
 			lines = append(lines, "- "+f.name+": "+cell(f.value))
 		}
 	}
 	lines = append(lines, "- Map elements: "+anchorLinks(nodes, list(task.Value("anchors")), "../"))
-	if depends := list(task.Value("depends")); len(depends) > 0 {
-		parts := make([]string, len(depends))
-		for i, d := range depends {
+	taskLinks := func(ids []any) string {
+		parts := make([]string, len(ids))
+		for i, d := range ids {
 			label := or(node(tasks, d), "label", d)
 			parts[i] = "[" + cell(label) + "](" + fileID(d) + ".md)"
 		}
-		lines = append(lines, "- Requires: "+strings.Join(parts, ", "))
+		return strings.Join(parts, ", ")
+	}
+	if depends := list(task.Value("depends")); len(depends) > 0 {
+		lines = append(lines, "- Requires: "+taskLinks(depends))
+	}
+	if related := list(task.Value("related")); len(related) > 0 {
+		lines = append(lines, "- Related: "+taskLinks(related))
+	}
+	if py.Truthy(task.Value("duplicate_of")) {
+		lines = append(lines, "- Duplicate of: "+taskLinks([]any{task.Value("duplicate_of")}))
 	}
 	lines = append(lines, "")
 	for _, s := range []struct{ title, field string }{{"Description", "description"}, {"Acceptance criterion", "criteria"}} {
@@ -872,6 +911,12 @@ func logEntry(event py.Dict) []string {
 	if (kind == "task_moved" || kind == "task_status") && py.Truthy(event.Value("status")) {
 		detail += " to " + lookup(taskStatus, event.Value("status"))
 	}
+	if kind == "task_reopened" && py.Truthy(event.Value("after")) {
+		detail += " to " + lookup(taskStatus, event.Value("after"))
+	}
+	if kind == "task_canceled" && py.Truthy(event.Value("duplicate_of")) {
+		detail += " as a duplicate of `" + py.Str(event.Value("duplicate_of")) + "`"
+	}
 	if kind == "task_checked" {
 		state := "not done"
 		if py.Truthy(event.Value("done")) {
@@ -904,6 +949,120 @@ func quote(t string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// --- the plan ------------------------------------------------------------------------------------------------------
+
+// cycleOf names the iteration of a task by its number and name, e.g. "3 (Launch)"; "" for a task without one.
+func cycleOf(project, task py.Dict) string {
+	id := task.Value("cycle")
+	if !py.Truthy(id) {
+		return ""
+	}
+	c := node(index(list(project.Value("cycles"))), id)
+	if c == nil {
+		return py.Str(id)
+	}
+	name := py.Str(c.Value("number"))
+	if py.Truthy(c.Value("name")) {
+		name += " (" + py.Str(c.Value("name")) + ")"
+	}
+	return name
+}
+
+var healthText = map[string]string{"on_track": "on track", "at_risk": "at risk", "off_track": "off track"}
+
+// counted is "1 iteration" or "3 iterations".
+func counted(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+// planContents says what plan.md holds, for the README; "" when the project has no planning data, so the export of
+// a project that never planned has neither the file nor the line.
+func planContents(project py.Dict) string {
+	var parts []string
+	if dict(project.Value("about")).Len() > 0 {
+		parts = append(parts, "the project's summary")
+	}
+	for _, p := range []struct{ field, one, many string }{{"updates", "status update", "status updates"},
+		{"cycles", "iteration", "iterations"}, {"milestones", "milestone", "milestones"}} {
+		if n := len(list(project.Value(p.field))); n > 0 {
+			parts = append(parts, counted(n, p.one, p.many))
+		}
+	}
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return parts[0]
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
+// planFile is plan.md: the about card, the status updates (newest first), the iterations and the milestones with the
+// number of their tasks. Saved views belong to the interface and stay in project.json only.
+func planFile(project py.Dict) string {
+	if planContents(project) == "" {
+		return ""
+	}
+	tasks := store.Dicts(list(or(project, "tasks", []any{})))
+	tasksIn := func(field string, id any) int {
+		n := 0
+		for _, t := range tasks {
+			if py.Equal(t.Value(field), id) {
+				n++
+			}
+		}
+		return n
+	}
+	lines := []string{"# Plan of " + py.Str(project.Value("name")), ""}
+	if about := dict(project.Value("about")); about.Len() > 0 {
+		if b := block(about.Value("summary")); b != "" {
+			lines = append(lines, b, "")
+		}
+		var facts []string
+		for _, f := range []struct{ name, field string }{{"Status", "status"}, {"Lead", "lead"}, {"Start", "start"},
+			{"Target", "target"}} {
+			if py.Truthy(about.Value(f.field)) {
+				facts = append(facts, "- "+f.name+": "+cell(about.Value(f.field)))
+			}
+		}
+		if len(facts) > 0 {
+			lines = append(append(lines, facts...), "")
+		}
+		if b := block(about.Value("description")); b != "" {
+			lines = append(lines, b, "")
+		}
+	}
+	if updates := store.Dicts(list(project.Value("updates"))); len(updates) > 0 {
+		lines = append(lines, "## Status updates", "", "Newest first.", "")
+		for i := len(updates) - 1; i >= 0; i-- {
+			u := updates[i]
+			lines = append(lines, "**"+date(u.Value("time"))+" · "+py.Str(or(u, "author", "?"))+" · "+
+				lookup(healthText, u.Value("health"))+"**", "", quote(block(u.Value("text"))), "")
+		}
+	}
+	if cycles := store.Dicts(list(project.Value("cycles"))); len(cycles) > 0 {
+		lines = append(lines, "## Iterations", "", "| Iteration | Name | Start | End | Tasks |",
+			"|---|---|---|---|---|")
+		for _, c := range cycles {
+			lines = append(lines, fmt.Sprintf("| %s | %s | %s | %s | %d |", cell(c.Value("number")), cell(c.Value("name")),
+				cell(c.Value("start")), cell(c.Value("end")), tasksIn("cycle", c.Value("id"))))
+		}
+		lines = append(lines, "")
+	}
+	if milestones := store.Dicts(list(project.Value("milestones"))); len(milestones) > 0 {
+		lines = append(lines, "## Milestones", "", "| Milestone | Target | Tasks | Description |", "|---|---|---|---|")
+		for _, m := range milestones {
+			lines = append(lines, fmt.Sprintf("| %s | %s | %d | %s |", cell(m.Value("name")), cell(m.Value("target")),
+				tasksIn("milestone", m.Value("id")), cell(m.Value("description"))))
+		}
+		lines = append(lines, "")
+	}
+	return finish(lines)
 }
 
 // --- history and drafts --------------------------------------------------------------------------------------------

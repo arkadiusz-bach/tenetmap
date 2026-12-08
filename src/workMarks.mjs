@@ -3,6 +3,7 @@
 // its element on that level. Tested in tests/workMarks.test.mjs.
 import { isLocalReviewer, memberByName, waitsFor } from './team.mjs';
 import { t } from './i18n.mjs';
+import { isClosed } from './tasks/status.mjs';
 
 // Marks in the order a card shows them. The labels avoid plural forms because a count follows them.
 export const WORK_MARKS = {
@@ -38,7 +39,7 @@ export function agentDrafts(proposals, projectId) {
  * Work on one map level, by the element that shows it.
  * tasks: the level's tasks, whose anchors already point at elements visible on the level.
  * anchors: element id -> visible element on the level, for questions and drafts.
- * Finished tasks, answered questions and decided drafts leave no mark.
+ * Finished tasks (done or canceled), answered questions and decided drafts leave no mark.
  */
 export function workIndex({ tasks = [], questions = [], drafts = [], anchors = new Map(), members = [] } = {}) {
   const index = new Map();
@@ -52,7 +53,7 @@ export function workIndex({ tasks = [], questions = [], drafts = [], anchors = n
   const taskPlaces = new Map();
   for (const task of tasks) {
     taskPlaces.set(task.id, task.anchors || []);
-    if (task.status !== 'done') for (const id of new Set(task.anchors || [])) add(id, 'tasks', task);
+    if (!isClosed(task.status)) for (const id of new Set(task.anchors || [])) add(id, 'tasks', task);
   }
   for (const q of questions || []) {
     if (q.status !== 'open') continue;

@@ -153,7 +153,7 @@
 ### step 9
 {
  "ok": {
-  "id": "T-1",
+  "id": "ORD-1",
   "label": "By Codex",
   "status": "todo",
   "owner": "Claude",
@@ -264,7 +264,7 @@
    },
    {
     "project_id": "orders",
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex",
     "stage": "plan",
     "status": "todo",
@@ -340,7 +340,7 @@
   "items": [
    {
     "project_id": "orders",
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex",
     "stage": "plan",
     "status": "todo",
@@ -459,7 +459,16 @@
     "label": "Authorization"
    }
   ],
-  "history": []
+  "history": [],
+  "relations": {
+   "blocks": [
+    {
+     "id": "t-ship",
+     "label": "Check the handover to fulfillment",
+     "status": "blocked"
+    }
+   ]
+  }
  }
 }
 ### step 20
@@ -491,7 +500,16 @@
     "label": "Authorization"
    }
   ],
-  "history": []
+  "history": [],
+  "relations": {
+   "blocks": [
+    {
+     "id": "t-ship",
+     "label": "Check the handover to fulfillment",
+     "status": "blocked"
+    }
+   ]
+  }
  }
 }
 ### step 21
@@ -610,7 +628,7 @@
    },
    {
     "project_id": "orders",
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex",
     "stage": "plan",
     "status": "todo",
@@ -636,7 +654,7 @@
    },
    {
     "project_id": "orders",
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex",
     "stage": "plan",
     "status": "todo",
@@ -662,7 +680,7 @@
    },
    {
     "project_id": "orders",
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex",
     "stage": "plan",
     "status": "todo",
@@ -1048,7 +1066,16 @@
     "summary": "ok 10",
     "findings": []
    }
-  ]
+  ],
+  "relations": {
+   "blocks": [
+    {
+     "id": "t-ship",
+     "label": "Check the handover to fulfillment",
+     "status": "blocked"
+    }
+   ]
+  }
  }
 }
 ### step 53
@@ -1479,7 +1506,7 @@
     "rank": 6
    },
    {
-    "id": "T-1",
+    "id": "ORD-1",
     "label": "By Codex",
     "status": "todo",
     "owner": "Claude",
@@ -1498,7 +1525,7 @@
     "actor": "Codex",
     "time": "TIME",
     "revision": 1,
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex"
    },
    {
@@ -1684,6 +1711,9 @@
     "findings": []
    }
   ],
+  "board": {
+   "last_number": 1
+  },
   "project_id": "orders",
   "main_diagram_id": null,
   "diagrams": [
@@ -1787,7 +1817,7 @@
    },
    {
     "project_id": "orders",
-    "task_id": "T-1",
+    "task_id": "ORD-1",
     "label": "By Codex",
     "stage": "plan",
     "status": "todo",
