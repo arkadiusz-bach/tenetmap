@@ -1893,10 +1893,11 @@ function DraftBar({ pid, ix, data, draft, setDraft, before, setBefore, onPick })
         {numbers.length > 0 && <span className="sys-draft-numbers">{numbers.join(', ')}</span>}
       </div>
       <div className="sys-draftbar-row sys-draft-legend" aria-label={t('Colours of the diagram')}>
-        <span className="sys-chg d-added">{t('new')}</span>
-        <span className="sys-chg d-changed">{t('changed')}</span>
-        <span className="sys-chg d-removed"><s>{t('removed')}</s></span>
+        {!before && summary.added.length > 0 && <span className="sys-chg d-added">{t('new')}</span>}
+        {summary.changed.length > 0 && <span className="sys-chg d-changed">{t('changed')}</span>}
+        {before && summary.removed.length > 0 && <span className="sys-chg d-removed"><s>{t('removed')}</s></span>}
         <span className="sys-chg d-inside">{t('contains a change')}</span>
+        {!before && summary.removed.length > 0 && <span className="sys-draft-meta">{t('Removed elements show under Now.')}</span>}
         <span className="sys-draft-view" role="group" aria-label={t('The diagram shows')}>
           <button type="button" className={'btn small' + (before ? ' on' : '')} aria-pressed={before} onClick={() => setBefore(true)}
             title={t('The System as it is now; changed and removed elements are marked.')}>{t('Now')}</button>
