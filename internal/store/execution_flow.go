@@ -13,6 +13,11 @@ func checkExecutionFlow(ctx context.Context, units py.Dict) error {
 		if err := checkStepConnections(ctx, function); err != nil {
 			return err
 		}
+		for i, step := range Dicts(List(function, "steps")) {
+			if err := checkStepFlow(ctx, stepAddress(Str(function, "id"), step, i), step.Value("flow")); err != nil {
+				return err
+			}
+		}
 	}
 	for _, meeting := range Dicts(List(units, "sync")) {
 		mode := meeting.Value("mode")
