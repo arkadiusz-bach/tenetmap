@@ -1,13 +1,59 @@
 import { meetingEnds, stepAddress, threadOf } from './system.mjs';
 
-const CARD = 164;
-const CARD_HEIGHT = 62;
-const COLUMN_GAP = 34;
-const ROW_GAP = 40;
+const geometry = {
+  standard: { width: 164, height: 62, column: 34, row: 40, radius: 0 },
+  cards: { width: 202, height: 49, column: 50, row: 47, radius: 9 },
+  lanes: { width: 184, height: 61, column: 68, row: 62, radius: 4 },
+  focus: { width: 202, height: 50, column: 58, row: 55, radius: 8 },
+};
+
 const INSET = 16;
 const TOP = 42;
 
-export function executionGraph(ix, fn) {
+function svgPath(points, cornerRadius) {
+  const clean = points.filter(([x, y], i) => i === 0 || x !== points[i - 1][0] || y !== points[i - 1][1]);
+  const [first, ...rest] = clean;
+  return rest.reduce((path, point, i) => {
+    const next = rest[i + 1];
+    if (!cornerRadius || !next) return path + 'L' + point.join(',');
+    const previous = i === 0 ? first : rest[i - 1];
+    const enter = Math.hypot(previous[0] - point[0], previous[1] - point[1]);
+    const leave = Math.hypot(next[0] - point[0], next[1] - point[1]);
+    const radius = Math.min(cornerRadius, enter / 2, leave / 2);
+    const near = point.map((value, j) => value + (previous[j] - value) * radius / enter);
+    const far = point.map((value, j) => value + (next[j] - value) * radius / leave);
+    return path + 'L' + near.join(',') + 'Q' + point.join(',') + ' ' + far.join(',');
+  }, 'M' + first.join(','));
+}
+
+export function executionTrace(arrows, selected) {
+  const nodes = new Set([selected]);
+  const active = new Set();
+  const incoming = new Map();
+  for (const edge of arrows) {
+    if (edge.from === selected) active.add(edge);
+    if (edge.backward) continue;
+    const parents = incoming.get(edge.to) || [];
+    parents.push(edge);
+    incoming.set(edge.to, parents);
+  }
+  const pending = [selected];
+  for (const address of pending) {
+    for (const edge of incoming.get(address) || []) {
+      active.add(edge);
+      if (!nodes.has(edge.from)) {
+        nodes.add(edge.from);
+        pending.push(edge.from);
+      }
+    }
+  }
+  for (const edge of active) nodes.add(edge.to);
+  return { nodes, active };
+}
+
+export function executionGraph(ix, fn, style = 'standard') {
+  const { width: CARD, height: CARD_HEIGHT, column: COLUMN_GAP, row: ROW_GAP, radius } = geometry[style];
+  const path = (points) => svgPath(points, radius);
   const steps = fn?.steps || [];
   const addresses = steps.map((_, i) => stepAddress(fn, i));
   const indices = new Map(addresses.map((address, i) => [address, i]));
@@ -51,9 +97,10 @@ export function executionGraph(ix, fn) {
   const tracks = new Map(outerLinks.map((edge, i) => [edge, i]));
   const side = outerLinks.length ? 72 + 9 * (outerLinks.length - 1) : 0;
   const localWidth = columns * CARD + (columns - 1) * COLUMN_GAP + INSET * 2 + side;
-  const spawnAt = localWidth + 58;
+  const threadGap = style === 'lanes' ? 100 : style === 'standard' ? 58 : 68;
+  const spawnAt = localWidth + threadGap;
   const remoteWidth = CARD + INSET * 2;
-  const width = localWidth + (handoffs.length ? remoteWidth + 58 : 0) + INSET * 2;
+  const width = localWidth + (handoffs.length ? remoteWidth + threadGap : 0) + INSET * 2;
   const height = TOP + (bottom + 1) * (CARD_HEIGHT + ROW_GAP) - ROW_GAP + INSET * 2;
   const local = [...rows.values()].flatMap((items) => {
     const span = items.length * CARD + (items.length - 1) * COLUMN_GAP;
@@ -88,24 +135,24 @@ export function executionGraph(ix, fn) {
         const startY = y + 9 + tracks.get(edge) % 3 * 5;
         const loop = to.row <= from.row;
         const arrival = loop ? to.y + CARD_HEIGHT / 2 - (edge.from === edge.to ? 10 : 0) : endY - 12;
-        const end = loop ? `H${to.x + CARD + 4}` : `H${endX}V${endY - 4}`;
-        return { ...edge, d: `M${x},${y}V${startY}H${track}V${arrival}${end}`, bend: true };
+        const end = loop ? [[to.x + CARD + 4, arrival]] : [[endX, arrival], [endX, endY - 4]];
+        return { ...edge, d: path([[x, y], [x, startY], [track, startY], [track, arrival], ...end]), bend: true, backward: loop };
       }
       const mid = y + (endY - y) / 2;
-      return { ...edge, d: `M${x},${y}V${mid}H${endX}V${endY - 4}`, x: endX, y: mid - 5 };
+      return { ...edge, d: path([[x, y], [x, mid], [endX, mid], [endX, endY - 4]]), x: endX, y: mid - (style === 'standard' ? 5 : 8) };
     }),
     ...launched.map((item) => {
       const from = positions.get(item.from);
       const y = from.y + CARD_HEIGHT / 2;
       const endY = item.y + CARD_HEIGHT / 2;
-      const x = INSET + localWidth + 29;
+      const x = INSET + localWidth + threadGap / 2;
       const throughRowGap = local.some((node) => node.row === from.row && node.x > from.x);
-      const start = throughRowGap
-        ? `M${from.x + CARD / 2},${from.y + CARD_HEIGHT}V${from.y + CARD_HEIGHT + 12}`
-        : `M${from.x + CARD},${y}`;
+      const startY = throughRowGap ? from.y + CARD_HEIGHT + 12 : y;
+      const start = throughRowGap ? [[from.x + CARD / 2, from.y + CARD_HEIGHT]] : [];
+      start.push([throughRowGap ? from.x + CARD / 2 : from.x + CARD, startY]);
       return {
         from: item.from, to: item.to, spawn: true,
-        d: `${start}H${x}V${endY}H${item.x - 4}`, x, y: endY - 9,
+        d: path([...start, [x, startY], [x, endY], [item.x - 4, endY]]), x, y: endY - 9,
       };
     }),
   ];

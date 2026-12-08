@@ -1,0 +1,153 @@
+/* Keep the selected route prominent without hiding the surrounding diagram. */
+[data-style='focus'] {
+  --ex-focus-paper: color-mix(in srgb, var(--surface) 92%, var(--sys-canvas));
+  --ex-focus-card: color-mix(in srgb, var(--sys-card-soft) 64%, var(--ex-focus-paper));
+  --ex-focus-rule: color-mix(in srgb, var(--sys-card-outline) 84%, var(--ex-focus-paper));
+  --ex-focus-line: color-mix(in srgb, var(--sys-wire) 68%, var(--ex-focus-paper));
+  --ex-focus-tint: color-mix(in srgb, var(--sys-focus-bg) 80%, var(--sys-card));
+}
+
+[data-style='focus'] .ex-canvas {
+  background: var(--ex-focus-paper);
+}
+
+[data-style='focus'] .ex-lane {
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--ex-focus-rule) 38%, transparent);
+  stroke-width: 1;
+}
+
+[data-style='focus'] .ex-lane-alt {
+  fill: color-mix(in srgb, var(--sys-card-soft) 46%, transparent);
+}
+
+[data-style='focus'] :is(.ex-lane-title, .ex-context) {
+  fill: var(--muted);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+[data-style='focus'] .ex-node-box {
+  fill: var(--ex-focus-card);
+  stroke: var(--ex-focus-rule);
+  stroke-width: 1.15;
+}
+
+[data-style='focus'] .ex-node-title {
+  fill: var(--ink);
+  font-weight: 650;
+}
+
+[data-style='focus'] .ex-node-type {
+  fill: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+[data-style='focus'] .ex-node-icon {
+  color: var(--muted);
+}
+
+[data-style='focus'] .ex-node-icon-bg {
+  fill: var(--sys-card-soft);
+}
+
+[data-style='focus'] .ex-node.is-handoff > .ex-node-box {
+  stroke-dasharray: 4 3;
+}
+
+[data-style='focus'] .ex-node.is-terminal .ex-node-type {
+  font-weight: 700;
+}
+
+[data-style='focus'] .ex-node.is-decision .ex-node-icon-bg {
+  fill: color-mix(in srgb, var(--sys-focus-bg) 48%, var(--sys-card-soft));
+}
+
+[data-style='focus'] .ex-node.is-on-path > .ex-node-box {
+  fill: var(--sys-card);
+  stroke: var(--sys-focus);
+  stroke-width: 1.65;
+}
+
+[data-style='focus'] .ex-node:is(.is-selected, :hover, :focus-visible) > .ex-node-box {
+  stroke: var(--sys-focus);
+  stroke-width: 2.4;
+}
+
+[data-style='focus'] .ex-node.is-selected > .ex-node-box {
+  fill: var(--ex-focus-tint);
+}
+
+[data-style='focus'] .ex-node:is(.is-selected, .is-on-path) .ex-node-icon {
+  color: var(--sys-focus);
+}
+
+[data-style='focus'] .ex-node:is(.is-selected, .is-on-path) .ex-node-type {
+  fill: var(--sys-focus);
+}
+
+[data-style='focus'] .ex-node:is(.is-selected, .is-on-path) .ex-node-icon-bg {
+  fill: var(--ex-focus-tint);
+}
+
+[data-style='focus'] .ex-port {
+  fill: var(--ex-focus-card);
+  stroke: var(--ex-focus-rule);
+  stroke-width: 1;
+}
+
+[data-style='focus'] .ex-node:is(.is-selected, .is-on-path, :focus-visible) .ex-port,
+[data-style='focus'] .ex-port.is-active {
+  fill: var(--sys-focus);
+  stroke: var(--sys-focus);
+}
+
+[data-style='focus'] .ex-edge {
+  stroke: var(--ex-focus-line);
+  stroke-width: 1.35;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-style='focus'] .ex-edge:is(.is-active, .is-related) {
+  stroke: var(--sys-focus);
+  stroke-width: 2.55;
+}
+
+[data-style='focus'] .ex-edge-label {
+  fill: var(--sys-focus);
+  stroke: var(--ex-focus-paper);
+  font-weight: 650;
+}
+
+[data-style='focus'] .ex-edge-label-bg {
+  fill: var(--ex-focus-paper);
+  stroke: none;
+}
+
+[data-style='focus'] .ex-draft-dot {
+  stroke: var(--ex-focus-card);
+  stroke-width: 1.25;
+}
+
+[data-style='focus'] .ex-node.d-added .ex-draft-dot {
+  fill: var(--sys-plan);
+}
+
+[data-style='focus'] .ex-node.d-changed .ex-draft-dot {
+  fill: var(--sys-zal);
+}
+
+[data-style='focus'] .ex-node.d-removed .ex-draft-dot {
+  fill: var(--sys-red);
+}
+
+[data-style='focus'] .ex-detail-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}

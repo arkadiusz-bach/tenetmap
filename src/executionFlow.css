@@ -249,3 +249,35 @@
 .ex-node.is-muted:not(.is-selected) {
   opacity: 0.46;
 }
+
+.ex-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.ex-lane-head,
+.ex-node-type,
+.ex-node-icon-bg,
+.ex-node-icon,
+.ex-port,
+.ex-draft-dot,
+.ex-edge-label-bg {
+  pointer-events: none;
+}
+
+.ex-draft-dot {
+  fill: var(--sys-zal);
+}
+.ex-node[data-draft='added'] .ex-draft-dot {
+  fill: var(--sys-plan);
+}
+.ex-node[data-draft='removed'] .ex-draft-dot {
+  fill: var(--sys-red);
+}
+
+.ex-call-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { executionGraph } from '../src/executionGraph.mjs';
+import { executionGraph, executionTrace } from '../src/executionGraph.mjs';
 import { indexUnits } from '../src/system.mjs';
 
 function model(steps, mode) {
@@ -42,4 +42,23 @@ test('a typed meeting starts the receiving thread only from its initiating step'
   assert.equal(diagram.launched[0].target.id, 'worker');
   assert.equal(diagram.arrows.find(({ spawn }) => spawn).from, 'k-start');
   assert.equal(executionGraph(ix, ix.fn.get('worker')).launched.length, 0);
+});
+
+test('style geometry keeps the same model and selection highlights the chosen branch', () => {
+  const ix = model([
+    { id: 'k-entry' },
+    { id: 'k-check', next: [{ to: 'k-full' }, { to: 'k-cached' }] },
+    { id: 'k-full', next: [] },
+    { id: 'k-cached', next: [] },
+  ]);
+  const fn = ix.fn.get('request');
+  const standard = executionGraph(ix, fn);
+  const cards = executionGraph(ix, fn, 'cards');
+  const lanes = executionGraph(ix, fn, 'lanes');
+  const focus = executionGraph(ix, fn, 'focus');
+  assert.equal(new Set([standard.width, cards.width, lanes.width, focus.width]).size, 4);
+  assert.deepEqual(focus.arrows.map(({ from, to }) => [from, to]), cards.arrows.map(({ from, to }) => [from, to]));
+  assert.match(cards.arrows.find(({ to }) => to === 'k-cached').d, /Q/);
+  const trace = executionTrace(focus.arrows, 'k-cached');
+  assert.deepEqual([...trace.nodes].sort(), ['k-cached', 'k-check', 'k-entry']);
 });
