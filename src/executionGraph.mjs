@@ -85,11 +85,11 @@ export function executionGraph(ix, fn) {
       const endY = to.y;
       if (tracks.has(edge)) {
         const track = INSET + localWidth - side + 30 + tracks.get(edge) * 9;
-        const startY = y + 10;
+        const startY = y + 9 + tracks.get(edge) % 3 * 5;
         const loop = to.row <= from.row;
         const arrival = loop ? to.y + CARD_HEIGHT / 2 - (edge.from === edge.to ? 10 : 0) : endY - 12;
         const end = loop ? `H${to.x + CARD + 4}` : `H${endX}V${endY - 4}`;
-        return { ...edge, d: `M${x},${y}V${startY}H${track}V${arrival}${end}`, x: track + 12, y: startY - 5 };
+        return { ...edge, d: `M${x},${y}V${startY}H${track}V${arrival}${end}`, x, y: startY + 9 };
       }
       const mid = y + (endY - y) / 2;
       return { ...edge, d: `M${x},${y}V${mid}H${endX}V${endY - 4}`, x: endX, y: mid - 5 };
