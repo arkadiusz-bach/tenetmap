@@ -31,6 +31,7 @@ export default function MermaidViewer({ code, caption, dark = false }) {
           startOnLoad: false,
           theme: dark ? 'dark' : 'neutral',
           securityLevel: 'strict',
+          layout: 'dagre',
           fontFamily: 'Inter, -apple-system, sans-serif',
         });
         const { svg: out } = await mermaid.render(`tm-mmd-${uid}-${dark ? 'd' : 'l'}`, code);

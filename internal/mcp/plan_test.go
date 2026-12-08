@@ -91,14 +91,14 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 		t.Fatalf("plan:\n%s\nwant\n%s", got, want)
 	}
 
-	filters := []any{"cycle", "current", "milestone", milestone.Value("id"), "limit", int64(1)}
+	filters := []any{"cycle", cycle.Value("id"), "milestone", milestone.Value("id"), "limit", int64(1)}
 	work := answer(t, ctx, "Codex", "list_work", filters...)
 	if work.Value("total") != int64(2) || len(store.List(work, "tasks")) != 1 || work.Value("next_cursor") == nil {
-		t.Fatalf("first page of the tasks in the current cycle and milestone: %v", work)
+		t.Fatalf("first page of the tasks in the cycle and milestone: %v", work)
 	}
 	more := answer(t, ctx, "Codex", "list_work", append(filters, "cursor", work.Value("next_cursor"))...)
 	if more.Value("total") != int64(2) || len(store.List(more, "tasks")) != 1 || more.Value("next_cursor") != nil {
-		t.Fatalf("last page of the tasks in the current cycle and milestone: %v", more)
+		t.Fatalf("last page of the tasks in the cycle and milestone: %v", more)
 	}
 }
 
