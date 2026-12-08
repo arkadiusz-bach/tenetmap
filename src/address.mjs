@@ -5,6 +5,12 @@ export function popstateAction(shown, landed, pages) {
   if (shown === landed) return { action: 'stay' };
   const before = new URLSearchParams(shown),
     after = new URLSearchParams(landed);
+  // The execution style changes the presentation, not the current System page or its navigation history.
+  if (before.get('page') === 'system' && after.get('page') === 'system') {
+    before.delete('flowStyle');
+    after.delete('flowStyle');
+    if (before.toString() === after.toString()) return { action: 'stay' };
+  }
   const plain = (q) => [...q.keys()].every((key) => key === 'project' || key === 'page');
   if (plain(before) && plain(after) && before.get('project') === after.get('project') && pages.includes(after.get('page')))
     return { action: 'page', page: after.get('page') };
