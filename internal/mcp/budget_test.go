@@ -24,7 +24,23 @@ import (
 //
 // TENETMAP_BUDGET_PROJECT names the export of another project (the project.json that tenetmap export writes) to
 // keep the budget on instead: TENETMAP_BUDGET_PROJECT=/path/project.json go test ./internal/mcp -run ReadTools -v.
-func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
+func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) { readEveryTool(t, nil) }
+
+// The same budget on the example project with a service that has many long assumptions: its server with twenty of
+// them, each with a text of about three thousand characters, over sixty thousand on one element of the map. Before
+// the assumptions of a service came as rows, the server with nine of them passed the budget in get_element_context
+// and with ten on its level in get_submap. What reads the map, the assumptions and the System is called here; the
+// tasks, the drafts and the questions are those of the test above.
+func TestReadToolsAnswerWithinAnAgentsContextBesideALargeService(t *testing.T) {
+	if os.Getenv("TENETMAP_BUDGET_PROJECT") != "" {
+		t.Skip("the variant is one of the example project")
+	}
+	readEveryTool(t, func(document py.Dict) { manyAssumptions(t, document, 20) })
+}
+
+// readEveryTool keeps the budget on a project: the example, another one that TENETMAP_BUDGET_PROJECT names, or the
+// example after change, a variant of it whose tasks and drafts are not read again.
+func readEveryTool(t *testing.T, change func(document py.Dict)) {
 	store.Close()
 	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
 	t.Cleanup(store.Close)
@@ -40,6 +56,10 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 	document, err := ojson.LoadsPy(raw)
 	if err != nil {
 		t.Fatal(err)
+	}
+	variant := change != nil
+	if variant {
+		change(document.(py.Dict))
 	}
 	imported, err := transfer.Import(ctx, document, nil, nil, false)
 	if err != nil && !example { // a new database already holds the demo project under its id
@@ -209,6 +229,14 @@ func TestReadToolsAnswerWithinAnAgentsContext(t *testing.T) {
 			read("check_change", with("description", "Zmiana kroku", "element_ids", []any{address})...)
 			pages("list_work", []string{"tasks"}, with("anchor", "unit:"+address)...)
 		}
+	}
+
+	if variant {
+		t.Logf("%d calls on the variant; the largest answers, in characters: get_element_context %d, get_submap %d, get_unit %d, "+
+			"list_units %d, get_units %d, get_rules %d, check_change %d", calls["get_element_context"]+calls["get_submap"]+calls["get_unit"]+
+			calls["list_units"]+calls["get_units"]+calls["get_rules"]+calls["check_change"], largest["get_element_context"],
+			largest["get_submap"], largest["get_unit"], largest["list_units"], largest["get_units"], largest["get_rules"], largest["check_change"])
+		return
 	}
 
 	// The tasks: each with the end of its work log, the whole log of each through its earlier parts, each list

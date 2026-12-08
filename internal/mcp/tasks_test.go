@@ -23,7 +23,10 @@ type exampleCalls struct {
 	project string
 }
 
-func newExampleCalls(t *testing.T) *exampleCalls {
+func newExampleCalls(t *testing.T) *exampleCalls { return newExampleCallsWith(t, nil) }
+
+// newExampleCallsWith is the example project after change, which gets the export before it is imported.
+func newExampleCallsWith(t *testing.T, change func(document py.Dict)) *exampleCalls {
 	t.Helper()
 	store.Close()
 	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
@@ -37,6 +40,9 @@ func newExampleCalls(t *testing.T) *exampleCalls {
 	document, err := ojson.LoadsPy(raw)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if change != nil {
+		change(document.(py.Dict))
 	}
 	imported, err := transfer.Import(ctx, document, nil, nil, false)
 	if err != nil {

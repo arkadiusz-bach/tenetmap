@@ -1397,13 +1397,8 @@ func GetTask(ctx context.Context, projectID string, taskID any, q TaskRead) (py.
 		if len(list.Items) == 0 && list.Key != "anchors" {
 			continue
 		}
-		spare := store.ReadBudget - fixed - least - besideAround - store.Size(beside)
-		if len(list.Items) > 0 && store.Size(list.Items[0])+2 > spare { // not even its first row fits
-			beside.Set(list.Key, []any{})
-			beside.Set(list.Key+"_total", int64(len(list.Items)))
-		} else {
-			store.Shorten(beside, list.Key, list.Items, min(list.Budget, spare)) // one row also when it passes the list's budget
-		}
+		// One row also when it passes the budget of the list, and none when not even the first fits what is left.
+		store.Within(beside, list.Key, list.Items, list.Budget, store.ReadBudget-fixed-least-besideAround-store.Size(beside))
 		if store.Has(beside, list.Key+"_total") {
 			cut = append(cut, t(ctx, "{list} ({count} of {total})", i18n.P{"list": list.Key,
 				"count": len(store.List(beside, list.Key)), "total": len(list.Items)}))

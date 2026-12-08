@@ -1286,6 +1286,7 @@
   "The assistant works with Claude or Codex. The local demo only prepares drafts.": "Asystent działa z Claude albo Codex. Demo lokalne przygotowuje tylko szkice.",
   "The assumption goes to the element the question is about. A draft is made, and the assumption binds once it is approved.": "Założenie trafi do elementu, którego dotyczy pytanie. Powstanie szkic, a założenie zacznie obowiązywać po zatwierdzeniu.",
   "The assumption “{label}” is removed from the project. Tasks pinned only to it must be pinned elsewhere first.": "Założenie „{label}” zostanie usunięte z projektu. Zadania przypięte tylko do niego trzeba najpierw przypiąć gdzie indziej.",
+  "The assumptions of a service come as rows (unit.as_meta, in the order of assumptions): left_out names the fields a row leaves out, and get_unit with the address of the row gives that assumption whole.": "Założenia usługi przychodzą jako wiersze (unit.as_meta, w kolejności listy assumptions): left_out wymienia pola, których w wierszu nie ma, a get_unit z adresem z wiersza daje to założenie w całości.",
   "The assumptions of step {id} (as) are a list of texts.": "Założenia kroku {id} (as) to lista tekstów.",
   "The assumptions of the model on three levels. Binding assumptions of the project stay on the map.": "Założenia modelu na trzech poziomach. Wiążące założenia projektu zostają na mapie.",
   "The assumptions of the project live on the map: change them with propose_map_change.": "Założenia projektu są na mapie: zmienia się je przez propose_map_change.",
