@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { t } from '../i18n.mjs';
 import { loadStored, saveStored } from '../stored.mjs';
 import { ACTION_KEYS } from './buildCommands.mjs';
@@ -27,9 +27,8 @@ function Nav({ icon: Icon, active, children, count, onClick }) {
   );
 }
 
-// The menu at the side, in this order: the search and a new task, the inbox and My tasks, the groups of pages,
-// and the pages of the workspace with the MCP connection and the user at the foot. App passes everything in; the
-// menu remembers which groups are folded. The project switcher identifies the current
+// The menu at the side keeps the user menu at the foot. It remembers which groups are folded.
+// The project switcher identifies the current
 // project and its links are always available. Triage shows when the project uses it or tasks wait there.
 export default function Sidebar({
   page,
@@ -45,7 +44,6 @@ export default function Sidebar({
   onToggleCompact,
   onCommands,
   onNewTask,
-  onMcp,
 }) {
   const [folded, setFolded] = useState(() => loadStored('sidebar.groups', {}));
   function toggleGroup(id) {
@@ -104,15 +102,7 @@ export default function Sidebar({
         {renderGroup('knowledge', t('Knowledge'), pagesOfGroup('knowledge').map(({ key }) => link(key)))}
         {renderGroup('workspace', t('Workspace'), pagesOfGroup('workspace').map(({ key }) => link(key)))}
       </div>
-      <div className="sidefoot">
-        {pagesOfGroup('footer').map(({ key }) => key).filter((key) => key !== 'settings' || !emptyWorkspace).map(link)}
-        <button className="connection" title={t('MCP server')} aria-label={t('MCP server')} onClick={onMcp}>
-          <span className="online" />
-          <span>{t('MCP server')}</span>
-          <ArrowUpRight size={14} />
-        </button>
-        {userMenu}
-      </div>
+      <div className="sidefoot">{userMenu}</div>
     </aside>
   );
 }

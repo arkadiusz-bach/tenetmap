@@ -294,10 +294,6 @@ dialog.sh-palette[open] {
 .sidebar .nav > b {
   flex: none;
 }
-/* atlas/theme.css gives every button of the foot the muted colour with !important; the open page stays marked. */
-.sidebar .sidefoot .nav.active {
-  color: var(--ink) !important;
-}
 /* The rail shows every page as an icon: no heads of groups, folded groups open, the two buttons one above the other. */
 @media (min-width: 901px) {
   .rail-compact .sh-side-actions {

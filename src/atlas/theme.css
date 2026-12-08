@@ -140,10 +140,6 @@ body {
   .app.rail-compact #sidebar-map-children {
     display: none !important;
   }
-  .app.rail-compact .connection {
-    justify-content: center;
-    padding: 8px 0 !important;
-  }
   .app.rail-compact .identity {
     justify-content: center;
     padding: 8px 0 2px !important;
@@ -385,13 +381,7 @@ body {
   border-top: 1px solid var(--line);
 }
 
-.sidebar .connection {
-  padding: 6px 8px !important;
-  font-size: 12px !important;
-}
-
 .sidebar .sidefoot button,
-.sidebar .connection,
 .sidebar .identity {
   color: var(--muted) !important;
   border-color: var(--line) !important;

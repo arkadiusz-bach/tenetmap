@@ -300,7 +300,7 @@ function ProviderCard({ provider, login, busy, onLogin, onCancel, onLogout, onRe
   );
 }
 
-export default function AgentAccessPage() {
+export default function AgentAccessPage({ onMembers }) {
   const [status, setStatus] = useState(null);
   const [login, setLogin] = useState(null);
   const [error, setError] = useState('');
@@ -372,6 +372,7 @@ export default function AgentAccessPage() {
           </p>
           <p>
             {t('Agents that work on tasks do not use these sign-ins: they connect over MCP with their own login, see the Members page.')}
+            {' '}<button type="button" className="btn small" onClick={onMembers}>{t('Members')}</button>
           </p>
         </div>
         <div className="access-summary-actions">

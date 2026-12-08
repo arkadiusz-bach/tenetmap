@@ -25,7 +25,8 @@ export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar,
     onNavigate() {} });
   const rows = [...markup.matchAll(/<button title="([^"]*)" aria-label="([^"]*)"[^>]*class="nav[^"]*"><svg[\s\S]*?<\/svg><span>([^<]*)<\/span>(?:<b>(\d+)<\/b>)?/g)];
   // The System's page has no row of its own: its menu (SystemNav) comes in ready-made, and stands for it.
-  assert.equal(rows.length, PAGES.filter((page) => page.group !== 'system').length, 'every page has its row');
+  assert.equal(rows.length, PAGES.filter((page) => !['system', 'project-menu'].includes(page.group)).length,
+    'every sidebar page has its row');
   for (const [, title, label, text, count] of rows) {
     assert.equal(title, text, 'the full title on hover');
     // The label replaces the row's content for a screen reader, so it says the count too.

@@ -974,7 +974,6 @@ function App() {
         onToggleCompact={shellActions.toggleSidebar}
         onCommands={() => setShellDialog('commands')}
         onNewTask={shellActions.newTask}
-        onMcp={shellActions.openMcp}
       />
       {menu && <button className="mobile-shade" onClick={() => setMenu(false)} aria-label={t('Close the menu')} />}
       <div className={'shell' + (ATLAS_PAGES.includes(page) ? ' atlas-fullbleed' : '')}>
@@ -1155,7 +1154,7 @@ function App() {
                   {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
                 </section>
               )}
-              {page === 'agents' && <AgentAccessPage />}
+              {page === 'agents' && <AgentAccessPage onMembers={() => openPage('people')} />}
               {page === 'settings' && snapshot && !emptyWorkspace && (
                 <ProjectSettings
                   key={pid}
@@ -1179,6 +1178,7 @@ function App() {
                   tasks={publishedProject.tasks}
                   busy={busy}
                   origin={location.origin}
+                  onConnect={shellActions.openMcp}
                   request={(body) => teamRequest('/api/members', body)}
                 />
               )}
@@ -1472,10 +1472,6 @@ function App() {
           )}
           {modal === 'mcp' && (
             <>
-              <span className="status approved">
-                <i />
-                Online
-              </span>
               <p>{t('Agents can read the shared map and send a draft for review.')}</p>
               <label className="field">
                 Streamable HTTP
@@ -1489,15 +1485,14 @@ function App() {
                   values={{ file: <code>/data/agent.token</code> }}
                 />
               </p>
-              <Btn
-                icon={MembersIcon}
-                onClick={() => {
+              {page !== 'people' && (
+                <Btn icon={MembersIcon} onClick={() => {
                   setModal('');
                   navigate('people');
-                }}
-              >
-                {t('Open Members')}
-              </Btn>
+                }}>
+                  {t('Open Members')}
+                </Btn>
+              )}
             </>
           )}
           {modal === 'new' && (

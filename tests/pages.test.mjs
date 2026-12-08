@@ -38,13 +38,13 @@ test('the registry holds every page once, in the order of the menu', () => {
     'people', 'agents', 'settings',
   ]);
   for (const page of PAGES) {
-    assert.ok(['top', 'workspace', 'project', 'system', 'knowledge', 'footer'].includes(page.group), page.key);
+    assert.ok(['top', 'workspace', 'project', 'system', 'knowledge', 'project-menu'].includes(page.group), page.key);
     assert.ok(['workspace', 'project'].includes(page.scope), page.key);
     assert.equal(typeof page.title, 'string', page.key);
     assert.ok(page.title, page.key);
   }
   assert.deepEqual(pagesOfGroup('top').map((page) => page.key), ['inbox', 'my']);
-  assert.deepEqual(pagesOfGroup('workspace').map((page) => page.key), ['projects']);
+  assert.deepEqual(pagesOfGroup('workspace').map((page) => page.key), ['projects', 'people', 'agents']);
   assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['overview', 'board', 'triage', 'cycles', 'work', 'deps']);
   // The System's own menu (SystemNav) stands for its page, right after the project's group.
   assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system']);
@@ -53,7 +53,7 @@ test('the registry holds every page once, in the order of the menu', () => {
   assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['scenarios', 'assumptions', 'proposals', 'history']);
   assert.deepEqual(pagesOfGroup('knowledge').map((page) => page.key),
     ['kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits']);
-  assert.deepEqual(pagesOfGroup('footer').map((page) => page.key), ['people', 'agents', 'settings']);
+  assert.deepEqual(pagesOfGroup('project-menu').map((page) => page.key), ['settings']);
   assert.deepEqual(PAGES.filter((page) => page.scope === 'workspace').map((page) => page.key),
     ['inbox', 'my', 'projects', 'people', 'agents']);
 });

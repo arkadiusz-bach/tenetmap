@@ -6,7 +6,8 @@ import { anchorAddress, isUnitAnchor, routeOf } from '../system.mjs';
 // here. Tested in tests/pages.test.mjs.
 //
 // group: where the menu lists the page: top, workspace, project, system (the Architecture and its places,
-// rendered with the project links by SystemNav), knowledge, footer. scope: workspace for a page about the whole workspace (the top bar then names no
+// rendered with the project links by SystemNav), knowledge, or project-menu (the project switcher).
+// scope: workspace for a page about the whole workspace (the top bar then names no
 // project), project for a page of the current project. shortcut: G and a letter.
 export const PAGES = [
   { key: 'inbox', group: 'top', scope: 'workspace', title: t('Inbox'), shortcut: 'g i' },
@@ -26,9 +27,9 @@ export const PAGES = [
   { key: 'atlas-tree', group: 'knowledge', scope: 'project', title: t('Code') },
   { key: 'atlas-graphs', group: 'knowledge', scope: 'project', title: t('Code graphs') },
   { key: 'atlas-commits', group: 'knowledge', scope: 'project', title: t('Change log') },
-  { key: 'people', group: 'footer', scope: 'workspace', title: t('Members') },
-  { key: 'agents', group: 'footer', scope: 'workspace', title: t('Agent access') },
-  { key: 'settings', group: 'footer', scope: 'project', title: t('Project settings') },
+  { key: 'people', group: 'workspace', scope: 'workspace', title: t('Members') },
+  { key: 'agents', group: 'workspace', scope: 'workspace', title: t('Agent access') },
+  { key: 'settings', group: 'project-menu', scope: 'project', title: t('Project settings') },
 ];
 
 const BY_KEY = new Map(PAGES.map((page) => [page.key, page]));
