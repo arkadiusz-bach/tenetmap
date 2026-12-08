@@ -2694,7 +2694,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       <main ref={main} className={'sys-main' + (pg.full || navOn ? ' full' : '') + (data.proposal ? ' drafting' : '') + (listed && panel ? ' aside' : '')} onClick={(ev) => {
         // The empty background of a diagram or of the page clears the choice and closes the panel.
         const empty = ev.target === main.current || ev.target.classList?.contains('sys-canvas') ||
-          (ev.target.closest('svg') && !ev.target.closest('.clk'));
+          (ev.target.closest('.sys-canvas > svg') && !ev.target.closest('.clk'));
         if (empty) {
           setSel(null);
           if (showMessage) closeMessage();
