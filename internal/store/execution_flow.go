@@ -21,7 +21,72 @@ func checkExecutionFlow(ctx context.Context, units py.Dict) error {
 				i18n.P{"meeting": "s-" + Str(meeting, "id")})
 		}
 	}
+	return checkScenarioExecutions(ctx, units)
+}
+
+// A scenario can show one thread's execution as an ordered set of its functions.
+func checkScenarioExecutions(ctx context.Context, units py.Dict) error {
+	var threads map[string]string
+	for _, scenario := range Dicts(List(units, "scenarios")) {
+		raw := scenario.Value("execution")
+		if raw == nil {
+			continue
+		}
+		ids := anyList(raw)
+		address := "w-" + Str(scenario, "id")
+		if len(ids) == 0 {
+			return invalid(ctx, "The execution of scenario {scenario} must be a non-empty list of function IDs.",
+				i18n.P{"scenario": address})
+		}
+		if threads == nil {
+			threads = executionFunctionThreads(units)
+		}
+		seen := map[string]bool{}
+		var thread string
+		for _, rawID := range ids {
+			id, ok := rawID.(string)
+			if !ok || id == "" {
+				return invalid(ctx, "The execution of scenario {scenario} must be a non-empty list of function IDs.",
+					i18n.P{"scenario": address})
+			}
+			home := threads[id]
+			params := i18n.P{"scenario": address, "function": id}
+			if home == "" {
+				return invalid(ctx, "The execution of scenario {scenario} names an unknown function: {function}.", params)
+			}
+			if seen[id] {
+				return invalid(ctx, "Function {function} occurs more than once in the execution of scenario {scenario}.", params)
+			}
+			if thread != "" && home != thread {
+				return invalid(ctx, "The functions in the execution of scenario {scenario} must belong to the same thread.",
+					i18n.P{"scenario": address})
+			}
+			seen[id] = true
+			thread = home
+		}
+	}
 	return nil
+}
+
+// A function belongs to the thread in which UnitsToElements will store it.
+func executionFunctionThreads(units py.Dict) map[string]string {
+	threads := map[string]string{}
+	for _, function := range Dicts(List(units, "functions")) {
+		threads[Str(function, "id")] = ""
+	}
+	for _, service := range Dicts(List(units, "services")) {
+		for _, process := range Dicts(List(service, "procs")) {
+			for _, thread := range Dicts(List(process, "threads")) {
+				address := "t-" + Str(service, "id") + "-" + Str(thread, "id")
+				for _, id := range StrList(thread.Value("f")) {
+					if _, exists := threads[id]; exists {
+						threads[id] = address
+					}
+				}
+			}
+		}
+	}
+	return threads
 }
 
 func checkStepConnections(ctx context.Context, function py.Dict) error {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { executionGraph, executionTrace } from '../src/executionGraph.mjs';
+import { executionGraph, executionTrace, scenarioExecution } from '../src/executionGraph.mjs';
 import { indexUnits } from '../src/system.mjs';
 
 function model(steps, mode) {
@@ -61,4 +61,34 @@ test('style geometry keeps the same model and selection highlights the chosen br
   assert.match(cards.arrows.find(({ to }) => to === 'k-cached').d, /Q/);
   const trace = executionTrace(focus.arrows, 'k-cached');
   assert.deepEqual([...trace.nodes].sort(), ['k-cached', 'k-check', 'k-entry']);
+});
+
+test('a scenario connects its phases in one thread and keeps the original addresses', () => {
+  const ix = indexUnits({
+    functions: [
+      { id: 'awake', svc: 'game', th: 'main', steps: [{ n: 'Open' }] },
+      { id: 'config', svc: 'game', th: 'main', steps: [{ id: 'k-load', n: 'Load' }, { id: 'k-ready', n: 'Ready' }] },
+      { id: 'other', svc: 'server', th: 'request', steps: [{ n: 'Out of process' }] },
+    ],
+  });
+  assert.equal(scenarioExecution(ix, { execution: ['awake', 'other'] }), null);
+  const fn = scenarioExecution(ix, { n: 'Launch', execution: ['awake', 'config'] });
+  const diagram = executionGraph(ix, fn);
+  assert.deepEqual(diagram.local.map(({ address, step }) => [address, step.phase]), [
+    ['k-awake-1', 'awake'], ['k-load', 'config'], ['k-ready', 'config'],
+  ]);
+  assert.deepEqual(diagram.arrows.map(({ from, to }) => [from, to]), [['k-awake-1', 'k-load'], ['k-load', 'k-ready']]);
+  assert.equal(diagram.phases.length, 2);
+  assert.ok(diagram.phases[1].y > diagram.local[0].y + diagram.local[0].height);
+});
+
+test('composing a scenario leaves explicitly terminal paths closed', () => {
+  const ix = indexUnits({
+    functions: [
+      { id: 'a', svc: 'game', th: 'main', steps: [{ id: 'k-first', next: [] }] },
+      { id: 'b', svc: 'game', th: 'main', steps: [{ id: 'k-second' }] },
+    ],
+  });
+  const fn = scenarioExecution(ix, { execution: ['a', 'b'] });
+  assert.deepEqual(executionGraph(ix, fn).arrows, []);
 });

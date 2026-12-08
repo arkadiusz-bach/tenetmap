@@ -17,6 +17,9 @@ import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import ScenarioMessage from './ScenarioMessage.jsx';
+import ExecutionFlow from './ExecutionFlow.jsx';
+import { scenarioExecution } from './executionGraph.mjs';
+import './scenarioExecution.css';
 import { ScenarioIntent, ScenarioList } from './ScenarioIntent.jsx';
 import ScenarioOutcomePicker from './ScenarioOutcomePicker.jsx';
 import { architectureLabels, architectureTrace, diagramLevel, enterMarkAt, panelOnLeft } from './systemTree.mjs';
@@ -2235,6 +2238,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const exchangeContext = ix.exchange.get(traceParams.get('exchange'));
   const exchangeService = ix.service.has(traceParams.get('service')) ? traceParams.get('service') : '';
   const exchangeProtocol = traceParams.get('protocol') || '';
+  const composed = useMemo(() => scenarioExecution(ix, scenario), [ix, scenario]);
+  const scenarioView = traceParams.get('view');
+  const showExecution = Boolean(onScenario && composed && (scenarioView === 'execution'
+    || (scenarioView !== 'sequence' && !activeMessage && !exchangeContext)));
+  const executionStep = traceParams.get('runStep');
+  const executionScrolls = useMemo(() => new Map(), [pid, draft?.id, draft?.version]);
   function traceQuery(message, result, destination = scenarioRoute) {
     const q = new URLSearchParams();
     if (exchangeContext) {
@@ -2245,6 +2254,10 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     if (message) q.set(...scenarioMessageRef(message));
     if (message && destination !== scenarioRoute) q.set('flow', scenarioRoute);
     if (result) q.set('outcome', result);
+    if (scenarioView) q.set('view', scenarioView);
+    if (scenarioView === 'execution' && (message?.group || executionStep)) {
+      q.set('runStep', message?.group || executionStep);
+    }
     return q.toString();
   }
   const goFromMessage = (address) => {
@@ -2378,9 +2391,48 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     setSel(null);
     setHashQuery(traceQuery(message, activeMessage === message ? outcome : null));
   }
+  function pickExecutionStep(address) {
+    if (executionStep === address) return;
+    if (sel) setSel(null);
+    const q = new URLSearchParams(traceQuery());
+    q.set('view', 'execution');
+    q.set('runStep', address);
+    setHashQuery(q.toString());
+  }
+  function executionMessageQuery(message, result, destination = scenarioRoute) {
+    const q = new URLSearchParams(traceQuery(message, result, destination));
+    q.set('view', 'execution');
+    q.set('runStep', message.group);
+    return q;
+  }
+  function renderExecutionStep(address, reveal, rememberScroll) {
+    const message = (activeMessage?.group === address && activeMessage)
+      || messages.find((item) => item.group === address && (item.receiver || item.detail?.outcomes.length));
+    if (!message) return null;
+    const picked = message === activeMessage ? outcome : null;
+    return <ScenarioMessage embedded message={message} detail={message.detail} ix={ix} scenario={scenario} outcome={picked}
+      onOutcome={(id) => setHashQuery(executionMessageQuery(message, id).toString())}
+      onOpen={(destination) => {
+        if (composed.steps.some((step) => step.id === destination)) {
+          reveal(destination);
+          return;
+        }
+        rememberScroll();
+        const q = executionMessageQuery(message, picked, destination);
+        q.set('closed', '1');
+        go(destination + '?' + q.toString());
+      }} />;
+  }
+  function changeScenarioView(view) {
+    const q = new URLSearchParams(hashQuery);
+    q.set('view', view);
+    setSel(null);
+    setHashQuery(q.toString());
+  }
+
   const receiverOpen = activeMessage && route === activeMessage.receiver;
   const receiverOutcomes = receiverOpen && activeMessage.detail?.outcomes.length > 0;
-  const showMessage = activeMessage && !panel && (onScenario || receiverOutcomes) && !traceParams.has('closed');
+  const showMessage = activeMessage && !panel && ((onScenario && !showExecution) || receiverOutcomes) && !traceParams.has('closed');
   const closeMessage = () => {
     traceParams.set('closed', '1');
     setHashQuery(traceParams.toString());
@@ -2471,10 +2523,14 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     if (s) {
       pg = {
         title: s.n,
-        lead: messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
+        lead: !showExecution && messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
         crumbs: [['overview', t('Architecture')], ['scenarios', t('Scenarios')]],
-        full: messages.length > 0,
-        body: !messages.length ? (
+        full: showExecution || messages.length > 0,
+        body: showExecution ? (
+          <ExecutionFlow key={route} ix={ix} service={ix.service.get(composed.svc)} initialFunction={composed} ctx={ctx}
+            scenario={{ key: route, step: executionStep, scrolls: executionScrolls, onPick: pickExecutionStep,
+              onOpen: go, renderStep: renderExecutionStep }} />
+        ) : !messages.length ? (
           <section aria-label={t('Scenario details')}>
             <ElementState e={describe(ix, route)} />
             <ScenarioIntent scenario={s} />
@@ -2866,10 +2922,10 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const orderLabel = /^[up]-/.test(route) ? t('Entry points')
     : route.startsWith('f-') ? t('Steps in order')
     : route.startsWith('k-') ? t('Calls in order')
-    : route.startsWith('w-') ? t('Messages in order') : null;
+    : route.startsWith('w-') && !showExecution ? t('Messages in order') : null;
   const draftBar = data.proposal && <DraftBar pid={pid} ix={ix} data={data} draft={draft} setDraft={setDraft} before={before} setBefore={setBefore}
     onPick={(address, page) => selectAt(address, page)} />;
-  const compactReview = (navOn && route !== 'overview')
+  const compactReview = showExecution || (navOn && route !== 'overview')
     || (onScenario && messages.some((m) => m.detail)) || activeMessage;
   const serviceAt = route.startsWith('u-') ? route.slice(2) : pg.page?.service;
   const toolButtons = (
@@ -2893,7 +2949,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           </button>}
         </>
       )}
-      {onScenario && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
+      {onScenario && composed && messages.length > 0 && (
+        <span className="nl-views" role="group" aria-label={t('Diagram')}>
+          <button type="button" className="btn small" aria-pressed={showExecution} onClick={() => changeScenarioView('execution')}>{t('Execution')}</button>
+          <button type="button" className="btn small" aria-pressed={!showExecution} onClick={() => changeScenarioView('sequence')}>{t('Sequence')}</button>
+        </span>
+      )}
+      {onScenario && !showExecution && <ScenarioOutcomePicker messages={messages} activeMessage={activeMessage} outcome={outcome}
         onChange={(messageId, outcomeId) => {
           setSel(null);
           setHashQuery(traceQuery(messageId ? messages.find((m) => m.detail?.id === messageId) : null, outcomeId));
@@ -2964,7 +3026,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             </FullPage.Provider>
           </div>
         ) : pg.full ? (
-          <div className={'sys-fullbody' + (onScenario ? ' scenario-sequence' : '')}>
+          <div className={'sys-fullbody' + (showExecution ? ' ex-scenario-page' : onScenario ? ' scenario-sequence' : '')}>
             <div className="sys-fullhead">
               <div className="sys-headleft">
               <div className="sys-corner">

@@ -97,22 +97,25 @@ function Arrow({ edge, marker, style, active, related }) {
   );
 }
 
-function Details({ ix, fn, item, mark, onDetails, onEnter, back, onBack }) {
+function Details({ ix, fn, item, mark, extra, onDetails, onEnter, back, onBack }) {
   if (!item) return null;
   const { address, target, meeting, step } = item;
   const detailAddress = meeting ? 's-' + meeting.id : address;
   const d = describe(ix, detailAddress);
   const thread = target ? threadOf(ix, target.svc, target.th) : threadOf(ix, fn.svc, fn.th);
-  const calls = step ? functionMessages(fn, d?.number) : [];
+  const calls = step ? functionMessages(d?.fn || fn, d?.number) : [];
+  const phase = step?.phase ? ix.fn.get(step.phase) : null;
   const transitions = Array.isArray(step?.next) ? step.next.filter((connection) => connection?.label) : [];
   return (
     <aside className="ex-detail" aria-label={t('Description')}>
       <header className="ex-detail-head" aria-live="polite">
-        {thread && <span className="ex-context">{thread.n}</span>}
+        {thread && <span className="ex-context">{[thread.n, phase?.n].filter(Boolean).join(' · ')}</span>}
         <h3>{target ? target.n : step.n}</h3>
+        {phase && d?.life === 'planned' && <span className="ex-context">{t('Planned')}</span>}
         {draftLabel(mark) && <span className="ex-context">{draftLabel(mark)}</span>}
       </header>
       <div className="ex-detail-body">
+        {extra}
         {step && <Markdown className="sys-md">{step.d}</Markdown>}
         {step?.dec && <p><strong>{step.dec}</strong></p>}
         {target && <Markdown className="sys-md">{meeting.t || target.goal}</Markdown>}
@@ -126,7 +129,7 @@ function Details({ ix, fn, item, mark, onDetails, onEnter, back, onBack }) {
             </ul>
           </>
         )}
-        {calls.length > 0 && (
+        {calls.length > 0 && !extra && (
           <details className="ex-call-details">
             <summary>{t('Calls of the step')}</summary>
             <ol>
@@ -156,7 +159,7 @@ function Details({ ix, fn, item, mark, onDetails, onEnter, back, onBack }) {
 
 const entryLabel = (fn) => [fn.n, fn.entry].filter(Boolean).join(' · ');
 
-export default function ExecutionFlow({ ix, service, process, thread, initialFunction, initialStep, ctx, navigation }) {
+export default function ExecutionFlow({ ix, service, process, thread, initialFunction, initialStep, ctx, navigation, scenario }) {
   const marker = useId();
   const groups = useMemo(() => (process ? [process] : service?.procs || []).flatMap((p) =>
     (p.threads || []).filter((item) => !thread || item.id === thread).map((item) => ({
@@ -175,27 +178,56 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
   const canvas = useRef(null);
   const fn = defaultFunction;
   const model = useMemo(() => executionGraph(ix, fn, style), [ix, fn, style]);
-  const selected = model.local.some((node) => node.address === ctx.sel)
-    ? ctx.sel : picked || navigation.restored?.address || initialStep;
+  const selected = scenario ? scenario.step : model.local.some((node) => node.address === ctx.sel)
+    ? ctx.sel : picked || navigation?.restored?.address || initialStep;
   useLayoutEffect(() => {
-    const saved = navigation.restored;
+    const saved = navigation?.restored;
     if (saved && canvas.current) {
       canvas.current.scrollTo(saved.left, saved.top);
       for (const card of canvas.current.querySelectorAll('[data-ex-step]')) {
         if (card.dataset.exStep === saved.address) card.focus({ preventScroll: true });
       }
     }
-  }, [navigation.restored]);
+  }, [navigation?.restored]);
   const item = [...model.local, ...model.launched].find((node) => node.address === selected) || model.local[0];
+  const scenarioKey = scenario?.key;
+  const scrolls = scenario?.scrolls;
+  function rememberScroll() {
+    if (!scrolls || !canvas.current) return;
+    const { scrollLeft: left, scrollTop: top } = canvas.current;
+    scrolls.set(scenarioKey, { left, top });
+  }
+  function showStep(address, focus = false) {
+    const viewport = canvas.current;
+    const card = viewport?.querySelector('[data-ex-step="' + CSS.escape(address) + '"]');
+    if (!card) return;
+    const y = card.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+    viewport.scrollTo(viewport.scrollLeft, Math.max(0, y - 68));
+    if (focus) card.focus({ preventScroll: true });
+  }
+  useLayoutEffect(() => {
+    if (!scrolls || !canvas.current) return;
+    const saved = scrolls.get(scenarioKey);
+    if (saved) canvas.current.scrollTo(saved.left, saved.top);
+    else if (item && scenario.step) showStep(item.address);
+  }, [scrolls, scenarioKey]);
   const trace = useMemo(() => executionTrace(model.arrows, item?.address), [model.arrows, item?.address]);
   if (!fn) return <p className="sys-lead">{t('This part has no threads of its own.')}</p>;
   const pickStep = (address) => {
     if (ctx.sel && ctx.sel !== address) ctx.select(null);
-    setPicked(address);
+    if (scenario) scenario.onPick(address);
+    else setPicked(address);
   };
-  const enter = (target) => navigation.enter(target.id, {
-    address: item.address, left: canvas.current.scrollLeft, top: canvas.current.scrollTop,
-  });
+  const revealStep = (address) => {
+    if (address !== item?.address) pickStep(address);
+    showStep(address, true);
+  };
+  const enter = (target) => {
+    if (scenario) scenario.onOpen('f-' + target.id);
+    else navigation.enter(target.id, {
+      address: item.address, left: canvas.current.scrollLeft, top: canvas.current.scrollTop,
+    });
+  };
   const knownOption = functions.some((entry) => entry.id === fn.id);
   const markFor = (node) => ctx.marks?.get(node.meeting ? 's-' + node.meeting.id : node.address);
   function changeStyle(value) {
@@ -205,10 +237,19 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
     setComparison(value);
   }
   const graphId = marker + '-diagram';
+  const related = scenario ? [] : ix.scenarios.filter((flow) => flow.execution?.includes(fn.id));
   return (
-    <div className="ex-flow" data-style={style}>
+    <div className={scenario ? "ex-flow ex-scenario" : "ex-flow"} data-style={style}>
       <div className="ex-toolbar">
-        <label>
+        {scenario ? <label>
+          <span>{t('Part of the flow')}</span>
+          <select value={item?.step?.phase || ''} aria-controls={graphId} onChange={(event) => {
+            const start = model.local.find((node) => node.step.phase === event.target.value);
+            if (start) revealStep(start.address);
+          }}>
+            {model.phases.map(({ fn: part }) => <option key={part.id} value={part.id}>{part.n}</option>)}
+          </select>
+        </label> : <label>
           <span>{t('Entry point')}</span>
           <select value={fn.id} aria-controls={graphId} onChange={(event) => navigation.choose(event.target.value)}>
             {!knownOption && <option value={fn.id}>{entryLabel(fn)}</option>}
@@ -218,7 +259,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
               </optgroup>
             ))}
           </select>
-        </label>
+        </label>}
+        {related.map((flow) => <a className="btn small" key={flow.id} href={'#w-' + flow.id}>{flow.n}</a>)}
         {model.thread?.proc?.n && <span className="ex-context">{model.thread.proc.n}</span>}
         {comparison && <div className="ex-styles" role="group" aria-label={t('Diagram style')}>
           {Object.entries(styles()).map(([value, name]) => (
@@ -229,7 +271,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
       </div>
       {model.local.length ? (
         <div className="ex-body">
-          <div className="ex-canvas" ref={canvas} id={graphId} role="region" aria-label={t('Execution diagram')}>
+          <div className="ex-canvas" ref={canvas} id={graphId} role="region" aria-label={t('Execution diagram')}
+            onScroll={scrolls ? rememberScroll : undefined}>
             <svg className="ex-graph" width={model.width} height={model.height} viewBox={`0 0 ${model.width} ${model.height}`}
               style={{ '--ex-graph-width': model.width + 'px' }} aria-label={fn.n}>
               <defs>
@@ -243,6 +286,15 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
               <Lane x={16} width={model.localWidth} height={model.height} title={model.thread?.n || fn.n} />
               {model.launched.length > 0 && <Lane x={model.remoteX} width={model.remoteWidth}
                 height={model.height} title={t('Separate threads')} alt />}
+              {model.phases.map(({ fn: part, y }) => {
+                const planned = describe(ix, 'f-' + part.id)?.life === 'planned';
+                const title = planned ? part.n + ' · ' + t('Planned') : part.n;
+                return <g className="ex-phase" key={part.id} data-ex-phase={part.id}>
+                  <title>{title}</title>
+                  <line className="ex-phase-rule" x1="27" y1={y + 6} x2="221" y2={y + 6} />
+                  <text className="ex-phase-title" x="27" y={y}>{title}</text>
+                </g>;
+              })}
               {model.arrows.map((edge) => <Arrow key={edge.from + ':' + edge.to} edge={edge} marker={marker} style={style}
                 active={trace.active.has(edge)} related={edge.from === item?.address || edge.to === item?.address} />)}
               {model.local.map((node, i) => {
@@ -257,7 +309,8 @@ export default function ExecutionFlow({ ix, service, process, thread, initialFun
                 mark={markFor(node)} onPick={() => pickStep(node.address)} />)}
             </svg>
           </div>
-          <Details ix={ix} fn={fn} item={item} mark={item && markFor(item)} onDetails={ctx.select} onEnter={enter} back={Boolean(navigation.back)} onBack={navigation.back} />
+          <Details key={item?.address} ix={ix} fn={fn} item={item} mark={item && markFor(item)} onDetails={ctx.select} onEnter={enter}
+            extra={item && scenario?.renderStep(item.address, revealStep, rememberScroll)} back={Boolean(navigation?.back)} onBack={navigation?.back} />
         </div>
       ) : <p className="sys-lead">{t('This function has no documented steps.')}</p>}
     </div>

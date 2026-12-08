@@ -6,7 +6,7 @@ import { outcomeContext } from './scenarioOutcome.mjs';
 import Markdown from './Markdown.jsx';
 import './scenarioMessage.css';
 
-export default function ScenarioMessage({ message, detail, ix, scenario, outcome, atReceiver = false, onOutcome, onOpen, onClose }) {
+export default function ScenarioMessage({ message, detail, ix, scenario, outcome, atReceiver = false, embedded = false, onOutcome, onOpen, onClose }) {
   const titleId = useId();
   const radioName = useId();
   const title = useRef(null);
@@ -14,10 +14,10 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
   const opener = useRef(null);
 
   useEffect(() => {
-    if (!title.current) return;
+    if (embedded || !title.current) return;
     if (!panel.current.contains(document.activeElement)) opener.current = document.activeElement;
     title.current.focus({ preventScroll: true });
-  }, [scenario?.id, message?.group, message?.from, message?.to, message?.label]);
+  }, [embedded, scenario?.id, message?.group, message?.from, message?.to, message?.label]);
 
   if (!message) return null;
   const receiver = describe(ix, message.receiver);
@@ -33,20 +33,22 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
     onClose();
   };
   return (
-    <aside ref={panel} className="scenario-message" aria-labelledby={titleId}
+    <aside ref={panel} className={embedded ? "scenario-message is-embedded" : "scenario-message"} aria-labelledby={titleId}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (!embedded && event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           close();
         }
       }}>
       <header className="scenario-message-head">
-        <h3 ref={title} tabIndex={-1} id={titleId}>{message.label}</h3>
-        <button type="button" className="btn small iconbtn" aria-label={t('Close')} onClick={close}>
-          <X size={15} aria-hidden="true" />
-        </button>
+        <h3 ref={title} tabIndex={embedded ? undefined : -1} id={titleId}>{message.label}</h3>
+        {!embedded && (
+          <button type="button" className="btn small iconbtn" aria-label={t('Close')} onClick={close}>
+            <X size={15} aria-hidden="true" />
+          </button>
+        )}
       </header>
       <div className="scenario-message-content">
         <p className="scenario-message-participants">
@@ -111,7 +113,7 @@ export default function ScenarioMessage({ message, detail, ix, scenario, outcome
           )}
         </div>
       </div>
-      {step && (
+      {step && !embedded && (
         <footer>
           <button type="button" className="btn small" onClick={() => onOpen(step.address)}>
             {t('Step details')} <ArrowUpRight size={14} aria-hidden="true" />
