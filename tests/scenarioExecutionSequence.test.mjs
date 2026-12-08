@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scenarioExecution } from '../src/executionGraph.mjs';
-import { scenarioExecutionSequence } from '../src/scenarioExecutionSequence.mjs';
+import { scenarioExecutionLanes, scenarioExecutionSequence } from '../src/scenarioExecutionSequence.mjs';
 import { indexUnits, scenarioMessages } from '../src/system.mjs';
 
 function fixture() {
@@ -98,4 +98,13 @@ test('out-of-order local messages fall back to the original sequence', () => {
   const { ix, execution, messages } = fixture();
   assert.equal(scenarioExecutionSequence(ix, null, messages), null);
   assert.equal(scenarioExecutionSequence(ix, execution, [messages[1], messages[0]]), null);
+});
+
+test('a documented lane is available for a local step without any messages from that participant', () => {
+  const { ix, execution, messages } = fixture();
+  execution.steps[2].lane = 'engine';
+  execution.steps[3].lane = 'unknown';
+  ix.participants.engine = { n: 'Engine' };
+  const rows = scenarioExecutionSequence(ix, execution, messages);
+  assert.deepEqual(scenarioExecutionLanes(ix, ['app', 'player'], rows), ['app', 'player', 'phone', 'engine', 'worker', 'ads']);
 });

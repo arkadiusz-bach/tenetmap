@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { t } from './i18n.mjs';
 import { documentedAsPlanned } from './executionGraph.mjs';
+import { scenarioExecutionLanes } from './scenarioExecutionSequence.mjs';
 import SequenceArrow from './SequenceArrow.jsx';
 
 const GUTTER = 214;
@@ -12,8 +13,9 @@ function fitted(text, limit) {
   return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
 }
 
-export default function ComposedSequence({ ix, lanes, rows, activeMessage, selected, onStep, onMessage }) {
+export default function ComposedSequence({ ix, lanes: order, rows, activeMessage, selected, onStep, onMessage }) {
   const marker = useId();
+  const lanes = scenarioExecutionLanes(ix, order, rows);
   const x = Object.fromEntries(lanes.map((lane, i) => [lane, GUTTER + i * LANE + LANE / 2]));
   const width = GUTTER + lanes.length * LANE + 14;
   let height = TOP;
@@ -43,7 +45,7 @@ export default function ComposedSequence({ ix, lanes, rows, activeMessage, selec
         const name = ix.participants[lane]?.n || lane;
         const connected = activeMessage && (activeMessage.from === lane || activeMessage.to === lane);
         return (
-          <g key={lane} className={connected ? 'is-connected' : undefined}>
+          <g key={lane} data-seq-lane={lane} className={connected ? 'is-connected' : undefined}>
             <title>{name}</title>
             <line className="ex-sequence-lifeline" x1={x[lane]} y1="48" x2={x[lane]} y2={height} />
             <rect className="ex-sequence-header" x={x[lane] - LANE / 2 + 4} y="12" width={LANE - 8} height="34" rx="6" />
@@ -65,14 +67,22 @@ export default function ComposedSequence({ ix, lanes, rows, activeMessage, selec
         }
         if (row.kind === 'step') {
           const on = selected === step.id;
+          const local = !stepsWithMessages.has(step.id);
+          const lane = local && Object.hasOwn(x, step.lane) ? step.lane : null;
+          const participant = lane && (ix.participants[lane]?.n || lane);
+          const label = participant ? `${step.n} · ${participant}` : step.n;
           return <g key={'step-' + step.id} className={'ex-sequence-step' + (on ? ' is-selected' : '')}
-            role="button" tabIndex={0} aria-label={step.n} aria-pressed={on}
-            data-seq-step={step.id} data-ex-step={step.id} data-local={!stepsWithMessages.has(step.id)}
+            role="button" tabIndex={0} aria-label={label} aria-pressed={on}
+            data-seq-step={step.id} data-ex-step={step.id} data-local={local}
             onClick={() => onStep(step.id)} onKeyDown={(event) => selectStep(event, step.id)}>
-            <title>{step.n}</title>
+            <title>{label}</title>
             <rect x="11" y={y + 1} width={width - 22} height="22" rx="4" />
             <circle className="ex-sequence-step-marker" cx="25" cy={y + 12} r="2.5" />
             <text className="ex-sequence-step-title" x="35" y={y + 16}>{fitted(step.n, 28)}</text>
+            {lane && <g className="ex-sequence-local" data-seq-local-lane={lane} aria-hidden="true">
+              <line x1={x[lane]} y1={y + 1} x2={x[lane]} y2={y + 23} />
+              <circle cx={x[lane]} cy={y + 12} r="4" />
+            </g>}
           </g>;
         }
         const on = message === activeMessage;

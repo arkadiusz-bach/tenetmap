@@ -403,6 +403,25 @@
   stroke: var(--sys-focus);
 }
 
+.ex-sequence .ex-sequence-local {
+  color: var(--ex-wire);
+}
+
+.ex-sequence .ex-sequence-local line {
+  stroke: currentColor;
+  stroke-opacity: 0.6;
+}
+
+.ex-sequence .ex-sequence-local circle {
+  fill: currentColor;
+  stroke: var(--sys-card);
+  stroke-width: 1.3;
+}
+
+.ex-sequence .ex-sequence-step.is-selected .ex-sequence-local {
+  color: var(--sys-focus);
+}
+
 .ex-flow.ex-scenario .ex-sequence {
   min-width: min(var(--ex-sequence-width, 680px), 680px);
 }

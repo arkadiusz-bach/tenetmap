@@ -51,3 +51,17 @@ export function scenarioExecutionSequence(ix, execution, messages) {
   showStepsThrough(steps.length - 1);
   return rows;
 }
+
+// A participant can perform local steps even when no message uses its lane.
+export function scenarioExecutionLanes(ix, order, rows) {
+  const lanes = new Set(order);
+  for (const { kind, step, message } of rows) {
+    if (kind === 'message') {
+      lanes.add(message.from);
+      lanes.add(message.to);
+    } else if (kind === 'step' && Object.hasOwn(ix.participants, step.lane)) {
+      lanes.add(step.lane);
+    }
+  }
+  return [...lanes];
+}
