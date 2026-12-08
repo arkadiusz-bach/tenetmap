@@ -274,7 +274,6 @@ dialog.sh-palette[open] {
   flex: none;
   transition: transform 0.12s ease;
 }
-/* The group of the project carries the project's name, which can be long. */
 .sh-side-group span {
   min-width: 0;
   overflow: hidden;

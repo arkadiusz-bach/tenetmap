@@ -29,7 +29,7 @@ function Nav({ icon: Icon, active, children, count, onClick }) {
 
 // The menu at the side, in this order: the search and a new task, the inbox and My tasks, the groups of pages,
 // and the pages of the workspace with the MCP connection and the user at the foot. App passes everything in; the
-// menu remembers which workspace and knowledge groups are folded. The project switcher identifies the current
+// menu remembers which groups are folded. The project switcher identifies the current
 // project and its links are always available. Triage shows when the project uses it or tasks wait there.
 export default function Sidebar({
   page,
@@ -61,7 +61,7 @@ export default function Sidebar({
   const collapseLabel = compact ? t('Expand the menu') : t('Collapse the menu to icons');
   const projectLinks = pagesOfGroup('project').filter(({ key }) =>
     key !== 'board' && (key !== 'triage' || showTriage)).map(({ key }) => link(key));
-  const groupLinks = (id, title) => (
+  const renderGroup = (id, title, children) => (
     <div className="navgroup">
       <button type="button" className="sh-side-group" aria-expanded={folded[id] !== true}
         aria-controls={'sidebar-group-' + id} onClick={() => toggleGroup(id)}>
@@ -69,7 +69,7 @@ export default function Sidebar({
         <span>{title}</span>
       </button>
       <div id={'sidebar-group-' + id} className="sh-side-pages" hidden={folded[id] === true}>
-        {pagesOfGroup(id).map(({ key }) => link(key))}
+        {children}
       </div>
     </div>
   );
@@ -100,9 +100,9 @@ export default function Sidebar({
       </div>
       <div className="sidebar-scroll">
         <div className="navgroup">{pagesOfGroup('top').map(({ key }) => link(key))}</div>
-        {groupLinks('workspace', t('Workspace'))}
-        {!emptyWorkspace && renderProjectNav?.(link('board'), projectLinks)}
-        {groupLinks('knowledge', t('Knowledge'))}
+        {renderGroup('workspace', t('Workspace'), pagesOfGroup('workspace').map(({ key }) => link(key)))}
+        {!emptyWorkspace && renderProjectNav?.(link('board'), projectLinks, renderGroup)}
+        {renderGroup('knowledge', t('Knowledge'), pagesOfGroup('knowledge').map(({ key }) => link(key)))}
       </div>
       <div className="sidefoot">
         {pagesOfGroup('footer').map(({ key }) => key).filter((key) => key !== 'settings' || !emptyWorkspace).map(link)}

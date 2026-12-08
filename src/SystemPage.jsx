@@ -948,7 +948,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
 const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
 
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskLink, projectLinks }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskLink, projectLinks, renderGroup }) {
   const { ix, data } = useUnits(pid);
   const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
@@ -1006,7 +1006,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
     n.has(key) ? n.delete(key) : n.add(key);
     return n;
   });
-  return (
+  const projectNavigation = (
     <section className="navgroup sys-navgroup" aria-label={t('Project')}>
       <div className="sys-architecture-link">
         {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current))}
@@ -1063,12 +1063,18 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
       {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
       {projectLinks}
       {item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-      <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
-      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
-      {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
-      {item('history', History, t('History'))}
     </section>
+  );
+  return (
+    <>
+      {projectNavigation}
+      {renderGroup('knowledge-changes', t('Knowledge and changes'), <>
+        {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+        {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
+        {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
+        {item('history', History, t('History'))}
+      </>)}
+    </>
   );
 }
 

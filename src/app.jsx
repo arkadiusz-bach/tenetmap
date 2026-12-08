@@ -962,10 +962,10 @@ function App() {
         }}
         projectSwitcher={<ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
           onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />}
-        renderProjectNav={pid ? (taskLink, projectLinks) => (
+        renderProjectNav={pid ? (taskLink, projectLinks, renderGroup) => (
           <SystemNav key={pid} pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions}
             members={members} me={me} active={page === 'system'} onOpen={openSystem}
-            taskLink={taskLink} projectLinks={projectLinks} />
+            taskLink={taskLink} projectLinks={projectLinks} renderGroup={renderGroup} />
         ) : undefined}
         userMenu={<UserMenu name={me} initials={initials(me)}
           role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}

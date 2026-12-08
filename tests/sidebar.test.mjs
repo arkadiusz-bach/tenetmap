@@ -42,17 +42,25 @@ export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar,
   assert.equal(pl['Repository docs'], 'Dokumentacja');
 });
 
-test('only Workspace and Knowledge have a folding group header', async () => {
+test('all sidebar section headings use the same folding control', async () => {
   const { html } = await bundle(`
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
-export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, props));
+export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, {
+  ...props, renderProjectNav: (_tasks, _links, renderGroup) =>
+    renderGroup('knowledge-changes', 'Knowledge and changes', React.createElement('a', { href: '#assumptions' }, 'Assumptions')),
+}));
 `);
   const markup = html({ page: 'board', counts: {}, onNavigate() {} });
   const groups = [...markup.matchAll(/<button type="button" class="sh-side-group"([^>]*)>[\s\S]*?<span>([^<]*)<\/span><\/button>/g)]
-    .map(([, attributes, text]) => [text, attributes.match(/title="([^"]*)"/)?.[1] ?? null]);
-  assert.deepEqual(groups, [['Workspace', null], ['Knowledge', null]]);
+    .map(([, attributes, text]) => [text, attributes.match(/aria-controls="([^"]*)"/)?.[1]]);
+  assert.deepEqual(groups, [
+    ['Workspace', 'sidebar-group-workspace'],
+    ['Knowledge and changes', 'sidebar-group-knowledge-changes'],
+    ['Knowledge', 'sidebar-group-knowledge'],
+  ]);
+  for (const [, id] of groups) assert.ok(markup.includes('id="' + id + '"'));
 });
 
 test('a memory note saved in a knowledge card refreshes the count of Memory in the menu at once', () => {

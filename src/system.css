@@ -1679,10 +1679,6 @@ dialog.sys-edit p.sys-err {
     display: none;
   }
 }
-.sys-navsub {
-  display: block;
-  margin: 14px 0 4px;
-}
 /* the names of the tree get the width: the marks of work show on the open row and under the pointer */
 .sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sys-workline,
 .sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
