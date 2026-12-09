@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { c4Index, readState, variantSteps } from '../src/scenarioMap.mjs';
 import { hasLogic, logicLayout, logicMarks, logicProblems, stepAt } from '../src/scenarioLogic.mjs';
 
-const units = JSON.parse(fs.readFileSync(new URL('../internal/store/testdata/units-sklep-testowy.json', import.meta.url)));
+const units = JSON.parse(fs.readFileSync(new URL('../internal/store/pattern/units-sklep-testowy.json', import.meta.url)));
 const ix = c4Index(units);
 const withLogic = units.scenarios.filter(hasLogic);
 const scenario = (id) => units.scenarios.find((s) => s.id === id);

@@ -7,7 +7,7 @@ external systems, one system with seven containers, 30 components and tables, an
 deleting the account, adding to the cart, placing, paying through a webhook, changing and cancelling an order,
 shipping by the staff) with 177 steps, their error branches and frames.
 
-- `build_units.py` writes the model, `internal/store/testdata/units-sklep-testowy.json`; the Go and the frontend
+- `build_units.py` writes the model, `internal/store/pattern/units-sklep-testowy.json`; the Go and the frontend
   tests read it.
 - `load.sh [URL]` creates the project `sklep-testowy` in a running Tenetmap and loads the model. Run it on a preview
   with a copy of the data.

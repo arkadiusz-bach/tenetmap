@@ -13,7 +13,7 @@ import (
 
 func shopModel(t *testing.T) py.Dict {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/units-sklep-testowy.json")
+	raw, err := os.ReadFile("pattern/units-sklep-testowy.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,5 +238,32 @@ func TestTheExampleFitsTheReadBudget(t *testing.T) {
 	}
 	if _, err := UnitsExample(ctx, "nie-ma"); err == nil {
 		t.Fatal("an unknown scenario is refused")
+	}
+}
+
+// The pattern lives in the server, not in the database: on an empty database, with no project Sklep testowy, the
+// example still answers whole, and its model keeps every rule without a warning.
+func TestThePatternNeedsNoProjectInTheDatabase(t *testing.T) {
+	ctx := unitsDB(t)
+	projects, err := Projects(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range projects {
+		if p.Value("id") == "sklep-testowy" {
+			t.Fatal("a new database has the project Sklep testowy")
+		}
+	}
+	out, err := UnitsExample(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	example := out.Value("example").(py.Dict)
+	if len(List(example, "services")) == 0 || len(List(example, "scenarios")) != 1 || out.Value("schema") == nil {
+		t.Fatalf("the example: %s", JSON(out))
+	}
+	model, _ := loadExample()
+	if errs, warns := CheckUnitStyle(ctx, model); len(errs)+len(warns) > 0 {
+		t.Fatalf("errors %s, warnings %s", JSON(errs), JSON(warns))
 	}
 }

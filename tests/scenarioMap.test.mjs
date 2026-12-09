@@ -7,7 +7,7 @@ import {
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
-const shop = JSON.parse(readFileSync(new URL('../internal/store/testdata/units-sklep-testowy.json', import.meta.url), 'utf8'));
+const shop = JSON.parse(readFileSync(new URL('../internal/store/pattern/units-sklep-testowy.json', import.meta.url), 'utf8'));
 const ix = c4Index(shop);
 const scenario = (id) => shop.scenarios.find((s) => s.id === id);
 

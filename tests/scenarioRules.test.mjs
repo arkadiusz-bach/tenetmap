@@ -11,7 +11,7 @@ import {
 } from '../src/scenarioMap.mjs';
 import { hasLogic, logicLayout, logicMarks, pageMode } from '../src/scenarioLogic.mjs';
 
-const shop = JSON.parse(readFileSync(new URL('../internal/store/testdata/units-sklep-testowy.json', import.meta.url), 'utf8'));
+const shop = JSON.parse(readFileSync(new URL('../internal/store/pattern/units-sklep-testowy.json', import.meta.url), 'utf8'));
 const page = readFileSync(new URL('../src/ScenarioMapPage.jsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/scenarioMap.css', import.meta.url), 'utf8');
 const ix = c4Index(shop);

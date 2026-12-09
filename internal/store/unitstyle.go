@@ -5,7 +5,7 @@ package store
 // wrote wrongly would look fine until someone noticed the missing call or the empty frame; the server says it at
 // once instead, with the path of the field. An error refuses the model; a warning only comes back with the answer.
 // The rules follow src/scenarioMap.mjs and src/scenarioLogic.mjs, and the example of the test shop
-// (testdata/units-sklep-testowy.json, get_units_example) keeps every one of them.
+// (pattern/units-sklep-testowy.json, get_units_example) keeps every one of them.
 
 import (
 	"context"

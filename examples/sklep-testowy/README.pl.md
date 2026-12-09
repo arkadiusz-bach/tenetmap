@@ -7,7 +7,7 @@ zewnętrzne, jeden system z siedmioma kontenerami, 30 komponentów i tabel oraz 
 logowanie, usunięcie konta, dodanie do koszyka, złożenie, opłacenie przez webhook, edycja i anulowanie zamówienia,
 wysyłka przez obsługę) ze 177 krokami, gałęziami błędów i ramkami.
 
-- `build_units.py` zapisuje model, `internal/store/testdata/units-sklep-testowy.json`; czytają go testy Go i frontu.
+- `build_units.py` zapisuje model, `internal/store/pattern/units-sklep-testowy.json`; czytają go testy Go i frontu.
 - `load.sh [URL]` zakłada projekt `sklep-testowy` w działającym Tenetmap i wgrywa model. Uruchamiaj go na podglądzie
   z kopią danych.
 
