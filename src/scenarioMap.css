@@ -400,6 +400,14 @@
   background: var(--accentbg);
   box-shadow: inset 2px 0 0 var(--accent);
 }
+.scm-group-head {
+  margin: 12px 0 4px;
+  font-size: 12px;
+}
+.scm-group-head b {
+  font-weight: 500;
+  color: var(--muted);
+}
 .scm-group-steps button.err b {
   color: var(--sys-red);
 }

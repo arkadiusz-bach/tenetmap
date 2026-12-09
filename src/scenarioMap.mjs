@@ -1347,12 +1347,17 @@ export function pressTracker(slop = DRAG_SLOP) {
 
 // A click on the map shows what it lies on in the panel; a click on what the panel shows already hides the panel,
 // and the next one shows it again. shown says whether the panel shows that thing now (and is open). A double-click
-// (its second click, detail 2) does what the first click did and no more, and hiding waits for the time of a
-// double-click, so a double-click that opens a container never makes the panel blink: 'show', 'hide' or 'none'.
+// (its second click, detail 2) does what the first click did and no more. Showing and hiding are at once; a
+// double-click that opens a container brings back a panel its first click hid: 'show', 'hide' or 'none'.
 export function clickPick(shown, detail = 1) {
   if (detail > 1) return 'none';
   return shown ? 'hide' : 'show';
 }
+
+// What a double-click brings back: what the panel showed before its first click hid the panel, when that click was
+// no longer ago than a double-click takes (else null).
+export const DOUBLE_CLICK = 500;
+export const panelBack = (was, now, wait = DOUBLE_CLICK) => (was && now - was.at <= wait ? was : null);
 
 // The key of a relation on the map, kept apart from the elements' ids where both may be chosen.
 export const linkPick = (a, b) => 'link:' + a + '>' + b;
@@ -1385,32 +1390,31 @@ export function stepRange(ns) {
   return first + (last - first + 1 === sorted.length ? '–' : '…') + last;
 }
 
-// The marks of the steps on one arrow or inside one box. An arrow shows up to max numbers, the current one always
-// among them, and one more mark of the same shape for the rest ('+9'); a box with more than two steps inside shows
-// one mark for all of them ('2–13'), lit when the current step is one of them. width is the whole row in pixels.
+// The marks of the steps on one arrow or inside one box: as many numbers as fit (max), the current one always among
+// them, and one more mark of the same shape for the rest ('+9'), lit when it holds the current step (it never does
+// while the current step is shown). width is the whole row in pixels.
 export const BADGE_MAX = 5;
 const BADGE_R = 10;
 const BADGE_STEP = BADGE_R * 2 + 3;
 export const pillWidth = (label) => Math.max(BADGE_R * 2, Math.round(String(label).length * 6.4 + 12));
-export function badgeRow(steps, current, { max = BADGE_MAX, group = false } = {}) {
+// How many marks fit along the top of a box so wide: the numbers and the '+n' mark, from its corner to the box's
+// right end, with room left for the button that opens it.
+export const fitBadges = (width) => Math.max(2, Math.floor((width - 40 + 3) / BADGE_STEP));
+export function badgeRow(steps, current, { max = BADGE_MAX } = {}) {
   const ns = steps.map((s) => s.n);
-  let shown;
-  let rest;
-  if (group && ns.length > 2) {
-    shown = [];
-    rest = ns;
-  } else if (ns.length <= max) {
-    shown = ns;
-    rest = [];
-  } else {
+  let shown = ns;
+  if (ns.length > max) {
     shown = ns.slice(0, max - 1);
     if (ns.includes(current) && !shown.includes(current)) shown = [...ns.slice(0, max - 2), current];
-    rest = ns.filter((n) => !shown.includes(n));
   }
-  const pill = rest.length ? { label: shown.length ? '+' + rest.length : stepRange(rest), ns: rest, on: rest.includes(current) } : null;
+  const rest = ns.filter((n) => !shown.includes(n));
+  const pill = rest.length ? { label: '+' + rest.length, ns: rest, on: rest.includes(current) } : null;
   const width = shown.length * BADGE_STEP - (shown.length ? 3 : 0) + (pill ? (shown.length ? 3 : 0) + pillWidth(pill.label) : 0);
   return { shown, pill, width };
 }
+
+// How many marks a group of steps has room for: inside a box as many as fit along it, on an arrow BADGE_MAX.
+export const badgeMax = (ix, lay, key) => (ix.elements.has(key) && lay.boxes.get(key) ? fitBadges(lay.boxes.get(key).w) : BADGE_MAX);
 
 // The step a click on a scenario's arrow goes to: the first of its steps, or, when the current step is one of them,
 // the next of them (round to the first again), so clicks walk every step that passes the arrow.

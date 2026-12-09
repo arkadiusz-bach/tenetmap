@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, groupSteps, stepRange, badgeRow, pillWidth, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, panelBack, DOUBLE_CLICK, groupSteps, stepRange, badgeRow, pillWidth, fitBadges, badgeMax, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -494,12 +494,11 @@ test('the first click shows a thing in the panel, a click in the same place hide
   for (const l of levelLinks(ix, shop.scenarios, at)) assert.equal(pickedLink(linkPick(l.a, l.b)), l.a + '>' + l.b);
 });
 
-test('marks of steps: a number each, one mark of the same shape for the rest, one mark for the steps inside a box', () => {
+test('marks of steps: as many numbers as fit, one mark of the same shape for the rest, listed in the panel', () => {
   const st = (...ns) => ns.map((n) => ({ n }));
   assert.equal(stepRange([5, 6, 7, 8]), '5–8');
   assert.equal(stepRange([13, 2, 5]), '2…13');
-  assert.equal(stepRange([4]), '4');
-  // few numbers: all of them, no group mark
+  // few numbers: all of them, no '+n'
   assert.deepEqual(badgeRow(st(1, 19), 1), { shown: [1, 19], pill: null, width: 43 });
   // many on one arrow: four numbers and '+5' for the rest; the current one is always a number of its own
   const many = badgeRow(st(1, 2, 3, 4, 5, 6, 7, 8, 9), 2);
@@ -509,12 +508,15 @@ test('marks of steps: a number each, one mark of the same shape for the rest, on
   assert.deepEqual(late.shown, [1, 2, 3, 8]);
   assert.deepEqual(late.pill.ns, [4, 5, 6, 7, 9]);
   assert.equal(late.width, 4 * 23 - 3 + 3 + pillWidth('+5'));
-  // inside a box: one mark for all, lit when the current step is among them
-  const inside = badgeRow(st(2, 3, 4, 5, 6, 7, 8, 9, 10), 5, { group: true });
-  assert.deepEqual(inside.shown, []);
-  assert.deepEqual(inside.pill, { label: '2–10', ns: [2, 3, 4, 5, 6, 7, 8, 9, 10], on: true });
-  assert.equal(inside.width, pillWidth('2–10'));
-  assert.equal(badgeRow(st(3, 4), 1, { group: true }).pill, null);
+  // inside a box: as many as its width holds, the row never wider than the box
+  for (const w of [200, 300, 450, 700]) {
+    const max = fitBadges(w);
+    const row = badgeRow(st(...Array.from({ length: 30 }, (_, i) => i + 1)), 12, { max });
+    assert.equal(row.shown.length + 1, max);
+    assert.ok(row.shown.includes(12));
+    assert.ok(row.width <= w - 24, w + ': ' + row.width);
+  }
+  assert.ok(fitBadges(450) > fitBadges(200));
   // the order scenario on the context level: the steps inside the shop are one group of the same steps the map hides
   const sc = scenario('zamowienie');
   const steps = variantSteps(sc, 'main');
@@ -523,9 +525,12 @@ test('marks of steps: a number each, one mark of the same shape for the rest, on
   const arrows = mapArrows(steps, at);
   for (const [id, ns] of arrows.self) {
     assert.deepEqual(groupSteps(ix, steps, at, id).map((s) => s.n), ns);
-    if (ns.length > 2) assert.equal(badgeRow(ns.map((n) => ({ n })), 0, { group: true }).pill.ns.length, ns.length);
+    // the shop on the context level: its fifteen steps inside do not all fit; numbers and '+n' cover all of them
+    const row = badgeRow(ns.map((n) => ({ n })), 0, { max: badgeMax(ix, lay, id) });
+    assert.deepEqual([...row.shown, ...(row.pill?.ns || [])].sort((x, y) => x - y), ns);
+    if (ns.length > 10) assert.ok(row.shown.length >= 5 && row.pill, id);
   }
-  assert.ok([...arrows.self.values()].some((ns) => ns.length > 2));
+  assert.ok([...arrows.self.values()].some((ns) => ns.length > 10));
   // the steps between two boxes, either way
   for (const pr of arrows.pairs) {
     assert.deepEqual(groupSteps(ix, steps, at, pr.a + '>' + pr.b).map((s) => s.n), pr.steps.map((s) => s.n));
@@ -550,4 +555,16 @@ test('a click on a scenario\'s arrow goes to its step, the next clicks walk the 
     const n = arrowStep(pr, 0);
     assert.ok(pr.steps.some((s) => s.n === n));
   }
+});
+
+test('hiding the panel is at once; a double-click soon after brings back what it showed', () => {
+  // the second click on what the panel shows hides it at once: no wait for a double-click
+  assert.equal(clickPick(true, 1), 'hide');
+  const was = { picked: 'api', step: null, at: 1000 };
+  // a double-click on a container right after (its dblclick comes within the time of a double-click) shows it again
+  assert.equal(panelBack(was, 1000 + 180), was);
+  assert.equal(panelBack(was, 1000 + DOUBLE_CLICK), was);
+  // later, or with nothing hidden, nothing comes back
+  assert.equal(panelBack(was, 1000 + DOUBLE_CLICK + 1), null);
+  assert.equal(panelBack(null, 1000), null);
 });
