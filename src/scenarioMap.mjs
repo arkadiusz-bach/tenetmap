@@ -102,6 +102,16 @@ export function variantsOf(scenario) {
   ];
 }
 
+// The step of the main path where a step of everything (its number n) stands: the same step when the main path has it,
+// else the nearest one before it. Everything shows the frames, which only the sequence draws, so the map alone goes
+// back to the main path at this step.
+export function mainStepOf(scenario, n) {
+  const main = variantSteps(scenario, 'main');
+  let at = 1;
+  for (const s of main) if (s.i <= n) at = s.n;
+  return at;
+}
+
 // The variants of a scenario for the picker: each with the number of its steps and, for an error branch, the step
 // of the main path it leaves after.
 export function variantInfo(scenario) {

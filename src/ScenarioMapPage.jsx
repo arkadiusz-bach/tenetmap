@@ -9,7 +9,7 @@ import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
-  filterSteps, pickerGroups, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
+  filterSteps, pickerGroups, mainStepOf, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
@@ -93,6 +93,11 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const steps = useMemo(() => (sc ? variantSteps(sc, variant) : []), [sc, variant]);
   const frames = useMemo(() => (sc ? frameDepths(variantFrames(sc, variant, steps)) : []), [sc, variant, steps]);
   const stepNo = Math.min(Math.max(state.step, 1), steps.length || 1);
+  // Everything with frames shows only in the sequence: the map alone goes back to the main path, at the same step or
+  // the nearest one before it.
+  useEffect(() => {
+    if (sc && variant === 'all' && state.view === 'map') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
+  }, [sc, variant, state.view]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = steps[stepNo - 1] || null;
   const needed = useMemo(() => (sc ? containersOf(ix, steps) : null), [ix, sc, steps]);
   const opened = useMemo(() => openState(ix, level, manual, needed), [ix, level, manual, needed]);
@@ -137,8 +142,9 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     );
   }
 
+  // Everything with frames is the sequence's: chosen on the map alone, it opens the sequence.
   const chooseScenario = (id, key = 'main') => {
-    update({ scenario: id, variant: key, step: 1, level: null });
+    update({ scenario: id, variant: key, step: 1, level: null, ...(key === 'all' && state.view === 'map' ? { view: 'sequence' } : {}) });
     setPicked(null);
     setManual(new Map());
   };
@@ -184,7 +190,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
                     {errorVariants.map((v) => <option key={v.key} value={v.key}>{v.name}</option>)}
                   </optgroup>
                 )}
-                <option value="all">{t('Everything with frames')}</option>
+                {view !== 'map' && <option value="all">{t('Everything with frames')}</option>}
               </select>
             </label>
             <span className="scm-bar-space" />
@@ -389,6 +395,7 @@ function ScenarioPicker({ scenarios, current, variant, onPick, onClose }) {
                                   onMouseEnter={() => setActive(m)} onClick={() => pick(vr)}>
                                   <span className="scm-picker-name">{label(v)}</span>
                                   <span className="scm-picker-extra">
+                                    {v.kind === 'all' ? t('sequence only') + ' · ' : ''}
                                     {v.after != null ? t('leaves after step {n}', { n: v.after }) + ' · ' : ''}
                                     {tn('{count} step', '{count} steps', v.count)}
                                   </span>

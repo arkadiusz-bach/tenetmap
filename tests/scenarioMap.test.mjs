@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -429,4 +429,17 @@ test('the scenario picker lists each scenario with its variants under it; a sear
   // the names of the main path and everything come from the label given (the reader's language)
   const pl = pickerGroups(shop.scenarios, 'ścieżka', new Set(), (v) => (v.kind === 'main' ? 'Ścieżka główna' : v.name));
   assert.ok(pl.flatMap((g) => g.items).every((it) => it.variants.every((v) => v.kind === 'main')));
+});
+
+test('everything with frames is the sequence: on the map alone a step of it goes to the same step of the main path', () => {
+  const sc = scenario('rejestracja');
+  const all = variantSteps(sc, 'all');
+  const main = variantSteps(sc, 'main');
+  // a step the main path has keeps its place
+  for (const s of main) assert.equal(mainStepOf(sc, s.i), s.n);
+  // a step of an error branch goes to the main step before it
+  const branch = all.find((s) => s.err);
+  const before = main.filter((s) => s.i < branch.i).pop();
+  assert.equal(mainStepOf(sc, branch.n), before.n);
+  assert.equal(mainStepOf(sc, 1), 1);
 });
