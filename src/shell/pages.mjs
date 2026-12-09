@@ -46,6 +46,9 @@ const LEGACY_PAGES = { map: '', assumptions: 'assumptions', proposals: 'proposal
 
 // Former standalone footer/admin pages now live as sections inside the unified Settings page.
 const LEGACY_SETTINGS_SECTIONS = { people: 'members', agents: 'agents', access: 'users', tenants: 'tenants' };
+// Pages that became another page and keep their parameters there: the scenario map is the System now
+// (src/SystemSection.jsx), so ?page=scenario-map&scenario=… opens the same scenario on the System.
+const RENAMED_PAGES = { 'scenario-map': 'system' };
 
 // The keys of the address that belong to the app on every page, never to a page: the project, the page, the open
 // task window (?task=) and a link to a draft (?proposal=, which opens in the System's Proposals). A page names its own
@@ -79,6 +82,7 @@ export function entryPage(search) {
   const key = query.get('page');
   if (BY_KEY.has(key)) return key;
   if (Object.hasOwn(LEGACY_SETTINGS_SECTIONS, key)) return 'settings';
+  if (Object.hasOwn(RENAMED_PAGES, key)) return RENAMED_PAGES[key];
   return query.get('task') ? 'board' : 'system';
 }
 
@@ -97,6 +101,8 @@ export function currentAddress(search, hash = '') {
     if (query.get('project')) kept.set('project', query.get('project'));
     kept.set('page', 'settings');
     kept.set('section', LEGACY_SETTINGS_SECTIONS[asked]);
+  } else if (Object.hasOwn(RENAMED_PAGES, asked)) {
+    for (const [key, value] of query) if (key !== 'proposal') kept.append(key, key === 'page' ? RENAMED_PAGES[asked] : value);
   } else {
     const page = entryPage(search);
     if (query.get('project')) kept.set('project', query.get('project'));
@@ -170,7 +176,7 @@ const SYSTEM_RELATIONS = ['exchange', 'sync'];
 // Where the System shows the element of the map that a pin, a question or a note names (openElement of src/app.jsx),
 // as the route of its hash. An element of the System, named by its address or as unit:<address>, has a page of its
 // own (the root group's is the overview, a process's that of its service); an assumption of the project is selected
-// on the Assumptions page; any other element of the map is with the product functions. null when the map holds no
+// on the Assumptions page; any other element of the map, a product function of the old map, at its scenario of the System map. null when the map holds no
 // such element: nothing opens. Only an anchor unit:<address> of a project whose model is not on the map yet opens
 // its address, which the System reads from the model. An element of the System is a node below the root group or an
 // edge of a System relation, as inSystem of internal/store/anchors.go tells it.
@@ -186,7 +192,17 @@ export function elementRoute(project, anchor) {
   if (node && belowSystemRoot(nodes, node)) return systemPlace(nodes, node);
   if (isUnitAnchor(anchor)) return id;
   if (node?.type === 'assumption') return 'assumptions?sel=' + encodeURIComponent('as:' + id);
-  return 'features';
+  // an edge of the old map, at the scenario of its end that is no assumption
+  const from = node ?? [edge?.source, edge?.target].map((end) => nodes.get(end)).find((n) => n && n.type !== 'assumption');
+  return from ? featureScenario(nodes, from) : null;
+}
+
+// A product function of the old map lives on as a step of the scenario fp-<its top group> of the System map (TEN-77,
+// FeatureScenarios of internal/store/featurescenarios.go names it the same way).
+function featureScenario(nodes, node) {
+  let top = node;
+  for (let p = nodes.get(top.parent); p; p = nodes.get(p.parent)) top = p;
+  return 'w-fp-' + String(top.id).replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 // The page of a node of the System: its address, or the address of the nearest node above it with one, as the

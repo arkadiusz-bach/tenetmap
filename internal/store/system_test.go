@@ -126,10 +126,9 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 		t.Fatalf("the model is read from the map: %v", read.Value("source"))
 	}
 	model := ojson.Clone(read.Value("units")).(py.Dict)
-	if features := List(model, "features"); len(features) == 0 {
-		t.Fatal("the model lends the product functions of the map")
+	if Has(model, "features") {
+		t.Fatal("the product functions are scenarios of the System map now (TEN-77), the model lends none")
 	}
-	model.Delete("features")
 	if got, want := plain(t, model), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the model read from the map differs from the model sent at %s", firstDifference("", got, want))
 	}
@@ -432,19 +431,20 @@ func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 	}
 }
 
-func TestTheOwnerLinksAProductFunctionThroughADraft(t *testing.T) {
+func TestTheProductFunctionsMoveIntoScenariosOnce(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
 	id := py.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
 	}
-	read, err := Units(ctx, id)
+	data, err := MapData(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Link one product function to a service, as the page of product functions did, by an accepted draft.
 	var feature string
-	for _, f := range Dicts(List(read.Value("units").(py.Dict), "features")) {
+	for _, f := range Dicts(productFeatures(List(data, "nodes"))) {
 		if Str(f, "type") != "group" {
 			feature = Str(f, "id")
 			break
@@ -454,49 +454,55 @@ func TestTheOwnerLinksAProductFunctionThroughADraft(t *testing.T) {
 		t.Fatal("the project has a product function")
 	}
 	service := Str(Dicts(List(tenetmapUnits(t), "services"))[0], "id")
-	links := func() any {
-		data, err := MapData(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return Item(Index(List(data, "nodes")), feature).Value("unit")
+	ops := []any{py.NewDict("op", "update", "kind", "node", "id", feature,
+		"values", py.NewDict("unit", py.NewDict("system", []any{"u-" + service})))}
+	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "Link", ProposeArgs{UI: true})
+	if err != nil {
+		t.Fatal(err)
 	}
-	decide := func(addresses []string) {
-		t.Helper()
-		draft, err := ProposeFeatureLink(ctx, id, feature, addresses, "Ola", "Link")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if draft.Value("status") != "pending" {
-			t.Fatalf("the link waits for a decision: %v", draft.Value("status"))
-		}
-		preview, err := UnitsDraft(ctx, id, draft.Value("id"), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if changes := Dicts(List(preview, "changes")); len(changes) != 1 || Str(changes[0], "address") != feature {
-			t.Fatalf("the link is a change of the System: %v", JSON(List(preview, "changes")))
-		}
-		if len(List(preview.Value("units").(py.Dict), "features")) == 0 {
-			t.Fatal("the preview of the draft keeps the product functions")
-		}
-		if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
-			t.Fatal(err)
+	if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if data, err = MapData(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	linked := 0
+	for _, f := range Dicts(productFeatures(List(data, "nodes"))) {
+		if len(StrList(f.Value("system"))) > 0 {
+			linked++
 		}
 	}
-	decide([]string{"u-" + service, "u-" + service})
-	if got := JSON(links()); got != `{"system":["u-`+service+`"]}` {
-		t.Fatalf("the function is linked once: %s", got)
+	if linked == 0 {
+		t.Fatal("the project has a linked product function")
 	}
-	decide(nil)
-	if got := links(); got != nil {
-		t.Fatalf("an empty list unlinks the function: %s", JSON(got))
+	dry, err := MigrateFeatures(ctx, id, "Ola", true)
+	if err != nil || py.IntOr(dry.Value("functions"), 0) == 0 || Has(dry, "answer") {
+		t.Fatalf("a dry run writes nothing: %v %v", dry, err)
 	}
-	if _, err := ProposeFeatureLink(ctx, id, feature, []string{"nowhere"}, "Ola", ""); err == nil {
-		t.Fatal("an address outside the System is refused")
+	report, err := MigrateFeatures(ctx, id, "Ola", false)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := ProposeFeatureLink(ctx, id, "u-"+service, []string{"u-" + service}, "Ola", ""); err == nil {
-		t.Fatal("an element of the System is no product function")
+	if py.IntOr(report.Value("functions"), 0) < int64(linked) {
+		t.Fatalf("every linked function is a step: %d of %d", py.IntOr(report.Value("functions"), 0), linked)
+	}
+	read, err := Units(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := read.Value("units").(py.Dict)
+	moved := 0
+	for _, sc := range Dicts(List(units, "scenarios")) {
+		if Str(sc, "g") == FeatureScenarioGroup {
+			moved += len(List(sc, "steps"))
+		}
+	}
+	if int64(moved) != py.IntOr(report.Value("functions"), 0) || Has(units, "features") {
+		t.Fatalf("the scenarios hold %d steps, the report %v", moved, report.Value("functions"))
+	}
+	again, err := MigrateFeatures(ctx, id, "Ola", false)
+	if err != nil || len(List(again, "scenarios")) != 0 || Has(again, "answer") {
+		t.Fatalf("a second run changes nothing: %v %v", again, err)
 	}
 }
 
@@ -527,15 +533,6 @@ func TestADraftOfAProductFunctionIsADraftOfTheSystem(t *testing.T) {
 	changes := Dicts(List(preview, "changes"))
 	if len(changes) != 2 || Str(changes[0], "change") != "added" {
 		t.Fatalf("the new group and function are changes of the System: %v", JSON(changes))
-	}
-	found := false
-	for _, f := range Dicts(List(preview.Value("units").(py.Dict), "features")) {
-		if Str(f, "id") == "pf-link" {
-			found = JSON(f.Value("path")) == `["Sharing"]`
-		}
-	}
-	if !found {
-		t.Fatal("the preview lists the new product function in its group")
 	}
 }
 
@@ -616,5 +613,32 @@ func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
 	}
 	if Dicts(List(Dicts(List(one, "revisions"))[0], "changes"))[0].Value("after") == nil {
 		t.Fatal("the chosen revision carries its differences")
+	}
+}
+
+// The test shop of the scenario map (examples/sklep-testowy) keeps its C4 fields on the way through the map: the
+// systems at the root, c4, sys and parts of a service, the steps and frames of a scenario.
+func TestScenarioMapFieldsSurviveTheMap(t *testing.T) {
+	ctx := unitsDB(t)
+	raw, err := os.ReadFile("pattern/units-sklep-testowy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ojson.Loads(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := v.(py.Dict)
+	nodes, edges, err := UnitsToElements(ctx, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := ElementsToUnits(dictsToAny(nodes), dictsToAny(edges))
+	if got, want := plain(t, back), withStepIDs(t, units); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the shop changed on the way through the map at %s", firstDifference("", got, want))
+	}
+	api := plain(t, Dicts(List(back, "services"))[4]).(map[string]any)
+	if api["id"] != "api" || api["c4"] != "cont" || api["sys"] != "sklep" || len(api["parts"].([]any)) != 11 {
+		t.Fatalf("the API lost its C4 fields: %v", api)
 	}
 }

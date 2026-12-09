@@ -73,6 +73,44 @@ Adresy są stałe: `u-<usługa>`, `p-<usługa>-<proces>`, `t-<usługa>-<wątek>`
 
 `put_units` nadal zastępuje cały model: przy pierwszym wczytaniu modelu albo dużej przebudowie.
 
+### Mapa scenariuszy układa się sama
+
+Mapa scenariuszy, czyli sekcja System projektu (`?page=system`), rysuje model jako C4, od kontekstu do komponentów i ich kodu, z krokami scenariusza na nim. Agent opisuje, czym są elementy i jak się wywołują, nigdy gdzie stoją:
+
+- `c4` usługi mówi o jej roli: `person` (osoba), `ext` (system zewnętrzny) albo `cont` (kontener); `sys` wskazuje system (`systems` w korzeniu modelu), do którego należy kontener, a `parts` to jego komponenty i tabele.
+- Kroki scenariuszy (`steps`, gdzie `a` i `b` to usługa albo `usługa/część`) dają wywołania.
+
+Z tego mapa sama wszystko rozmieszcza: osoby z lewej, potem kontenery w kolumnach według kierunku wywołań (frontendy, API, magazyny danych w jednej kolumnie, to, co czyta kolejkę, za nią), systemy zewnętrzne z prawej; w kolumnie kolejność, która krzyżuje najmniej wywołań, w rozwiniętym kontenerze jego części w kolumnach według wywołań między nimi. Linie biegną poziomymi i pionowymi odcinkami wokół prostokątów, wychodzą bokiem zwróconym do drugiego końca, linie w jednej szczelinie są rozsunięte, a etykiety nie zasłaniają prostokątów ani siebie nawzajem. Wynik jest za każdym razem taki sam, a rozwinięcie kontenera przesuwa resztę, nie zmieniając jej kolejności. Dlatego dla mapy scenariuszy nie wysyłaj `x`, `y`, `w` ani `h`; `layout: "manual"` w korzeniu modelu zostawia zamiast tego zapisane miejsca.
+
+Mapa ma czwarty poziom, **Kod**, tak jak opisuje go C4: klasy, interfejsy, funkcje i encje wewnątrz komponentu oraz kolumny tabeli. Jest opcjonalny; opisuj go tylko dla ważnych komponentów, najlepiej generując go z kodu (parser albo serwer języka), a nie pisząc ręcznie, i trzymaj go w zgodzie z kodem:
+
+- `code` części wymienia jej kod: `{id, n, k, d, file, line, m}`, gdzie `k` to `class`, `iface` (interfejs), `func` albo `entity`, a `m` to metody `{n, sig, line}`; `links` części łączy je ze sobą: `{a, b, k}`, gdzie `k` to `calls`, `implements` albo `uses`.
+- `cols` tabeli wymienia jej kolumny: `{n, t, pk, fk}`, gdzie `fk` wskazuje kolumnę, do której się odnosi (`orders.id`).
+- `af` i `bf` kroku wskazują kod na jego końcach wewnątrz komponentów `a` i `b`: `OrderService.Create` (klasa i jej metoda) albo `withTx` (funkcja). Powyżej poziomu kodu krok stoi jak dotąd przy komponencie.
+
+Kod zasila poziom Kod i panele: panel kroku podaje metody na jego końcach z sygnaturami i numerami wierszy, panel elementu jego metody albo kolumny. Na mapie komponent ani tabela się nie rozwija; jego kod pokazuje widok Logika.
+
+Poziom **Kod** to **Logika** scenariusza, jedyny widok na nim (Mapa i Sekwencja są na nim wyłączone, a sam poziom jest wyłączony dla scenariusza bez logiki): diagram aktywności UML z torem dla każdej klasy albo funkcji, rysowany od góry do dołu obok kodu wiersz po wierszu, z decyzjami, pętlami, transakcjami i pracą równoległą, których sekwencja nie pokazuje. Jest opcjonalna, dla scenariuszy, których logika ma znaczenie, i siedzi w scenariuszu jako `logic: {lanes, nodes}` (opisuje ją `src/scenarioLogic.mjs`):
+
+- `lanes` to kolumny: `{id, el}`, gdzie `el` to element mapy, najlepiej klasa albo funkcja poziomu kodu (`api/zam-svc#OrderService`).
+- `nodes` to aktywność jako drzewo w kolejności kodu. Każdy węzeł stoi w torze (`in`) i może podać swój wiersz (`line`, a `file`, gdy to nie plik toru), tekst tego wiersza (`code`) i kroki scenariusza, do których należy (`s`, ich numery w całym scenariuszu). Rodzaje: `act` (akcja, `l`), `call` (`l`, `to`: wywoływana metoda), `if` (`c` pytanie, `br` gałęzie `{g, v, do}`: warunek, gałąź błędu scenariusza, do której należy, i jej węzły; pierwsza gałąź idzie prosto w dół), `loop` i `tx` (`c`, `do`: pętla albo transakcja rysowana jako ramka), `fork` (`br`, `join: false`, gdy pozostałe gałęzie biegną w tle) i `end` (`l`, `k`: `ok` albo `err`).
+
+Bieżący krok podświetla swoje węzły, wariant błędu rysuje swoją gałąź na czerwono i przygasza to, przez co nie przechodzi, a klik w węzeł albo wiersz kodu pokazuje węzeł z jego kodem i krokami. Scenariusz bez `logic` pokazuje zamiast tego komunikat.
+
+Wygląd mapy scenariuszy ustala Tenetmap, nie agent, i wiążą go założenia grupy *Mapa scenariuszy (System)* w projekcie `tenetmap` (`get_rules` z identyfikatorami `zs-*`), każde pilnowane testem o tej samej nazwie w `tests/scenarioRules.test.mjs`. W skrócie: jedno płótno C4 z poziomami Kontekst, Kontenery, Komponenty i Kod (`zs-c4-poziomy`); bez scenariusza tylko relacje ogólne (`zs-krawedzie`); automatyczny układ (`zs-uklad`) z najmniejszą liczbą przecięć i mostem na każdym (`zs-przeciecia`); scenariusz wybierany w oknie (`zs-wybor-scenariusza`), a kroki w swoim (`zs-kroki`); tyle numerów kroków, ile się zmieści, reszta w +n (`zs-numery`); panel jest kolumną obok płótna, a drugi klik od razu go chowa (`zs-panel`, wyjątek od `z-kamera`); Sklep testowy jest wzorem, a serwer go pilnuje (`zs-wzorzec`); widoki Mapa, Sekwencja i Logika (`zs-widoki`); poziom Kod to wyłącznie Logika scenariusza (`zs-kod-logika`, `zs-logika-diagram`); rolka powiększa wokół kursora (`zs-zoom`); stan jest w adresie (`zs-stan-w-adresie`). Takie założenie zmienia się szkicem zatwierdzonym przez właściciela, zanim zmieni się jego test albo kod.
+
+### Lista kontrolna: System narysowany jak sklep testowy
+
+Model sklepu testowego (`examples/sklep-testowy`, projekt *Sklep testowy*) jest wzorem dla każdego projektu. Wzorzec żyje w kodzie, w pliku `internal/store/pattern/units-sklep-testowy.json` wbudowanym w serwer: skasowanie projektu z bazy niczego agentom nie zabiera, a sam styl zapewniają renderer i walidacja, nie dane. Trzymają agenta przy nim trzy rzeczy: przykład ze schematem (`get_units_example`), sprawdzenia `put_units` (`internal/store/unitstyle.go`, testy w `unitstyle_test.go`) i założenia `zs-*`. Przed wysłaniem modelu:
+
+1. Przeczytaj `get_rules` (założenia `zs-*`) i `get_units_example`: jego listę kontrolną, schemat JSON pól i sklep z jednym scenariuszem; `scenario` daje każdy z pozostałych.
+2. Opisz elementy, a nie ich miejsca: `c4` przy każdej usłudze, `sys` przy kontenerze, `parts` tylko w kontenerze, nazwa `n` i opis `d` przy każdym systemie, usłudze, części, kawałku kodu i scenariuszu. Bez `x`, `y`, `w` i `h`.
+3. Zacznij od scenariuszy: kroki `{a, b, l, k, d}` z `k` równym `call`, `ret`, `async` albo `self`, odpowiedź jako osobny krok `ret`; gałęzie błędów z `err` i `after` na pierwszym kroku; ramki `alt`, `opt` i `bg` nad numerami kroków.
+4. Poziom kodu i `logic` dodawaj tylko dla ważnych scenariuszy, z kodu: tory to elementy, które model ma, a `to` wskazuje metodę, którą kod wymienia.
+5. Najpierw wyślij `put_units` z `check_only: true`. Nic nie zapisuje i odpowiada `{ok, errors, warnings}`, każdy problem ze ścieżką pola (`scenarios[4].steps[7].b`) i komunikatem w języku zapytania. Popraw każdy błąd, potem wyślij model; ostrzeżenia (miejsca bez `layout: "manual"`, brak opisu) wracają w odpowiedzi.
+
+`put_units` odrzuca model, który łamie zasadę: krok do elementu, którego model nie ma, rodzaj spoza listy, ramka poza krokami albo odwrócona, scenariusz bez ścieżki głównej, gałąź odchodząca po kroku, którego ścieżka główna nie ma, logika w scenariuszu bez kroków albo wywołująca metodę, której kod nie ma, tor brakującego elementu, części poza kontenerem, kontener w brakującym systemie, usługa z id systemu (zawierałaby samą siebie), powtórzone części albo kod. Modelu bez mapy scenariuszy (wątki, funkcje, wymiany) te zasady nie sprawdzają.
+
 Właściciel robi tę samą zmianę ręcznie: panel elementu w widoku System ma akcję **Edytuj**, czyli formularz z tekstami i stanami elementu. Zapis wysyła jedno `update` tego elementu i otwiera szkic do decyzji.
 
 ## Podłączenie repozytorium projektu

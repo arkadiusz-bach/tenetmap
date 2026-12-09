@@ -82,6 +82,10 @@ test('?page= opens every page of the registry, and an unknown or missing key ope
   for (const old of ['map', 'assumptions', 'proposals', 'history']) assert.equal(entryPage('?project=orders&page=' + old), 'system', old);
   // A link to a task without a page opens the task over the Tasks page.
   assert.equal(entryPage('?project=orders&task=ORD-4'), 'board');
+  // the scenario map is the System now: its old address opens the System with the same scenario
+  assert.equal(entryPage('?project=orders&page=scenario-map'), 'system');
+  assert.equal(currentAddress('?project=orders&page=scenario-map&scenario=koszyk&step=2'),
+    '/?project=orders&page=system&scenario=koszyk&step=2');
   // A link copied out of HTML carries &amp; for &.
   assert.equal(entryPage('?project=orders&amp;page=cycles'), 'cycles');
   assert.deepEqual([...addressQuery('?project=orders&amp;amp;page=board&amp;task=ORD-4').keys()], ['project', 'page', 'task']);
@@ -143,11 +147,12 @@ test('an element opens at its place of the System, and one the map does not hold
   assert.equal(elementRoute(project, 'p-srv'), 'u-srv');
   assert.equal(elementRoute(project, 'x-call'), 'x-call');
   assert.equal(elementRoute(project, 'system'), 'overview');
-  // An assumption of the project on the Assumptions page, selected; any other element of the map with the product
-  // functions, also one whose id looks like an address.
+  // An assumption of the project on the Assumptions page, selected; any other element of the map, a product function
+  // of the old map, at the scenario fp-<its top group> of the System map (TEN-77), also one whose id looks like an
+  // address.
   assert.equal(elementRoute(project, 'r-audit'), 'assumptions?sel=as%3Ar-audit');
-  assert.equal(elementRoute(project, 'f-checkout'), 'features');
-  assert.equal(elementRoute(project, 'e-old'), 'features');
+  assert.equal(elementRoute(project, 'f-checkout'), 'w-fp-f-checkout');
+  assert.equal(elementRoute(project, 'e-old'), 'w-fp-f-checkout');
   // An element the map does not hold: nothing to open, in either form, and no link at all.
   assert.equal(elementRoute(project, 'gone'), null);
   assert.equal(elementRoute(project, 'unit:u-gone'), null);
@@ -156,7 +161,7 @@ test('an element opens at its place of the System, and one the map does not hold
   const apart = { nodes: [{ id: 'pay', type: 'action', label: 'Pay' }], edges: [] };
   assert.equal(elementRoute(apart, 'unit:u-srv'), 'u-srv');
   assert.equal(elementRoute(apart, 'u-srv'), null);
-  assert.equal(elementRoute(apart, 'pay'), 'features');
+  assert.equal(elementRoute(apart, 'pay'), 'w-fp-pay');
 });
 
 test('the System opens at a place as one new entry of the browser\'s history', () => {

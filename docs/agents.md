@@ -71,6 +71,44 @@ Addresses are fixed: `u-<service>`, `p-<service>-<process>`, `t-<service>-<threa
 
 `put_units` still replaces the whole model, for the first load of a model or a large rebuild.
 
+### The scenario map lays itself out
+
+The scenario map, the section System of a project (`?page=system`), draws the model as C4, from the context to the components and their code, with a scenario's steps on it. An agent describes what the elements are and how they call each other, never where they stand:
+
+- `c4` on a service says its role: `person`, `ext` (an external system) or `cont` (a container); `sys` names the system (`systems` at the root) a container belongs to, and `parts` are its components and tables.
+- The steps of the scenarios (`steps`, with `a` and `b` a service or `service/part`) give the calls.
+
+From these the map places everything itself: persons at the left, then the containers in columns by the direction of the calls (front ends, the API, the data stores in one column, what reads a queue after it), external systems at the right; inside a column the order that crosses the fewest calls, inside an open container its parts in columns by the calls between them. The lines run in level and upright segments round the boxes, leave by the side facing the other end, lines along one gap are set apart and labels never cover a box or each other. The result is the same every time, and opening a container moves the rest without changing its order. So send no `x`, `y`, `w` or `h` for the scenario map; `layout: "manual"` at the root of the model keeps stored places instead.
+
+The map has a fourth level, **Code**, as C4 describes it: the classes, interfaces, functions and entities inside a component and the columns of a table. It is optional; describe it only for the components that matter, best generated from the code (a parser or the language server) rather than written by hand, and keep it in step with the code:
+
+- `code` on a part lists its code: `{id, n, k, d, file, line, m}`, with `k` one of `class`, `iface` (an interface), `func` or `entity`, and `m` its methods `{n, sig, line}`; `links` on the part relate them, `{a, b, k}` with `k` one of `calls`, `implements` or `uses`.
+- `cols` on a table lists its columns: `{n, t, pk, fk}`, `fk` naming the column it refers to (`orders.id`).
+- `af` and `bf` on a step name the code at its ends inside the components `a` and `b`: `OrderService.Create` (a class and its method) or `withTx` (a function). Above the code level the step stands at the component as before.
+
+The code feeds the level Code and the panels: a step's panel gives the methods at its ends with their signatures and lines, an element's panel its methods or columns. On the map a component or table does not open; its code shows in the view Logic.
+
+The level **Code** is the **Logic** of a scenario, its only view there (Map and Sequence are off on it, and the level is off for a scenario without logic): a UML activity diagram with a swimlane for each class or function, drawn from top to bottom beside the code line by line, with the decisions, loops, transactions and parallel work a sequence does not show. It is optional, for the scenarios whose logic matters, and lives on the scenario as `logic: {lanes, nodes}` (`src/scenarioLogic.mjs` describes it):
+
+- `lanes` are the columns: `{id, el}`, with `el` an element of the map, best a class or function of the code level (`api/zam-svc#OrderService`).
+- `nodes` are the activity as a tree in the order of the code. Each node stands in a lane (`in`) and can give its line (`line`, and `file` when it is not the lane's file), the text of that line (`code`) and the steps of the scenario it belongs to (`s`, their numbers in the whole scenario). The kinds: `act` (an action, `l`), `call` (`l`, `to`: the method it calls), `if` (`c` the question, `br` the branches `{g, v, do}`: the guard, the error branch of the scenario it belongs to and its nodes; the first branch goes straight down), `loop` and `tx` (`c`, `do`: a loop or a transaction drawn as a frame), `fork` (`br`, `join: false` when the other branches run in the background) and `end` (`l`, `k`: `ok` or `err`).
+
+The current step lights its nodes, an error variant draws its branch in red and dims what it does not pass, and a click on a node or a line of code shows the node with its code and steps. A scenario without `logic` shows a message instead.
+
+The look of the scenario map is decided by Tenetmap, not by the agent, and is bound by the assumptions of the group *Mapa scenariuszy (System)* in the project `tenetmap` (`get_rules` with the ids `zs-*`), each guarded by a test of the same name in `tests/scenarioRules.test.mjs`. In short: one C4 canvas with the levels Context, Containers, Components and Code (`zs-c4-poziomy`); only the general relations without a scenario (`zs-krawedzie`); an automatic layout (`zs-uklad`) with few crossings and a bridge on each (`zs-przeciecia`); the scenario chosen in its window (`zs-wybor-scenariusza`) and its steps in theirs (`zs-kroki`); as many step numbers as fit, the rest in +n (`zs-numery`); the panel is a column beside the canvas and a second click hides it at once (`zs-panel`, an exception from `z-kamera`); the test shop is the pattern and the server checks it (`zs-wzorzec`); the views Map, Sequence and Logic (`zs-widoki`); the code level is the Logic of a scenario only (`zs-kod-logika`, `zs-logika-diagram`); the wheel zooms round the pointer (`zs-zoom`); the state is in the address (`zs-stan-w-adresie`). Change such an assumption through a draft the owner approves before changing its test or the code.
+
+### Checklist: a System drawn like the test shop
+
+The model of the test shop (`examples/sklep-testowy`, project *Sklep testowy*) is the pattern every project follows. The pattern lives in the code, `internal/store/pattern/units-sklep-testowy.json`, built into the server: deleting the project from a database takes nothing from agents, and the style itself comes from the renderer and the checks, not from data. Three things keep an agent to it: the example with its schema (`get_units_example`), the checks of `put_units` (`internal/store/unitstyle.go`, tested in `unitstyle_test.go`) and the assumptions `zs-*`. Before sending a model:
+
+1. Read `get_rules` (the assumptions `zs-*`) and `get_units_example`: its checklist, the JSON schema of the fields and the shop with one scenario; `scenario` gives each of the others.
+2. Describe the elements, not their places: `c4` on every service, `sys` on a container, `parts` only in a container, a name `n` and a description `d` on every system, service, part, piece of code and scenario. No `x`, `y`, `w` or `h`.
+3. Start from the scenarios: steps `{a, b, l, k, d}` with `k` one of `call`, `ret`, `async`, `self` and an answer as its own `ret` step; error branches with `err` and `after` on their first step; frames `alt`, `opt` and `bg` over the step numbers.
+4. Add the code level and `logic` only for the scenarios that matter, from the code: lanes of elements the model has, `to` naming a method the code lists.
+5. Send `put_units` with `check_only: true` first. It writes nothing and answers `{ok, errors, warnings}`, each with the path of the field (`scenarios[4].steps[7].b`) and a message in the language of the request. Fix every error, then send the model; warnings (places without `layout: "manual"`, a missing description) come back with the answer.
+
+`put_units` refuses a model that breaks a rule: a step to an element the model lacks, a kind outside its list, a frame outside the steps or backwards, a scenario without a main path, a branch leaving after a step the main path lacks, logic in a scenario without steps or calling a method the code lacks, a lane of a missing element, parts outside a container, a container in a missing system, a service with the id of a system (it would hold itself), repeated parts or code. A model without the scenario map (threads, functions, exchanges) is not checked by these rules.
+
 The owner makes the same change by hand: the panel of an element in the System view has **Edit**, a form with the texts and the states of the element. Saving it sends one `update` of that element and opens the draft for a decision.
 
 ## Connecting a project repository

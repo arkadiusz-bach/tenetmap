@@ -9,7 +9,7 @@
 // verification).
 
 export const UNIT_ANCHOR = 'unit:';
-export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'features', 'history'];
+export const LIST_ROUTES = ['overview', 'services', 'relations', 'assumptions', 'verification', 'proposals', 'history'];
 export const STATES = ['brak', 'zal', 'plan', 'kod'];
 /** The life states of an element, from the first thought to the end. */
 export const LIVES = ['idea', 'planned', 'building', 'live', 'retired'];
@@ -622,31 +622,8 @@ export function changeLines(change) {
 }
 
 /**
- * The product functions of the map beside the System (units.features): which are linked to each System address,
- * and which still wait to be assigned. Groups are only headings.
- */
-export function featureLinks(units) {
-  const features = units?.features || [];
-  const byAddress = new Map();
-  const unassigned = [];
-  const assigned = [];
-  for (const f of features) {
-    if (f.type === 'group') continue;
-    const links = f.system || [];
-    if (!links.length) unassigned.push(f);
-    else assigned.push(f);
-    for (const a of links) {
-      if (!byAddress.has(a)) byAddress.set(a, []);
-      byAddress.get(a).push(f);
-    }
-  }
-  return { byAddress, unassigned, assigned, total: unassigned.length + assigned.length };
-}
-
-/**
- * The elements of the System a product function can be linked to: services, their functions and the steps of
- * those functions, in the order of the model. Each has a kind, a title and where it is, for the search of the
- * page of product functions.
+ * The elements of the System an element can be linked to: services, their functions and the steps of
+ * those functions, in the order of the model. Each has a kind, a title and where it is, for a search.
  */
 export function systemTargets(ix) {
   const out = [];

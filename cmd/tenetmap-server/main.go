@@ -3,6 +3,9 @@
 //	tenetmap-server [--port 8765] [--host 127.0.0.1|0.0.0.0] [--root DIR]
 //	tenetmap-server health [PORT]     exit code 0 when the server on this machine answers /healthz
 //	tenetmap-server backup [DIR]      the state folder (MAP_STATE_DIR) as a tar.gz on stdout, databases consistent
+//	tenetmap-server migrate-features [--dry-run] PROJECT...
+//	                                  move the product functions of the old map into scenarios of the System map
+//	                                  (TEN-77), as accepted drafts; prints a report per project as JSON
 //
 // --root is the folder with web/ and scripts/ (the repository, or /app in the image); the current folder by
 // default. MAP_STATE_DIR names the folder of the tokens and the database (ROOT/.local by default), MAP_DB the
@@ -18,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -52,6 +56,8 @@ func main() {
 			os.Exit(backup(dir))
 		case "setup":
 			os.Exit(setupAdmin(os.Args[2:]))
+		case "migrate-features":
+			os.Exit(migrateFeatures(os.Args[2:]))
 		}
 	}
 	port := flag.Int("port", 8765, "port")
@@ -155,5 +161,36 @@ func setupAdmin(argv []string) int {
 		return 1
 	}
 	fmt.Printf("Created super administrator %s (%s) in workspace %s.\n", pair.User.Name, pair.User.Email, pair.TenantID)
+	return 0
+}
+
+// migrateFeatures runs store.MigrateFeatures for each project named, against the database of MAP_STATE_DIR / MAP_DB.
+func migrateFeatures(args []string) int {
+	dry := false
+	var projects []string
+	for _, a := range args {
+		if a == "--dry-run" {
+			dry = true
+		} else {
+			projects = append(projects, a)
+		}
+	}
+	if len(projects) == 0 {
+		fmt.Fprintln(os.Stderr, "tenetmap-server migrate-features: name the projects")
+		return 2
+	}
+	// The database of the server: MAP_DB, else map.sqlite3 in MAP_STATE_DIR, as server.New takes it.
+	if os.Getenv("MAP_DB") == "" && os.Getenv("MAP_STATE_DIR") != "" {
+		os.Setenv("MAP_DB", filepath.Join(os.Getenv("MAP_STATE_DIR"), "map.sqlite3"))
+	}
+	ctx := context.Background()
+	for _, id := range projects {
+		report, err := store.MigrateFeatures(ctx, id, "Migracja funkcji produktu", dry)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "tenetmap-server migrate-features %s: %v\n", id, err)
+			return 1
+		}
+		fmt.Println(store.JSON(report))
+	}
 	return 0
 }

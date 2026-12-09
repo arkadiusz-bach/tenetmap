@@ -3,10 +3,10 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { t } from './i18n.mjs';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import { describe, unitItem } from './system.mjs';
-import { assumptionPlaces, featureGroups, formValues, freePosition, missingField, unitChange, unitForm } from './systemEdit.mjs';
+import { assumptionPlaces, formValues, freePosition, missingField, unitChange, unitForm } from './systemEdit.mjs';
 import { LIFE_LABELS } from './SystemStates.jsx';
 
-// Editing what the System shows from the map: the project's assumptions and the product functions (task T-28), and
+// Editing what the System shows from the map: the project's assumptions (task T-28), and
 // the texts and states of single elements of the System (stage 1 of code sync). Every save is a draft of the map,
 // which opens over the System for a decision, the same way as on the old map. What an element consists of (its
 // steps, its sequence) is not edited here: agents write that with propose_unit_change.
@@ -185,108 +185,6 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
           </button>
         </footer>
         <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision. A binding assumption changes only after approval.')}</p>
-      </form>
-    </Dialog>
-  );
-}
-
-/** The form of one product function or group of them: new when f is null. */
-export function FeatureEditor({ project, features, f, onDraft, onClose }) {
-  const node = f ? project.nodes.find((n) => n.id === f.id) : null;
-  const groups = featureGroups(features).filter((g) => g.id !== f?.id);
-  const [form, setForm] = useState(() => ({
-    label: node?.label || '',
-    description: node?.description || '',
-    parent: node ? node.parent || '' : groups[0]?.id || '',
-    group: node ? node.type === 'group' : false,
-  }));
-  const [removing, setRemoving] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const save = async (ev) => {
-    ev?.preventDefault();
-    setError('');
-    let operations;
-    let reason;
-    if (removing) {
-      operations = [{ op: 'remove', kind: 'node', id: node.id }];
-      reason = t('Remove the product function “{label}”', { label: node.label });
-    } else {
-      const label = form.label.trim();
-      if (!label) return setError(t('Enter the name of the product function.'));
-      const values = { label, description: form.description.trim(), parent: form.parent || null };
-      if (node) {
-        for (const key of Object.keys(values)) if ((node[key] ?? (key === 'description' ? '' : null)) === values[key]) delete values[key];
-        if (!Object.keys(values).length) return onClose();
-        operations = [{ op: 'update', kind: 'node', id: node.id, values }];
-        reason = values.parent !== undefined && !values.label
-          ? t('Move the product function “{label}” to another group', { label })
-          : t('Change the product function “{label}”', { label });
-      } else {
-        const peers = project.nodes.filter((n) => (n.parent ?? null) === values.parent);
-        operations = [{ op: 'add', kind: 'node', id: crypto.randomUUID(),
-          values: { ...values, type: form.group ? 'group' : 'action', assumptions: [], ...freePosition(peers) } }];
-        reason = t('Add the product function “{label}”', { label });
-      }
-    }
-    setBusy(true);
-    try {
-      onDraft(await propose({ project_id: project.id, base_revision: project.revision, operations, reason }));
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
-    }
-  };
-  const children = node ? project.nodes.filter((n) => n.parent === node.id).length : 0;
-  return (
-    <Dialog title={node ? t('Edit the product function') : t('New product function')} onClose={onClose}>
-      <form className="sys-edit-form" onSubmit={save}>
-        {removing ? (
-          <p>
-            {t('“{label}” is removed from the map together with its link to the System.', { label: node.label })}{' '}
-            {children > 0 && t('It holds {count} other elements; they are removed with it.', { count: children })}
-          </p>
-        ) : (
-          <>
-            <label className="field">
-              {t('Name')}
-              <input autoFocus value={form.label} maxLength={200} onChange={(ev) => setForm({ ...form, label: ev.target.value })}
-                placeholder={t('What the product does, e.g. Share a link')} />
-            </label>
-            <label className="field">
-              {t('Group')}
-              <select value={form.parent} onChange={(ev) => setForm({ ...form, parent: ev.target.value })}>
-                <option value="">{t('No group (top level)')}</option>
-                {groups.map((g) => <option key={g.id} value={g.id}>{g.path}</option>)}
-              </select>
-            </label>
-            {!node && (
-              <label className="field checkbox">
-                <input type="checkbox" checked={form.group} onChange={(ev) => setForm({ ...form, group: ev.target.checked })} />
-                {t('A group of product functions, not a single function')}
-              </label>
-            )}
-            <div className="field">
-              {t('Description')}
-              <MarkdownEditor value={form.description} onChange={(v) => setForm((x) => ({ ...x, description: v }))} onSubmit={save}
-                label={t('Description')} placeholder={t('What the user gets from it, in Markdown')} />
-            </div>
-          </>
-        )}
-        {error && <p className="sys-err" role="alert">{error}</p>}
-        <footer className="sys-edit-actions">
-          {node && (
-            <button type="button" className={'btn small' + (removing ? '' : ' danger')} disabled={busy} onClick={() => setRemoving(!removing)}>
-              {removing ? t('Back to editing') : <><Trash2 size={14} /> {t('Remove')}</>}
-            </button>
-          )}
-          <span />
-          <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
-          <button type="submit" className={'btn small ' + (removing ? 'danger' : 'primary')} disabled={busy}>
-            {removing ? t('Draft the removal') : t('Save as a draft')}
-          </button>
-        </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
       </form>
     </Dialog>
   );

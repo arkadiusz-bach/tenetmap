@@ -44,7 +44,6 @@ func Units(ctx context.Context, projectID string) (py.Dict, error) {
 		return nil, err
 	}
 	if units := ElementsToUnits(List(data, "nodes"), List(data, "edges")); units != nil {
-		units.Set("features", productFeatures(List(data, "nodes")))
 		return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "source", "map", "units", units), nil
 	}
 	var out py.Dict
@@ -86,6 +85,9 @@ func PutUnits(ctx context.Context, projectID string, units, actor, expected any)
 	}
 	if err := checkUnits(ctx, body); err != nil {
 		return nil, err
+	}
+	if errs, _ := CheckUnitStyle(ctx, body); len(errs) > 0 {
+		return nil, styleRefusal(ctx, errs)
 	}
 	text := JSON(body)
 	if len(text) > UnitsMaxBytes {
@@ -192,7 +194,7 @@ func productFeatures(list []any) []any {
 			}
 		}
 		out = append(out, py.NewDict("id", id, "label", node.Value("label"), "type", typ, "parent", node.Value("parent"),
-			"path", path, "system", system))
+			"path", path, "system", system, "d", Str(node, "description")))
 	}
 	return out
 }

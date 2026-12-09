@@ -969,8 +969,12 @@ func unitChangeOperations(ctx context.Context, data py.Dict, operations any, sin
 // ProposeUnitChange sends a change of single elements of the model by services as a draft of the map. It never
 // approves: a person decides the draft in the app. The answer names the draft, what it changes on the map and the
 // addresses given to new steps, and lists the other open drafts that change the same elements.
+// @logic fn ProposeUnitChange start=model:2 partial
 func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitChange) (py.Dict, error) {
+	// @logic from agent "POST /mcp propose_unit_change → callTool" s=21,22,23
+	// @logic if "jest expected_revision?" then=nie else=tak v="Bez expected_revision"
 	if c.Expected == nil {
+		// @logic end err "invalid: Give expected_revision" s=27
 		return nil, invalid(ctx, "Give expected_revision: the revision at which you read the elements you change "+
 			"(get_unit, list_units and get_units return it).")
 	}
@@ -983,6 +987,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	}
 	var assigned, kept []any
 	var count int
+	// @logic call "Propose(Build: operacje z bieżącej mapy)" -> Propose into=none s=24,25
 	draft, err := Propose(ctx, projectID, since, nil, actor, c.Reason, ProposeArgs{ProposalID: c.ProposalID,
 		ExpectedVersion: c.ExpectedVersion, UI: c.UI,
 		Build: func(data py.Dict) ([]any, py.Dict, error) {
@@ -1002,7 +1007,9 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 			assigned, kept, count = given, own, len(ops)
 			return ops, fields, nil
 		}})
+	// @logic if "element zmienił się po expected_revision?" v="Element zmieniony"
 	if err != nil {
+		// @logic end err "conflict: element zmienił się" s=31
 		return nil, err
 	}
 	// What the draft does to the map, element by element. An element that only stands at another number because a
@@ -1068,6 +1075,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 		out.Set("overlaps", overlaps)
 	}
 	out.Set("note", t(ctx, "The draft waits for a person to approve it in the app; the System stays as it is until then."))
+	// @logic end ok "Szkic elementu" s=26
 	return out, nil
 }
 

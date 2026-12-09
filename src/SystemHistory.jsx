@@ -99,12 +99,11 @@ export default function SystemHistory({ pid, ix, revision, events, onPick, query
     ? [...state.revisions, ...taskEvents].sort((a, b) => String(b.time).localeCompare(String(a.time)))
     : state.revisions;
   const list = filterHistory(all, f);
-  // Where a changed element is shown now: a System page, the assumptions or the product functions.
+  // Where a changed element is shown now: a System page or the assumptions.
   const place = (c) => {
     const d = describe(ix, c.address);
     if (d) return { page: d.open || 'overview', address: c.address };
     if ((ix.project.assumptions || []).some((a) => a.id === c.address)) return { page: 'assumptions', address: 'as:' + c.address };
-    if ((ix.units.features || []).some((x) => x.id === c.address)) return { page: 'features' };
     return null;
   };
   const toggle = (r) => {
