@@ -3,6 +3,14 @@
   "model": {
    "lanes": [
     {
+     "id": "agent",
+     "el": "agent"
+    },
+    {
+     "id": "Server",
+     "el": "srv/http#Server"
+    },
+    {
      "id": "callTool",
      "el": "srv/mcp#callTool"
     },
@@ -24,6 +32,28 @@
     }
    ],
    "nodes": [
+    {
+     "t": "call",
+     "in": "agent",
+     "l": "POST /mcp put_units",
+     "to": "Server.mcp",
+     "s": [
+      1,
+      10
+     ]
+    },
+    {
+     "t": "call",
+     "in": "Server",
+     "l": "callTool(put_units)",
+     "to": "HandleHTTP",
+     "line": 673,
+     "code": "code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value(\"name\")), s.Origin, scope)",
+     "s": [
+      2,
+      11
+     ]
+    },
     {
      "t": "if",
      "in": "callTool",
@@ -370,6 +400,10 @@
   "podjecie": {
    "lanes": [
     {
+     "id": "agent",
+     "el": "agent"
+    },
+    {
      "id": "Server",
      "el": "srv/http#Server"
     },
@@ -392,10 +426,19 @@
    ],
    "nodes": [
     {
+     "t": "call",
+     "in": "agent",
+     "l": "POST /mcp claim_task",
+     "to": "Server.mcp",
+     "s": [
+      1
+     ]
+    },
+    {
      "t": "act",
      "in": "Server",
      "l": "Token z nagłówka Authorization",
-     "line": 647,
+     "line": 649,
      "code": "if strings.HasPrefix(auth, \"Bearer \") {",
      "s": [
       1
@@ -406,7 +449,7 @@
      "in": "Server",
      "l": "Uwierzytelnij agenta",
      "to": "Authenticate",
-     "line": 650,
+     "line": 652,
      "code": "if member, err = team.Authenticate(ctx, auth[7:]); err != nil {",
      "s": [
       2
@@ -466,7 +509,7 @@
          "in": "Server",
          "l": "401 An agent token is required",
          "k": "err",
-         "line": 657,
+         "line": 659,
          "code": "return failure(401, i18n.T(ctx, \"An agent token is required.\"), [2]string{\"WWW-Authenticate\", \"Bearer\"}), nil",
          "s": [
           15,
@@ -476,7 +519,7 @@
        ]
       }
      ],
-     "line": 655,
+     "line": 657,
      "code": "if member == nil {"
     },
     {
@@ -484,7 +527,7 @@
      "in": "Server",
      "l": "JSON-RPC tools/call",
      "to": "HandleHTTP",
-     "line": 670,
+     "line": 673,
      "code": "code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value(\"name\")), s.Origin, scope)",
      "s": [
       6

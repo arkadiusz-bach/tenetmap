@@ -214,7 +214,9 @@ func (g *gen) base(a *Ann, c ctx, t string) Node {
 	} else {
 		n.L = label
 	}
-	if s, ok := a.KV["s"]; ok {
+	if s, ok := a.KV["s."+c.scenario]; ok { // the steps in one scenario, where a function serves several
+		n.S = ints(s)
+	} else if s, ok := a.KV["s"]; ok {
 		n.S = ints(s)
 	} else if c.up != nil && len(*c.up) > 0 && t != "if" && t != "loop" && t != "tx" {
 		n.S = []int{(*c.up)[0]}
@@ -300,6 +302,24 @@ func (g *gen) list(items []*Ann, c ctx) ([]Node, bool) {
 			up := ints(a.KV["up"])
 			out = append(out, g.unwind(c, vars, &up)...)
 			return out, true
+		case "from":
+			// where the request comes from: an actor or another system of the model calls this function
+			el := a.Name()
+			if el == "" {
+				g.probs = append(g.probs, Problem{a.File, a.Line, true, "from without the element the request comes from"})
+				continue
+			}
+			if _, ok := g.laneFile[el]; !ok {
+				g.lanes = append(g.lanes, Lane{ID: el, El: el})
+				g.laneFile[el] = ""
+			}
+			n := Node{T: "call", In: el, L: a.Label, To: c.fn.Name()}
+			if s, ok := a.KV["s."+c.scenario]; ok {
+				n.S = ints(s)
+			} else if s, ok := a.KV["s"]; ok {
+				n.S = ints(s)
+			}
+			out = append(out, n)
 		case "catch", "ignore", "error", "else":
 			// a catch runs only when a raise unwinds to it
 		}

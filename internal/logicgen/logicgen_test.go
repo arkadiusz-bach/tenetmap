@@ -286,7 +286,7 @@ func TestTenetmapAnnotations(t *testing.T) {
 	if w := Unannotated(code); len(w) > 0 {
 		t.Fatalf("branches without annotations: %v", w)
 	}
-	for id, want := range map[string]string{"model": "srv/mcp#callTool", "podjecie": "srv/http#Server"} {
+	for id, want := range map[string]string{"model": "agent", "podjecie": "agent"} {
 		lanes := res.Scenarios[id].Lanes
 		if len(lanes) == 0 || lanes[0].El != want {
 			t.Fatalf("%s: lanes %+v", id, lanes)

@@ -358,7 +358,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	return withAtlas(ctx, name, a, actor, func() (any, error) { return callTool(ctx, name, a, actor, baseURL, scope) })
 }
 
-// @logic fn callTool start=model partial
+// @logic fn callTool partial
 func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
 	if scope != "" {
 		if p, ok := a.Get("project_id"); ok && p != scope {

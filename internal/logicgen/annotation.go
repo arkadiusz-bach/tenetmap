@@ -17,7 +17,7 @@ import (
 // values an error gives the labels of a handler ({status}, {code}).
 var kinds = map[string]bool{
 	"fn": true, "act": true, "call": true, "if": true, "else": true, "loop": true, "tx": true, "catch": true,
-	"raise": true, "end": true, "error": true, "ignore": true,
+	"raise": true, "end": true, "error": true, "ignore": true, "from": true,
 }
 
 // containers hold the annotations indented below them.
@@ -178,7 +178,7 @@ func (a *Ann) parse(text string) error {
 			if i+1 >= len(toks) {
 				return fmt.Errorf("nothing after ->")
 			}
-			a.Target = toks[i+1]
+			a.Target = unquote(toks[i+1]) // a contract key may be quoted: -> "http:POST /v1/payments"
 			i++
 		case strings.HasPrefix(t, "->"):
 			a.Target = t[2:]
