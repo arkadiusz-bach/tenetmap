@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, placeLabels, routeLinks, svgPath, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -276,23 +276,24 @@ test('the state of the page lives in its address next to the app\'s own keys', (
   assert.equal(readState('?view=nope&step=-2').step, 1);
 });
 
-test('each level draws only its own relations: parts are joined inside their container, anything else at the container', () => {
+test('without a scenario every level draws only the general relations: never part to part, even in an open container', () => {
   const all = layout(ix, openState(ix, 'components'));
   const at = (id) => resolve(ix, all, id);
   const detail = staticLinks(shop.scenarios, at);
   const level = levelLinks(ix, shop.scenarios, at);
   assert.ok(level.length < detail.length, level.length + ' of ' + detail.length);
   for (const l of level) {
-    const a = ix.elements.get(l.a);
-    const b = ix.elements.get(l.b);
-    const part = (e) => e.kind === 'comp' || e.kind === 'table';
-    if (part(a) || part(b)) assert.equal(a.parent, b.parent, l.a + ' – ' + l.b + ' crosses a container part to part');
+    for (const end of [l.a, l.b]) assert.ok(['person', 'ext', 'cont', 'system'].includes(ix.elements.get(end).kind), l.a + ' – ' + l.b);
   }
+  // the components level draws the same lines as the containers level
+  const atClosed0 = (id) => resolve(ix, layout(ix, openState(ix, 'containers')), id);
+  const key = (ls) => ls.map((l) => l.a + '>' + l.b).sort();
+  assert.deepEqual(key(level), key(levelLinks(ix, shop.scenarios, atClosed0)));
   const apiDb = level.find((l) => l.a === 'api' && l.b === 'db');
   assert.ok(apiDb, 'the API and the database are joined at the containers');
   assert.deepEqual(linkKinds(apiDb), ['sql']);
   assert.equal(apiDb.forward, true, 'the API calls the database');
-  assert.ok(level.some((l) => l.a === 'api/zam-ctl' && l.b === 'api/zam-svc'), 'parts of the API stay joined inside it');
+  assert.ok(!level.some((l) => l.a.includes('/') || l.b.includes('/')), 'no line part to part');
   // on the containers level there is nothing finer to lift: both lists are the same
   const closed = layout(ix, openState(ix, 'containers'));
   const atClosed = (id) => resolve(ix, closed, id);
@@ -373,4 +374,31 @@ test('the window with the steps finds them by words of their label, ends, kind a
   assert.deepEqual(filterSteps(steps, frames, String(steps[4].n) + ' ' + steps[4].l.split(' ')[0]).map((s) => s.n).includes(steps[4].n), true);
   assert.equal(filterSteps(steps, frames, 'zzz-nothing').length, 0);
   assert.ok(filterSteps(steps, frames, name(steps[0].a).toLowerCase()).includes(steps[0]));
+});
+
+test('lines cross as little as the shop allows, and a crossing left gets a bridge', () => {
+  // The crossings of the shop's lines; before the routing chose its way by them (commit 5e74cae) they were
+  // 2, 11 and 29 without a scenario and 60 over all scenarios and variants.
+  const count = (lay, pairs) => crossingsOf(routeLinks(ix, lay, pairs.map((p) => ({ key: p.a + '>' + p.b, a: p.a, b: p.b })))).length;
+  const levels = {};
+  for (const level of ['context', 'containers', 'components']) {
+    const lay = layout(ix, openState(ix, level));
+    levels[level] = count(lay, levelLinks(ix, shop.scenarios, (id) => resolve(ix, lay, id)));
+  }
+  assert.ok(levels.context <= 2 && levels.containers <= 3 && levels.components <= 4, JSON.stringify(levels));
+  let total = 0;
+  for (const sc of shop.scenarios) for (const v of variantsOf(sc)) {
+    const steps = variantSteps(sc, v.key);
+    const lay = layout(ix, openState(ix, 'components', new Map(), containersOf(ix, steps)), pathElements(ix, steps));
+    total += count(lay, mapArrows(steps, (id) => resolve(ix, lay, id)).pairs);
+  }
+  assert.ok(total <= 37, 'crossings over all scenarios: ' + total);
+  // a bridge: a small arc on the level line where an upright one crosses it
+  const routes = new Map([['h', [[0, 50], [200, 50]]], ['v', [[100, 0], [100, 100]]]]);
+  const crossings = crossingsOf(routes);
+  assert.deepEqual(crossings, [['h', 1, 100, 50]]);
+  assert.equal(svgPath(routes.get('h'), 8, [[1, 100]]), 'M0 50L95 50A5 5 0 0 1 105 50L200 50');
+  assert.equal(svgPath([[200, 50], [0, 50]], 8, [[1, 100]]), 'M200 50L105 50A5 5 0 0 0 95 50L0 50');
+  // no bridge right at a corner or an end
+  assert.equal(svgPath(routes.get('h'), 8, [[1, 3]]), 'M0 50L200 50');
 });

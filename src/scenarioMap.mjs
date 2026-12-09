@@ -569,9 +569,12 @@ function channels(lo, hi, obstacles, near, y0, y1) {
 }
 
 // A line from p on the right side of a box to q on the left side of another, left to right, in level and upright
-// segments: straight when it can, else turning once in a free gap, else going round what stands between them.
-function routeRight(p, q, obstacles, ys) {
+// segments clear of the obstacles: straight, turning once in a free gap, or going round what stands between them.
+// Of the ways that are clear it takes the one cost (the crossings with the lines drawn before, then the length and
+// the turns) finds cheapest.
+function routeRight(p, q, obstacles, ys, cost) {
   const ok = (pts) => pts.every((pt, i) => i === 0 || clear(pts[i - 1], pt, obstacles));
+  const ways = [];
   if (Math.abs(p[1] - q[1]) < 3 && ok([p, [q[0], p[1]]])) return [p, [q[0], p[1]]];
   const lo = p[0] + 14;
   const hi = q[0] - 14;
@@ -580,23 +583,103 @@ function routeRight(p, q, obstacles, ys) {
     const y1 = Math.max(p[1], q[1]);
     for (const x of channels(lo, hi, obstacles, (p[0] + q[0]) / 2, y0, y1)) {
       const pts = [p, [x, p[1]], [x, q[1]], q];
-      if (ok(pts)) return pts;
+      if (ok(pts)) ways.push(pts);
     }
+    const best = (list) => {
+      let pick = null;
+      let low = Infinity;
+      for (const pts of list) {
+        const c = cost(pts);
+        if (c < low) {
+          low = c;
+          pick = pts;
+        }
+      }
+      return [pick, low];
+    };
+    const [first, firstCost] = best(ways);
+    if (first && firstCost < 1000) return first;
+    // Round what stands between them: out of the gap beside the first box, along a free level, into the gap beside
+    // the second; also when every turn in one gap would cross another line.
     const nearA = channels(lo, hi, obstacles, lo, p[1] - 60, p[1] + 60).slice(0, 3);
     const nearB = channels(lo, hi, obstacles, hi, q[1] - 60, q[1] + 60).slice(0, 3);
-    const levels = [...ys].sort((a, b) => Math.abs(a - p[1]) + Math.abs(a - q[1]) - Math.abs(b - p[1]) - Math.abs(b - q[1]));
+    const levels = [...new Set(ys)].sort((a, b) => Math.abs(a - p[1]) + Math.abs(a - q[1]) - Math.abs(b - p[1]) - Math.abs(b - q[1])).slice(0, 16);
+    // ... and always the way above everything and below everything
+    levels.push(Math.min(...ys), Math.max(...ys));
+    const round = [];
     for (const y of levels) {
       for (const xa of nearA) {
         for (const xb of nearB) {
           if (xb < xa) continue;
           const pts = [p, [xa, p[1]], [xa, y], [xb, y], [xb, q[1]], q];
-          if (ok(pts)) return pts;
+          if (ok(pts)) round.push(pts);
         }
       }
     }
+    const [other, otherCost] = best(round);
+    if (first || other) return otherCost < firstCost ? other : first;
   }
   const x = (p[0] + q[0]) / 2;
   return [p, [x, p[1]], [x, q[1]], q];
+}
+
+// Where a level segment of one line meets an upright segment of another, inside both: [level line, its segment,
+// x, y]. The map draws a small bridge there.
+export function crossingsOf(routes) {
+  const level = [];
+  const upright = [];
+  for (const [key, pts] of routes) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (Math.abs(a[1] - b[1]) < 0.5 && Math.abs(a[0] - b[0]) >= 0.5) level.push({ key, i, y: a[1], x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]) });
+      else if (Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) >= 0.5) upright.push({ key, x: a[0], y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) });
+    }
+  }
+  const out = [];
+  for (const h of level) {
+    for (const v of upright) {
+      if (v.key === h.key) continue;
+      if (v.x > h.x0 + 1 && v.x < h.x1 - 1 && h.y > v.y0 + 1 && h.y < v.y1 - 1) out.push([h.key, h.i, v.x, h.y]);
+    }
+  }
+  return out;
+}
+
+// The segments of a line as crossCount reads them: level or upright, where (at), from lo to hi.
+function segmentsOf(pts) {
+  const out = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const lev = Math.abs(a[1] - b[1]) < 0.5;
+    out.push(lev ? { lev, at: a[1], lo: Math.min(a[0], b[0]), hi: Math.max(a[0], b[0]) }
+      : { lev, at: a[0], lo: Math.min(a[1], b[1]), hi: Math.max(a[1], b[1]) });
+  }
+  return out;
+}
+
+// How many times a line crosses lines drawn before it.
+function crossCount(pts, drawn) {
+  let n = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const lev = Math.abs(a[1] - b[1]) < 0.5;
+    for (const d of drawn) {
+      if (lev === d.lev) continue;
+      if (lev) {
+        const x0 = Math.min(a[0], b[0]);
+        const x1 = Math.max(a[0], b[0]);
+        if (d.at > x0 + 1 && d.at < x1 - 1 && a[1] > d.lo + 1 && a[1] < d.hi - 1) n++;
+      } else {
+        const y0 = Math.min(a[1], b[1]);
+        const y1 = Math.max(a[1], b[1]);
+        if (d.at > y0 + 1 && d.at < y1 - 1 && a[0] > d.lo + 1 && a[0] < d.hi - 1) n++;
+      }
+    }
+  }
+  return n;
 }
 
 // Drops points that add nothing: repeated ones and the middle of three on one line.
@@ -666,6 +749,10 @@ export function routeLinks(ix, lay, pairs) {
   // What a line goes round: every box but its ends, what holds them and the frames of open systems.
   const all = [...lay.boxes.values()];
   const routes = new Map();
+  const drawn = []; // the segments drawn so far: level or upright, where (at) and from lo to hi
+  // Short lines first, so the long ones find their way round them.
+  const span = (m) => Math.abs(m.at[0][0] - m.at[1][0]) + Math.abs(m.at[0][1] - m.at[1][1]);
+  meta.sort((u, w) => span(u) - span(w) || (u.key < w.key ? -1 : 1));
   for (const m of meta) {
     const skip = new Set([...pathOf(ix, m.a), ...pathOf(ix, m.b)]);
     let obstacles = all.filter((b) => !skip.has(b.id) && !(b.open && ix.elements.get(b.id)?.kind === 'system'));
@@ -689,10 +776,36 @@ export function routeLinks(ix, lay, pairs) {
     const top = Math.min(p[1], q[1], ...obstacles.map((o) => o.y));
     const bottom = Math.max(p[1], q[1], ...obstacles.map((o) => o.y + o.h));
     ys.push(top - 24, bottom + 24);
-    let pts = routeRight(p, q, obstacles, ys);
-    if (!m.level) pts = pts.map(flip);
-    if (back) pts = pts.reverse();
-    routes.set(m.key, tidy(pts));
+    const real = (local) => (m.level ? local : local.map(flip));
+    m.route = (others) => {
+      const cost = (local) => {
+        const pts = real(local);
+        let len = 0;
+        for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
+        return crossCount(pts, others) * 1000 + len + (pts.length - 2) * 30;
+      };
+      let pts = real(routeRight(p, q, obstacles, ys, cost));
+      if (back) pts = pts.reverse();
+      return tidy(pts);
+    };
+    const pts = m.route(drawn);
+    routes.set(m.key, pts);
+    m.segs = segmentsOf(pts);
+    drawn.push(...m.segs);
+  }
+  // Once more, each line against all the others: a line drawn early did not see the ones after it.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const m of meta) {
+      if (!m.route) continue;
+      const others = meta.filter((o) => o !== m && o.segs).flatMap((o) => o.segs);
+      const before = crossCount(routes.get(m.key), others);
+      if (!before) continue;
+      const pts = m.route(others);
+      if (crossCount(pts, others) < before) {
+        routes.set(m.key, pts);
+        m.segs = segmentsOf(pts);
+      }
+    }
   }
   spread(routes, all.filter((b) => !b.open));
   return routes;
@@ -733,15 +846,36 @@ function spread(routes, boxes) {
           }
         }
         const step = Math.max(0, Math.min(STEP, (2 * room) / (run.length - 1)));
-        run.forEach((s, j) => {
-          const d = (j - (run.length - 1) / 2) * step;
-          const pts = routes.get(s.key);
-          const ax = s.upright ? 0 : 1;
-          pts[s.i] = [...pts[s.i]];
-          pts[s.i + 1] = [...pts[s.i + 1]];
-          pts[s.i][ax] += d;
-          pts[s.i + 1][ax] += d;
-        });
+        // The order across that crosses the fewest lines: every order of a short run, else the two by where the
+        // lines come from.
+        const apply = (order) => {
+          const kept = new Map();
+          order.forEach((s, j) => {
+            const d = (j - (order.length - 1) / 2) * step;
+            if (!kept.has(s.key)) kept.set(s.key, routes.get(s.key));
+            const pts = [...routes.get(s.key)];
+            const ax = s.upright ? 0 : 1;
+            pts[s.i] = [...pts[s.i]];
+            pts[s.i + 1] = [...pts[s.i + 1]];
+            pts[s.i][ax] += d;
+            pts[s.i + 1][ax] += d;
+            routes.set(s.key, pts);
+          });
+          return () => { for (const [k, pts] of kept) routes.set(k, pts); };
+        };
+        const orders = run.length <= 4 ? permutations(run) : [run, [...run].reverse()];
+        let best = orders[0];
+        let fewest = Infinity;
+        for (const order of orders) {
+          const undo = apply(order);
+          const n = crossingsOf(routes).length;
+          undo();
+          if (n < fewest) {
+            fewest = n;
+            best = order;
+          }
+        }
+        apply(best);
       }
     };
     for (const s of list.slice(1)) {
@@ -758,10 +892,32 @@ function spread(routes, boxes) {
   }
 }
 
-// An SVG path through the points, its corners rounded.
-export function svgPath(pts, r = 8) {
+// Every order of a few things.
+function permutations(list) {
+  if (list.length <= 1) return [list];
+  return list.flatMap((x, i) => permutations([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest]));
+}
+
+// An SVG path through the points, its corners rounded; hops [segment, x] put a small bridge on a level segment
+// where it passes over another line.
+export function svgPath(pts, r = 8, hops = []) {
   if (!pts.length) return '';
+  const B = 5;
   let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+  const bridge = (i, from, to) => {
+    const [ax] = pts[i - 1];
+    const [bx, by] = pts[i];
+    const dir = bx > ax ? 1 : -1;
+    const at = hops.filter((h) => h[0] === i).map((h) => h[1])
+      .filter((x) => (x - from) * dir > B + 1 && (to - x) * dir > B + 1).sort((u, w) => (u - w) * dir);
+    let last = -Infinity;
+    for (const x of at) {
+      if (Math.abs(x - last) < B * 2 + 2) continue;
+      d += 'L' + (x - dir * B) + ' ' + by + 'A' + B + ' ' + B + ' 0 0 ' + (dir > 0 ? 1 : 0) + ' ' + (x + dir * B) + ' ' + by;
+      last = x;
+    }
+  };
+  const level = (i) => Math.abs(pts[i][1] - pts[i - 1][1]) < 0.5;
   for (let i = 1; i < pts.length - 1; i++) {
     const [px, py] = pts[i - 1];
     const [cx, cy] = pts[i];
@@ -773,9 +929,16 @@ export function svgPath(pts, r = 8) {
     const ay = cy - ((cy - py) / (l1 || 1)) * rr;
     const bx = cx + ((nx - cx) / (l2 || 1)) * rr;
     const by = cy + ((ny - cy) / (l2 || 1)) * rr;
+    if (hops.length && level(i)) bridge(i, i === 1 ? pts[0][0] : pts[i - 1][0] + Math.sign(cx - px) * Math.min(r, l1 / 2), ax);
     d += 'L' + ax + ' ' + ay + 'Q' + cx + ' ' + cy + ' ' + bx + ' ' + by;
   }
   const last = pts[pts.length - 1];
+  const n = pts.length - 1;
+  if (hops.length && n >= 1 && level(n)) {
+    const [px] = pts[n - 1];
+    const l = Math.abs(last[0] - px);
+    bridge(n, n === 1 ? px : px + Math.sign(last[0] - px) * Math.min(r, l / 2), last[0]);
+  }
   return d + 'L' + last[0] + ' ' + last[1];
 }
 
@@ -898,9 +1061,9 @@ export function staticLinks(scenarios, at) {
   return collectLinks(scenarios, (s) => [at(s.a), at(s.b)]);
 }
 
-// The relations of a level as C4 draws them: between the elements of that level only. Two parts of one open container
-// are joined part to part; a part and anything outside its container are joined at the container, so opening every
-// container never draws a web of lines between parts.
+// The relations of a level as C4 draws them: between persons, external systems, systems and containers only. A part
+// of an open container is joined at its container, also to another part of it, so the map without a scenario never
+// draws a web of lines between parts, however large it is; the lines part to part are a chosen scenario's.
 export function levelLinks(ix, scenarios, at) {
   const lift = (id) => {
     const e = ix.elements.get(id);
@@ -910,9 +1073,6 @@ export function levelLinks(ix, scenarios, at) {
     const a = at(s.a);
     const b = at(s.b);
     if (!a || !b) return null;
-    const ea = ix.elements.get(a);
-    const eb = ix.elements.get(b);
-    if (ea?.parent && ea.parent === eb?.parent && (ea.kind === 'comp' || ea.kind === 'table')) return [a, b];
     return [lift(a), lift(b)];
   });
 }

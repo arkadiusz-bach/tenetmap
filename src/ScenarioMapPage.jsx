@@ -8,7 +8,7 @@ import { EmptyState, Tabs } from './shell/Page.jsx';
 import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
-  focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, staticLinks, svgPath,
+  focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
   filterSteps, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
@@ -85,7 +85,6 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const [stepsOpen, setStepsOpen] = useState(false); // the window with the steps of the variant
   const [prefs, setPref] = usePrefs();
   const [full, setFull] = useState(false); // the canvas over the whole window
-  const [allLinks, setAllLinks] = useState(false); // every relation part to part, not only the level's
   const [picking, setPicking] = useState(false); // the window that chooses a scenario
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
   const level = state.level || (sc ? 'components' : 'containers');
@@ -222,7 +221,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
               setSurroundings={(v) => update({ surroundings: v })}
               onStep={go} onElement={selectElement} onToggle={toggle}
               onSystem={() => update({ level: 'containers' })}
-              allLinks={allLinks} setAllLinks={setAllLinks} full={full} setFull={setFull} />
+              full={full} setFull={setFull} />
           )}
           {sc && view === 'map' && (
             <StepRun ix={ix} steps={steps} current={stepNo} onStep={go} open={prefs.run} onOpen={(v) => setPref('run', v)} />
@@ -486,25 +485,32 @@ function Segmented({ label, items, value, onChange }) {
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
 function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
-  onToggle, onSystem, allLinks, setAllLinks, full, setFull }) {
+  onToggle, onSystem, full, setFull }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
   const arrows = useMemo(() => (sc ? mapArrows(steps, at) : null), [sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Without a scenario: the relations of the level (C4: between the elements of the level, part to part only inside
-  // an open container), and the detailed ones of the element under the pointer or chosen; all of them on request.
+  // Without a scenario: only the general relations, between persons, external systems, systems and containers, on
+  // every level (C4); a part's relations are its container's. The element under the pointer or chosen stresses its
+  // own. The lines part to part are a chosen scenario's.
   const [hover, setHover] = useState(null);
-  const level = useMemo(() => (sc ? [] : levelLinks(ix, scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const detail = useMemo(() => (sc ? [] : staticLinks(scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const focus = sc ? null : hover || picked;
-  const focused = useMemo(() => (allLinks ? [] : focusLinks(ix, detail, focus)), [ix, detail, focus, allLinks]);
+  const links = useMemo(() => (sc ? [] : levelLinks(ix, scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focusRaw = sc ? null : hover || picked;
+  const focusEl = focusRaw ? ix.elements.get(focusRaw) : null;
+  const focus = focusEl && (focusEl.kind === 'comp' || focusEl.kind === 'table') ? focusEl.parent : focusRaw;
+  const focused = useMemo(() => new Set(focusLinks(ix, links, focus).map((l) => l.a + '>' + l.b)), [ix, links, focus]);
   const near = useMemo(() => {
     if (!focus) return null;
-    const out = new Set(pathOf(ix, focus));
-    for (const l of focused) for (const end of [l.a, l.b]) for (const id of pathOf(ix, end)) out.add(id);
+    const out = new Set(pathOf(ix, focusRaw));
+    for (const id of pathOf(ix, focus)) out.add(id);
+    for (const l of links) {
+      if (!focused.has(l.a + '>' + l.b)) continue;
+      for (const end of [l.a, l.b]) for (const id of pathOf(ix, end)) out.add(id);
+    }
+    // what is inside a stressed container stays lit too
+    for (const [id, e] of ix.elements) if (e.parent && out.has(e.parent) && e.kind !== 'cont') out.add(id);
     return out;
-  }, [ix, focus, focused]);
-  const links = allLinks ? detail : level;
+  }, [ix, focus, focusRaw, focused, links]);
   const curA = current ? at(current.a) : null;
   const curB = current ? at(current.b) : null;
   const order = [...lay.boxes.values()].sort((a, b) => depth(ix, a.id) - depth(ix, b.id));
@@ -546,19 +552,23 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   const keyOf = (l) => l.a + '>' + l.b;
   const routes = useMemo(() => routeLinks(ix, lay, (arrows ? arrows.pairs : links).map((l) => ({ key: keyOf(l), a: l.a, b: l.b }))),
     [ix, lay, arrows, links]);
-  const focusRoutes = useMemo(() => routeLinks(ix, lay, focused.map((l) => ({ key: keyOf(l), a: l.a, b: l.b }))), [ix, lay, focused]);
-  const quietOf = (l) => !allLinks && Boolean(ix.elements.get(l.a)?.parent) && ix.elements.get(l.a)?.parent === ix.elements.get(l.b)?.parent
-    && ix.elements.get(ix.elements.get(l.a).parent)?.kind === 'cont';
+  // Where two lines cross, the level one jumps the other on a small bridge.
+  const hops = useMemo(() => {
+    const out = new Map();
+    for (const [key, i, x] of crossingsOf(routes)) {
+      if (!out.has(key)) out.set(key, []);
+      out.get(key).push([i, x]);
+    }
+    return out;
+  }, [routes]);
   const labels = useMemo(() => {
     if (arrows) {
       const sizes = new Map(arrows.pairs.map((pr) => [keyOf(pr), { w: badgeWidth(pr.steps.length), h: 22 }]));
       return placeLabels(ix, lay, routes, sizes, { on: true });
     }
-    const sizes = new Map(links.filter((l) => !quietOf(l)).map((l) => [keyOf(l), textBox(linkLabel(l))]));
+    const sizes = new Map(links.map((l) => [keyOf(l), textBox(linkLabel(l))]));
     return placeLabels(ix, lay, routes, sizes);
   }, [ix, lay, routes, arrows, links]); // eslint-disable-line react-hooks/exhaustive-deps
-  const focusLabels = useMemo(() => placeLabels(ix, lay, focusRoutes, new Map(focused.map((l) => [keyOf(l), textBox(linkLabel(l))]))),
-    [ix, lay, focusRoutes, focused]);
   // The current step's arrow comes into view when it is off the canvas; a map in view does not move.
   useEffect(() => {
     if (!current) return;
@@ -585,12 +595,6 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
           <button type="button" className={'btn small scm-all' + (surroundings ? ' on' : '')} aria-pressed={surroundings}
             onClick={() => setSurroundings(!surroundings)} title={t('Also the elements the scenario does not pass, dimmed')}>
             {t('Surroundings')}
-          </button>
-        )}
-        {!sc && (
-          <button type="button" className={'btn small scm-all' + (allLinks ? ' on' : '')} aria-pressed={allLinks}
-            onClick={() => setAllLinks(!allLinks)} title={t('Every relation between the shown elements, part to part')}>
-            {t('All connections')}
           </button>
         )}
         <button type="button" className="btn small" aria-pressed={full} onClick={() => setFull(!full)}
@@ -622,11 +626,9 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
               end={b.id === curA || b.id === curB} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
           ))}
           {links.map((l) => routes.has(keyOf(l)) && (
-            <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} faint={Boolean(focus && !allLinks)}
-              label={focus && !allLinks ? null : labels.get(keyOf(l))} />
-          ))}
-          {focused.map((l) => focusRoutes.has(keyOf(l)) && (
-            <Link key={'f' + keyOf(l)} link={l} pts={focusRoutes.get(keyOf(l))} label={focusLabels.get(keyOf(l))} strong />
+            <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} hops={hops.get(keyOf(l))}
+              faint={Boolean(focus) && !focused.has(keyOf(l))} strong={focused.has(keyOf(l))}
+              label={focus && !focused.has(keyOf(l)) ? null : labels.get(keyOf(l))} />
           ))}
           {arrows?.pairs.map((pair) => {
             const pts = routes.get(keyOf(pair));
@@ -639,7 +641,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
             const curForward = on && current && at(current.a) === pair.a;
             return (
               <g key={pair.a + '>' + pair.b} className={'scm-arrow' + (on ? ' on' : '')}>
-                <path d={svgPath(pts)}
+                <path d={svgPath(pts, 8, hops.get(keyOf(pair)))}
                   markerEnd={(on ? curForward : forward) ? head : undefined}
                   markerStart={(on ? !curForward : backward) ? head : undefined}
                   strokeDasharray={on && current.k === 'ret' ? '6 4' : undefined} />
@@ -698,15 +700,14 @@ function Badges({ steps, x, y, current, errors, onStep, align = 'middle' }) {
   );
 }
 
-// One relation without a scenario: a line with arrowheads where calls go, and a label of what passes it where
-// placeLabels found room for it (none for two parts of one container, which would cover the parts; the element under
-// the pointer shows them).
-function Link({ link, pts, label, faint = false, strong = false }) {
+// One relation without a scenario: a line with arrowheads where calls go, a bridge where it jumps another line, and
+// a label of what passes it where placeLabels found room for it.
+function Link({ link, pts, hops, label, faint = false, strong = false }) {
   const text = linkLabel(link);
   return (
     <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '')}>
       <title>{text + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
-      <path d={svgPath(pts)} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
+      <path d={svgPath(pts, 8, hops)} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
         markerStart={link.backward ? 'url(#scm-head)' : undefined} />
       {label && <text x={label.x + label.w / 2} y={label.y + label.h - 3} textAnchor="middle">{text}</text>}
     </g>
