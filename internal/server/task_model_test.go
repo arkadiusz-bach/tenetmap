@@ -278,3 +278,25 @@ func TestWorkAcrossProjectsIsTheOwnersAlone(t *testing.T) {
 		t.Fatalf("the owner has no tasks in the demo: %s", ojson.DumpsCompact(mine))
 	}
 }
+
+func TestOnlyTheOwnersBrowserClosesATaskWithAResult(t *testing.T) {
+	s := newTestServer(t)
+	body := py.NewDict("project_id", "orders", "action", "close", "task_id", "t-retry", "result", "Done outside MCP.")
+	if status, answer := post(t, s, "/api/task", agentToken(t, s), body); status != http.StatusForbidden {
+		t.Fatalf("an agent's token closed a task: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	status, answer := post(t, s, "/api/task", "", py.NewDict("project_id", "orders", "action", "close",
+		"task_id", "t-retry", "result", " "))
+	if status != http.StatusBadRequest || answer.Value("error") != "Write the result the task closes with." {
+		t.Fatalf("an empty result: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	status, closed := post(t, s, "/api/task", "", body)
+	if status != http.StatusOK || closed.Value("status") != "done" || closed.Value("result") != "Done outside MCP." ||
+		closed.Value("closed_by_owner") != true {
+		t.Fatalf("close: %d %s", status, ojson.DumpsCompact(closed))
+	}
+	status, again := post(t, s, "/api/task", "", body)
+	if status != http.StatusConflict || again.Value("error") != "This task is already closed." {
+		t.Fatalf("closing twice: %d %s", status, ojson.DumpsCompact(again))
+	}
+}

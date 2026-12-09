@@ -229,7 +229,7 @@ func TestMoveIntoCanceledAndBack(t *testing.T) {
 	}
 	for target, message := range map[string]string{
 		"review": "Only the assignee submits a result for review.",
-		"done":   "A person closes a task by accepting its result in To review.",
+		"done":   "A person closes a task by accepting its result in To review, or with a result of their own in the task window.",
 	} {
 		_, err := move(ctx, "t-retry", target, nil, "")
 		wantError(t, err, apperr.Conflict, message)
@@ -433,5 +433,53 @@ func TestIsInternalTellsThePanelPlannerFromOtherMembers(t *testing.T) {
 		if got := must(IsInternal(ctx, name))(t); got != want {
 			t.Fatalf("IsInternal(%s) is %v", name, got)
 		}
+	}
+}
+
+func TestTheOwnerClosesAnOpenTaskInAnyStateWithAResultOfTheirOwn(t *testing.T) {
+	ctx := openDemo(t)
+	closed := must(CloseTask(ctx, "orders", "t-retry", me, "  Done outside MCP: commit abc123.  ", nil))(t)
+	if closed.Value("status") != "done" || closed.Value("result") != "Done outside MCP: commit abc123." ||
+		closed.Value("accepted_by") != me || !py.Truthy(closed.Value("accepted_at")) || closed.Value("closed_by_owner") != true {
+		t.Fatalf("a task without an assignee closed by the owner: %s", ojson.DumpsCompact(closed))
+	}
+	event := lastEvent(t, ctx)
+	event.Delete("time")
+	if got := ojson.DumpsCompact(event); got != `{"event":"task_accepted","actor":"Local reviewer","revision":1,`+
+		`"task_id":"t-retry","label":"Handle a payment retry","before":"todo","after":"done",`+
+		`"result":"Done outside MCP: commit abc123.","closed_by_owner":true}` {
+		t.Fatalf("event: %s", got)
+	}
+	// The task of an agent that no longer runs, and one blocked by a prerequisite, close the same way.
+	for _, id := range []string{"t-auth", "t-ship"} {
+		task := must(CloseTask(ctx, "orders", id, me, "Closed by hand.", nil))(t)
+		if task.Value("status") != "done" || task.Value("result") != "Closed by hand." {
+			t.Fatalf("%s: %s", id, ojson.DumpsCompact(task))
+		}
+	}
+	// A result waiting for review is replaced by the owner's.
+	copied := must(CloseTask(ctx, "orders", "t-copy", me, "My own result.", nil))(t)
+	if copied.Value("status") != "done" || copied.Value("result") != "My own result." {
+		t.Fatalf("t-copy: %s", ojson.DumpsCompact(copied))
+	}
+	// A closed task stays closed; reopening forgets that the owner closed it.
+	_, err := CloseTask(ctx, "orders", "t-cart", me, "Again.", nil)
+	wantError(t, err, apperr.Conflict, "This task is already closed.")
+	reopened := must(move(ctx, "t-retry", "todo", nil, ""))(t)
+	if store.Has(reopened, "closed_by_owner") || store.Has(reopened, "accepted_by") {
+		t.Fatalf("reopened: %s", ojson.DumpsCompact(reopened))
+	}
+}
+
+func TestClosingATaskNeedsAResultAndTheCurrentVersion(t *testing.T) {
+	ctx := openDemo(t)
+	for _, result := range []any{nil, "", "   "} {
+		_, err := CloseTask(ctx, "orders", "t-retry", me, result, nil)
+		wantError(t, err, apperr.Invalid, "Write the result the task closes with.")
+	}
+	_, err := CloseTask(ctx, "orders", "t-retry", me, "Done.", "2000-01-01T00:00:00.000+00:00")
+	wantError(t, err, apperr.Conflict, changedElsewhere)
+	if task(t, ctx, "t-retry").Value("status") != "todo" {
+		t.Fatal("a refused close changed the task")
 	}
 }

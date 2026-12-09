@@ -306,3 +306,31 @@ func TestServerAuthEndToEndMultiTenantRBACAndMCP(t *testing.T) {
 		t.Fatalf("expected CSV export with agent.registered, got %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// An agent's API key with API write access still never closes a task with a result: only a person does (T-15).
+func TestAnAgentKeyNeverClosesATaskWithAResult(t *testing.T) {
+	s := newAuthTestServer(t, false)
+	code, setup, _ := authCall(s, http.MethodPost, "/api/auth/setup", "", map[string]any{
+		"email": "owner@corp.io", "name": "Owner", "password": "ownerpassword1",
+	})
+	if code != 200 {
+		t.Fatalf("setup: %d %#v", code, setup)
+	}
+	owner := setup["access_token"].(string)
+	code, created, _ := authCall(s, http.MethodPost, "/api/auth/api-keys", owner, map[string]any{
+		"project_id": "orders", "name": "Claude · orders", "agent_type": "claude", "role": "write",
+	})
+	if code != 201 {
+		t.Fatalf("api key: %d %#v", code, created)
+	}
+	agent := created["api_key"].(string)
+	body := map[string]any{"project_id": "orders", "action": "close", "task_id": "t-retry", "result": "Done."}
+	code, refused, _ := authCall(s, http.MethodPost, "/api/task", agent, body)
+	if code != 403 || refused["error"] != "Only a person closes a task with a result." {
+		t.Fatalf("an agent's key closed a task: %d %#v", code, refused)
+	}
+	code, closed, _ := authCall(s, http.MethodPost, "/api/task", owner, body)
+	if code != 200 || closed["status"] != "done" || closed["result"] != "Done." || closed["accepted_by"] != "Owner" {
+		t.Fatalf("the owner's close: %d %#v", code, closed)
+	}
+}

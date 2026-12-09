@@ -100,7 +100,7 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 }
 
 // The owner's board: tasks added, edited, moved between columns and reordered by a person in the app. A person
-// still closes a task only by accepting its result, and only an assignee submits a result.
+// closes a task by accepting its result or with a result of their own (CloseTask), and only an assignee submits one.
 
 // TaskEditFields are the fields the owner edits on the board.
 var TaskEditFields = []string{"label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority",
@@ -880,8 +880,8 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 // MoveTask is a card moved on the board: to another column, to another place in the order, or both.
 //
 // Moving a result from To review to Done accepts it, and back to In progress asks for changes with the feedback.
-// Only an assignee submits a result, so no card moves into To review, and a person closes a task only by accepting
-// its result. Done reopens into any open column but To review.
+// Only an assignee submits a result, so no card moves into To review, and a move closes a task only by accepting
+// its result: CloseTask closes it with the owner's own result. Done reopens into any open column but To review.
 //
 // Any open task but one waiting for review can be canceled: work that will not be done. The feedback is the reason,
 // and duplicateOf names the task that does the same work. A canceled task reopens into any open column but To review.
@@ -956,7 +956,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 			case target == "review":
 				return conflict(ctx, "Only the assignee submits a result for review.")
 			case target == "done":
-				return conflict(ctx, "A person closes a task by accepting its result in To review.")
+				return conflict(ctx, "A person closes a task by accepting its result in To review, or with a result of their own in the task window.")
 			case target == "canceled":
 				if previous == "done" {
 					return conflict(ctx, "A task that is done cannot be canceled. Reopen it first.")
@@ -987,7 +987,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 				event := "task_updated"
 				if store.TaskClosed(previous) {
 					event = "task_reopened"
-					for _, field := range []string{"accepted_by", "accepted_at", "canceled_by", "canceled_at", "duplicate_of"} {
+					for _, field := range []string{"accepted_by", "accepted_at", "closed_by_owner", "canceled_by", "canceled_at", "duplicate_of"} {
 						task.Delete(field)
 					}
 				}
@@ -1004,6 +1004,54 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 		return store.Save(tx, data)
 	})
 	return result, err
+}
+
+// CloseTask is the owner closing an open task in any state with a result of their own: work done outside MCP, or
+// by an agent that no longer runs. The result is required and replaces the task's result; the task_accepted event
+// carries it with closed_by_owner, the status before and who closed it. Only a person's request from the app reaches
+// it: the server refuses an agent's key before this (Server.task), and MCP has no tool for it.
+func CloseTask(ctx context.Context, projectID string, taskID, actor, result, expectedUpdatedAt any) (py.Dict, error) {
+	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
+		return nil, err
+	}
+	if !py.Truthy(result) {
+		result = ""
+	}
+	text, err := store.Text(ctx, result, "result", false)
+	if err != nil {
+		return nil, err
+	}
+	text = py.Strip(text)
+	if text == "" {
+		return nil, invalid(ctx, "Write the result the task closes with.")
+	}
+	var out py.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		task, err := store.Task(ctx, data, taskID)
+		if err != nil {
+			return err
+		}
+		if err := expected(task, expectedUpdatedAt, conflict(ctx, changedElsewhere)); err != nil {
+			return err
+		}
+		previous := task.Value("status")
+		if store.TaskClosed(previous) {
+			return conflict(ctx, "This task is already closed.")
+		}
+		now := store.Now()
+		task.Set("status", "done")
+		task.Set("result", text)
+		task.Set("accepted_by", actor)
+		task.Set("accepted_at", now)
+		task.Set("closed_by_owner", true)
+		task.Set("updated_at", now)
+		task.Delete("review_feedback")
+		store.History(data, "task_accepted", actor, "task_id", task.Value("id"), "label", task.Value("label"),
+			"before", previous, "after", "done", "result", text, "closed_by_owner", true)
+		out = task
+		return store.Save(tx, data)
+	})
+	return out, err
 }
 
 // DeleteTask removes a task the owner no longer wants. Tasks that require it must drop it first.

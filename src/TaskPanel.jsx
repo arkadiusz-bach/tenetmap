@@ -5,6 +5,7 @@ import {
   Bot,
   CalendarDays,
   Check,
+  CheckCheck,
   Clock,
   Copy,
   Flag,
@@ -57,7 +58,7 @@ import { tabStorage } from './stored.mjs';
 import InlineEditor from './tasks/InlineEditor.jsx';
 import Relations from './tasks/Relations.jsx';
 import {
-  AssigneeMenu, CancelForm, ClosedBanner, EstimateMenu, PlanMenu, PriorityMenu, ReviewerMenu, StatusMenu,
+  AssigneeMenu, CancelForm, CloseForm, ClosedBanner, EstimateMenu, PlanMenu, PriorityMenu, ReviewerMenu, StatusMenu,
 } from './tasks/TaskWindowParts.jsx';
 import TaskKnowledge from './knowledge/TaskKnowledge.jsx';
 import {
@@ -333,6 +334,8 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
   const [editingCriteria, setEditingCriteria] = useState(false);
   const [criteriaDraft, setCriteriaDraft] = useState('');
   const [canceling, setCanceling] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closeButton = useRef(null);
   const feedRef = useRef(null);
   const commentRef = useRef(null);
   // What opened each inline editor, which gets the focus back when the editor closes; and the decision on a result,
@@ -364,12 +367,16 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
     setEditingDesc(false);
     setEditingCriteria(false);
     setCanceling(false);
+    setClosing(false);
     setNewCheck('');
     setNewSub('');
   }, [task.id]);
   // A task closed elsewhere while the cancel form was open: the form is gone for good, not back after a reopen.
   useEffect(() => {
-    if (isClosed(task.status)) setCanceling(false);
+    if (isClosed(task.status)) {
+      setCanceling(false);
+      setClosing(false);
+    }
   }, [task.status]);
 
   const elements = useMemo(
@@ -553,6 +560,13 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
               <Pencil size={13} aria-hidden="true" /> {t('Edit')}
             </button>
           )}
+          {request && !isClosed(task.status) && (
+            <button ref={closeButton} type="button" className="cu-ghostbtn taskclose-btn" aria-disabled={busy || undefined}
+              aria-expanded={closing} title={t('Closes the task as done with a result you write, whatever its state.')}
+              onClick={() => !busy && setClosing((open) => !open)}>
+              <CheckCheck size={13} aria-hidden="true" /> {t('Close with a result')}
+            </button>
+          )}
         </div>
 
         {canceling && request && !isClosed(task.status) && (
@@ -560,6 +574,12 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
             onSubmit={({ reason, duplicateOf }) =>
               move('canceled', { feedback: reason, ...(duplicateOf ? { duplicate_of: duplicateOf } : {}) })}
             onClose={() => setCanceling(false)} />
+        )}
+        {closing && request && !isClosed(task.status) && (
+          <CloseForm busy={busy} returnTo={closeButton}
+            onSubmit={(result) =>
+              request({ action: 'close', task_id: task.id, result, expected_updated_at: task.updated_at })}
+            onClose={() => setClosing(false)} />
         )}
         <ClosedBanner task={task} tasks={project.tasks} history={project.history} busy={busy}
           onReopen={request ? async (status) => {
