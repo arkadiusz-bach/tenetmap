@@ -1,0 +1,68 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "The fields of a model by services that the scenario map draws (System)",
+ "type": "object",
+ "properties": {
+  "format": {"const": "units/1"},
+  "layout": {"enum": ["auto", "manual"], "description": "auto (default): the map places everything; manual keeps x, y, w, h"},
+  "systems": {"type": "array", "items": {"type": "object", "required": ["id", "n", "d"], "properties": {
+   "id": {"type": "string"}, "n": {"type": "string"}, "d": {"type": "string"}}}},
+  "services": {"type": "array", "items": {"$ref": "#/$defs/service"}},
+  "scenarios": {"type": "array", "items": {"$ref": "#/$defs/scenario"}}
+ },
+ "$defs": {
+  "id": {"type": "string", "pattern": "^[^/#]+$"},
+  "service": {"type": "object", "required": ["id", "n", "c4", "d"], "properties": {
+   "id": {"$ref": "#/$defs/id"}, "n": {"type": "string"}, "d": {"type": "string"}, "tech": {"type": "string"},
+   "c4": {"enum": ["person", "ext", "cont"]},
+   "k": {"enum": ["usluga", "baza", "zewn"], "description": "baza draws a store, zewn an outside system"},
+   "sys": {"type": "string", "description": "the system of a container (c4 cont only)"},
+   "parts": {"type": "array", "description": "components and tables, only in a container", "items": {"$ref": "#/$defs/part"}}}},
+  "part": {"type": "object", "required": ["id", "n", "k", "d"], "properties": {
+   "id": {"$ref": "#/$defs/id"}, "n": {"type": "string"}, "d": {"type": "string"},
+   "k": {"enum": ["comp", "table"]}, "file": {"type": "string"}, "test": {"type": "string"},
+   "api": {"type": "string"}, "sql": {"type": "string"},
+   "code": {"type": "array", "items": {"type": "object", "required": ["id", "n", "k", "d"], "properties": {
+    "id": {"$ref": "#/$defs/id"}, "n": {"type": "string"}, "d": {"type": "string"},
+    "k": {"enum": ["class", "iface", "func", "entity"]}, "file": {"type": "string"}, "line": {"type": "integer"},
+    "m": {"type": "array", "items": {"type": "object", "required": ["n"], "properties": {
+     "n": {"type": "string"}, "sig": {"type": "string"}, "line": {"type": "integer"}}}}}}},
+   "links": {"type": "array", "items": {"type": "object", "required": ["a", "b"], "properties": {
+    "a": {"type": "string", "description": "id of code in this part"}, "b": {"type": "string"},
+    "k": {"enum": ["calls", "implements", "uses"]}}}},
+   "cols": {"type": "array", "items": {"type": "object", "required": ["n"], "properties": {
+    "n": {"type": "string"}, "t": {"type": "string"}, "pk": {"type": "boolean"}, "fk": {"type": "string"}}}}}},
+  "scenario": {"type": "object", "required": ["id", "n", "d", "steps"], "properties": {
+   "id": {"type": "string"}, "n": {"type": "string"}, "d": {"type": "string"},
+   "g": {"type": "string", "description": "the group the picker lists it under"},
+   "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}},
+   "frames": {"type": "array", "items": {"type": "object", "required": ["t", "a", "b"], "properties": {
+    "t": {"enum": ["alt", "opt", "bg"]}, "c": {"type": "string"},
+    "a": {"type": "integer", "minimum": 1, "description": "first step number, 1-based"},
+    "b": {"type": "integer", "description": "last step number, inclusive, not before a"}}}},
+   "logic": {"$ref": "#/$defs/logic"}}},
+  "step": {"type": "object", "required": ["a", "b", "l", "k"], "properties": {
+   "a": {"type": "string", "description": "service or service/part"}, "b": {"type": "string"},
+   "l": {"type": "string"}, "k": {"enum": ["call", "ret", "async", "self"]}, "d": {"type": "string"},
+   "http": {"type": "string"}, "sql": {"type": "string"}, "test": {"type": "string"},
+   "err": {"type": "string", "description": "the error branch the step belongs to"},
+   "after": {"type": "integer", "description": "on the first step of a branch: the main step it leaves after"},
+   "af": {"type": "string", "description": "code at end a: Class.method in component a"},
+   "bf": {"type": "string", "description": "code at end b"}}},
+  "logic": {"type": "object", "required": ["lanes", "nodes"], "properties": {
+   "lanes": {"type": "array", "items": {"type": "object", "required": ["id", "el"], "properties": {
+    "id": {"type": "string"}, "el": {"type": "string", "description": "service, service/part or service/part#code"}}}},
+   "nodes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/node"}}}},
+  "node": {"type": "object", "required": ["t", "in"], "properties": {
+   "t": {"enum": ["act", "call", "if", "loop", "tx", "fork", "end"]}, "in": {"type": "string", "description": "lane id"},
+   "l": {"type": "string"}, "c": {"type": "string", "description": "condition of if, loop or fork"},
+   "to": {"type": "string", "description": "call: Class.method the code has"},
+   "line": {"type": "integer"}, "file": {"type": "string"}, "code": {"type": "string"},
+   "s": {"type": "array", "items": {"type": "integer", "minimum": 1}, "description": "numbers of the steps it does"},
+   "k": {"enum": ["ok", "err"], "description": "end only"}, "v": {"type": "string", "description": "error branch"},
+   "join": {"type": "boolean", "description": "fork: false for work left in the background"},
+   "do": {"type": "array", "items": {"$ref": "#/$defs/node"}, "description": "loop and tx"},
+   "br": {"type": "array", "description": "if and fork", "items": {"type": "object", "properties": {
+    "g": {"type": "string"}, "v": {"type": "string"}, "do": {"type": "array", "items": {"$ref": "#/$defs/node"}}}}}}}
+ }
+}

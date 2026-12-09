@@ -1,0 +1,3604 @@
+{
+ "format": "units/1",
+ "about": "Sklep testowy: przykład mapy scenariuszy (C4 od ogółu do szczegółu i sekwencje).",
+ "project": {
+  "n": "Sklep testowy",
+  "d": "Sklep internetowy: konta, koszyk, zamówienia, płatności i wysyłka."
+ },
+ "systems": [
+  {
+   "id": "sklep",
+   "n": "Sklep internetowy",
+   "d": "Wszystko, co zbudowaliśmy sami: aplikacje, API, baza, kolejka i procesy w tle."
+  }
+ ],
+ "participants": [],
+ "services": [
+  {
+   "id": "klient",
+   "n": "Klient",
+   "k": "zewn",
+   "c4": "person",
+   "tech": "Osoba",
+   "d": "Kupuje w sklepie: zakłada konto, zbiera koszyk, płaci i śledzi zamówienia.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "obsluga",
+   "n": "Obsługa sklepu",
+   "k": "zewn",
+   "c4": "person",
+   "tech": "Osoba",
+   "d": "Pracownik sklepu: przegląda zamówienia, nadaje paczki, odpowiada klientom.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "web",
+   "n": "Sklep web",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "React, SPA",
+   "d": "Strona sklepu w przeglądarce klienta.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep",
+   "parts": [
+    {
+     "id": "rejestracja",
+     "n": "RegisterPage",
+     "k": "comp",
+     "d": "Formularz zakładania konta z walidacją adresu i hasła.",
+     "file": "web/src/pages/RegisterPage.tsx",
+     "test": "web/src/pages/RegisterPage.test.tsx"
+    },
+    {
+     "id": "logowanie",
+     "n": "LoginPage",
+     "k": "comp",
+     "d": "Logowanie e-mailem i hasłem, obsługa błędnych danych.",
+     "file": "web/src/pages/LoginPage.tsx"
+    },
+    {
+     "id": "konto",
+     "n": "AccountPage",
+     "k": "comp",
+     "d": "Ustawienia konta i usunięcie konta.",
+     "file": "web/src/pages/AccountPage.tsx"
+    },
+    {
+     "id": "koszyk",
+     "n": "CartPage",
+     "k": "comp",
+     "d": "Koszyk z listą pozycji i sumą.",
+     "file": "web/src/pages/CartPage.tsx",
+     "test": "web/src/pages/CartPage.test.tsx"
+    },
+    {
+     "id": "kasa",
+     "n": "CheckoutPage",
+     "k": "comp",
+     "d": "Adres, sposób dostawy i przejście do płatności.",
+     "code": [
+      {
+       "id": "CheckoutPage",
+       "n": "CheckoutPage",
+       "k": "func",
+       "d": "Strona kasy: formularz adresu i dostawy, zamówienie, przejście do bramki.",
+       "line": 12,
+       "m": [
+        {
+         "n": "CheckoutPage",
+         "sig": "CheckoutPage(): JSX.Element",
+         "line": 12
+        },
+        {
+         "n": "submit",
+         "sig": "submit(e: FormEvent): Promise<void>",
+         "line": 18
+        }
+       ]
+      }
+     ],
+     "file": "web/src/pages/CheckoutPage.tsx"
+    },
+    {
+     "id": "zamowienia",
+     "n": "OrdersPage",
+     "k": "comp",
+     "d": "Historia zamówień klienta, edycja i anulowanie.",
+     "file": "web/src/pages/OrdersPage.tsx"
+    },
+    {
+     "id": "klient-api",
+     "n": "apiClient",
+     "k": "comp",
+     "d": "Wspólny klient HTTP: dokleja token sesji, zamienia błędy na komunikaty.",
+     "code": [
+      {
+       "id": "createOrder",
+       "n": "createOrder",
+       "k": "func",
+       "d": "POST /orders z tokenem sesji; odpowiedź błędu zamienia na ApiError.",
+       "line": 18,
+       "m": [
+        {
+         "n": "createOrder",
+         "sig": "createOrder(body: NewOrder): Promise<Created>",
+         "line": 18
+        }
+       ]
+      }
+     ],
+     "file": "web/src/api/client.ts"
+    }
+   ]
+  },
+  {
+   "id": "panel",
+   "n": "Panel obsługi",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "React, SPA",
+   "d": "Aplikacja wewnętrzna dla obsługi sklepu.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep",
+   "parts": [
+    {
+     "id": "lista",
+     "n": "OrdersAdminPage",
+     "k": "comp",
+     "d": "Lista zamówień do wysłania z filtrami.",
+     "file": "admin/src/pages/OrdersAdminPage.tsx"
+    },
+    {
+     "id": "wysylka",
+     "n": "ShippingForm",
+     "k": "comp",
+     "d": "Formularz nadania paczki: wymiary, waga, kurier.",
+     "file": "admin/src/pages/ShippingForm.tsx"
+    }
+   ]
+  },
+  {
+   "id": "api",
+   "n": "API sklepu",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "Go, REST",
+   "d": "Jedyne wejście do danych sklepu: konta, koszyki, zamówienia, płatności.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep",
+   "parts": [
+    {
+     "id": "auth-ctl",
+     "n": "AuthController",
+     "k": "comp",
+     "d": "POST /auth/register, /auth/login, /auth/logout.",
+     "file": "api/http/auth.go",
+     "api": "POST /auth/*",
+     "test": "api/http/auth_test.go"
+    },
+    {
+     "id": "konto-ctl",
+     "n": "AccountController",
+     "k": "comp",
+     "d": "DELETE /account.",
+     "file": "api/http/account.go",
+     "api": "DELETE /account"
+    },
+    {
+     "id": "koszyk-ctl",
+     "n": "CartController",
+     "k": "comp",
+     "d": "POST /cart/items, GET /cart.",
+     "file": "api/http/cart.go",
+     "api": "/cart"
+    },
+    {
+     "id": "zam-ctl",
+     "n": "OrderController",
+     "k": "comp",
+     "d": "POST /orders, PATCH /orders/{id}, POST /orders/{id}/cancel, POST /orders/{id}/shipment.",
+     "code": [
+      {
+       "id": "OrderHandler",
+       "n": "OrderHandler",
+       "k": "class",
+       "d": "Obsługa żądań /orders: dekoduje, woła usługę, koduje odpowiedź.",
+       "line": 17,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(w http.ResponseWriter, r *http.Request)",
+         "line": 22
+        },
+        {
+         "n": "Update",
+         "sig": "Update(w http.ResponseWriter, r *http.Request)",
+         "line": 64
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(w http.ResponseWriter, r *http.Request)",
+         "line": 92
+        }
+       ]
+      },
+      {
+       "id": "decodeOrder",
+       "n": "decodeOrder",
+       "k": "func",
+       "d": "Czyta i sprawdza ciało POST /orders.",
+       "line": 43,
+       "m": [
+        {
+         "n": "decodeOrder",
+         "sig": "decodeOrder(r *http.Request) (NewOrder, error)",
+         "line": 43
+        }
+       ]
+      },
+      {
+       "id": "writeError",
+       "n": "writeError",
+       "k": "func",
+       "d": "Zamienia błędy usługi na kody HTTP (422, 409, 502).",
+       "line": 55,
+       "m": [
+        {
+         "n": "writeError",
+         "sig": "writeError(w http.ResponseWriter, err error)",
+         "line": 55
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "OrderHandler",
+       "b": "decodeOrder",
+       "k": "calls"
+      },
+      {
+       "a": "OrderHandler",
+       "b": "writeError",
+       "k": "calls"
+      }
+     ],
+     "file": "api/http/orders.go",
+     "api": "/orders",
+     "test": "api/http/orders_test.go"
+    },
+    {
+     "id": "webhook-ctl",
+     "n": "PaymentWebhook",
+     "k": "comp",
+     "d": "POST /payments/webhook: przyjmuje zdarzenia bramki, sprawdza podpis.",
+     "code": [
+      {
+       "id": "WebhookHandler",
+       "n": "WebhookHandler",
+       "k": "class",
+       "d": "Przyjmuje zdarzenia bramki płatności.",
+       "line": 15,
+       "m": [
+        {
+         "n": "ServeHTTP",
+         "sig": "ServeHTTP(w http.ResponseWriter, r *http.Request)",
+         "line": 22
+        }
+       ]
+      },
+      {
+       "id": "verifySignature",
+       "n": "verifySignature",
+       "k": "func",
+       "d": "HMAC-SHA256 ciała z nagłówka X-Signature, okno 5 minut.",
+       "line": 58,
+       "m": [
+        {
+         "n": "verifySignature",
+         "sig": "verifySignature(body []byte, header string) error",
+         "line": 58
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "WebhookHandler",
+       "b": "verifySignature",
+       "k": "calls"
+      }
+     ],
+     "file": "api/http/webhook.go",
+     "api": "POST /payments/webhook",
+     "test": "api/http/webhook_test.go"
+    },
+    {
+     "id": "auth-svc",
+     "n": "AuthService",
+     "k": "comp",
+     "d": "Hasła (argon2), sesje, tokeny.",
+     "file": "api/auth/service.go"
+    },
+    {
+     "id": "koszyk-svc",
+     "n": "CartService",
+     "k": "comp",
+     "d": "Reguły koszyka: dostępność, limity, ceny.",
+     "file": "api/cart/service.go"
+    },
+    {
+     "id": "zam-svc",
+     "n": "OrderService",
+     "k": "comp",
+     "d": "Stany zamówienia: nowe → opłacone → wysłane, edycja i anulowanie.",
+     "code": [
+      {
+       "id": "Orders",
+       "n": "Orders",
+       "k": "iface",
+       "d": "Co kontroler może zrobić z zamówieniem.",
+       "line": 6,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
+         "line": 7
+        },
+        {
+         "n": "Update",
+         "sig": "Update(ctx, id OrderID, in Change, version int) (Order, error)",
+         "line": 14
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(ctx, id OrderID) error",
+         "line": 15
+        }
+       ]
+      },
+      {
+       "id": "OrderService",
+       "n": "OrderService",
+       "k": "class",
+       "d": "Reguły i stany zamówienia.",
+       "line": 25,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
+         "line": 32
+        },
+        {
+         "n": "Update",
+         "sig": "Update(ctx, id OrderID, in Change, version int) (Order, error)",
+         "line": 88
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(ctx, id OrderID) error",
+         "line": 121
+        }
+       ]
+      },
+      {
+       "id": "Order",
+       "n": "Order",
+       "k": "entity",
+       "d": "Zamówienie: pozycje, adres, stan, wersja.",
+       "line": 39,
+       "m": [
+        {
+         "n": "Total",
+         "sig": "Total() Money",
+         "line": 56
+        },
+        {
+         "n": "CanChange",
+         "sig": "CanChange() bool",
+         "line": 39
+        }
+       ],
+       "file": "api/orders/order.go"
+      }
+     ],
+     "links": [
+      {
+       "a": "OrderService",
+       "b": "Orders",
+       "k": "implements"
+      },
+      {
+       "a": "OrderService",
+       "b": "Order",
+       "k": "uses"
+      }
+     ],
+     "file": "api/orders/service.go",
+     "test": "api/orders/service_test.go"
+    },
+    {
+     "id": "plat-svc",
+     "n": "PaymentService",
+     "k": "comp",
+     "d": "Rozmowa z bramką płatności, zwroty.",
+     "code": [
+      {
+       "id": "PaymentService",
+       "n": "PaymentService",
+       "k": "class",
+       "d": "Płatności zamówień: start, potwierdzenie z webhooka, zwrot.",
+       "line": 29,
+       "m": [
+        {
+         "n": "Start",
+         "sig": "Start(ctx, o Order) (PaymentLink, error)",
+         "line": 35
+        },
+        {
+         "n": "Handle",
+         "sig": "Handle(ctx, ev Event) error",
+         "line": 71
+        },
+        {
+         "n": "Refund",
+         "sig": "Refund(ctx, id OrderID) error",
+         "line": 104
+        }
+       ]
+      },
+      {
+       "id": "Gateway",
+       "n": "Gateway",
+       "k": "iface",
+       "d": "Bramka płatności widziana przez usługę.",
+       "line": 18,
+       "m": [
+        {
+         "n": "CreatePayment",
+         "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
+         "line": 19
+        }
+       ]
+      },
+      {
+       "id": "PayClient",
+       "n": "PayClient",
+       "k": "class",
+       "d": "Klient HTTP bramki z limitem 10 s.",
+       "line": 15,
+       "m": [
+        {
+         "n": "CreatePayment",
+         "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
+         "line": 25
+        }
+       ],
+       "file": "api/payments/client.go"
+      }
+     ],
+     "links": [
+      {
+       "a": "PaymentService",
+       "b": "Gateway",
+       "k": "uses"
+      },
+      {
+       "a": "PayClient",
+       "b": "Gateway",
+       "k": "implements"
+      }
+     ],
+     "file": "api/payments/service.go"
+    },
+    {
+     "id": "repo",
+     "n": "Repository",
+     "k": "comp",
+     "d": "Zapytania SQL do bazy, transakcje.",
+     "code": [
+      {
+       "id": "Repository",
+       "n": "Repository",
+       "k": "class",
+       "d": "Zapytania SQL do bazy sklepu.",
+       "line": 22,
+       "m": [
+        {
+         "n": "LoadCart",
+         "sig": "LoadCart(ctx, user UserID) ([]Item, error)",
+         "line": 27
+        },
+        {
+         "n": "LoadOrder",
+         "sig": "LoadOrder(ctx, id OrderID) (Order, error)",
+         "line": 44
+        },
+        {
+         "n": "InsertOrder",
+         "sig": "InsertOrder(ctx, tx Tx, o Order) (OrderID, error)",
+         "line": 39
+        },
+        {
+         "n": "UpdateOrder",
+         "sig": "UpdateOrder(ctx, o Order, version int) (bool, error)",
+         "line": 66
+        },
+        {
+         "n": "InsertPayment",
+         "sig": "InsertPayment(ctx, p Payment) error",
+         "line": 58
+        },
+        {
+         "n": "MarkPaid",
+         "sig": "MarkPaid(ctx, providerID string) (bool, error)",
+         "line": 98
+        }
+       ]
+      },
+      {
+       "id": "withTx",
+       "n": "withTx",
+       "k": "func",
+       "d": "Jedna transakcja z ponowieniem przy konflikcie.",
+       "line": 140,
+       "m": [
+        {
+         "n": "withTx",
+         "sig": "withTx(ctx, fn func(Tx) error) error",
+         "line": 140
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "Repository",
+       "b": "withTx",
+       "k": "calls"
+      }
+     ],
+     "file": "api/store/repository.go"
+    },
+    {
+     "id": "zdarzenia",
+     "n": "EventPublisher",
+     "k": "comp",
+     "d": "Publikuje zdarzenia domenowe do kolejki (outbox).",
+     "file": "api/events/publisher.go"
+    }
+   ]
+  },
+  {
+   "id": "cache",
+   "n": "Cache sesji",
+   "k": "baza",
+   "c4": "cont",
+   "tech": "Redis",
+   "d": "Sesje zalogowanych klientów i limity prób logowania.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep"
+  },
+  {
+   "id": "db",
+   "n": "Baza danych",
+   "k": "baza",
+   "c4": "cont",
+   "tech": "PostgreSQL",
+   "d": "Konta, koszyki, zamówienia i płatności.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep",
+   "parts": [
+    {
+     "id": "users",
+     "n": "users",
+     "k": "table",
+     "d": "Konta klientów.",
+     "sql": "id, email UNIQUE, password_hash, deleted_at",
+     "file": "db/migrations/users.sql"
+    },
+    {
+     "id": "carts",
+     "n": "carts",
+     "k": "table",
+     "d": "Koszyki z pozycjami.",
+     "sql": "id, user_id, items JSONB, updated_at",
+     "file": "db/migrations/carts.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "user_id",
+       "t": "bigint",
+       "fk": "users.id"
+      },
+      {
+       "n": "items",
+       "t": "jsonb"
+      },
+      {
+       "n": "updated_at",
+       "t": "timestamptz"
+      }
+     ]
+    },
+    {
+     "id": "orders",
+     "n": "orders",
+     "k": "table",
+     "d": "Zamówienia i ich stan.",
+     "sql": "id, user_id, status, total, address, version",
+     "file": "db/migrations/orders.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "user_id",
+       "t": "bigint",
+       "fk": "users.id"
+      },
+      {
+       "n": "status",
+       "t": "text"
+      },
+      {
+       "n": "total",
+       "t": "numeric(10,2)"
+      },
+      {
+       "n": "address",
+       "t": "jsonb"
+      },
+      {
+       "n": "version",
+       "t": "int"
+      }
+     ]
+    },
+    {
+     "id": "order_items",
+     "n": "order_items",
+     "k": "table",
+     "d": "Pozycje zamówień.",
+     "sql": "order_id, product_id, qty, price",
+     "file": "db/migrations/order_items.sql",
+     "cols": [
+      {
+       "n": "order_id",
+       "t": "bigint",
+       "pk": true,
+       "fk": "orders.id"
+      },
+      {
+       "n": "product_id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "qty",
+       "t": "int"
+      },
+      {
+       "n": "price",
+       "t": "numeric(10,2)"
+      }
+     ]
+    },
+    {
+     "id": "payments",
+     "n": "payments",
+     "k": "table",
+     "d": "Płatności i zwroty.",
+     "sql": "id, order_id, provider_id UNIQUE, status, amount",
+     "file": "db/migrations/payments.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "order_id",
+       "t": "bigint",
+       "fk": "orders.id"
+      },
+      {
+       "n": "provider_id",
+       "t": "text UNIQUE"
+      },
+      {
+       "n": "status",
+       "t": "text"
+      },
+      {
+       "n": "amount",
+       "t": "numeric(10,2)"
+      }
+     ]
+    },
+    {
+     "id": "outbox",
+     "n": "outbox",
+     "k": "table",
+     "d": "Zdarzenia do wysłania w tej samej transakcji.",
+     "sql": "id, topic, payload, sent_at",
+     "file": "db/migrations/outbox.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "topic",
+       "t": "text"
+      },
+      {
+       "n": "payload",
+       "t": "jsonb"
+      },
+      {
+       "n": "sent_at",
+       "t": "timestamptz"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kolejka",
+   "n": "Kolejka zdarzeń",
+   "k": "baza",
+   "c4": "cont",
+   "tech": "RabbitMQ",
+   "d": "Zdarzenia zamówień dla procesów w tle.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep",
+   "parts": [
+    {
+     "id": "topic",
+     "n": "order-events",
+     "k": "comp",
+     "d": "Temat zdarzeń: OrderPaid, OrderCancelled, OrderShipped, AccountDeleted."
+    }
+   ]
+  },
+  {
+   "id": "worker",
+   "n": "Worker zamówień",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "Go, proces w tle",
+   "d": "Wysyła e-maile, zamawia kuriera, robi zwroty.",
+   "as": [],
+   "procs": [],
+   "sys": "sklep",
+   "parts": [
+    {
+     "id": "konsument",
+     "n": "OrderEventsConsumer",
+     "k": "comp",
+     "d": "Czyta order-events i rozdziela zdarzenia.",
+     "file": "worker/consumer.go",
+     "test": "worker/consumer_test.go"
+    },
+    {
+     "id": "mailer",
+     "n": "MailSender",
+     "k": "comp",
+     "d": "Szablony i wysyłka e-maili.",
+     "file": "worker/mail.go"
+    },
+    {
+     "id": "kurier-svc",
+     "n": "ShippingService",
+     "k": "comp",
+     "d": "Zamawia odbiór paczki u kuriera.",
+     "file": "worker/shipping.go"
+    }
+   ]
+  },
+  {
+   "id": "platnosci",
+   "n": "Bramka płatności",
+   "k": "zewn",
+   "c4": "ext",
+   "tech": "System zewnętrzny",
+   "d": "Przyjmuje płatności kartą i BLIK, wysyła webhooki.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "email",
+   "n": "Dostawca e-mail",
+   "k": "zewn",
+   "c4": "ext",
+   "tech": "System zewnętrzny",
+   "d": "Wysyła e-maile transakcyjne.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "kurier",
+   "n": "Kurier",
+   "k": "zewn",
+   "c4": "ext",
+   "tech": "System zewnętrzny",
+   "d": "API przewoźnika: odbiór paczki i numer przesyłki.",
+   "as": [],
+   "procs": []
+  }
+ ],
+ "functions": [],
+ "sync": [],
+ "exchanges": [],
+ "scenarios": [
+  {
+   "id": "rejestracja",
+   "n": "Rejestracja",
+   "g": "Użytkownicy",
+   "d": "Klient zakłada konto; adres zajęty kończy się błędem 409.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/rejestracja",
+     "l": "Wypełnia formularz",
+     "k": "call",
+     "d": "Klient podaje e-mail, hasło i zgody."
+    },
+    {
+     "a": "web/rejestracja",
+     "b": "web/rejestracja",
+     "l": "Walidacja pól",
+     "k": "self",
+     "d": "Format adresu, długość hasła, zgody."
+    },
+    {
+     "a": "web/rejestracja",
+     "b": "web/klient-api",
+     "l": "register(dane)",
+     "k": "call",
+     "d": "Strona woła wspólnego klienta HTTP."
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/auth-ctl",
+     "l": "POST /auth/register",
+     "k": "call",
+     "d": "Żądanie utworzenia konta.",
+     "http": "POST /auth/register\n{\"email\": \"ola@example.com\", \"password\": \"…\"}"
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "api/auth-svc",
+     "l": "register()",
+     "k": "call",
+     "d": "Kontroler przekazuje dane do usługi kont."
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "findUserByEmail()",
+     "k": "call",
+     "d": "Czy adres jest wolny?"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "SELECT users",
+     "k": "call",
+     "d": "Szukamy konta po adresie (także usuniętego).",
+     "sql": "SELECT id FROM users WHERE lower(email) = lower($1)"
+    },
+    {
+     "a": "db/users",
+     "b": "api/repo",
+     "l": "0 wierszy",
+     "k": "ret",
+     "d": "Adres wolny."
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "brak konta",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-svc",
+     "l": "Hash hasła (argon2)",
+     "k": "self",
+     "d": "Hasło nigdy nie trafia do bazy jawnie."
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "insertUser()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "INSERT users",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO users(email, password_hash) VALUES ($1, $2) RETURNING id"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "id konta",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/zdarzenia",
+     "l": "AccountCreated",
+     "k": "async",
+     "d": "Zdarzenie do outboxa: e-mail powitalny."
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/klient-api",
+     "l": "201 Created",
+     "k": "ret",
+     "d": "Konto utworzone.",
+     "http": "201 Created\n{\"id\": \"u_812\"}"
+    },
+    {
+     "a": "web/klient-api",
+     "b": "web/rejestracja",
+     "l": "konto",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "web/rejestracja",
+     "b": "klient",
+     "l": "Ekran „Sprawdź skrzynkę”",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/users",
+     "b": "api/repo",
+     "l": "1 wiersz",
+     "k": "ret",
+     "d": "Adres już jest w bazie.",
+     "err": "Adres zajęty",
+     "after": 7
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-ctl",
+     "l": "EmailTaken",
+     "k": "ret",
+     "d": "",
+     "err": "Adres zajęty"
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/klient-api",
+     "l": "409 Conflict",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"email_taken\"}",
+     "err": "Adres zajęty"
+    },
+    {
+     "a": "web/rejestracja",
+     "b": "klient",
+     "l": "Komunikat „Adres jest zajęty”",
+     "k": "ret",
+     "d": "",
+     "err": "Adres zajęty"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "adres wolny",
+     "a": 8,
+     "b": 17
+    },
+    {
+     "t": "alt",
+     "c": "adres zajęty",
+     "a": 18,
+     "b": 21
+    },
+    {
+     "t": "bg",
+     "c": "e-mail powitalny",
+     "a": 14,
+     "b": 14
+    }
+   ]
+  },
+  {
+   "id": "logowanie",
+   "n": "Logowanie",
+   "g": "Użytkownicy",
+   "d": "Klient loguje się; zbyt wiele prób blokuje konto na 15 minut.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/logowanie",
+     "l": "Podaje e-mail i hasło",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/logowanie",
+     "b": "web/klient-api",
+     "l": "login(dane)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/auth-ctl",
+     "l": "POST /auth/login",
+     "k": "call",
+     "d": "",
+     "http": "POST /auth/login\n{\"email\": \"ola@example.com\", \"password\": \"…\"}"
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "api/auth-svc",
+     "l": "login()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "cache",
+     "l": "INCR prób",
+     "k": "call",
+     "d": "Limit 5 prób na 15 minut dla adresu."
+    },
+    {
+     "a": "cache",
+     "b": "api/auth-svc",
+     "l": "liczba prób",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "findUserByEmail()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "SELECT users",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT id, password_hash FROM users WHERE email = $1 AND deleted_at IS NULL"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "konto",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-svc",
+     "l": "Sprawdź hash",
+     "k": "self",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "cache",
+     "l": "SET sesja",
+     "k": "call",
+     "d": "Sesja na 30 dni, klucz to losowy token."
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/klient-api",
+     "l": "200 + cookie",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK\nSet-Cookie: sid=…; HttpOnly; Secure"
+    },
+    {
+     "a": "web/logowanie",
+     "b": "klient",
+     "l": "Strona konta",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-ctl",
+     "l": "Złe hasło",
+     "k": "ret",
+     "d": "",
+     "err": "Złe hasło",
+     "after": 10
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/klient-api",
+     "l": "401 Unauthorized",
+     "k": "ret",
+     "d": "",
+     "http": "401 Unauthorized",
+     "err": "Złe hasło"
+    },
+    {
+     "a": "web/logowanie",
+     "b": "klient",
+     "l": "„Nieprawidłowy e-mail lub hasło”",
+     "k": "ret",
+     "d": "",
+     "err": "Złe hasło"
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-ctl",
+     "l": "Za dużo prób",
+     "k": "ret",
+     "d": "",
+     "err": "Blokada",
+     "after": 6
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/klient-api",
+     "l": "429 Too Many Requests",
+     "k": "ret",
+     "d": "",
+     "http": "429 Too Many Requests\nRetry-After: 900",
+     "err": "Blokada"
+    },
+    {
+     "a": "web/logowanie",
+     "b": "klient",
+     "l": "„Spróbuj za 15 minut”",
+     "k": "ret",
+     "d": "",
+     "err": "Blokada"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "mniej niż 5 prób",
+     "a": 7,
+     "b": 13
+    },
+    {
+     "t": "alt",
+     "c": "złe hasło",
+     "a": 14,
+     "b": 16
+    },
+    {
+     "t": "alt",
+     "c": "5 prób i więcej",
+     "a": 17,
+     "b": 19
+    }
+   ]
+  },
+  {
+   "id": "usuniecie-konta",
+   "n": "Usunięcie konta",
+   "g": "Użytkownicy",
+   "d": "Klient usuwa konto; otwarte zamówienia blokują usunięcie.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/konto",
+     "l": "Usuń konto",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/konto",
+     "b": "web/konto",
+     "l": "Potwierdzenie hasłem",
+     "k": "self",
+     "d": ""
+    },
+    {
+     "a": "web/konto",
+     "b": "web/klient-api",
+     "l": "deleteAccount()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/konto-ctl",
+     "l": "DELETE /account",
+     "k": "call",
+     "d": "",
+     "http": "DELETE /account\nCookie: sid=…"
+    },
+    {
+     "a": "api/konto-ctl",
+     "b": "api/auth-svc",
+     "l": "deleteAccount()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "openOrders()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "SELECT orders",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT count(*) FROM orders WHERE user_id = $1 AND status IN ('new','paid')"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "0 otwartych",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "anonymize()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "UPDATE users",
+     "k": "call",
+     "d": "Dane osobowe znikają, zamówienia zostają do księgowości.",
+     "sql": "UPDATE users SET email = 'deleted-' || id, password_hash = '', deleted_at = now() WHERE id = $1"
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "cache",
+     "l": "DEL sesje",
+     "k": "call",
+     "d": "Wylogowanie ze wszystkich urządzeń."
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/zdarzenia",
+     "l": "AccountDeleted",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "api/zdarzenia",
+     "b": "db/outbox",
+     "l": "INSERT outbox",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', $1)"
+    },
+    {
+     "a": "api/konto-ctl",
+     "b": "web/klient-api",
+     "l": "204 No Content",
+     "k": "ret",
+     "d": "",
+     "http": "204 No Content"
+    },
+    {
+     "a": "web/konto",
+     "b": "klient",
+     "l": "Ekran pożegnania",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/outbox",
+     "b": "kolejka/topic",
+     "l": "AccountDeleted",
+     "k": "async",
+     "d": "Relay outboxa publikuje zdarzenie."
+    },
+    {
+     "a": "kolejka/topic",
+     "b": "worker/konsument",
+     "l": "AccountDeleted",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/konsument",
+     "b": "worker/mailer",
+     "l": "sendGoodbye()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": "",
+     "http": "POST https://mail.example/v3/messages"
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/konto-ctl",
+     "l": "Otwarte zamówienia",
+     "k": "ret",
+     "d": "",
+     "err": "Otwarte zamówienia",
+     "after": 7
+    },
+    {
+     "a": "api/konto-ctl",
+     "b": "web/klient-api",
+     "l": "409 Conflict",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"open_orders\"}",
+     "err": "Otwarte zamówienia"
+    },
+    {
+     "a": "web/konto",
+     "b": "klient",
+     "l": "„Najpierw zakończ zamówienia”",
+     "k": "ret",
+     "d": "",
+     "err": "Otwarte zamówienia"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "brak otwartych zamówień",
+     "a": 9,
+     "b": 15
+    },
+    {
+     "t": "bg",
+     "c": "e-mail pożegnalny",
+     "a": 16,
+     "b": 19
+    },
+    {
+     "t": "alt",
+     "c": "są otwarte zamówienia",
+     "a": 20,
+     "b": 22
+    }
+   ]
+  },
+  {
+   "id": "koszyk",
+   "n": "Dodanie do koszyka",
+   "g": "Koszyk",
+   "d": "Klient dodaje produkt; brak towaru odrzuca pozycję.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/koszyk",
+     "l": "Dodaj do koszyka",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/koszyk",
+     "b": "web/klient-api",
+     "l": "addItem(produkt, 1)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/koszyk-ctl",
+     "l": "POST /cart/items",
+     "k": "call",
+     "d": "",
+     "http": "POST /cart/items\n{\"product_id\": \"p_17\", \"qty\": 1}"
+    },
+    {
+     "a": "api/koszyk-ctl",
+     "b": "api/koszyk-svc",
+     "l": "add()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/koszyk-svc",
+     "b": "api/repo",
+     "l": "stock(produkt)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/order_items",
+     "l": "SELECT zarezerwowane",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT sum(qty) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE product_id = $1 AND o.status = 'new'"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/koszyk-svc",
+     "l": "dostępne: 4",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/koszyk-svc",
+     "b": "api/repo",
+     "l": "saveCart()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/carts",
+     "l": "UPSERT carts",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO carts(user_id, items) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET items = $2, updated_at = now()"
+    },
+    {
+     "a": "api/koszyk-ctl",
+     "b": "web/klient-api",
+     "l": "200 + koszyk",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK\n{\"items\": [...], \"total\": 129.00}"
+    },
+    {
+     "a": "web/koszyk",
+     "b": "klient",
+     "l": "Licznik koszyka +1",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/koszyk-svc",
+     "b": "api/koszyk-ctl",
+     "l": "OutOfStock",
+     "k": "ret",
+     "d": "",
+     "err": "Brak towaru",
+     "after": 7
+    },
+    {
+     "a": "api/koszyk-ctl",
+     "b": "web/klient-api",
+     "l": "422",
+     "k": "ret",
+     "d": "",
+     "http": "422 Unprocessable Entity\n{\"error\": \"out_of_stock\"}",
+     "err": "Brak towaru"
+    },
+    {
+     "a": "web/koszyk",
+     "b": "klient",
+     "l": "„Produkt niedostępny”",
+     "k": "ret",
+     "d": "",
+     "err": "Brak towaru"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "towar jest",
+     "a": 8,
+     "b": 11
+    },
+    {
+     "t": "alt",
+     "c": "brak towaru",
+     "a": 12,
+     "b": 14
+    }
+   ]
+  },
+  {
+   "id": "zamowienie",
+   "n": "Utworzenie zamówienia",
+   "g": "Zamówienia",
+   "d": "Klient składa zamówienie z koszyka i przechodzi do płatności.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/kasa",
+     "l": "Zamawiam i płacę",
+     "k": "call",
+     "d": "",
+     "bf": "CheckoutPage.submit"
+    },
+    {
+     "a": "web/kasa",
+     "b": "web/kasa",
+     "l": "Adres i dostawa",
+     "k": "self",
+     "d": "",
+     "af": "CheckoutPage.submit"
+    },
+    {
+     "a": "web/kasa",
+     "b": "web/klient-api",
+     "l": "createOrder()",
+     "k": "call",
+     "d": "",
+     "af": "CheckoutPage.submit",
+     "bf": "createOrder"
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/zam-ctl",
+     "l": "POST /orders",
+     "k": "call",
+     "d": "",
+     "http": "POST /orders\nIdempotency-Key: 7f3c…\n{\"address\": {...}, \"delivery\": \"kurier\"}",
+     "af": "createOrder",
+     "bf": "OrderHandler.Create"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "api/zam-svc",
+     "l": "create()",
+     "k": "call",
+     "d": "",
+     "af": "OrderHandler.Create",
+     "bf": "OrderService.Create"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/repo",
+     "l": "loadCart()",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "Repository.LoadCart"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/carts",
+     "l": "SELECT carts",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT items FROM carts WHERE user_id = $1"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/zam-svc",
+     "l": "pozycje",
+     "k": "ret",
+     "d": "",
+     "af": "Repository.LoadCart",
+     "bf": "OrderService.Create"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/repo",
+     "l": "insertOrder() w transakcji",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "Repository.InsertOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "INSERT orders",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id",
+     "af": "Repository.InsertOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/order_items",
+     "l": "INSERT order_items",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO order_items(order_id, product_id, qty, price) SELECT …",
+     "af": "Repository.InsertOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/carts",
+     "l": "DELETE carts",
+     "k": "call",
+     "d": "",
+     "sql": "DELETE FROM carts WHERE user_id = $1"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/plat-svc",
+     "l": "startPayment()",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "PaymentService.Start"
+    },
+    {
+     "a": "api/plat-svc",
+     "b": "platnosci",
+     "l": "POST /v1/payments",
+     "k": "call",
+     "d": "",
+     "http": "POST https://pay.example/v1/payments\n{\"amount\": 12900, \"currency\": \"PLN\", \"return_url\": \"…\"}",
+     "af": "PayClient.CreatePayment"
+    },
+    {
+     "a": "platnosci",
+     "b": "api/plat-svc",
+     "l": "redirect_url",
+     "k": "ret",
+     "d": "",
+     "bf": "PayClient.CreatePayment"
+    },
+    {
+     "a": "api/plat-svc",
+     "b": "api/repo",
+     "l": "insertPayment()",
+     "k": "call",
+     "d": "",
+     "af": "PaymentService.Start",
+     "bf": "Repository.InsertPayment"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/payments",
+     "l": "INSERT payments",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)",
+     "af": "Repository.InsertPayment"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "201 + redirect_url",
+     "k": "ret",
+     "d": "",
+     "http": "201 Created\n{\"order_id\": \"o_5521\", \"redirect_url\": \"https://pay.example/…\"}",
+     "af": "OrderHandler.Create"
+    },
+    {
+     "a": "web/kasa",
+     "b": "klient",
+     "l": "Przekierowanie do bramki",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "api/zam-svc",
+     "l": "Pusty koszyk",
+     "k": "ret",
+     "d": "",
+     "err": "Pusty koszyk",
+     "after": 7
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "422",
+     "k": "ret",
+     "d": "",
+     "http": "422 Unprocessable Entity\n{\"error\": \"empty_cart\"}",
+     "err": "Pusty koszyk"
+    },
+    {
+     "a": "web/kasa",
+     "b": "klient",
+     "l": "„Koszyk jest pusty”",
+     "k": "ret",
+     "d": "",
+     "err": "Pusty koszyk"
+    },
+    {
+     "a": "platnosci",
+     "b": "api/plat-svc",
+     "l": "timeout 10 s",
+     "k": "ret",
+     "d": "",
+     "err": "Bramka nie odpowiada",
+     "after": 14
+    },
+    {
+     "a": "api/plat-svc",
+     "b": "api/repo",
+     "l": "status = payment_failed",
+     "k": "call",
+     "d": "",
+     "err": "Bramka nie odpowiada"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "502",
+     "k": "ret",
+     "d": "",
+     "http": "502 Bad Gateway\n{\"error\": \"payment_unavailable\"}",
+     "err": "Bramka nie odpowiada"
+    },
+    {
+     "a": "web/kasa",
+     "b": "klient",
+     "l": "„Spróbuj zapłacić za chwilę”",
+     "k": "ret",
+     "d": "",
+     "err": "Bramka nie odpowiada"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/zam-ctl",
+     "l": "ErrOutOfStock",
+     "k": "ret",
+     "d": "",
+     "err": "Brak towaru",
+     "af": "OrderService.Create",
+     "bf": "OrderHandler.Create",
+     "after": 8
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"out_of_stock\", \"product_id\": 812}",
+     "err": "Brak towaru",
+     "af": "OrderHandler.Create"
+    },
+    {
+     "a": "web/kasa",
+     "b": "klient",
+     "l": "„Produktu zabrakło, popraw koszyk”",
+     "k": "ret",
+     "d": "",
+     "err": "Brak towaru"
+    }
+   ],
+   "frames": [
+    {
+     "t": "opt",
+     "c": "koszyk niepusty",
+     "a": 9,
+     "b": 19
+    },
+    {
+     "t": "alt",
+     "c": "koszyk pusty",
+     "a": 20,
+     "b": 22
+    },
+    {
+     "t": "alt",
+     "c": "bramka milczy 10 s",
+     "a": 23,
+     "b": 26
+    },
+    {
+     "t": "alt",
+     "c": "brak towaru",
+     "a": 27,
+     "b": 29
+    }
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "klient",
+      "el": "klient"
+     },
+     {
+      "id": "CheckoutPage",
+      "el": "web/kasa#CheckoutPage"
+     },
+     {
+      "id": "createOrder",
+      "el": "web/klient-api#createOrder"
+     },
+     {
+      "id": "OrderHandler",
+      "el": "api/zam-ctl#OrderHandler"
+     },
+     {
+      "id": "OrderService",
+      "el": "api/zam-svc#OrderService"
+     },
+     {
+      "id": "Repository",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "PaymentService",
+      "el": "api/plat-svc#PaymentService"
+     },
+     {
+      "id": "PayClient",
+      "el": "api/plat-svc#PayClient"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "call",
+      "in": "klient",
+      "l": "Zamawiam i płacę",
+      "to": "CheckoutPage.submit",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "act",
+      "in": "CheckoutPage",
+      "l": "Adres i dostawa",
+      "line": 22,
+      "code": "const body = { address, delivery }",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "CheckoutPage",
+      "l": "createOrder()",
+      "to": "createOrder",
+      "line": 25,
+      "code": "const created = await createOrder(body)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "call",
+      "in": "createOrder",
+      "l": "POST /orders",
+      "to": "OrderHandler.Create",
+      "line": 20,
+      "code": "const res = await fetch('/api/orders', { method: 'POST', headers: session(), body: JSON.stringify(body) })",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "act",
+      "in": "OrderHandler",
+      "l": "Odczytaj i sprawdź ciało",
+      "line": 25,
+      "code": "in, err := decodeOrder(r)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "if",
+      "in": "OrderHandler",
+      "c": "ciało poprawne?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "OrderHandler",
+          "l": "400 Bad Request",
+          "k": "err",
+          "line": 29,
+          "code": "writeError(w, err)"
+         }
+        ]
+       }
+      ],
+      "line": 27,
+      "code": "if err != nil {"
+     },
+     {
+      "t": "call",
+      "in": "OrderHandler",
+      "l": "Utwórz zamówienie",
+      "to": "OrderService.Create",
+      "line": 33,
+      "code": "order, link, err := h.svc.Create(r.Context(), user, in)",
+      "s": [
+       5
+      ]
+     },
+     {
+      "t": "call",
+      "in": "OrderService",
+      "l": "Wczytaj koszyk",
+      "to": "Repository.LoadCart",
+      "line": 34,
+      "code": "items, err := s.repo.LoadCart(ctx, user)",
+      "s": [
+       6
+      ]
+     },
+     {
+      "t": "act",
+      "in": "Repository",
+      "l": "SELECT items FROM carts",
+      "line": 30,
+      "code": "err := r.db.QueryRowContext(ctx, selectCart, user).Scan(&raw)",
+      "s": [
+       7,
+       8
+      ]
+     },
+     {
+      "t": "if",
+      "in": "OrderService",
+      "c": "koszyk pusty?",
+      "br": [
+       {
+        "g": "nie",
+        "do": []
+       },
+       {
+        "g": "tak",
+        "v": "Pusty koszyk",
+        "do": [
+         {
+          "t": "act",
+          "in": "OrderService",
+          "l": "return ErrEmptyCart",
+          "line": 41,
+          "code": "return Order{}, PaymentLink{}, ErrEmptyCart",
+          "s": [
+           20
+          ]
+         },
+         {
+          "t": "act",
+          "in": "OrderHandler",
+          "l": "writeError → 422 empty_cart",
+          "line": 36,
+          "code": "writeError(w, err)",
+          "s": [
+           21
+          ]
+         },
+         {
+          "t": "end",
+          "in": "CheckoutPage",
+          "l": "„Koszyk jest pusty”",
+          "k": "err",
+          "line": 30,
+          "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
+          "s": [
+           22
+          ]
+         }
+        ]
+       }
+      ],
+      "line": 39,
+      "code": "if len(items) == 0 {"
+     },
+     {
+      "t": "act",
+      "in": "OrderService",
+      "l": "Nowe zamówienie",
+      "line": 44,
+      "code": "o := NewOrder(user, in.Address, in.Delivery)"
+     },
+     {
+      "t": "loop",
+      "in": "OrderService",
+      "c": "dla każdej pozycji koszyka",
+      "do": [
+       {
+        "t": "if",
+        "in": "OrderService",
+        "c": "towar dostępny?",
+        "br": [
+         {
+          "g": "tak",
+          "do": []
+         },
+         {
+          "g": "nie",
+          "v": "Brak towaru",
+          "do": [
+           {
+            "t": "act",
+            "in": "OrderService",
+            "l": "return ErrOutOfStock",
+            "line": 50,
+            "code": "return Order{}, PaymentLink{}, OutOfStock(it.ProductID)",
+            "s": [
+             27
+            ]
+           },
+           {
+            "t": "act",
+            "in": "OrderHandler",
+            "l": "writeError → 409 out_of_stock",
+            "line": 36,
+            "code": "writeError(w, err)",
+            "s": [
+             28
+            ]
+           },
+           {
+            "t": "end",
+            "in": "CheckoutPage",
+            "l": "„Produktu zabrakło, popraw koszyk”",
+            "k": "err",
+            "line": 30,
+            "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
+            "s": [
+             29
+            ]
+           }
+          ]
+         }
+        ],
+        "line": 48,
+        "code": "if it.Stock < it.Qty {"
+       },
+       {
+        "t": "act",
+        "in": "OrderService",
+        "l": "Dodaj pozycję",
+        "line": 53,
+        "code": "o.Add(it.ProductID, it.Qty, it.Price)"
+       }
+      ],
+      "line": 46,
+      "code": "for _, it := range items {"
+     },
+     {
+      "t": "tx",
+      "in": "OrderService",
+      "c": "transakcja: withTx",
+      "do": [
+       {
+        "t": "call",
+        "in": "OrderService",
+        "l": "Zapisz zamówienie",
+        "to": "Repository.InsertOrder",
+        "line": 58,
+        "code": "o.ID, err = s.repo.InsertOrder(ctx, tx, o)",
+        "s": [
+         9
+        ]
+       },
+       {
+        "t": "act",
+        "in": "Repository",
+        "l": "INSERT orders",
+        "line": 43,
+        "code": "err := tx.QueryRowContext(ctx, insertOrder, o.User, o.Total(), o.Address).Scan(&id)",
+        "s": [
+         10
+        ]
+       },
+       {
+        "t": "act",
+        "in": "Repository",
+        "l": "INSERT order_items",
+        "line": 47,
+        "code": "for _, it := range o.Items {",
+        "s": [
+         11
+        ]
+       },
+       {
+        "t": "act",
+        "in": "Repository",
+        "l": "DELETE carts",
+        "line": 53,
+        "code": "_, err = tx.ExecContext(ctx, deleteCart, o.User)",
+        "s": [
+         12
+        ]
+       }
+      ],
+      "line": 56,
+      "code": "err = s.withTx(ctx, func(tx Tx) error {"
+     },
+     {
+      "t": "call",
+      "in": "OrderService",
+      "l": "Rozpocznij płatność",
+      "to": "PaymentService.Start",
+      "line": 65,
+      "code": "link, err := s.pay.Start(ctx, o)",
+      "s": [
+       13
+      ]
+     },
+     {
+      "t": "call",
+      "in": "PaymentService",
+      "l": "Utwórz płatność w bramce",
+      "to": "PayClient.CreatePayment",
+      "line": 37,
+      "code": "p, err := s.gw.CreatePayment(ctx, o.Total(), returnURL(o))",
+      "s": [
+       14
+      ]
+     },
+     {
+      "t": "act",
+      "in": "PayClient",
+      "l": "POST /v1/payments, limit 10 s",
+      "line": 32,
+      "code": "resp, err := c.http.Do(req.WithContext(ctx))",
+      "s": [
+       14
+      ]
+     },
+     {
+      "t": "if",
+      "in": "PayClient",
+      "c": "odpowiedź w 10 s?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "v": "Bramka nie odpowiada",
+        "do": [
+         {
+          "t": "act",
+          "in": "PaymentService",
+          "l": "status = payment_failed",
+          "line": 40,
+          "code": "_ = s.repo.SetStatus(ctx, o.ID, \"payment_failed\")",
+          "s": [
+           23,
+           24
+          ]
+         },
+         {
+          "t": "act",
+          "in": "OrderHandler",
+          "l": "writeError → 502 payment_unavailable",
+          "line": 36,
+          "code": "writeError(w, err)",
+          "s": [
+           25
+          ]
+         },
+         {
+          "t": "end",
+          "in": "CheckoutPage",
+          "l": "„Spróbuj zapłacić za chwilę”",
+          "k": "err",
+          "line": 30,
+          "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
+          "s": [
+           26
+          ]
+         }
+        ]
+       }
+      ],
+      "line": 34,
+      "code": "if errors.Is(err, context.DeadlineExceeded) {",
+      "s": [
+       15
+      ]
+     },
+     {
+      "t": "call",
+      "in": "PaymentService",
+      "l": "Zapisz płatność",
+      "to": "Repository.InsertPayment",
+      "line": 45,
+      "code": "err = s.repo.InsertPayment(ctx, p)",
+      "s": [
+       16
+      ]
+     },
+     {
+      "t": "act",
+      "in": "Repository",
+      "l": "INSERT payments",
+      "line": 60,
+      "code": "_, err := r.db.ExecContext(ctx, insertPayment, p.Order, p.ProviderID, p.Amount)",
+      "s": [
+       17
+      ]
+     },
+     {
+      "t": "act",
+      "in": "OrderHandler",
+      "l": "201 + redirect_url",
+      "line": 40,
+      "code": "writeJSON(w, http.StatusCreated, created{order.ID, link.URL})",
+      "s": [
+       18
+      ]
+     },
+     {
+      "t": "end",
+      "in": "CheckoutPage",
+      "l": "Przekierowanie do bramki",
+      "k": "ok",
+      "line": 27,
+      "code": "window.location.assign(created.redirect_url)",
+      "s": [
+       19
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "platnosc",
+   "n": "Opłacenie przez webhook",
+   "g": "Zamówienia",
+   "d": "Bramka potwierdza płatność; zamówienie staje się opłacone, klient dostaje e-mail.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "platnosci",
+     "l": "Płaci BLIK-iem",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "platnosci",
+     "b": "api/webhook-ctl",
+     "l": "POST /payments/webhook",
+     "k": "async",
+     "d": "Bramka woła nas, gdy płatność się zakończy.",
+     "http": "POST /payments/webhook\nX-Signature: t=…,v1=…\n{\"id\": \"pay_88\", \"status\": \"succeeded\"}",
+     "bf": "WebhookHandler.ServeHTTP"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "api/webhook-ctl",
+     "l": "Sprawdź podpis HMAC",
+     "k": "self",
+     "d": "",
+     "af": "WebhookHandler.ServeHTTP",
+     "bf": "verifySignature"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "api/plat-svc",
+     "l": "handle(event)",
+     "k": "call",
+     "d": "",
+     "af": "WebhookHandler.ServeHTTP",
+     "bf": "PaymentService.Handle"
+    },
+    {
+     "a": "api/plat-svc",
+     "b": "api/repo",
+     "l": "markPaid() w transakcji",
+     "k": "call",
+     "d": "",
+     "af": "PaymentService.Handle",
+     "bf": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/payments",
+     "l": "UPDATE payments",
+     "k": "call",
+     "d": "provider_id jest unikalny, więc powtórzony webhook nic nie zmienia.",
+     "sql": "UPDATE payments SET status = 'succeeded' WHERE provider_id = $1 AND status = 'pending'",
+     "af": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1",
+     "af": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/outbox",
+     "l": "INSERT OrderPaid",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')",
+     "af": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "platnosci",
+     "l": "200 OK",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK"
+    },
+    {
+     "a": "db/outbox",
+     "b": "kolejka/topic",
+     "l": "OrderPaid",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "kolejka/topic",
+     "b": "worker/konsument",
+     "l": "OrderPaid",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/konsument",
+     "b": "worker/mailer",
+     "l": "sendReceipt()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": "",
+     "http": "POST https://mail.example/v3/messages\n{\"template\": \"receipt\"}"
+    },
+    {
+     "a": "email",
+     "b": "klient",
+     "l": "E-mail z potwierdzeniem",
+     "k": "ret",
+     "d": "async"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "platnosci",
+     "l": "400 zły podpis",
+     "k": "ret",
+     "d": "",
+     "http": "400 Bad Request",
+     "err": "Zły podpis",
+     "after": 3
+    },
+    {
+     "a": "api/repo",
+     "b": "api/plat-svc",
+     "l": "0 wierszy: już opłacone",
+     "k": "ret",
+     "d": "",
+     "err": "Powtórzony webhook",
+     "after": 6
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "platnosci",
+     "l": "200 OK (bez zmian)",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK",
+     "err": "Powtórzony webhook"
+    }
+   ],
+   "frames": [
+    {
+     "t": "opt",
+     "c": "podpis poprawny",
+     "a": 4,
+     "b": 9
+    },
+    {
+     "t": "bg",
+     "c": "potwierdzenie e-mailem",
+     "a": 10,
+     "b": 14
+    },
+    {
+     "t": "alt",
+     "c": "zły podpis",
+     "a": 15,
+     "b": 15
+    },
+    {
+     "t": "alt",
+     "c": "webhook drugi raz",
+     "a": 16,
+     "b": 17
+    }
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "klient",
+      "el": "klient"
+     },
+     {
+      "id": "platnosci",
+      "el": "platnosci"
+     },
+     {
+      "id": "w",
+      "el": "api/webhook-ctl#WebhookHandler"
+     },
+     {
+      "id": "v",
+      "el": "api/webhook-ctl#verifySignature"
+     },
+     {
+      "id": "p",
+      "el": "api/plat-svc#PaymentService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "k",
+      "el": "worker/konsument"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "klient",
+      "l": "Płaci BLIK-iem",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "call",
+      "in": "platnosci",
+      "l": "POST /payments/webhook",
+      "to": "WebhookHandler.ServeHTTP",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "act",
+      "in": "w",
+      "l": "Odczytaj ciało",
+      "line": 23,
+      "code": "body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "w",
+      "l": "Sprawdź podpis",
+      "to": "verifySignature",
+      "line": 24,
+      "code": "err = verifySignature(body, r.Header.Get(\"X-Signature\"))",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "act",
+      "in": "v",
+      "l": "HMAC-SHA256(t + body)",
+      "line": 60,
+      "code": "mac := hmac.New(sha256.New, secret); mac.Write(signed(t, body))"
+     },
+     {
+      "t": "if",
+      "in": "v",
+      "c": "podpis zgodny i t w oknie 5 min?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "w",
+          "l": "400 Bad Request",
+          "line": 26,
+          "code": "http.Error(w, \"bad signature\", 400); return",
+          "s": [
+           15
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Zły podpis"
+       }
+      ],
+      "line": 63,
+      "code": "if !hmac.Equal(mac.Sum(nil), sig) || time.Since(t) > 5*time.Minute {"
+     },
+     {
+      "t": "act",
+      "in": "w",
+      "l": "Zdarzenie z JSON",
+      "line": 28,
+      "code": "var ev Event; err = json.Unmarshal(body, &ev)"
+     },
+     {
+      "t": "call",
+      "in": "w",
+      "l": "Obsłuż zdarzenie",
+      "to": "PaymentService.Handle",
+      "line": 31,
+      "code": "err = h.pay.Handle(r.Context(), ev)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "if",
+      "in": "p",
+      "c": "status = succeeded?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "p",
+          "l": "inne statusy: pomiń",
+          "line": 74,
+          "code": "return nil",
+          "k": "ok"
+         }
+        ]
+       }
+      ],
+      "line": 73,
+      "code": "if ev.Status != \"succeeded\" {"
+     },
+     {
+      "t": "tx",
+      "in": "p",
+      "c": "transakcja: withTx",
+      "do": [
+       {
+        "t": "call",
+        "in": "p",
+        "l": "Oznacz jako opłacone",
+        "to": "Repository.MarkPaid",
+        "line": 77,
+        "code": "changed, err := s.repo.MarkPaid(ctx, ev.ID)",
+        "s": [
+         5
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "UPDATE payments … AND status = 'pending'",
+        "line": 100,
+        "code": "tag, err := tx.Exec(ctx, markPaid, providerID)",
+        "s": [
+         6
+        ]
+       },
+       {
+        "t": "if",
+        "in": "r",
+        "c": "zmieniony 1 wiersz?",
+        "br": [
+         {
+          "g": "tak",
+          "do": []
+         },
+         {
+          "g": "nie: już opłacone",
+          "do": [
+           {
+            "t": "act",
+            "in": "r",
+            "l": "return false",
+            "line": 104,
+            "code": "return false, nil",
+            "s": [
+             16
+            ]
+           },
+           {
+            "t": "end",
+            "in": "w",
+            "l": "200 OK bez zmian",
+            "line": 33,
+            "code": "w.WriteHeader(200) // idempotentnie",
+            "s": [
+             17
+            ],
+            "k": "ok"
+           }
+          ],
+          "v": "Powtórzony webhook"
+         }
+        ],
+        "line": 103,
+        "code": "if tag.RowsAffected() == 0 {"
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "UPDATE orders SET status = 'paid'",
+        "line": 107,
+        "code": "_, err = tx.Exec(ctx, orderPaid, orderID)",
+        "s": [
+         7
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "INSERT outbox OrderPaid",
+        "line": 110,
+        "code": "_, err = tx.Exec(ctx, insertOutbox, \"order-events\", paid(orderID))",
+        "s": [
+         8
+        ]
+       }
+      ],
+      "line": 76,
+      "code": "return withTx(ctx, func(tx Tx) error {",
+      "file": "api/payments/service.go"
+     },
+     {
+      "t": "fork",
+      "in": "p",
+      "c": "po zatwierdzeniu",
+      "br": [
+       {
+        "g": "",
+        "do": [
+         {
+          "t": "end",
+          "in": "w",
+          "l": "200 OK",
+          "line": 33,
+          "code": "w.WriteHeader(200)",
+          "s": [
+           9
+          ],
+          "k": "ok"
+         }
+        ]
+       },
+       {
+        "g": "w tle: outbox → kolejka",
+        "do": [
+         {
+          "t": "act",
+          "in": "k",
+          "l": "OrderPaid z kolejki",
+          "line": 41,
+          "code": "case \"OrderPaid\": c.onPaid(ctx, msg)",
+          "file": "worker/consumer.go",
+          "s": [
+           10,
+           11
+          ]
+         },
+         {
+          "t": "act",
+          "in": "k",
+          "l": "Wyślij potwierdzenie",
+          "line": 58,
+          "code": "err := c.mail.SendReceipt(ctx, ev.Order)",
+          "file": "worker/consumer.go",
+          "s": [
+           12
+          ]
+         },
+         {
+          "t": "end",
+          "in": "k",
+          "l": "e-mail wysłany",
+          "s": [
+           13,
+           14
+          ],
+          "k": "ok"
+         }
+        ]
+       }
+      ],
+      "join": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "edycja",
+   "n": "Edycja zamówienia",
+   "g": "Zamówienia",
+   "d": "Klient zmienia adres nieopłaconego zamówienia; równoległa zmiana daje konflikt.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/zamowienia",
+     "l": "Zmień adres",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "web/klient-api",
+     "l": "updateOrder(id, adres, version)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/zam-ctl",
+     "l": "PATCH /orders/{id}",
+     "k": "call",
+     "d": "",
+     "http": "PATCH /orders/o_5521\nIf-Match: \"3\"\n{\"address\": {...}}",
+     "bf": "OrderHandler.Update"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "api/zam-svc",
+     "l": "update()",
+     "k": "call",
+     "d": "",
+     "af": "OrderHandler.Update",
+     "bf": "OrderService.Update"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/zam-svc",
+     "l": "Czy status = new?",
+     "k": "self",
+     "d": "",
+     "af": "OrderService.Update",
+     "bf": "Order.CanChange"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/repo",
+     "l": "updateOrder()",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Update",
+     "bf": "Repository.UpdateOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3",
+     "af": "Repository.UpdateOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/zam-svc",
+     "l": "1 wiersz",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "200 OK",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK\nETag: \"4\""
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "klient",
+     "l": "Nowy adres",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/zam-ctl",
+     "l": "Już opłacone",
+     "k": "ret",
+     "d": "",
+     "err": "Zamówienie opłacone",
+     "after": 5
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"order_locked\"}",
+     "err": "Zamówienie opłacone"
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "klient",
+     "l": "„Napisz do obsługi”",
+     "k": "ret",
+     "d": "",
+     "err": "Zamówienie opłacone"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/zam-svc",
+     "l": "0 wierszy: inna wersja",
+     "k": "ret",
+     "d": "",
+     "err": "Równoległa zmiana",
+     "after": 7
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "412",
+     "k": "ret",
+     "d": "",
+     "http": "412 Precondition Failed",
+     "err": "Równoległa zmiana"
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "klient",
+     "l": "„Odśwież i spróbuj ponownie”",
+     "k": "ret",
+     "d": "",
+     "err": "Równoległa zmiana"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "status new",
+     "a": 6,
+     "b": 10
+    },
+    {
+     "t": "alt",
+     "c": "opłacone",
+     "a": 11,
+     "b": 13
+    },
+    {
+     "t": "alt",
+     "c": "wersja nieaktualna",
+     "a": 14,
+     "b": 16
+    }
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "klient",
+      "el": "klient"
+     },
+     {
+      "id": "zamowienia",
+      "el": "web/zamowienia"
+     },
+     {
+      "id": "klient-api",
+      "el": "web/klient-api"
+     },
+     {
+      "id": "h",
+      "el": "api/zam-ctl#OrderHandler"
+     },
+     {
+      "id": "s",
+      "el": "api/zam-svc#OrderService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "p",
+      "el": "api/plat-svc#PaymentService"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "klient",
+      "l": "Zmień adres",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "act",
+      "in": "zamowienia",
+      "l": "updateOrder(id, adres, version)",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "klient-api",
+      "l": "PATCH /orders/{id}",
+      "to": "OrderHandler.Update",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "act",
+      "in": "h",
+      "l": "Wersja z If-Match",
+      "line": 66,
+      "code": "version, err := ifMatch(r)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "if",
+      "in": "h",
+      "c": "jest If-Match?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "h",
+          "l": "428 Precondition Required",
+          "line": 68,
+          "code": "writeError(w, ErrNoVersion); return",
+          "k": "err"
+         }
+        ]
+       }
+      ],
+      "line": 67,
+      "code": "if err != nil {"
+     },
+     {
+      "t": "call",
+      "in": "h",
+      "l": "Zmień zamówienie",
+      "to": "OrderService.Update",
+      "line": 72,
+      "code": "order, err := h.svc.Update(r.Context(), id, change, version)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Wczytaj zamówienie",
+      "to": "Repository.LoadOrder",
+      "line": 89,
+      "code": "o, err := s.repo.LoadOrder(ctx, id)"
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "SELECT … FROM orders",
+      "line": 45,
+      "code": "err := r.db.QueryRow(ctx, selectOrder, id).Scan(&o)"
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "o.CanChange()? (status = new)",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "act",
+          "in": "s",
+          "l": "return ErrLocked",
+          "line": 93,
+          "code": "return Order{}, ErrLocked",
+          "s": [
+           11
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 409",
+          "line": 74,
+          "code": "writeError(w, err) // ErrLocked → 409",
+          "s": [
+           12
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "409 order_locked",
+          "line": 75,
+          "code": "return",
+          "s": [
+           13
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Zamówienie opłacone"
+       }
+      ],
+      "line": 92,
+      "code": "if !o.CanChange() {",
+      "s": [
+       5
+      ]
+     },
+     {
+      "t": "act",
+      "in": "s",
+      "l": "Zastosuj zmianę",
+      "line": 95,
+      "code": "before := o.Total(); o.Apply(change)"
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "kwota wzrosła?",
+      "br": [
+       {
+        "g": "nie",
+        "do": []
+       },
+       {
+        "g": "tak",
+        "do": [
+         {
+          "t": "call",
+          "in": "s",
+          "l": "Dopłata",
+          "to": "PaymentService.Start",
+          "line": 97,
+          "code": "link, err = s.pay.Start(ctx, o.Extra(d))"
+         },
+         {
+          "t": "act",
+          "in": "p",
+          "l": "Płatność na różnicę",
+          "line": 34,
+          "code": "p, err := s.gw.CreatePayment(ctx, o.Extra, returnURL(o))",
+          "file": "api/payments/service.go"
+         }
+        ]
+       }
+      ],
+      "line": 96,
+      "code": "if d := o.Total() - before; d > 0 {"
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Zapisz z wersją",
+      "to": "Repository.UpdateOrder",
+      "line": 100,
+      "code": "ok, err := s.repo.UpdateOrder(ctx, o, version)",
+      "s": [
+       6
+      ]
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "UPDATE … WHERE version = $3",
+      "line": 68,
+      "code": "tag, err := r.db.Exec(ctx, updateOrder, o.ID, o.Address, version)",
+      "s": [
+       7,
+       8
+      ]
+     },
+     {
+      "t": "if",
+      "in": "r",
+      "c": "zmieniony 1 wiersz?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie: inna wersja",
+        "do": [
+         {
+          "t": "act",
+          "in": "r",
+          "l": "return false",
+          "line": 72,
+          "code": "return false, nil",
+          "s": [
+           14
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 412",
+          "line": 74,
+          "code": "writeError(w, ErrVersion) // → 412",
+          "s": [
+           15
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "412 Precondition Failed",
+          "line": 75,
+          "code": "return",
+          "s": [
+           16
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Równoległa zmiana"
+       }
+      ],
+      "line": 71,
+      "code": "if tag.RowsAffected() == 0 {"
+     },
+     {
+      "t": "act",
+      "in": "h",
+      "l": "ETag: nowa wersja",
+      "line": 77,
+      "code": "w.Header().Set(\"ETag\", strconv.Quote(itoa(order.Version)))",
+      "s": [
+       9
+      ]
+     },
+     {
+      "t": "end",
+      "in": "h",
+      "l": "200 OK",
+      "line": 78,
+      "code": "writeJSON(w, 200, order)",
+      "s": [
+       10
+      ],
+      "k": "ok"
+     }
+    ]
+   }
+  },
+  {
+   "id": "anulowanie",
+   "n": "Anulowanie zamówienia",
+   "g": "Zamówienia",
+   "d": "Klient anuluje zamówienie; opłacone wraca przez zwrot w tle.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "klient",
+     "b": "web/zamowienia",
+     "l": "Anuluj",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "web/klient-api",
+     "l": "cancelOrder(id)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/klient-api",
+     "b": "api/zam-ctl",
+     "l": "POST /orders/{id}/cancel",
+     "k": "call",
+     "d": "",
+     "http": "POST /orders/o_5521/cancel"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "api/zam-svc",
+     "l": "cancel()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/repo",
+     "l": "cancelOrder()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET status = 'cancelled' WHERE id = $1 AND status IN ('new','paid') RETURNING status"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/outbox",
+     "l": "INSERT OrderCancelled",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', …)"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "202 Accepted",
+     "k": "ret",
+     "d": "",
+     "http": "202 Accepted"
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "klient",
+     "l": "Status „Anulowane”",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/outbox",
+     "b": "kolejka/topic",
+     "l": "OrderCancelled",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "kolejka/topic",
+     "b": "worker/konsument",
+     "l": "OrderCancelled",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/konsument",
+     "b": "api/plat-svc",
+     "l": "POST /internal/refunds",
+     "k": "call",
+     "d": "Tylko gdy zamówienie było opłacone.",
+     "http": "POST /internal/refunds\n{\"order_id\": \"o_5521\"}"
+    },
+    {
+     "a": "api/plat-svc",
+     "b": "platnosci",
+     "l": "POST /v1/refunds",
+     "k": "call",
+     "d": "",
+     "http": "POST https://pay.example/v1/refunds"
+    },
+    {
+     "a": "api/plat-svc",
+     "b": "db/payments",
+     "l": "UPDATE payments",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE payments SET status = 'refunded' WHERE order_id = $1"
+    },
+    {
+     "a": "worker/konsument",
+     "b": "worker/mailer",
+     "l": "sendCancelled()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/zam-ctl",
+     "l": "Już wysłane",
+     "k": "ret",
+     "d": "",
+     "err": "Paczka wysłana",
+     "after": 6
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"already_shipped\"}",
+     "err": "Paczka wysłana"
+    },
+    {
+     "a": "web/zamowienia",
+     "b": "klient",
+     "l": "„Zamówienie jest w drodze — zwróć je”",
+     "k": "ret",
+     "d": "",
+     "err": "Paczka wysłana"
+    }
+   ],
+   "frames": [
+    {
+     "t": "bg",
+     "c": "zwrot i e-mail",
+     "a": 10,
+     "b": 16
+    },
+    {
+     "t": "opt",
+     "c": "zamówienie opłacone",
+     "a": 12,
+     "b": 14
+    },
+    {
+     "t": "alt",
+     "c": "paczka już wysłana",
+     "a": 17,
+     "b": 19
+    }
+   ]
+  },
+  {
+   "id": "wysylka",
+   "n": "Wysyłka przez obsługę",
+   "g": "Obsługa",
+   "d": "Obsługa nadaje paczkę; kurier zwraca numer przesyłki, klient dostaje e-mail.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "obsluga",
+     "b": "panel/lista",
+     "l": "Wybiera opłacone zamówienie",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "panel/lista",
+     "b": "api/zam-ctl",
+     "l": "GET /orders?status=paid",
+     "k": "call",
+     "d": "",
+     "http": "GET /orders?status=paid"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "api/repo",
+     "l": "listOrders()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "SELECT orders",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT * FROM orders WHERE status = 'paid' ORDER BY created_at"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "panel/lista",
+     "l": "200 + lista",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "obsluga",
+     "b": "panel/wysylka",
+     "l": "Wpisuje wagę i wymiary",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "panel/wysylka",
+     "b": "api/zam-ctl",
+     "l": "POST /orders/{id}/shipment",
+     "k": "call",
+     "d": "",
+     "http": "POST /orders/o_5521/shipment\n{\"weight_kg\": 1.2, \"size\": \"A\"}"
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "api/zam-svc",
+     "l": "ship()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/repo",
+     "l": "markShipping()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET status = 'shipping' WHERE id = $1 AND status = 'paid'"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/outbox",
+     "l": "INSERT OrderShipped",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "panel/wysylka",
+     "l": "202 Accepted",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/outbox",
+     "b": "kolejka/topic",
+     "l": "OrderShipped",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "kolejka/topic",
+     "b": "worker/konsument",
+     "l": "OrderShipped",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/konsument",
+     "b": "worker/kurier-svc",
+     "l": "orderPickup()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/kurier-svc",
+     "b": "kurier",
+     "l": "POST /shipments",
+     "k": "call",
+     "d": "",
+     "http": "POST https://courier.example/api/shipments"
+    },
+    {
+     "a": "kurier",
+     "b": "worker/kurier-svc",
+     "l": "numer przesyłki",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "worker/kurier-svc",
+     "b": "api/zam-ctl",
+     "l": "PATCH /internal/orders/{id}",
+     "k": "call",
+     "d": "",
+     "http": "PATCH /internal/orders/o_5521\n{\"tracking\": \"PL123…\"}"
+    },
+    {
+     "a": "worker/konsument",
+     "b": "worker/mailer",
+     "l": "sendShipped()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "email",
+     "b": "klient",
+     "l": "E-mail z numerem przesyłki",
+     "k": "ret",
+     "d": "async"
+    },
+    {
+     "a": "kurier",
+     "b": "worker/kurier-svc",
+     "l": "503",
+     "k": "ret",
+     "d": "",
+     "err": "Kurier niedostępny",
+     "after": 16
+    },
+    {
+     "a": "worker/kurier-svc",
+     "b": "kolejka/topic",
+     "l": "ponów za 5 min",
+     "k": "async",
+     "d": "Wiadomość wraca do kolejki z opóźnieniem; po 5 próbach trafia do obsługi.",
+     "err": "Kurier niedostępny"
+    }
+   ],
+   "frames": [
+    {
+     "t": "bg",
+     "c": "zamówienie kuriera",
+     "a": 13,
+     "b": 21
+    },
+    {
+     "t": "alt",
+     "c": "kurier odpowiada 503",
+     "a": 22,
+     "b": 23
+    }
+   ]
+  }
+ ]
+}

@@ -317,6 +317,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	return withAtlas(ctx, name, a, actor, func() (any, error) { return callTool(ctx, name, a, actor, baseURL, scope) })
 }
 
+// @logic fn callTool partial
 func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
 	if scope != "" {
 		if p, ok := a.Get("project_id"); ok && p != scope {
@@ -375,8 +376,16 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return out.Set("proposal", withReviewURL(out.Value("proposal").(py.Dict), baseURL)), nil
 	case "put_units":
+		// @logic if "check_only?" only=model
+		if py.Truthy(arg("check_only")) {
+			// @logic call "Sprawdź bez zapisu" -> CheckUnits s=3
+			return store.CheckUnits(ctx, project, arg("units"))
+		}
+		// @logic call "Zapisz jako szkic" -> ProposeUnits s=12 only=model
 		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
 			py.Truthy(arg("approve")))
+	case "get_units_example":
+		return store.UnitsExample(ctx, arg("scenario"))
 	case "get_element_context":
 		result, err := store.ElementContext(ctx, project, arg("element_id"))
 		if err != nil {
@@ -445,10 +454,12 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 			RequestID: arg("request_id"), Status: arg("status"), Estimate: arg("estimate"), Related: arg("related"),
 			Internal: internal})
 	case "claim_task":
+		// @logic call "claim_task" -> ClaimTask s=7 only=podjecie
 		task, err := store.ClaimTask(ctx, project, arg("task_id"), actor)
 		if err != nil {
 			return nil, err
 		}
+		// @logic end ok "zadanie z planem" s=12,13,14 only=podjecie
 		return withTaskPlan(ctx, project, task, task)
 	case "update_task":
 		return store.UpdateTask(ctx, project, arg("task_id"), actor, arg("status"), arg("note"))
@@ -512,12 +523,14 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
 	case "propose_map_change":
+		// @logic call "propose_map_change" -> Propose s=4 only=szkic
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
 				ProjectName: arg("project_name")})
 		if err != nil {
 			return nil, err
 		}
+		// @logic end ok "szkic z adresem recenzji" s=9,10 only=szkic
 		return withReviewURL(item, baseURL), nil
 	case "get_change_proposal":
 		item, err := store.Proposal(ctx, arg("proposal_id"), nil, false)

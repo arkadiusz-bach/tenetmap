@@ -592,6 +592,7 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 // required, so an older copy of the model never overwrites newer changes, and the parts of the model the writer left
 // out stay as the map has them (kept in the answer). approve accepts the draft at once in the name of the actor; the
 // owner allowed this while the System replaces the map, and the draft, its version and the decision stay in the history.
+// @logic fn ProposeUnits partial
 func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool) (py.Dict, error) {
 	body, ok := units.(py.Dict)
 	if !ok {
@@ -603,6 +604,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if reason == nil || reason == "" {
 		reason = "Model of services"
 	}
+	// @logic act "Wczytaj mapę" s=13
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -611,7 +613,9 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	inMap := Item(current, SystemRoot) != nil
 	var kept []any
 	if inMap {
+		// @logic if "jest expected_revision?" then=nie else=tak v="Bez expected_revision"
 		if expected == nil {
+			// @logic end err "invalid: podaj expected_revision" s=27
 			return nil, invalid(ctx, "Give expected_revision: the revision get_units returned with the model you "+
 				"changed. Without it an older copy of the model would overwrite newer changes.")
 		}
@@ -620,22 +624,36 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 			return nil, err
 		}
 	}
+	// @logic call "Reguły diagramów" -> CheckUnitStyle into=none s=15
+	styleErrs, warnings := CheckUnitStyle(ctx, body)
+	// @logic if "są błędy?" v="Model łamie reguły"
+	if len(styleErrs) > 0 {
+		// @logic end err "styleRefusal: problemy ze ścieżkami" s=28,29
+		return nil, styleRefusal(ctx, styleErrs)
+	}
+	// @logic act "Węzły i krawędzie mapy"
 	nodes, edges, err := UnitsToElements(ctx, body)
 	if err != nil {
 		return nil, err
 	}
 	keptNote := func(out py.Dict) {
+		if len(warnings) > 0 {
+			out.Set("warnings", warnings)
+		}
 		if len(kept) > 0 {
 			out.Set("kept", kept)
 			out.Set("kept_note", t(ctx, "These parts were missing from the model, so they stay as the map has them: "+
 				"{parts}. To remove every element of a list, send it empty.", i18n.P{"parts": strings.Join(StrList(kept), ", ")}))
 		}
 	}
+	// @logic act "Operacje na Systemie mapy" s=16
 	ops := systemOperations(data, nodes, edges)
+	// @logic if "brak operacji?" v="Bez zmian"
 	if len(ops) == 0 {
 		out, err := Units(ctx, projectID)
 		if err == nil {
 			out.Set("proposal", nil)
+			// @logic end ok "„The map already has this model”" s=30
 			out.Set("note", t(ctx, "The map already has this model; nothing to propose."))
 			keptNote(out)
 		}
@@ -645,11 +663,14 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if inMap {
 		base = expected
 	}
+	// @logic call "Szkic mapy" -> Propose s=17
 	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})
 	if err != nil {
 		return nil, err
 	}
+	// @logic if "approve?" then=tak else=nie
 	if approve {
+		// @logic call "Zatwierdź od razu" -> Decide into=none
 		draft, err = Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
 			t(ctx, "Approved at once while the System replaces the map."), true)
 		if err != nil {
@@ -660,6 +681,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if err != nil {
 		return nil, err
 	}
+	// @logic end ok "model + proposal {id, wersja, operacje}" s=19,20
 	out.Set("proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 		"status", draft.Value("status"), "operations", int64(len(ops))))
 	keptNote(out)

@@ -20,6 +20,7 @@ export const PAGES = [
   { key: 'work', group: 'project', scope: 'project', title: t('Team work') },
   { key: 'deps', group: 'project', scope: 'project', title: t('Dependencies') },
   { key: 'system', group: 'system', scope: 'project', title: t('System'), shortcut: 'g m' },
+  { key: 'scenario-map', group: 'system', scope: 'project', title: t('Scenario map') },
   { key: 'kb', group: 'knowledge', scope: 'project', title: t('Wiki'), shortcut: 'g w' },
   { key: 'atlas-wiki', group: 'knowledge', scope: 'project', title: t('Repository docs'), shortcut: 'g d' },
   { key: 'atlas-memory', group: 'knowledge', scope: 'project', title: t('Memory'), shortcut: 'g e' },

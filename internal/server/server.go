@@ -604,6 +604,9 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		if !ok {
 			return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 		}
+		if py.Truthy(d.Value("check_only")) {
+			return answerOf(store.CheckUnits(ctx, project, d.Value("units")))
+		}
 		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
 			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))
 	}
@@ -633,24 +636,32 @@ func body(ctx context.Context, r *http.Request, limit int64) (any, error) {
 	return value, nil
 }
 
+// @logic fn Server.mcp start=podjecie,model,szkic
 func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, error) {
-	if !post {
+	// @logic from agent "POST /mcp claim_task" s=1 only=podjecie
+	// @logic from agent "POST /mcp put_units" s=1,10 only=model
+	// @logic from agent "POST /mcp propose_map_change" s=1 only=szkic
+	if !post { // @logic ignore: 405 for a GET
 		return raw(405, nil, "application/json", [2]string{"Allow", "POST"}), nil
 	}
 	auth := r.Header.Get("Authorization")
 	var member py.Dict
+	// @logic act "Token z nagłówka Authorization" s=1 only=podjecie,szkic
 	if strings.HasPrefix(auth, "Bearer ") {
 		var err error
+		// @logic call "Uwierzytelnij agenta" -> Authenticate s=2 only=podjecie,szkic
 		if member, err = team.Authenticate(ctx, auth[7:]); err != nil {
 			return nil, err
 		}
 	}
+	// @logic if "jest aktywne połączenie?" then=nie else=tak v="Odwołany token" only=podjecie
 	if member == nil {
+		// @logic end err "401 An agent token is required" s=15,16
 		return failure(401, i18n.T(ctx, "An agent token is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
 	}
 	message, err := body(ctx, r, 4_000_000)
-	if err != nil {
-		if apperr.Is(err, apperr.Invalid) {
+	if err != nil { // @logic ignore: a body that is no JSON gets 400 Parse error
+		if apperr.Is(err, apperr.Invalid) { // @logic ignore
 			return data(400, py.NewDict("jsonrpc", "2.0", "id", nil,
 				"error", py.NewDict("code", int64(-32700), "message", "Parse error"))), nil
 		}
@@ -658,11 +669,14 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	}
 	// The version check is in HandleHTTP: an unknown version gets the JSON-RPC error of 2026-07-28.
 	scope, _ := member.Value("project_id").(string)
+	// @logic call "JSON-RPC tools/call" -> HandleHTTP into=callTool s=6 only=podjecie
+	// @logic call "callTool(put_units)" -> HandleHTTP into=callTool s=2,11 only=model
+	// @logic call "callTool(propose_map_change)" -> HandleHTTP into=callTool s=3 only=szkic
 	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value("name")), s.Origin, scope)
 	if err != nil {
 		return nil, err
 	}
-	if reply == nil {
+	if reply == nil { // @logic ignore: a notification has no answer
 		return raw(code, nil, "application/json"), nil
 	}
 	return data(code, reply), nil
@@ -892,7 +906,9 @@ func answerOrNotFound(value py.Dict, err error) (*answer, error) {
 	return answerOf(value, err)
 }
 
+// @logic fn Server.state start=szkic:2 partial
 func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, error) {
+	// @logic from web/app "GET /api/state (odpytywanie)" s=11 only=szkic
 	// Without a project the answer lists the projects and holds none; the app then opens the first of them.
 	project, _ := q.get("project")
 	since, hasSince := q.get("since")
@@ -927,6 +943,7 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 	}
 	snapshot.Set("reviewer", owner(r))
 	snapshot.Set("providers", providers)
+	// @logic act "Szkic w Propozycjach i na pasku szkicu" s=12 only=szkic
 	return data(200, snapshot), nil
 }
 
@@ -1019,7 +1036,9 @@ func hookMember(ctx context.Context, r *http.Request) (py.Dict, error) {
 // hook answers the session hooks of Claude Code and Codex: the body is the hook's own JSON, the reply its context.
 // With the agent's token (tenetmap connect sends it) the reply also says what waits for that agent, so they come
 // before the owner's check, which refuses a token; they only read and note sessions.
+// @logic fn Server.hook start=szkic:4 partial
 func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query, d py.Dict) (*answer, error) {
+	// @logic from agent "Inny agent: POST /api/hook/prompt" s=23 only=szkic
 	member, err := hookMember(ctx, r)
 	if err != nil {
 		return nil, err
@@ -1036,6 +1055,7 @@ func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query
 	case strings.HasSuffix(path, "stop"):
 		text, err = hooks.Stop(ctx, project, d, client, member)
 	default:
+		// @logic act "Ostrzeżenie: założenia zmieniły się, pełna treść" s=24 only=szkic
 		text, err = hooks.Prompt(ctx, project, d, client, s.Origin, q.opt("relevant"), member)
 	}
 	if err != nil {
@@ -1060,7 +1080,9 @@ func ownerName(ctx context.Context) string {
 	return name
 }
 
+// @logic fn Server.post start=szkic:3 partial
 func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
+	// @logic from owner "Recenzja różnicy; Zatwierdź albo Poproś o poprawki" s=13,14,15,31,32 only=szkic
 	if strings.HasPrefix(path, "/api/atlas/") {
 		return s.atlasPost(ctx, path, d)
 	}
@@ -1068,6 +1090,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	var err error
 	switch path {
 	case "/api/decision":
+		// @logic call "POST /api/decision" -> Decide s=16
 		result, err = store.Decide(ctx, field(d, "id"), field(d, "version"), field(d, "action"), ownerName(ctx),
 			getOr(d, "feedback", ""), d.Value("confirm_rules") == true)
 	case "/api/propose":
@@ -1160,6 +1183,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	if err != nil {
 		return nil, err
 	}
+	// @logic end ok "200: nowa rewizja" s=22
 	return data(200, result), nil
 }
 

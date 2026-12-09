@@ -1,0 +1,1219 @@
+/* The scenario map (ScenarioMapPage.jsx): the C4 canvas, the sequence and their panel. Colours come from the theme
+   (--ink, --muted, --line, --surface, --accent, --bg) and the System's tokens (system.css), so both themes hold. */
+/* the page takes the whole area beside the menu (the shell's atlas-fullbleed: no margins, a flex column) */
+.scm-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
+}
+.scm-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+/* one row above the canvas: the scenario, its variants and step, the level, the view, the panel */
+.scm-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+  min-height: 42px;
+  background: var(--surface);
+}
+.scm-bar-space {
+  flex: 1;
+}
+.scm-pick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 300px;
+}
+.scm-pick-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.scm-pick-open:hover {
+  background: var(--soft);
+}
+.scm-pick-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the variant of the scenario: a list beside the scenario's button, an error branch marked red */
+.scm-variant {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.scm-variant select {
+  min-width: 0;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+.scm-variant.err select {
+  border-color: var(--sys-red);
+  color: var(--sys-red);
+}
+.scm-segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.scm-segmented button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+.scm-segmented button + button {
+  border-left: 1px solid var(--line);
+}
+.scm-segmented button.on {
+  background: var(--sys-focus-bg);
+  color: var(--sys-focus);
+  font-weight: 600;
+}
+.scm-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+}
+.scm-no-panel .scm-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.scm-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.scm-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.scm-canvas-wrap {
+  position: relative;
+  flex: 1 1 60%;
+  min-height: 220px;
+  display: flex;
+  background: var(--sys-canvas);
+}
+.scm-canvas {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.scm-canvas.dragging,
+.scm-seq-wrap.dragging {
+  cursor: grabbing;
+}
+/* the map fills the canvas; the wheel zooms it and a drag moves it */
+.scm-map {
+  display: block;
+  user-select: none;
+}
+.scm-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+.scm-zoom .btn[aria-pressed='true'] {
+  color: var(--sys-focus);
+}
+
+/* boxes of the map */
+.scm-box {
+  cursor: pointer;
+}
+.scm-box rect:first-of-type {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.2;
+}
+.scm-box.scm-person rect:first-of-type {
+  fill: var(--sys-focus-bg);
+  stroke: var(--sys-focus);
+}
+.scm-box.scm-ext rect:first-of-type {
+  fill: var(--sys-card-soft);
+  stroke-dasharray: 5 4;
+}
+.scm-box.scm-system rect:first-of-type {
+  fill: var(--sys-focus-bg);
+  stroke: var(--sys-focus);
+  stroke-width: 2;
+}
+.scm-box.scm-cont.open rect:first-of-type {
+  fill: var(--sys-card-soft);
+}
+.scm-box.scm-comp rect:first-of-type,
+.scm-box.scm-table rect:first-of-type {
+  fill: var(--sys-card);
+  stroke-width: 1;
+}
+.scm-box .scm-cap {
+  fill: none;
+  stroke: var(--sys-card-outline);
+}
+.scm-box.end rect:first-of-type {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+.scm-box.picked rect:first-of-type {
+  stroke: var(--sys-focus);
+  stroke-width: 3;
+}
+.scm-box.dim,
+.scm-boundary.dim {
+  opacity: 0.32;
+}
+.scm-name {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+.scm-comp .scm-name,
+.scm-table .scm-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+.scm-kind {
+  fill: var(--muted);
+  font-size: 10.5px;
+}
+.scm-methods {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+.scm-methods-line {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.scm-desc {
+  fill: var(--ink);
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+.scm-count {
+  fill: var(--muted);
+  font-size: 10.5px;
+}
+.scm-open rect {
+  fill: var(--surface);
+  stroke: var(--sys-card-outline);
+}
+.scm-open path {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.scm-boundary rect {
+  fill: none;
+  stroke: var(--sys-focus);
+  stroke-width: 1.4;
+  stroke-dasharray: 8 5;
+}
+.scm-boundary-name {
+  fill: var(--sys-focus);
+  font-size: 13px;
+  font-weight: 650;
+}
+.scm-boundary-name tspan {
+  font-weight: 400;
+  fill: var(--muted);
+}
+
+/* arrows and their numbers */
+.scm-link path {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.3;
+  opacity: 0.7;
+}
+.scm-link.faint {
+  opacity: 0.3;
+}
+.scm-link.strong path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 1;
+}
+.scm-link.strong text {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.scm-zoom .scm-all {
+  font-size: 12px;
+  padding: 0 9px;
+}
+.scm-zoom .scm-all.on {
+  color: var(--sys-focus);
+  border-color: var(--sys-focus);
+}
+.scm-link text {
+  fill: var(--muted);
+  font-size: 10.5px;
+  paint-order: stroke;
+  stroke: var(--sys-canvas);
+  stroke-width: 4px;
+}
+.scm-arrow path {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.5;
+}
+.scm-arrow.on path {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+/* the wide lines nobody sees that take the clicks on a relation or an arrow */
+.scm-link path.scm-hit,
+.scm-arrow path.scm-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  opacity: 1;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.scm-link:hover path:not(.scm-hit),
+.scm-arrow:hover path:not(.scm-hit) {
+  stroke: var(--accent);
+  opacity: 1;
+}
+.scm-link.picked path:not(.scm-hit) {
+  stroke-width: 3;
+}
+.scm-head {
+  fill: var(--sys-wire);
+}
+.scm-head-on {
+  fill: var(--accent);
+}
+.scm-badge {
+  cursor: pointer;
+}
+.scm-badge circle {
+  fill: var(--surface);
+  stroke: var(--sys-wire);
+  stroke-width: 1.2;
+}
+.scm-badge text {
+  fill: var(--ink);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.scm-badge.err circle {
+  stroke: var(--sys-red);
+}
+.scm-badge.on circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.scm-badge.on text {
+  fill: var(--surface);
+}
+/* the mark of a group of steps: the same as a number, longer */
+.scm-badge rect {
+  fill: var(--surface);
+  stroke: var(--sys-wire);
+  stroke-width: 1.2;
+}
+.scm-badge.on rect {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.scm-pill.picked rect {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+.scm-badge:hover circle,
+.scm-badge:hover rect {
+  stroke: var(--accent);
+}
+
+/* the steps of a group in the panel */
+.scm-expand {
+  margin: 0 0 10px;
+}
+.scm-group-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scm-group-steps button {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 6px;
+  cursor: pointer;
+  text-align: left;
+}
+.scm-group-steps button:hover {
+  background: var(--sys-canvas);
+}
+.scm-group-steps button[aria-current='step'] {
+  background: var(--accentbg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.scm-group-head {
+  margin: 12px 0 4px;
+  font-size: 12px;
+}
+.scm-group-head b {
+  font-weight: 500;
+  color: var(--muted);
+}
+.scm-group-steps button.err b {
+  color: var(--sys-red);
+}
+.scm-group-steps b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scm-group-ends {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.scm-group-label {
+  display: block;
+}
+
+/* the run of the steps under the map */
+.scm-run-box {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.scm-run-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.scm-run-toggle b {
+  font-weight: 500;
+}
+.scm-run-now {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scm-run {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 6px;
+  max-height: 132px;
+  overflow: auto;
+}
+.scm-run button {
+  display: grid;
+  grid-template-columns: 26px minmax(120px, 34%) 1fr;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.scm-run button:hover {
+  background: var(--soft);
+}
+.scm-run button[aria-current='step'] {
+  background: var(--sys-focus-bg);
+}
+.scm-run i {
+  font-style: normal;
+  font-weight: 650;
+  color: var(--muted);
+  text-align: right;
+}
+.scm-run button[aria-current='step'] i {
+  color: var(--accent);
+}
+.scm-run .err i {
+  color: var(--sys-red);
+}
+.scm-run-ends {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the sequence */
+.scm-seq-wrap {
+  user-select: none;
+  flex: 1 1 50%;
+  min-height: 200px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.scm-seq {
+  display: block;
+}
+.scm-seq-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.scm-seq-head svg {
+  display: block;
+}
+.scm-lifeline {
+  stroke: var(--sys-grid);
+  stroke-dasharray: 4 4;
+}
+.scm-seq-row {
+  fill: transparent;
+  cursor: pointer;
+}
+.scm-seq-row:hover {
+  fill: var(--soft);
+}
+.scm-seq-row.on {
+  fill: var(--sys-focus-bg);
+}
+.scm-lane {
+  cursor: pointer;
+}
+.scm-lane rect {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+}
+.scm-lane.scm-person rect {
+  fill: var(--sys-focus-bg);
+  stroke: var(--sys-focus);
+}
+.scm-lane.scm-ext rect {
+  stroke-dasharray: 5 4;
+}
+.scm-lane.picked rect {
+  stroke: var(--sys-focus);
+  stroke-width: 2.5;
+}
+.scm-lane .scm-name {
+  font-size: 12.5px;
+}
+.scm-frame rect {
+  fill: none;
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.1;
+}
+.scm-frame path {
+  fill: var(--sys-card-soft);
+  stroke: var(--sys-card-outline);
+}
+.scm-frame text {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+.scm-frame .scm-frame-c {
+  font-weight: 400;
+  fill: var(--muted);
+}
+.scm-frame-bg rect {
+  stroke-dasharray: 6 4;
+}
+.scm-msg {
+  cursor: pointer;
+}
+.scm-msg line,
+.scm-msg path {
+  stroke: var(--sys-wire);
+  stroke-width: 1.4;
+  fill: none;
+}
+.scm-msg-ret line,
+.scm-msg-ret path {
+  stroke-dasharray: 6 4;
+}
+.scm-msg.on line,
+.scm-msg.on path {
+  stroke: var(--accent);
+  stroke-width: 2.6;
+}
+.scm-seq-headfill {
+  fill: var(--sys-wire);
+}
+.scm-seq-headopen {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.4;
+}
+.scm-msg-n {
+  fill: var(--surface);
+  stroke: var(--sys-wire);
+}
+.scm-msg.err .scm-msg-n {
+  stroke: var(--sys-red);
+}
+.scm-msg.on .scm-msg-n {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.scm-msg-nt {
+  fill: var(--ink);
+  font-size: 10px;
+  font-weight: 650;
+}
+.scm-msg.on .scm-msg-nt {
+  fill: var(--surface);
+}
+.scm-msg-l {
+  fill: var(--ink);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+}
+.scm-msg.err .scm-msg-l {
+  fill: var(--sys-red);
+}
+
+/* the panel */
+.scm-panel {
+  border-left: 1px solid var(--line);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.scm-panel .pg-tabs {
+  padding: 0 12px;
+}
+.scm-panel-body {
+  overflow: auto;
+  padding: 12px 16px 24px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.scm-panel-body p {
+  margin: 6px 0;
+}
+.scm-eyebrow {
+  color: var(--muted);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.scm-panel-title {
+  margin: 2px 0 6px;
+  font-size: 16px;
+}
+.scm-ends {
+  font-size: 12.5px;
+}
+.scm-err-chip {
+  display: inline-block;
+  color: var(--sys-red);
+  border: 1px solid var(--sys-red);
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.scm-sec {
+  margin-top: 14px;
+}
+.scm-sec h4 {
+  margin: 0 0 5px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.scm-sec h4 b {
+  font-weight: 500;
+  margin-left: 4px;
+}
+.scm-code {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--sys-card-soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.scm-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 6px 0;
+}
+.scm-dl dt {
+  color: var(--muted);
+}
+.scm-dl dd {
+  margin: 0;
+  word-break: break-word;
+}
+.scm-tasks,
+.scm-assumptions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scm-assumptions li {
+  margin: 4px 0;
+  line-height: 1.45;
+}
+details.scm-sec > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.scm-tasks li {
+  margin: 3px 0;
+}
+.scm-task-id {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.scm-page .linklike {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--sys-focus);
+  cursor: pointer;
+  text-align: left;
+}
+.scm-page .linklike:hover {
+  text-decoration: underline;
+}
+.scm-back {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 1100px) {
+  .scm-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scm-panel {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    max-height: 40vh;
+  }
+  .scm-bar {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 720px) {
+  .scm-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .scm-canvas-wrap {
+    min-height: 320px;
+  }
+}
+
+/* the window that chooses a scenario */
+.scm-picker-back {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 10vh 16px 16px;
+}
+.scm-picker {
+  width: min(620px, 100%);
+  max-height: 76vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--ink) 25%, transparent);
+  overflow: hidden;
+}
+.scm-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.scm-picker-search input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.scm-picker-search kbd {
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.scm-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+}
+.scm-picker-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scm-picker-group h3 {
+  margin: 10px 8px 4px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.scm-picker-list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 10px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.scm-picker-list button[data-active='true'] {
+  background: var(--sys-focus-bg);
+}
+.scm-picker-list button[aria-current='true'] .scm-picker-name {
+  color: var(--sys-focus);
+}
+.scm-picker-name {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.scm-picker-extra {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.scm-picker-text {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.scm-picker-none {
+  padding: 12px;
+}
+.scm-picker-help {
+  margin: 0;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* the button with the current step, which opens the window with all of them */
+.scm-steps-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.scm-steps-open:hover {
+  background: var(--soft);
+}
+.scm-steps-open b {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+/* the window with the steps */
+.scm-step-picker {
+  width: min(860px, 100%);
+}
+.scm-picker-list.scm-step-list button {
+  grid-template-columns: 30px minmax(150px, 34%) 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+.scm-step-list i {
+  font-style: normal;
+  font-weight: 650;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scm-step-list button[aria-current='step'] i,
+.scm-step-list button[aria-current='step'] .scm-step-label {
+  color: var(--accent);
+}
+.scm-step-list .err i {
+  color: var(--sys-red);
+}
+.scm-step-ends {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scm-step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scm-step-tags {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.scm-tag {
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.scm-tag-frame {
+  border-style: dashed;
+}
+.scm-tag-err {
+  color: var(--sys-red);
+  border-color: var(--sys-red);
+}
+@media (max-width: 720px) {
+  .scm-picker-list.scm-step-list button {
+    grid-template-columns: 26px 1fr;
+  }
+  .scm-step-label,
+  .scm-step-tags {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* the variants under a scenario in the picker */
+.scm-picker-row {
+  display: flex;
+  align-items: flex-start;
+}
+.scm-picker-row > button[role='treeitem'] {
+  flex: 1;
+  min-width: 0;
+}
+.scm-picker-list button.scm-picker-twist {
+  display: flex;
+  width: 26px;
+  flex: none;
+  padding: 9px 4px;
+  color: var(--muted);
+}
+.scm-picker-variants {
+  margin: 0 0 4px 34px !important;
+  border-left: 1px solid var(--line);
+  padding-left: 6px !important;
+}
+.scm-picker-variants .scm-picker-name {
+  font-weight: 500;
+  font-size: 13px;
+}
+.scm-picker-variants button.err .scm-picker-name {
+  color: var(--sys-red);
+}
+.scm-picker-list button[aria-current='true'] .scm-picker-name {
+  color: var(--sys-focus);
+}
+
+/* The view Logic: an activity diagram with swimlanes beside the code, line by line (ScenarioMapPage.jsx, LogicCanvas). */
+.scm-logic text {
+  font-size: 12px;
+  fill: var(--ink);
+}
+.scm-codecol {
+  fill: var(--sys-card);
+  stroke: var(--line);
+}
+.scm-swim rect:first-child {
+  fill: var(--sys-canvas);
+  stroke: var(--sys-grid);
+  stroke-width: 1;
+}
+.scm-swim.odd rect:first-child {
+  fill: var(--sys-card-soft);
+}
+.scm-swim-head {
+  cursor: pointer;
+}
+.scm-swim-head rect {
+  fill: var(--sys-card);
+  stroke: var(--sys-grid);
+}
+.scm-swim-head:hover rect {
+  fill: var(--sys-focus-bg);
+}
+.scm-logic .scm-lane-name {
+  font-size: 13px;
+  font-weight: 650;
+}
+.scm-logic .scm-lane-kind {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-band {
+  fill: var(--sys-focus-bg);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.scm-band.now {
+  fill: var(--sys-hi);
+  opacity: 0.8;
+}
+.scm-codeline {
+  cursor: pointer;
+}
+.scm-codeline .scm-hit {
+  fill: transparent;
+}
+.scm-codeline:hover .scm-hit,
+.scm-codeline.picked .scm-hit {
+  fill: var(--sys-focus-bg);
+}
+.scm-logic .scm-codeno {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-logic .scm-codetext {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.scm-logic .scm-codefile {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  fill: var(--sys-focus);
+}
+.scm-codeline.now .scm-codetext,
+.scm-codeline.now .scm-codeno {
+  font-weight: 700;
+}
+.scm-codeline.err .scm-codetext {
+  fill: var(--sys-red);
+}
+.scm-codeline.dim,
+.scm-ln.dim,
+.scm-ledge.dim,
+.scm-lframe.dim {
+  opacity: 0.38;
+}
+.scm-ledge path {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.4;
+}
+.scm-ledge text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-ledge.err path {
+  stroke: var(--sys-red);
+  stroke-width: 2;
+}
+.scm-ledge.err text {
+  fill: var(--sys-red);
+}
+.scm-head-err {
+  fill: var(--sys-red);
+}
+.scm-ln {
+  cursor: pointer;
+}
+.scm-ln rect,
+.scm-ln path {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.2;
+}
+.scm-ln-start {
+  fill: var(--ink);
+  cursor: default;
+}
+.scm-ln-if path {
+  fill: var(--sys-card-soft);
+}
+.scm-ln-merge path {
+  fill: var(--sys-card-soft);
+}
+.scm-ln .scm-bar {
+  fill: var(--ink);
+  stroke: none;
+}
+.scm-logic .scm-bar-label,
+.scm-logic .scm-ln-to {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-logic .scm-ln-to {
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.scm-ln path.scm-rake {
+  fill: none;
+  stroke: var(--muted);
+}
+.scm-ln .scm-final {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.scm-ln .scm-final-dot {
+  fill: var(--ink);
+}
+.scm-ln.bad rect {
+  stroke: var(--sys-red);
+}
+.scm-ln.bad .scm-final {
+  stroke: var(--sys-red);
+}
+.scm-ln.bad .scm-final-dot,
+.scm-ln.bad text {
+  fill: var(--sys-red);
+}
+.scm-ln.err rect,
+.scm-ln.err path:not(.scm-rake) {
+  stroke: var(--sys-red);
+  stroke-width: 2;
+}
+.scm-ln.hover rect,
+.scm-ln.hover path:not(.scm-rake) {
+  stroke: var(--sys-focus);
+}
+.scm-ln.now rect,
+.scm-ln.now path:not(.scm-rake) {
+  fill: var(--sys-hi);
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.scm-ln.picked rect,
+.scm-ln.picked path:not(.scm-rake) {
+  stroke: var(--sys-focus);
+  stroke-width: 2.6;
+}
+.scm-lframe rect {
+  fill: none;
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.2;
+}
+.scm-lframe path {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+}
+.scm-lframe-tx rect {
+  stroke-dasharray: 6 4;
+  stroke: var(--sys-plan);
+}
+.scm-lframe-tx path {
+  stroke: var(--sys-plan);
+  fill: var(--sys-planbg);
+}
+.scm-logic .scm-lframe text {
+  font-size: 11px;
+  font-weight: 650;
+}
+.scm-nologic {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+/* a level or view that is not there now: greyed, its tip says why (aria-disabled keeps the tip on hover) */
+.scm-segmented button[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}

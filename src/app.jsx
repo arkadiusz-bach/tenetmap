@@ -78,6 +78,7 @@ import ProjectsPage from './projects/ProjectsPage.jsx';
 import ProjectOverview from './projects/ProjectOverview.jsx';
 import CyclesPage from './projects/CyclesPage.jsx';
 import WikiPage from './knowledge/WikiPage.jsx';
+import ScenarioMapPage from './ScenarioMapPage.jsx';
 import ElementKnowledge from './knowledge/ElementKnowledge.jsx';
 
 const ATLAS_PAGES = ['atlas-artifacts', 'atlas-wiki', 'atlas-tree', 'atlas-graphs', 'atlas-memory', 'atlas-commits'];
@@ -975,7 +976,7 @@ function App() {
         onMcp={shellActions.openMcp}
       />
       {menu && <button className="mobile-shade" onClick={() => setMenu(false)} aria-label={t('Close the menu')} />}
-      <div className={'shell' + (ATLAS_PAGES.includes(page) ? ' atlas-fullbleed' : '')}>
+      <div className={'shell' + (ATLAS_PAGES.includes(page) || page === 'scenario-map' ? ' atlas-fullbleed' : '')}>
         {/* An empty workspace on the System shows the way to the first project in place of the page and its bar. */}
         {!(emptyWorkspace && page === 'system') && (
           <div className="topbar">
@@ -1103,6 +1104,7 @@ function App() {
               {page === 'triage' && <TriagePage {...pageProps} />}
               {page === 'cycles' && <CyclesPage {...pageProps} />}
               {page === 'kb' && <WikiPage {...pageProps} />}
+              {page === 'scenario-map' && <ScenarioMapPage {...pageProps} />}
               {page === 'board' && (
                 <section className="listboard">
                   <TaskBoard {...pageProps} tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
