@@ -150,6 +150,8 @@ The level **Code** is the **Logic** of a scenario, its only view there (Map and 
 
 The current step lights its nodes, an error variant draws its branch in red and dims what it does not pass, and a click on a node or a line of code shows the node with its code and steps. A scenario without `logic` shows a message instead.
 
+The look of the scenario map is decided by Tenetmap, not by the agent, and is bound by the assumptions of the group *Mapa scenariuszy (System)* in the project `tenetmap` (`get_rules` with the ids `zs-*`), each guarded by a test of the same name in `tests/scenarioRules.test.mjs`. In short: one C4 canvas with the levels Context, Containers, Components and Code (`zs-c4-poziomy`); only the general relations without a scenario (`zs-krawedzie`); an automatic layout (`zs-uklad`) with few crossings and a bridge on each (`zs-przeciecia`); the scenario chosen in its window (`zs-wybor-scenariusza`) and its steps in theirs (`zs-kroki`); as many step numbers as fit, the rest in +n (`zs-numery`); a second click hides the panel at once (`zs-panel`); only the views Map and Sequence (`zs-widoki`); the code level is the Logic of a scenario only (`zs-kod-logika`, `zs-logika-diagram`); the wheel zooms round the pointer (`zs-zoom`); the state is in the address (`zs-stan-w-adresie`). Change such an assumption through a draft the owner approves before changing its test or the code.
+
 The owner makes the same change by hand: the panel of an element in the System view has **Edit**, a form with the texts and the states of the element. Saving it sends one `update` of that element and opens the draft for a decision.
 
 ## Connecting a project repository

@@ -152,6 +152,8 @@ Poziom **Kod** to **Logika** scenariusza, jedyny widok na nim (Mapa i Sekwencja 
 
 Bieżący krok podświetla swoje węzły, wariant błędu rysuje swoją gałąź na czerwono i przygasza to, przez co nie przechodzi, a klik w węzeł albo wiersz kodu pokazuje węzeł z jego kodem i krokami. Scenariusz bez `logic` pokazuje zamiast tego komunikat.
 
+Wygląd mapy scenariuszy ustala Tenetmap, nie agent, i wiążą go założenia grupy *Mapa scenariuszy (System)* w projekcie `tenetmap` (`get_rules` z identyfikatorami `zs-*`), każde pilnowane testem o tej samej nazwie w `tests/scenarioRules.test.mjs`. W skrócie: jedno płótno C4 z poziomami Kontekst, Kontenery, Komponenty i Kod (`zs-c4-poziomy`); bez scenariusza tylko relacje ogólne (`zs-krawedzie`); automatyczny układ (`zs-uklad`) z najmniejszą liczbą przecięć i mostem na każdym (`zs-przeciecia`); scenariusz wybierany w oknie (`zs-wybor-scenariusza`), a kroki w swoim (`zs-kroki`); tyle numerów kroków, ile się zmieści, reszta w +n (`zs-numery`); drugi klik od razu chowa panel (`zs-panel`); tylko widoki Mapa i Sekwencja (`zs-widoki`); poziom Kod to wyłącznie Logika scenariusza (`zs-kod-logika`, `zs-logika-diagram`); rolka powiększa wokół kursora (`zs-zoom`); stan jest w adresie (`zs-stan-w-adresie`). Takie założenie zmienia się szkicem zatwierdzonym przez właściciela, zanim zmieni się jego test albo kod.
+
 Właściciel robi tę samą zmianę ręcznie: panel elementu w widoku System ma akcję **Edytuj**, czyli formularz z tekstami i stanami elementu. Zapis wysyła jedno `update` tego elementu i otwiera szkic do decyzji.
 
 ## Podłączenie repozytorium projektu
