@@ -4,8 +4,8 @@
 //	tenetmap-logic gen   --root [NAME=]DIR … [--include P,…] [--no-tests] [--model UNITS.json] [--out FILE]
 //	tenetmap-logic check --root [NAME=]DIR … [--include P,…] [--no-tests] [--model UNITS.json] [--strict]
 //
-// gen prints {scenarios: {ID: {lanes, nodes}}, symbols: {Class.method: {file, line}}}; the lines are counted from the
-// code on each run. check reports the problems of the annotations, the branches no annotation stands for and, with a
+// gen prints {scenarios: {ID: {lanes, nodes}}, symbols: {Class.method: {file, line}}, defs: …}; the lines are counted
+// from the code on each run, defs (with --model) for every code item of the model and its methods, annotated or not. check reports the problems of the annotations, the branches no annotation stands for and, with a
 // model, every difference between the logic the model stores and the logic generated now; it exits with 1 on an error
 // (with --strict on a warning too). The format: docs/logic-from-annotations.md.
 package main
@@ -92,6 +92,21 @@ func run(args []string) int {
 		}
 	}
 	res := logicgen.Generate(files, elements)
+	if *modelPath != "" {
+		// the lines of every code item of the model and its methods, annotated or not, from the code of the first root
+		items, err := logicgen.ReadCode(*modelPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
+		_, dir, named := strings.Cut(roots[0], "=")
+		if !named {
+			dir = roots[0]
+		}
+		var probs []logicgen.Problem
+		res.Defs, probs = logicgen.Defs(dir, items)
+		res.Problems = append(res.Problems, probs...)
+	}
 	if args[0] == "gen" {
 		for _, p := range res.Problems {
 			if p.Error {

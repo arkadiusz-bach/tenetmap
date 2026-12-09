@@ -32,6 +32,21 @@ annotations carry what no parser knows (the business name of a step, the questio
 of the scenario a branch is, the steps of the sequence it belongs to) and leave to the code what the code knows (the
 line, its text, the file).
 
+### Decision (2026-12-09): the annotations stay in the code
+
+The owner chose the annotations inline, all of them in `@logic` comments. A separate file beside the code (a
+sidecar, e.g. `service.logic.yaml` anchored by the symbol of a function and a pattern of a line) and a hybrid (short
+anchors in the code, the steps, variants and labels in a sidecar) were weighed and turned down:
+
+- **Anchoring the branches.** A sidecar has to point at "this `if`" by a pattern of its condition or by its number in
+  the function. A changed condition or a new `if` above it breaks the anchor or, worse, moves it silently onto another
+  branch. An inline annotation stands on its line and moves with it, and the nesting comes from the indentation.
+- **Drift.** An agent that changes a function sees the comment above the line it changes, not a second file; a review
+  of the change shows the logic beside the code. With a sidecar the check finds the drift only afterwards.
+- The cost is about one line of annotation for every 5–10 lines of the code of a scenario's path (Tenetmap's own
+  annotated functions: 114 annotations for 1180 lines of code; the test shop, where almost every line is a step: 39
+  for 98), close to ordinary explaining comments.
+
 ## The format
 
 An annotation is a comment that starts with `@logic`. Any comment opener works: `//`, `#`, `--`, `/* … */`, `;`, `%`,
@@ -172,7 +187,9 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
      indentation; a block that only passes an error on, `return …err`, `raise`, `throw`, does not count; `@logic ignore`
      silences it);
    - with `--model`, each difference between the logic the model stores and the logic generated now, e.g.
-     `nodes[0].line: 32 → 25`.
+     `nodes[0].line: 32 → 25`; and each class, function or method of the model's code level that no line of the code
+     declares any more. gen gives with `--model` the line declaring every one of them (`defs`), annotated or not, so the
+     code level never keeps a line from an older build of the model.
    It exits with 1 on an error, with `--strict` on a warning too.
 3. **Pre-commit and CI.** `tenetmap-logic check --root <code> --model <model> --strict` in the hook and in CI; a test of
    the repository does the same for the test shop (`TestShopModelStoresTheGeneratedLogic`), so a change of the code

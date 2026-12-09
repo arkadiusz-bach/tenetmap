@@ -63,9 +63,11 @@ type Contract struct {
 type Result struct {
 	Scenarios map[string]Logic  `json:"scenarios"`
 	Symbols   map[string]Symbol `json:"symbols"`
-	Entries   []Contract        `json:"entries,omitempty"`
-	Calls     []Contract        `json:"calls,omitempty"`
-	Problems  []Problem         `json:"-"`
+	// Defs: with a model, the line declaring each of its code items and their methods, annotated or not (Defs)
+	Defs     map[string]Symbol `json:"defs,omitempty"`
+	Entries  []Contract        `json:"entries,omitempty"`
+	Calls    []Contract        `json:"calls,omitempty"`
+	Problems []Problem         `json:"-"`
 }
 
 // Element is an element of the code level of the model, which a lane can stand for.
