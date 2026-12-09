@@ -221,8 +221,6 @@ func UnitsDraft(ctx context.Context, projectID string, proposalID, version any) 
 	units := ElementsToUnits(List(proposed, "nodes"), List(proposed, "edges"))
 	if units == nil {
 		units = ojson.NewObject()
-	} else {
-		units.Set("features", productFeatures(List(proposed, "nodes")))
 	}
 	summary := draftSummary(p, touched)
 	summary.Set("latest", latest.Value("version"))

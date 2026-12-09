@@ -209,9 +209,6 @@ func keepMissingParts(units py.Dict, data py.Dict) (py.Dict, []any) {
 	out := ojson.Clone(units).(py.Dict)
 	kept := []any{}
 	for _, key := range current.Keys() {
-		if key == "features" { // the product functions of the map, lent to the model
-			continue
-		}
 		if v, has := out.Get(key); !has || v == nil {
 			out.Set(key, ojson.Clone(current.Value(key)))
 			kept = append(kept, key)

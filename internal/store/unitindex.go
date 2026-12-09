@@ -43,7 +43,7 @@ var UnitKinds = []string{UnitService, UnitAssumption, UnitProcess, UnitThread, U
 // unitStructure are the keys of an element that hold other elements or say where it stands. A change of the element's
 // own fields never names them: elements below it are added, removed and moved one by one.
 var unitStructure = map[string][]string{
-	UnitSystem:     {"services", "functions", "sync", "exchanges", "scenarios", "features"},
+	UnitSystem:     {"services", "functions", "sync", "exchanges", "scenarios"},
 	UnitService:    {"id", "procs", "as"},
 	UnitAssumption: {"id"},
 	UnitProcess:    {"id", "threads"},

@@ -221,22 +221,6 @@ test('assumptions of the project from the map keep their status and filter by it
   assert.deepEqual(why.map((r) => r.id), ['z-a']);
 });
 
-test('product functions of the map are linked to System addresses or wait to be assigned', async () => {
-  const { featureLinks } = await import('../src/system.mjs');
-  const links = featureLinks({
-    features: [
-      { id: 'pr', label: 'Tasks', type: 'group', path: [] },
-      { id: 'pr-claim', label: 'Claim', type: 'action', path: ['Tasks'], system: ['f-claim', 'u-srv'] },
-      { id: 'pr-board', label: 'Board', type: 'action', path: ['Tasks'], system: [] },
-      { id: 'pr-q', label: 'Questions', type: 'action', path: ['Tasks'], system: null },
-    ],
-  });
-  assert.deepEqual(links.unassigned.map((f) => f.id), ['pr-board', 'pr-q']);
-  assert.deepEqual(links.byAddress.get('f-claim').map((f) => f.id), ['pr-claim']);
-  assert.equal(links.total, 3);
-  assert.deepEqual(featureLinks({}).unassigned, []);
-});
-
 test('every assumption row has its own key, and a project one carries its reason and decision', () => {
   const mapped = structuredClone(units);
   mapped.project.assumptions = [
@@ -291,7 +275,7 @@ test('a product function is linked to a service, a function or a step, found by 
 });
 
 test('new assumptions go into a collection of the project or a group inside it', async () => {
-  const { assumptionPlaces, featureGroups } = await import('../src/systemEdit.mjs');
+  const { assumptionPlaces } = await import('../src/systemEdit.mjs');
   const nodes = [
     { id: 'hub', label: 'Założenia', type: 'group', parent: null },
     { id: 'tech', label: 'Technika', type: 'group', parent: 'hub' },
@@ -299,8 +283,6 @@ test('new assumptions go into a collection of the project or a group inside it',
     { id: 'app', label: 'Aplikacja', type: 'group', parent: null },
   ];
   assert.deepEqual(assumptionPlaces(nodes), [{ id: 'hub', path: 'Założenia' }, { id: 'tech', path: 'Założenia › Technika' }]);
-  assert.deepEqual(featureGroups([{ id: 'g', type: 'group', label: 'Share', path: ['App'] }, { id: 'f', type: 'action', label: 'x', path: [] }]),
-    [{ id: 'g', path: 'App › Share' }]);
 });
 
 test('the history is filtered by an element, a person and a period', async () => {

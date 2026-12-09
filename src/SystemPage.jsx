@@ -1,15 +1,15 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, History, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, History, Info, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
   tasksAt, threadOf, threadsOf, unbuiltList, unitAnchor, unitItem, verificationList,
-  unitParents, unitPlaces, unitQuestions, withUnitPlaces, workPeople,
-  assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, featureLinks, findTargets, systemTargets, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
+  unitPlaces, unitQuestions, withUnitPlaces, workPeople,
+  assumptionTags, assumptionsMarkdown, changeLines, leadText, draftMarks, filterAssumptions, stepAddress, groupAssumptions, inScope, readFilters, scopeChoices, writeFilters,
   wrapWords,
 } from './system.mjs';
 import { WORK_LENSES, mergeWork, workIndex, workLens, workMarks } from './workMarks.mjs';
@@ -17,7 +17,7 @@ import { WorkLens, WorkLensMenu, WorkMarks } from './WorkMarks.jsx';
 import { initials } from './team.mjs';
 import SystemTree from './SystemTree.jsx';
 import { enterMarkAt } from './systemTree.mjs';
-import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor, FeatureEditor } from './SystemEdit.jsx';
+import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
@@ -878,7 +878,6 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const route = useSystemRoute();
   const [open, setOpen] = useState(() => new Set(['root', 'u:srv']));
-  const hasFeatures = (data?.units?.features || []).length > 0;
   const c = counts(ix);
   const cur = active ? route : null;
   // A model the System map draws (src/SystemSection.jsx): the item System opens the map, which holds the structure,
@@ -978,7 +977,6 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
         </section>
       )}
       {!map && item('relations', ArrowLeftRight, t('Relations'), c.exchanges)}
-      {hasFeatures && item('features', Layers, t('Product functions'), featureLinks(data.units).unassigned.length)}
       <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
@@ -1216,11 +1214,6 @@ function AssumptionDetails({ ix, pid, revision, a, tasks, onOpenTask, onSelect, 
 function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect, onOpenTask, onCreateTask, busy, onEditAssumption, onEditElement, onEditFields, extras }) {
   const size = usePanelWidth();
   const e = (sel && describe(ix, sel)) || page;
-  const featuresAt = useMemo(() => featureLinks(ix.units).byAddress, [ix]);
-  // The product functions an element carries out: its own links and those of the places above it.
-  const features = e.address
-    ? [...new Map([e.address, ...unitParents(ix, e.address)].flatMap((a) => (featuresAt.get(a) || []).map((f) => [f.id, f]))).values()]
-    : [];
   const [form, setForm] = useState(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -1467,17 +1460,6 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           <div className="sys-as zal">{CHECKS[e.check]}</div>
         </>
       )}
-      {features.length > 0 && (
-        <>
-          <h5>{t('Product functions')}</h5>
-          {features.map((f) => (
-            <div key={f.id} className="sys-as">
-              {f.label}
-              <small>{f.path.join(' › ')}</small>
-            </div>
-          ))}
-        </>
-      )}
       {extras && e.address && /^[uftkxws]-/.test(e.address) && extras(e.address, 'element')}
       {e.address && /^[uftkxws]-/.test(e.address) && revision != null && (
         <details className="sys-history-box">
@@ -1565,102 +1547,6 @@ function StepWindow({ title, steps, sel, win, setWin, onPick }) {
         ))}
       </ol>
     </div>
-  );
-}
-
-// ---------- the link of a product function to the System, chosen on the page of product functions
-const TARGET_KINDS = { service: t('Service'), function: t('Function'), step: t('Step') };
-
-async function proposeFeatureLink(body) {
-  const res = await fetch('/api/feature/link', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) throw Error(data.error || t('Connection error.'));
-  return data;
-}
-
-function FeatureLink({ pid, f, targets, name, onDraft }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const root = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const key = (ev) => {
-      if (ev.key === 'Escape') {
-        ev.stopPropagation();
-        setOpen(false);
-      }
-    };
-    const down = (ev) => {
-      if (!root.current?.contains(ev.target)) setOpen(false);
-    };
-    addEventListener('keydown', key, true);
-    addEventListener('pointerdown', down, true);
-    return () => {
-      removeEventListener('keydown', key, true);
-      removeEventListener('pointerdown', down, true);
-    };
-  }, [open]);
-  const linked = (f.system || []).length > 0;
-  const save = async (system) => {
-    setBusy(true);
-    setError('');
-    try {
-      const reason = system.length
-        ? t('Link the product function {name} to {target}', { name: f.label, target: system.map(name).join(', ') })
-        : t('Unlink the product function {name} from the System', { name: f.label });
-      const draft = await proposeFeatureLink({ project_id: pid, id: f.id, system, reason });
-      setOpen(false);
-      setQuery('');
-      onDraft(draft);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const hits = open ? findTargets(targets, query) : [];
-  return (
-    <span className="sys-flink" ref={root}>
-      <button type="button" className={'btn small' + (open ? ' active' : '')} disabled={busy} aria-expanded={open}
-        onClick={() => setOpen(!open)}>
-        <Link2 size={14} />{linked ? t('Change the link') : t('Assign to…')}
-      </button>
-      {linked && (
-        <button type="button" className="btn small" disabled={busy} onClick={() => save([])} title={t('Unlink from the System')}
-          aria-label={t('Unlink from the System')}>
-          <Unlink size={14} />
-        </button>
-      )}
-      {error && <span className="sys-flink-err" role="alert">{error}</span>}
-      {open && (
-        <div className="sys-flink-pop">
-          <label className="sys-flink-search">
-            <Search size={14} />
-            <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)}
-              placeholder={t('Service, function or step')} aria-label={t('Find an element of the System')} />
-          </label>
-          <ul role="listbox" aria-label={t('Elements of the System')}>
-            {hits.map((x) => (
-              <li key={x.address}>
-                <button type="button" disabled={busy} className={(f.system || []).includes(x.address) ? 'cur' : ''}
-                  onClick={() => save([x.address])}>
-                  <span className="sys-flink-kind">{TARGET_KINDS[x.kind]}</span>
-                  <span className="sys-flink-title">{x.title}{x.where && <small>{x.where}</small>}</span>
-                </button>
-              </li>
-            ))}
-            {!hits.length && <li className="sys-none">{t('No element of the System matches.')}</li>}
-          </ul>
-          <p className="sys-flink-note">{t('The choice makes a draft of the map, which opens for a decision.')}</p>
-        </div>
-      )}
-    </span>
   );
 }
 
@@ -1832,7 +1718,7 @@ function DraftChanges({ ix, changes, onPick }) {
 
 // ---------- the page
 export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate, elementExtras = null }) {
-  // The open editor: of an assumption or a product function (T-28), {kind, node} or {kind, f}; of the assumptions or
+  // The open editor: of an assumption (T-28), {kind, node}; of the assumptions or
   // the fields of an element of the System, {kind, address}; null when closed.
   const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
@@ -2181,63 +2067,6 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       steps: [],
       page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
     };
-  } else if (route === 'features') {
-    const links = featureLinks(data.units);
-    const name = (address) => describe(ix, address)?.title || address;
-    const targets = systemTargets(ix);
-    const onDraft = (d) => {
-      forgetUnits(pid);
-      setDraft({ pid, id: d.id, version: null });
-    };
-    const row = (f) => (
-      <tr key={f.id}>
-        <td>{f.label}<small className="sys-where">{f.id}</small></td>
-        <td>{f.path.join(' › ')}</td>
-        <td className="sys-tags">
-          {(f.system || []).map((a) => (
-            <a key={a} className="sys-chip" href={'#' + (describe(ix, a)?.open || 'overview')}
-              onClick={(ev) => { ev.preventDefault(); selectAt(a, describe(ix, a)?.open); }}>{name(a)}</a>
-          ))}
-        </td>
-        <td className="sys-flink-cell">
-          {!data.proposal && <FeatureLink pid={pid} f={f} targets={targets} name={name} onDraft={onDraft} />}
-          {canEdit && (
-            <button type="button" className="btn small" title={t('Edit the product function')} aria-label={t('Edit the product function')}
-              onClick={() => setEdit({ kind: 'feature', f })}><Pencil size={14} /></button>
-          )}
-        </td>
-      </tr>
-    );
-    pg = {
-      title: t('Product functions'),
-      tools: canEdit && (
-        <div className="sys-edit-open">
-          <button type="button" className="btn small primary" onClick={() => setEdit({ kind: 'feature', f: null })}>
-            <Plus size={14} /> {t('New product function')}
-          </button>
-        </div>
-      ),
-      lead: t('The steps and groups of the map that say what the product does. Each is linked to the services, functions or steps of the System that carry it out; the ones without a link wait to be assigned. A link is a change of the map: the field unit.system of the element.'),
-      body: (
-        <>
-          <div className="sys-sec"><h2>{t('To assign')}</h2><span>{t('{count} without a place in the System', { count: links.unassigned.length })}</span></div>
-          <table className="sys-table">
-            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th><th>{t('Link')}</th></tr></thead>
-            <tbody>
-              {links.unassigned.map(row)}
-              {!links.unassigned.length && <tr><td colSpan={4} className="sys-none">{t('Every function of the product has its place in the System.')}</td></tr>}
-            </tbody>
-          </table>
-          <div className="sys-sec"><h2>{t('Assigned')}</h2><span>{t('{count} linked', { count: links.assigned.length })}</span></div>
-          <table className="sys-table">
-            <thead><tr><th>{t('Function of the product')}</th><th>{t('Group')}</th><th>{t('In the System')}</th><th>{t('Link')}</th></tr></thead>
-            <tbody>{links.assigned.map(row)}</tbody>
-          </table>
-        </>
-      ),
-      steps: [],
-      page: listPage('features', t('Product functions'), t('What the product does, from the map, and where it lives in the System.'), t('Page')),
-    };
   } else if (route === 'history') {
     pg = {
       title: t('History of the project'),
@@ -2451,9 +2280,6 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       )}
       {edit?.kind === 'element' && (
         <ElementAssumptionsEditor project={project} address={edit.address} title={edit.title} onDraft={editDraft} onClose={() => setEdit(null)} />
-      )}
-      {edit?.kind === 'feature' && (
-        <FeatureEditor project={project} features={data.units.features} f={edit.f} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       {edit?.kind === 'fields' && (
         <ElementFieldsEditor pid={pid} ix={ix} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}

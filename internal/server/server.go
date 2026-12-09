@@ -1097,16 +1097,6 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		result, err = store.Propose(ctx, field(d, "project_id"), field(d, "base_revision"), field(d, "operations"),
 			ownerName(ctx), field(d, "reason"), store.ProposeArgs{ProposalID: d.Value("proposal_id"),
 				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true})
-	case "/api/feature/link":
-		// The page of product functions: link one function to elements of the System, or unlink it, by a draft.
-		addresses := []string{}
-		if list, ok := d.Value("system").([]any); ok {
-			for _, a := range list {
-				addresses = append(addresses, py.Str(a))
-			}
-		}
-		result, err = store.ProposeFeatureLink(ctx, py.Str(field(d, "project_id")), py.Str(field(d, "id")), addresses,
-			ownerName(ctx), getOr(d, "reason", ""))
 	case "/api/project/delete":
 		project := field(d, "project_id")
 		result, err = store.DeleteProject(ctx, project, field(d, "expected_revision"), field(d, "confirmed_name"))

@@ -11,7 +11,7 @@ const units = {
 };
 
 test('the kept pages of the old System view stay pages of their own', () => {
-  assert.deepEqual(KEPT_ROUTES, ['assumptions', 'verification', 'proposals', 'history', 'features']);
+  assert.deepEqual(KEPT_ROUTES, ['assumptions', 'verification', 'proposals', 'history']);
   for (const route of KEPT_ROUTES) assert.equal(mapTarget(route, units), null, route);
 });
 

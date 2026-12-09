@@ -1319,10 +1319,7 @@ button.sys-as.clk:hover {
   margin-left: auto;
 }
 
-/* the link of a product function: a button, an unlink button and a search of the System under them */
-.sys-flink-cell {
-  white-space: nowrap;
-}
+/* a link button with a pop-up under it (SystemTree, SystemEdit) */
 .sys-flink {
   position: relative;
   display: inline-flex;
@@ -1332,14 +1329,6 @@ button.sys-as.clk:hover {
 .sys-flink .btn.small {
   min-height: 28px;
   padding: 4px 9px;
-}
-.sys-flink-err {
-  color: #bc4452;
-  font-size: 12px;
-  white-space: normal;
-}
-:root[data-theme='dark'] .sys-flink-err {
-  color: #ffb3be;
 }
 .sys-flink-pop {
   position: absolute;
@@ -1353,26 +1342,6 @@ button.sys-as.clk:hover {
   border-radius: 8px;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
   white-space: normal;
-}
-.sys-flink-search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--muted);
-}
-.sys-flink-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  padding: 7px 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
 }
 .sys-flink-pop ul {
   list-style: none;
@@ -1402,19 +1371,6 @@ button.sys-as.clk:hover {
 }
 .sys-flink-pop li > button.cur {
   box-shadow: inset 3px 0 0 var(--accent);
-}
-.sys-flink-kind {
-  flex: none;
-  width: 112px;
-  color: var(--muted);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.sys-flink-title small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
 }
 .sys-flink-note {
   margin: 6px 2px 0;

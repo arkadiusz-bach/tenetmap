@@ -21,7 +21,7 @@ function useHash() {
 }
 
 // The section System (src/systemSection.mjs): the System map for a project whose model draws it, the kept pages of
-// the old System view (assumptions, drafts, history, product functions) by their routes, and the old view whole for
+// the old System view (assumptions, verification, drafts, history) by their routes, and the old view whole for
 // a project without the new model. An old address of Architecture (#overview, #u-…, #f-…, #w-…) opens the map at the
 // element or scenario it named, and the hash goes. onMode tells the app whether the map shows (it then takes the
 // whole area).

@@ -1,13 +1,14 @@
 // The section System of a project (src/SystemSection.jsx): the System map (src/ScenarioMapPage.jsx) in place of the
 // old Architecture, for a project whose model draws it (hasScenarioMap), with the pages of the old System view that
-// are not Architecture: the assumptions, the drafts and their history, the product functions. A project without the
+// are not Architecture: the assumptions, the verification, the drafts and their history. A project without the
 // new model keeps the old System view whole until it is described anew.
 //
 // Everything here is pure, so tests/systemSection.test.mjs checks it without a browser.
 
 // The routes of the old System view (src/system.mjs, routeOf) that stay pages of their own in the section: the
-// pages of Knowledge and changes in the menu (src/SystemPage.jsx, SystemNav) and the product functions.
-export const KEPT_ROUTES = ['assumptions', 'verification', 'proposals', 'history', 'features'];
+// pages of Knowledge and changes in the menu (src/SystemPage.jsx, SystemNav). The product functions are scenarios of
+// the map now (TEN-77, internal/store/featurescenarios.go).
+export const KEPT_ROUTES = ['assumptions', 'verification', 'proposals', 'history'];
 
 // Where an address of the old System view goes on the map: null when it stays a page of the old view, otherwise the
 // state of the map it opens ({} the map as it is; scenario, the scenario; el, an element shown in the panel, with the

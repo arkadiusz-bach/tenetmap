@@ -21,13 +21,6 @@ export function assumptionPlaces(nodes) {
   return out;
 }
 
-/** The groups of product functions, with their paths, from the features the System lists. */
-export function featureGroups(features) {
-  return (features || [])
-    .filter((f) => f.type === 'group')
-    .map((f) => ({ id: f.id, path: [...(f.path || []), f.label].join(' › ') }));
-}
-
 /** A free place for a new node among `nodes`: rows of three cards, clear of the ones already there. */
 export function freePosition(nodes) {
   for (let i = 0; ; i++) {

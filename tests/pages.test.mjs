@@ -147,11 +147,12 @@ test('an element opens at its place of the System, and one the map does not hold
   assert.equal(elementRoute(project, 'p-srv'), 'u-srv');
   assert.equal(elementRoute(project, 'x-call'), 'x-call');
   assert.equal(elementRoute(project, 'system'), 'overview');
-  // An assumption of the project on the Assumptions page, selected; any other element of the map with the product
-  // functions, also one whose id looks like an address.
+  // An assumption of the project on the Assumptions page, selected; any other element of the map, a product function
+  // of the old map, at the scenario fp-<its top group> of the System map (TEN-77), also one whose id looks like an
+  // address.
   assert.equal(elementRoute(project, 'r-audit'), 'assumptions?sel=as%3Ar-audit');
-  assert.equal(elementRoute(project, 'f-checkout'), 'features');
-  assert.equal(elementRoute(project, 'e-old'), 'features');
+  assert.equal(elementRoute(project, 'f-checkout'), 'w-fp-f-checkout');
+  assert.equal(elementRoute(project, 'e-old'), 'w-fp-f-checkout');
   // An element the map does not hold: nothing to open, in either form, and no link at all.
   assert.equal(elementRoute(project, 'gone'), null);
   assert.equal(elementRoute(project, 'unit:u-gone'), null);
@@ -160,7 +161,7 @@ test('an element opens at its place of the System, and one the map does not hold
   const apart = { nodes: [{ id: 'pay', type: 'action', label: 'Pay' }], edges: [] };
   assert.equal(elementRoute(apart, 'unit:u-srv'), 'u-srv');
   assert.equal(elementRoute(apart, 'u-srv'), null);
-  assert.equal(elementRoute(apart, 'pay'), 'features');
+  assert.equal(elementRoute(apart, 'pay'), 'w-fp-pay');
 });
 
 test('the System opens at a place as one new entry of the browser\'s history', () => {

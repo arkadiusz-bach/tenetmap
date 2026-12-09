@@ -260,7 +260,8 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 // are the assumptions of the map; ones the model brought itself (P1… before the System moved into the map) stay as
 // earlier_assumptions, and the ones the map lent to the model (from: map) are not stored again.
 func rootUnit(units py.Dict) py.Dict {
-	// features are the product functions of the map, which get_units lends to the model; they live on the map.
+	// features were the product functions of the old map, which get_units lent to the model until they became scenarios
+	// (TEN-77); a model that still sends them does not write them.
 	unit := without(units, "services", "functions", "sync", "exchanges", "scenarios", "features")
 	project, ok := unit.Value("project").(py.Dict)
 	if !ok {
@@ -827,45 +828,3 @@ func IsSystemAddress(data py.Dict, address string) bool {
 	return false
 }
 
-// ProposeFeatureLink is the owner's link of one product function to elements of the System, from the page of
-// product functions: a draft of the map that sets the field unit.system of that element, or removes it when the
-// list is empty. The draft waits for a decision like any other; the other fields of unit stay as they are.
-func ProposeFeatureLink(ctx context.Context, projectID, id string, addresses []string, actor, reason any) (py.Dict, error) {
-	data, err := MapData(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	var feature py.Dict
-	for _, f := range Dicts(productFeatures(List(data, "nodes"))) {
-		if Str(f, "id") == id && Str(f, "type") != "group" {
-			feature = Item(Index(List(data, "nodes")), id)
-		}
-	}
-	if feature == nil {
-		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": id})
-	}
-	list := []any{}
-	seen := map[string]bool{}
-	for _, address := range addresses {
-		if seen[address] {
-			continue
-		}
-		if !IsSystemAddress(data, address) {
-			return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": address})
-		}
-		seen[address] = true
-		list = append(list, address)
-	}
-	unit := unitOf(feature)
-	if len(list) > 0 {
-		unit.Set("system", list)
-	} else {
-		unit.Delete("system")
-	}
-	var value any = unit
-	if unit.Len() == 0 {
-		value = nil
-	}
-	ops := []any{py.NewDict("op", "update", "kind", "node", "id", id, "values", py.NewDict("unit", value))}
-	return Propose(ctx, projectID, data.Value("revision"), ops, actor, reason, ProposeArgs{UI: true})
-}
