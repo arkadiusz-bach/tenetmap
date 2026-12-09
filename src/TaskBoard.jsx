@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Check, Columns3, Ellipsis, Gauge, Keyboard, List, ListTodo, Search, SearchX, Trash2, Undo2, X } from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor.jsx';
+import { WorkBoard } from './TaskPanel.jsx';
+import { TaskGraph } from './TaskGraph.jsx';
 import { language, t, tn } from './i18n.mjs';
 import { loadStored, saveStored } from './stored.mjs';
 import { openAgentMentions, openQuestions } from './team.mjs';
@@ -318,12 +320,13 @@ export default function TaskBoard(props) {
   return <TasksPage key={[pid, JSON.stringify(props.params || {}), arrived].join('\u0000')} {...props} pid={pid} />;
 }
 
-function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOpen, request, requestAll, teamRequest, params, pulls = null, onNewTask = null }) {
+function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOpen, request, requestAll, teamRequest, params, pulls = null, onNewTask = null, draftsCount = 0, onDrafts = null, inbox = null, inboxCount = 0 }) {
   const tasks = given || EMPTY;
   const members = people || EMPTY;
   const views = useMemo(() => savedViews(project), [project?.views]);
   const storeKey = 'tasks.view.' + pid;
   const [page, setPage] = useState(() => firstPage(storeKey, params, savedViews(project)));
+  const [specialTab, setSpecialTab] = useState(() => (params?.tab === 'team' || params?.tab === 'deps' ? params.tab : ''));
   const view = views.find((item) => item.id === page.tab) || null;
   const builtIn = TABS.includes(page.tab);
   const current = useMemo(() => {
@@ -372,6 +375,10 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   const shown = useMemo(
     () => (layout === 'board' ? { board: boardLanes(tasks, current, viewCtx) } : { groups: applyView(tasks, current, viewCtx) }),
     [tasks, current, viewCtx, layout],
+  );
+  const specialTasks = useMemo(
+    () => (specialTab ? filterTasks(tasks, { ...current, tab: 'all' }, viewCtx) : EMPTY),
+    [specialTab, tasks, current, viewCtx],
   );
   const shownIds = useMemo(() => {
     const ids = new Set();
@@ -991,8 +998,20 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   // A tab's name in a span of its own, which ends with an ellipsis when the bar is narrow (the title keeps it whole).
   const tabs = [
     ...TABS.map((id) => ({ id, label: <span className="tv-tab-name">{TAB_NAMES[id]}</span> })),
+    { id: 'team', label: <span className="tv-tab-name">{t('Team work')}</span> },
+    { id: 'deps', label: <span className="tv-tab-name">{t('Dependencies')}</span> },
     ...views.map((item) => ({ id: item.id, label: <span className="tv-tab-name" title={item.name}>{item.name}</span> })),
   ];
+  function handleTab(id) {
+    if (id === 'team' || id === 'deps') {
+      setSpecialTab(id);
+      clearSelection();
+      setAdding(null);
+      return;
+    }
+    setSpecialTab('');
+    selectTab(id);
+  }
   const trash = project?.trash || EMPTY;
   const moreItems = [
     { id: 'limits', label: t('Work-in-progress limits'), icon: Gauge },
@@ -1012,7 +1031,8 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
     requestAnimationFrame(() => moreButton.current?.focus());
   };
   let body = layout;
-  if (!tasks.length) body = 'none';
+  if (specialTab) body = specialTab;
+  else if (!tasks.length) body = 'none';
   else if (!shownIds.size && filtered) body = 'nomatch';
   else if (layout === 'list' && !shown.groups.length) body = 'empty';
   // Done and Canceled start folded, unless the filters ask for them (a link to the finished tasks, say).
@@ -1055,8 +1075,9 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
 
   return (
     <div className="tv-page" ref={root} onFocus={trackFocus}>
-      <ViewBar tabs={tabs} tab={current.tab} onTab={selectTab} view={view} dirty={dirty} busy={busy}
-        canAdd={Boolean(teamRequest) && views.length < MAX_VIEWS} onSave={saveView} onRename={renameView}
+      <ViewBar tabs={tabs} tab={specialTab || current.tab} onTab={handleTab} view={specialTab ? null : view}
+        dirty={specialTab ? false : dirty} busy={busy}
+        canAdd={!specialTab && Boolean(teamRequest) && views.length < MAX_VIEWS} onSave={saveView} onRename={renameView}
         onUpdate={updateView} onReset={() => setPage((old) => ({ ...old, draft: null }))} onDelete={deleteView}>
         <label className="tv-search">
           <Search size={14} aria-hidden="true" />
@@ -1075,17 +1096,19 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
           )}
         </label>
         <FilterButton filters={current.filters} onChange={(filters) => change({ filters })} tasks={tasks} ctx={filterCtx} />
-        <DisplayMenu state={current} onChange={change} />
-        <div className="tv-switch" role="group" aria-label={t('Layout')}>
-          <button type="button" aria-pressed={layout === 'list'} aria-label={t('List')} title={t('List')}
-            onClick={() => change({ layout: 'list' })}>
-            <List size={15} aria-hidden="true" />
-          </button>
-          <button type="button" aria-pressed={layout === 'board'} aria-label={t('Board')} title={t('Board')}
-            onClick={() => change({ layout: 'board' })}>
-            <Columns3 size={15} aria-hidden="true" />
-          </button>
-        </div>
+        {!specialTab && <DisplayMenu state={current} onChange={change} />}
+        {!specialTab && (
+          <div className="tv-switch" role="group" aria-label={t('Layout')}>
+            <button type="button" aria-pressed={layout === 'list'} aria-label={t('List')} title={t('List')}
+              onClick={() => change({ layout: 'list' })}>
+              <List size={15} aria-hidden="true" />
+            </button>
+            <button type="button" aria-pressed={layout === 'board'} aria-label={t('Board')} title={t('Board')}
+              onClick={() => change({ layout: 'board' })}>
+              <Columns3 size={15} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <button ref={moreButton} type="button" className="tv-icon" aria-haspopup="menu" aria-expanded={moreOpen}
           aria-label={t('More actions')} title={t('More actions')} onClick={() => setMoreOpen((value) => !value)}>
           <Ellipsis size={15} aria-hidden="true" />
@@ -1099,7 +1122,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
           }} />
       )}
       <FilterChips filters={current.filters} onChange={(filters) => change({ filters })} tasks={tasks} ctx={filterCtx}
-        summary={filtered ? t('{shown} of {count}', { shown: shownIds.size, count: tabCount }) : ''} />
+        summary={filtered ? t('{shown} of {count}', { shown: specialTab ? specialTasks.length : shownIds.size, count: specialTab ? tasks.length : tabCount }) : ''} />
       {legacy.length > 0 && (
         <div className="tv-offer" role="group" aria-label={t('Views of the old board')}>
           <span>
@@ -1156,6 +1179,33 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
           folds={{ done: columnFold('done', doneOpen), canceled: columnFold('canceled', canceledOpen) }} onFold={foldColumn}
           onAdd={(status) => startAdd({ where: 'column', status })}
           adding={adding?.where === 'column' ? adding.status : null} addForm={addForm} focusedId={focusedId} selected={selected} />
+      )}
+      {body === 'team' && (
+        <div className="tv-subview">
+          <WorkBoard
+            tasks={specialTasks}
+            members={members}
+            me={me}
+            total={tasks.length}
+            drafts={draftsCount}
+            onDrafts={onDrafts}
+            inbox={inbox}
+            inboxCount={inboxCount}
+            onOpen={open}
+          />
+          {!specialTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
+        </div>
+      )}
+      {body === 'deps' && (
+        <div className="tv-subview">
+          <TaskGraph
+            tasks={specialTasks}
+            allTasks={tasks}
+            members={members}
+            onOpen={open}
+          />
+          {!specialTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
+        </div>
       )}
       <div className="tv-toast" role="status">
         {notice && (

@@ -25,9 +25,8 @@ import TaskBoard from './TaskBoard.jsx';
 import NewTaskModal from './tasks/NewTaskModal.jsx';
 import './sidebarExplorer.css';
 import { MembersIcon } from './Members.jsx';
-import { TaskModal, WorkBoard } from './TaskPanel.jsx';
+import { TaskModal } from './TaskPanel.jsx';
 import { QuestionList } from './Questions.jsx';
-import { TaskGraph } from './TaskGraph.jsx';
 import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal } from './team.mjs';
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
@@ -129,7 +128,7 @@ function Btn({ icon: Icon, children, className = '', ...rest }) {
   );
 }
 // Pages where the agent panel opens beside the page instead of switching to the System.
-const AGENT_PAGES = ['board', 'work', 'deps', 'system'];
+const AGENT_PAGES = ['board', 'system'];
 // What an export would write into the project's repository: each file with its change and diff, before any save.
 function ExportPreview({ plan, busy, onSave, onDownload, onCancel }) {
   const names = { added: t('New'), changed: t('Changed'), removed: t('Removed') };
@@ -357,8 +356,7 @@ function App() {
 
   const [notice, setNotice] = useState(''),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
-    [owner, setOwner] = useState('');
+    [busy, setBusy] = useState(false);
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system');
   const [provider, setProvider] = useState(DEMO_AGENTS[0]),
     [prompt, setPrompt] = useState(''),
@@ -373,7 +371,6 @@ function App() {
   // What the server read about the project's pull requests on GitHub, for the tasks they belong to.
   const pulls = snapshot?.project?.id === pid ? snapshot.pulls || null : null;
   const emptyWorkspace = Boolean(snapshot) && projects.length === 0;
-  const names = [...new Set(publishedProject.tasks.map((e) => e.owner).filter(Boolean))];
   function msg(m) {
     setNotice(m);
     setError('');
@@ -640,7 +637,6 @@ function App() {
     setPage('system');
     setPageParams({});
     setScope('project');
-    setOwner('');
     setModal('');
     setAddress(remember ? 'pushState' : 'replaceState', address || (id ? '/?' + new URLSearchParams({ project: id, page: 'system' }) : '/'));
   }
@@ -757,16 +753,16 @@ function App() {
       showDraftInSystem(item.project_id, item.id);
       return;
     }
-    const target = item.kind === 'question' ? 'work' : 'board';
+    const targetParams = item.kind === 'question' ? { tab: 'team' } : {};
     if (item.project_id !== pid) {
       // Another project loads with the page; the address says where to go and which task to open.
-      const q = new URLSearchParams({ project: item.project_id, page: target });
+      const q = new URLSearchParams({ project: item.project_id, page: 'board', ...targetParams });
       if (item.task_id) q.set('task', item.task_id);
       setAddress('pushState', '/?' + q);
       location.reload();
       return;
     }
-    navigate(target);
+    navigate('board', targetParams);
     const task = item.task_id && publishedProject.tasks.find((each) => each.id === item.task_id);
     if (task) openTask(task);
   }
@@ -894,7 +890,6 @@ function App() {
     setAgentOpen(true);
     if (!AGENT_PAGES.includes(page)) navigate('system');
   }
-  const visibleTasks = publishedProject.tasks.filter((task) => !owner || task.owner === owner);
   const setOpenModal = (m) => {
     setMenu(false);
     setModal(m);
@@ -1287,50 +1282,16 @@ function App() {
                 <section className="listboard">
                   <TaskBoard {...pageProps} tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
                     busy={busy} onOpen={(task) => openTask(task)} onNewTask={openNewTask} pulls={pulls}
+                    draftsCount={
+                      activeDrafts.filter(
+                        (p) => p.project_id === pid && p.status === 'pending' && p.source !== 'ui' && !isLocalReviewer(p.author),
+                      ).length
+                    }
+                    onDrafts={() => openSystem('proposals')}
+                    inbox={<QuestionList questions={ownerQuestions} {...questionProps} />}
+                    inboxCount={ownerQuestions.length}
                     request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
                     requestAll={(bodies) => teamRequestAll('/api/task', bodies.map((body) => ({ project_id: pid, ...body })))} />
-                </section>
-              )}
-              {(page === 'work' || page === 'deps') && (
-                <section className="listboard">
-                  <div className="listbar">
-                    <h2>{page === 'work' ? t('Team tasks') : t('Prerequisites')}</h2>
-                    <select
-                      aria-label={t('Filter by assignee')}
-                      value={owner}
-                      onChange={(e) => setOwner(e.target.value)}
-                    >
-                      <option value="">{t('All assignees')}</option>
-                      {names.map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {page === 'work' ? (
-                    <WorkBoard
-                      tasks={visibleTasks}
-                      members={members}
-                      me={me}
-                      total={publishedProject.tasks.length}
-                      drafts={
-                        activeDrafts.filter(
-                          (p) => p.project_id === pid && p.status === 'pending' && p.source !== 'ui' && !isLocalReviewer(p.author),
-                        ).length
-                      }
-                      onDrafts={() => openSystem('proposals')}
-                      inbox={<QuestionList questions={ownerQuestions} {...questionProps} />}
-                      inboxCount={ownerQuestions.length}
-                      onOpen={(task) => openTask(task)}
-                    />
-                  ) : (
-                    <TaskGraph
-                      tasks={visibleTasks}
-                      allTasks={publishedProject.tasks}
-                      members={members}
-                      onOpen={(task) => openTask(task)}
-                    />
-                  )}
-                  {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
                 </section>
               )}
               {page === 'settings' && snapshot && (

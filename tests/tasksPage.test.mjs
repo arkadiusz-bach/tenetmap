@@ -72,7 +72,7 @@ const columns = (html) => [...html.matchAll(/<section class="board-column ([a-z_
 
 test('the page opens on the Active tab as a list grouped by status, the result to review first', async () => {
   const html = await render();
-  assert.deepEqual(tabs(html), [['Active', true], ['Backlog', false], ['All', false], ['Agents at work', false]]);
+  assert.deepEqual(tabs(html), [['Active', true], ['Backlog', false], ['All', false], ['Team work', false], ['Dependencies', false], ['Agents at work', false]]);
   assert.deepEqual(groups(html), ['review', 'in_progress', 'blocked', 'todo']);
   assert.deepEqual(rows(html), ['ORD-6', 'ORD-4', 'ORD-5', 'ORD-3']);
   assert.match(html, /role="grid"/);
@@ -106,6 +106,15 @@ test('a saved view is a tab of its own, opened by the address too', async () => 
   assert.deepEqual(tabs(html).find(([, selected]) => selected), ['Agents at work', true]);
   assert.deepEqual(groups(html), ['Codex']);
   assert.deepEqual(rows(html), ['ORD-4', 'ORD-5', 'ORD-6']);
+});
+
+test('Team work and Dependencies open as tabs inside Tasks from ?tab=team and ?tab=deps', async () => {
+  const teamHtml = await render({ params: { tab: 'team' } });
+  assert.deepEqual(tabs(teamHtml).find(([, selected]) => selected), ['Team work', true]);
+  assert.match(teamHtml, /workboard/);
+  const depsHtml = await render({ params: { tab: 'deps' } });
+  assert.deepEqual(tabs(depsHtml).find(([, selected]) => selected), ['Dependencies', true]);
+  assert.match(depsHtml, /tv-subview/);
 });
 
 test('filters from the address show as chips that can be removed, over the remembered ones', async () => {
