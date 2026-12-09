@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { t } from '../i18n.mjs';
 import { loadStored, saveStored } from '../stored.mjs';
 import { ACTION_KEYS } from './buildCommands.mjs';
@@ -83,18 +83,15 @@ export default function Sidebar({
           </button>
         </div>
         {projectSwitcher}
-        <div className="sh-side-actions">
-          <button type="button" className="atlas-sidebar-search" onClick={onCommands} title={t('Command menu')}>
-            <span><Search size={13} aria-hidden="true" /> <span>{t('Search…')}</span></span>
-            <Keys keys={ACTION_KEYS.commands} />
-          </button>
-          {!emptyWorkspace && (
+        {!emptyWorkspace && (
+          <div className="sh-side-actions">
             <button type="button" className="sh-side-new" onClick={onNewTask}
               title={t('New task') + ' (' + keyLabel(ACTION_KEYS.newTask) + ')'} aria-label={t('New task')}>
-              <NewTaskIcon size={14} aria-hidden="true" />
+              <span><NewTaskIcon size={14} aria-hidden="true" /> <span>{t('New task')}</span></span>
+              <Keys keys={ACTION_KEYS.newTask} />
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       <div className="sidebar-scroll">
         <div className="navgroup">{pagesOfGroup('top').map(({ key }) => link(key))}</div>
@@ -122,7 +119,7 @@ export default function Sidebar({
         })}
       </div>
       <div className="sidefoot">
-        {pagesOfGroup('footer').map(({ key }) => key).filter((key) => key !== 'settings' || !emptyWorkspace).map(link)}
+        {pagesOfGroup('footer').map(({ key }) => key).map(link)}
         <button className="connection" title={t('MCP server')} aria-label={t('MCP server')} onClick={onMcp}>
           <span className="online" />
           <span>{t('MCP server')}</span>

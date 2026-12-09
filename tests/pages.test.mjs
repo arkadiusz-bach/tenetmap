@@ -32,10 +32,10 @@ test('the registry holds every page once, in the order of the menu', () => {
   assert.deepEqual(keys, [
     'inbox', 'my',
     'projects',
-    'overview', 'board', 'triage', 'cycles', 'work', 'deps',
+    'overview', 'board', 'triage', 'cycles',
     'system',
     'kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits',
-    'people', 'agents', 'settings',
+    'settings',
   ]);
   for (const page of PAGES) {
     assert.ok(['top', 'workspace', 'project', 'system', 'knowledge', 'footer'].includes(page.group), page.key);
@@ -45,7 +45,7 @@ test('the registry holds every page once, in the order of the menu', () => {
   }
   assert.deepEqual(pagesOfGroup('top').map((page) => page.key), ['inbox', 'my']);
   assert.deepEqual(pagesOfGroup('workspace').map((page) => page.key), ['projects']);
-  assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['overview', 'board', 'triage', 'cycles', 'work', 'deps']);
+  assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['overview', 'board', 'triage', 'cycles']);
   // The System's own menu (SystemNav) stands for its page, right after the project's group.
   assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system']);
   // The pages of the old map are places of the System: no page of the registry, a route of the System's address.
@@ -53,9 +53,9 @@ test('the registry holds every page once, in the order of the menu', () => {
   assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['assumptions', 'proposals', 'history']);
   assert.deepEqual(pagesOfGroup('knowledge').map((page) => page.key),
     ['kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits']);
-  assert.deepEqual(pagesOfGroup('footer').map((page) => page.key), ['people', 'agents', 'settings']);
+  assert.deepEqual(pagesOfGroup('footer').map((page) => page.key), ['settings']);
   assert.deepEqual(PAGES.filter((page) => page.scope === 'workspace').map((page) => page.key),
-    ['inbox', 'my', 'projects', 'people', 'agents']);
+    ['inbox', 'my', 'projects', 'settings']);
 });
 
 test('the pages keep or get their titles', () => {

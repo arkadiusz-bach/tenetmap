@@ -17,8 +17,6 @@ export const PAGES = [
   { key: 'board', group: 'project', scope: 'project', title: t('Tasks'), shortcut: 'g b' },
   { key: 'triage', group: 'project', scope: 'project', title: t('Triage'), shortcut: 'g t' },
   { key: 'cycles', group: 'project', scope: 'project', title: t('Iterations'), shortcut: 'g c' },
-  { key: 'work', group: 'project', scope: 'project', title: t('Team work') },
-  { key: 'deps', group: 'project', scope: 'project', title: t('Dependencies') },
   { key: 'system', group: 'system', scope: 'project', title: t('System'), shortcut: 'g m' },
   { key: 'kb', group: 'knowledge', scope: 'project', title: t('Wiki'), shortcut: 'g w' },
   { key: 'atlas-wiki', group: 'knowledge', scope: 'project', title: t('Repository docs'), shortcut: 'g d' },
@@ -27,9 +25,7 @@ export const PAGES = [
   { key: 'atlas-tree', group: 'knowledge', scope: 'project', title: t('Code') },
   { key: 'atlas-graphs', group: 'knowledge', scope: 'project', title: t('Code graphs') },
   { key: 'atlas-commits', group: 'knowledge', scope: 'project', title: t('Change log') },
-  { key: 'people', group: 'footer', scope: 'workspace', title: t('Members') },
-  { key: 'agents', group: 'footer', scope: 'workspace', title: t('Agent access') },
-  { key: 'settings', group: 'footer', scope: 'project', title: t('Project settings') },
+  { key: 'settings', group: 'footer', scope: 'workspace', title: t('Settings') },
 ];
 
 const BY_KEY = new Map(PAGES.map((page) => [page.key, page]));
@@ -46,6 +42,10 @@ export const SYSTEM_PLACES = [
 // assumptions, drafts and history are pages of the System.
 const LEGACY_PAGES = { map: '', assumptions: 'assumptions', proposals: 'proposals', history: 'history' };
 
+// Former standalone footer/admin pages now live as sections inside the unified Settings page.
+const LEGACY_SETTINGS_SECTIONS = { people: 'members', agents: 'agents', access: 'users', tenants: 'tenants' };
+// Former standalone task views (Team work and Dependencies) now live as tabs inside the Tasks page.
+const LEGACY_TASK_TABS = { work: 'team', deps: 'deps' };
 // Pages that became another page and keep their parameters there: the scenario map is the System now
 // (src/SystemSection.jsx), so ?page=scenario-map&scenario=… opens the same scenario on the System.
 const RENAMED_PAGES = { 'scenario-map': 'system' };
@@ -81,6 +81,8 @@ export function entryPage(search) {
   const query = addressQuery(search);
   const key = query.get('page');
   if (BY_KEY.has(key)) return key;
+  if (Object.hasOwn(LEGACY_SETTINGS_SECTIONS, key)) return 'settings';
+  if (Object.hasOwn(LEGACY_TASK_TABS, key)) return 'board';
   if (Object.hasOwn(RENAMED_PAGES, key)) return RENAMED_PAGES[key];
   return query.get('task') ? 'board' : 'system';
 }
@@ -96,6 +98,15 @@ export function currentAddress(search, hash = '') {
   const kept = new URLSearchParams();
   if (BY_KEY.has(asked)) {
     for (const [key, value] of query) if (key !== 'proposal') kept.append(key, value);
+  } else if (Object.hasOwn(LEGACY_SETTINGS_SECTIONS, asked)) {
+    if (query.get('project')) kept.set('project', query.get('project'));
+    kept.set('page', 'settings');
+    kept.set('section', LEGACY_SETTINGS_SECTIONS[asked]);
+  } else if (Object.hasOwn(LEGACY_TASK_TABS, asked)) {
+    if (query.get('project')) kept.set('project', query.get('project'));
+    kept.set('page', 'board');
+    kept.set('tab', LEGACY_TASK_TABS[asked]);
+    if (query.get('task')) kept.set('task', query.get('task'));
   } else if (Object.hasOwn(RENAMED_PAGES, asked)) {
     for (const [key, value] of query) if (key !== 'proposal') kept.append(key, key === 'page' ? RENAMED_PAGES[asked] : value);
   } else {

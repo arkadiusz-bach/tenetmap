@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
@@ -53,6 +54,8 @@ func main() {
 				os.Exit(2)
 			}
 			os.Exit(backup(dir))
+		case "setup":
+			os.Exit(setupAdmin(os.Args[2:]))
 		case "migrate-features":
 			os.Exit(migrateFeatures(os.Args[2:]))
 		}
@@ -60,7 +63,19 @@ func main() {
 	port := flag.Int("port", 8765, "port")
 	host := flag.String("host", "127.0.0.1", "address to listen on: 127.0.0.1 or 0.0.0.0")
 	root := flag.String("root", ".", "folder with web/ and scripts/")
+	authMode := flag.String("auth-mode", "", "authentication mode(s): none, database, google, clerk, oidc, ldap (comma-separated)")
+	multitenant := flag.Bool("multitenant", false, "enable multi-tenant workspace isolation")
+	publicURL := flag.String("public-url", "", "public URL of the server (for OAuth callbacks and CORS)")
 	flag.Parse()
+	if *authMode != "" {
+		os.Setenv("TENETMAP_AUTH_MODE", *authMode)
+	}
+	if *multitenant {
+		os.Setenv("TENETMAP_MULTITENANT", "true")
+	}
+	if *publicURL != "" {
+		os.Setenv("TENETMAP_PUBLIC_URL", *publicURL)
+	}
 	if *host != "127.0.0.1" && *host != "0.0.0.0" {
 		fmt.Fprintf(os.Stderr, "tenetmap-server: --host must be 127.0.0.1 or 0.0.0.0, not %q\n", *host)
 		os.Exit(2)
@@ -80,6 +95,13 @@ func main() {
 	pulls.Start()
 	team.StartIterationCloser()
 	fmt.Printf("Tenetmap: %s\nMCP: %s/mcp\n", s.Origin, s.Origin)
+	if s.Auth != nil && s.Auth.NeedsSetup(context.Background()) {
+		url := s.Auth.Config().PublicURL
+		if url == "" {
+			url = s.Origin
+		}
+		fmt.Printf("First-run setup required: open %s to create the initial super administrator account.\n", url)
+	}
 	httpServer := &http.Server{Handler: s, ReadHeaderTimeout: 30 * time.Second}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -93,8 +115,53 @@ func main() {
 		fmt.Fprintln(os.Stderr, "tenetmap-server:", err)
 		os.Exit(1)
 	}
+	s.Auth.Close()
 	atlas.CloseDefault()
 	store.Close()
+}
+
+// setupAdmin creates the initial super administrator from the command line (e.g. docker compose exec tenetmap tenetmap-server setup ...).
+func setupAdmin(argv []string) int {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	email := fs.String("email", os.Getenv("TENETMAP_ADMIN_EMAIL"), "super administrator email")
+	password := fs.String("password", os.Getenv("TENETMAP_ADMIN_PASSWORD"), "super administrator password (min 8 chars)")
+	name := fs.String("name", os.Getenv("TENETMAP_ADMIN_NAME"), "super administrator display name")
+	wsName := fs.String("workspace", "", "initial workspace or company name")
+	wsSlug := fs.String("slug", "", "initial workspace slug (multi-tenant mode)")
+	wsDomain := fs.String("domain", "", "initial workspace email domain (optional)")
+	stateDir := fs.String("state", os.Getenv("MAP_STATE_DIR"), "state directory (default: MAP_STATE_DIR or ./.local)")
+	if err := fs.Parse(argv); err != nil {
+		return 2
+	}
+	dir := *stateDir
+	if dir == "" {
+		dir = ".local"
+	}
+	cfg := auth.ConfigFromEnv("")
+	if !cfg.Enabled() {
+		cfg.Modes = []auth.Mode{auth.ModeDatabase}
+	}
+	svc, err := auth.NewService(dir, cfg)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tenetmap-server setup:", err)
+		return 1
+	}
+	defer svc.Close()
+	pair, err := svc.SetupInitialAdminWithOptions(context.Background(), auth.SetupOptions{
+		Email:           *email,
+		Password:        *password,
+		Name:            *name,
+		WorkspaceName:   *wsName,
+		WorkspaceSlug:   *wsSlug,
+		WorkspaceDomain: *wsDomain,
+		SetupToken:      cfg.SetupToken,
+	}, auth.RequestMeta{UserAgent: "tenetmap-server-cli"})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tenetmap-server setup:", err)
+		return 1
+	}
+	fmt.Printf("Created super administrator %s (%s) in workspace %s.\n", pair.User.Name, pair.User.Email, pair.TenantID)
+	return 0
 }
 
 // migrateFeatures runs store.MigrateFeatures for each project named, against the database of MAP_STATE_DIR / MAP_DB.

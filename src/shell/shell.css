@@ -236,19 +236,98 @@ dialog.sh-palette[open] {
   gap: 3px;
 }
 .sh-side-new {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   height: 30px;
+  padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--surface);
-  color: var(--dim);
+  color: var(--muted);
+  font-size: 12px;
+}
+.sh-side-new > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 .sh-side-new:hover {
   border-color: var(--line-strong);
   color: var(--ink);
+}
+.rail-compact .sh-side-new {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.rail-compact .sh-side-new > span > span,
+.rail-compact .sh-side-new .sh-keys {
+  display: none;
+}
+
+/* Centered search trigger in the topbar. */
+.shell > .topbar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 380px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.shell > .topbar > .breadcrumbbar {
+  min-width: 0;
+}
+.shell > .topbar > .topbar-search {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.shell > .topbar > .boardtools {
+  justify-self: end;
+  min-width: 0;
+}
+.sh-topbar-search {
+  width: 100%;
+  max-width: 360px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.sh-topbar-search:hover {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.sh-topbar-search > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .shell > .topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+  .sh-topbar-search {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .sh-topbar-search > span > span,
+  .sh-topbar-search .sh-keys {
+    display: none;
+  }
 }
 .sh-side-group {
   display: flex;

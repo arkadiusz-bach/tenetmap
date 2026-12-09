@@ -23,6 +23,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/agents"
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
@@ -57,6 +58,8 @@ type Server struct {
 	Root, State string
 	Port        int
 	Origin      string
+	Auth        *auth.Service
+	AuthConfig  *auth.Config
 	cache       staticCache
 }
 
@@ -131,6 +134,15 @@ func (s *Server) Init(ctx context.Context) error {
 			return err
 		}
 	}
+	cfg := auth.ConfigFromEnv(s.Origin)
+	if s.AuthConfig != nil {
+		cfg = *s.AuthConfig
+	}
+	authSvc, err := auth.NewService(s.State, cfg)
+	if err != nil {
+		return err
+	}
+	s.Auth = authSvc
 	return nil
 }
 
@@ -216,7 +228,11 @@ func (a *answer) write(w http.ResponseWriter) {
 	h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "+
 		"frame-ancestors 'none'; base-uri 'none'")
 	for _, kv := range a.headers {
-		h.Set(kv[0], kv[1])
+		if strings.EqualFold(kv[0], "Set-Cookie") {
+			h.Add(kv[0], kv[1])
+		} else {
+			h.Set(kv[0], kv[1])
+		}
 	}
 	w.WriteHeader(a.status)
 	if len(a.body) > 0 {
@@ -412,8 +428,16 @@ func cancellation(err error) bool {
 // sqliteInterrupt is SQLITE_INTERRUPT: the statement was stopped because its context ended.
 const sqliteInterrupt = 9
 
-// local refuses requests that do not come from this machine's own address and port.
+// local refuses requests that do not come from this machine's own address and port when auth is disabled.
+// When authentication is enabled (or TENETMAP_PUBLIC_URL / TENETMAP_ALLOWED_ORIGINS is configured),
+// remote hosts are allowed and browser Origin headers are checked against allowed origins.
 func (s *Server) local(ctx context.Context, r *http.Request) {
+	if s.authEnabled() {
+		if origin := r.Header.Get("Origin"); origin != "" && !s.validOrigin(r) {
+			panic(denied{i18n.T(ctx, "Invalid request origin.")})
+		}
+		return
+	}
 	hosts := map[string]bool{fmt.Sprintf("127.0.0.1:%d", s.Port): true, fmt.Sprintf("localhost:%d", s.Port): true}
 	origin, hasOrigin := r.Header["Origin"]
 	if !hosts[r.Host] || hasOrigin && !hosts[strings.TrimPrefix(origin[0], "http://")] ||
@@ -424,13 +448,24 @@ func (s *Server) local(ctx context.Context, r *http.Request) {
 
 func notFound(err error) bool { return apperr.Is(err, apperr.NotFound) }
 
-// owner is the request has no Authorization header: only the owner's browser reads these routes.
+// owner is the request has no Authorization header (in local no-auth mode) or is an authenticated browser/API user.
 func owner(r *http.Request) bool { return r.Header.Get("Authorization") == "" }
+
+func isPublicAssetPath(path string) bool {
+	if path == "/healthz" || path == "/install.sh" || strings.HasPrefix(path, "/locales/") || strings.HasPrefix(path, "/chunks/") || download.MatchString(path) {
+		return true
+	}
+	_, ok := assets[path]
+	return ok
+}
 
 func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer, error) {
 	s.local(ctx, r)
 	path := r.URL.Path
 	q := parseQuery(r.URL.RawQuery)
+	if a, err := s.routeAuth(ctx, r, path, q); a != nil || err != nil {
+		return a, err
+	}
 	if strings.HasPrefix(path, "/.well-known/") || path == "/register" || path == "/authorize" || path == "/token" {
 		// After a 401 MCP clients look for OAuth. Name the agent token instead of a misleading 403.
 		return failure(404, i18n.T(ctx, "Tenetmap does not support OAuth. An MCP client connects with an agent token in "+
@@ -441,6 +476,17 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 			return unsupported(r.Method), nil
 		}
 		return s.mcp(ctx, r, post)
+	}
+	// When auth is enabled, authenticate all non-public /api/* routes (except /api/connection and /api/hook/* which handle agent auth).
+	if s.authEnabled() && !isPublicAssetPath(path) && path != "/api/connection" && !strings.HasPrefix(path, "/api/hook/") {
+		principal, err := s.Auth.AuthenticateRequest(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		if principal == nil {
+			return failure(401, i18n.T(ctx, "Authentication is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
+		}
+		ctx = auth.WithPrincipal(ctx, principal)
 	}
 	if m := unitsPath.FindStringSubmatch(path); m != nil {
 		return s.units(ctx, r, m[1], q)
@@ -455,11 +501,17 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
 		}
+		if err := s.checkProjectAccess(ctx, m[1], false); err != nil {
+			return nil, err
+		}
 		return answerOf(store.UnitHistory(ctx, m[1], q.must("address")))
 	}
 	if m := projectHistoryPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		if err := s.checkProjectAccess(ctx, m[1], false); err != nil {
+			return nil, err
 		}
 		var detail int64
 		if v, ok := q.get("revision"); ok {
@@ -470,6 +522,9 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		if err := s.checkProjectAccess(ctx, m[1], false); err != nil {
+			return nil, err
 		}
 		return answerOf(store.UnitsDrafts(ctx, m[1]))
 	}
@@ -494,10 +549,23 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if path == "/api/hook/session-start" || path == "/api/hook/prompt" || path == "/api/hook/stop" {
 		return s.hook(ctx, r, path, q, d)
 	}
-	// The loopback UI belongs to the local user. Browser writes must originate from that UI. MCP credentials
-	// authorize only /mcp.
-	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	if s.authEnabled() {
+		p := auth.FromContext(ctx)
+		if p == nil {
+			return failure(401, i18n.T(ctx, "Authentication is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
+		}
+		if p.AuthType == "cookie" && !s.validOrigin(r) {
+			return nil, denied{i18n.T(ctx, "Invalid request origin.")}
+		}
+		if p.IsAgent && !p.HasScope("api") {
+			return nil, denied{i18n.T(ctx, "This API key does not include API write access.")}
+		}
+	} else {
+		// The loopback UI belongs to the local user. Browser writes must originate from that UI. MCP credentials
+		// authorize only /mcp.
+		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		}
 	}
 	return s.post(ctx, path, q, d)
 }
@@ -513,12 +581,29 @@ var unitsMigratePath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/unit
 
 // migrateUnits moves a project into the System: {links: {map element: [System addresses]}, approve, reason,
 // units (optional, else the project's model)}. See team.MigrateToSystem.
+func (s *Server) checkBrowserWrite(ctx context.Context, r *http.Request, project string) error {
+	if s.authEnabled() {
+		p := auth.FromContext(ctx)
+		if p == nil {
+			return apperr.Forbiddenf(i18n.T(ctx, "Authentication is required."))
+		}
+		if p.AuthType == "cookie" && !s.validOrigin(r) {
+			return denied{i18n.T(ctx, "Invalid request origin.")}
+		}
+		return s.checkProjectAccess(ctx, project, true)
+	}
+	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
+		return denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	return nil
+}
+
 func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project string) (*answer, error) {
 	if r.Method != http.MethodPost {
 		return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "POST"}), nil
 	}
-	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	if err := s.checkBrowserWrite(ctx, r, project); err != nil {
+		return nil, err
 	}
 	value, err := body(ctx, r, store.UnitsMaxBytes+500_000)
 	if err != nil {
@@ -553,8 +638,8 @@ func (s *Server) changeUnits(ctx context.Context, r *http.Request, project strin
 	if r.Method != http.MethodPost {
 		return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "POST"}), nil
 	}
-	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	if err := s.checkBrowserWrite(ctx, r, project); err != nil {
+		return nil, err
 	}
 	value, err := body(ctx, r, store.UnitsMaxBytes+500_000)
 	if err != nil {
@@ -582,6 +667,9 @@ var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/unit
 func (s *Server) units(ctx context.Context, r *http.Request, project string, q query) (*answer, error) {
 	switch r.Method {
 	case http.MethodGet:
+		if err := s.checkProjectAccess(ctx, project, false); err != nil {
+			return nil, err
+		}
 		if draft, ok := q.get("draft"); ok {
 			// The model as a version of a draft would leave it (?draft=<id>&version=<n>), with its changes.
 			var version any
@@ -593,8 +681,8 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		}
 		return answerOf(store.Units(ctx, project))
 	case http.MethodPut:
-		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		if err := s.checkBrowserWrite(ctx, r, project); err != nil {
+			return nil, err
 		}
 		value, err := body(ctx, r, store.UnitsMaxBytes+100_000)
 		if err != nil {
@@ -644,18 +732,54 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	if !post { // @logic ignore: 405 for a GET
 		return raw(405, nil, "application/json", [2]string{"Allow", "POST"}), nil
 	}
-	auth := r.Header.Get("Authorization")
-	var member py.Dict
+	authHdr := r.Header.Get("Authorization")
+	var (
+		member    py.Dict
+		principal *auth.Principal
+		actorName string
+		scope     string
+	)
 	// @logic act "Token z nagłówka Authorization" s=1 only=podjecie,szkic
-	if strings.HasPrefix(auth, "Bearer ") {
-		var err error
-		// @logic call "Uwierzytelnij agenta" -> Authenticate s=2 only=podjecie,szkic
-		if member, err = team.Authenticate(ctx, auth[7:]); err != nil {
-			return nil, err
+	if strings.HasPrefix(authHdr, "Bearer ") {
+		rawTok := strings.TrimSpace(authHdr[7:])
+		// 1. Check Agent API key (tm_ak_...) or OAuth2/JWT token when Auth service is initialized.
+		if s.Auth != nil && (strings.HasPrefix(rawTok, auth.APIKeyPrefix) || s.authEnabled()) { // @logic ignore: optional multi-mode auth
+			var err error
+			principal, err = s.Auth.AuthenticateRequest(ctx, r)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if principal != nil { // @logic ignore: auth principal resolved
+			actorName = principal.Name
+			scope = principal.ProjectScope
+		} else {
+			// 2. Fallback to legacy member bearer token (team.Authenticate).
+			var err error
+			// @logic call "Uwierzytelnij agenta" -> Authenticate s=2 only=podjecie,szkic
+			if member, err = team.Authenticate(ctx, rawTok); err != nil {
+				return nil, err
+			}
+			if member != nil { // @logic ignore: legacy agent member resolved
+				actorName = py.Str(member.Value("name"))
+				scope, _ = member.Value("project_id").(string)
+				if s.authEnabled() { // @logic ignore: wrap legacy agent principal when auth enabled
+					principal = &auth.Principal{
+						Name:         actorName,
+						TenantID:     auth.DefaultTenantID,
+						TenantRole:   auth.RoleWrite,
+						ProjectScope: scope,
+						AuthType:     "legacy_agent",
+						Provider:     "api_key",
+						IsAgent:      true,
+						Scopes:       []string{"mcp", "hooks"},
+					}
+				}
+			}
 		}
 	}
 	// @logic if "jest aktywne połączenie?" then=nie else=tak v="Odwołany token" only=podjecie
-	if member == nil {
+	if actorName == "" {
 		// @logic end err "401 An agent token is required" s=15,16
 		return failure(401, i18n.T(ctx, "An agent token is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
 	}
@@ -667,12 +791,17 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 		}
 		return nil, err
 	}
+	if principal != nil { // @logic ignore: enforce RBAC scope for authenticated MCP principal
+		ctx = auth.WithPrincipal(ctx, principal)
+		if err := s.checkMCPToolAccess(ctx, principal, message); err != nil {
+			return nil, err
+		}
+	}
 	// The version check is in HandleHTTP: an unknown version gets the JSON-RPC error of 2026-07-28.
-	scope, _ := member.Value("project_id").(string)
 	// @logic call "JSON-RPC tools/call" -> HandleHTTP into=callTool s=6 only=podjecie
 	// @logic call "callTool(put_units)" -> HandleHTTP into=callTool s=2,11 only=model
 	// @logic call "callTool(propose_map_change)" -> HandleHTTP into=callTool s=3 only=szkic
-	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value("name")), s.Origin, scope)
+	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, actorName, s.Origin, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -696,6 +825,16 @@ var assetTypes = map[string]string{".html": "text/html", ".js": "text/javascript
 
 func (s *Server) get(ctx context.Context, r *http.Request, path string, q query) (*answer, error) {
 	ownerOnly := func(message string) *answer {
+		if s.authEnabled() {
+			p := auth.FromContext(ctx)
+			if p == nil {
+				return failure(401, i18n.T(ctx, "Authentication is required."))
+			}
+			if !p.CanRead("") && len(p.ProjectRoles) == 0 {
+				return failure(403, i18n.T(ctx, message))
+			}
+			return nil
+		}
 		if owner(r) {
 			return nil
 		}
@@ -706,6 +845,9 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		return data(200, py.NewDict("status", "ok")), nil
 	case "/api/hook/status":
 		project := q.must("project")
+		if err := s.checkProjectAccess(ctx, project, false); err != nil {
+			return nil, err
+		}
 		sessions, err := hooks.Sessions(ctx, project, 20)
 		if err != nil {
 			return nil, err
@@ -714,18 +856,32 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 	case "/api/connection":
 		// Which agent connection a token belongs to, for `tenetmap doctor`. Unlike /mcp it does not mark the
 		// connection as in use.
-		auth := r.Header.Get("Authorization")
-		var member py.Dict
-		if strings.HasPrefix(auth, "Bearer ") {
-			var err error
-			if member, err = team.Connection(ctx, auth[7:]); err != nil {
+		authHdr := r.Header.Get("Authorization")
+		if strings.HasPrefix(authHdr, "Bearer ") {
+			rawTok := strings.TrimSpace(authHdr[7:])
+			if s.Auth != nil && strings.HasPrefix(rawTok, auth.APIKeyPrefix) {
+				p, err := s.Auth.AuthenticateAPIKey(ctx, rawTok, auth.ClientIP(r), false)
+				if err != nil {
+					return nil, err
+				}
+				if p != nil {
+					var proj any
+					if p.ProjectScope != "" {
+						proj = p.ProjectScope
+					}
+					return data(200, py.NewDict("id", p.APIKeyID, "name", p.Name, "project_id", proj,
+						"tenant_id", p.TenantID, "role", string(p.TenantRole), "auth_type", "api_key")), nil
+				}
+			}
+			member, err := team.Connection(ctx, rawTok)
+			if err != nil {
 				return nil, err
 			}
+			if member != nil {
+				return data(200, member), nil
+			}
 		}
-		if member == nil {
-			return failure(401, i18n.T(ctx, "The token does not belong to an active agent connection.")), nil
-		}
-		return data(200, member), nil
+		return failure(401, i18n.T(ctx, "The token does not belong to an active agent connection.")), nil
 	}
 	if strings.HasPrefix(path, "/locales/") && strings.HasSuffix(path, ".json") {
 		if text, ok := i18n.Raw[path[len("/locales/"):len(path)-len(".json")]]; ok && path != "/locales/en.json" {
@@ -789,11 +945,21 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		if a := ownerOnly("Only the owner sees what waits for the owner."); a != nil {
 			return a, nil
 		}
-		name, err := team.OwnerName(ctx)
-		if err != nil {
-			return nil, err
-		}
+		name := ownerName(ctx)
 		waiting, err := inbox.Waiting(ctx, name)
+		if err == nil && s.authEnabled() && waiting != nil {
+			p := auth.FromContext(ctx)
+			if items, ok := waiting.Value("items").([]any); ok {
+				waiting.Set("items", s.filterProjectsList(ctx, p, items))
+			}
+			if counts, ok := waiting.Value("counts").(py.Dict); ok {
+				for _, k := range counts.Keys() {
+					if !s.Auth.ProjectBelongsToActiveTenant(ctx, p, k) {
+						counts.Delete(k)
+					}
+				}
+			}
+		}
 		return answerOf(waiting, err)
 	case "/api/work":
 		// Tasks across every project, for the owner's own list: ?assignee=me|NAME, ?created_by=NAME, ?open=1.
@@ -807,6 +973,12 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		createdBy, _ := q.get("created_by")
 		open, _ := q.get("open")
 		work, err := team.Work(ctx, assignee, createdBy, open == "1")
+		if err == nil && s.authEnabled() && work != nil {
+			p := auth.FromContext(ctx)
+			if items, ok := work.Value("tasks").([]any); ok {
+				work.Set("tasks", s.filterProjectsList(ctx, p, items))
+			}
+		}
 		return answerOf(work, err)
 	case "/api/projects":
 		// The workspace list for the Projects page: each project with its tasks by status, its plan and what waits for
@@ -815,13 +987,23 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			return a, nil
 		}
 		list, err := inbox.Projects(ctx)
+		if err == nil && s.authEnabled() && list != nil {
+			p := auth.FromContext(ctx)
+			if items, ok := list.Value("projects").([]any); ok {
+				list.Set("projects", s.filterProjectsList(ctx, p, items))
+			}
+		}
 		return answerOf(list, err)
 	case "/api/project/settings":
 		// Repositories and other settings of a project, edited on its settings page.
 		if a := ownerOnly("Only the owner sees the settings of a project."); a != nil {
 			return a, nil
 		}
-		view, err := settings.View(ctx, q.must("project"))
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		view, err := settings.View(ctx, pid)
 		return answerOrNotFound(view, err)
 	case "/api/github":
 		// How the project reads its repositories on GitHub: whether a token is set, and what each repository last
@@ -829,14 +1011,22 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		if a := ownerOnly("Only the owner sees the settings of a project."); a != nil {
 			return a, nil
 		}
-		view, err := pulls.View(ctx, q.must("project"))
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		view, err := pulls.View(ctx, pid)
 		return answerOrNotFound(view, err)
 	case "/api/project/export":
 		// A whole project with drafts and history, for `tenetmap export`. Agents read the map over MCP.
 		if a := ownerOnly("Only the owner can export a project."); a != nil {
 			return a, nil
 		}
-		document, err := transfer.Export(ctx, q.must("project"))
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		document, err := transfer.Export(ctx, pid)
 		if notFound(err) {
 			return failure(404, err.Error()), nil
 		}
@@ -854,6 +1044,9 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			return a, nil
 		}
 		project := q.must("project")
+		if err := s.checkProjectAccess(ctx, project, false); err != nil {
+			return nil, err
+		}
 		contents, err := repoexport.Files(ctx, project)
 		if notFound(err) {
 			return failure(404, err.Error()), nil
@@ -872,11 +1065,23 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			[2]string{"Content-Disposition", fmt.Sprintf(`attachment; filename="%s-export.zip"`, project)}), nil
 	case "/api/proposal":
 		proposal, err := store.Proposal(ctx, q.must("id"), nil, true)
+		if err == nil && s.authEnabled() && proposal != nil {
+			if pid := py.Str(proposal.Value("project_id")); pid != "" {
+				if pErr := s.checkProjectAccess(ctx, pid, false); pErr != nil {
+					return nil, pErr
+				}
+			}
+		}
 		return answerOf(proposal, err)
 	}
 	if strings.HasPrefix(path, "/api/atlas/") {
 		if a := ownerOnly("Only the owner can browse the code index and artifacts."); a != nil {
 			return a, nil
+		}
+		if pid, ok := q.get("project"); ok && pid != "" {
+			if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+				return nil, err
+			}
 		}
 		return s.atlasGet(ctx, path, q)
 	}
@@ -912,6 +1117,14 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 	// Without a project the answer lists the projects and holds none; the app then opens the first of them.
 	project, _ := q.get("project")
 	since, hasSince := q.get("since")
+	if s.authEnabled() && project != "" {
+		if err := s.checkProjectAccess(ctx, project, false); err != nil {
+			// If the requested project belongs to another tenant or is unauthorized, do not leak it;
+			// clear requested project so the UI cleanly selects an accessible project of the active tenant.
+			project = ""
+			hasSince = false
+		}
+	}
 	snapshot, err := store.UISnapshot(ctx, project, since, hasSince)
 	if err != nil {
 		return nil, err
@@ -921,12 +1134,18 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 		if err != nil {
 			return nil, err
 		}
-		me, err := team.OwnerName(ctx)
-		if err != nil {
-			return nil, err
-		}
+		me := ownerName(ctx)
 		snapshot.Set("members", members)
 		snapshot.Set("me", me)
+		if s.authEnabled() {
+			p := auth.FromContext(ctx)
+			if list, ok := snapshot.Value("projects").([]any); ok {
+				snapshot.Set("projects", s.filterProjectsList(ctx, p, list))
+			}
+			if list, ok := snapshot.Value("proposals").([]any); ok {
+				snapshot.Set("proposals", s.filterProjectsList(ctx, p, list))
+			}
+		}
 		if p, ok := snapshot.Value("project").(py.Dict); ok && p != nil {
 			summary, err := pulls.Summary(ctx, py.Str(p.Value("id")), p.List("tasks"))
 			if err != nil {
@@ -941,7 +1160,12 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 			providers = append(providers, name)
 		}
 	}
-	snapshot.Set("reviewer", owner(r))
+	if s.authEnabled() {
+		p := auth.FromContext(ctx)
+		snapshot.Set("reviewer", p != nil && p.CanWrite(project))
+	} else {
+		snapshot.Set("reviewer", owner(r))
+	}
 	snapshot.Set("providers", providers)
 	// @logic act "Szkic w Propozycjach i na pasku szkicu" s=12 only=szkic
 	return data(200, snapshot), nil
@@ -964,6 +1188,10 @@ func idList(q query) any {
 // rules are the read-only rules for agent hooks and shells:
 // ?project=ID[&ids=a,b][&since=N][&q=text][&full=1][&format=md[&limit=chars]]
 func (s *Server) rules(ctx context.Context, q query) (*answer, error) {
+	pid := q.must("project")
+	if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+		return nil, err
+	}
 	ids := idList(q)
 	var since, text any
 	if v, ok := q.get("since"); ok {
@@ -973,7 +1201,7 @@ func (s *Server) rules(ctx context.Context, q query) (*answer, error) {
 		text = v
 	}
 	full, _ := q.get("full")
-	rules, err := store.ProjectRules(ctx, q.must("project"), store.RulesQuery{IDs: ids, SinceRevision: since, Query: text,
+	rules, err := store.ProjectRules(ctx, pid, store.RulesQuery{IDs: ids, SinceRevision: since, Query: text,
 		Full: full == "1"})
 	if err != nil {
 		return nil, err
@@ -996,6 +1224,10 @@ func (s *Server) rules(ctx context.Context, q query) (*answer, error) {
 // check is the rules a planned change may touch, for agent hooks and shells:
 // ?project=ID&text=planned change[&ids=a,b][&limit=N][&min_score=X][&min_terms=N][&format=md[&chars=N]]
 func (s *Server) check(ctx context.Context, q query) (*answer, error) {
+	pid := q.must("project")
+	if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+		return nil, err
+	}
 	args := store.CheckArgs{ElementIDs: idList(q)}
 	if v, ok := q.get("limit"); ok {
 		args.Limit = pyInt(v)
@@ -1007,7 +1239,7 @@ func (s *Server) check(ctx context.Context, q query) (*answer, error) {
 		args.MinTerms = pyInt(v)
 	}
 	text, _ := q.get("text")
-	found, err := store.CheckChange(ctx, q.must("project"), text, args)
+	found, err := store.CheckChange(ctx, pid, text, args)
 	if err != nil {
 		return nil, err
 	}
@@ -1024,13 +1256,28 @@ func (s *Server) check(ctx context.Context, q query) (*answer, error) {
 	return data(200, found, headers...), nil
 }
 
-// hookMember is the agent connection of the hook's token, or nil: hooks work without one too.
-func hookMember(ctx context.Context, r *http.Request) (py.Dict, error) {
-	auth := r.Header.Get("Authorization")
-	if !strings.HasPrefix(auth, "Bearer ") {
-		return nil, nil
+// hookMember is the agent connection of the hook's token (API key or legacy member token), or nil.
+func (s *Server) hookMember(ctx context.Context, r *http.Request) (py.Dict, *auth.Principal, error) {
+	authHdr := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authHdr, "Bearer ") {
+		return nil, nil, nil
 	}
-	return team.Authenticate(ctx, auth[7:])
+	rawTok := strings.TrimSpace(authHdr[7:])
+	if s.Auth != nil && (strings.HasPrefix(rawTok, auth.APIKeyPrefix) || s.authEnabled()) {
+		p, err := s.Auth.AuthenticateRequest(ctx, r)
+		if err != nil {
+			return nil, nil, err
+		}
+		if p != nil {
+			var proj any
+			if p.ProjectScope != "" {
+				proj = p.ProjectScope
+			}
+			return py.NewDict("id", p.APIKeyID, "name", p.Name, "project_id", proj), p, nil
+		}
+	}
+	m, err := team.Authenticate(ctx, rawTok)
+	return m, nil, err
 }
 
 // hook answers the session hooks of Claude Code and Codex: the body is the hook's own JSON, the reply its context.
@@ -1039,14 +1286,26 @@ func hookMember(ctx context.Context, r *http.Request) (py.Dict, error) {
 // @logic fn Server.hook start=szkic:4 partial
 func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query, d py.Dict) (*answer, error) {
 	// @logic from agent "Inny agent: POST /api/hook/prompt" s=23 only=szkic
-	member, err := hookMember(ctx, r)
+	member, principal, err := s.hookMember(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	if r.Header.Get("Origin") != "http://"+r.Host || (!owner(r) && member == nil) {
-		return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
-	}
 	project := q.must("project")
+	if s.authEnabled() {
+		if principal == nil {
+			if member == nil {
+				return failure(401, i18n.T(ctx, "An agent token is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
+			}
+		} else {
+			if !principal.HasScope("hooks") || !s.Auth.CanAccessProject(ctx, principal, project, false) {
+				return nil, denied{i18n.T(ctx, "You do not have access to this project.")}
+			}
+		}
+	} else {
+		if r.Header.Get("Origin") != "http://"+r.Host || (!owner(r) && member == nil) {
+			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		}
+	}
 	client, _ := q.get("client")
 	var text string
 	switch {
@@ -1073,6 +1332,9 @@ func projectOf(ctx context.Context, d py.Dict) string {
 }
 
 func ownerName(ctx context.Context) string {
+	if p := auth.FromContext(ctx); p != nil && p.Name != "" {
+		return p.Name
+	}
 	name, err := team.OwnerName(ctx)
 	if err != nil {
 		panic(err)
@@ -1084,24 +1346,75 @@ func ownerName(ctx context.Context) string {
 func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
 	// @logic from owner "Recenzja różnicy; Zatwierdź albo Poproś o poprawki" s=13,14,15,31,32 only=szkic
 	if strings.HasPrefix(path, "/api/atlas/") {
+		if pid := py.Str(d.Value("project_id")); pid != "" {
+			if err := s.checkWriteAccess(ctx, pid); err != nil {
+				return nil, err
+			}
+		} else if pid := py.Str(d.Value("projectId")); pid != "" {
+			if err := s.checkWriteAccess(ctx, pid); err != nil {
+				return nil, err
+			}
+		} else if err := s.checkWriteAccess(ctx, ""); err != nil {
+			return nil, err
+		}
 		return s.atlasPost(ctx, path, d)
 	}
 	var result any
 	var err error
 	switch path {
 	case "/api/decision":
+		if s.authEnabled() {
+			if prop, pErr := store.Proposal(ctx, field(d, "id"), nil, false); pErr == nil && prop != nil {
+				if err := s.checkWriteAccess(ctx, py.Str(prop.Value("project_id"))); err != nil {
+					return nil, err
+				}
+			} else if err := s.checkWriteAccess(ctx, ""); err != nil {
+				return nil, err
+			}
+		}
 		// @logic call "POST /api/decision" -> Decide s=16
 		result, err = store.Decide(ctx, field(d, "id"), field(d, "version"), field(d, "action"), ownerName(ctx),
 			getOr(d, "feedback", ""), d.Value("confirm_rules") == true)
 	case "/api/propose":
+		pid := py.Str(d.Value("project_id"))
+		isNewProject := py.IntOr(d.Value("base_revision"), -1) == 0
+		if s.authEnabled() {
+			if isNewProject {
+				if err := s.checkWriteAccess(ctx, ""); err != nil {
+					return nil, err
+				}
+			} else {
+				if err := s.checkWriteAccess(ctx, pid); err != nil {
+					return nil, err
+				}
+			}
+		}
 		result, err = store.Propose(ctx, field(d, "project_id"), field(d, "base_revision"), field(d, "operations"),
 			ownerName(ctx), field(d, "reason"), store.ProposeArgs{ProposalID: d.Value("proposal_id"),
 				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true})
+		if err == nil && isNewProject && s.Auth != nil {
+			tid := auth.DefaultTenantID
+			if p := auth.FromContext(ctx); p != nil && p.TenantID != "" {
+				tid = p.TenantID
+			}
+			_ = s.Auth.EnsureProjectTenant(ctx, pid, tid)
+		}
 	case "/api/project/delete":
+		if s.authEnabled() {
+			if err := s.checkAdminAccess(ctx); err != nil {
+				return nil, err
+			}
+			if err := s.checkProjectAccess(ctx, py.Str(d.Value("project_id")), true); err != nil {
+				return nil, err
+			}
+		}
 		project := field(d, "project_id")
 		result, err = store.DeleteProject(ctx, project, field(d, "expected_revision"), field(d, "confirmed_name"))
 		if err == nil {
 			id := py.Str(project)
+			if s.Auth != nil {
+				_ = s.Auth.ForgetProject(ctx, id)
+			}
 			if err = settings.Forget(ctx, id); err == nil {
 				err = pulls.Forget(ctx, id)
 			}
@@ -1117,10 +1430,29 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			return failure(404, err.Error()), nil
 		}
 	case "/api/project/import":
+		if err := s.checkWriteAccess(ctx, ""); err != nil {
+			return nil, err
+		}
 		// The body is a document from /api/project/export. ?as=ID imports a copy, ?dry_run=1 only checks it.
 		dry, _ := q.get("dry_run")
 		result, err = transfer.Import(ctx, d, q.opt("as"), q.opt("name"), dry == "1")
+		if err == nil && dry != "1" && s.Auth != nil {
+			if resDict, ok := result.(py.Dict); ok {
+				if importedID := py.Str(resDict.Value("project_id")); importedID != "" {
+					tid := auth.DefaultTenantID
+					if p := auth.FromContext(ctx); p != nil && p.TenantID != "" {
+						tid = p.TenantID
+					}
+					_ = s.Auth.EnsureProjectTenant(ctx, importedID, tid)
+				}
+			}
+		}
 	case "/api/project/export/repository":
+		if s.authEnabled() {
+			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+				return nil, err
+			}
+		}
 		// The Export button: docs/export in the project's repository on this machine, if the server has one.
 		// First a preview of the files and their diffs; the save only with the fingerprint of that preview.
 		if d.Value("preview") == true {
@@ -1129,28 +1461,74 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			result, err = repoexport.SaveToRepositoryAsPreviewed(ctx, field(d, "project_id"), s.Root, py.Str(getOr(d, "fingerprint", "")))
 		}
 	case "/api/task":
+		if s.authEnabled() {
+			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+				return nil, err
+			}
+		}
 		result, err = s.task(ctx, d)
 	case "/api/project/meta":
+		if s.authEnabled() {
+			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+				return nil, err
+			}
+		}
 		result, err = projectMeta(ctx, d)
 	case "/api/members":
+		if err := s.checkAdminAccess(ctx); err != nil {
+			return nil, err
+		}
 		result, err = s.members(ctx, d)
 	case "/api/question":
+		if s.authEnabled() {
+			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+				return nil, err
+			}
+		}
 		result, err = question(ctx, d)
 	case "/api/project/settings":
+		if s.authEnabled() {
+			if err := s.checkAdminAccess(ctx); err != nil {
+				return nil, err
+			}
+			if err := s.checkProjectAccess(ctx, py.Str(d.Value("project_id")), true); err != nil {
+				return nil, err
+			}
+		}
 		result, err = settings.Save(ctx, field(d, "project_id"), d)
 		pulls.Wake() // a repository added to the list is read at once
 	case "/api/github":
+		if s.authEnabled() {
+			if err := s.checkAdminAccess(ctx); err != nil {
+				return nil, err
+			}
+			if err := s.checkProjectAccess(ctx, py.Str(d.Value("project_id")), true); err != nil {
+				return nil, err
+			}
+		}
 		result, err = pulls.Configure(ctx, py.Str(field(d, "project_id")), d)
 		if notFound(err) {
 			return failure(404, err.Error()), nil
 		}
 	case "/api/agents/login":
+		if err := s.checkAdminAccess(ctx); err != nil {
+			return nil, err
+		}
 		result, err = agents.StartLogin(ctx, d.Value("provider"))
 	case "/api/agents/login/cancel":
+		if err := s.checkAdminAccess(ctx); err != nil {
+			return nil, err
+		}
 		result = agents.CancelLogin(ctx)
 	case "/api/agents/logout":
+		if err := s.checkAdminAccess(ctx); err != nil {
+			return nil, err
+		}
 		result, err = agents.Logout(ctx, d.Value("provider"))
 	case "/api/assistant", "/api/plan":
+		if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+			return nil, err
+		}
 		provider, _ := d.Value("provider").(string)
 		key, ok := Panel[provider]
 		if !ok {
@@ -1166,6 +1544,9 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			result, err = agents.Plan(ctx, d, s.Origin, token)
 		}
 	case "/api/assistant/cancel":
+		if err := s.checkWriteAccess(ctx, ""); err != nil {
+			return nil, err
+		}
 		result, err = agents.CancelAssistant(ctx, d.Value("id"))
 	default:
 		return failure(404, i18n.T(ctx, "Operation not found.")), nil

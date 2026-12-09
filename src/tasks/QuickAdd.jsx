@@ -31,6 +31,7 @@ export default function QuickAdd({ status = 'todo', values = {}, ctx, request, o
   const [priority, setPriority] = useState(values.priority || '');
   const [menu, setMenu] = useState(null);
   const input = useRef(null);
+  const elementButton = useRef(null);
   const nodes = ctx.project?.nodes || EMPTY;
   const edges = ctx.project?.edges || EMPTY;
   const elements = useMemo(() => elementOptions(nodes, edges), [nodes, edges]);
@@ -42,6 +43,10 @@ export default function QuickAdd({ status = 'todo', values = {}, ctx, request, o
     if (ctx.busy) return;
     const typed = parseQuick(label, activeMembers(ctx.members));
     if (!typed.label) return;
+    if (!free && !anchor && elementButton.current) {
+      setMenu({ kind: 'element', anchor: elementButton.current });
+      return;
+    }
     const body = { action: 'create', label: typed.label, status: state };
     if (anchor) body.anchors = [anchor];
     if (typed.owner || owner) body.owner = typed.owner || owner;
@@ -108,7 +113,7 @@ export default function QuickAdd({ status = 'todo', values = {}, ctx, request, o
           <StatusIcon status={state} />
           <span>{statusName(state)}</span>
         </button>
-        <button type="button" className={'tv-tool' + (anchor || free ? '' : ' wanted')} aria-haspopup="menu"
+        <button ref={elementButton} type="button" className={'tv-tool' + (anchor || free ? '' : ' wanted')} aria-haspopup="menu"
           title={free ? t('Map element') : t('Choose the map element the task belongs to')}
           onClick={open('element')}>
           <MapPin size={14} aria-hidden="true" />
