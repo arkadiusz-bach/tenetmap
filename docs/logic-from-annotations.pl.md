@@ -31,6 +31,24 @@ generator czyta tylko komentarze i wcięcia. Parser nigdy nie jest wymagany: tam
 naprawdę się wykonuje. Adnotacje niosą to, czego żaden parser nie wie (biznesową nazwę kroku, pytanie decyzji, który
 wariant błędu scenariusza jest gałęzią, kroki sekwencji), a kodowi zostawiają to, co kod wie (wiersz, jego tekst, plik).
 
+### Decyzja (2026-12-09): adnotacje zostają w kodzie
+
+Właściciel wybrał adnotacje w kodzie, wszystkie w komentarzach `@logic`. Rozważone i odrzucone: osobny plik obok kodu
+(sidecar, np. `service.logic.yaml` kotwiczony symbolem funkcji i wzorcem wiersza) oraz hybryda (krótkie kotwice w kodzie,
+kroki, warianty i etykiety w sidecarze):
+
+- **Kotwiczenie gałęzi.** Sidecar musi wskazać „ten `if`” wzorcem warunku albo numerem w funkcji. Zmieniony warunek albo
+  nowy `if` nad nim zrywa kotwicę albo, gorzej, po cichu przenosi ją na inną gałąź. Adnotacja w kodzie stoi przy swoim
+  wierszu i przesuwa się z nim, a zagnieżdżenie wynika z wcięcia.
+- **Dryf.** Agent zmieniający funkcję widzi komentarz nad zmienianym wierszem, nie drugi plik; przegląd zmiany pokazuje
+  logikę obok kodu. Przy sidecarze check znajduje dryf dopiero po fakcie.
+- Koszt to około jednego wiersza adnotacji na 5–10 wierszy kodu ścieżki scenariusza (funkcje Tenetmap z adnotacjami: 114
+  adnotacji na 1180 wierszy kodu; sklep testowy, gdzie prawie każdy wiersz jest krokiem: 39 na 98), blisko zwykłych
+  komentarzy objaśniających.
+
+Wiersze poziomu kodu modelu (klasy, funkcje i metody, także bez `@logic`) gen z `--model` liczy z kodu (`defs`), więc
+model nie trzyma wierszy ze starszej budowy.
+
 ## Format
 
 Adnotacja to komentarz zaczynający się od `@logic`. Działa każdy znak komentarza: `//`, `#`, `--`, `/* … */`, `;`,

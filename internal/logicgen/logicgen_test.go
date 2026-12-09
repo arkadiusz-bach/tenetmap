@@ -382,3 +382,52 @@ func (a *Api) propose() {
 		t.Fatalf("problems %v", res.Problems)
 	}
 }
+
+// The lines of the code level come from the code, for methods no @logic names too.
+func TestDefsOfMethodsWithoutAnnotations(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("s.go", "package s\n\ntype Server struct{}\n\nfunc (s *Server) state() {}\n\n// state\nfunc (s *Server) hook(x int) {}\n\nfunc helper[T any]() {}\n")
+	write("a.py", "class Gate:\n    def __init__(self):\n        pass\n\n    async def pay(self, x):\n        pass\n\ndef create_payment(r):\n    pass\n")
+	write("a.js", "export class Board {\n  static load(id) {\n    return id\n  }\n  async save(x) {\n  }\n}\nexport async function render(el) {}\nconst toList = (x) => x\n")
+	items := []CodeItem{
+		{Ref: "s#Server", ID: "Server", Kind: "class", File: "s.go", Methods: []string{"state", "hook"}},
+		{Ref: "s#helper", ID: "helper", Kind: "func", File: "s.go", Methods: []string{"helper"}},
+		{Ref: "p#Gate", ID: "Gate", Kind: "class", File: "a.py", Methods: []string{"pay"}},
+		{Ref: "p#create_payment", ID: "create_payment", Kind: "func", File: "a.py", Methods: []string{"create_payment"}},
+		{Ref: "j#Board", ID: "Board", Kind: "class", File: "a.js", Methods: []string{"load", "save"}},
+		{Ref: "j#render", ID: "render", Kind: "func", File: "a.js"},
+		{Ref: "j#toList", ID: "toList", Kind: "func", File: "a.js"},
+		{Ref: "j#gone", ID: "Gone", Kind: "class", File: "a.js", Methods: []string{"x"}},
+	}
+	defs, probs := Defs(dir, items)
+	want := map[string]int{"Server": 3, "Server.state": 5, "Server.hook": 8, "helper": 10, "Gate": 1, "Gate.pay": 5,
+		"create_payment": 8, "Board": 1, "Board.load": 2, "Board.save": 5, "render": 8, "toList": 9}
+	for k, n := range want {
+		if defs[k].Line != n {
+			t.Errorf("%s: line %d, want %d", k, defs[k].Line, n)
+		}
+	}
+	if len(probs) != 2 { // Gone and its method x
+		t.Errorf("problems %v", probs)
+	}
+
+	// Tenetmap: Server.state, hook and task have no @logic, and their lines follow the code
+	items, err := ReadCode("../../examples/system-models/tenetmap/units.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defs, _ = Defs("../..", items)
+	b, _ := os.ReadFile("../../internal/server/server.go")
+	lines := strings.Split(string(b), "\n")
+	for _, m := range []string{"state", "hook", "task"} {
+		d, ok := defs["Server."+m]
+		if !ok || !strings.HasPrefix(lines[d.Line-1], "func (s *Server) "+m+"(") {
+			t.Errorf("Server.%s: %+v", m, d)
+		}
+	}
+}

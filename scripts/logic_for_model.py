@@ -3,8 +3,8 @@ and the code items their lanes stand for, with the lines counted from the annota
 
 usage: python3 scripts/logic_for_model.py GEN.json UNITS.json OUT.json [SCENARIO ...]
 OUT: {"scenarios": {ID: {lanes, nodes}}, "code": {"<service>/<part>": [code items]}}
-A code item of UNITS.json whose function or method an annotated `@logic fn` names gets that function's line: a func
-its line and the line of its one method, a class the line of the method.
+Every code item of UNITS.json used by a lane gets the lines `gen --model` counted from the code: the line declaring
+it and those of its methods, annotated or not (defs), so no line is taken from an older build of the model.
 """
 import copy
 import json
@@ -24,9 +24,13 @@ for s in units['services']:
             if ref not in used:
                 continue
             item = copy.deepcopy(c)
+            # defs: every method's line counted from the code (gen --model), annotated or not; symbols: annotated only
+            lines = dict(gen.get('symbols', {}), **gen.get('defs', {}))
+            if c['id'] in gen.get('defs', {}):
+                item['line'] = gen['defs'][c['id']]['line']
             for m in item.get('m', []):
                 name = c['id'] if m['n'] == c['id'] else c['id'] + '.' + m['n']
-                sym = gen['symbols'].get(name)
+                sym = lines.get(name)
                 if sym:
                     m['line'] = sym['line']
                     if c.get('k') == 'func':
