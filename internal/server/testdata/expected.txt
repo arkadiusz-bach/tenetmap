@@ -1932,7 +1932,6 @@
   "Saving…": "Zapisywanie…",
   "Scenario": "Scenariusz",
   "Scenario details": "Szczegóły scenariusza",
-  "Scenario map": "Mapa scenariuszy",
   "Scenario outcome": "Wynik scenariusza",
   "Scenario {id} has no description d.": "Scenariusz {id} nie ma opisu d.",
   "Scenario {scenario} has an unresolved {kind} address at {path}: {address}. Update the reference in the same change.": "Scenariusz {scenario} wskazuje brakujący element rodzaju {kind} w polu {path}: {address}. Zaktualizuj odnośnik w tej samej zmianie.",
