@@ -157,7 +157,9 @@ services = [
             comp('repo', 'Repository', 'Zapytania SQL do bazy, transakcje.', 'api/store/repository.go', code=[
                 code('Repository', 'class', 'Zapytania SQL do bazy sklepu.', 16, m=[
                     ('LoadCart', 'LoadCart(ctx, user UserID) ([]Item, error)', 30),
+                    ('LoadOrder', 'LoadOrder(ctx, id OrderID) (Order, error)', 44),
                     ('InsertOrder', 'InsertOrder(ctx, tx Tx, o Order) (OrderID, error)', 52),
+                    ('UpdateOrder', 'UpdateOrder(ctx, o Order, version int) (bool, error)', 66),
                     ('InsertPayment', 'InsertPayment(ctx, p Payment) error', 81),
                     ('MarkPaid', 'MarkPaid(ctx, providerID string) (bool, error)', 98)]),
                 code('withTx', 'func', 'Jedna transakcja z ponowieniem przy konflikcie.', 140,
@@ -218,13 +220,188 @@ GROUPS = {'rejestracja': 'Użytkownicy', 'logowanie': 'Użytkownicy', 'usuniecie
           'wysylka': 'Obsługa'}
 
 
-def scenario(id, n, d, steps, frames=(), after=None):
+# The logic of three scenarios in the code (the view Logic on the code level): an activity diagram with a lane for
+# each class or function, the nodes in the order of the code, each with its line (line), its text (code) and the steps
+# of the scenario it belongs to (s, numbers in the whole scenario). See src/scenarioLogic.mjs.
+def act(lane, l, line=None, code=None, s=(), file=None, k='act', to=None):
+    n = {'t': k, 'in': lane, 'l': l}
+    if to:
+        n['to'] = to
+    if line:
+        n['line'] = line
+    if code:
+        n['code'] = code
+    if file:
+        n['file'] = file
+    if s:
+        n['s'] = list(s)
+    return n
+
+
+def call(lane, l, to, line=None, code=None, s=(), file=None):
+    return act(lane, l, line, code, s, file, 'call', to)
+
+
+def end(lane, l, k='ok', line=None, code=None, s=(), file=None):
+    n = act(lane, l, line, code, s, file, 'end')
+    n['k'] = k
+    return n
+
+
+def when(lane, c, *br, line=None, code=None, s=(), file=None):
+    n = {'t': 'if', 'in': lane, 'c': c, 'br': list(br)}
+    for key, value in (('line', line), ('code', code), ('file', file)):
+        if value:
+            n[key] = value
+    if s:
+        n['s'] = list(s)
+    return n
+
+
+def br(g, *do, v=None):
+    b = {'g': g, 'do': list(do)}
+    if v:
+        b['v'] = v
+    return b
+
+
+def region(t, lane, c, *do, line=None, code=None, file=None, join=None):
+    n = {'t': t, 'in': lane, 'c': c, 'do': list(do)} if t != 'fork' else {'t': t, 'in': lane, 'c': c, 'br': list(do)}
+    for key, value in (('line', line), ('code', code), ('file', file)):
+        if value:
+            n[key] = value
+    if join is not None:
+        n['join'] = join
+    return n
+
+
+H, S, RP, P, PC = 'h', 's', 'r', 'p', 'pc'  # the lanes of the logic; K, O and the rest above stay the ends of the steps
+ORDERS_LANES = [
+    {'id': H, 'el': 'api/zam-ctl#OrderHandler'}, {'id': S, 'el': 'api/zam-svc#OrderService'},
+    {'id': RP, 'el': 'api/repo#Repository'}, {'id': P, 'el': 'api/plat-svc#PaymentService'},
+    {'id': PC, 'el': 'api/plat-svc#PayClient'},
+]
+
+LOGIC_ZAMOWIENIE = {'lanes': ORDERS_LANES, 'nodes': [
+    act(H, 'Odczytaj i sprawdź ciało', 32, 'in, err := decodeOrder(r)', s=[4]),
+    when(H, 'ciało poprawne?', br('tak'), br('nie', end(H, '400 Bad Request', 'err', 34, 'writeError(w, err); return')),
+         line=33, code='if err != nil {'),
+    call(H, 'Utwórz zamówienie', 'OrderService.Create', 37, 'order, link, err := h.svc.Create(r.Context(), user, in)', s=[5]),
+    call(S, 'Wczytaj koszyk', 'Repository.LoadCart', 41, 'items, err := s.repo.LoadCart(ctx, user)', s=[6]),
+    act(RP, 'SELECT items FROM carts', 31, 'err := r.db.QueryRow(ctx, selectCart, user).Scan(&items)', s=[7, 8],
+        file='api/store/repository.go'),
+    when(S, 'koszyk pusty?', br('nie'), br('tak',
+         act(S, 'return ErrEmptyCart', 46, 'return Order{}, PaymentLink{}, ErrEmptyCart', s=[20]),
+         act(H, 'writeError → 422', 39, 'writeError(w, err) // ErrEmptyCart → 422', s=[21]),
+         end(H, '422 empty_cart', 'err', 40, 'return', s=[22]), v='Pusty koszyk'),
+         line=45, code='if len(items) == 0 {'),
+    act(S, 'Nowe zamówienie', 48, 'o := NewOrder(user, in.Address, in.Delivery)'),
+    region('loop', S, 'dla każdej pozycji koszyka',
+           when(S, 'towar dostępny?', br('tak'), br('nie',
+                act(S, 'return ErrOutOfStock', 51, 'return Order{}, PaymentLink{}, OutOfStock(it.ProductID)', s=[27]),
+                act(H, 'writeError → 409', 39, 'writeError(w, err) // ErrOutOfStock → 409', s=[28]),
+                end(H, '409 out_of_stock', 'err', 40, 'return', s=[29]), v='Brak towaru'),
+                line=50, code='if it.Stock < it.Qty {'),
+           act(S, 'Dodaj pozycję', 53, 'o.Add(it.ProductID, it.Qty, it.Price)'),
+           line=49, code='for _, it := range items {'),
+    region('tx', S, 'transakcja: withTx',
+           call(S, 'Zapisz zamówienie', 'Repository.InsertOrder', 57, 'o.ID, err = s.repo.InsertOrder(ctx, tx, o)', s=[9]),
+           act(RP, 'INSERT orders', 54, 'err := tx.QueryRow(ctx, insertOrder, o.User, o.Total(), o.Address).Scan(&id)', s=[10]),
+           act(RP, 'INSERT order_items', 60, '_, err = tx.CopyFrom(ctx, orderItems, o.Items)', s=[11]),
+           act(RP, 'DELETE carts', 63, '_, err = tx.Exec(ctx, deleteCart, o.User)', s=[12]),
+           line=56, code='err = withTx(ctx, func(tx Tx) error {'),
+    call(S, 'Rozpocznij płatność', 'PaymentService.Start', 62, 'link, err := s.pay.Start(ctx, o)', s=[13]),
+    call(P, 'Utwórz płatność w bramce', 'PayClient.CreatePayment', 36,
+         'p, err := s.gw.CreatePayment(ctx, o.Total(), returnURL(o))', s=[14], file='api/payments/service.go'),
+    act(PC, 'POST /v1/payments, limit 10 s', 27, 'resp, err := c.http.Do(req.WithContext(ctx)) // timeout 10 s', s=[14]),
+    when(PC, 'odpowiedź w 10 s?', br('tak'), br('nie',
+         act(P, 'status = payment_failed', 40, 's.repo.SetStatus(ctx, o.ID, StatusPaymentFailed)', s=[23, 24],
+             file='api/payments/service.go'),
+         act(H, 'writeError → 502', 39, 'writeError(w, err) // ErrGateway → 502', s=[25]),
+         end(H, '502 payment_unavailable', 'err', 40, 'return', s=[26]), v='Bramka nie odpowiada'),
+         line=29, code='if errors.Is(err, context.DeadlineExceeded) {', s=[15]),
+    call(P, 'Zapisz płatność', 'Repository.InsertPayment', 44, 'err = s.repo.InsertPayment(ctx, Pending(o, p))',
+         s=[16], file='api/payments/service.go'),
+    act(RP, 'INSERT payments', 83, '_, err := r.db.Exec(ctx, insertPayment, p.Order, p.ProviderID, p.Amount)', s=[17]),
+    act(H, '201 + redirect_url', 43, 'writeJSON(w, 201, created{order.ID, link.URL})', s=[18]),
+    end(H, '201 Created', 'ok', 44, 'return', s=[19]),
+]}
+
+LOGIC_EDYCJA = {'lanes': [ORDERS_LANES[0], ORDERS_LANES[1], ORDERS_LANES[2], ORDERS_LANES[3]], 'nodes': [
+    act(H, 'Wersja z If-Match', 66, 'version, err := ifMatch(r)', s=[3]),
+    when(H, 'jest If-Match?', br('tak'), br('nie', end(H, '428 Precondition Required', 'err', 68, 'writeError(w, ErrNoVersion); return')),
+         line=67, code='if err != nil {'),
+    call(H, 'Zmień zamówienie', 'OrderService.Update', 72, 'order, err := h.svc.Update(r.Context(), id, change, version)', s=[4]),
+    call(S, 'Wczytaj zamówienie', 'Repository.LoadOrder', 89, 'o, err := s.repo.LoadOrder(ctx, id)'),
+    act(RP, 'SELECT … FROM orders', 45, 'err := r.db.QueryRow(ctx, selectOrder, id).Scan(&o)'),
+    when(S, 'o.CanChange()? (status = new)', br('tak'), br('nie',
+         act(S, 'return ErrLocked', 93, 'return Order{}, ErrLocked', s=[11]),
+         act(H, 'writeError → 409', 74, 'writeError(w, err) // ErrLocked → 409', s=[12]),
+         end(H, '409 order_locked', 'err', 75, 'return', s=[13]), v='Zamówienie opłacone'),
+         line=92, code='if !o.CanChange() {', s=[5]),
+    act(S, 'Zastosuj zmianę', 95, 'before := o.Total(); o.Apply(change)'),
+    when(S, 'kwota wzrosła?', br('nie'), br('tak',
+         call(S, 'Dopłata', 'PaymentService.Start', 97, 'link, err = s.pay.Start(ctx, o.Extra(d))'),
+         act(P, 'Płatność na różnicę', 34, 'p, err := s.gw.CreatePayment(ctx, o.Extra, returnURL(o))',
+             file='api/payments/service.go')),
+         line=96, code='if d := o.Total() - before; d > 0 {'),
+    call(S, 'Zapisz z wersją', 'Repository.UpdateOrder', 100, 'ok, err := s.repo.UpdateOrder(ctx, o, version)', s=[6]),
+    act(RP, 'UPDATE … WHERE version = $3', 68, 'tag, err := r.db.Exec(ctx, updateOrder, o.ID, o.Address, version)', s=[7, 8]),
+    when(RP, 'zmieniony 1 wiersz?', br('tak'), br('nie: inna wersja',
+         act(RP, 'return false', 72, 'return false, nil', s=[14]),
+         act(H, 'writeError → 412', 74, 'writeError(w, ErrVersion) // → 412', s=[15]),
+         end(H, '412 Precondition Failed', 'err', 75, 'return', s=[16]), v='Równoległa zmiana'),
+         line=71, code='if tag.RowsAffected() == 0 {'),
+    act(H, 'ETag: nowa wersja', 77, 'w.Header().Set("ETag", strconv.Quote(itoa(order.Version)))', s=[9]),
+    end(H, '200 OK', 'ok', 78, 'writeJSON(w, 200, order)', s=[10]),
+]}
+
+W_, V_, K_ = 'w', 'v', 'k'
+LOGIC_PLATNOSC = {'lanes': [
+    {'id': W_, 'el': 'api/webhook-ctl#WebhookHandler'}, {'id': V_, 'el': 'api/webhook-ctl#verifySignature'},
+    {'id': P, 'el': 'api/plat-svc#PaymentService'}, {'id': RP, 'el': 'api/repo#Repository'},
+    {'id': K_, 'el': 'worker/konsument'},
+], 'nodes': [
+    act(W_, 'Odczytaj ciało', 23, 'body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))', s=[2]),
+    call(W_, 'Sprawdź podpis', 'verifySignature', 24, 'err = verifySignature(body, r.Header.Get("X-Signature"))', s=[3]),
+    act(V_, 'HMAC-SHA256(t + body)', 60, 'mac := hmac.New(sha256.New, secret); mac.Write(signed(t, body))'),
+    when(V_, 'podpis zgodny i t w oknie 5 min?', br('tak'), br('nie',
+         end(W_, '400 Bad Request', 'err', 26, 'http.Error(w, "bad signature", 400); return', s=[15]), v='Zły podpis'),
+         line=63, code='if !hmac.Equal(mac.Sum(nil), sig) || time.Since(t) > 5*time.Minute {'),
+    act(W_, 'Zdarzenie z JSON', 28, 'var ev Event; err = json.Unmarshal(body, &ev)'),
+    call(W_, 'Obsłuż zdarzenie', 'PaymentService.Handle', 31, 'err = h.pay.Handle(r.Context(), ev)', s=[4]),
+    when(P, 'status = succeeded?', br('tak'), br('nie', end(P, 'inne statusy: pomiń', 'ok', 74, 'return nil')),
+         line=73, code='if ev.Status != "succeeded" {'),
+    region('tx', P, 'transakcja: withTx',
+           call(P, 'Oznacz jako opłacone', 'Repository.MarkPaid', 77, 'changed, err := s.repo.MarkPaid(ctx, ev.ID)', s=[5]),
+           act(RP, "UPDATE payments … AND status = 'pending'", 100, 'tag, err := tx.Exec(ctx, markPaid, providerID)', s=[6]),
+           when(RP, 'zmieniony 1 wiersz?', br('tak'), br('nie: już opłacone',
+                act(RP, 'return false', 104, 'return false, nil', s=[16]),
+                end(W_, '200 OK bez zmian', 'ok', 33, 'w.WriteHeader(200) // idempotentnie', s=[17]), v='Powtórzony webhook'),
+                line=103, code='if tag.RowsAffected() == 0 {'),
+           act(RP, "UPDATE orders SET status = 'paid'", 107, '_, err = tx.Exec(ctx, orderPaid, orderID)', s=[7]),
+           act(RP, 'INSERT outbox OrderPaid', 110, '_, err = tx.Exec(ctx, insertOutbox, "order-events", paid(orderID))', s=[8]),
+           line=76, code='return withTx(ctx, func(tx Tx) error {', file='api/payments/service.go'),
+    region('fork', P, 'po zatwierdzeniu',
+           br('', end(W_, '200 OK', 'ok', 33, 'w.WriteHeader(200)', s=[9])),
+           br('w tle: outbox → kolejka',
+              act(K_, 'OrderPaid z kolejki', 41, 'case "OrderPaid": c.onPaid(ctx, msg)', s=[10, 11], file='worker/consumer.go'),
+              act(K_, 'Wyślij potwierdzenie', 58, 'err := c.mail.SendReceipt(ctx, ev.Order)', s=[12], file='worker/consumer.go'),
+              end(K_, 'e-mail wysłany', 'ok', s=[13, 14])),
+           join=False),
+]}
+
+
+def scenario(id, n, d, steps, frames=(), after=None, logic=None):
     # after: for each error branch (err), the number of the main step the branch leaves the main path after; the
     # first step of the branch carries it.
     for name, number in (after or {}).items():
         next(s for s in steps if s.get('err') == name)['after'] = number
     # m stays empty: the messages between functions of the System's own scenario pages; the steps carry this one.
-    scenarios.append({'id': id, 'n': n, 'g': GROUPS[id], 'd': d, 'v': 'plan', 'm': [], 'steps': steps, 'frames': list(frames)})
+    sc = {'id': id, 'n': n, 'g': GROUPS[id], 'd': d, 'v': 'plan', 'm': [], 'steps': steps, 'frames': list(frames)}
+    if logic:
+        sc['logic'] = logic
+    scenarios.append(sc)
 
 
 scenario('rejestracja', 'Rejestracja', 'Klient zakłada konto; adres zajęty kończy się błędem 409.', [
@@ -349,8 +526,12 @@ scenario('zamowienie', 'Utworzenie zamówienia', 'Klient składa zamówienie z k
     step(A('plat-svc'), A('repo'), 'status = payment_failed', err='Bramka nie odpowiada'),
     ret(A('zam-ctl'), W('klient-api'), '502', http='502 Bad Gateway\n{"error": "payment_unavailable"}', err='Bramka nie odpowiada'),
     ret(W('kasa'), K, '„Spróbuj zapłacić za chwilę”', err='Bramka nie odpowiada'),
+    ret(A('zam-svc'), A('zam-ctl'), 'ErrOutOfStock', af='OrderService.Create', bf='OrderHandler.Create', err='Brak towaru'),
+    ret(A('zam-ctl'), W('klient-api'), '409', af='OrderHandler.Create', http='409 Conflict\n{"error": "out_of_stock", "product_id": 812}', err='Brak towaru'),
+    ret(W('kasa'), K, '„Produktu zabrakło, popraw koszyk”', err='Brak towaru'),
 ], frames=[{'t': 'opt', 'c': 'koszyk niepusty', 'a': 9, 'b': 19}, {'t': 'alt', 'c': 'koszyk pusty', 'a': 20, 'b': 22},
-           {'t': 'alt', 'c': 'bramka milczy 10 s', 'a': 23, 'b': 26}], after={'Pusty koszyk': 7, 'Bramka nie odpowiada': 14})
+           {'t': 'alt', 'c': 'bramka milczy 10 s', 'a': 23, 'b': 26}, {'t': 'alt', 'c': 'brak towaru', 'a': 27, 'b': 29}],
+   after={'Pusty koszyk': 7, 'Bramka nie odpowiada': 14, 'Brak towaru': 8}, logic=LOGIC_ZAMOWIENIE)
 
 scenario('platnosc', 'Opłacenie przez webhook', 'Bramka potwierdza płatność; zamówienie staje się opłacone, klient dostaje e-mail.', [
     step(K, 'platnosci', 'Płaci BLIK-iem'),
@@ -373,16 +554,16 @@ scenario('platnosc', 'Opłacenie przez webhook', 'Bramka potwierdza płatność;
     ret(A('repo'), A('plat-svc'), '0 wierszy: już opłacone', err='Powtórzony webhook'),
     ret(A('webhook-ctl'), 'platnosci', '200 OK (bez zmian)', http='200 OK', err='Powtórzony webhook'),
 ], frames=[{'t': 'opt', 'c': 'podpis poprawny', 'a': 4, 'b': 9}, {'t': 'bg', 'c': 'potwierdzenie e-mailem', 'a': 10, 'b': 14},
-           {'t': 'alt', 'c': 'zły podpis', 'a': 15, 'b': 15}, {'t': 'alt', 'c': 'webhook drugi raz', 'a': 16, 'b': 17}], after={'Zły podpis': 3, 'Powtórzony webhook': 6})
+           {'t': 'alt', 'c': 'zły podpis', 'a': 15, 'b': 15}, {'t': 'alt', 'c': 'webhook drugi raz', 'a': 16, 'b': 17}], after={'Zły podpis': 3, 'Powtórzony webhook': 6}, logic=LOGIC_PLATNOSC)
 
 scenario('edycja', 'Edycja zamówienia', 'Klient zmienia adres nieopłaconego zamówienia; równoległa zmiana daje konflikt.', [
     step(K, W('zamowienia'), 'Zmień adres'),
     step(W('zamowienia'), W('klient-api'), 'updateOrder(id, adres, version)'),
-    step(W('klient-api'), A('zam-ctl'), 'PATCH /orders/{id}', http='PATCH /orders/o_5521\nIf-Match: "3"\n{"address": {...}}'),
-    step(A('zam-ctl'), A('zam-svc'), 'update()'),
-    step(A('zam-svc'), A('zam-svc'), 'Czy status = new?', 'self'),
-    step(A('zam-svc'), A('repo'), 'updateOrder()'),
-    step(A('repo'), D('orders'), 'UPDATE orders', sql='UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3'),
+    step(W('klient-api'), A('zam-ctl'), 'PATCH /orders/{id}', bf='OrderHandler.Update', http='PATCH /orders/o_5521\nIf-Match: "3"\n{"address": {...}}'),
+    step(A('zam-ctl'), A('zam-svc'), 'update()', af='OrderHandler.Update', bf='OrderService.Update'),
+    step(A('zam-svc'), A('zam-svc'), 'Czy status = new?', 'self', af='OrderService.Update', bf='Order.CanChange'),
+    step(A('zam-svc'), A('repo'), 'updateOrder()', af='OrderService.Update', bf='Repository.UpdateOrder'),
+    step(A('repo'), D('orders'), 'UPDATE orders', af='Repository.UpdateOrder', sql='UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3'),
     ret(A('repo'), A('zam-svc'), '1 wiersz'),
     ret(A('zam-ctl'), W('klient-api'), '200 OK', http='200 OK\nETag: "4"'),
     ret(W('zamowienia'), K, 'Nowy adres'),
@@ -393,7 +574,7 @@ scenario('edycja', 'Edycja zamówienia', 'Klient zmienia adres nieopłaconego za
     ret(A('zam-ctl'), W('klient-api'), '412', http='412 Precondition Failed', err='Równoległa zmiana'),
     ret(W('zamowienia'), K, '„Odśwież i spróbuj ponownie”', err='Równoległa zmiana'),
 ], frames=[{'t': 'alt', 'c': 'status new', 'a': 6, 'b': 10}, {'t': 'alt', 'c': 'opłacone', 'a': 11, 'b': 13},
-           {'t': 'alt', 'c': 'wersja nieaktualna', 'a': 14, 'b': 16}], after={'Zamówienie opłacone': 5, 'Równoległa zmiana': 7})
+           {'t': 'alt', 'c': 'wersja nieaktualna', 'a': 14, 'b': 16}], after={'Zamówienie opłacone': 5, 'Równoległa zmiana': 7}, logic=LOGIC_EDYCJA)
 
 scenario('anulowanie', 'Anulowanie zamówienia', 'Klient anuluje zamówienie; opłacone wraca przez zwrot w tle.', [
     step(K, W('zamowienia'), 'Anuluj'),

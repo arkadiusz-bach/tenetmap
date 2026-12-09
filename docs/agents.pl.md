@@ -145,6 +145,13 @@ Mapa ma czwarty poziom, **Kod**, tak jak opisuje go C4: klasy, interfejsy, funkc
 
 Na poziomie kodu komponent albo tabela rozwija się w miejscu jak kontener (dwuklik albo +); bez scenariusza linie zostają między kontenerami, ze scenariuszem kroki biegną od klasy do klasy, a panel podaje metody z sygnaturami i numerami wierszy. Komponent bez kodu pokazuje „Brak szczegółów kodu”.
 
+Na poziomie kodu scenariusz może pokazać też swoją **Logikę**: diagram aktywności UML z torem dla każdej klasy albo funkcji, rysowany od góry do dołu obok kodu wiersz po wierszu, z decyzjami, pętlami, transakcjami i pracą równoległą, których sekwencja nie pokazuje. Jest opcjonalna, dla scenariuszy, których logika ma znaczenie, i siedzi w scenariuszu jako `logic: {lanes, nodes}` (opisuje ją `src/scenarioLogic.mjs`):
+
+- `lanes` to kolumny: `{id, el}`, gdzie `el` to element mapy, najlepiej klasa albo funkcja poziomu kodu (`api/zam-svc#OrderService`).
+- `nodes` to aktywność jako drzewo w kolejności kodu. Każdy węzeł stoi w torze (`in`) i może podać swój wiersz (`line`, a `file`, gdy to nie plik toru), tekst tego wiersza (`code`) i kroki scenariusza, do których należy (`s`, ich numery w całym scenariuszu). Rodzaje: `act` (akcja, `l`), `call` (`l`, `to`: wywoływana metoda), `if` (`c` pytanie, `br` gałęzie `{g, v, do}`: warunek, gałąź błędu scenariusza, do której należy, i jej węzły; pierwsza gałąź idzie prosto w dół), `loop` i `tx` (`c`, `do`: pętla albo transakcja rysowana jako ramka), `fork` (`br`, `join: false`, gdy pozostałe gałęzie biegną w tle) i `end` (`l`, `k`: `ok` albo `err`).
+
+Bieżący krok podświetla swoje węzły, wariant błędu rysuje swoją gałąź na czerwono i przygasza to, przez co nie przechodzi, a klik w węzeł albo wiersz kodu pokazuje węzeł z jego kodem i krokami. Scenariusz bez `logic` pokazuje zamiast tego komunikat.
+
 Właściciel robi tę samą zmianę ręcznie: panel elementu w widoku System ma akcję **Edytuj**, czyli formularz z tekstami i stanami elementu. Zapis wysyła jedno `update` tego elementu i otwiera szkic do decyzji.
 
 ## Podłączenie repozytorium projektu

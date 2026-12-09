@@ -22,3 +22,8 @@ The fourth level of C4, the code, is there for the components the orders go thro
 an entity with their methods) and `links`, the tables `carts`, `orders`, `order_items`, `payments` and `outbox` have
 `cols`, and the steps of placing and paying for an order name their methods in `af` and `bf`. The other components have
 no code level, as most components of a real model would not.
+
+Three scenarios describe their **Logic** in the code (`logic` on the scenario, the view Logic on the code level): placing
+an order (a decision on an empty cart, a loop over the items of the cart with the out-of-stock branch, a transaction, the
+gateway's timeout), editing an order (the If-Match version, the status, an extra payment when the total grows, a
+concurrent change) and the payment webhook (the signature, the idempotent second webhook, the e-mail in the background).

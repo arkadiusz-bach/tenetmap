@@ -21,3 +21,8 @@ Czwarty poziom C4, kod, jest opisany dla komponentów, przez które przechodzą 
 z metodami) oraz `links`, tabele `carts`, `orders`, `order_items`, `payments` i `outbox` mają `cols`, a kroki złożenia
 i opłacenia zamówienia wskazują swoje metody w `af` i `bf`. Pozostałe komponenty nie mają poziomu kodu, tak jak
 większość komponentów w prawdziwym modelu.
+
+Trzy scenariusze opisują swoją **Logikę** w kodzie (`logic` w scenariuszu, widok Logika na poziomie kodu): złożenie
+zamówienia (decyzja o pustym koszyku, pętla po pozycjach koszyka z gałęzią braku towaru, transakcja, limit czasu
+bramki), edycja zamówienia (wersja z If-Match, status, dopłata, gdy kwota rośnie, równoległa zmiana) i webhook płatności
+(podpis, idempotentny drugi webhook, e-mail w tle).

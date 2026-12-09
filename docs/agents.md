@@ -143,6 +143,13 @@ The map has a fourth level, **Code**, as C4 describes it: the classes, interface
 
 On the code level a component or table opens in place like a container (double-click or +); without a scenario the lines stay between containers, with one the steps run from class to class and the panel gives the methods with their signatures and lines. A component without code shows "No code details".
 
+On the code level a scenario can also show its **Logic**: a UML activity diagram with a swimlane for each class or function, drawn from top to bottom beside the code line by line, with the decisions, loops, transactions and parallel work a sequence does not show. It is optional, for the scenarios whose logic matters, and lives on the scenario as `logic: {lanes, nodes}` (`src/scenarioLogic.mjs` describes it):
+
+- `lanes` are the columns: `{id, el}`, with `el` an element of the map, best a class or function of the code level (`api/zam-svc#OrderService`).
+- `nodes` are the activity as a tree in the order of the code. Each node stands in a lane (`in`) and can give its line (`line`, and `file` when it is not the lane's file), the text of that line (`code`) and the steps of the scenario it belongs to (`s`, their numbers in the whole scenario). The kinds: `act` (an action, `l`), `call` (`l`, `to`: the method it calls), `if` (`c` the question, `br` the branches `{g, v, do}`: the guard, the error branch of the scenario it belongs to and its nodes; the first branch goes straight down), `loop` and `tx` (`c`, `do`: a loop or a transaction drawn as a frame), `fork` (`br`, `join: false` when the other branches run in the background) and `end` (`l`, `k`: `ok` or `err`).
+
+The current step lights its nodes, an error variant draws its branch in red and dims what it does not pass, and a click on a node or a line of code shows the node with its code and steps. A scenario without `logic` shows a message instead.
+
 The owner makes the same change by hand: the panel of an element in the System view has **Edit**, a form with the texts and the states of the element. Saving it sends one `update` of that element and opens the draft for a decision.
 
 ## Connecting a project repository

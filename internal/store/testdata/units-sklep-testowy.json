@@ -499,9 +499,19 @@
          "line": 30
         },
         {
+         "n": "LoadOrder",
+         "sig": "LoadOrder(ctx, id OrderID) (Order, error)",
+         "line": 44
+        },
+        {
          "n": "InsertOrder",
          "sig": "InsertOrder(ctx, tx Tx, o Order) (OrderID, error)",
          "line": 52
+        },
+        {
+         "n": "UpdateOrder",
+         "sig": "UpdateOrder(ctx, o Order, version int) (bool, error)",
+         "line": 66
         },
         {
          "n": "InsertPayment",
@@ -1765,6 +1775,35 @@
      "k": "ret",
      "d": "",
      "err": "Bramka nie odpowiada"
+    },
+    {
+     "a": "api/zam-svc",
+     "b": "api/zam-ctl",
+     "l": "ErrOutOfStock",
+     "k": "ret",
+     "d": "",
+     "err": "Brak towaru",
+     "af": "OrderService.Create",
+     "bf": "OrderHandler.Create",
+     "after": 8
+    },
+    {
+     "a": "api/zam-ctl",
+     "b": "web/klient-api",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"out_of_stock\", \"product_id\": 812}",
+     "err": "Brak towaru",
+     "af": "OrderHandler.Create"
+    },
+    {
+     "a": "web/kasa",
+     "b": "klient",
+     "l": "„Produktu zabrakło, popraw koszyk”",
+     "k": "ret",
+     "d": "",
+     "err": "Brak towaru"
     }
    ],
    "frames": [
@@ -1785,8 +1824,414 @@
      "c": "bramka milczy 10 s",
      "a": 23,
      "b": 26
+    },
+    {
+     "t": "alt",
+     "c": "brak towaru",
+     "a": 27,
+     "b": 29
     }
-   ]
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "h",
+      "el": "api/zam-ctl#OrderHandler"
+     },
+     {
+      "id": "s",
+      "el": "api/zam-svc#OrderService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "p",
+      "el": "api/plat-svc#PaymentService"
+     },
+     {
+      "id": "pc",
+      "el": "api/plat-svc#PayClient"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "h",
+      "l": "Odczytaj i sprawdź ciało",
+      "line": 32,
+      "code": "in, err := decodeOrder(r)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "if",
+      "in": "h",
+      "c": "ciało poprawne?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "h",
+          "l": "400 Bad Request",
+          "line": 34,
+          "code": "writeError(w, err); return",
+          "k": "err"
+         }
+        ]
+       }
+      ],
+      "line": 33,
+      "code": "if err != nil {"
+     },
+     {
+      "t": "call",
+      "in": "h",
+      "l": "Utwórz zamówienie",
+      "to": "OrderService.Create",
+      "line": 37,
+      "code": "order, link, err := h.svc.Create(r.Context(), user, in)",
+      "s": [
+       5
+      ]
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Wczytaj koszyk",
+      "to": "Repository.LoadCart",
+      "line": 41,
+      "code": "items, err := s.repo.LoadCart(ctx, user)",
+      "s": [
+       6
+      ]
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "SELECT items FROM carts",
+      "line": 31,
+      "code": "err := r.db.QueryRow(ctx, selectCart, user).Scan(&items)",
+      "file": "api/store/repository.go",
+      "s": [
+       7,
+       8
+      ]
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "koszyk pusty?",
+      "br": [
+       {
+        "g": "nie",
+        "do": []
+       },
+       {
+        "g": "tak",
+        "do": [
+         {
+          "t": "act",
+          "in": "s",
+          "l": "return ErrEmptyCart",
+          "line": 46,
+          "code": "return Order{}, PaymentLink{}, ErrEmptyCart",
+          "s": [
+           20
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 422",
+          "line": 39,
+          "code": "writeError(w, err) // ErrEmptyCart → 422",
+          "s": [
+           21
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "422 empty_cart",
+          "line": 40,
+          "code": "return",
+          "s": [
+           22
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Pusty koszyk"
+       }
+      ],
+      "line": 45,
+      "code": "if len(items) == 0 {"
+     },
+     {
+      "t": "act",
+      "in": "s",
+      "l": "Nowe zamówienie",
+      "line": 48,
+      "code": "o := NewOrder(user, in.Address, in.Delivery)"
+     },
+     {
+      "t": "loop",
+      "in": "s",
+      "c": "dla każdej pozycji koszyka",
+      "do": [
+       {
+        "t": "if",
+        "in": "s",
+        "c": "towar dostępny?",
+        "br": [
+         {
+          "g": "tak",
+          "do": []
+         },
+         {
+          "g": "nie",
+          "do": [
+           {
+            "t": "act",
+            "in": "s",
+            "l": "return ErrOutOfStock",
+            "line": 51,
+            "code": "return Order{}, PaymentLink{}, OutOfStock(it.ProductID)",
+            "s": [
+             27
+            ]
+           },
+           {
+            "t": "act",
+            "in": "h",
+            "l": "writeError → 409",
+            "line": 39,
+            "code": "writeError(w, err) // ErrOutOfStock → 409",
+            "s": [
+             28
+            ]
+           },
+           {
+            "t": "end",
+            "in": "h",
+            "l": "409 out_of_stock",
+            "line": 40,
+            "code": "return",
+            "s": [
+             29
+            ],
+            "k": "err"
+           }
+          ],
+          "v": "Brak towaru"
+         }
+        ],
+        "line": 50,
+        "code": "if it.Stock < it.Qty {"
+       },
+       {
+        "t": "act",
+        "in": "s",
+        "l": "Dodaj pozycję",
+        "line": 53,
+        "code": "o.Add(it.ProductID, it.Qty, it.Price)"
+       }
+      ],
+      "line": 49,
+      "code": "for _, it := range items {"
+     },
+     {
+      "t": "tx",
+      "in": "s",
+      "c": "transakcja: withTx",
+      "do": [
+       {
+        "t": "call",
+        "in": "s",
+        "l": "Zapisz zamówienie",
+        "to": "Repository.InsertOrder",
+        "line": 57,
+        "code": "o.ID, err = s.repo.InsertOrder(ctx, tx, o)",
+        "s": [
+         9
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "INSERT orders",
+        "line": 54,
+        "code": "err := tx.QueryRow(ctx, insertOrder, o.User, o.Total(), o.Address).Scan(&id)",
+        "s": [
+         10
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "INSERT order_items",
+        "line": 60,
+        "code": "_, err = tx.CopyFrom(ctx, orderItems, o.Items)",
+        "s": [
+         11
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "DELETE carts",
+        "line": 63,
+        "code": "_, err = tx.Exec(ctx, deleteCart, o.User)",
+        "s": [
+         12
+        ]
+       }
+      ],
+      "line": 56,
+      "code": "err = withTx(ctx, func(tx Tx) error {"
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Rozpocznij płatność",
+      "to": "PaymentService.Start",
+      "line": 62,
+      "code": "link, err := s.pay.Start(ctx, o)",
+      "s": [
+       13
+      ]
+     },
+     {
+      "t": "call",
+      "in": "p",
+      "l": "Utwórz płatność w bramce",
+      "to": "PayClient.CreatePayment",
+      "line": 36,
+      "code": "p, err := s.gw.CreatePayment(ctx, o.Total(), returnURL(o))",
+      "file": "api/payments/service.go",
+      "s": [
+       14
+      ]
+     },
+     {
+      "t": "act",
+      "in": "pc",
+      "l": "POST /v1/payments, limit 10 s",
+      "line": 27,
+      "code": "resp, err := c.http.Do(req.WithContext(ctx)) // timeout 10 s",
+      "s": [
+       14
+      ]
+     },
+     {
+      "t": "if",
+      "in": "pc",
+      "c": "odpowiedź w 10 s?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "act",
+          "in": "p",
+          "l": "status = payment_failed",
+          "line": 40,
+          "code": "s.repo.SetStatus(ctx, o.ID, StatusPaymentFailed)",
+          "file": "api/payments/service.go",
+          "s": [
+           23,
+           24
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 502",
+          "line": 39,
+          "code": "writeError(w, err) // ErrGateway → 502",
+          "s": [
+           25
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "502 payment_unavailable",
+          "line": 40,
+          "code": "return",
+          "s": [
+           26
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Bramka nie odpowiada"
+       }
+      ],
+      "line": 29,
+      "code": "if errors.Is(err, context.DeadlineExceeded) {",
+      "s": [
+       15
+      ]
+     },
+     {
+      "t": "call",
+      "in": "p",
+      "l": "Zapisz płatność",
+      "to": "Repository.InsertPayment",
+      "line": 44,
+      "code": "err = s.repo.InsertPayment(ctx, Pending(o, p))",
+      "file": "api/payments/service.go",
+      "s": [
+       16
+      ]
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "INSERT payments",
+      "line": 83,
+      "code": "_, err := r.db.Exec(ctx, insertPayment, p.Order, p.ProviderID, p.Amount)",
+      "s": [
+       17
+      ]
+     },
+     {
+      "t": "act",
+      "in": "h",
+      "l": "201 + redirect_url",
+      "line": 43,
+      "code": "writeJSON(w, 201, created{order.ID, link.URL})",
+      "s": [
+       18
+      ]
+     },
+     {
+      "t": "end",
+      "in": "h",
+      "l": "201 Created",
+      "line": 44,
+      "code": "return",
+      "s": [
+       19
+      ],
+      "k": "ok"
+     }
+    ]
+   }
   },
   {
    "id": "platnosc",
@@ -1964,7 +2409,288 @@
      "a": 16,
      "b": 17
     }
-   ]
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "w",
+      "el": "api/webhook-ctl#WebhookHandler"
+     },
+     {
+      "id": "v",
+      "el": "api/webhook-ctl#verifySignature"
+     },
+     {
+      "id": "p",
+      "el": "api/plat-svc#PaymentService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "k",
+      "el": "worker/konsument"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "w",
+      "l": "Odczytaj ciało",
+      "line": 23,
+      "code": "body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "w",
+      "l": "Sprawdź podpis",
+      "to": "verifySignature",
+      "line": 24,
+      "code": "err = verifySignature(body, r.Header.Get(\"X-Signature\"))",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "act",
+      "in": "v",
+      "l": "HMAC-SHA256(t + body)",
+      "line": 60,
+      "code": "mac := hmac.New(sha256.New, secret); mac.Write(signed(t, body))"
+     },
+     {
+      "t": "if",
+      "in": "v",
+      "c": "podpis zgodny i t w oknie 5 min?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "w",
+          "l": "400 Bad Request",
+          "line": 26,
+          "code": "http.Error(w, \"bad signature\", 400); return",
+          "s": [
+           15
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Zły podpis"
+       }
+      ],
+      "line": 63,
+      "code": "if !hmac.Equal(mac.Sum(nil), sig) || time.Since(t) > 5*time.Minute {"
+     },
+     {
+      "t": "act",
+      "in": "w",
+      "l": "Zdarzenie z JSON",
+      "line": 28,
+      "code": "var ev Event; err = json.Unmarshal(body, &ev)"
+     },
+     {
+      "t": "call",
+      "in": "w",
+      "l": "Obsłuż zdarzenie",
+      "to": "PaymentService.Handle",
+      "line": 31,
+      "code": "err = h.pay.Handle(r.Context(), ev)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "if",
+      "in": "p",
+      "c": "status = succeeded?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "p",
+          "l": "inne statusy: pomiń",
+          "line": 74,
+          "code": "return nil",
+          "k": "ok"
+         }
+        ]
+       }
+      ],
+      "line": 73,
+      "code": "if ev.Status != \"succeeded\" {"
+     },
+     {
+      "t": "tx",
+      "in": "p",
+      "c": "transakcja: withTx",
+      "do": [
+       {
+        "t": "call",
+        "in": "p",
+        "l": "Oznacz jako opłacone",
+        "to": "Repository.MarkPaid",
+        "line": 77,
+        "code": "changed, err := s.repo.MarkPaid(ctx, ev.ID)",
+        "s": [
+         5
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "UPDATE payments … AND status = 'pending'",
+        "line": 100,
+        "code": "tag, err := tx.Exec(ctx, markPaid, providerID)",
+        "s": [
+         6
+        ]
+       },
+       {
+        "t": "if",
+        "in": "r",
+        "c": "zmieniony 1 wiersz?",
+        "br": [
+         {
+          "g": "tak",
+          "do": []
+         },
+         {
+          "g": "nie: już opłacone",
+          "do": [
+           {
+            "t": "act",
+            "in": "r",
+            "l": "return false",
+            "line": 104,
+            "code": "return false, nil",
+            "s": [
+             16
+            ]
+           },
+           {
+            "t": "end",
+            "in": "w",
+            "l": "200 OK bez zmian",
+            "line": 33,
+            "code": "w.WriteHeader(200) // idempotentnie",
+            "s": [
+             17
+            ],
+            "k": "ok"
+           }
+          ],
+          "v": "Powtórzony webhook"
+         }
+        ],
+        "line": 103,
+        "code": "if tag.RowsAffected() == 0 {"
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "UPDATE orders SET status = 'paid'",
+        "line": 107,
+        "code": "_, err = tx.Exec(ctx, orderPaid, orderID)",
+        "s": [
+         7
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "INSERT outbox OrderPaid",
+        "line": 110,
+        "code": "_, err = tx.Exec(ctx, insertOutbox, \"order-events\", paid(orderID))",
+        "s": [
+         8
+        ]
+       }
+      ],
+      "line": 76,
+      "code": "return withTx(ctx, func(tx Tx) error {",
+      "file": "api/payments/service.go"
+     },
+     {
+      "t": "fork",
+      "in": "p",
+      "c": "po zatwierdzeniu",
+      "br": [
+       {
+        "g": "",
+        "do": [
+         {
+          "t": "end",
+          "in": "w",
+          "l": "200 OK",
+          "line": 33,
+          "code": "w.WriteHeader(200)",
+          "s": [
+           9
+          ],
+          "k": "ok"
+         }
+        ]
+       },
+       {
+        "g": "w tle: outbox → kolejka",
+        "do": [
+         {
+          "t": "act",
+          "in": "k",
+          "l": "OrderPaid z kolejki",
+          "line": 41,
+          "code": "case \"OrderPaid\": c.onPaid(ctx, msg)",
+          "file": "worker/consumer.go",
+          "s": [
+           10,
+           11
+          ]
+         },
+         {
+          "t": "act",
+          "in": "k",
+          "l": "Wyślij potwierdzenie",
+          "line": 58,
+          "code": "err := c.mail.SendReceipt(ctx, ev.Order)",
+          "file": "worker/consumer.go",
+          "s": [
+           12
+          ]
+         },
+         {
+          "t": "end",
+          "in": "k",
+          "l": "e-mail wysłany",
+          "s": [
+           13,
+           14
+          ],
+          "k": "ok"
+         }
+        ]
+       }
+      ],
+      "join": false
+     }
+    ]
+   }
   },
   {
    "id": "edycja",
@@ -1994,28 +2720,35 @@
      "l": "PATCH /orders/{id}",
      "k": "call",
      "d": "",
-     "http": "PATCH /orders/o_5521\nIf-Match: \"3\"\n{\"address\": {...}}"
+     "http": "PATCH /orders/o_5521\nIf-Match: \"3\"\n{\"address\": {...}}",
+     "bf": "OrderHandler.Update"
     },
     {
      "a": "api/zam-ctl",
      "b": "api/zam-svc",
      "l": "update()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "OrderHandler.Update",
+     "bf": "OrderService.Update"
     },
     {
      "a": "api/zam-svc",
      "b": "api/zam-svc",
      "l": "Czy status = new?",
      "k": "self",
-     "d": ""
+     "d": "",
+     "af": "OrderService.Update",
+     "bf": "Order.CanChange"
     },
     {
      "a": "api/zam-svc",
      "b": "api/repo",
      "l": "updateOrder()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "OrderService.Update",
+     "bf": "Repository.UpdateOrder"
     },
     {
      "a": "api/repo",
@@ -2023,7 +2756,8 @@
      "l": "UPDATE orders",
      "k": "call",
      "d": "",
-     "sql": "UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3"
+     "sql": "UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3",
+     "af": "Repository.UpdateOrder"
     },
     {
      "a": "api/repo",
@@ -2119,7 +2853,278 @@
      "a": 14,
      "b": 16
     }
-   ]
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "h",
+      "el": "api/zam-ctl#OrderHandler"
+     },
+     {
+      "id": "s",
+      "el": "api/zam-svc#OrderService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "p",
+      "el": "api/plat-svc#PaymentService"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "h",
+      "l": "Wersja z If-Match",
+      "line": 66,
+      "code": "version, err := ifMatch(r)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "if",
+      "in": "h",
+      "c": "jest If-Match?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "end",
+          "in": "h",
+          "l": "428 Precondition Required",
+          "line": 68,
+          "code": "writeError(w, ErrNoVersion); return",
+          "k": "err"
+         }
+        ]
+       }
+      ],
+      "line": 67,
+      "code": "if err != nil {"
+     },
+     {
+      "t": "call",
+      "in": "h",
+      "l": "Zmień zamówienie",
+      "to": "OrderService.Update",
+      "line": 72,
+      "code": "order, err := h.svc.Update(r.Context(), id, change, version)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Wczytaj zamówienie",
+      "to": "Repository.LoadOrder",
+      "line": 89,
+      "code": "o, err := s.repo.LoadOrder(ctx, id)"
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "SELECT … FROM orders",
+      "line": 45,
+      "code": "err := r.db.QueryRow(ctx, selectOrder, id).Scan(&o)"
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "o.CanChange()? (status = new)",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie",
+        "do": [
+         {
+          "t": "act",
+          "in": "s",
+          "l": "return ErrLocked",
+          "line": 93,
+          "code": "return Order{}, ErrLocked",
+          "s": [
+           11
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 409",
+          "line": 74,
+          "code": "writeError(w, err) // ErrLocked → 409",
+          "s": [
+           12
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "409 order_locked",
+          "line": 75,
+          "code": "return",
+          "s": [
+           13
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Zamówienie opłacone"
+       }
+      ],
+      "line": 92,
+      "code": "if !o.CanChange() {",
+      "s": [
+       5
+      ]
+     },
+     {
+      "t": "act",
+      "in": "s",
+      "l": "Zastosuj zmianę",
+      "line": 95,
+      "code": "before := o.Total(); o.Apply(change)"
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "kwota wzrosła?",
+      "br": [
+       {
+        "g": "nie",
+        "do": []
+       },
+       {
+        "g": "tak",
+        "do": [
+         {
+          "t": "call",
+          "in": "s",
+          "l": "Dopłata",
+          "to": "PaymentService.Start",
+          "line": 97,
+          "code": "link, err = s.pay.Start(ctx, o.Extra(d))"
+         },
+         {
+          "t": "act",
+          "in": "p",
+          "l": "Płatność na różnicę",
+          "line": 34,
+          "code": "p, err := s.gw.CreatePayment(ctx, o.Extra, returnURL(o))",
+          "file": "api/payments/service.go"
+         }
+        ]
+       }
+      ],
+      "line": 96,
+      "code": "if d := o.Total() - before; d > 0 {"
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Zapisz z wersją",
+      "to": "Repository.UpdateOrder",
+      "line": 100,
+      "code": "ok, err := s.repo.UpdateOrder(ctx, o, version)",
+      "s": [
+       6
+      ]
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "UPDATE … WHERE version = $3",
+      "line": 68,
+      "code": "tag, err := r.db.Exec(ctx, updateOrder, o.ID, o.Address, version)",
+      "s": [
+       7,
+       8
+      ]
+     },
+     {
+      "t": "if",
+      "in": "r",
+      "c": "zmieniony 1 wiersz?",
+      "br": [
+       {
+        "g": "tak",
+        "do": []
+       },
+       {
+        "g": "nie: inna wersja",
+        "do": [
+         {
+          "t": "act",
+          "in": "r",
+          "l": "return false",
+          "line": 72,
+          "code": "return false, nil",
+          "s": [
+           14
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 412",
+          "line": 74,
+          "code": "writeError(w, ErrVersion) // → 412",
+          "s": [
+           15
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "412 Precondition Failed",
+          "line": 75,
+          "code": "return",
+          "s": [
+           16
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Równoległa zmiana"
+       }
+      ],
+      "line": 71,
+      "code": "if tag.RowsAffected() == 0 {"
+     },
+     {
+      "t": "act",
+      "in": "h",
+      "l": "ETag: nowa wersja",
+      "line": 77,
+      "code": "w.Header().Set(\"ETag\", strconv.Quote(itoa(order.Version)))",
+      "s": [
+       9
+      ]
+     },
+     {
+      "t": "end",
+      "in": "h",
+      "l": "200 OK",
+      "line": 78,
+      "code": "writeJSON(w, 200, order)",
+      "s": [
+       10
+      ],
+      "k": "ok"
+     }
+    ]
+   }
   },
   {
    "id": "anulowanie",

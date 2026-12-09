@@ -671,7 +671,20 @@ test('the code level: classes and functions inside a component, columns inside a
   for (const l of levelLinks(ix, shop.scenarios, (id) => resolve(ix, whole, id))) {
     for (const end of [l.a, l.b]) assert.ok(!isCode(ix.elements.get(end).kind) && ix.elements.get(end).kind !== 'comp', end);
   }
-  // a component without code stays closed on the code level, opening by hand opens a component with code
+  // a component without code stays closed on the code level; by hand a component closes there, above it nothing opens
   assert.ok(!openState(ix, 'code').parts.has('api/auth-svc'));
-  assert.ok(openState(ix, 'components', new Map([['api/repo', true]])).parts.has('api/repo'));
+  assert.ok(openState(ix, 'code', new Map([['api/repo', false]])).parts.has('api/repo') === false);
+  assert.ok(!openState(ix, 'components', new Map([['api/repo', true]])).parts.has('api/repo'));
+});
+
+test('above the code level nothing opens a component or table to its code, by hand neither', () => {
+  const manual = new Map([['api/repo', true], ['db/orders', true], ['api', true]]);
+  for (const level of ['containers', 'components']) {
+    const state = openState(ix, level, manual);
+    assert.equal(state.parts.size, 0, level);
+    assert.ok(state.containers.has('api'));
+    const lay = layout(ix, state);
+    assert.ok(![...lay.boxes.keys()].some((id) => isCode(ix.elements.get(id)?.kind)), level + ': no code boxes');
+  }
+  assert.ok(openState(ix, 'code', manual).parts.has('api/repo'));
 });

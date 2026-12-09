@@ -1029,3 +1029,203 @@
 .scm-picker-list button[aria-current='true'] .scm-picker-name {
   color: var(--sys-focus);
 }
+
+/* The view Logic: an activity diagram with swimlanes beside the code, line by line (ScenarioMapPage.jsx, LogicCanvas). */
+.scm-logic text {
+  font-size: 12px;
+  fill: var(--ink);
+}
+.scm-codecol {
+  fill: var(--sys-card);
+  stroke: var(--line);
+}
+.scm-swim rect:first-child {
+  fill: var(--sys-canvas);
+  stroke: var(--sys-grid);
+  stroke-width: 1;
+}
+.scm-swim.odd rect:first-child {
+  fill: var(--sys-card-soft);
+}
+.scm-swim-head {
+  cursor: pointer;
+}
+.scm-swim-head rect {
+  fill: var(--sys-card);
+  stroke: var(--sys-grid);
+}
+.scm-swim-head:hover rect {
+  fill: var(--sys-focus-bg);
+}
+.scm-logic .scm-lane-name {
+  font-size: 13px;
+  font-weight: 650;
+}
+.scm-logic .scm-lane-kind {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-band {
+  fill: var(--sys-focus-bg);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.scm-band.now {
+  fill: var(--sys-hi);
+  opacity: 0.8;
+}
+.scm-codeline {
+  cursor: pointer;
+}
+.scm-codeline .scm-hit {
+  fill: transparent;
+}
+.scm-codeline:hover .scm-hit,
+.scm-codeline.picked .scm-hit {
+  fill: var(--sys-focus-bg);
+}
+.scm-logic .scm-codeno {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-logic .scm-codetext {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.scm-logic .scm-codefile {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  fill: var(--sys-focus);
+}
+.scm-codeline.now .scm-codetext,
+.scm-codeline.now .scm-codeno {
+  font-weight: 700;
+}
+.scm-codeline.err .scm-codetext {
+  fill: var(--sys-red);
+}
+.scm-codeline.dim,
+.scm-ln.dim,
+.scm-ledge.dim,
+.scm-lframe.dim {
+  opacity: 0.38;
+}
+.scm-ledge path {
+  fill: none;
+  stroke: var(--sys-wire);
+  stroke-width: 1.4;
+}
+.scm-ledge text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-ledge.err path {
+  stroke: var(--sys-red);
+  stroke-width: 2;
+}
+.scm-ledge.err text {
+  fill: var(--sys-red);
+}
+.scm-head-err {
+  fill: var(--sys-red);
+}
+.scm-ln {
+  cursor: pointer;
+}
+.scm-ln rect,
+.scm-ln path {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.2;
+}
+.scm-ln-start {
+  fill: var(--ink);
+  cursor: default;
+}
+.scm-ln-if path {
+  fill: var(--sys-card-soft);
+}
+.scm-ln-merge path {
+  fill: var(--sys-card-soft);
+}
+.scm-ln .scm-bar {
+  fill: var(--ink);
+  stroke: none;
+}
+.scm-logic .scm-bar-label,
+.scm-logic .scm-ln-to {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scm-logic .scm-ln-to {
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.scm-ln path.scm-rake {
+  fill: none;
+  stroke: var(--muted);
+}
+.scm-ln .scm-final {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.scm-ln .scm-final-dot {
+  fill: var(--ink);
+}
+.scm-ln.bad rect {
+  stroke: var(--sys-red);
+}
+.scm-ln.bad .scm-final {
+  stroke: var(--sys-red);
+}
+.scm-ln.bad .scm-final-dot,
+.scm-ln.bad text {
+  fill: var(--sys-red);
+}
+.scm-ln.err rect,
+.scm-ln.err path:not(.scm-rake) {
+  stroke: var(--sys-red);
+  stroke-width: 2;
+}
+.scm-ln.hover rect,
+.scm-ln.hover path:not(.scm-rake) {
+  stroke: var(--sys-focus);
+}
+.scm-ln.now rect,
+.scm-ln.now path:not(.scm-rake) {
+  fill: var(--sys-hi);
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.scm-ln.picked rect,
+.scm-ln.picked path:not(.scm-rake) {
+  stroke: var(--sys-focus);
+  stroke-width: 2.6;
+}
+.scm-lframe rect {
+  fill: none;
+  stroke: var(--sys-card-outline);
+  stroke-width: 1.2;
+}
+.scm-lframe path {
+  fill: var(--sys-card);
+  stroke: var(--sys-card-outline);
+}
+.scm-lframe-tx rect {
+  stroke-dasharray: 6 4;
+  stroke: var(--sys-plan);
+}
+.scm-lframe-tx path {
+  stroke: var(--sys-plan);
+  fill: var(--sys-planbg);
+}
+.scm-logic .scm-lframe text {
+  font-size: 11px;
+  font-weight: 650;
+}
+.scm-nologic {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}

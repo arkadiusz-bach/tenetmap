@@ -13,6 +13,7 @@ import {
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
+import { CODE_W, hasLogic, logicLayout, logicMarks, stepAt } from './scenarioLogic.mjs';
 import './system.css';
 import './scenarioMap.css';
 
@@ -111,9 +112,10 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   // Everything with frames shows only in the sequence: the map alone goes back to the main path, at the same step or
   // the nearest one before it.
   useEffect(() => {
-    if (sc && variant === 'all' && state.view === 'map') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
+    if (sc && variant === 'all' && state.view !== 'sequence') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
   }, [sc, variant, state.view]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = steps[stepNo - 1] || null;
+  const logicLay = useMemo(() => (sc && hasLogic(sc) ? logicLayout(ix, sc.logic) : null), [ix, sc]);
   const needed = useMemo(() => (sc ? containersOf(ix, steps) : null), [ix, sc, steps]);
   const opened = useMemo(() => openState(ix, level, manual, needed), [ix, level, manual, needed]);
   // With a scenario the map shows only what its steps pass, laid out anew, unless the surroundings are asked for.
@@ -228,13 +230,24 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const groupKey = pickedGroup(picked);
   const group = groupKey && sc ? groupSteps(ix, steps, at, groupKey) : [];
   const offMap = new Set(groupKey ? badgeRow(group, stepNo, { max: badgeMax(ix, lay, groupKey) }).pill?.ns || [] : []);
-  const plainPicked = picked && !linkKey && !groupKey ? picked : null;
+  const logicKey = state.view === 'logic' && level === 'code' && logicLay ? pickedLogic(picked) : null;
+  const plainPicked = picked && !linkKey && !groupKey && !pickedLogic(picked) ? picked : null;
+  // A step a node of the logic names: in the variant shown, else in the branch it belongs to.
+  const logicStep = (i) => {
+    const to = stepAt(sc, variantSteps, variant, i);
+    if (!to) return;
+    if (to.variant !== variant) update({ variant: to.variant, step: to.n });
+    else update({ step: to.n });
+    setPicked(null);
+    lastStep.current = null;
+  };
   // What a group's ends need to show its steps one by one: the system opened to its containers, a container to
   // its parts.
   const groupEnds = groupKey ? (ix.elements.has(groupKey) ? [groupKey] : groupKey.split('>')) : [];
   const closed = groupEnds.filter((id) => {
     const e = ix.elements.get(id);
-    return (e?.kind === 'system' && level === 'context') || (e && e.kind !== 'system' && e.children.length && !isOpen(id));
+    const deep = e && (e.kind === 'comp' || e.kind === 'table') && level !== 'code'; // their code only on the code level
+    return (e?.kind === 'system' && level === 'context') || (e && e.kind !== 'system' && !deep && e.children.length && !isOpen(id));
   });
   const expandGroup = () => {
     for (const id of closed) {
@@ -243,7 +256,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     }
     setPicked(null);
   };
-  const view = sc ? state.view : 'map';
+  // Logic is a view of the code level; on the levels above it the map shows.
+  const view = sc ? (state.view === 'logic' && level !== 'code' ? 'map' : state.view) : 'map';
   const levelItems = LEVELS.map((key) => ({
     id: key,
     label: { context: t('Context'), containers: t('Containers'), components: t('Components'), code: t('Code') }[key],
@@ -251,6 +265,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const viewItems = [
     { id: 'map', label: t('Map') },
     { id: 'sequence', label: t('Sequence') },
+    ...(level === 'code' ? [{ id: 'logic', label: t('Logic') }] : []),
   ];
   const counts = { steps: steps.length };
   const errorVariants = variants.filter((v) => v.kind === 'error');
@@ -310,14 +325,23 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
         <div className={'scm-main scm-view-' + view}>
           {view === 'map' && (
             <MapCanvas key={level + ' ' + (sc?.id || '') + ' ' + variant + ' ' + Boolean(only)}
-              ix={ix} lay={lay} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
+              ix={ix} lay={lay} level={level} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} surroundings={state.surroundings}
               setSurroundings={(v) => update({ surroundings: v })}
               onStep={showStep} onElement={selectElement} onToggle={toggle} onClear={clearPick} holdView={holdView}
               onSystem={() => { restore(); update({ level: 'containers' }); }}
               full={full} setFull={setFull} />
           )}
-          {sc && view === 'map' && (
+          {sc && view === 'logic' && (logicLay ? (
+            <LogicCanvas key={sc.id} ix={ix} lay={logicLay} sc={sc} variant={variant} current={current} picked={picked}
+              onNode={selectElement} onElement={selectElement} onClear={clearPick} holdView={holdView} full={full} setFull={setFull} />
+          ) : (
+            <div className="scm-canvas-wrap scm-nologic">
+              <EmptyState icon={Route} title={t('No logic for this scenario')}
+                text={t('The model does not describe this scenario in the code yet. An agent adds it with put_units: logic on the scenario, with lanes for the classes and functions and nodes for the actions, calls, decisions, loops and ends, each with its line of code and its steps.')} />
+            </div>
+          ))}
+          {sc && (view === 'map' || view === 'logic') && (
             <StepRun ix={ix} steps={steps} current={stepNo} onStep={go} open={prefs.run} onOpen={(v) => setPref('run', v)} />
           )}
           {sc && view === 'sequence' && (
@@ -335,6 +359,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
               ) : group.length ? (
                 <StepsPanel ix={ix} gkey={groupKey} steps={group} offMap={offMap} current={stepNo} onStep={showStep}
                   onExpand={closed.length ? expandGroup : null} />
+              ) : logicKey ? (
+                <LogicPanel ix={ix} sc={sc} lay={logicLay} id={logicKey} onStep={logicStep} onElement={selectElement} />
               ) : plainPicked ? (
                 <ElementPanel ix={ix} id={plainPicked} level={level} tab={tab} scenarios={scenarios} tasks={project?.tasks}
                   onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
@@ -637,7 +663,7 @@ function Segmented({ label, items, value, onChange }) {
 
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
-function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
+function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
   onToggle, onSystem, onClear, holdView, full, setFull }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
@@ -793,7 +819,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
             <Box key={b.id} ix={ix} box={b} lay={lay} dim={(lit && !lit.has(b.id)) || (near && !near.has(b.id))} picked={picked === b.id}
               onHover={sc ? undefined : setHover}
               open={opened.containers.has(b.id) || opened.parts.has(b.id)}
-              end={b.id === curA || b.id === curB} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
+              end={b.id === curA || b.id === curB} level={level} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
           ))}
           {links.map((l) => routes.has(keyOf(l)) && (
             <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} hops={hops.get(keyOf(l))}
@@ -933,7 +959,7 @@ function CodeBox({ e, box, cls, onElement }) {
   );
 }
 
-function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, onHover }) {
+function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSystem, onHover }) {
   const e = ix.elements.get(box.id);
   if (!e) return null;
   const cls = ['scm-box', 'scm-' + e.kind, e.store ? 'scm-store' : '', dim ? 'dim' : '', picked ? 'picked' : '', end ? 'end' : '',
@@ -950,7 +976,8 @@ function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, o
   const small = e.kind === 'comp' || e.kind === 'table';
   const pad = small ? 9 : 14;
   const kindText = e.kind === 'cont' || small ? (e.tech ? KIND[e.kind]() + ': ' + e.tech : KIND[e.kind]()) : KIND[e.kind]();
-  const canOpen = (e.kind === 'cont' || small) && e.children.length > 0;
+  // a component or table opens to its code on the code level only; above it nothing tells of the code
+  const canOpen = (e.kind === 'cont' || (small && level === 'code')) && e.children.length > 0;
   const lines = open || small ? [] : wrap(e.d, box.w - pad * 2, 11.5, e.kind === 'system' ? 3 : 2);
   return (
     <g className={cls} onClick={(ev) => { ev.stopPropagation(); onElement(box.id, ev); }}
@@ -1283,7 +1310,7 @@ function ElementPanel({ ix, id, level, tab, scenarios, tasks, onScenario, openTa
     return (
       <>
         <CodeOf ix={ix} id={id} />
-        {e.children.filter((c) => ix.elements.get(c).file || ix.elements.get(c).sql).map((c) => <CodeOf key={c} ix={ix} id={c} />)}
+        {e.children.filter((c) => (level === 'code' || !isCode(ix.elements.get(c).kind)) && (ix.elements.get(c).file || ix.elements.get(c).sql)).map((c) => <CodeOf key={c} ix={ix} id={c} />)}
       </>
     );
   }
@@ -1306,7 +1333,7 @@ function ElementPanel({ ix, id, level, tab, scenarios, tasks, onScenario, openTa
       {e.kind === 'col' && (
         <p><code>{e.t}</code>{e.pk ? ' · ' + t('Primary key') : ''}{e.fk ? ' · ' + t('Foreign key to {target}', { target: e.fk }) : ''}</p>
       )}
-      {e.children.length > 0 && (
+      {e.children.length > 0 && (level === 'code' || (e.kind !== 'comp' && e.kind !== 'table')) && (
         <section className="scm-sec">
           <h4>{e.kind === 'system' ? t('Containers') : e.kind === 'cont' ? t('Components and tables') : e.kind === 'table' ? t('Columns')
             : t('Code')} <b>{e.children.length}</b></h4>
@@ -1417,3 +1444,272 @@ function SystemPanel({ ix, scenarios, units }) {
   );
 }
 
+
+// The view Logic: the activity of a scenario in the code (src/scenarioLogic.mjs), from top to bottom, a lane for each
+// class or function, beside the code line by line. The current step lights its nodes, the variant its path (an error
+// branch in red), the rest is dimmed; a click on a node or on its line of code shows it in the panel.
+export const pickedLogic = (picked) => (typeof picked === 'string' && picked.startsWith('logic:') ? picked.slice(6) : null);
+const LOGIC_KIND = {
+  act: () => t('Action'), call: () => t('Call'), if: () => t('Decision'), merge: () => t('Merge'), fork: () => t('Fork'),
+  join: () => t('Join'), end: () => t('End'), frame: () => t('Region'), start: () => t('Start'),
+};
+const clip = (text, n) => (text.length > n ? text.slice(0, n - 1) + '…' : text);
+
+function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement, onClear, holdView, full, setFull }) {
+  const marks = useMemo(() => logicMarks(lay, variant, current?.i ?? null), [lay, variant, current?.i]);
+  const [hover, setHover] = useState(null);
+  const chosen = pickedLogic(picked);
+  const margin = 30;
+  const vb = { x: -margin, y: -margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
+  const box = useRef(null);
+  const [room, setRoom] = useState({ w: 900, h: 600 });
+  const [view, setView] = useState(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const measure = () => {
+      if (holdView?.current) {
+        holdView.current = false;
+        setView((old) => old || live.current);
+      }
+      setRoom({ w: Math.max(el.clientWidth, 100), h: Math.max(el.clientHeight, 100) });
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  // By default the diagram fills the width of the canvas from its top, but its texts stay readable.
+  const s = Math.min(1, Math.max(0.6, room.w / vb.w));
+  const auto = { s, x: vb.x, y: vb.y };
+  const v = view || auto;
+  const live = useRef(auto);
+  live.current = auto;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const onWheel = (ev) => {
+      ev.preventDefault();
+      const r = el.getBoundingClientRect();
+      setView((old) => zoomAt(old || live.current, wheelFactor(ev), ev.clientX - r.left, ev.clientY - r.top));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+  useDrag(box, (dx, dy) => setView((old) => panBy(old || live.current, dx, dy)));
+  const zoomBy = (factor) => setView((old) => zoomAt(old || live.current, factor, room.w / 2, room.h / 2));
+  // The nodes of the current step come into view.
+  useEffect(() => {
+    const lit = lay.nodes.filter((n) => marks.on.has(n.id));
+    if (!lit.length) return;
+    const x0 = Math.min(...lit.map((n) => n.x - n.w / 2));
+    const y0 = Math.min(...lit.map((n) => n.y));
+    const x1 = Math.max(...lit.map((n) => n.x + n.w / 2));
+    const y1 = Math.max(...lit.map((n) => n.y + n.h));
+    setView((old) => {
+      const from = old || live.current;
+      const next = revealView(from, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, room, 40, vb);
+      if (next === from) return old;
+      // the code beside stays in view when the nodes fit with it
+      return x1 + 40 / from.s <= vb.x + room.w / from.s ? { ...next, x: vb.x } : next;
+    });
+  }, [current?.i, sc.id, variant]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cls = (n) => ['scm-ln', 'scm-ln-' + n.kind, marks.path.has(n.id) ? '' : 'dim', marks.err.has(n.id) ? 'err' : '',
+    marks.on.has(n.id) ? 'now' : '', chosen === n.id ? 'picked' : '', hover === n.id ? 'hover' : '',
+    n.kind === 'end' && n.src.k === 'err' ? 'bad' : ''].filter(Boolean).join(' ');
+  const pick = (n) => (ev) => { ev.stopPropagation(); onNode('logic:' + n.id, ev); };
+  const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+  const bands = lay.nodes.filter((n) => n.kind !== 'start' && n.kind !== 'frame' && (marks.on.has(n.id) || chosen === n.id || hover === n.id));
+  return (
+    <div className="scm-canvas-wrap">
+      <div className="scm-zoom" role="group" aria-label={t('Zoom')}>
+        <button type="button" className="btn small" aria-pressed={full} onClick={() => setFull(!full)}
+          aria-label={full ? t('Leave full screen') : t('Full screen')} title={(full ? t('Leave full screen') : t('Full screen')) + ' (F)'}>
+          {full ? <Minimize2 size={14} /> : <Expand size={14} />}
+        </button>
+        <button type="button" className="btn small" aria-label={t('Zoom out')} title={t('Zoom out') + ' · ' + Math.round(v.s * 100) + ' %'}
+          disabled={v.s <= SCALE.min} onClick={() => zoomBy(1 / 1.25)}><Minus size={14} /></button>
+        <button type="button" className="btn small" aria-label={t('Fit to the window')} title={t('Fit to the window')}
+          onClick={() => setView(fitView(vb, room))}><Maximize2 size={14} /></button>
+        <button type="button" className="btn small" aria-label={t('Zoom in')} title={t('Zoom in') + ' · ' + Math.round(v.s * 100) + ' %'}
+          disabled={v.s >= SCALE.max} onClick={() => zoomBy(1.25)}><Plus size={14} /></button>
+      </div>
+      <div className="scm-canvas" ref={box}>
+        <svg className="scm-map scm-logic" onClick={() => picked && onClear()} viewBox={`${v.x} ${v.y} ${room.w / v.s} ${room.h / v.s}`}
+          width={room.w} height={room.h} role="img" aria-label={t('Logic of the scenario in the code')}>
+          <defs>
+            <marker id="scm-lhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" className="scm-head" />
+            </marker>
+            <marker id="scm-lhead-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" className="scm-head-err" />
+            </marker>
+          </defs>
+          <g className="scm-lanes">
+            <rect className="scm-codecol" x={0} y={0} width={CODE_W} height={lay.h} rx={8} />
+            <text className="scm-lane-name" x={14} y={24}>{t('Code, line by line')}</text>
+            {lay.lanes.map((l, i) => {
+              const e = ix.elements.get(l.el);
+              const parent = e?.parent ? ix.elements.get(e.parent) : null;
+              return (
+                <g key={l.id || i} className={'scm-swim' + (i % 2 ? ' odd' : '')}>
+                  <rect x={l.x} y={0} width={l.w} height={lay.h} />
+                  <g className="scm-swim-head" onClick={(ev) => { ev.stopPropagation(); if (e) onElement(l.el, ev); }}>
+                    <rect x={l.x} y={0} width={l.w} height={lay.head} />
+                    <text className="scm-lane-name" x={l.x + 12} y={24}>{clip(l.n, Math.floor(l.w / 8))}</text>
+                    <text className="scm-lane-kind" x={l.x + 12} y={42}>
+                      {e ? '«' + kindName(e).toLowerCase() + '»' + (parent ? ' · ' + parent.n : '') : ''}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+          {bands.map((n) => <rect key={'b' + n.id} className={'scm-band' + (marks.on.has(n.id) ? ' now' : '')} x={0} y={n.y - 6} width={lay.w} height={n.h + 12} />)}
+          <g className="scm-codelines">
+            {lay.code.map((c) => {
+              const n = byId.get(c.node);
+              return (
+                <g key={c.node} className={'scm-codeline' + (marks.path.has(n.id) ? '' : ' dim') + (marks.err.has(n.id) ? ' err' : '')
+                  + (marks.on.has(n.id) ? ' now' : '') + (chosen === n.id ? ' picked' : '')}
+                  onClick={pick(n)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}>
+                  {c.fileHead && c.file && <text className="scm-codefile" x={14} y={c.y - n.h / 2 - 8}>{c.file}</text>}
+                  <rect className="scm-hit" x={4} y={c.y - 11} width={CODE_W - 8} height={22} />
+                  <text className="scm-codeno" x={52} y={c.y + 4} textAnchor="end">{c.line ?? ''}</text>
+                  <text className="scm-codetext" x={62} y={c.y + 4}>{clip(c.code || '', 58)}</text>
+                  <title>{(c.file ? c.file + (c.line ? ':' + c.line : '') + '\n' : '') + (c.code || '')}</title>
+                </g>
+              );
+            })}
+          </g>
+          {lay.frames.map((f) => (
+            <g key={f.head} className={'scm-lframe scm-lframe-' + f.kind + (marks.path.has(f.head) ? '' : ' dim')}>
+              <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={6} />
+              <path d={`M${f.x} ${f.y + 18}H${f.x + Math.min(f.w, f.c.length * 6.2 + 60)}l8 -8V${f.y}`} />
+              <text x={f.x + 8} y={f.y + 13}>{f.kind === 'loop' ? 'loop [' + f.c + ']' : f.c}</text>
+            </g>
+          ))}
+          <g className="scm-ledges">
+            {lay.edges.map((e, i) => {
+              const on = marks.path.has(e.from) && marks.path.has(e.to);
+              const err = marks.err.has(e.to);
+              return (
+                <g key={i} className={'scm-ledge' + (on ? '' : ' dim') + (err ? ' err' : '')}>
+                  <path d={svgPath(e.pts, 6)} markerEnd={err ? 'url(#scm-lhead-err)' : 'url(#scm-lhead)'} />
+                  {e.g && <text x={e.guard[0]} y={e.guard[1]} textAnchor={e.guard[2]}>[{e.g}]</text>}
+                </g>
+              );
+            })}
+          </g>
+          {lay.nodes.map((n) => <LogicNode key={n.id} n={n} cls={cls(n)} onPick={pick(n)} onHover={setHover} />)}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function LogicNode({ n, cls, onPick, onHover }) {
+  const { x, y, w, h, src } = n;
+  const hoverOn = () => onHover(n.id);
+  const hoverOff = () => onHover(null);
+  if (n.kind === 'frame') return null;
+  if (n.kind === 'start') return <circle className="scm-ln scm-ln-start" cx={x} cy={y + h / 2} r={h / 2} />;
+  const tip = <title>{LOGIC_KIND[n.kind]?.() + ': ' + (src.l || src.c || '') + (src.to ? ' → ' + src.to : '')}</title>;
+  const common = { className: cls, onClick: onPick, onMouseEnter: hoverOn, onMouseLeave: hoverOff };
+  if (n.kind === 'merge') {
+    return <g {...common}>{tip}<path d={`M${x} ${y}L${x + w / 2} ${y + h / 2}L${x} ${y + h}L${x - w / 2} ${y + h / 2}Z`} /></g>;
+  }
+  if (n.kind === 'fork' || n.kind === 'join') {
+    return (
+      <g {...common}>{tip}
+        <rect className="scm-bar" x={n.bar[0]} y={y} width={n.bar[1] - n.bar[0]} height={h} rx={2} />
+        {src.c && <text className="scm-bar-label" x={n.bar[1]} y={y - 6} textAnchor="end">{src.c}</text>}
+      </g>
+    );
+  }
+  if (n.kind === 'if') {
+    const lines = wrap(src.c, w * 0.62, 11, 2);
+    return (
+      <g {...common}>{tip}
+        <path d={`M${x} ${y}L${x + w / 2} ${y + h / 2}L${x} ${y + h}L${x - w / 2} ${y + h / 2}Z`} />
+        {lines.map((line, i) => <text key={i} x={x} y={y + h / 2 + 4 + (i - (lines.length - 1) / 2) * 13} textAnchor="middle">{line}</text>)}
+      </g>
+    );
+  }
+  if (n.kind === 'end') {
+    return (
+      <g {...common}>{tip}
+        <rect x={x - w / 2} y={y} width={w} height={h} rx={h / 2} />
+        <circle className="scm-final" cx={x - w / 2 + 17} cy={y + h / 2} r={8} />
+        <circle className="scm-final-dot" cx={x - w / 2 + 17} cy={y + h / 2} r={4.5} />
+        <text x={x - w / 2 + 32} y={y + h / 2 + 4}>{clip(src.l || '', 24)}</text>
+      </g>
+    );
+  }
+  const lines = wrap(src.l, w - 24, 12, n.kind === 'call' ? 1 : 2);
+  return (
+    <g {...common}>{tip}
+      <rect x={x - w / 2} y={y} width={w} height={h} rx={10} />
+      {n.kind === 'call' ? (
+        <>
+          <text x={x} y={y + 18} textAnchor="middle">{lines[0]}</text>
+          <text className="scm-ln-to" x={x} y={y + 35} textAnchor="middle">→ {clip(src.to || '', 26)}</text>
+          {/* the rake of a call of another activity (UML) */}
+          <path className="scm-rake" d={`M${x + w / 2 - 16} ${y + 7}v10M${x + w / 2 - 21} ${y + 17}v-5h10v5`} />
+        </>
+      ) : lines.map((line, i) => <text key={i} x={x} y={y + h / 2 + 4 + (i - (lines.length - 1) / 2) * 14} textAnchor="middle">{line}</text>)}
+    </g>
+  );
+}
+
+// A node of the logic in the panel: what it is, its lane, its line of code and the steps of the scenario it is part of.
+function LogicPanel({ ix, sc, lay, id, onStep, onElement }) {
+  const n = lay.nodes.find((x) => x.id === id);
+  if (!n) return null;
+  const src = n.src || {};
+  const lane = lay.lanes[n.lane];
+  const steps = n.s.map((i) => ({ i, st: (sc.steps || [])[i - 1] })).filter((x) => x.st);
+  const outs = n.kind === 'if' ? (src.br || []) : [];
+  return (
+    <>
+      <p className="scm-eyebrow">{LOGIC_KIND[n.kind]?.()}{n.v ? ' · ' + n.v : ''}</p>
+      <h3 className="scm-panel-title">{src.l || src.c || LOGIC_KIND[n.kind]?.()}</h3>
+      {lane?.el && (
+        <p><button type="button" className="linklike" onClick={(ev) => onElement(lane.el, ev)}>{longName(ix, lane.el)}</button></p>
+      )}
+      {src.to && <p>{t('Calls the method')} <code>{src.to}</code></p>}
+      {outs.length > 0 && (
+        <section className="scm-sec">
+          <h4>{t('Branches')}</h4>
+          <ul className="scm-methods">
+            {outs.map((b, i) => <li key={i}><code>[{b.g}]</code>{b.v ? ' · ' + b.v : ''}</li>)}
+          </ul>
+        </section>
+      )}
+      {(src.code || src.line) && (
+        <section className="scm-sec">
+          <h4>{t('Code')} <small className="muted">{(n.file || '') + (src.line ? ':' + src.line : '')}</small></h4>
+          {src.code && <pre className="scm-code">{src.code}</pre>}
+        </section>
+      )}
+      <section className="scm-sec">
+        <h4>{t('Steps of the scenario')} <b>{steps.length}</b></h4>
+        {steps.length ? (
+          <ol className="scm-group-steps">
+            {steps.map(({ i, st }) => (
+              <li key={i}>
+                <button type="button" className={st.err ? 'err' : ''} onClick={() => onStep(i)}>
+                  <b>{i}</b>
+                  <span>
+                    <span className="scm-group-ends">{longName(ix, st.a)} → {longName(ix, st.b)}</span>
+                    <span className="scm-group-label">{st.l}{st.err ? ' · ' + st.err : ''}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : <p className="muted">{t('This node is deeper than the steps of the scenario.')}</p>}
+      </section>
+    </>
+  );
+}

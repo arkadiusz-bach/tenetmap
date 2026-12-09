@@ -18,7 +18,7 @@
 // Everything here is pure, so tests/scenarioMap.test.mjs checks it without a browser.
 
 export const LEVELS = ['context', 'containers', 'components', 'code'];
-export const VIEWS = ['map', 'sequence'];
+export const VIEWS = ['map', 'sequence', 'logic'];
 
 // The sizes of the canvas, in its own units.
 export const PART = { w: 176, h: 52, gap: 12 };
@@ -263,7 +263,9 @@ export function openState(ix, level, manual = new Map(), needed = null) {
         const byLevel = (level === 'components' || level === 'code') && (!needed || needed.has(id));
         if (manual.has(id) ? manual.get(id) : byLevel) containers.add(id);
       } else if (isPart(e.kind)) {
-        const byLevel = level === 'code' && (!needed || needed.has(id));
+        // the code inside a component or table shows on the code level only
+        if (level !== 'code') continue;
+        const byLevel = !needed || needed.has(id);
         if (manual.has(id) ? manual.get(id) : byLevel) parts.add(id);
       }
     }
