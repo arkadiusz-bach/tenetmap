@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, placeLabels, routeLinks, svgPath, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, placeLabels, routeLinks, svgPath, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -262,12 +262,14 @@ test('elements tell the scenarios through them and the tasks pinned to their ser
 });
 
 test('the state of the page lives in its address next to the app\'s own keys', () => {
-  assert.deepEqual(readState('?project=p&page=scenario-map'), { scenario: '', variant: 'main', step: 1, view: 'map', level: null });
+  assert.deepEqual(readState('?project=p&page=scenario-map'), { scenario: '', variant: 'main', step: 1, view: 'map', level: null, surroundings: false });
   const search = writeState('?project=p&page=scenario-map', { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'both', level: 'context' });
   const q = new URLSearchParams(search);
   assert.equal(q.get('project'), 'p');
   assert.equal(q.get('page'), 'scenario-map');
-  assert.deepEqual(readState(search), { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'both', level: 'context' });
+  assert.deepEqual(readState(search), { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'both', level: 'context', surroundings: false });
+  assert.equal(readState(writeState('', { scenario: 'koszyk', step: 1, view: 'map', level: null, surroundings: true })).surroundings, true);
+  assert.ok(!writeState('', { scenario: '', step: 1, view: 'map', level: null, surroundings: true }).includes('surroundings'), 'no scenario, no surroundings');
   // defaults and a whole-system view leave no keys behind
   assert.equal(writeState('?project=p', { scenario: '', variant: 'main', step: 1, view: 'map', level: null }), '?project=p');
   assert.equal(readState('?view=nope&step=-2').view, 'map');
@@ -312,4 +314,63 @@ test('the picker groups the scenarios and finds them by any words of their name 
   assert.deepEqual(groupScenarios(shop.scenarios, 'ZAMÓWIENIE anul').flatMap((g) => g.items.map((s) => s.id)), ['anulowanie']);
   assert.deepEqual(groupScenarios(shop.scenarios, 'nic takiego'), []);
   assert.deepEqual(groupScenarios([{ id: 'x', n: 'X' }]), [{ group: '', items: [{ id: 'x', n: 'X' }] }]);
+});
+
+test('the path only: the map keeps what a scenario passes, in the same order, nothing overlapping', () => {
+  const steps = variantSteps(scenario('koszyk'), 'main');
+  const only = pathElements(ix, steps);
+  assert.deepEqual([...only].sort(), ['api', 'db', 'klient', 'web']);
+  const full = layout(ix, openState(ix, 'containers'));
+  const path = layout(ix, openState(ix, 'containers'), only);
+  assert.deepEqual([...path.boxes.keys()].filter((id) => !id.includes('/')).sort(), ['api', 'db', 'klient', 'sklep', 'web']);
+  assert.ok(path.w < full.w);
+  const x = (lay, id) => lay.boxes.get(id).x;
+  assert.ok(x(path, 'klient') < x(path, 'web') && x(path, 'web') < x(path, 'api') && x(path, 'api') < x(path, 'db'));
+  // the context keeps the system when one of its containers is on the path
+  const context = layout(ix, openState(ix, 'context'), only);
+  assert.deepEqual([...context.boxes.keys()].sort(), ['klient', 'sklep']);
+});
+
+test('zoom keeps the point under the pointer; a pan moves by the pointer; fit centres the map', () => {
+  const v = { x: 100, y: 50, s: 1 };
+  const z = zoomAt(v, 2, 300, 200);
+  assert.equal(z.s, 2);
+  // the map point under (300, 200) stays there
+  assert.equal(v.x + 300 / v.s, z.x + 300 / z.s);
+  assert.equal(v.y + 200 / v.s, z.y + 200 / z.s);
+  assert.equal(zoomAt(v, 1000, 0, 0).s, SCALE.max);
+  assert.equal(zoomAt(v, 0.0001, 0, 0).s, SCALE.min);
+  assert.deepEqual(panBy({ x: 0, y: 0, s: 2 }, 40, -20), { x: -20, y: 10, s: 2 });
+  const fit = fitView({ x: 0, y: 0, w: 2000, h: 500 }, { w: 1000, h: 1000 });
+  assert.equal(fit.s, 0.5);
+  assert.equal(fit.x + 1000 / 2 / fit.s, 1000, 'centred across');
+  assert.equal(fit.y + 1000 / 2 / fit.s, 250, 'centred down');
+  assert.equal(fitView({ x: 0, y: 0, w: 2000, h: 500 }, { w: 1000, h: 1000 }, 0.66).s, 0.66, 'not below the floor');
+  assert.equal(fitView({ x: 0, y: 0, w: 100, h: 100 }, { w: 1000, h: 1000 }).s, 1, 'a small map is not blown up');
+  // revealing: a rectangle in sight keeps the view, one off it centres it
+  const view = { x: 0, y: 0, s: 1 };
+  assert.equal(revealView(view, { x: 100, y: 100, w: 50, h: 50 }, { w: 800, h: 600 }), view);
+  const moved = revealView(view, { x: 2000, y: 100, w: 50, h: 50 }, { w: 800, h: 600 });
+  assert.equal(moved.x, 2025 - 400);
+  // ... but not past the edge of a map larger than the canvas
+  assert.equal(revealView(view, { x: 2000, y: 100, w: 50, h: 50 }, { w: 800, h: 600 }, 30, { x: 0, y: 0, w: 2100, h: 600 }).x, 2100 - 800);
+  // the wheel: down zooms out, up in, a pinch (ctrl) is finer per unit, lines count as pixels
+  assert.ok(wheelFactor({ deltaY: 100, deltaMode: 0 }) < 1);
+  assert.ok(wheelFactor({ deltaY: -100, deltaMode: 0 }) > 1);
+  assert.equal(wheelFactor({ deltaY: 3, deltaMode: 1 }), wheelFactor({ deltaY: 48, deltaMode: 0 }));
+});
+
+test('the window with the steps finds them by words of their label, ends, kind and frames', () => {
+  const sc = scenario('rejestracja');
+  const steps = variantSteps(sc, 'all');
+  const frames = variantFrames(sc, 'all', steps);
+  const name = (id) => ix.elements.get(id)?.n || id;
+  assert.equal(filterSteps(steps, frames, '').length, steps.length);
+  const alt = filterSteps(steps, frames, 'alt');
+  assert.ok(alt.length > 0 && alt.every((s) => framesOf(frames, s.n).some((f) => f.t === 'alt')));
+  const ret = filterSteps(steps, frames, 'ret');
+  assert.ok(ret.length > 0 && ret.every((s) => s.k === 'ret' || JSON.stringify(s).toLowerCase().includes('ret')));
+  assert.deepEqual(filterSteps(steps, frames, String(steps[4].n) + ' ' + steps[4].l.split(' ')[0]).map((s) => s.n).includes(steps[4].n), true);
+  assert.equal(filterSteps(steps, frames, 'zzz-nothing').length, 0);
+  assert.ok(filterSteps(steps, frames, name(steps[0].a).toLowerCase()).includes(steps[0]));
 });

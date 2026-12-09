@@ -9,6 +9,7 @@ import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, staticLinks, svgPath,
+  filterSteps, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
@@ -19,7 +20,8 @@ import './scenarioMap.css';
 // in place), a scenario chosen on the left with its variants (the main path, each error branch, everything with the
 // frames), its steps numbered on the map with the rest dimmed, the run of the steps under the map, the same steps as
 // a sequence, and a panel with the details and the code of a step or an element. The pure part is
-// src/scenarioMap.mjs; the page's state is in its address (scenario, variant, step, view, level).
+// src/scenarioMap.mjs; the page's state is in its address (scenario, variant, step, view, level, surroundings). The wheel
+// zooms the map round the pointer and a drag moves it; K opens the window with every step of the variant.
 
 const KIND = {
   person: () => t('Person'),
@@ -80,7 +82,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const [manual, setManual] = useState(() => new Map()); // containers opened or closed by hand
   const [picked, setPicked] = useState(null); // an element chosen on the map, else the current step
   const [tab, setTab] = useState('details');
-  const [zoom, setZoom] = useState(null); // null: fit the window, never below a readable scale
+  const [stepsOpen, setStepsOpen] = useState(false); // the window with the steps of the variant
   const [prefs, setPref] = usePrefs();
   const [full, setFull] = useState(false); // the canvas over the whole window
   const [allLinks, setAllLinks] = useState(false); // every relation part to part, not only the level's
@@ -95,7 +97,9 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const current = steps[stepNo - 1] || null;
   const needed = useMemo(() => (sc ? containersOf(ix, steps) : null), [ix, sc, steps]);
   const opened = useMemo(() => openState(ix, level, manual, needed), [ix, level, manual, needed]);
-  const lay = useMemo(() => layout(ix, opened), [ix, opened]);
+  // With a scenario the map shows only what its steps pass, laid out anew, unless the surroundings are asked for.
+  const only = useMemo(() => (sc && !state.surroundings ? pathElements(ix, steps) : null), [ix, sc, steps, state.surroundings]);
+  const lay = useMemo(() => layout(ix, opened, only), [ix, opened, only]);
   const at = (id) => resolve(ix, lay, id);
 
   const go = (n) => {
@@ -106,10 +110,11 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   // ← and → walk the steps, unless a field or a row of tabs has the keys.
   useEffect(() => {
     const onKey = (ev) => {
-      if (picking || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (picking || stepsOpen || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       const target = ev.target;
       if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
       if (ev.key === 's' || ev.key === 'S') setPicking(true);
+      else if ((ev.key === 'k' || ev.key === 'K') && sc) setStepsOpen(true);
       else if (ev.key === 'f' || ev.key === 'F') setFull((f) => !f);
       else if (ev.key === 'Escape' && full) setFull(false);
       else if (!sc || target?.closest?.('[role="tablist"]')) return;
@@ -188,7 +193,13 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
             <div className="scm-stepper">
               <button type="button" className="btn small" disabled={stepNo <= 1} onClick={() => go(stepNo - 1)}
                 aria-label={t('Previous step')} title={t('Previous step') + ' (←)'}><ChevronLeft size={15} /></button>
-              <span aria-live="polite">{t('Step {n} of {count}', { n: stepNo, count: counts.steps })}</span>
+              <button type="button" className="scm-steps-open" onClick={() => setStepsOpen(true)} aria-haspopup="dialog"
+                aria-label={t('Step {n} of {count}', { n: stepNo, count: counts.steps }) + ' · ' + t('All the steps')}
+                title={t('All the steps') + ' (K)'}>
+                <ListOrdered size={15} aria-hidden="true" />
+                <span>{t('Steps')}</span>
+                <b aria-live="polite">{stepNo}/{counts.steps}</b>
+              </button>
               <button type="button" className="btn small" disabled={stepNo >= steps.length} onClick={() => go(stepNo + 1)}
                 aria-label={t('Next step')} title={t('Next step') + ' (→)'}><ChevronRight size={15} /></button>
             </div>
@@ -205,8 +216,10 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
       <div className="scm-body">
         <div className={'scm-main scm-view-' + view}>
           {view !== 'sequence' && (
-            <MapCanvas ix={ix} lay={lay} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
-              opened={opened} picked={picked} zoom={zoom} setZoom={setZoom}
+            <MapCanvas key={level + ' ' + (sc?.id || '') + ' ' + variant + ' ' + Boolean(only)}
+              ix={ix} lay={lay} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
+              opened={opened} picked={picked} surroundings={state.surroundings}
+              setSurroundings={(v) => update({ surroundings: v })}
               onStep={go} onElement={selectElement} onToggle={toggle}
               onSystem={() => update({ level: 'containers' })}
               allLinks={allLinks} setAllLinks={setAllLinks} full={full} setFull={setFull} />
@@ -237,6 +250,10 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
           </aside>
         )}
       </div>
+      {stepsOpen && sc && (
+        <StepPicker ix={ix} steps={steps} frames={frames} current={stepNo}
+          onPick={(n) => { go(n); setStepsOpen(false); }} onClose={() => setStepsOpen(false)} />
+      )}
       {picking && (
         <ScenarioPicker scenarios={scenarios} current={sc?.id || ''} onClose={() => setPicking(false)}
           onPick={(id) => { setPicking(false); chooseScenario(id); }} />
@@ -250,9 +267,9 @@ const PREFS = 'tenetmap.scenarioMap.layout';
 function usePrefs() {
   const [prefs, setPrefs] = useState(() => {
     try {
-      return { panel: true, run: true, ...JSON.parse(window.localStorage.getItem(PREFS) || '{}') };
+      return { panel: true, run: false, ...JSON.parse(window.localStorage.getItem(PREFS) || '{}') };
     } catch {
-      return { panel: true, run: true };
+      return { panel: true, run: false };
     }
   });
   const setPref = (key, value) => setPrefs((old) => {
@@ -335,6 +352,126 @@ function ScenarioPicker({ scenarios, current, onPick, onClose }) {
   );
 }
 
+// A drag on a canvas moves it: onMove gets the move in screen pixels. A press that does not move is a click as
+// before; the click that ends a drag is swallowed, so a drag never chooses what it started on.
+function useDrag(ref, onMove) {
+  const move = useRef(onMove);
+  move.current = onMove;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    let start = null;
+    let last = null;
+    let moved = false;
+    let swallow = false;
+    const down = (ev) => {
+      if (ev.button !== 0 || ev.target.closest?.('button, input, select, a, [role="button"]')) return;
+      start = [ev.clientX, ev.clientY];
+      last = start;
+      moved = false;
+    };
+    const drag = (ev) => {
+      if (!start) return;
+      if (!moved) {
+        if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4) return;
+        moved = true;
+        el.classList.add('dragging');
+        el.setPointerCapture?.(ev.pointerId);
+      }
+      move.current(ev.clientX - last[0], ev.clientY - last[1]);
+      last = [ev.clientX, ev.clientY];
+    };
+    const up = (ev) => {
+      if (moved) {
+        el.classList.remove('dragging');
+        if (el.hasPointerCapture?.(ev.pointerId)) el.releasePointerCapture(ev.pointerId);
+        swallow = true;
+        setTimeout(() => { swallow = false; }, 0);
+      }
+      start = null;
+      moved = false;
+    };
+    const click = (ev) => {
+      if (!swallow) return;
+      swallow = false;
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', drag);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('click', click, true);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', drag);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('click', click, true);
+    };
+  }, [ref]);
+}
+
+// The window with every step of the variant: its number, ends, label, kind and frames, a search over them, the
+// keys ↑ ↓ Enter and Esc; choosing a step goes to it.
+function StepPicker({ ix, steps, frames, current, onPick, onClose }) {
+  const [query, setQuery] = useState('');
+  const kindWord = (s) => STEP_KIND[s.k || 'call']?.() || '';
+  const rows = filterSteps(steps, frames, query, (id) => longName(ix, id), kindWord);
+  const [active, setActive] = useState(() => Math.max(0, rows.findIndex((s) => s.n === current)));
+  const list = useRef(null);
+  const typed = useRef(false);
+  useEffect(() => {
+    if (typed.current) setActive(0);
+    typed.current = true;
+  }, [query]);
+  useEffect(() => {
+    list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+  const keys = (ev) => {
+    if (ev.key === 'ArrowDown') setActive((a) => Math.min(a + 1, rows.length - 1));
+    else if (ev.key === 'ArrowUp') setActive((a) => Math.max(a - 1, 0));
+    else if (ev.key === 'Enter') { if (rows[active]) onPick(rows[active].n); }
+    else if (ev.key === 'Escape') onClose();
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  return (
+    <div className="scm-picker-back" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
+      <div className="scm-picker scm-step-picker" role="dialog" aria-modal="true" aria-label={t('All the steps')} onKeyDown={keys}>
+        <label className="scm-picker-search">
+          <Search size={15} aria-hidden="true" />
+          <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder={t('Search the steps…')}
+            aria-label={t('Search the steps…')} />
+          <kbd>Esc</kbd>
+        </label>
+        <ol ref={list} className="scm-picker-list scm-step-list">
+          {rows.map((s, at) => (
+            <li key={s.n}>
+              <button type="button" data-active={at === active} aria-current={s.n === current ? 'step' : undefined}
+                className={s.err ? 'err' : ''} onMouseEnter={() => setActive(at)} onClick={() => onPick(s.n)}>
+                <i>{s.n}</i>
+                <span className="scm-step-ends">{shortName(ix, s.a)} → {shortName(ix, s.b)}</span>
+                <span className="scm-step-label">{s.l}</span>
+                <span className="scm-step-tags">
+                  <span className={'scm-tag scm-tag-' + (s.k || 'call')}>{kindWord(s)}</span>
+                  {framesOf(frames, s.n).map((f, i) => (
+                    <span key={i} className="scm-tag scm-tag-frame" title={f.c}>{frameName(f)}{f.c ? ' [' + f.c + ']' : ''}</span>
+                  ))}
+                  {s.err && <span className="scm-tag scm-tag-err">{s.err}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+          {!rows.length && <li className="muted scm-picker-none">{t('No step matches.')}</li>}
+        </ol>
+        <p className="scm-picker-help">{t('↑ ↓ to move, Enter to go to the step, K opens this window')}</p>
+      </div>
+    </div>
+  );
+}
+
 function Segmented({ label, items, value, onChange }) {
   return (
     <div className="scm-segmented" role="group" aria-label={label}>
@@ -348,8 +485,8 @@ function Segmented({ label, items, value, onChange }) {
 
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
-function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, zoom, setZoom, onStep, onElement, onToggle, onSystem,
-  allLinks, setAllLinks, full, setFull }) {
+function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
+  onToggle, onSystem, allLinks, setAllLinks, full, setFull }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -371,26 +508,39 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   const curA = current ? at(current.a) : null;
   const curB = current ? at(current.b) : null;
   const order = [...lay.boxes.values()].sort((a, b) => depth(ix, a.id) - depth(ix, b.id));
-  // The scale: by default the map fits the canvas, but never so small that its texts cannot be read (then it
-  // scrolls); the buttons set a scale of their own, and the middle one fits the whole map whatever its size.
+  // The view: by default the map fits the canvas, but never so small that its texts cannot be read; the wheel zooms
+  // round the pointer (a pinch too), a drag moves the map, the buttons zoom round the middle or fit the whole map.
   const box = useRef(null);
   const [room, setRoom] = useState({ w: 900, h: 600 });
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const measure = () => setRoom({ w: el.clientWidth - 12, h: el.clientHeight - 12 });
+    const measure = () => setRoom({ w: Math.max(el.clientWidth, 100), h: Math.max(el.clientHeight, 100) });
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const fit = Math.max(0.1, Math.min(room.w / vb.w, room.h / vb.h));
+  const [view, setView] = useState(null); // null: the default view
   // Without a scenario the whole map fits the window (not below 38 %); a scenario keeps its texts readable.
-  const scale = zoom ?? Math.min(1, Math.max(sc ? 0.66 : 0.38, fit));
-  // The current step's arrow comes into view when it is off the canvas; a map in view does not move.
+  const auto = fitView(vb, room, sc ? 0.66 : 0.38);
+  const v = view || auto;
+  const live = useRef(auto);
+  live.current = auto;
   useEffect(() => {
-    box.current?.querySelector('.scm-arrow.on path, .scm-badge.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [current?.n, sc?.id]);
+    const el = box.current;
+    if (!el) return undefined;
+    const onWheel = (ev) => {
+      ev.preventDefault();
+      const r = el.getBoundingClientRect();
+      const factor = wheelFactor(ev);
+      setView((old) => zoomAt(old || live.current, factor, ev.clientX - r.left, ev.clientY - r.top));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+  useDrag(box, (dx, dy) => setView((old) => panBy(old || live.current, dx, dy)));
+  const zoomBy = (factor) => setView((old) => zoomAt(old || live.current, factor, room.w / 2, room.h / 2));
   // The lines: each leaves and enters by the side facing the other end, in level and upright runs round the boxes
   // between them; the labels and the numbers of the steps sit where they cover no box and no other label.
   const keyOf = (l) => l.a + '>' + l.b;
@@ -409,9 +559,34 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   }, [ix, lay, routes, arrows, links]); // eslint-disable-line react-hooks/exhaustive-deps
   const focusLabels = useMemo(() => placeLabels(ix, lay, focusRoutes, new Map(focused.map((l) => [keyOf(l), textBox(linkLabel(l))]))),
     [ix, lay, focusRoutes, focused]);
+  // The current step's arrow comes into view when it is off the canvas; a map in view does not move.
+  useEffect(() => {
+    if (!current) return;
+    const pair = arrows?.pairs.find((p) => p.steps.some((s) => s.n === current.n));
+    const pts = pair ? routes.get(keyOf(pair)) : null;
+    const one = lay.boxes.get(at(current.a));
+    let rect = one ? { x: one.x, y: one.y, w: one.w, h: one.h } : null;
+    if (pts) {
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      rect = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    }
+    if (!rect) return;
+    setView((old) => {
+      const from = old || live.current;
+      const next = revealView(from, rect, room, 30, vb);
+      return next === from ? old : next;
+    });
+  }, [current?.n, sc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="scm-canvas-wrap">
       <div className="scm-zoom" role="group" aria-label={t('Zoom')}>
+        {sc && (
+          <button type="button" className={'btn small scm-all' + (surroundings ? ' on' : '')} aria-pressed={surroundings}
+            onClick={() => setSurroundings(!surroundings)} title={t('Also the elements the scenario does not pass, dimmed')}>
+            {t('Surroundings')}
+          </button>
+        )}
         {!sc && (
           <button type="button" className={'btn small scm-all' + (allLinks ? ' on' : '')} aria-pressed={allLinks}
             onClick={() => setAllLinks(!allLinks)} title={t('Every relation between the shown elements, part to part')}>
@@ -422,13 +597,16 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
           aria-label={full ? t('Leave full screen') : t('Full screen')} title={(full ? t('Leave full screen') : t('Full screen')) + ' (F)'}>
           {full ? <Minimize2 size={14} /> : <Expand size={14} />}
         </button>
-        <button type="button" className="btn small" aria-label={t('Zoom out')} onClick={() => setZoom(Math.max(0.2, scale - 0.15))}><Minus size={14} /></button>
-        <button type="button" className="btn small" aria-label={t('Fit to the window')} aria-pressed={zoom === fit} onClick={() => setZoom(zoom === fit ? null : fit)}><Maximize2 size={14} /></button>
-        <button type="button" className="btn small" aria-label={t('Zoom in')} onClick={() => setZoom(Math.min(2, scale + 0.15))}><Plus size={14} /></button>
+        <button type="button" className="btn small" aria-label={t('Zoom out')} title={t('Zoom out') + ' · ' + Math.round(v.s * 100) + ' %'}
+          disabled={v.s <= SCALE.min} onClick={() => zoomBy(1 / 1.25)}><Minus size={14} /></button>
+        <button type="button" className="btn small" aria-label={t('Fit to the window')} title={t('Fit to the window')}
+          onClick={() => setView(fitView(vb, room))}><Maximize2 size={14} /></button>
+        <button type="button" className="btn small" aria-label={t('Zoom in')} title={t('Zoom in') + ' · ' + Math.round(v.s * 100) + ' %'}
+          disabled={v.s >= SCALE.max} onClick={() => zoomBy(1.25)}><Plus size={14} /></button>
       </div>
       <div className="scm-canvas" ref={box}>
-        <svg className="scm-map" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} width={Math.round(vb.w * scale)}
-          height={Math.round(vb.h * scale)} role="img" aria-label={t('C4 map')}>
+        <svg className="scm-map" viewBox={`${v.x} ${v.y} ${room.w / v.s} ${room.h / v.s}`} width={room.w} height={room.h}
+          role="img" aria-label={t('C4 map')}>
           <defs>
             <marker id="scm-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M0 0L10 5L0 10z" className="scm-head" />
@@ -641,16 +819,48 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
   const height = TOP + steps.length * ROW + 24;
   const row = (n) => TOP + (n - 1) * ROW + ROW / 2 + 6;
   const ref = useRef(null);
+  // The wheel scrolls; ctrl and the wheel (or a pinch) zoom round the pointer; a drag moves the diagram.
+  const [z, setZ] = useState(1);
+  const anchor = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const onWheel = (ev) => {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      const r = el.getBoundingClientRect();
+      const factor = wheelFactor(ev);
+      setZ((old) => {
+        const next = Math.min(2.5, Math.max(0.4, old * factor));
+        anchor.current = { px: ev.clientX - r.left, py: ev.clientY - r.top, ratio: next / old };
+        return next;
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const a = anchor.current;
+    if (!el || !a) return;
+    anchor.current = null;
+    el.scrollLeft = (el.scrollLeft + a.px) * a.ratio - a.px;
+    el.scrollTop = (el.scrollTop + a.py) * a.ratio - a.py;
+  }, [z]);
+  useDrag(ref, (dx, dy) => {
+    ref.current.scrollLeft -= dx;
+    ref.current.scrollTop -= dy;
+  });
   // The current step comes into view when it is off the visible part, across and down; one in view stays put.
   useEffect(() => {
     const el = ref.current;
     const s = steps[current - 1];
     if (!el || !s) return;
-    const y = HEAD + row(s.n);
-    if (y < el.scrollTop + HEAD + ROW || y > el.scrollTop + el.clientHeight - ROW) el.scrollTop = y - el.clientHeight / 3;
-    const xs = [x.get(at(s.a)), x.get(at(s.b))].filter((v) => v !== undefined);
-    const left = Math.min(...xs) - 70;
-    const right = Math.max(...xs) + 70;
+    const y = (HEAD + row(s.n)) * z;
+    if (y < el.scrollTop + (HEAD + ROW) * z || y > el.scrollTop + el.clientHeight - ROW * z) el.scrollTop = y - el.clientHeight / 3;
+    const xs = [x.get(at(s.a)), x.get(at(s.b))].filter((v) => v !== undefined).map((v) => v * z);
+    const left = Math.min(...xs) - 70 * z;
+    const right = Math.max(...xs) + 70 * z;
     if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) {
       el.scrollLeft = right - left > el.clientWidth ? left : left - (el.clientWidth - (right - left)) / 2;
     }
@@ -658,8 +868,8 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
   return (
     <div className="scm-seq-wrap" ref={ref}>
       {/* the heads of the lanes stay at the top while the steps scroll under them */}
-      <div className="scm-seq-head" style={{ width }}>
-        <svg width={width} height={HEAD} aria-hidden="true">
+      <div className="scm-seq-head" style={{ width: width * z }}>
+        <svg width={width * z} height={HEAD * z} viewBox={`0 0 ${width} ${HEAD}`} aria-hidden="true">
           {lanes.map((id) => {
             const e = ix.elements.get(id);
             return (
@@ -673,7 +883,8 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           })}
         </svg>
       </div>
-      <svg className="scm-seq" width={width} height={height} role="img" aria-label={t('Sequence diagram')}>
+      <svg className="scm-seq" width={width * z} height={height * z} viewBox={`0 0 ${width} ${height}`} role="img"
+        aria-label={t('Sequence diagram')}>
         <defs>
           <marker id="scm-seq-fill" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
             <path d="M0 0L10 5L0 10z" className="scm-seq-headfill" />

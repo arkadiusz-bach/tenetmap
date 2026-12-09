@@ -364,9 +364,17 @@ export function innerOf(ix, id) {
 }
 
 // The layout of a level: a box for every element shown (persons, external systems, systems, containers and the
-// parts of open containers) with x, y, w, h, and the size of the whole.
-export function layout(ix, state) {
-  const boxes = ix.manual ? manualLayout(ix, state) : autoLayout(ix, state);
+// parts of open containers) with x, y, w, h, and the size of the whole. only: the persons, external systems and
+// containers to show (a scenario's path), the rest left out; a system shows when one of its containers does.
+export function layout(ix, state, only = null) {
+  const boxes = ix.manual ? manualLayout(ix, state) : autoLayout(ix, state, only);
+  if (only) {
+    for (const id of [...boxes.keys()]) {
+      const e = ix.elements.get(id);
+      const keep = e.kind === 'system' ? e.children.some((c) => only.has(c)) : only.has(id);
+      if (!keep) boxes.delete(id);
+    }
+  }
   // The parts of open containers, where the container's inside puts them.
   for (const id of state.containers) {
     const box = boxes.get(id);
@@ -396,11 +404,11 @@ const sizeOf = (ix, state, id) => {
 
 // The automatic layout: columns from left to right (persons, then the containers by their calls, external systems at
 // the right); a closed system is one box in the column of its first container. Each column is centred on one line.
-function autoLayout(ix, state) {
+function autoLayout(ix, state, only) {
   const { rank, key } = plan(ix);
   const items = [];
   for (const sys of ix.systems) {
-    const inner = ix.elements.get(sys).children;
+    const inner = ix.elements.get(sys).children.filter((c) => !only || only.has(c));
     if (!inner.length || state.systems.has(sys)) continue;
     items.push({
       id: sys, sys: null, w: SYSTEM_CLOSED.w, h: SYSTEM_CLOSED.h,
@@ -411,6 +419,7 @@ function autoLayout(ix, state) {
   for (const [id, e] of ix.elements) {
     if (e.kind !== 'person' && e.kind !== 'ext' && e.kind !== 'cont') continue;
     if (e.parent && !state.systems.has(e.parent)) continue;
+    if (only && !only.has(id)) continue;
     items.push({ id, sys: e.parent, rank: rank.get(id), key: key.get(id), ...sizeOf(ix, state, id) });
   }
   const ranks = [...new Set(items.map((i) => i.rank))].sort((a, b) => a - b);
@@ -442,6 +451,7 @@ function autoLayout(ix, state) {
   // The frames of open systems around their containers, with room for the name above them.
   for (const sys of span.keys()) {
     const inner = ix.elements.get(sys).children.map((c) => boxes.get(c)).filter(Boolean);
+    if (!inner.length) continue;
     const x0 = Math.min(...inner.map((b) => b.x)) - SYSTEM_PAD;
     const y0 = Math.min(...inner.map((b) => b.y)) - SYSTEM_PAD - SYSTEM_HEAD;
     const x1 = Math.max(...inner.map((b) => b.x + b.w)) + SYSTEM_PAD;
@@ -1000,7 +1010,8 @@ export function tasksAt(tasks, anchors) {
   return (tasks || []).filter((task) => (task.anchors || []).some((a) => want.has(a)));
 }
 
-// The state of the page in its address: scenario, variant, step, view and level.
+// The state of the page in its address: scenario, variant, step, view, level and surroundings (with a scenario,
+// the elements off its path too).
 export function readState(search) {
   const q = new URLSearchParams(search);
   const level = LEVELS.includes(q.get('level')) ? q.get('level') : null;
@@ -1012,6 +1023,7 @@ export function readState(search) {
     step: Number.isInteger(step) && step > 0 ? step : 1,
     view,
     level,
+    surroundings: q.get('surroundings') === '1',
   };
 }
 
@@ -1024,5 +1036,85 @@ export function writeState(search, state) {
   put('step', state.scenario ? state.step : '', 1);
   put('view', state.view, 'map');
   put('level', state.level, null);
+  put('surroundings', state.scenario && state.surroundings ? 1 : '', '');
   return '?' + q.toString();
+}
+
+// The persons, external systems and containers a scenario's steps pass: what the map keeps when it shows the path only.
+export function pathElements(ix, steps) {
+  const out = new Set();
+  for (const s of steps) {
+    for (const end of [s.a, s.b]) {
+      for (const id of pathOf(ix, end)) {
+        const k = ix.elements.get(id)?.kind;
+        if (k === 'person' || k === 'ext' || k === 'cont') out.add(id);
+      }
+    }
+  }
+  return out;
+}
+
+// ---- moving round the map ----
+// A view is the point of the map at the top left of the canvas (x, y) and the scale (s: screen pixels per unit).
+
+export const SCALE = { min: 0.15, max: 3 };
+const clampScale = (s) => Math.min(SCALE.max, Math.max(SCALE.min, s));
+
+// The view that shows a rectangle of the map whole in a room of w × h pixels, centred, at a scale between floor and 1
+// (a map too big for the room at floor is shown from its middle).
+export function fitView(rect, room, floor = 0) {
+  const fit = Math.min(room.w / rect.w, room.h / rect.h);
+  const s = clampScale(Math.min(1, Math.max(floor, fit)));
+  return { s, x: rect.x + rect.w / 2 - room.w / 2 / s, y: rect.y + rect.h / 2 - room.h / 2 / s };
+}
+
+// The view zoomed by factor round the point (px, py) of the canvas, which stays under the pointer.
+export function zoomAt(view, factor, px, py) {
+  const s = clampScale(view.s * factor);
+  const wx = view.x + px / view.s;
+  const wy = view.y + py / view.s;
+  return { s, x: wx - px / s, y: wy - py / s };
+}
+
+// The view moved with the pointer by dx, dy screen pixels.
+export const panBy = (view, dx, dy) => ({ ...view, x: view.x - dx / view.s, y: view.y - dy / view.s });
+
+// The view with a rectangle of the map in sight: as it is when the rectangle is in it, else centred on it, but
+// not past the edges of the whole map (bounds) where the map is larger than the canvas.
+export function revealView(view, rect, room, margin = 30, bounds = null) {
+  const w = room.w / view.s;
+  const h = room.h / view.s;
+  const m = margin / view.s;
+  const inside = rect.x >= view.x + m && rect.y >= view.y + m && rect.x + rect.w <= view.x + w - m && rect.y + rect.h <= view.y + h - m;
+  if (inside) return view;
+  let x = rect.x + rect.w / 2 - w / 2;
+  let y = rect.y + rect.h / 2 - h / 2;
+  if (bounds && bounds.w > w) x = Math.min(Math.max(x, bounds.x), bounds.x + bounds.w - w);
+  if (bounds && bounds.h > h) y = Math.min(Math.max(y, bounds.y), bounds.y + bounds.h - h);
+  return { ...view, x, y };
+}
+
+// The factor of one turn of the wheel: a mouse's lines and pages count as pixels, a pinch on a touchpad (ctrl) is
+// finer than the wheel.
+export function wheelFactor(ev) {
+  const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1;
+  const d = Math.max(-200, Math.min(200, ev.deltaY * unit));
+  return Math.exp(-d * (ev.ctrlKey ? 0.01 : 0.0015));
+}
+
+// ---- the window with the steps ----
+
+// The frames a step lies in (numbers of the variant).
+export const framesOf = (frames, n) => frames.filter((f) => n >= f.a && n <= f.b);
+
+// The steps whose number, label, ends, kind or frames hold every word of the query; name gives an element's name,
+// words more words of a step (its kind in the reader's language).
+export function filterSteps(steps, frames, query, name = (id) => id, words2 = () => '') {
+  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return steps;
+  return steps.filter((s) => {
+    const text = [s.n, s.l, s.d, name(s.a), name(s.b), s.k || 'call', s.err || '', s.http || '', s.sql || '',
+      words2(s), ...framesOf(frames, s.n).map((f) => f.t + ' ' + f.c)].join(' ').toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
 }
