@@ -1,0 +1,430 @@
+{
+ "scenarios": {
+  "zamowienie": {
+   "lanes": [
+    {
+     "id": "OrderHandler",
+     "el": "api/zam-ctl#OrderHandler"
+    },
+    {
+     "id": "OrderService",
+     "el": "api/zam-svc#OrderService"
+    },
+    {
+     "id": "Repository",
+     "el": "api/repo#Repository"
+    },
+    {
+     "id": "PaymentService",
+     "el": "api/plat-svc#PaymentService"
+    },
+    {
+     "id": "PayClient",
+     "el": "api/plat-svc#PayClient"
+    }
+   ],
+   "nodes": [
+    {
+     "t": "act",
+     "in": "OrderHandler",
+     "l": "Odczytaj i sprawdź ciało",
+     "line": 25,
+     "code": "in, err := decodeOrder(r)",
+     "s": [
+      4
+     ]
+    },
+    {
+     "t": "if",
+     "in": "OrderHandler",
+     "c": "ciało poprawne?",
+     "br": [
+      {
+       "g": "tak",
+       "do": []
+      },
+      {
+       "g": "nie",
+       "do": [
+        {
+         "t": "end",
+         "in": "OrderHandler",
+         "l": "400 Bad Request",
+         "k": "err",
+         "line": 29,
+         "code": "writeError(w, err)"
+        }
+       ]
+      }
+     ],
+     "line": 27,
+     "code": "if err != nil {"
+    },
+    {
+     "t": "call",
+     "in": "OrderHandler",
+     "l": "Utwórz zamówienie",
+     "to": "OrderService.Create",
+     "line": 33,
+     "code": "order, link, err := h.svc.Create(r.Context(), user, in)",
+     "s": [
+      5
+     ]
+    },
+    {
+     "t": "call",
+     "in": "OrderService",
+     "l": "Wczytaj koszyk",
+     "to": "Repository.LoadCart",
+     "line": 34,
+     "code": "items, err := s.repo.LoadCart(ctx, user)",
+     "s": [
+      6
+     ]
+    },
+    {
+     "t": "act",
+     "in": "Repository",
+     "l": "SELECT items FROM carts",
+     "line": 30,
+     "code": "err := r.db.QueryRowContext(ctx, selectCart, user).Scan(\u0026raw)",
+     "s": [
+      7,
+      8
+     ]
+    },
+    {
+     "t": "if",
+     "in": "OrderService",
+     "c": "koszyk pusty?",
+     "br": [
+      {
+       "g": "nie",
+       "do": []
+      },
+      {
+       "g": "tak",
+       "v": "Pusty koszyk",
+       "do": [
+        {
+         "t": "act",
+         "in": "OrderService",
+         "l": "return ErrEmptyCart",
+         "line": 41,
+         "code": "return Order{}, PaymentLink{}, ErrEmptyCart",
+         "s": [
+          20
+         ]
+        },
+        {
+         "t": "act",
+         "in": "OrderHandler",
+         "l": "writeError → 422",
+         "line": 36,
+         "code": "writeError(w, err)",
+         "s": [
+          21
+         ]
+        },
+        {
+         "t": "end",
+         "in": "OrderHandler",
+         "l": "422 empty_cart",
+         "k": "err",
+         "line": 38,
+         "code": "return",
+         "s": [
+          22
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 39,
+     "code": "if len(items) == 0 {"
+    },
+    {
+     "t": "act",
+     "in": "OrderService",
+     "l": "Nowe zamówienie",
+     "line": 44,
+     "code": "o := NewOrder(user, in.Address, in.Delivery)"
+    },
+    {
+     "t": "loop",
+     "in": "OrderService",
+     "c": "dla każdej pozycji koszyka",
+     "do": [
+      {
+       "t": "if",
+       "in": "OrderService",
+       "c": "towar dostępny?",
+       "br": [
+        {
+         "g": "tak",
+         "do": []
+        },
+        {
+         "g": "nie",
+         "v": "Brak towaru",
+         "do": [
+          {
+           "t": "act",
+           "in": "OrderService",
+           "l": "return ErrOutOfStock",
+           "line": 50,
+           "code": "return Order{}, PaymentLink{}, OutOfStock(it.ProductID)",
+           "s": [
+            27
+           ]
+          },
+          {
+           "t": "act",
+           "in": "OrderHandler",
+           "l": "writeError → 409",
+           "line": 36,
+           "code": "writeError(w, err)",
+           "s": [
+            28
+           ]
+          },
+          {
+           "t": "end",
+           "in": "OrderHandler",
+           "l": "409 out_of_stock",
+           "k": "err",
+           "line": 38,
+           "code": "return",
+           "s": [
+            29
+           ]
+          }
+         ]
+        }
+       ],
+       "line": 48,
+       "code": "if it.Stock \u003c it.Qty {"
+      },
+      {
+       "t": "act",
+       "in": "OrderService",
+       "l": "Dodaj pozycję",
+       "line": 53,
+       "code": "o.Add(it.ProductID, it.Qty, it.Price)"
+      }
+     ],
+     "line": 46,
+     "code": "for _, it := range items {"
+    },
+    {
+     "t": "tx",
+     "in": "OrderService",
+     "c": "transakcja: withTx",
+     "do": [
+      {
+       "t": "call",
+       "in": "OrderService",
+       "l": "Zapisz zamówienie",
+       "to": "Repository.InsertOrder",
+       "line": 58,
+       "code": "o.ID, err = s.repo.InsertOrder(ctx, tx, o)",
+       "s": [
+        9
+       ]
+      },
+      {
+       "t": "act",
+       "in": "Repository",
+       "l": "INSERT orders",
+       "line": 43,
+       "code": "err := tx.QueryRowContext(ctx, insertOrder, o.User, o.Total(), o.Address).Scan(\u0026id)",
+       "s": [
+        10
+       ]
+      },
+      {
+       "t": "act",
+       "in": "Repository",
+       "l": "INSERT order_items",
+       "line": 47,
+       "code": "for _, it := range o.Items {",
+       "s": [
+        11
+       ]
+      },
+      {
+       "t": "act",
+       "in": "Repository",
+       "l": "DELETE carts",
+       "line": 53,
+       "code": "_, err = tx.ExecContext(ctx, deleteCart, o.User)",
+       "s": [
+        12
+       ]
+      }
+     ],
+     "line": 56,
+     "code": "err = s.withTx(ctx, func(tx Tx) error {"
+    },
+    {
+     "t": "call",
+     "in": "OrderService",
+     "l": "Rozpocznij płatność",
+     "to": "PaymentService.Start",
+     "line": 65,
+     "code": "link, err := s.pay.Start(ctx, o)",
+     "s": [
+      13
+     ]
+    },
+    {
+     "t": "call",
+     "in": "PaymentService",
+     "l": "Utwórz płatność w bramce",
+     "to": "PayClient.CreatePayment",
+     "line": 37,
+     "code": "p, err := s.gw.CreatePayment(ctx, o.Total(), returnURL(o))",
+     "s": [
+      14
+     ]
+    },
+    {
+     "t": "act",
+     "in": "PayClient",
+     "l": "POST /v1/payments, limit 10 s",
+     "line": 32,
+     "code": "resp, err := c.http.Do(req.WithContext(ctx))",
+     "s": [
+      14
+     ]
+    },
+    {
+     "t": "if",
+     "in": "PayClient",
+     "c": "odpowiedź w 10 s?",
+     "br": [
+      {
+       "g": "tak",
+       "do": []
+      },
+      {
+       "g": "nie",
+       "v": "Bramka nie odpowiada",
+       "do": [
+        {
+         "t": "act",
+         "in": "PaymentService",
+         "l": "status = payment_failed",
+         "line": 40,
+         "code": "_ = s.repo.SetStatus(ctx, o.ID, \"payment_failed\")",
+         "s": [
+          23,
+          24
+         ]
+        },
+        {
+         "t": "act",
+         "in": "OrderHandler",
+         "l": "writeError → 502",
+         "line": 36,
+         "code": "writeError(w, err)",
+         "s": [
+          25
+         ]
+        },
+        {
+         "t": "end",
+         "in": "OrderHandler",
+         "l": "502 payment_unavailable",
+         "k": "err",
+         "line": 38,
+         "code": "return",
+         "s": [
+          26
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 34,
+     "code": "if errors.Is(err, context.DeadlineExceeded) {",
+     "s": [
+      15
+     ]
+    },
+    {
+     "t": "call",
+     "in": "PaymentService",
+     "l": "Zapisz płatność",
+     "to": "Repository.InsertPayment",
+     "line": 45,
+     "code": "err = s.repo.InsertPayment(ctx, p)",
+     "s": [
+      16
+     ]
+    },
+    {
+     "t": "act",
+     "in": "Repository",
+     "l": "INSERT payments",
+     "line": 60,
+     "code": "_, err := r.db.ExecContext(ctx, insertPayment, p.Order, p.ProviderID, p.Amount)",
+     "s": [
+      17
+     ]
+    },
+    {
+     "t": "act",
+     "in": "OrderHandler",
+     "l": "201 + redirect_url",
+     "line": 41,
+     "code": "writeJSON(w, http.StatusCreated, created{order.ID, link.URL})",
+     "s": [
+      18
+     ]
+    },
+    {
+     "t": "end",
+     "in": "OrderHandler",
+     "l": "201 Created",
+     "k": "ok",
+     "line": 43,
+     "code": "}",
+     "s": [
+      19
+     ]
+    }
+   ]
+  }
+ },
+ "symbols": {
+  "OrderHandler.Create": {
+   "file": "api/http/orders.go",
+   "line": 22
+  },
+  "OrderService.Create": {
+   "file": "api/orders/service.go",
+   "line": 32
+  },
+  "PayClient.CreatePayment": {
+   "file": "api/payments/client.go",
+   "line": 25
+  },
+  "PaymentService.Start": {
+   "file": "api/payments/service.go",
+   "line": 35
+  },
+  "Repository.InsertOrder": {
+   "file": "api/store/repository.go",
+   "line": 39
+  },
+  "Repository.InsertPayment": {
+   "file": "api/store/repository.go",
+   "line": 58
+  },
+  "Repository.LoadCart": {
+   "file": "api/store/repository.go",
+   "line": 27
+  }
+ }
+}

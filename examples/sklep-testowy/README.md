@@ -5,7 +5,7 @@ English · [Polski](README.pl.md)
 An online shop that does not exist, as an example of the scenario map (`?page=scenario-map`): two people, three
 external systems, one system with seven containers, 30 components and tables, and nine scenarios (sign-up, log-in,
 deleting the account, adding to the cart, placing, paying through a webhook, changing and cancelling an order,
-shipping by the staff) with 177 steps, their error branches and frames.
+shipping by the staff) with 180 steps, their error branches and frames.
 
 - `build_units.py` writes the model, `internal/store/testdata/units-sklep-testowy.json`; the Go and the frontend
   tests read it.
@@ -27,3 +27,14 @@ Three scenarios describe their **Logic** in the code (`logic` on the scenario, t
 an order (a decision on an empty cart, a loop over the items of the cart with the out-of-stock branch, a transaction, the
 gateway's timeout), editing an order (the If-Match version, the status, an extra payment when the total grows, a
 concurrent change) and the payment webhook (the signature, the idempotent second webhook, the e-mail in the background).
+
+The Logic of placing an order is not written by hand: it is generated from the `@logic` annotations in the shop's code
+in `kod/` (a Go module of its own) into `logic.json`, which `build_units.py` takes, with the lines of the annotated
+methods ([docs/logic-from-annotations.md](../../docs/logic-from-annotations.md)). After a change of `kod/`:
+
+```sh
+go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json \
+  --out examples/sklep-testowy/logic.json && python3 examples/sklep-testowy/build_units.py
+```
+
+`go test ./internal/logicgen/` fails while the model stores other logic than the code gives.

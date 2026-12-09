@@ -1,0 +1,264 @@
+package logicgen
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+const shopCode = "../../examples/sklep-testowy/kod"
+const shopModel = "../store/testdata/units-sklep-testowy.json"
+
+func shop(t *testing.T) ([]File, Elements, map[string]json.RawMessage) {
+	t.Helper()
+	files, err := ReadTree(shopCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	els, stored, err := ReadModel(shopModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files, els, stored
+}
+
+func errorsOf(ps []Problem) []string {
+	var out []string
+	for _, p := range ps {
+		if p.Error {
+			out = append(out, p.String())
+		}
+	}
+	return out
+}
+
+// The logic of placing an order in the test shop's model is the one its code's annotations give: a change of the code
+// that nobody generated again fails here, as tenetmap-logic check fails in CI.
+func TestShopModelStoresTheGeneratedLogic(t *testing.T) {
+	files, els, stored := shop(t)
+	res := Generate(files, els)
+	if errs := errorsOf(res.Problems); len(errs) > 0 {
+		t.Fatalf("problems: %v", errs)
+	}
+	if d := Drift(res, stored); len(d) > 0 {
+		t.Fatalf("the model is out of date (run the gen of examples/sklep-testowy/README.md): %v", d)
+	}
+	if w := Unannotated(files); len(w) > 0 {
+		t.Fatalf("branches without annotations: %v", w)
+	}
+	z := res.Scenarios["zamowienie"]
+	var lanes []string
+	for _, l := range z.Lanes {
+		lanes = append(lanes, l.El)
+	}
+	want := []string{"api/zam-ctl#OrderHandler", "api/zam-svc#OrderService", "api/repo#Repository", "api/plat-svc#PaymentService", "api/plat-svc#PayClient"}
+	if !reflect.DeepEqual(lanes, want) {
+		t.Fatalf("lanes %v, want %v", lanes, want)
+	}
+}
+
+func flat(nodes []Node, out *[]Node) {
+	for _, n := range nodes {
+		*out = append(*out, n)
+		for _, b := range n.Br {
+			flat(b.Do, out)
+		}
+		flat(n.Do, out)
+	}
+}
+
+func nodesOf(res Result, id string) []Node {
+	var out []Node
+	flat(res.Scenarios[id].Nodes, &out)
+	return out
+}
+
+// Lines added above a function, blank or code, move its nodes by as many lines and nothing else: the lines are counted
+// from the code, not written down.
+func TestLinesFollowTheCode(t *testing.T) {
+	files, els, _ := shop(t)
+	before := nodesOf(Generate(files, els), "zamowienie")
+	const added = "\n\n\n// helper added by someone else\nfunc helper() int {\n\treturn 42\n}\n\n"
+	moved := append([]File{}, files...)
+	for i, f := range moved {
+		if f.Path == "api/orders/service.go" {
+			moved[i].Text = strings.Replace(f.Text, "import \"context\"\n", "import \"context\"\n"+added, 1)
+		}
+	}
+	shift := strings.Count(added, "\n")
+	res := Generate(moved, els)
+	after := nodesOf(res, "zamowienie")
+	if len(after) != len(before) {
+		t.Fatalf("%d nodes, were %d", len(after), len(before))
+	}
+	movedNodes := 0
+	for i := range before {
+		b, a := before[i], after[i]
+		want := b.Line
+		if b.In == "OrderService" {
+			want += shift
+			movedNodes++
+		}
+		if a.Line != want || a.Code != b.Code || a.L != b.L || a.C != b.C {
+			t.Errorf("node %d %q: line %d code %q, want line %d code %q", i, b.L+b.C, a.Line, a.Code, want, b.Code)
+		}
+	}
+	if movedNodes < 8 {
+		t.Fatalf("only %d nodes in OrderService", movedNodes)
+	}
+	if res.Symbols["OrderService.Create"].Line != Generate(files, els).Symbols["OrderService.Create"].Line+shift {
+		t.Fatal("the symbol did not move")
+	}
+	// The stored logic of the model no longer matches: check reports the moved lines.
+	_, _, stored := shop(t)
+	d := Drift(res, stored)
+	if len(d) == 0 || !strings.Contains(d[0].Msg+d[len(d)-1].Msg, "line") {
+		t.Fatalf("drift not reported: %v", d)
+	}
+}
+
+// The same annotations in Python (a script of this repository) and in JavaScript: the generator reads comments and
+// indentation only.
+func TestOtherLanguages(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "scripts", "podglad_porownanie.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := Generate([]File{{Path: "scripts/podglad_porownanie.py", Text: string(b)}}, nil)
+	if errs := errorsOf(res.Problems); len(errs) > 0 {
+		t.Fatalf("python: %v", errs)
+	}
+	py := res.Scenarios["comparison"]
+	if len(py.Lanes) != 2 || py.Lanes[0].N != "main" || py.Lanes[1].N != "shoot" {
+		t.Fatalf("python lanes %+v", py.Lanes)
+	}
+	var kinds []string
+	for _, n := range nodesOf(res, "comparison") {
+		kinds = append(kinds, n.T)
+	}
+	if got := strings.Join(kinds, " "); got != "act loop loop call act act loop if act if act if act act act act loop act end" {
+		t.Fatalf("python kinds: %s", got)
+	}
+
+	js := `export class Cart {
+  // @logic fn Cart.add start=add-to-cart
+  async add(item) {
+    /* @logic if "in stock?" then=no else=yes v="Out of stock" */
+    if (!(await this.stock.has(item.id))) {
+      // @logic end err "409 out_of_stock"
+      throw new OutOfStock(item.id);
+    }
+    this.items.push(item); // @logic act "Add the item"
+    // @logic call "Save the cart" -> CartStore.save
+    await this.store.save(this.items);
+  }
+}
+
+export class CartStore {
+  // @logic fn CartStore.save
+  async save(items) {
+    // @logic act "UPDATE carts"
+    await this.db.query('UPDATE carts SET items = $1', [items]);
+  }
+}
+`
+	res = Generate([]File{{Path: "web/cart.js", Text: js}}, nil)
+	if errs := errorsOf(res.Problems); len(errs) > 0 {
+		t.Fatalf("js: %v", errs)
+	}
+	got, _ := json.Marshal(res.Scenarios["add-to-cart"])
+	want := `{"lanes":[{"id":"Cart","n":"Cart"},{"id":"CartStore","n":"CartStore"}],"nodes":[` +
+		`{"t":"if","in":"Cart","c":"in stock?","br":[{"g":"yes","do":[]},{"g":"no","v":"Out of stock","do":[{"t":"end","in":"Cart","l":"409 out_of_stock","k":"err","line":7,"code":"throw new OutOfStock(item.id);"}]}],"line":5,"code":"if (!(await this.stock.has(item.id))) {"},` +
+		`{"t":"act","in":"Cart","l":"Add the item","line":9,"code":"this.items.push(item);"},` +
+		`{"t":"call","in":"Cart","l":"Save the cart","to":"CartStore.save","line":11,"code":"await this.store.save(this.items);"},` +
+		`{"t":"act","in":"CartStore","l":"UPDATE carts","line":19,"code":"await this.db.query('UPDATE carts SET items = $1', [items]);"}]}`
+	if string(got) != want {
+		t.Fatalf("js:\n%s\nwant\n%s", got, want)
+	}
+}
+
+// An error raised deep down runs the handlers of the callers on the way up, with the values of the error in their labels.
+func TestRaiseUnwindsToTheCallersHandlers(t *testing.T) {
+	files, els, _ := shop(t)
+	res := Generate(files, els)
+	var branch []Node
+	for _, n := range nodesOf(res, "zamowienie") {
+		for _, b := range n.Br {
+			if b.V == "Bramka nie odpowiada" {
+				branch = b.Do
+			}
+		}
+	}
+	var got []string
+	for _, n := range branch {
+		got = append(got, n.In+": "+n.L)
+	}
+	want := []string{"PaymentService: status = payment_failed", "OrderHandler: writeError → 502", "OrderHandler: 502 payment_unavailable"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	if !reflect.DeepEqual(branch[1].S, []int{25}) || !reflect.DeepEqual(branch[2].S, []int{26}) {
+		t.Fatalf("steps from up=: %v %v", branch[1].S, branch[2].S)
+	}
+}
+
+func TestCheckFindsDrift(t *testing.T) {
+	src := `package x
+
+func Other() {}
+
+// @logic act "outside any function"
+var y = 1
+
+// @logic fn S.Run start=run
+func (s *S) Run() {
+	// @logic call "Load" -> Repo.Load
+	s.repo.Fetch()
+	// @logic call "Nothing" -> Repo.Missing
+	s.repo.Missing()
+	if s.ready {
+		s.go_()
+	}
+	if err != nil {
+		return err
+	}
+	// @logic catch
+	x := 1
+	// @logic bogus
+	// @logic else
+}
+
+// @logic fn Repo.Load
+func (r *Repo) Load() {}
+
+// @logic fn Lonely.Fn
+func Lonely() {}
+`
+	files := []File{{Path: "x.go", Text: src}}
+	res := Generate(files, nil)
+	all := append(res.Problems, Unannotated(files)...)
+	var msgs []string
+	for _, p := range all {
+		msgs = append(msgs, p.String())
+	}
+	text := strings.Join(msgs, "\n")
+	for _, want := range []string{
+		"x.go:5: error: orphaned annotation",
+		"x.go:10: error: drift: the line 11 no longer calls Load",
+		"x.go:12: error: call of Repo.Missing, which no @logic fn names",
+		"x.go:22: error: @logic: unknown kind \"bogus\"",
+		"x.go:23: error: else without an if",
+		"x.go:29: warning: fn Lonely.Fn is reached by no scenario",
+		"x.go:14: warning: a branch no @logic annotation stands for (if, loop): if s.ready {",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "x.go:17:") {
+		t.Errorf("an if that only passes the error on is not a branch:\n%s", text)
+	}
+}

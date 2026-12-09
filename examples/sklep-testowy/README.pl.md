@@ -5,7 +5,7 @@
 Nieistniejący sklep internetowy jako przykład mapy scenariuszy (`?page=scenario-map`): dwie osoby, trzy systemy
 zewnętrzne, jeden system z siedmioma kontenerami, 30 komponentów i tabel oraz dziewięć scenariuszy (rejestracja,
 logowanie, usunięcie konta, dodanie do koszyka, złożenie, opłacenie przez webhook, edycja i anulowanie zamówienia,
-wysyłka przez obsługę) ze 177 krokami, gałęziami błędów i ramkami.
+wysyłka przez obsługę) ze 180 krokami, gałęziami błędów i ramkami.
 
 - `build_units.py` zapisuje model, `internal/store/testdata/units-sklep-testowy.json`; czytają go testy Go i frontu.
 - `load.sh [URL]` zakłada projekt `sklep-testowy` w działającym Tenetmap i wgrywa model. Uruchamiaj go na podglądzie
@@ -26,3 +26,14 @@ Trzy scenariusze opisują swoją **Logikę** w kodzie (`logic` w scenariuszu, wi
 zamówienia (decyzja o pustym koszyku, pętla po pozycjach koszyka z gałęzią braku towaru, transakcja, limit czasu
 bramki), edycja zamówienia (wersja z If-Match, status, dopłata, gdy kwota rośnie, równoległa zmiana) i webhook płatności
 (podpis, idempotentny drugi webhook, e-mail w tle).
+
+Logika złożenia zamówienia nie jest pisana ręcznie: generuje się z adnotacji `@logic` w kodzie sklepu w `kod/`
+(osobny moduł Go) do `logic.json`, który bierze `build_units.py` razem z wierszami opisanych metod
+([docs/logic-from-annotations.pl.md](../../docs/logic-from-annotations.pl.md)). Po zmianie `kod/`:
+
+```sh
+go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json \
+  --out examples/sklep-testowy/logic.json && python3 examples/sklep-testowy/build_units.py
+```
+
+`go test ./internal/logicgen/` nie przechodzi, dopóki model trzyma inną logikę, niż daje kod.

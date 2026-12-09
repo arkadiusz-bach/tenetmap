@@ -17,6 +17,16 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The Go and the frontend tests read the model, so it lives with their tables.
 OUT = os.path.join(HERE, '..', '..', 'internal', 'store', 'testdata', 'units-sklep-testowy.json')
+# The logic generated from the @logic annotations in kod/ (docs/logic-from-annotations.md):
+#   go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json \
+#     --out examples/sklep-testowy/logic.json
+# Its scenarios take the place of the logic written by hand below, and the lines of its functions the lines of their
+# methods on the code level.
+GENERATED = os.path.join(HERE, 'logic.json')
+generated = {'scenarios': {}, 'symbols': {}}
+if os.path.exists(GENERATED):
+    with open(GENERATED, encoding='utf-8') as f:
+        generated = json.load(f)
 
 
 def svc(id, n, c4, tech, d, x, y, k='usluga', sys=None, parts=(), w=260, h=110):
@@ -55,7 +65,7 @@ def table(id, n, d, sql, cols=()):
 def code(id, k, d, line, m=(), file=None):
     c = {'id': id, 'n': id, 'k': k, 'd': d, 'line': line}
     if m:
-        c['m'] = [{'n': n, 'sig': sig, 'line': ln} for n, sig, ln in m]
+        c['m'] = [{'n': n, 'sig': sig, 'line': generated['symbols'].get(id + '.' + n, {}).get('line', ln)} for n, sig, ln in m]
     if file:
         c['file'] = file
     return c
@@ -399,6 +409,7 @@ def scenario(id, n, d, steps, frames=(), after=None, logic=None):
         next(s for s in steps if s.get('err') == name)['after'] = number
     # m stays empty: the messages between functions of the System's own scenario pages; the steps carry this one.
     sc = {'id': id, 'n': n, 'g': GROUPS[id], 'd': d, 'v': 'plan', 'm': [], 'steps': steps, 'frames': list(frames)}
+    logic = generated['scenarios'].get(id, logic)
     if logic:
         sc['logic'] = logic
     scenarios.append(sc)

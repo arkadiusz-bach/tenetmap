@@ -31,43 +31,60 @@ figure img { width: 100%; height: auto; border: 1px solid var(--line); border-ra
 ul.list li { margin: 6px 0; }
 """
 
+# @logic fn shoot
 def shoot(base, view, out, side='after'):
     missing = []
     with sync_playwright() as p:
+        # @logic act "Start Chromium"
         b = p.chromium.launch()
         pg = b.new_page(viewport={'width': view.get('width', 1440), 'height': view.get('height', 900)},
                         device_scale_factor=2, locale='pl-PL')
         theme = view.get('theme', 'light')
         pg.add_init_script("try { localStorage.setItem('nav-collapsed', 'false'); localStorage.setItem('theme', '%s') } catch (e) {}" % theme)
+        # @logic act "Open the view on this side"
         pg.goto(base + view.get('path_' + side, view['path'])); pg.wait_for_timeout(view.get('settle', 2000))
+        # @logic loop "for each step of the view"
         for step in view.get('steps', []):
+            # @logic if "a wait?" then=yes else=no
             if 'wait' in step:
+                # @logic act "Wait"
                 pg.wait_for_timeout(step['wait'])
                 continue
+            # @logic if "a reload?" then=yes else=no
             if step.get('reload'):
+                # @logic act "Reload the page"
                 pg.reload(); pg.wait_for_timeout(view.get('settle', 2000))
                 continue
             kind, selector = next((k, v) for k, v in step.items() if k in ('click', 'hover'))
             el = pg.locator(selector).first
+            # @logic if "is the element there?" then=no else=yes
             if not pg.locator(selector).count():
+                # @logic act "Note the missing element"
                 missing.append(selector)
                 continue
+            # @logic act "Click or hover"
             getattr(el, kind)(**({'position': step['position']} if 'position' in step else {}))
             pg.wait_for_timeout(step.get('then', 700))
+        # @logic act "Take the screenshot"
         pg.screenshot(path=out)
         url = pg.url
         b.close()
     return url, missing
 
+# @logic fn main start=comparison
 def main():
+    # @logic act "Read the configuration"
     cfg = json.load(open(sys.argv[1]))
     folder = os.path.join(SITE, cfg['slug'])
     os.makedirs(folder, exist_ok=True)
     blocks = []
+    # @logic loop "for each view"
     for i, view in enumerate(cfg['views'], 1):
         sides = []
+        # @logic loop "before and after"
         for side in ('before', 'after'):
             name = f'{i:02d}-{side}.png'
+            # @logic call "Shoot one side" -> shoot
             url, missing = shoot(cfg[side], view, os.path.join(folder, name), side)
             label = cfg.get(side + '_label', side)
             miss = f'<div class="miss">Nie ma tu: {html.escape(", ".join(missing))}</div>' if missing else ''
@@ -82,12 +99,15 @@ def main():
             f'<p>Przed: <a href="{cfg["before"]}/">{html.escape(cfg.get("before_label", cfg["before"]))}</a> · '
             f'Po: <a href="{cfg["after"]}/">{html.escape(cfg.get("after_label", cfg["after"]))}</a> · zrzuty z {stamp}</p>'
             + ''.join(blocks) + '</main></body></html>')
+    # @logic act "Write the comparison page"
     open(os.path.join(folder, 'index.html'), 'w').write(page)
     meta = {'slug': cfg['slug'], 'title': cfg['title'], 'description': cfg.get('description', ''), 'time': stamp}
     json.dump(meta, open(os.path.join(folder, 'meta.json'), 'w'), ensure_ascii=False)
     items = []
+    # @logic loop "for each saved comparison"
     for d in sorted(os.listdir(SITE)):
         m = os.path.join(SITE, d, 'meta.json')
+        # @logic act "Add it to the list"
         if os.path.exists(m):
             items.append(json.load(open(m)))
     items.sort(key=lambda x: x['time'], reverse=True)
@@ -99,6 +119,7 @@ def main():
         f'<p>Każda zmiana interfejsu najpierw tu: przed (działająca aplikacja na 8765) i po (podgląd na 8790). Wdrożenie na 8765 dopiero po akceptacji.</p>'
         f'<p><a href="http://127.0.0.1:8790/">Podgląd na 8790</a> · <a href="http://127.0.0.1:8765/">Aplikacja na 8765</a></p>'
         f'<section><ul class="list">{lis}</ul></section></main></body></html>')
+    # @logic end ok "Print the path of the page"
     print(os.path.join(folder, 'index.html'))
 
 main()

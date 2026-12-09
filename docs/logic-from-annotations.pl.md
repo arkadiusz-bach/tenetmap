@@ -1,0 +1,136 @@
+# Widok Logika generowany z adnotacji w kodzie
+
+[English](logic-from-annotations.md) · Polski
+
+Stan: propozycja z działającym dowodem (gałąź `claude/logika-z-adnotacji`, zadanie TEN-63). Nic z tego nie jest
+wdrożone.
+
+## Problem
+
+Widok Logika mapy scenariuszy (`src/scenarioLogic.mjs`) rysuje scenariusz jako diagram aktywności UML z torem dla
+każdej klasy lub funkcji, decyzjami, pętlami, transakcjami i wierszem kodu obok każdego węzła. Dziś agent pisze jego
+dane, `logic {lanes, nodes}`, ręcznie po przeczytaniu kodu: dla złożenia zamówienia w sklepie testowym to 33 węzły,
+każdy z numerem wiersza i jego tekstem. Gdy ktoś zmieni kod, wiersze się przesuwają, teksty zmieniają, a agent musi
+czytać wszystko od nowa. Nic nie mówi, że diagram przestał pasować.
+
+Kod piszą agenci, w języku, jakiego używa projekt, i w chwili pisania wiedzą, co robi każda część. Opis powinien więc
+powstawać u nich, tam, przy kodzie, w formie niezależnej od języka, a diagram powinien się z niego generować.
+
+## Opcje
+
+| | Koszt dla agenta piszącego kod | Przesuwanie wierszy | Wykrywanie dryfu | Języki |
+|---|---|---|---|---|
+| **(a) Adnotacje w komentarzach** (`// @logic if "koszyk pusty?"`) | jeden komentarz na każdy węzeł, który chce pokazać; zna je, pisząc kod | kotwica w następnym wierszu kodu, liczona przy każdym generowaniu | osierocone i błędne adnotacje, wywołania, które już nie wołają, nowe gałęzie bez adnotacji (heurystyka), zapisana logika ≠ wygenerowana | każdy język z komentarzami: różni się tylko znak komentarza |
+| **(b) Parser (AST, tree-sitter) buduje przepływ**, adnotacje dają tylko nazwy | mały: nazwy ważnych kroków | dokładnie | dokładnie dla struktury | gramatyka i mapowanie przepływu dla każdego języka osobno; przepływ prawdziwego kodu jest zaszumiony (każde `if err != nil`), i tak trzeba wybierać |
+| **(c) Ślady testów lub OpenTelemetry** | instrumentacja, testy przechodzące każdą gałąź | niepotrzebne (prawdziwe wywołania) | tylko dla ścieżek, które testy przechodzą | każdy język z SDK; pokazuje, co się wykonało, a nie decyzje i ich pytania; wymaga działającego systemu |
+| **(d) Hybryda** | (a), parser lub ślady tylko do sprawdzania | jak (a) | (a) + dokładne sprawdzenia, gdzie jest parser | jak (a) |
+
+**Rekomendacja: (a) teraz, (d) później.** Jedna konwencja adnotacji w komentarzach, taka sama w każdym języku;
+generator czyta tylko komentarze i wcięcia. Parser nigdy nie jest wymagany: tam, gdzie jest gramatyka (tree-sitter,
+`go/ast`), może dojść jako opcjonalne, ostrzejsze sprawdzenie, a ślady testów mogą później potwierdzać, że gałąź
+naprawdę się wykonuje. Adnotacje niosą to, czego żaden parser nie wie (biznesową nazwę kroku, pytanie decyzji, który
+wariant błędu scenariusza jest gałęzią, kroki sekwencji), a kodowi zostawiają to, co kod wie (wiersz, jego tekst, plik).
+
+## Format
+
+Adnotacja to komentarz zaczynający się od `@logic`. Działa każdy znak komentarza: `//`, `#`, `--`, `/* … */`, `;`,
+`%`, `'`, `<!-- … -->`, ` * ` w komentarzu blokowym.
+
+```text
+@logic <rodzaj> [słowa] ["tekst"] [-> Cel] [klucz=wartość …]
+```
+
+**Za co stoi.** Komentarz w osobnym wierszu stoi za następnym wierszem kodu pod nim (puste wiersze i inne komentarze
+są pomijane). Komentarz na końcu wiersza kodu stoi za tym wierszem. Generator przy każdym uruchomieniu wpisuje numer i
+tekst tego wiersza do węzła, więc żadnego z nich nie pisze się ręcznie.
+
+**Zagnieżdżenie.** Adnotacja należy do najbliższego kontenera nad nią o mniejszym wcięciu (wcięcie samego komentarza,
+a gdy stoi na końcu kodu — jego wiersza). Tak wygląda każdy sformatowany język, więc parser nie jest potrzebny: klamry,
+`end` czy wcięcia Pythona dają ten sam obraz.
+
+| Rodzaj | Przykład | Węzeł |
+|---|---|---|
+| `fn Nazwa [start=ID] [lane=…] [el=…]` | `// @logic fn OrderService.Create` | otwiera funkcję; jej tor to część przed kropką (`OrderService`) albo nazwa zwykłej funkcji. `start=zamowienie` czyni ją wejściem scenariusza. `el=` wskazuje element mapy, gdy model nie znajdzie go po nazwie. |
+| `act "tekst"` | `// @logic act "Wczytaj koszyk" s=6` | akcja |
+| `call "tekst" -> Klasa.metoda` | `// @logic call "Utwórz zamówienie" -> OrderService.Create s=5` | wywołanie; po nim idzie logika wołanej funkcji w jej torze |
+| `if "pytanie" [then=…] [else=…] [v=…] [ev=…]` | `// @logic if "koszyk pusty?" v="Pusty koszyk"` | decyzja; adnotacje wcięte pod nią to gałąź `then`, te pod `else` o tym samym wcięciu — druga. `then`/`else` to strażnicy (domyślnie `tak`/`nie`), `v`/`ev` nazywają wariant błędu scenariusza. Gałąź, która wychodzi (end, raise), rysuje się z boku, ta, która idzie dalej — prosto w dół. |
+| `else` | `} else { // @logic else` | druga gałąź `if` powyżej o tym samym wcięciu |
+| `loop "warunek"` | `// @logic loop "dla każdej pozycji"` | pętla nad adnotacjami pod nią |
+| `tx "tekst"` | `// @logic tx "transakcja"` | transakcja lub inny obszar |
+| `catch` | `if err != nil { // @logic catch` | obsługa błędów ostatniego `call` nad nią; rysuje się tylko wtedy, gdy dotrze do niej błąd |
+| `raise Błąd ["tekst"] [up=…]` | `// @logic raise ErrEmptyCart "return ErrEmptyCart" s=20 up=21,22` | funkcja wychodzi z błędem: generator idzie w górę wywołań i rysuje każdy `catch` po drodze, aż któryś się skończy |
+| `end ok\|err "tekst"` | `// @logic end err "{status} {code}"` | koniec aktywności |
+| `error Nazwa klucz=wartość…` | `case errors.Is(err, ErrEmptyCart): // @logic error ErrEmptyCart status=422 code=empty_cart` | wartości, które błąd daje tekstom obsługi (`{status}`, `{code}`, `{err}`) |
+| `ignore` | `// @logic ignore` | wiersz celowo pominięty w logice (ucisza check) |
+
+`s=4,5` podaje kroki sekwencji scenariusza, do których należy węzeł (podświetla węzeł przy wybranym kroku). `up=`
+podaje kroki węzłów obsługi, przez które przechodzi raise, po kolei, tym, które nie mają własnych.
+
+Przykłady w Go (sklep testowy), Pythonie (skrypt tego repozytorium) i JavaScripcie są w
+[wersji angielskiej](logic-from-annotations.md#example-go-the-test-shop); kod sklepu leży w
+`examples/sklep-testowy/kod`, skrypt w `scripts/podglad_porownanie.py`.
+
+## Model danych
+
+Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z wyliczonymi wierszami:
+`{"scenarios": {ID: {lanes, nodes}}, "symbols": {"Klasa.metoda": {file, line}}}`.
+
+- Tor to klasa lub funkcja z `fn`; z modelem (`--model`) jego `el` to element poziomu kodu o tej samej nazwie
+  (`api/zam-svc#OrderService`), a węzeł podaje `file` tylko wtedy, gdy różni się od pliku toru.
+- `symbols` daje wiersz każdej opisanej funkcji, więc liczą się też wiersze metod na poziomie kodu (bierze je
+  `build_units.py`).
+- Kotwice to symbole i adnotacje, nigdy numery: scenariusz zaczyna się w `start=ID`, wywołanie wskazuje `Klasa.metoda`.
+
+## Utrzymanie aktualności
+
+1. **Agent pisze adnotacje razem z kodem.** Reguła w `AGENTS.md`/`CLAUDE.md` i w założeniach: funkcja, przez którą
+   przechodzi scenariusz, dostaje `@logic fn`; decyzja, pętla, wywołanie innej klasy, błąd lub koniec, który czytelnik
+   scenariusza powinien zobaczyć, dostaje adnotację w tym samym commicie.
+2. **`tenetmap-logic check`** (później `tenetmap logic check`) zgłasza: adnotacje poza `@logic fn` (osierocone), bez
+   wiersza kodu pod sobą, nieznany rodzaj, `else` bez `if`, `catch` bez wywołania, funkcję opisaną dwa razy; `call`,
+   którego wiersz już nie woła wskazanej metody; `call` funkcji bez `@logic fn`, `raise` błędu bez `@logic error`;
+   `fn`, do którego nie dochodzi żaden scenariusz; `if` lub `loop` na wierszu, który nim nie jest (heurystyka słów
+   kluczowych); decyzję lub pętlę w opisanej funkcji bez adnotacji — nową gałąź (heurystyka słów i wcięć; blok, który
+   tylko przekazuje błąd, `return …err`, `raise`, `throw`, się nie liczy; `@logic ignore` ucisza); z `--model` każdą
+   różnicę między logiką zapisaną w modelu a wygenerowaną teraz, np. `nodes[0].line: 32 → 25`. Kończy się kodem 1 przy
+   błędzie, z `--strict` także przy ostrzeżeniu.
+3. **Pre-commit i CI.** `tenetmap-logic check --root <kod> --model <model> --strict` w hooku i w CI; test repozytorium
+   robi to samo dla sklepu testowego (`TestShopModelStoresTheGeneratedLogic`), więc zmiana kodu bez nowego `gen` nie
+   przechodzi.
+4. **MCP dla agentów.** Dwa narzędzia obok `check_change`: `logic_check {project, scenario?}` (raport jak wyżej dla
+   plików zmienionych przez agenta) i `logic_generate {project, scenario}` (logika jako szkic scenariusza, który
+   zatwierdza człowiek, jak każdą zmianę mapy — założenie z-czlowiek-zatwierdza).
+5. **Adnotowanie starego kodu.** Ta sama konwencja działa wstecz: agent dostaje scenariusz i jego wejście (handler,
+   polecenie), idzie po wywołaniach, dopisuje adnotacje, uruchamia `logic_generate`, a właściciel sprawdza diagram obok
+   kodu w widoku Logika (każdy węzeł pokazuje swój wiersz). Procedura:
+   1. znajdź wejście i oznacz je `@logic fn … start=<scenariusz>`;
+   2. idź w dół wywołań; każdej funkcji na ścieżce daj `@logic fn` i węzły potrzebne czytelnikowi (decyzje z pytaniem,
+      pętle, wywołania innych klas, błędy z wariantem, końce), nic dla logowania ani zwykłego przekazywania błędów;
+   3. uruchamiaj `check --strict`, aż będzie czysto, potem `gen`;
+   4. wyślij diagram jako szkic z listą tego, co pominięto (`@logic ignore` z powodem), do recenzji.
+   Adnotacje zostają w kodzie: następny czytelnik starego kodu ma wyjaśnienie obok wierszy, a następna zmiana utrzymuje
+   je aktualne przez check.
+
+## Granice dowodu
+
+- `continue`/`break` i powrót pętli nie są modelowane (gałąź, która kontynuuje pętlę, łączy się pod decyzją);
+  `fork`/`join` (praca w tle, webhook płatności) jeszcze się nie generuje; oba to nowe rodzaje tej samej postaci.
+- `s=` wiąże węzeł z numerami kroków sekwencji, które pisze człowiek; gdy kroki dostaną własne identyfikatory, `s=`
+  powinno wskazywać je.
+- Heurystyki słów kluczowych w check są dla popularnych języków; projekt może dodać swoje słowa, a parser może je
+  zastąpić tam, gdzie istnieje.
+
+## Plan
+
+1. **Etap 0 (ta gałąź):** generator `internal/logicgen` i `cmd/tenetmap-logic gen|check`, kod sklepu testowego z
+   adnotacjami (`examples/sklep-testowy/kod`), jego logika wygenerowana do `logic.json` i brana przez `build_units.py`,
+   testy.
+2. **Etap 1:** `tenetmap logic gen|check` w CLI, `check` w CI i jako hook pre-commit proponowany przez
+   `tenetmap connect`; reguła dla agentów w `AGENTS.md` i proponowane założenie.
+3. **Etap 2:** MCP `logic_check` i `logic_generate` (jako szkic); serwer czyta podłączone repozytorium.
+4. **Etap 3:** `fork`, `continue`/`break`, identyfikatory kroków zamiast numerów; procedura dla starego kodu jako
+   skill/prompt; opcjonalne ostre sprawdzenia przez tree-sitter.
+5. **Etap 4:** ślady testów (OpenTelemetry) jako sprawdzenie, że każda gałąź logiki się wykonuje.
+
+Wygenerowana logika złożenia zamówienia ma te same 33 węzły, teksty, gałęzie, warianty i kroki co pisana ręcznie;
+różnią się tylko wiersze i teksty kodu, bo kod teraz istnieje i są jego własne.
