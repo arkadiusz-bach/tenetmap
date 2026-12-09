@@ -29,6 +29,8 @@ export const FIELD_NAMES = {
   related: t('related tasks'),
   cycle: t('iteration'),
   milestone: t('milestone'),
+  code_ref: t('code branch'),
+  no_code: t('no change in a repository'),
 };
 
 // The events of the project that are not about a task or a question.
@@ -116,6 +118,10 @@ export function fieldValue(field, value, ctx) {
     return field === 'cycle' ? cycleTitle(item) : item.name || String(value);
   }
   if (field === 'anchors') return list(value).map((id) => ctx?.elements.get(anchorAddress(id)) || id).join(', ');
+  if (field === 'code_ref') {
+    return list(value).map((r) => [r?.repo, r?.branch, r?.commit && String(r.commit).slice(0, 7)].filter(Boolean).join(' · ')).join(', ');
+  }
+  if (field === 'no_code') return value === true ? t('yes') : t('no');
   return Array.isArray(value) ? value.join(', ') : String(value);
 }
 

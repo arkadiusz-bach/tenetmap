@@ -1672,3 +1672,62 @@ dialog.wide .taskeditor {
     overflow: visible;
   }
 }
+
+/* The code of a task: repository · branch · commit (src/TaskCode.jsx). */
+.taskcode {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.taskcode-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.taskcode-ref a {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.taskcode-ref a:hover {
+  color: var(--accent);
+}
+.taskcode-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+}
+.taskcode-change {
+  margin-left: auto;
+  font-size: 12px;
+}
+.taskcode-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 0;
+}
+.taskcode-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.taskcode-row input {
+  min-width: 0;
+  font-size: 13px;
+}
+.taskcode-nocode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.taskcode-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.taskcode-spacer {
+  flex: 1;
+}

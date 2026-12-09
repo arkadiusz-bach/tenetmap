@@ -1,0 +1,110 @@
+import React, { useEffect, useState } from 'react';
+import { GitBranch, GitCommitHorizontal, Plus, Trash2 } from 'lucide-react';
+import { t } from './i18n.mjs';
+import { api } from './request.mjs';
+import { codeLinks, codeRefValues } from './taskCode.mjs';
+
+// The code of a task in its panel: "repo · branch · commit" for each repository the task changes, linked to GitHub,
+// or that the task changes nothing in a repository. The owner changes it here (onSave: the values of an edit,
+// code_ref and no_code); the repositories offered are those of the project's settings.
+export default function TaskCode({ task, projectId, busy, onSave }) {
+  const refs = Array.isArray(task.code_ref) ? task.code_ref : [];
+  const [editing, setEditing] = useState(false);
+  const [rows, setRows] = useState([]);
+  const [noCode, setNoCode] = useState(false);
+  const [repos, setRepos] = useState(null);
+
+  useEffect(() => {
+    if (!editing || repos !== null) return;
+    let current = true;
+    api('/api/project/settings?project=' + encodeURIComponent(projectId)).then(
+      (data) => current && setRepos((data.repos || []).map((r) => r.repo)),
+      () => current && setRepos([]),
+    );
+    return () => { current = false; };
+  }, [editing, repos, projectId]);
+
+  function open() {
+    setRows(refs.length ? refs.map((r) => ({ repo: r.repo, branch: r.branch })) : [{ repo: '', branch: '' }]);
+    setNoCode(task.no_code === true);
+    setEditing(true);
+  }
+  function change(i, field, value) {
+    setRows((list) => list.map((row, j) => (j === i ? { ...row, [field]: value } : row)));
+  }
+  async function save(e) {
+    e.preventDefault();
+    const codeRef = noCode ? [] : codeRefValues(rows, refs);
+    const saved = await onSave({ code_ref: codeRef.length ? codeRef : null, no_code: noCode || null });
+    if (saved) setEditing(false);
+  }
+
+  if (editing) {
+    const listId = 'taskcode-repos-' + task.id;
+    return (
+      <form className="taskcode-edit" onSubmit={save}>
+        <label className="taskcode-nocode">
+          <input type="checkbox" checked={noCode} disabled={busy} onChange={(e) => setNoCode(e.target.checked)} />
+          {t('The task changes nothing in a repository')}
+        </label>
+        {!noCode && rows.map((row, i) => (
+          <div className="taskcode-row" key={i}>
+            <input list={listId} value={row.repo} placeholder={t('owner/name')} aria-label={t('Repository')}
+              disabled={busy} onChange={(e) => change(i, 'repo', e.target.value)} />
+            <input value={row.branch} placeholder={t('branch')} aria-label={t('Branch')} disabled={busy}
+              onChange={(e) => change(i, 'branch', e.target.value)} />
+            <button type="button" className="cu-ghostbtn" title={t('Remove')} aria-label={t('Remove')} disabled={busy}
+              onClick={() => setRows((list) => list.filter((_, j) => j !== i))}>
+              <Trash2 size={13} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <datalist id={listId}>{(repos || []).map((r) => <option key={r} value={r} />)}</datalist>
+        <div className="taskcode-actions">
+          {!noCode && (
+            <button type="button" className="cu-ghostbtn" disabled={busy}
+              onClick={() => setRows((list) => [...list, { repo: '', branch: '' }])}>
+              <Plus size={13} aria-hidden="true" /> {t('Repository')}
+            </button>
+          )}
+          <span className="taskcode-spacer" />
+          <button type="button" className="btn small" disabled={busy} onClick={() => setEditing(false)}>{t('Cancel')}</button>
+          <button type="submit" className="btn small primary" disabled={busy}>{t('Save')}</button>
+        </div>
+      </form>
+    );
+  }
+
+  const body = refs.length ? (
+    refs.map((ref) => {
+      const { branchUrl, commitUrl, shortCommit } = codeLinks(ref);
+      return (
+        <span className="taskcode-ref" key={ref.repo}>
+          <GitBranch size={13} aria-hidden="true" />
+          {branchUrl ? (
+            <a href={branchUrl} target="_blank" rel="noreferrer">{ref.repo} · {ref.branch}</a>
+          ) : (
+            <span>{ref.repo} · {ref.branch}</span>
+          )}
+          {shortCommit && (
+            <a className="taskcode-commit" href={commitUrl} target="_blank" rel="noreferrer" title={ref.commit}>
+              <GitCommitHorizontal size={13} aria-hidden="true" /><code>{shortCommit}</code>
+            </a>
+          )}
+        </span>
+      );
+    })
+  ) : (
+    <span className="muted">{task.no_code ? t('No change in a repository') : t('No branch')}</span>
+  );
+  return (
+    <div className="cu-prop-val taskcode">
+      {body}
+      {onSave && (
+        <button type="button" className="cu-ghostbtn taskcode-change" disabled={busy} onClick={open}>
+          {t('Edit')}
+        </button>
+      )}
+    </div>
+  );
+}
