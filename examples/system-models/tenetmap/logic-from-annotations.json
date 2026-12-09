@@ -75,7 +75,7 @@
          "in": "callTool",
          "l": "Sprawdź bez zapisu",
          "to": "CheckUnits",
-         "line": 435,
+         "line": 382,
          "code": "return store.CheckUnits(ctx, project, arg(\"units\"))",
          "s": [
           3
@@ -105,7 +105,7 @@
              "l": "Dołóż brakujące części",
              "to": "keepMissingParts",
              "line": 466,
-             "code": "merged, left, err := keepMissingParts(ctx, body, data)",
+             "code": "body, kept = keepMissingParts(body, data)",
              "s": [
               5
              ]
@@ -121,30 +121,21 @@
          "code": "if Item(Index(List(data, \"nodes\")), SystemRoot) != nil {"
         },
         {
-         "t": "loop",
+         "t": "act",
          "in": "CheckUnits",
-         "c": "checkUnits, checkExecutionFlow",
-         "do": [
-          {
-           "t": "act",
-           "in": "CheckUnits",
-           "l": "Kształt list i przepływ funkcji",
-           "line": 477,
-           "code": "if err := check(ctx, body); err != nil {",
-           "s": [
-            6
-           ]
-          }
-         ],
-         "line": 475,
-         "code": "for _, check := range []func(context.Context, py.Dict) error{checkUnits, checkExecutionFlow} {"
+         "l": "Kształt list",
+         "line": 470,
+         "code": "if err := checkUnits(ctx, body); err != nil {",
+         "s": [
+          6
+         ]
         },
         {
          "t": "call",
          "in": "CheckUnits",
          "l": "Reguły diagramów",
          "to": "CheckUnitStyle",
-         "line": 491,
+         "line": 483,
          "code": "style, warns := CheckUnitStyle(ctx, body)",
          "s": [
           7
@@ -176,7 +167,7 @@
          "in": "CheckUnits",
          "l": "{ok, errors, warnings, kept}; nic nie zapisano",
          "k": "ok",
-         "line": 504,
+         "line": 496,
          "code": "out := py.NewDict(\"ok\", len(errs) == 0, \"errors\", errs, \"warnings\", warns, \"note\", note)",
          "s": [
           8,
@@ -186,7 +177,7 @@
        ]
       }
      ],
-     "line": 433,
+     "line": 380,
      "code": "if py.Truthy(arg(\"check_only\")) {"
     },
     {
@@ -194,7 +185,7 @@
      "in": "callTool",
      "l": "Zapisz jako szkic",
      "to": "ProposeUnits",
-     "line": 438,
+     "line": 385,
      "code": "return store.ProposeUnits(ctx, project, arg(\"units\"), actor, arg(\"reason\"), arg(\"expected_revision\"),",
      "s": [
       12
@@ -204,7 +195,7 @@
      "t": "act",
      "in": "ProposeUnits",
      "l": "Wczytaj mapę",
-     "line": 617,
+     "line": 609,
      "code": "data, err := MapData(ctx, projectID)",
      "s": [
       13
@@ -228,7 +219,7 @@
          "in": "ProposeUnits",
          "l": "invalid: podaj expected_revision",
          "k": "err",
-         "line": 628,
+         "line": 620,
          "code": "return nil, invalid(ctx, \"Give expected_revision: the revision get_units returned with the model you \"+",
          "s": [
           27
@@ -237,7 +228,7 @@
        ]
       }
      ],
-     "line": 626,
+     "line": 618,
      "code": "if expected == nil {"
     },
     {
@@ -245,8 +236,8 @@
      "in": "ProposeUnits",
      "l": "Dołóż brakujące części",
      "to": "keepMissingParts",
-     "line": 632,
-     "code": "body, kept, err = keepMissingParts(ctx, body, data)",
+     "line": 624,
+     "code": "body, kept = keepMissingParts(body, data)",
      "s": [
       14
      ]
@@ -256,7 +247,7 @@
      "in": "ProposeUnits",
      "l": "Reguły diagramów",
      "to": "CheckUnitStyle",
-     "line": 641,
+     "line": 630,
      "code": "styleErrs, warnings := CheckUnitStyle(ctx, body)",
      "s": [
       15
@@ -280,7 +271,7 @@
          "in": "ProposeUnits",
          "l": "styleRefusal: problemy ze ścieżkami",
          "k": "err",
-         "line": 645,
+         "line": 634,
          "code": "return nil, styleRefusal(ctx, styleErrs)",
          "s": [
           28,
@@ -290,21 +281,21 @@
        ]
       }
      ],
-     "line": 643,
+     "line": 632,
      "code": "if len(styleErrs) > 0 {"
     },
     {
      "t": "act",
      "in": "ProposeUnits",
      "l": "Węzły i krawędzie mapy",
-     "line": 648,
+     "line": 637,
      "code": "nodes, edges, err := UnitsToElements(ctx, body)"
     },
     {
      "t": "act",
      "in": "ProposeUnits",
      "l": "Operacje na Systemie mapy",
-     "line": 663,
+     "line": 652,
      "code": "ops := systemOperations(data, nodes, edges)",
      "s": [
       16
@@ -328,7 +319,7 @@
          "in": "ProposeUnits",
          "l": "„The map already has this model”",
          "k": "ok",
-         "line": 670,
+         "line": 659,
          "code": "out.Set(\"note\", t(ctx, \"The map already has this model; nothing to propose.\"))",
          "s": [
           30
@@ -337,7 +328,7 @@
        ]
       }
      ],
-     "line": 665,
+     "line": 654,
      "code": "if len(ops) == 0 {"
     },
     {
@@ -345,7 +336,7 @@
      "in": "ProposeUnits",
      "l": "Szkic mapy",
      "to": "Propose",
-     "line": 680,
+     "line": 669,
      "code": "draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})",
      "s": [
       17
@@ -360,14 +351,14 @@
        "t": "act",
        "in": "Propose",
        "l": "INSERT versions, proposals",
-       "line": 365,
+       "line": 354,
        "code": "result, err = storeVersion(tx, item)",
        "s": [
         18
        ]
       }
      ],
-     "line": 301,
+     "line": 296,
      "code": "err = Transaction(ctx, true, func(tx *Tx) error {"
     },
     {
@@ -383,7 +374,7 @@
          "in": "ProposeUnits",
          "l": "Zatwierdź od razu",
          "to": "Decide",
-         "line": 687,
+         "line": 676,
          "code": "draft, err = Decide(ctx, draft.Value(\"id\"), draft.Value(\"version\"), \"approve\", actor,"
         }
        ]
@@ -393,7 +384,7 @@
        "do": []
       }
      ],
-     "line": 685,
+     "line": 674,
      "code": "if approve {"
     },
     {
@@ -401,7 +392,7 @@
      "in": "ProposeUnits",
      "l": "model + proposal {id, wersja, operacje}",
      "k": "ok",
-     "line": 698,
+     "line": 687,
      "code": "out.Set(\"proposal\", py.NewDict(\"id\", draft.Value(\"id\"), \"version\", draft.Value(\"version\"),",
      "s": [
       19,
@@ -437,7 +428,7 @@
          "in": "ProposeUnitChange",
          "l": "invalid: Give expected_revision",
          "k": "err",
-         "line": 979,
+         "line": 978,
          "code": "return nil, invalid(ctx, \"Give expected_revision: the revision at which you read the elements you change \"+",
          "s": [
           27
@@ -446,7 +437,7 @@
        ]
       }
      ],
-     "line": 977,
+     "line": 976,
      "code": "if c.Expected == nil {"
     },
     {
@@ -454,7 +445,7 @@
      "in": "ProposeUnitChange",
      "l": "Propose(Build: operacje z bieżącej mapy)",
      "to": "Propose",
-     "line": 992,
+     "line": 991,
      "code": "draft, err := Propose(ctx, projectID, since, nil, actor, c.Reason, ProposeArgs{ProposalID: c.ProposalID,",
      "s": [
       24,
@@ -479,7 +470,7 @@
          "in": "ProposeUnitChange",
          "l": "conflict: element zmienił się",
          "k": "err",
-         "line": 1014,
+         "line": 1013,
          "code": "return nil, err",
          "s": [
           31
@@ -488,7 +479,7 @@
        ]
       }
      ],
-     "line": 1012,
+     "line": 1011,
      "code": "if err != nil {"
     },
     {
@@ -496,7 +487,7 @@
      "in": "ProposeUnitChange",
      "l": "Szkic elementu",
      "k": "ok",
-     "line": 1080,
+     "line": 1079,
      "code": "return out, nil",
      "s": [
       26
@@ -655,7 +646,7 @@
      "in": "callTool",
      "l": "claim_task",
      "to": "ClaimTask",
-     "line": 513,
+     "line": 458,
      "code": "task, err := store.ClaimTask(ctx, project, arg(\"task_id\"), actor)",
      "s": [
       7
@@ -670,7 +661,7 @@
        "t": "act",
        "in": "ClaimTask",
        "l": "Wczytaj projekt",
-       "line": 868,
+       "line": 781,
        "code": "data, err := Project(tx, projectID)",
        "s": [
         8
@@ -680,7 +671,7 @@
        "t": "act",
        "in": "ClaimTask",
        "l": "Znajdź zadanie",
-       "line": 873,
+       "line": 786,
        "code": "task, err := Task(ctx, data, taskID)"
       },
       {
@@ -700,13 +691,13 @@
            "in": "ClaimTask",
            "l": "zadanie bez zmian",
            "k": "ok",
-           "line": 881,
+           "line": 794,
            "code": "result = task"
           }
          ]
         }
        ],
-       "line": 879,
+       "line": 792,
        "code": "if py.Equal(owner, actor) && task.Value(\"status\") == \"in_progress\" {"
       },
       {
@@ -727,7 +718,7 @@
            "in": "ClaimTask",
            "l": "conflict: The task already has an assignee",
            "k": "err",
-           "line": 887,
+           "line": 800,
            "code": "return conflict(ctx, \"The task already has an assignee: {name}.\", i18n.P{\"name\": owner})",
            "s": [
             17,
@@ -737,7 +728,7 @@
          ]
         }
        ],
-       "line": 885,
+       "line": 798,
        "code": "if owner != nil && owner != \"\" && !py.Equal(owner, actor) {"
       },
       {
@@ -757,13 +748,13 @@
            "in": "ClaimTask",
            "l": "conflict: not available to claim",
            "k": "err",
-           "line": 892,
+           "line": 805,
            "code": "return conflict(ctx, \"The task is not available to claim.\")"
           }
          ]
         }
        ],
-       "line": 890,
+       "line": 803,
        "code": "if task.Value(\"status\") != \"todo\" {"
       },
       {
@@ -771,7 +762,7 @@
        "in": "ClaimTask",
        "l": "Zależności zamknięte?",
        "to": "Prerequisites",
-       "line": 895,
+       "line": 808,
        "code": "if err := Prerequisites(ctx, data, task); err != nil {",
        "s": [
         9
@@ -781,7 +772,7 @@
        "t": "act",
        "in": "Prerequisites",
        "l": "Zależności, które nie są zamknięte",
-       "line": 845,
+       "line": 758,
        "code": "for _, key := range StrList(task.Value(\"depends\")) {"
       },
       {
@@ -802,7 +793,7 @@
            "in": "Prerequisites",
            "l": "conflict: Finish these tasks first",
            "k": "err",
-           "line": 853,
+           "line": 766,
            "code": "return conflict(ctx, \"Finish these tasks first: {tasks}.\", i18n.P{\"tasks\": strings.Join(unfinished, \", \")})",
            "s": [
             19,
@@ -812,7 +803,7 @@
          ]
         }
        ],
-       "line": 851,
+       "line": 764,
        "code": "if len(unfinished) > 0 {"
       },
       {
@@ -827,7 +818,7 @@
            "t": "act",
            "in": "ClaimTask",
            "l": "Policz zadania w toku",
-           "line": 902,
+           "line": 815,
            "code": "for _, item := range Dicts(List(data, \"tasks\")) {"
           },
           {
@@ -847,13 +838,13 @@
                "in": "ClaimTask",
                "l": "conflict: limit zadań w toku",
                "k": "err",
-               "line": 910,
+               "line": 823,
                "code": "return conflict(ctx, \"The owner set a limit of tasks in progress per assignee: {limit}. Yours: {tasks}. \"+"
               }
              ]
             }
            ],
-           "line": 908,
+           "line": 821,
            "code": "if l, ok := py.Number(limit); ok && float64(len(busy)) >= l {"
           }
          ]
@@ -863,7 +854,7 @@
          "do": []
         }
        ],
-       "line": 899,
+       "line": 812,
        "code": "if limit := BoardSettings(data).Value(\"wip_per_owner\"); py.Truthy(limit) {"
       },
       {
@@ -875,28 +866,28 @@
          "t": "act",
          "in": "ClaimTask",
          "l": "Założenia elementu i otoczenia",
-         "line": 929,
+         "line": 842,
          "code": "rules.Set(key, elementAssumptions(data, key, element))",
          "s": [
           10
          ]
         }
        ],
-       "line": 920,
+       "line": 833,
        "code": "for _, anchor := range StrList(task.Value(\"anchors\")) {"
       },
       {
        "t": "act",
        "in": "ClaimTask",
        "l": "owner = agent, status in_progress",
-       "line": 934,
+       "line": 847,
        "code": "task.Set(\"owner\", actor)"
       },
       {
        "t": "act",
        "in": "ClaimTask",
        "l": "claimed_revision i claimed_assumptions",
-       "line": 938,
+       "line": 851,
        "code": "task.Set(\"claimed_revision\", data.Value(\"revision\"))",
        "s": [
         10
@@ -906,21 +897,21 @@
        "t": "act",
        "in": "ClaimTask",
        "l": "Historia: task_claimed",
-       "line": 941,
+       "line": 854,
        "code": "History(data, \"task_claimed\", actor, \"task_id\", taskID)"
       },
       {
        "t": "act",
        "in": "ClaimTask",
        "l": "Zapisz dokument projektu",
-       "line": 943,
+       "line": 856,
        "code": "if err := Save(tx, data); err != nil {",
        "s": [
         11
        ]
       }
      ],
-     "line": 866,
+     "line": 779,
      "code": "err := Transaction(ctx, true, func(tx *Tx) error {"
     },
     {
@@ -928,7 +919,7 @@
      "in": "callTool",
      "l": "zadanie z planem",
      "k": "ok",
-     "line": 518,
+     "line": 463,
      "code": "return withTaskPlan(ctx, project, task, task)",
      "s": [
       12,
@@ -1059,7 +1050,7 @@
      "in": "callTool",
      "l": "propose_map_change",
      "to": "Propose",
-     "line": 602,
+     "line": 527,
      "code": "item, err := store.Propose(ctx, arg(\"project_id\"), arg(\"base_revision\"), arg(\"operations\"), actor, arg(\"reason\"),",
      "s": [
       4
@@ -1069,7 +1060,7 @@
      "t": "act",
      "in": "Propose",
      "l": "Rewizja bazowa",
-     "line": 289,
+     "line": 284,
      "code": "baseNumber, err := Revision(ctx, baseRevision)"
     },
     {
@@ -1081,7 +1072,7 @@
        "t": "act",
        "in": "Propose",
        "l": "Wczytaj mapę",
-       "line": 321,
+       "line": 315,
        "code": "data, err := base(tx, projectID, projectName)",
        "s": [
         5
@@ -1105,7 +1096,7 @@
            "in": "Propose",
            "l": "conflict: mapa jest już na nowszej rewizji",
            "k": "err",
-           "line": 334,
+           "line": 328,
            "code": "return conflict(ctx, \"The map is already at revision {revision}. Get the current map and compare the changes.\",",
            "s": [
             25,
@@ -1115,7 +1106,7 @@
          ]
         }
        ],
-       "line": 332,
+       "line": 326,
        "code": "} else if !py.Equal(data.Value(\"revision\"), baseNumber) {"
       },
       {
@@ -1123,7 +1114,7 @@
        "in": "Propose",
        "l": "Operacje na kopii: różnica i zmiany założeń",
        "to": "applyWithImpact",
-       "line": 338,
+       "line": 332,
        "code": "changes, ruleChanges, err := applyWithImpact(ctx, data, operations)",
        "s": [
         6
@@ -1133,7 +1124,7 @@
        "t": "act",
        "in": "Propose",
        "l": "Nowy id szkicu",
-       "line": 349,
+       "line": 338,
        "code": "id = UUIDHex()"
       },
       {
@@ -1141,14 +1132,14 @@
        "in": "Propose",
        "l": "Zapisz wersję",
        "to": "storeVersion",
-       "line": 365,
+       "line": 354,
        "code": "result, err = storeVersion(tx, item)"
       },
       {
        "t": "act",
        "in": "storeVersion",
        "l": "INSERT versions",
-       "line": 254,
+       "line": 253,
        "code": "if _, err := tx.Exec(\"INSERT INTO versions VALUES(?,?,?)\", item.Value(\"id\"), sqlArg(item.Value(\"version\")), JSON(item)); err != nil {",
        "s": [
         7
@@ -1158,14 +1149,14 @@
        "t": "act",
        "in": "storeVersion",
        "l": "INSERT proposals … pending",
-       "line": 258,
+       "line": 257,
        "code": "if _, err := tx.Exec(`INSERT INTO proposals VALUES(?,?,?,?,?,?)",
        "s": [
         8
        ]
       }
      ],
-     "line": 301,
+     "line": 296,
      "code": "err = Transaction(ctx, true, func(tx *Tx) error {"
     },
     {
@@ -1173,7 +1164,7 @@
      "in": "callTool",
      "l": "szkic z adresem recenzji",
      "k": "ok",
-     "line": 609,
+     "line": 534,
      "code": "return withReviewURL(item, baseURL), nil",
      "s": [
       9,
@@ -1193,7 +1184,7 @@
      "t": "act",
      "in": "Server",
      "l": "Szkic w Propozycjach i na pasku szkicu",
-     "line": 929,
+     "line": 947,
      "code": "return data(200, snapshot), nil",
      "s": [
       12
@@ -1217,7 +1208,7 @@
      "in": "Server",
      "l": "POST /api/decision",
      "to": "Decide",
-     "line": 1076,
+     "line": 1094,
      "code": "result, err = store.Decide(ctx, field(d, \"id\"), field(d, \"version\"), field(d, \"action\"), ownerName(ctx),",
      "s": [
       16
@@ -1232,7 +1223,7 @@
        "t": "act",
        "in": "Decide",
        "l": "Wczytaj szkic i sprawdź wersję",
-       "line": 463,
+       "line": 400,
        "code": "item, err := proposalTx(tx, id, nil)",
        "s": [
         17
@@ -1264,7 +1255,7 @@
                "in": "Decide",
                "l": "invalid: potwierdź zmianę założeń",
                "k": "err",
-               "line": 527,
+               "line": 464,
                "code": "return invalid(ctx, \"This version changes assumptions ({count}). Confirm the change of the assumptions \"+",
                "s": [
                 27,
@@ -1274,14 +1265,14 @@
              ]
             }
            ],
-           "line": 525,
+           "line": 462,
            "code": "if len(ruleChanges) > 0 && !confirmRules {"
           },
           {
            "t": "act",
            "in": "Decide",
            "l": "Wczytaj mapę",
-           "line": 531,
+           "line": 468,
            "code": "data, err := base(tx, item.Value(\"project_id\"), item.Value(\"project_name\"))"
           },
           {
@@ -1302,7 +1293,7 @@
                "in": "Decide",
                "l": "conflict: mapa się zmieniła, odśwież porównanie",
                "k": "err",
-               "line": 538,
+               "line": 475,
                "code": "return conflict(ctx, \"The map has changed. Refresh the comparison before you approve.\")",
                "s": [
                 29,
@@ -1312,14 +1303,14 @@
              ]
             }
            ],
-           "line": 536,
+           "line": 473,
            "code": "if !py.Equal(data.Value(\"revision\"), item.Value(\"base_revision\")) {"
           },
           {
            "t": "act",
            "in": "Decide",
            "l": "Zastosuj operacje",
-           "line": 541,
+           "line": 478,
            "code": "changes, err := Apply(ctx, data, item.Value(\"operations\"))",
            "s": [
             18
@@ -1329,21 +1320,21 @@
            "t": "act",
            "in": "Decide",
            "l": "Rewizja + 1",
-           "line": 549,
+           "line": 486,
            "code": "data.Set(\"revision\", next)"
           },
           {
            "t": "act",
            "in": "Decide",
            "l": "Historia: approved",
-           "line": 557,
+           "line": 494,
            "code": "History(data, \"approved\", reviewer, \"proposal_id\", key, \"version\", version, \"author\", item.Value(\"author\"),"
           },
           {
            "t": "act",
            "in": "Decide",
            "l": "Zapisz mapę",
-           "line": 560,
+           "line": 497,
            "code": "if err := Save(tx, data); err != nil {",
            "s": [
             19
@@ -1357,14 +1348,14 @@
          "do": []
         }
        ],
-       "line": 519,
+       "line": 456,
        "code": "if action == \"approve\" {"
       },
       {
        "t": "act",
        "in": "Decide",
        "l": "INSERT decisions",
-       "line": 566,
+       "line": 503,
        "code": "if _, err := tx.Exec(\"INSERT INTO decisions VALUES(?,?,?,?,?,?,?)\", key, number, action, reviewer, feedback, at,",
        "s": [
         20
@@ -1374,7 +1365,7 @@
        "t": "act",
        "in": "Decide",
        "l": "UPDATE proposals SET status",
-       "line": 571,
+       "line": 508,
        "code": "if _, err := tx.Exec(\"UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?\", state, feedback, at, key); err != nil {",
        "s": [
         21,
@@ -1382,7 +1373,7 @@
        ]
       }
      ],
-     "line": 461,
+     "line": 398,
      "code": "err := Transaction(ctx, true, func(tx *Tx) error {"
     },
     {
@@ -1390,7 +1381,7 @@
      "in": "Server",
      "l": "200: nowa rewizja",
      "k": "ok",
-     "line": 1169,
+     "line": 1177,
      "code": "return data(200, result), nil",
      "s": [
       22
@@ -1409,7 +1400,7 @@
      "t": "act",
      "in": "Server",
      "l": "Ostrzeżenie: założenia zmieniły się, pełna treść",
-     "line": 1041,
+     "line": 1059,
      "code": "text, err = hooks.Prompt(ctx, project, d, client, s.Origin, q.opt(\"relevant\"), member)",
      "s": [
       24
@@ -1461,22 +1452,22 @@
      {
       "n": "state",
       "sig": "state(ctx, r, q) (*answer, error)",
-      "line": 892
+      "line": 910
      },
      {
       "n": "hook",
       "sig": "hook(ctx, r, path, q, d) (*answer, error)",
-      "line": 1022
+      "line": 1040
      },
      {
       "n": "post",
       "sig": "post(ctx, path, q, d) (*answer, error)",
-      "line": 1066
+      "line": 1084
      },
      {
       "n": "task",
       "sig": "task(ctx, d) (any, error)",
-      "line": 1173
+      "line": 1181
      }
     ]
    }
@@ -1488,12 +1479,12 @@
     "k": "func",
     "d": "Jedno narzędzie: get_rules, claim_task, propose_map_change, put_units…",
     "file": "internal/mcp/mcp.go",
-    "line": 362,
+    "line": 321,
     "m": [
      {
       "n": "callTool",
       "sig": "callTool(ctx, name, a, actor, baseURL, scope) (any, error)",
-      "line": 362
+      "line": 321
      }
     ]
    }
@@ -1522,12 +1513,12 @@
     "k": "func",
     "d": "Szkic albo jego nowa wersja na rewizji bazowej.",
     "file": "internal/store/proposals.go",
-    "line": 287,
+    "line": 282,
     "m": [
      {
       "n": "Propose",
       "sig": "Propose(ctx, projectID, baseRevision, operations, author, reason, opts) (py.Dict, error)",
-      "line": 287
+      "line": 282
      }
     ]
    },
@@ -1537,12 +1528,12 @@
     "k": "func",
     "d": "Zapis wersji szkicu i jego stanu pending.",
     "file": "internal/store/proposals.go",
-    "line": 252,
+    "line": 251,
     "m": [
      {
       "n": "storeVersion",
       "sig": "storeVersion(tx, item) (py.Dict, error)",
-      "line": 252
+      "line": 251
      }
     ]
    },
@@ -1552,12 +1543,12 @@
     "k": "func",
     "d": "Decyzja recenzenta: approve, reject, request_changes albo rebase.",
     "file": "internal/store/proposals.go",
-    "line": 452,
+    "line": 389,
     "m": [
      {
       "n": "Decide",
       "sig": "Decide(ctx, id, version, action, reviewer, feedback, confirmRules) (py.Dict, error)",
-      "line": 452
+      "line": 389
      }
     ]
    }
@@ -1569,12 +1560,12 @@
     "k": "func",
     "d": "Cały model jako szkic mapy (put_units).",
     "file": "internal/store/system.go",
-    "line": 605,
+    "line": 597,
     "m": [
      {
       "n": "ProposeUnits",
       "sig": "ProposeUnits(ctx, projectID, units, actor, reason, expected, approve) (py.Dict, error)",
-      "line": 605
+      "line": 597
      }
     ]
    },
@@ -1614,12 +1605,12 @@
     "k": "func",
     "d": "Zmiana pojedynczych elementów po adresach (propose_unit_change).",
     "file": "internal/store/unitchange.go",
-    "line": 974,
+    "line": 973,
     "m": [
      {
       "n": "ProposeUnitChange",
       "sig": "ProposeUnitChange(ctx, projectID, actor, c) (py.Dict, error)",
-      "line": 974
+      "line": 973
      }
     ]
    }
@@ -1631,12 +1622,12 @@
     "k": "func",
     "d": "Agent zostaje wykonawcą i zaczyna zadanie.",
     "file": "internal/store/tasks.go",
-    "line": 860,
+    "line": 773,
     "m": [
      {
       "n": "ClaimTask",
       "sig": "ClaimTask(ctx, projectID, taskID, actor) (py.Dict, error)",
-      "line": 860
+      "line": 773
      }
     ]
    },
@@ -1646,12 +1637,12 @@
     "k": "func",
     "d": "Zadania, od których zależy, muszą być zamknięte.",
     "file": "internal/store/tasks.go",
-    "line": 841,
+    "line": 754,
     "m": [
      {
       "n": "Prerequisites",
       "sig": "Prerequisites(ctx, data, task) error",
-      "line": 841
+      "line": 754
      }
     ]
    }

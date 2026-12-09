@@ -901,13 +901,9 @@ LOGIC_MODEL = {'lanes': lanes(('m', 'srv/mcp#callTool', MCP), ('c', 'srv/model#C
                  s=['check']),
             act('c', 'Wczytaj mapę', (STYLE, 'data, err := MapData(ctx, projectID)', 'func CheckUnits('), s=['cload']),
             when('c', 'mapa ma System?', br('tak', call('c', 'Dołóż brakujące części', 'keepMissingParts',
-                 (STYLE, 'keepMissingParts(ctx, body, data)', 'func CheckUnits('), s=['ckeep'])), br('nie'),
+                 (STYLE, 'keepMissingParts(body, data)', 'func CheckUnits('), s=['ckeep'])), br('nie'),
                  at=(STYLE, 'SystemRoot) != nil {', 'func CheckUnits(')),
-            region('loop', 'c', 'checkUnits, checkExecutionFlow',
-                   act('c', 'Kształt list i przepływ funkcji', (STYLE, 'if err := check(ctx, body); err != nil {'),
-                       s=['cshape']),
-                   at=(STYLE, 'for _, check := range []func(context.Context, py.Dict) error{checkUnits, '
-                       'checkExecutionFlow} {')),
+            act('c', 'Kształt list', (STYLE, 'if err := checkUnits(ctx, body); err != nil {'), s=['cshape']),
             call('c', 'Reguły diagramów', 'CheckUnitStyle', (STYLE, 'style, warns := CheckUnitStyle(ctx, body)'),
                  s=['cstyle']),
             act('s', 'Systemy, usługi, części i kod', (STYLE, 'for i, s := range Dicts(List(units, "services")) {',
@@ -926,7 +922,7 @@ LOGIC_MODEL = {'lanes': lanes(('m', 'srv/mcp#callTool', MCP), ('c', 'srv/model#C
                  'err', (SYSTEM, 'return nil, invalid(ctx, "Give expected_revision', 'func ProposeUnits('),
                  s=['noexp']), v='Bez expected_revision'), at=(SYSTEM, 'if expected == nil {', 'func ProposeUnits(')),
             call('u', 'Dołóż brakujące części', 'keepMissingParts',
-                 (SYSTEM, 'body, kept, err = keepMissingParts(ctx, body, data)'), s=['keep']),
+                 (SYSTEM, 'body, kept = keepMissingParts(body, data)'), s=['keep']),
             call('u', 'Reguły diagramów', 'CheckUnitStyle', (SYSTEM, 'styleErrs, warnings := CheckUnitStyle(ctx, body)'),
                  s=['style']),
             when('u', 'są błędy?', br('nie'), br('tak', end('u', 'styleRefusal: problemy ze ścieżkami', 'err',
@@ -1200,7 +1196,7 @@ project['d'] = ('Mapa projektu, w której ludzie i agenci planują i budują opr
 # written here for the scenarios it names, and may add the code its lanes and calls need:
 #   {"scenarios": {"<scenario id>": {lanes, nodes}}, "code": {"<service>/<part>": [code items]}}
 # Without the file the model keeps its own logic. The merged model is checked by put_units like any other.
-ANNOTATED = os.path.expanduser('~/tenetmap-views/mapa-scenariuszy/logika-z-adnotacji.json')
+ANNOTATED = os.path.join(HERE, 'logic-from-annotations.json')
 if os.path.exists(ANNOTATED):
     extra = json.load(open(ANNOTATED, encoding='utf-8'))
     for sc_id, logic in (extra.get('scenarios') or {}).items():
