@@ -1,8 +1,8 @@
 // Command tenetmap-logic generates the logic of scenarios (the view Logic of the scenario map) from @logic annotations
 // in the code of any language, and checks that the annotations and the stored logic still match the code.
 //
-//	tenetmap-logic gen   --root DIR [--include P,…] [--no-tests] [--model UNITS.json] [--out FILE]
-//	tenetmap-logic check --root DIR [--include P,…] [--no-tests] [--model UNITS.json] [--strict]
+//	tenetmap-logic gen   --root [NAME=]DIR … [--include P,…] [--no-tests] [--model UNITS.json] [--out FILE]
+//	tenetmap-logic check --root [NAME=]DIR … [--include P,…] [--no-tests] [--model UNITS.json] [--strict]
 //
 // gen prints {scenarios: {ID: {lanes, nodes}}, symbols: {Class.method: {file, line}}}; the lines are counted from the
 // code on each run. check reports the problems of the annotations, the branches no annotation stands for and, with a
@@ -31,7 +31,9 @@ func run(args []string) int {
 		return 2
 	}
 	fs := flag.NewFlagSet("tenetmap-logic "+args[0], flag.ContinueOnError)
-	root := fs.String("root", ".", "the root of the code; the files are named relative to it")
+	var roots []string
+	fs.Func("root", "the root of the code, the files named relative to it (default .); repeat it, as NAME=DIR, to read "+
+		"several repositories together, their files named NAME/…", func(v string) error { roots = append(roots, v); return nil })
 	modelPath := fs.String("model", "", "a units model: names the lanes' elements and, for check, stores the logic to compare")
 	out := fs.String("out", "", "gen: the output file (default: standard output)")
 	strict := fs.Bool("strict", false, "check: fail on warnings too")
@@ -46,7 +48,27 @@ func run(args []string) int {
 			only = append(only, p)
 		}
 	}
-	files, err := logicgen.ReadTree(*root, only...)
+	if len(roots) == 0 {
+		roots = []string{"."}
+	}
+	var files []logicgen.File
+	var err error
+	for _, r := range roots {
+		name, dir, named := strings.Cut(r, "=")
+		if !named {
+			dir, name = r, ""
+		}
+		got, e := logicgen.ReadTree(dir, only...)
+		if e != nil {
+			err = e
+		}
+		for _, f := range got {
+			if name != "" {
+				f.Path = name + "/" + f.Path
+			}
+			files = append(files, f)
+		}
+	}
 	if *noTests {
 		kept := files[:0]
 		for _, f := range files {

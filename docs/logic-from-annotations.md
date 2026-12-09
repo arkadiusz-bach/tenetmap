@@ -46,14 +46,17 @@ comments are skipped). A comment at the end of a line of code stands for that li
 the text of that line into the node on each run, so neither is ever written by hand.
 
 **Nesting.** An annotation belongs to the nearest container above it that is indented less (the comment's own
-indentation, or that of its line when it trails code). This is how every formatted language looks, so no parser is
-needed: braces, `end`, or Python's indentation give the same picture.
+indentation, or that of its line when it trails code), and only while that container's block lasts: the block ends at
+the first line of code indented no deeper than the container's line (a closing brace, an `else`, a `case`, a dedent).
+This is how every formatted language looks, so no parser is needed: braces, `end`, or Python's indentation give the
+same picture.
 
 | Kind | Example | Node |
 |---|---|---|
-| `fn Name [start=ID] [lane=…] [el=…]` | `// @logic fn OrderService.Create` | opens a function; its lane is the part before the dot (`OrderService`), or the name of a plain function. `start=zamowienie` makes it the entry of a scenario. `el=` names the element of the map when the model does not find it by name. |
+| `fn Name [start=ID,…] [entry=KEY,…] [partial] [lane=…] [el=…]` | `// @logic fn OrderService.Create` | opens a function; its lane is the part before the dot (`OrderService`), or the name of a plain function. `start=zamowienie` makes it the entry of a scenario. `entry=` names the contract keys other code (another repository) calls it by. `partial` says only some of its branches belong to scenarios (a dispatcher), so check does not ask for the rest. `el=` names the element of the map when the model does not find it by name. |
+| `from Element "text"` | `// @logic from agent "POST /mcp put_units" s=1,10` | where the request comes from: a lane for that person or system of the model and its call of this function, so the logic starts with the same steps as the scenario |
 | `act "text"` | `// @logic act "Load the cart" s=6` | an action |
-| `call "text" -> Class.method` | `// @logic call "Create the order" -> OrderService.Create s=5` | a call; the logic of the called function follows it in its own lane |
+| `call "text" -> Class.method [into=…]` | `// @logic call "Create the order" -> OrderService.Create s=5` | a call; the logic of the called function follows it in its own lane. A function without `@logic fn` is drawn without its inside. `into=callTool` follows the call through a wrapper that is not drawn, `into=none` does not go in. The target can be a contract key: `-> "http:POST /v1/payments"`. |
 | `if "question" [then=…] [else=…] [v=…] [ev=…]` | `// @logic if "cart empty?" v="Empty cart"` | a decision; the annotations indented below are the `then` branch, those below an `else` at the same indentation the other one. `then`/`else` are the guards (default `tak`/`nie`), `v`/`ev` name the error variant of the scenario a branch is. A branch that leaves (end, raise) is drawn to the side, the one that goes on straight down. |
 | `else` | `} else { // @logic else` | the other branch of the `if` above at the same indentation |
 | `loop "condition"` | `// @logic loop "for each item"` | a loop over the annotations below it |
@@ -62,9 +65,11 @@ needed: braces, `end`, or Python's indentation give the same picture.
 | `raise Error ["text"] [up=…]` | `// @logic raise ErrEmptyCart "return ErrEmptyCart" s=20 up=21,22` | the function leaves with an error: the generator goes up the calls and draws each `catch` on the way, until one ends |
 | `end ok\|err "text"` | `// @logic end err "{status} {code}"` | the end of the activity |
 | `error Name key=value…` | `case errors.Is(err, ErrEmptyCart): // @logic error ErrEmptyCart status=422 code=empty_cart` | the values an error gives the texts of the handlers (`{status}`, `{code}`, `{err}`) |
-| `ignore` | `// @logic ignore` | the line is deliberately not in the logic (silences check) |
+| `ignore[: reason]` | `if !post { // @logic ignore: 405 for a GET` | the line is deliberately not in the logic (silences check) |
 
-`s=4,5` gives the steps of the scenario's sequence a node belongs to (lighting the node when the step is chosen).
+`s=4,5` gives the steps of the scenario's sequence a node belongs to (lighting the node when the step is chosen);
+`s.model=2,11` gives them for one scenario, where a function serves several. `only=podjecie` keeps an annotation to
+some scenarios.
 `up=` gives the steps of the handlers' nodes a raise passes, in order, to those that give none of their own.
 
 ### Example (Go, the test shop)
@@ -188,9 +193,71 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
    The annotations stay in the code: the next reader of the old code has the explanation beside the lines, and the
    next change keeps it current through check.
 
+## Where the logic starts
+
+A scenario starts with a person or another system, not in the middle of the code: on the scenario map the agent sends
+`POST /mcp put_units` before any function runs. `@logic from <element> "text"` in the function that takes the request
+draws that first step: a lane for the element of the model (here `agent`) and its call of the function, with the
+scenario's step numbers.
+
+```go
+// @logic fn Server.mcp start=podjecie,model
+func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, error) {
+	// @logic from agent "POST /mcp claim_task" s=1 only=podjecie
+	// @logic from agent "POST /mcp put_units" s=1,10 only=model
+	…
+	// @logic call "callTool(put_units)" -> HandleHTTP into=callTool s=2,11 only=model
+	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value("name")), s.Origin, scope)
+```
+
+The logic of `model` (an agent writes the model of the System) now begins agent → srv/http#Server → srv/mcp#callTool,
+the steps 1–2 and 10–11 of the scenario, and goes on through CheckUnits or ProposeUnits as before. The same works for
+the owner in the browser (`from owner "Zatwierdź szkic"` in the handler of the decision) or for a queue
+(`from kolejka "OrderPaid"`).
+
+## Several repositories
+
+A scenario often crosses repositories: the backend of one calls the API of another, in another language, kept by
+another team. The two sides meet at a **contract key**, a name both can write without seeing each other's code:
+
+```go
+// repository sklep: the caller
+// @logic call "POST /v1/payments" -> "http:POST /v1/payments" s=2
+resp, err := c.http.Post(c.base+"/v1/payments", "application/json", bytes.NewReader(body))
+if resp.StatusCode != http.StatusCreated { // @logic catch
+	// @logic end err "„Płatność odrzucona” ({status})"
+```
+
+```python
+# repository bramka: the entry
+# @logic error InvalidAmount status=422 code=invalid_amount
+
+# @logic fn create_payment entry="http:POST /v1/payments"
+def create_payment(request, db):
+    # @logic if "kwota dodatnia?" then=nie else=tak v="Odmowa"
+    if payment["amount"] <= 0:
+        # @logic raise InvalidAmount "422 invalid_amount" s=6 up=7
+        return {"error": "invalid_amount"}, 422
+```
+
+- Keys name the contract, not the code: `http:POST /v1/payments`, `grpc:payments.Create`, `mcp:put_units`,
+  `queue:order-paid`, `cli:tenetmap scan`. They are the same strings the System already uses for an API of a component.
+- **In each repository** gen and check work alone. A call of a key no entry in that repository takes is a warning
+  (another repository, or a contract broken), and gen lists `entries` and `calls` by key in its output: that is the
+  fragment of the repository.
+- **Together** (`--root sklep=… --root bramka=…`, or Tenetmap reading the project's connected repositories) the
+  generator follows a call into the entry of its key, in whichever repository it is: one logic from the client through
+  the shop into the gateway's database. A `raise` in the gateway comes back across the contract to the shop's `catch`,
+  as the HTTP error does. A key that no repository takes is then an error: the contract is broken.
+- Each lane names its element of the System, so the lanes of the gateway stand in the gateway's container, and each
+  node keeps its own file and line in its own repository.
+
+`examples/logic-two-repos` shows it (Go and Python); `TestTwoRepositories` checks it.
+
 ## The limits of the proof
 
-- `continue`/`break` and a loop back are not modelled (a branch that continues the loop merges below the decision);
+- `continue`/`break`, a loop back and an early normal `return` from a callee are not modelled (a branch that continues
+  the loop merges below the decision; an early return is drawn as an `end`);
   `fork`/`join` (work in the background, the payment webhook) is not generated yet; both are new kinds of the same form.
 - `s=` ties a node to the numbers of the steps of the sequence, which a person writes; when the steps get ids of their
   own, `s=` should name those.
@@ -218,6 +285,11 @@ python3 examples/sklep-testowy/build_units.py
 go run ./cmd/tenetmap-logic check --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json --strict
 go run ./cmd/tenetmap-logic check --root scripts        # the same on Python
 go test ./internal/logicgen/
+# Tenetmap's own code: the scenarios model and podjecie of examples/system-models/tenetmap
+go run ./cmd/tenetmap-logic gen --root . --include internal,cmd --no-tests --model examples/system-models/tenetmap/units.json \
+  > /tmp/gen.json && python3 scripts/logic_for_model.py /tmp/gen.json examples/system-models/tenetmap/units.json out.json
+# two repositories
+go run ./cmd/tenetmap-logic gen --root sklep=examples/logic-two-repos/sklep --root bramka=examples/logic-two-repos/bramka
 ```
 
 The logic generated for placing an order has the same 33 nodes, texts, branches, variants and steps as the one written

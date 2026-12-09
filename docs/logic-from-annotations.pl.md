@@ -46,7 +46,8 @@ tekst tego wiersza do węzła, więc żadnego z nich nie pisze się ręcznie.
 
 **Zagnieżdżenie.** Adnotacja należy do najbliższego kontenera nad nią o mniejszym wcięciu (wcięcie samego komentarza,
 a gdy stoi na końcu kodu — jego wiersza). Tak wygląda każdy sformatowany język, więc parser nie jest potrzebny: klamry,
-`end` czy wcięcia Pythona dają ten sam obraz.
+`end` czy wcięcia Pythona dają ten sam obraz. Adnotacja należy do kontenera tylko, dopóki trwa jego blok: blok kończy
+się na pierwszym wierszu kodu wciętym nie głębiej niż wiersz kontenera (zamykająca klamra, `else`, `case`, dedent).
 
 | Rodzaj | Przykład | Węzeł |
 |---|---|---|
@@ -61,7 +62,14 @@ a gdy stoi na końcu kodu — jego wiersza). Tak wygląda każdy sformatowany j�
 | `raise Błąd ["tekst"] [up=…]` | `// @logic raise ErrEmptyCart "return ErrEmptyCart" s=20 up=21,22` | funkcja wychodzi z błędem: generator idzie w górę wywołań i rysuje każdy `catch` po drodze, aż któryś się skończy |
 | `end ok\|err "tekst"` | `// @logic end err "{status} {code}"` | koniec aktywności |
 | `error Nazwa klucz=wartość…` | `case errors.Is(err, ErrEmptyCart): // @logic error ErrEmptyCart status=422 code=empty_cart` | wartości, które błąd daje tekstom obsługi (`{status}`, `{code}`, `{err}`) |
-| `ignore` | `// @logic ignore` | wiersz celowo pominięty w logice (ucisza check) |
+| `ignore[: powód]` | `if !post { // @logic ignore: 405 dla GET` | wiersz celowo pominięty w logice (ucisza check) |
+| `from Element "tekst"` | `// @logic from agent "POST /mcp put_units" s=1,10` | skąd przychodzi żądanie: tor osoby lub systemu z modelu i jego wywołanie tej funkcji, więc logika zaczyna się od tych samych kroków co scenariusz |
+
+Dalej w `fn`: `entry=KLUCZ` (klucze kontraktu, po których woła ją inny kod, np. inne repozytorium) i `partial` (tylko część
+gałęzi należy do scenariuszy, check nie żąda reszty). W `call`: `into=callTool` (przejście przez nierysowaną funkcję
+pośrednią), `into=none` (bez wnętrza), funkcja bez `@logic fn` rysuje się bez wnętrza, a celem może być klucz kontraktu
+`-> "http:POST /v1/payments"`. `s.model=2,11` podaje kroki w jednym scenariuszu, `only=podjecie` zostawia adnotację tylko
+w wybranych scenariuszach.
 
 `s=4,5` podaje kroki sekwencji scenariusza, do których należy węzeł (podświetla węzeł przy wybranym kroku). `up=`
 podaje kroki węzłów obsługi, przez które przechodzi raise, po kolei, tym, które nie mają własnych.
@@ -111,9 +119,38 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
    Adnotacje zostają w kodzie: następny czytelnik starego kodu ma wyjaśnienie obok wierszy, a następna zmiana utrzymuje
    je aktualne przez check.
 
+## Skąd zaczyna się logika
+
+Scenariusz zaczyna się od osoby albo innego systemu, nie w środku kodu: na mapie agent wysyła `POST /mcp put_units`,
+zanim ruszy jakakolwiek funkcja. `@logic from <element> "tekst"` w funkcji, która przyjmuje żądanie, rysuje ten pierwszy
+krok: tor elementu modelu (tu `agent`) i jego wywołanie funkcji, z numerami kroków scenariusza. Logika `model` zaczyna się
+teraz agent → srv/http#Server → srv/mcp#callTool (kroki 1–2 i 10–11), a `podjecie` agent → Server → Authenticate → callTool
+→ ClaimTask. Tak samo dla właściciela w przeglądarce (`from owner "Zatwierdź szkic"`) czy kolejki.
+
+## Kilka repozytoriów
+
+Scenariusz często przechodzi przez kilka repozytoriów: backend jednego woła API drugiego, w innym języku, u innego
+zespołu. Obie strony spotykają się na **kluczu kontraktu**, nazwie, którą każda może napisać bez oglądania kodu drugiej:
+po stronie wołającej `// @logic call "POST /v1/payments" -> "http:POST /v1/payments"`, po stronie wejścia
+`# @logic fn create_payment entry="http:POST /v1/payments"`.
+
+- Klucze nazywają kontrakt, nie kod: `http:POST /v1/payments`, `grpc:payments.Create`, `mcp:put_units`, `queue:order-paid`.
+- **W każdym repozytorium** gen i check działają osobno. Wywołanie klucza, którego żadne wejście tego repozytorium nie
+  przyjmuje, to ostrzeżenie (inne repozytorium albo zerwany kontrakt), a gen wypisuje `entries` i `calls` po kluczach: to
+  fragment repozytorium.
+- **Razem** (`--root sklep=… --root bramka=…` albo Tenetmap czytający podłączone repozytoria projektu) generator wchodzi
+  z wywołania do wejścia jego klucza, w którymkolwiek repozytorium jest: jedna logika od klienta przez sklep do bazy bramki.
+  `raise` w bramce wraca przez kontrakt do `catch` sklepu, tak jak błąd HTTP. Klucz, którego nie przyjmuje żadne
+  repozytorium, jest wtedy błędem: kontrakt zerwany.
+- Każdy tor wskazuje swój element Systemu, więc tory bramki stoją w jej kontenerze, a każdy węzeł ma swój plik i wiersz
+  we własnym repozytorium.
+
+Pokazuje to `examples/logic-two-repos` (Go i Python), sprawdza `TestTwoRepositories`.
+
 ## Granice dowodu
 
-- `continue`/`break` i powrót pętli nie są modelowane (gałąź, która kontynuuje pętlę, łączy się pod decyzją);
+- `continue`/`break`, powrót pętli i wczesny zwykły `return` z wołanej funkcji nie są modelowane (gałąź, która kontynuuje
+  pętlę, łączy się pod decyzją; wczesny return rysuje się jako `end`);
   `fork`/`join` (praca w tle, webhook płatności) jeszcze się nie generuje; oba to nowe rodzaje tej samej postaci.
 - `s=` wiąże węzeł z numerami kroków sekwencji, które pisze człowiek; gdy kroki dostaną własne identyfikatory, `s=`
   powinno wskazywać je.

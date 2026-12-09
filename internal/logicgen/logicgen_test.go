@@ -298,3 +298,48 @@ func TestTenetmapAnnotations(t *testing.T) {
 		}
 	}
 }
+
+// Two repositories joined by a contract key: the shop (Go) calls http:POST /v1/payments, the gateway (Python) takes it
+// with entry=. Read together they give one logic; the gateway's error comes back to the shop's handler. Read alone,
+// the shop's check warns of the call no entry takes.
+func TestTwoRepositories(t *testing.T) {
+	read := func(name string) []File {
+		files, err := ReadTree("../../examples/logic-two-repos/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range files {
+			files[i].Path = name + "/" + files[i].Path
+		}
+		return files
+	}
+	both := Generate(append(read("sklep"), read("bramka")...), nil)
+	if len(both.Problems) > 0 {
+		t.Fatalf("problems: %v", both.Problems)
+	}
+	p := both.Scenarios["platnosc"]
+	var lanes []string
+	for _, l := range p.Lanes {
+		lanes = append(lanes, l.ID)
+	}
+	if strings.Join(lanes, " ") != "klient Checkout create_payment" {
+		t.Fatalf("lanes %v", lanes)
+	}
+	if p.Nodes[1].To != "create_payment" || p.Nodes[1].L != "POST /v1/payments" {
+		t.Fatalf("the call by contract: %+v", p.Nodes[1])
+	}
+	var branch []string
+	for _, n := range p.Nodes[2].Br[1].Do {
+		branch = append(branch, n.In+": "+n.L)
+	}
+	if strings.Join(branch, " | ") != "create_payment: 422 invalid_amount | Checkout: „Płatność odrzucona” (422)" {
+		t.Fatalf("the error across the repositories: %v", branch)
+	}
+	if len(both.Calls) != 1 || both.Calls[0].Into != "create_payment" || len(both.Entries) != 1 {
+		t.Fatalf("contracts: %+v %+v", both.Calls, both.Entries)
+	}
+	alone := Generate(read("sklep"), nil)
+	if len(alone.Problems) != 1 || !strings.Contains(alone.Problems[0].Msg, "no entry= of the code read") {
+		t.Fatalf("the shop alone: %v", alone.Problems)
+	}
+}

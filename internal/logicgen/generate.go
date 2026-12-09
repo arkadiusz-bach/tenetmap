@@ -49,10 +49,22 @@ type Symbol struct {
 	Line int    `json:"line"`
 }
 
-// Result is what a run gives: the logic of each scenario a function starts, the functions' lines and the problems.
+// Contract is an entry of the code under a key other code (often in another repository) calls it by, or such a call.
+type Contract struct {
+	Key  string `json:"key"`
+	Fn   string `json:"fn,omitempty"` // the function: the entry, or the caller
+	File string `json:"file"`
+	Line int    `json:"line"`
+	Into string `json:"into,omitempty"` // of a call: the entry it reached, empty when no code read has it
+}
+
+// Result is what a run gives: the logic of each scenario a function starts, the functions' lines, the entries and
+// the calls by contract key (what joins the code of several repositories), and the problems.
 type Result struct {
 	Scenarios map[string]Logic  `json:"scenarios"`
 	Symbols   map[string]Symbol `json:"symbols"`
+	Entries   []Contract        `json:"entries,omitempty"`
+	Calls     []Contract        `json:"calls,omitempty"`
 	Problems  []Problem         `json:"-"`
 }
 
@@ -67,6 +79,7 @@ type Elements map[string]Element
 
 type gen struct {
 	fns      map[string]*Ann
+	entries  map[string]*Ann // contract key → the function that takes it (entry=)
 	errs     map[string]map[string]string
 	elements Elements
 	lanes    []Lane
@@ -90,7 +103,7 @@ type ctx struct {
 
 // Generate reads the annotations of the files and builds the logic of every scenario a `@logic fn ... start=ID` opens.
 func Generate(files []File, elements Elements) Result {
-	g := &gen{fns: map[string]*Ann{}, errs: map[string]map[string]string{}, elements: elements}
+	g := &gen{fns: map[string]*Ann{}, entries: map[string]*Ann{}, errs: map[string]map[string]string{}, elements: elements}
 	var anns []*Ann
 	for _, f := range files {
 		top, all, probs := scan(f)
@@ -108,6 +121,13 @@ func Generate(files []File, elements Elements) Result {
 					continue
 				}
 				g.fns[a.Name()] = a
+				for _, key := range splitList(a.KV["entry"]) {
+					if prev, ok := g.entries[key]; ok {
+						g.probs = append(g.probs, Problem{a.File, a.Line, true, "entry " + key + " is taken twice (also " + prev.Where() + ")"})
+						continue
+					}
+					g.entries[key] = a
+				}
 			}
 		}
 		for _, a := range all {
@@ -141,6 +161,24 @@ func Generate(files []File, elements Elements) Result {
 		}
 	}
 	g.lint(anns)
+	keys := make([]string, 0, len(g.entries))
+	for k := range g.entries {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fn := g.entries[k]
+		res.Entries = append(res.Entries, Contract{Key: k, Fn: fn.Name(), File: fn.File, Line: fn.Anchor})
+	}
+	for _, a := range anns {
+		if a.Kind == "call" && isContract(a.Target) && a.Fn != nil {
+			c := Contract{Key: a.Target, Fn: a.Fn.Name(), File: a.File, Line: a.Anchor}
+			if e := g.entries[a.Target]; e != nil {
+				c.Into = e.Name()
+			}
+			res.Calls = append(res.Calls, c)
+		}
+	}
 	res.Problems = g.probs
 	return res
 }
@@ -243,6 +281,11 @@ func (g *gen) list(items []*Ann, c ctx) ([]Node, bool) {
 			// into: the function whose logic follows, when the line calls it through a wrapper not drawn
 			into := or(a.KV["into"], a.Target)
 			target := g.fns[into]
+			if target == nil && g.entries[into] != nil {
+				// a call by contract key: the entry of that key, maybe in the code of another repository
+				target = g.entries[into]
+				out[len(out)-1].To = target.Name()
+			}
 			switch {
 			case a.Target == "":
 				g.probs = append(g.probs, Problem{a.File, a.Line, true, "call without a target (-> Class.method)"})
@@ -345,6 +388,12 @@ func (g *gen) unwind(c ctx, vars map[string]string, up *[]int) []Node {
 	return out
 }
 
+// isContract tells a key other code calls an entry by (http:POST /v1/payments, mcp:put_units, queue:order-paid) from
+// the name of a function.
+func isContract(target string) bool {
+	return strings.Contains(target, ":") || strings.Contains(target, " ")
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -368,7 +417,10 @@ func (g *gen) lint(anns []*Ann) {
 		switch {
 		case a.Kind == "fn" && !a.used:
 			g.probs = append(g.probs, Problem{a.File, a.Line, false, "fn " + a.Name() + " is reached by no scenario (no start= and no call)"})
-		case a.Kind == "call" && a.Target != "" && a.Anchor > 0:
+		case a.Kind == "call" && isContract(a.Target) && g.entries[a.Target] == nil:
+			g.probs = append(g.probs, Problem{a.File, a.Line, false, "call of " + a.Target + ", which no entry= of the code read takes: " +
+				"another repository, or a broken contract (check every repository together)"})
+		case a.Kind == "call" && a.Target != "" && a.Anchor > 0 && !isContract(a.Target):
 			m := a.Target
 			if i := strings.LastIndex(m, "."); i >= 0 {
 				m = m[i+1:]
