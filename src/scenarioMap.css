@@ -56,14 +56,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.scm-variant-tabs {
-  flex: 1;
+/* the variant of the scenario: a list beside the scenario's button, an error branch marked red */
+.scm-variant {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  overflow-x: auto;
+  font-size: 12.5px;
+  color: var(--muted);
 }
-.scm-variant-tabs .pg-tabs {
-  border-bottom: 0;
-  flex-wrap: nowrap;
+.scm-variant select {
+  min-width: 0;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+.scm-variant.err select {
+  border-color: var(--sys-red);
+  color: var(--sys-red);
 }
 .scm-segmented {
   display: inline-flex;
@@ -859,4 +874,36 @@
     grid-column: 2;
     justify-content: flex-start;
   }
+}
+
+/* the variants under a scenario in the picker */
+.scm-picker-row {
+  display: flex;
+  align-items: flex-start;
+}
+.scm-picker-row > button[role='treeitem'] {
+  flex: 1;
+  min-width: 0;
+}
+.scm-picker-list button.scm-picker-twist {
+  display: flex;
+  width: 26px;
+  flex: none;
+  padding: 9px 4px;
+  color: var(--muted);
+}
+.scm-picker-variants {
+  margin: 0 0 4px 34px !important;
+  border-left: 1px solid var(--line);
+  padding-left: 6px !important;
+}
+.scm-picker-variants .scm-picker-name {
+  font-weight: 500;
+  font-size: 13px;
+}
+.scm-picker-variants button.err .scm-picker-name {
+  color: var(--sys-red);
+}
+.scm-picker-list button[aria-current='true'] .scm-picker-name {
+  color: var(--sys-focus);
 }

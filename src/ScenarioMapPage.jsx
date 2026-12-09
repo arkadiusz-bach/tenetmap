@@ -8,8 +8,8 @@ import { EmptyState, Tabs } from './shell/Page.jsx';
 import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
-  focusLinks, groupScenarios, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
-  filterSteps, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
+  focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
+  filterSteps, pickerGroups, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
@@ -137,8 +137,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     );
   }
 
-  const chooseScenario = (id) => {
-    update({ scenario: id, variant: 'main', step: 1, level: null });
+  const chooseScenario = (id, key = 'main') => {
+    update({ scenario: id, variant: key, step: 1, level: null });
     setPicked(null);
     setManual(new Map());
   };
@@ -157,38 +157,37 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     { id: 'sequence', label: t('Sequence') },
     { id: 'both', label: t('Both') },
   ];
-  const variantLabel = (v) => (v.kind === 'main' ? t('Main path') : v.kind === 'all' ? t('Everything with frames') : v.name);
   const counts = { steps: steps.length };
-
-  const others = (delta) => {
-    const at = scenarios.findIndex((x) => x.id === sc?.id);
-    const next = at < 0 ? (delta > 0 ? 0 : scenarios.length - 1) : at + delta;
-    if (next >= 0 && next < scenarios.length) chooseScenario(scenarios[next].id);
-  };
+  const errorVariants = variants.filter((v) => v.kind === 'error');
   const scIndex = scenarios.findIndex((x) => x.id === sc?.id);
 
   return (
     <section className={'scm-page' + (full ? ' scm-full' : '') + (prefs.panel ? '' : ' scm-no-panel')}>
       <header className="scm-bar">
         <div className="scm-pick">
-          <button type="button" className="btn small" aria-label={t('Previous scenario')} title={t('Previous scenario')}
-            disabled={scIndex === 0} onClick={() => others(-1)}><ChevronLeft size={15} /></button>
           <button type="button" className="scm-pick-open" onClick={() => setPicking(true)} aria-haspopup="dialog"
             title={t('Choose a scenario') + ' (S)'}>
             <ListOrdered size={15} aria-hidden="true" />
             <span>{sc ? (scIndex + 1) + '. ' + sc.n : t('Whole system')}</span>
             <ChevronDown size={14} aria-hidden="true" />
           </button>
-          <button type="button" className="btn small" aria-label={t('Next scenario')} title={t('Next scenario')}
-            disabled={scIndex === scenarios.length - 1} onClick={() => others(1)}><ChevronRight size={15} /></button>
         </div>
         {sc ? (
           <>
-            <div className="scm-variant-tabs">
-              <Tabs label={t('Variants of the scenario')} value={variant}
-                items={variants.map((v) => ({ id: v.key, label: variantLabel(v) }))}
-                onChange={(key) => { update({ variant: key, step: 1 }); setPicked(null); }} />
-            </div>
+            <label className={'scm-variant' + (variant.startsWith('err:') ? ' err' : '')}>
+              <span className="scm-variant-name">{t('Variant')}</span>
+              <select value={variant} aria-label={t('Variants of the scenario')}
+                onChange={(ev) => { update({ variant: ev.target.value, step: 1 }); setPicked(null); }}>
+                <option value="main">{t('Main path')}</option>
+                {errorVariants.length > 0 && (
+                  <optgroup label={t('Error branches')}>
+                    {errorVariants.map((v) => <option key={v.key} value={v.key}>{v.name}</option>)}
+                  </optgroup>
+                )}
+                <option value="all">{t('Everything with frames')}</option>
+              </select>
+            </label>
+            <span className="scm-bar-space" />
             <div className="scm-stepper">
               <button type="button" className="btn small" disabled={stepNo <= 1} onClick={() => go(stepNo - 1)}
                 aria-label={t('Previous step')} title={t('Previous step') + ' (←)'}><ChevronLeft size={15} /></button>
@@ -254,8 +253,9 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
           onPick={(n) => { go(n); setStepsOpen(false); }} onClose={() => setStepsOpen(false)} />
       )}
       {picking && (
-        <ScenarioPicker scenarios={scenarios} current={sc?.id || ''} onClose={() => setPicking(false)}
-          onPick={(id) => { setPicking(false); chooseScenario(id); }} />
+        <ScenarioPicker scenarios={scenarios} onClose={() => setPicking(false)}
+          current={sc?.id || ''} variant={variant}
+          onPick={(id, key) => { setPicking(false); chooseScenario(id, key); }} />
       )}
     </section>
   );
@@ -285,13 +285,23 @@ function usePrefs() {
 
 // The window that chooses a scenario: a search with the focus, the scenarios by group with their steps and a short
 // description, and the whole system first. ↑ ↓ move, Enter chooses, Esc closes.
-function ScenarioPicker({ scenarios, current, onPick, onClose }) {
+function ScenarioPicker({ scenarios, current, variant, onPick, onClose }) {
   const [query, setQuery] = useState('');
-  const groups = groupScenarios(scenarios, query);
-  const rows = [...(query ? [] : [{ id: '' }]), ...groups.flatMap((g) => g.items)];
-  const [active, setActive] = useState(() => Math.max(0, rows.findIndex((r) => r.id === current)));
+  const [open, setOpen] = useState(() => new Set(current ? [current] : []));
+  const label = (v) => (v.kind === 'main' ? t('Main path') : v.kind === 'all' ? t('Everything with frames') : v.name);
+  const groups = pickerGroups(scenarios, query, open, label);
+  // The rows the keys walk: the whole system, then each scenario with the variants shown under it.
+  const rows = [
+    ...(query ? [] : [{ id: '', key: 'main' }]),
+    ...groups.flatMap((g) => g.items.flatMap((it) => [
+      { id: it.sc.id, key: null, item: it },
+      ...it.variants.map((v) => ({ id: it.sc.id, key: v.key, v })),
+    ])),
+  ];
+  const rowKey = (r) => r.id + '|' + (r.key || '');
+  const startAt = Math.max(0, rows.findIndex((r) => r.id === current && (r.key === variant || (!current && r.key === 'main'))));
+  const [active, setActive] = useState(startAt);
   const list = useRef(null);
-  // A new query starts at its first match; the window opens on the current scenario.
   const typed = useRef(false);
   useEffect(() => {
     if (typed.current) setActive(0);
@@ -300,52 +310,103 @@ function ScenarioPicker({ scenarios, current, onPick, onClose }) {
   useEffect(() => {
     list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
+  const toggleOpen = (id, to) => setOpen((o) => {
+    const next = new Set(o);
+    if (to ?? !next.has(id)) next.add(id);
+    else next.delete(id);
+    return next;
+  });
+  const pick = (r) => onPick(r.id, r.key || 'main');
   const keys = (ev) => {
+    const r = rows[active];
     if (ev.key === 'ArrowDown') setActive((a) => Math.min(a + 1, rows.length - 1));
     else if (ev.key === 'ArrowUp') setActive((a) => Math.max(a - 1, 0));
-    else if (ev.key === 'Enter') { if (rows[active]) onPick(rows[active].id); }
+    else if (ev.key === 'ArrowRight' && r?.id && r.key === null) toggleOpen(r.id, true);
+    else if (ev.key === 'ArrowLeft' && r?.id) {
+      if (r.key === null) toggleOpen(r.id, false);
+      else setActive(rows.findIndex((x) => x.id === r.id && x.key === null));
+    } else if (ev.key === 'Enter') { if (r) pick(r); }
     else if (ev.key === 'Escape') onClose();
     else return;
     ev.preventDefault();
     ev.stopPropagation();
   };
-  const row = (id, title, text, extra) => {
-    const at = rows.findIndex((r) => r.id === id);
-    return (
-      <li key={id || 'whole'}>
-        <button type="button" data-active={at === active} aria-current={id === current ? 'true' : undefined}
-          onMouseEnter={() => setActive(at)} onClick={() => onPick(id)}>
-          <span className="scm-picker-name">{title}</span>
-          {extra && <span className="scm-picker-extra">{extra}</span>}
-          {text && <span className="scm-picker-text">{text}</span>}
-        </button>
-      </li>
-    );
-  };
+  const at = (r) => rows.findIndex((x) => rowKey(x) === rowKey(r));
   return (
     <div className="scm-picker-back" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
       <div className="scm-picker" role="dialog" aria-modal="true" aria-label={t('Choose a scenario')} onKeyDown={keys}>
         <label className="scm-picker-search">
           <Search size={15} aria-hidden="true" />
-          <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder={t('Search the scenarios…')}
-            aria-label={t('Search the scenarios…')} />
+          <input autoFocus value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder={t('Search the scenarios and their variants…')}
+            aria-label={t('Search the scenarios and their variants…')} />
           <kbd>Esc</kbd>
         </label>
-        <ul ref={list} className="scm-picker-list">
-          {!query && row('', t('Whole system'), t('relations from every scenario'))}
+        <ul ref={list} className="scm-picker-list" role="tree" aria-label={t('Scenarios')}>
+          {!query && (
+            <li role="none">
+              <button type="button" role="treeitem" data-active={active === 0} aria-current={!current ? 'true' : undefined}
+                onMouseEnter={() => setActive(0)} onClick={() => onPick('', 'main')}>
+                <span className="scm-picker-name">{t('Whole system')}</span>
+                <span className="scm-picker-text">{t('relations from every scenario')}</span>
+              </button>
+            </li>
+          )}
           {groups.map((g) => (
-            <li key={'g' + g.group} className="scm-picker-group">
+            <li key={'g' + g.group} className="scm-picker-group" role="none">
               <h3>{g.group || t('Other')}</h3>
-              <ul>
-                {g.items.map((x) => row(x.id, x.n, x.d,
-                  tn('{count} step', '{count} steps', (x.steps || []).filter((st) => !st.err).length)
-                  + (variantsOf(x).length > 2 ? ' · ' + tn('{count} error branch', '{count} error branches', variantsOf(x).length - 2) : '')))}
+              <ul role="group">
+                {g.items.map((it) => {
+                  const row = { id: it.sc.id, key: null };
+                  const n = at(row);
+                  const errors = it.all - 2;
+                  return (
+                    <li key={it.sc.id} role="none">
+                      <div className="scm-picker-row">
+                        <button type="button" className="scm-picker-twist" tabIndex={-1} aria-hidden="true"
+                          onClick={() => toggleOpen(it.sc.id)}>
+                          {it.open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        </button>
+                        <button type="button" role="treeitem" aria-expanded={it.open} data-active={n === active}
+                          aria-current={it.sc.id === current ? 'true' : undefined}
+                          onMouseEnter={() => setActive(n)} onClick={() => pick(row)}>
+                          <span className="scm-picker-name">{it.sc.n}</span>
+                          <span className="scm-picker-extra">
+                            {tn('{count} step', '{count} steps', (it.sc.steps || []).filter((st) => !st.err).length)}
+                            {errors > 0 ? ' · ' + tn('{count} error branch', '{count} error branches', errors) : ''}
+                          </span>
+                          {it.sc.d && <span className="scm-picker-text">{it.sc.d}</span>}
+                        </button>
+                      </div>
+                      {it.variants.length > 0 && (
+                        <ul role="group" className="scm-picker-variants">
+                          {it.variants.map((v) => {
+                            const vr = { id: it.sc.id, key: v.key };
+                            const m = at(vr);
+                            return (
+                              <li key={v.key} role="none">
+                                <button type="button" role="treeitem" data-active={m === active} className={v.kind === 'error' ? 'err' : ''}
+                                  aria-current={it.sc.id === current && v.key === variant ? 'true' : undefined}
+                                  onMouseEnter={() => setActive(m)} onClick={() => pick(vr)}>
+                                  <span className="scm-picker-name">{label(v)}</span>
+                                  <span className="scm-picker-extra">
+                                    {v.after != null ? t('leaves after step {n}', { n: v.after }) + ' · ' : ''}
+                                    {tn('{count} step', '{count} steps', v.count)}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           ))}
           {!rows.length && <li className="muted scm-picker-none">{t('No scenario matches.')}</li>}
         </ul>
-        <p className="scm-picker-help">{t('↑ ↓ to move, Enter to open, S opens this window')}</p>
+        <p className="scm-picker-help">{t('↑ ↓ to move, → ← to open and close the variants, Enter to choose, S opens this window')}</p>
       </div>
     </div>
   );

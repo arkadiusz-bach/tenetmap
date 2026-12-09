@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -401,4 +401,32 @@ test('lines cross as little as the shop allows, and a crossing left gets a bridg
   assert.equal(svgPath([[200, 50], [0, 50]], 8, [[1, 100]]), 'M200 50L105 50A5 5 0 0 0 95 50L0 50');
   // no bridge right at a corner or an end
   assert.equal(svgPath(routes.get('h'), 8, [[1, 3]]), 'M0 50L200 50');
+});
+
+test('the scenario picker lists each scenario with its variants under it; a search finds a variant by its name', () => {
+  const info = variantInfo(scenario('rejestracja'));
+  assert.deepEqual(info.map((v) => v.key), ['main', 'err:Adres zajęty', 'all']);
+  assert.equal(info[1].after, 7, 'the branch leaves after step 7 of the main path');
+  assert.equal(info[1].count, 11);
+  assert.equal(info[0].after, null);
+  // closed: no variants shown; open: all of them
+  const closed = pickerGroups(shop.scenarios, '');
+  assert.equal(closed.flatMap((g) => g.items).length, shop.scenarios.length);
+  assert.ok(closed.flatMap((g) => g.items).every((it) => it.variants.length === 0 && !it.open));
+  const open = pickerGroups(shop.scenarios, '', new Set(['rejestracja']));
+  const rej = open.flatMap((g) => g.items).find((it) => it.sc.id === 'rejestracja');
+  assert.equal(rej.open, true);
+  assert.deepEqual(rej.variants.map((v) => v.key), ['main', 'err:Adres zajęty', 'all']);
+  // a search for a branch's name shows its scenario with that branch
+  const found = pickerGroups(shop.scenarios, 'zajęty').flatMap((g) => g.items);
+  assert.deepEqual(found.map((it) => it.sc.id), ['rejestracja']);
+  assert.deepEqual(found[0].variants.map((v) => v.key), ['err:Adres zajęty']);
+  // words of the scenario and of the branch together
+  assert.deepEqual(pickerGroups(shop.scenarios, 'rejestr zajęty').flatMap((g) => g.items).map((it) => it.sc.id), ['rejestracja']);
+  // a search for a scenario's own name shows it without opening it
+  const byName = pickerGroups(shop.scenarios, scenario('koszyk').n.split(' ')[0]).flatMap((g) => g.items).find((it) => it.sc.id === 'koszyk');
+  assert.ok(byName && byName.variants.length === 0);
+  // the names of the main path and everything come from the label given (the reader's language)
+  const pl = pickerGroups(shop.scenarios, 'ścieżka', new Set(), (v) => (v.kind === 'main' ? 'Ścieżka główna' : v.name));
+  assert.ok(pl.flatMap((g) => g.items).every((it) => it.variants.every((v) => v.kind === 'main')));
 });

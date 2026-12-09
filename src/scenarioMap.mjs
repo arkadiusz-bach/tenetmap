@@ -102,6 +102,39 @@ export function variantsOf(scenario) {
   ];
 }
 
+// The variants of a scenario for the picker: each with the number of its steps and, for an error branch, the step
+// of the main path it leaves after.
+export function variantInfo(scenario) {
+  return variantsOf(scenario).map((v) => {
+    const first = v.kind === 'error' ? (scenario?.steps || []).find((st) => st.err === v.name && st.after != null) : null;
+    const after = first ? Number(first.after) : NaN;
+    return { ...v, count: variantSteps(scenario, v.key).length, after: Number.isFinite(after) ? after : null };
+  });
+}
+
+// The rows of the scenario picker by group: each scenario that matches the query (its name, description, group or
+// the name of one of its variants), with the variants it shows under it: all of them when it is open (open: a set
+// of scenario ids), those a query found by their own name otherwise. label(variant) names a variant.
+export function pickerGroups(scenarios, query = '', open = new Set(), label = (v) => v.name || v.key) {
+  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = new Map();
+  for (const sc of scenarios || []) {
+    const text = ((sc.n || '') + ' ' + (sc.d || '') + ' ' + (sc.g || '')).toLowerCase();
+    const variants = variantInfo(sc);
+    const own = words.every((w) => text.includes(w));
+    const found = words.length
+      ? variants.filter((v) => words.every((w) => text.includes(w) || String(label(v)).toLowerCase().includes(w))
+        && words.some((w) => String(label(v)).toLowerCase().includes(w)))
+      : [];
+    if (!own && !found.length) continue;
+    const expanded = open.has(sc.id);
+    const g = sc.g || '';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push({ sc, variants: expanded ? variants : found, open: expanded || found.length > 0, all: variants.length });
+  }
+  return [...groups].map(([group, items]) => ({ group, items }));
+}
+
 // The steps of a variant, numbered as it shows them (n), each with its place in the whole scenario (i, 1-based).
 // The main path is the steps without err; a branch is the main path up to the step it leaves after, then its own
 // steps; all is every step in the order of the scenario.
