@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -110,6 +111,10 @@ func migrateFeatures(args []string) int {
 	if len(projects) == 0 {
 		fmt.Fprintln(os.Stderr, "tenetmap-server migrate-features: name the projects")
 		return 2
+	}
+	// The database of the server: MAP_DB, else map.sqlite3 in MAP_STATE_DIR, as server.New takes it.
+	if os.Getenv("MAP_DB") == "" && os.Getenv("MAP_STATE_DIR") != "" {
+		os.Setenv("MAP_DB", filepath.Join(os.Getenv("MAP_STATE_DIR"), "map.sqlite3"))
 	}
 	ctx := context.Background()
 	for _, id := range projects {
