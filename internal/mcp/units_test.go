@@ -218,3 +218,22 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 		t.Fatalf("a change of a step changed since: %s", text)
 	}
 }
+
+// get_units_example answers from the pattern built into the server: a new database without the project Sklep
+// testowy gives the same example, so deleting that project never takes the pattern away from agents.
+func TestTheExampleOfTheSystemNeedsNoProject(t *testing.T) {
+	store.Close()
+	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
+	t.Cleanup(store.Close)
+	ctx := context.Background()
+	_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+		"params", py.NewDict("name", "get_units_example", "arguments", py.NewDict())), "Claude", "http://127.0.0.1:8765/", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := store.JSON(body)
+	if strings.Contains(text, `"isError": true`) || strings.Contains(text, `"isError":true`) ||
+		!strings.Contains(text, "checklist") || !strings.Contains(text, "Sklep testowy") {
+		t.Fatalf("get_units_example: %.400s", text)
+	}
+}

@@ -1310,7 +1310,7 @@ function usePanelWidth(left) {
 
 // The history of an element: accepted changes with who, when, in which draft and the values before and after,
 // and the open drafts that would change it. Read when the panel shows the element.
-function ElementHistory({ pid, address, revision }) {
+export function ElementHistory({ pid, address, revision }) {
   const [state, setState] = useState({ loading: true });
   const [all, setAll] = useState(false);
   useEffect(() => {

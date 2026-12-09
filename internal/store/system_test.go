@@ -623,7 +623,7 @@ func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
 // systems at the root, c4, sys and parts of a service, the steps and frames of a scenario.
 func TestScenarioMapFieldsSurviveTheMap(t *testing.T) {
 	ctx := unitsDB(t)
-	raw, err := os.ReadFile("testdata/units-sklep-testowy.json")
+	raw, err := os.ReadFile("pattern/units-sklep-testowy.json")
 	if err != nil {
 		t.Fatal(err)
 	}

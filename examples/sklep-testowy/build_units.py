@@ -1,4 +1,4 @@
-"""Builds internal/store/testdata/units-sklep-testowy.json, the model of the test shop ("Sklep testowy") for the scenario map (src/ScenarioMapPage.jsx).
+"""Builds internal/store/pattern/units-sklep-testowy.json, the model of the test shop ("Sklep testowy") for the scenario map (src/ScenarioMapPage.jsx).
 
 The model is an ordinary model by services (get_units / put_units) with the fields the scenario map reads:
 
@@ -15,10 +15,11 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The Go and the frontend tests read the model, so it lives with their tables.
-OUT = os.path.join(HERE, '..', '..', 'internal', 'store', 'testdata', 'units-sklep-testowy.json')
+# The model is the pattern of every System: the server embeds it (get_units_example, internal/store/unitexample.go)
+# and the Go and frontend tests check the rules on it, so it lives in the code, not only in a project of a database.
+OUT = os.path.join(HERE, '..', '..', 'internal', 'store', 'pattern', 'units-sklep-testowy.json')
 # The logic generated from the @logic annotations in kod/ (docs/logic-from-annotations.md):
-#   go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json \
+#   go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json \
 #     --out examples/sklep-testowy/logic.json
 # Its scenarios take the place of the logic written by hand below, and the lines of its functions the lines of their
 # methods on the code level.
@@ -30,7 +31,9 @@ if os.path.exists(GENERATED):
 
 
 def svc(id, n, c4, tech, d, x, y, k='usluga', sys=None, parts=(), w=260, h=110):
-    s = {'id': id, 'n': n, 'k': k, 'c4': c4, 'tech': tech, 'd': d, 'x': x, 'y': y, 'w': w, 'h': h, 'as': [], 'procs': []}
+    # x, y, w and h were the places of a manual layout; the scenario map lays the model out by itself (layout auto),
+    # so the model leaves them out, as put_units asks.
+    s = {'id': id, 'n': n, 'k': k, 'c4': c4, 'tech': tech, 'd': d, 'as': [], 'procs': []}
     if sys:
         s['sys'] = sys
     if parts:

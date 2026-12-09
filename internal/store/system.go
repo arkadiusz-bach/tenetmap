@@ -632,11 +632,18 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 			return nil, err
 		}
 	}
+	styleErrs, warnings := CheckUnitStyle(ctx, body)
+	if len(styleErrs) > 0 {
+		return nil, styleRefusal(ctx, styleErrs)
+	}
 	nodes, edges, err := UnitsToElements(ctx, body)
 	if err != nil {
 		return nil, err
 	}
 	keptNote := func(out py.Dict) {
+		if len(warnings) > 0 {
+			out.Set("warnings", warnings)
+		}
 		if len(kept) > 0 {
 			out.Set("kept", kept)
 			out.Set("kept_note", t(ctx, "These parts were missing from the model, so they stay as the map has them: "+

@@ -10,7 +10,7 @@ import (
 )
 
 const shopCode = "../../examples/sklep-testowy/kod"
-const shopModel = "../store/testdata/units-sklep-testowy.json"
+const shopModel = "../store/pattern/units-sklep-testowy.json"
 
 func shop(t *testing.T) ([]File, Elements, map[string]json.RawMessage) {
 	t.Helper()

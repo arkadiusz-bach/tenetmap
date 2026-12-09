@@ -7,14 +7,15 @@ zewnętrzne, jeden system z siedmioma kontenerami, 30 komponentów i tabel oraz 
 logowanie, usunięcie konta, dodanie do koszyka, złożenie, opłacenie przez webhook, edycja i anulowanie zamówienia,
 wysyłka przez obsługę) ze 180 krokami, gałęziami błędów i ramkami.
 
-- `build_units.py` zapisuje model, `internal/store/testdata/units-sklep-testowy.json`; czytają go testy Go i frontu.
+- `build_units.py` zapisuje model, `internal/store/pattern/units-sklep-testowy.json`; czytają go testy Go i frontu.
 - `load.sh [URL]` zakłada projekt `sklep-testowy` w działającym Tenetmap i wgrywa model. Uruchamiaj go na podglądzie
   z kopią danych.
 
 Model to zwykły model usług z kilkoma dodatkowymi polami: `c4`, `sys` i `parts` przy usłudze, `systems` w korzeniu,
 `steps` i `frames` przy scenariuszu. Opisuje je `src/scenarioMap.mjs`. Mapa układa się z nich sama
-(zob. [docs/agents.pl.md](../../docs/agents.pl.md#mapa-scenariuszy-układa-się-sama)); `x` i `y` zapisane przy usługach
-służą tylko widokowi System.
+(zob. [docs/agents.pl.md](../../docs/agents.pl.md#mapa-scenariuszy-układa-się-sama)), więc usługi nie mają `x`, `y`, `w`
+ani `h`. To wzór dla każdego projektu: `get_units_example` daje go agentom ze schematem pól, a `put_units` sprawdza te
+same zasady (zob. listę kontrolną w docs/agents.pl.md).
 
 Czwarty poziom C4, kod, jest opisany dla komponentów, przez które przechodzą zamówienia: `OrderController`,
 `OrderService`, `PaymentService`, `Repository` i `PaymentWebhook` mają `code` (klasy, interfejsy, funkcje i encję
@@ -32,7 +33,7 @@ Logika złożenia zamówienia nie jest pisana ręcznie: generuje się z adnotacj
 ([docs/logic-from-annotations.pl.md](../../docs/logic-from-annotations.pl.md)). Po zmianie `kod/`:
 
 ```sh
-go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json \
+go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json \
   --out examples/sklep-testowy/logic.json && python3 examples/sklep-testowy/build_units.py
 ```
 

@@ -222,6 +222,12 @@ func readEveryTool(t *testing.T, change func(document py.Dict)) {
 	// The System: its outline, every element by its address, alone and with two levels below it. A project that has
 	// not moved into the System has an empty outline and no element to read.
 	read("get_units", p...)
+	// The example of the System diagrams, the same for every project: its first answer and each of its scenarios.
+	shopExample, _ := store.UnitsExample(ctx, nil)
+	read("get_units_example")
+	for _, id := range ids(store.Dicts(store.List(shopExample, "scenarios")), "id") {
+		read("get_units_example", "scenario", id)
+	}
 	if len(units) > 0 {
 		read("get_unit", with("address", store.SystemRoot)...)
 	}

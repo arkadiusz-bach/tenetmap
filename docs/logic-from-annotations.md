@@ -212,10 +212,10 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
 ## Trying it
 
 ```sh
-go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json \
+go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json \
   --out examples/sklep-testowy/logic.json
 python3 examples/sklep-testowy/build_units.py
-go run ./cmd/tenetmap-logic check --root examples/sklep-testowy/kod --model internal/store/testdata/units-sklep-testowy.json --strict
+go run ./cmd/tenetmap-logic check --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json --strict
 go run ./cmd/tenetmap-logic check --root scripts        # the same on Python
 go test ./internal/logicgen/
 ```

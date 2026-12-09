@@ -90,6 +90,9 @@ func PutUnits(ctx context.Context, projectID string, units, actor, expected any)
 	if err := checkExecutionFlow(ctx, body); err != nil {
 		return nil, err
 	}
+	if errs, _ := CheckUnitStyle(ctx, body); len(errs) > 0 {
+		return nil, styleRefusal(ctx, errs)
+	}
 	text := JSON(body)
 	if len(text) > UnitsMaxBytes {
 		return nil, invalid(ctx, "The model of services is larger than {limit} bytes.", i18n.P{"limit": UnitsMaxBytes})

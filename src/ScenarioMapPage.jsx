@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
-import { useUnits } from './SystemPage.jsx';
+import { ElementHistory, useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
@@ -84,11 +84,15 @@ function useAddressState() {
   return [state, update];
 }
 
-export default function ScenarioMapPage({ pid, project, openTask }) {
+export default function ScenarioMapPage({ pid, project, openTask, request, busy }) {
   const { data, loading, error } = useUnits(pid);
   const units = data?.units;
   const ix = useMemo(() => c4Index(units || {}), [units]);
   const scenarios = useMemo(() => (units?.scenarios || []).filter((s) => (s.steps || []).length), [units]);
+  // What the panel needs for the work on an element: its assumptions, the tasks pinned to it with the form that pins
+  // a new one, and its history (the same as the panel of the old System view).
+  const work = { pid, revision: data?.revision, units, tasks: project?.tasks, openTask, busy,
+    createTask: request ? async (body) => Boolean(await request({ action: 'create', ...body })) : null };
   const [state, update] = useAddressState();
   const [manual, setManual] = useState(() => new Map()); // containers opened or closed by hand
   const [picked, setPicked] = useState(null); // an element chosen on the map, else the current step
@@ -364,10 +368,11 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
                 <LogicPanel ix={ix} sc={sc} lay={logicLay} id={logicKey} onStep={logicStep} onElement={selectElement} />
               ) : plainPicked ? (
                 <ElementPanel ix={ix} id={plainPicked} level={level} tab={tab} scenarios={scenarios} tasks={project?.tasks}
-                  onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
+                  onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)}
+                  work={work} />
               ) : current ? (
                 <StepPanel ix={ix} sc={sc} step={current} count={steps.length} frames={frames} tab={tab}
-                  tasks={project?.tasks} openTask={openTask} onElement={selectElement} />
+                  tasks={project?.tasks} openTask={openTask} onElement={selectElement} work={work} />
               ) : (
                 <SystemPanel ix={ix} scenarios={scenarios} units={units} />
               )}
@@ -1193,6 +1198,68 @@ function Pinned({ tasks, anchors, openTask }) {
   );
 }
 
+// The work on an element of the model, as the panel of the old System view had it: the assumptions of its service,
+// the tasks pinned to its address (a component or table has none of its own: its service's), a form that pins a new
+// task there, and the history of the element. also: more anchors whose tasks are listed (the ends of a step).
+function ElementWork({ work, address, assumptions = [], also = [] }) {
+  const [form, setForm] = useState(null);
+  useEffect(() => setForm(null), [address]);
+  const anchor = 'unit:' + address;
+  const submit = async (ev) => {
+    ev.preventDefault();
+    const f = form;
+    if (![f.label, f.goal, f.scope, f.criteria].every((v) => v.trim())) {
+      setForm({ ...f, error: t('A task needs a title, a goal, a scope and an acceptance criterion.') });
+      return;
+    }
+    const description = '**' + t('Goal.') + '** ' + f.goal.trim() + '\n\n**' + t('Scope.') + '** ' + f.scope.trim();
+    const ok = await work.createTask({ label: f.label.trim(), anchors: [anchor], description, criteria: f.criteria.trim() });
+    if (ok !== false) setForm(null);
+  };
+  const field = (key, label, Tag = 'textarea') => (
+    <label>{label}<Tag value={form[key]} onChange={(ev) => setForm({ ...form, [key]: ev.target.value })} required /></label>
+  );
+  return (
+    <>
+      {assumptions.length > 0 && (
+        <section className="scm-sec">
+          <h4>{t('Assumptions')} <b>{assumptions.length}</b></h4>
+          <ul className="scm-assumptions">
+            {assumptions.map((a, i) => (
+              <li key={a?.id || i}>{a?.id ? <span className="scm-task-id">{a.id}</span> : null} {typeof a === 'string' ? a : a?.t}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Pinned tasks={work.tasks} anchors={[anchor, ...also]} openTask={work.openTask} />
+      {work.createTask && (
+        <section className="scm-sec">
+          {form ? (
+            <form className="sys-form" onSubmit={submit}>
+              {field('label', t('Title'), 'input')}
+              {field('goal', t('Goal'))}
+              {field('scope', t('Scope'))}
+              {field('criteria', t('Acceptance criterion'))}
+              {form.error && <div className="sys-err">{form.error}</div>}
+              <div className="sys-row">
+                <button type="submit" className="btn primary small" disabled={work.busy}>{t('Save')}</button>
+                <button type="button" className="btn small" onClick={() => setForm(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className="btn small" disabled={work.busy}
+              onClick={() => setForm({ label: '', goal: '', scope: '', criteria: '' })}>{t('Pin a task')}</button>
+          )}
+        </section>
+      )}
+      <details className="scm-sec">
+        <summary>{t('History of the element')}</summary>
+        <ElementHistory pid={work.pid} address={address} revision={work.revision} />
+      </details>
+    </>
+  );
+}
+
 function Code({ title, text }) {
   if (!text) return null;
   return (
@@ -1230,7 +1297,7 @@ function methodText(ix, id, f) {
   return m ? cls + (m.sig || m.n) + (m.line ? '  :' + m.line : '') : String(f);
 }
 
-function StepPanel({ ix, sc, step, count, frames, tab, tasks, openTask, onElement }) {
+function StepPanel({ ix, sc, step, count, frames, tab, tasks, openTask, onElement, work }) {
   const inFrames = frames.filter((f) => step.n >= f.a && step.n <= f.b);
   const end = (id) => (
     <button type="button" className="linklike" onClick={() => onElement(id)}>{longName(ix, id)}</button>
@@ -1267,12 +1334,12 @@ function StepPanel({ ix, sc, step, count, frames, tab, tasks, openTask, onElemen
         <h4>{t('Scenario')}</h4>
         <p><b>{sc.n}</b>{sc.d ? ' · ' + sc.d : ''}</p>
       </section>
-      <Pinned tasks={tasks} anchors={['unit:w-' + sc.id, anchorOf(ix, step.a), anchorOf(ix, step.b)]} openTask={openTask} />
+      <ElementWork work={work} address={'w-' + sc.id} also={[anchorOf(ix, step.a), anchorOf(ix, step.b)]} />
     </>
   );
 }
 
-function ElementPanel({ ix, id, level, tab, scenarios, tasks, onScenario, openTask, onClose, back }) {
+function ElementPanel({ ix, id, level, tab, scenarios, tasks, onScenario, openTask, onClose, back, work }) {
   const e = ix.elements.get(id);
   if (!e) return null;
   if (tab === 'code') {
@@ -1320,7 +1387,8 @@ function ElementPanel({ ix, id, level, tab, scenarios, tasks, onScenario, openTa
           </ul>
         ) : <p className="muted">{t('No scenario passes it.')}</p>}
       </section>
-      <Pinned tasks={tasks} anchors={[anchorOf(ix, id)]} openTask={openTask} />
+      {e.kind === 'system' ? null : <ElementWork work={work} address={'u-' + e.service}
+        assumptions={(work.units?.services || []).find((s) => s.id === e.service)?.as} />}
     </>
   );
 }
