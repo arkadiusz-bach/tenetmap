@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, groupSteps, stepRange, badgeRow, pillWidth, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -465,22 +465,72 @@ test('a press that does not move is a click that chooses; a drag moves the map a
   assert.deepEqual(p.up(), { dragged: false });
 });
 
-test('a click chooses an element or a relation, a click in the same place lets it go, a double-click does not blink', () => {
-  assert.equal(clickPick(null, 'api'), 'choose');
-  assert.equal(clickPick('api', 'web'), 'choose');
-  assert.equal(clickPick('api', 'api'), 'leave');
-  // the second click of a double-click (detail 2) does nothing: the first one chose, the double-click opens
-  assert.equal(clickPick(null, 'api', 2), 'none');
-  assert.equal(clickPick('api', 'api', 2), 'none');
-  // a relation has its own key, apart from the elements
+test('the first click shows a thing in the panel, a click in the same place hides the panel, a double-click does not blink', () => {
+  // shown: the panel is open and shows what the click lies on
+  assert.equal(clickPick(false), 'show');
+  assert.equal(clickPick(true), 'hide');
+  // the second click of a double-click (detail 2) does nothing: the first one did it, the double-click opens
+  assert.equal(clickPick(false, 2), 'none');
+  assert.equal(clickPick(true, 2), 'none');
+  // three clicks in one place: show, hide, show (the state the page keeps between them)
+  let panel = false;
+  let picked = null;
+  for (const want of ['show', 'hide', 'show']) {
+    const what = clickPick(panel && picked === 'api');
+    assert.equal(what, want);
+    if (what === 'show') { panel = true; picked = 'api'; } else { panel = false; picked = null; }
+  }
+  // a click on something else while the panel shows 'api' changes what it shows, it does not hide it
+  assert.equal(clickPick(panel && picked === 'web'), 'show');
+  // a relation and a group of steps have their own keys, apart from the elements
   const key = linkPick('web', 'api');
   assert.equal(pickedLink(key), 'web>api');
   assert.equal(pickedLink('api'), null);
   assert.equal(pickedLink(null), null);
-  assert.equal(clickPick(key, linkPick('web', 'api')), 'leave');
+  assert.equal(pickedGroup(groupPick('shop')), 'shop');
+  assert.equal(pickedGroup(key), null);
   // every relation of the map without a scenario can be chosen by its key
   const at = (id) => resolve(ix, layout(ix, openState(ix, 'containers', new Map(), null)), id);
   for (const l of levelLinks(ix, shop.scenarios, at)) assert.equal(pickedLink(linkPick(l.a, l.b)), l.a + '>' + l.b);
+});
+
+test('marks of steps: a number each, one mark of the same shape for the rest, one mark for the steps inside a box', () => {
+  const st = (...ns) => ns.map((n) => ({ n }));
+  assert.equal(stepRange([5, 6, 7, 8]), '5–8');
+  assert.equal(stepRange([13, 2, 5]), '2…13');
+  assert.equal(stepRange([4]), '4');
+  // few numbers: all of them, no group mark
+  assert.deepEqual(badgeRow(st(1, 19), 1), { shown: [1, 19], pill: null, width: 43 });
+  // many on one arrow: four numbers and '+5' for the rest; the current one is always a number of its own
+  const many = badgeRow(st(1, 2, 3, 4, 5, 6, 7, 8, 9), 2);
+  assert.deepEqual(many.shown, [1, 2, 3, 4]);
+  assert.deepEqual(many.pill, { label: '+5', ns: [5, 6, 7, 8, 9], on: false });
+  const late = badgeRow(st(1, 2, 3, 4, 5, 6, 7, 8, 9), 8);
+  assert.deepEqual(late.shown, [1, 2, 3, 8]);
+  assert.deepEqual(late.pill.ns, [4, 5, 6, 7, 9]);
+  assert.equal(late.width, 4 * 23 - 3 + 3 + pillWidth('+5'));
+  // inside a box: one mark for all, lit when the current step is among them
+  const inside = badgeRow(st(2, 3, 4, 5, 6, 7, 8, 9, 10), 5, { group: true });
+  assert.deepEqual(inside.shown, []);
+  assert.deepEqual(inside.pill, { label: '2–10', ns: [2, 3, 4, 5, 6, 7, 8, 9, 10], on: true });
+  assert.equal(inside.width, pillWidth('2–10'));
+  assert.equal(badgeRow(st(3, 4), 1, { group: true }).pill, null);
+  // the order scenario on the context level: the steps inside the shop are one group of the same steps the map hides
+  const sc = scenario('zamowienie');
+  const steps = variantSteps(sc, 'main');
+  const lay = layout(ix, openState(ix, 'context', new Map(), null));
+  const at = (id) => resolve(ix, lay, id);
+  const arrows = mapArrows(steps, at);
+  for (const [id, ns] of arrows.self) {
+    assert.deepEqual(groupSteps(ix, steps, at, id).map((s) => s.n), ns);
+    if (ns.length > 2) assert.equal(badgeRow(ns.map((n) => ({ n })), 0, { group: true }).pill.ns.length, ns.length);
+  }
+  assert.ok([...arrows.self.values()].some((ns) => ns.length > 2));
+  // the steps between two boxes, either way
+  for (const pr of arrows.pairs) {
+    assert.deepEqual(groupSteps(ix, steps, at, pr.a + '>' + pr.b).map((s) => s.n), pr.steps.map((s) => s.n));
+    assert.deepEqual(groupSteps(ix, steps, at, pr.b + '>' + pr.a).map((s) => s.n), pr.steps.map((s) => s.n));
+  }
 });
 
 test('a click on a scenario\'s arrow goes to its step, the next clicks walk the other steps along it', () => {

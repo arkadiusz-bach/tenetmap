@@ -1345,17 +1345,72 @@ export function pressTracker(slop = DRAG_SLOP) {
   };
 }
 
-// A click on what is chosen lets it go; a click on anything else chooses it. A double-click (its second click,
-// detail 2) does what the first click did and no more, and letting go waits for the time of a double-click, so a
-// double-click that opens a container never makes the panel blink: 'choose', 'leave' (after the wait), or 'none'.
-export function clickPick(picked, id, detail = 1) {
+// A click on the map shows what it lies on in the panel; a click on what the panel shows already hides the panel,
+// and the next one shows it again. shown says whether the panel shows that thing now (and is open). A double-click
+// (its second click, detail 2) does what the first click did and no more, and hiding waits for the time of a
+// double-click, so a double-click that opens a container never makes the panel blink: 'show', 'hide' or 'none'.
+export function clickPick(shown, detail = 1) {
   if (detail > 1) return 'none';
-  return picked === id ? 'leave' : 'choose';
+  return shown ? 'hide' : 'show';
 }
 
 // The key of a relation on the map, kept apart from the elements' ids where both may be chosen.
 export const linkPick = (a, b) => 'link:' + a + '>' + b;
 export const pickedLink = (picked) => (typeof picked === 'string' && picked.startsWith('link:') ? picked.slice(5) : null);
+
+// The steps that sit inside one box of the map, or between the same two boxes, as a group: the key is an element's
+// id for the steps inside it, or 'a>b' for those between a and b (either way).
+export const groupPick = (key) => 'steps:' + key;
+export const pickedGroup = (picked) => (typeof picked === 'string' && picked.startsWith('steps:') ? picked.slice(6) : null);
+export function groupSteps(ix, steps, at, key) {
+  if (!key) return [];
+  if (ix.elements.has(key)) return steps.filter((s) => at(s.a) === key && at(s.b) === key);
+  const cut = key.indexOf('>');
+  const a = key.slice(0, cut);
+  const b = key.slice(cut + 1);
+  return steps.filter((s) => {
+    const x = at(s.a);
+    const y = at(s.b);
+    return (x === a && y === b) || (x === b && y === a);
+  });
+}
+
+// The numbers of the steps as a group's mark: '5–13' when they follow each other, '5…13' when some are missing.
+export function stepRange(ns) {
+  const sorted = [...ns].sort((x, y) => x - y);
+  if (!sorted.length) return '';
+  if (sorted.length === 1) return String(sorted[0]);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  return first + (last - first + 1 === sorted.length ? '–' : '…') + last;
+}
+
+// The marks of the steps on one arrow or inside one box. An arrow shows up to max numbers, the current one always
+// among them, and one more mark of the same shape for the rest ('+9'); a box with more than two steps inside shows
+// one mark for all of them ('2–13'), lit when the current step is one of them. width is the whole row in pixels.
+export const BADGE_MAX = 5;
+const BADGE_R = 10;
+const BADGE_STEP = BADGE_R * 2 + 3;
+export const pillWidth = (label) => Math.max(BADGE_R * 2, Math.round(String(label).length * 6.4 + 12));
+export function badgeRow(steps, current, { max = BADGE_MAX, group = false } = {}) {
+  const ns = steps.map((s) => s.n);
+  let shown;
+  let rest;
+  if (group && ns.length > 2) {
+    shown = [];
+    rest = ns;
+  } else if (ns.length <= max) {
+    shown = ns;
+    rest = [];
+  } else {
+    shown = ns.slice(0, max - 1);
+    if (ns.includes(current) && !shown.includes(current)) shown = [...ns.slice(0, max - 2), current];
+    rest = ns.filter((n) => !shown.includes(n));
+  }
+  const pill = rest.length ? { label: shown.length ? '+' + rest.length : stepRange(rest), ns: rest, on: rest.includes(current) } : null;
+  const width = shown.length * BADGE_STEP - (shown.length ? 3 : 0) + (pill ? (shown.length ? 3 : 0) + pillWidth(pill.label) : 0);
+  return { shown, pill, width };
+}
 
 // The step a click on a scenario's arrow goes to: the first of its steps, or, when the current step is one of them,
 // the next of them (round to the first again), so clicks walk every step that passes the arrow.

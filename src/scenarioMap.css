@@ -349,9 +349,71 @@
 .scm-badge.on text {
   fill: var(--surface);
 }
-.scm-more {
-  fill: var(--muted);
-  font-size: 11px;
+/* the mark of a group of steps: the same as a number, longer */
+.scm-badge rect {
+  fill: var(--surface);
+  stroke: var(--sys-wire);
+  stroke-width: 1.2;
+}
+.scm-badge.on rect {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.scm-pill.picked rect {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+.scm-badge:hover circle,
+.scm-badge:hover rect {
+  stroke: var(--accent);
+}
+
+/* the steps of a group in the panel */
+.scm-expand {
+  margin: 0 0 10px;
+}
+.scm-group-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scm-group-steps button {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 6px;
+  cursor: pointer;
+  text-align: left;
+}
+.scm-group-steps button:hover {
+  background: var(--sys-canvas);
+}
+.scm-group-steps button[aria-current='step'] {
+  background: var(--accentbg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.scm-group-steps button.err b {
+  color: var(--sys-red);
+}
+.scm-group-steps b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scm-group-ends {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.scm-group-label {
+  display: block;
 }
 
 /* the run of the steps under the map */

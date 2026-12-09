@@ -9,7 +9,7 @@ import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
-  filterSteps, pickerGroups, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
+  filterSteps, pickerGroups, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, groupPick, pickedGroup, groupSteps, badgeRow, pillWidth, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
@@ -91,7 +91,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const [picking, setPicking] = useState(false); // the window that chooses a scenario
   const leaving = useRef(null); // letting go of what is chosen waits for the time of a double-click
   useEffect(() => () => clearTimeout(leaving.current), []);
-  const holdView = useRef(false); // the panel opened by a click: the map stays where it is, under the pointer
+  const holdView = useRef(false); // the panel opened or hidden by a click: the map stays where it is, under the pointer
+  const lastStep = useRef(null); // the step a click on its number showed in the panel
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
   const level = state.level || (sc ? 'components' : 'containers');
   const variants = useMemo(() => variantsOf(sc), [sc]);
@@ -116,6 +117,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     if (!steps.length) return;
     update({ step: Math.min(Math.max(n, 1), steps.length) });
     setPicked(null);
+    lastStep.current = null;
   };
   // ← and → walk the steps, unless a field or a row of tabs has the keys.
   useEffect(() => {
@@ -159,37 +161,68 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     clearTimeout(leaving.current);
     setManual((m) => new Map(m).set(id, !opened.containers.has(id)));
   };
-  const showPanel = () => {
-    if (prefs.panel) return;
+  const setPanel = (open) => {
+    if (prefs.panel === open) return;
     holdView.current = true;
     setTimeout(() => { holdView.current = false; }, 400);
-    setPref('panel', true);
+    setPref('panel', open);
   };
-  // A click on an element or a relation chooses it and shows its details (the panel opens when it is hidden); a
-  // click on what is chosen lets it go, back to the step or the whole system; a click on the empty canvas too.
+  // After a click: at once, or, for hiding, when no second click of a double-click came.
+  const later = (fn, ev) => {
+    if (ev) leaving.current = setTimeout(fn, DOUBLE_CLICK);
+    else fn();
+  };
+  // A click on an element, a relation or a group of steps shows it in the panel (a hidden panel opens); a click on
+  // what the panel shows hides the panel, and the next one shows it again; a click on something else changes what
+  // the panel shows. A click on the empty canvas lets the choice go.
   const selectElement = (id, ev) => {
-    const what = clickPick(picked, id, ev?.detail ?? 1);
+    const what = clickPick(prefs.panel && picked === id, ev?.detail ?? 1);
     clearTimeout(leaving.current);
-    if (what === 'choose') {
+    if (what === 'show') {
       setPicked(id);
       setTab('details');
-      showPanel();
-    } else if (what === 'leave') {
-      if (ev) leaving.current = setTimeout(() => setPicked((p) => (p === id ? null : p)), DOUBLE_CLICK);
-      else setPicked(null);
+      setPanel(true);
+    } else if (what === 'hide') {
+      later(() => { setPicked(null); setPanel(false); }, ev);
     }
   };
   const clearPick = () => {
     clearTimeout(leaving.current);
     setPicked(null);
   };
-  // A step chosen on a canvas (its number, its arrow, its message) shows in the panel.
-  const showStep = (n) => {
-    go(n);
-    showPanel();
+  // A step chosen on a canvas (its number, its arrow, its message) shows in the panel; a second click on the number
+  // of the step the panel shows hides the panel, the step stays the current one.
+  const showStep = (n, ev) => {
+    const shown = prefs.panel && !picked && stepNo === n && lastStep.current === n;
+    const what = clickPick(shown, ev?.detail ?? 1);
+    clearTimeout(leaving.current);
+    if (what === 'show') {
+      go(n);
+      if (ev) lastStep.current = n;
+      setPanel(true);
+    } else if (what === 'hide') {
+      later(() => { lastStep.current = null; setPanel(false); }, ev);
+    }
   };
   const linkKey = pickedLink(picked);
   const link = linkKey && !sc ? levelLinks(ix, scenarios, at).find((l) => l.a + '>' + l.b === linkKey) : null;
+  const groupKey = pickedGroup(picked);
+  const group = groupKey && sc ? groupSteps(ix, steps, at, groupKey) : [];
+  const plainPicked = picked && !linkKey && !groupKey ? picked : null;
+  // What a group's ends need to show its steps one by one: the system opened to its containers, a container to
+  // its parts.
+  const groupEnds = groupKey ? (ix.elements.has(groupKey) ? [groupKey] : groupKey.split('>')) : [];
+  const closed = groupEnds.filter((id) => {
+    const e = ix.elements.get(id);
+    return (e?.kind === 'system' && level === 'context') || (e?.kind === 'cont' && e.children.length && !opened.containers.has(id));
+  });
+  const expandGroup = () => {
+    for (const id of closed) {
+      if (ix.elements.get(id).kind === 'system') update({ level: 'containers' });
+      else setManual((m) => new Map(m).set(id, true));
+    }
+    setPicked(null);
+  };
   const view = sc ? state.view : 'map';
   const levelItems = LEVELS.map((key) => ({
     id: key,
@@ -280,8 +313,11 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
             <div className="scm-panel-body">
               {link ? (
                 <LinkPanel ix={ix} link={link} scenarios={scenarios} onScenario={chooseScenario} onElement={selectElement} />
-              ) : picked && !linkKey ? (
-                <ElementPanel ix={ix} id={picked} tab={tab} scenarios={scenarios} tasks={project?.tasks}
+              ) : group.length ? (
+                <StepsPanel ix={ix} gkey={groupKey} steps={group} current={stepNo} onStep={showStep}
+                  onExpand={closed.length ? expandGroup : null} />
+              ) : plainPicked ? (
+                <ElementPanel ix={ix} id={plainPicked} tab={tab} scenarios={scenarios} tasks={project?.tasks}
                   onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
               ) : current ? (
                 <StepPanel ix={ix} sc={sc} step={current} count={steps.length} frames={frames} tab={tab}
@@ -613,6 +649,12 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
     for (const [id, e] of ix.elements) if (e.parent && out.has(e.parent) && e.kind !== 'cont') out.add(id);
     return out;
   }, [ix, focus, focusRaw, focused, links, linkOn]);
+  const errors = useMemo(() => new Set(steps.filter((s) => s.err).map((s) => s.n)), [steps]);
+  // A step in words, for the marks' tips: its number, its ends and its label.
+  const describe = (n) => {
+    const s = steps.find((x) => x.n === n);
+    return s ? n + '. ' + longName(ix, s.a) + ' → ' + longName(ix, s.b) + ': ' + s.l : String(n);
+  };
   const curA = current ? at(current.a) : null;
   const curB = current ? at(current.b) : null;
   const order = [...lay.boxes.values()].sort((a, b) => depth(ix, a.id) - depth(ix, b.id));
@@ -672,7 +714,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   }, [routes]);
   const labels = useMemo(() => {
     if (arrows) {
-      const sizes = new Map(arrows.pairs.map((pr) => [keyOf(pr), { w: badgeWidth(pr.steps.length), h: 22 }]));
+      const sizes = new Map(arrows.pairs.map((pr) => [keyOf(pr), { w: badgeRow(pr.steps, null).width, h: 22 }]));
       return placeLabels(ix, lay, routes, sizes, { on: true });
     }
     const sizes = new Map(links.map((l) => [keyOf(l), textBox(linkLabel(l))]));
@@ -761,7 +803,8 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
                   <title>{tn('{count} step', '{count} steps', pair.steps.length) + ': ' + pair.steps.map((x) => x.n).join(', ')}</title>
                 </path>
                 <Badges steps={pair.steps} x={spot.x + spot.w / 2} y={spot.y + spot.h / 2} current={current?.n}
-                  errors={new Set(steps.filter((s) => s.err).map((s) => s.n))} onStep={onStep} />
+                  errors={errors} onStep={onStep} describe={describe} picked={picked === groupPick(keyOf(pair))}
+                  onGroup={(ev) => onElement(groupPick(keyOf(pair)), ev)} />
               </g>
             );
           })}
@@ -769,7 +812,8 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
             const b = lay.boxes.get(id);
             return (
               <Badges key={'self-' + id} steps={numbers.map((n) => ({ n }))} x={b.x + b.w - 12} y={b.y - 2} current={current?.n}
-                errors={new Set(steps.filter((s) => s.err).map((s) => s.n))} onStep={onStep} align="end" />
+                errors={errors} onStep={onStep} describe={describe} align="end" group picked={picked === groupPick(id)}
+                onGroup={(ev) => onElement(groupPick(id), ev)} />
             );
           })}
         </svg>
@@ -783,34 +827,43 @@ const depth = (ix, id) => {
   return e?.kind === 'system' ? 0 : e?.kind === 'comp' || e?.kind === 'table' ? 2 : 1;
 };
 
-// The width of the numbered marks of so many steps (Badges draws them), and of a relation's label.
-const badgeWidth = (count) => Math.min(count, 6) * 23 - 3 + (count > 6 ? 26 : 0);
+// The size of a relation's label.
 const textBox = (text) => ({ w: Math.round(text.length * 5.9 + 6), h: 14 });
 const linkLabel = (link) => {
   const words = { http: 'HTTP', sql: 'SQL', async: t('async'), call: t('calls') };
   return linkKinds(link).map((k) => words[k]).join(' · ');
 };
 
-// Up to six numbered marks of the steps on one arrow, the current one always among them.
-function Badges({ steps, x, y, current, errors, onStep, align = 'middle' }) {
-  let shown = steps.slice(0, 6);
-  if (current && steps.some((s) => s.n === current) && !shown.some((s) => s.n === current)) shown = [...steps.slice(0, 5), { n: current }];
-  const more = steps.length - shown.length;
+// The numbered marks of the steps on one arrow, the current one always among them, and one more mark of the same
+// shape for those that do not fit ('+9'); inside a box one mark for all its steps ('2–13'). A number goes to its
+// step; the group's mark shows all its steps in the panel. Each mark's tip names its steps.
+function Badges({ steps, x, y, current, errors, onStep, onGroup, describe, picked = false, group = false, align = 'middle' }) {
+  const row = badgeRow(steps, current, { group });
   const r = 10;
   const step = r * 2 + 3;
-  const total = shown.length * step + (more > 0 ? 26 : 0) - 3;
-  const x0 = align === 'end' ? x - total + r : x - total / 2 + r;
+  const x0 = align === 'end' ? x - row.width : x - row.width / 2;
+  const pill = row.pill;
+  const w = pill ? pillWidth(pill.label) : 0;
   return (
     <g className="scm-badges">
-      {shown.map((s, i) => (
-        <g key={s.n} className={'scm-badge' + (s.n === current ? ' on' : '') + (errors.has(s.n) ? ' err' : '')}
-          transform={`translate(${x0 + i * step} ${y})`} onClick={(ev) => { ev.stopPropagation(); onStep(s.n); }}
-          role="button" tabIndex={-1} aria-label={t('Step {n}', { n: s.n })}>
+      {row.shown.map((n, i) => (
+        <g key={n} className={'scm-badge' + (n === current ? ' on' : '') + (errors.has(n) ? ' err' : '')}
+          transform={`translate(${x0 + r + i * step} ${y})`} onClick={(ev) => { ev.stopPropagation(); onStep(n, ev); }}
+          role="button" tabIndex={-1} aria-label={t('Step {n}', { n })}>
+          <title>{describe(n)}</title>
           <circle r={r} />
-          <text dy="4" textAnchor="middle">{s.n}</text>
+          <text dy="4" textAnchor="middle">{n}</text>
         </g>
       ))}
-      {more > 0 && <text className="scm-more" x={x0 + shown.length * step - 4} y={y + 4}>+{more}</text>}
+      {pill && (
+        <g className={'scm-badge scm-pill' + (pill.on ? ' on' : '') + (picked ? ' picked' : '')}
+          transform={`translate(${x0 + row.shown.length * step} ${y})`} onClick={(ev) => { ev.stopPropagation(); onGroup(ev); }}
+          role="button" tabIndex={-1} aria-label={tn('{count} step', '{count} steps', pill.ns.length)}>
+          <title>{pill.ns.map(describe).join('\n')}</title>
+          <rect x="0" y={-r} width={w} height={r * 2} rx={r} />
+          <text x={w / 2} dy="4" textAnchor="middle">{pill.label}</text>
+        </g>
+      )}
     </g>
   );
 }
@@ -1013,7 +1066,7 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
         </defs>
         {steps.map((s) => (
           <rect key={'bg' + s.n} className={'scm-seq-row' + (s.n === current ? ' on' : '')} x="0" y={row(s.n) - ROW / 2 - 4}
-            width={width} height={ROW} onClick={() => onStep(s.n)} />
+            width={width} height={ROW} onClick={(ev) => onStep(s.n, ev)} />
         ))}
         {lanes.map((id) => (
           <line key={id} className="scm-lifeline" x1={x.get(id)} x2={x.get(id)} y1={0} y2={height - 8} />
@@ -1046,7 +1099,7 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           const marker = s.k === 'call' || !s.k ? 'url(#scm-seq-fill)' : 'url(#scm-seq-open)';
           if (a === b || s.k === 'self') {
             return (
-              <g key={s.n} className={cls} onClick={() => onStep(s.n)}>
+              <g key={s.n} className={cls} onClick={(ev) => onStep(s.n, ev)}>
                 <path d={`M${xa} ${y - 8}h34v16h-32`} markerEnd={marker} />
                 <circle className="scm-msg-n" cx={xa - 14} cy={y} r="9" />
                 <text className="scm-msg-nt" x={xa - 14} y={y + 4} textAnchor="middle">{s.n}</text>
@@ -1056,7 +1109,7 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           }
           const dir = xb > xa ? 1 : -1;
           return (
-            <g key={s.n} className={cls} onClick={() => onStep(s.n)}>
+            <g key={s.n} className={cls} onClick={(ev) => onStep(s.n, ev)}>
               <line x1={xa} x2={xb - dir * 2} y1={y} y2={y} markerEnd={marker} />
               <circle className="scm-msg-n" cx={xa + dir * 12} cy={y} r="9" />
               <text className="scm-msg-nt" x={xa + dir * 12} y={y + 4} textAnchor="middle">{s.n}</text>
@@ -1193,6 +1246,39 @@ function ElementPanel({ ix, id, tab, scenarios, tasks, onScenario, openTask, onC
   );
 }
 
+// A group of steps chosen by its mark: the steps inside a box or between two boxes that the map does not draw one by
+// one; a step goes to it, and the button opens the boxes so the map draws them.
+function StepsPanel({ ix, gkey, steps, current, onStep, onExpand }) {
+  const name = (id) => ix.elements.get(id)?.n || id;
+  const inside = ix.elements.has(gkey);
+  const [a, b] = inside ? [gkey, gkey] : gkey.split('>');
+  return (
+    <>
+      <p className="scm-eyebrow">{tn('{count} step', '{count} steps', steps.length)}</p>
+      <h3 className="scm-panel-title">
+        {inside ? t('Steps inside: {name}', { name: name(a) }) : t('Steps on this connection: {a} ↔ {b}', { a: name(a), b: name(b) })}
+      </h3>
+      {onExpand && (
+        <button type="button" className="btn small scm-expand" onClick={onExpand}>{t('Expand to see them on the map')}</button>
+      )}
+      <ol className="scm-group-steps">
+        {steps.map((s) => (
+          <li key={s.n}>
+            <button type="button" className={s.err ? 'err' : ''} aria-current={s.n === current ? 'step' : undefined} onClick={() => onStep(s.n)}>
+              <b>{s.n}</b>
+              <span>
+                <span className="scm-group-ends">{longName(ix, s.a)} → {longName(ix, s.b)}</span>
+                <span className="scm-group-label">{s.l}</span>
+              </span>
+              <span className={'scm-tag scm-tag-' + (s.k || 'call')}>{STEP_KIND[s.k || 'call']?.() || ''}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
 // A relation chosen on the map without a scenario: its two ends, what passes it and the scenarios along it.
 function LinkPanel({ ix, link, scenarios, onScenario, onElement }) {
   const a = ix.elements.get(link.a);
@@ -1212,7 +1298,6 @@ function LinkPanel({ ix, link, scenarios, onScenario, onElement }) {
           {along.map((s) => <li key={s.id}><button type="button" className="linklike" onClick={() => onScenario(s.id)}>{s.n}</button></li>)}
         </ul>
       </section>
-      <p className="muted">{t('Click the line again to let it go.')}</p>
     </>
   );
 }
