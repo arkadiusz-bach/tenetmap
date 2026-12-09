@@ -51,6 +51,9 @@ model nie trzyma wierszy ze starszej budowy.
 
 ## Format
 
+Pełny opis języka, jego gramatyka w EBNF, znaki komentarzy każdego języka, walidacja i pomiary na dużym kodzie są w
+[logic-annotation-spec.pl.md](logic-annotation-spec.pl.md).
+
 Adnotacja to komentarz zaczynający się od `@logic`. Działa każdy znak komentarza: `//`, `#`, `--`, `/* … */`, `;`,
 `%`, `'`, `<!-- … -->`, ` * ` w komentarzu blokowym.
 
@@ -119,8 +122,12 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
    kluczowych); decyzję lub pętlę w opisanej funkcji bez adnotacji — nową gałąź (heurystyka słów i wcięć; blok, który
    tylko przekazuje błąd, `return …err`, `raise`, `throw`, się nie liczy; `@logic ignore` ucisza); z `--model` każdą
    różnicę między logiką zapisaną w modelu a wygenerowaną teraz, np. `nodes[0].line: 32 → 25`. Kończy się kodem 1 przy
-   błędzie, z `--strict` także przy ostrzeżeniu.
-3. **Pre-commit i CI.** `tenetmap-logic check --root <kod> --model <model> --strict` w hooku i w CI; test repozytorium
+   błędzie, z `--strict` także przy ostrzeżeniu. Każdy problem ma postać `plik:wiersz:kolumna: poziom: komunikat
+   (podpowiedź)`, a podpowiedź daje składnię rodzaju albo słowo, o które chodziło; `--json` daje to samo dla agentów.
+   Z listą plików (`check PLIK …`) albo z `--staged` sprawdza tylko te pliki, każdy osobno (gramatyka, zagnieżdżenie,
+   gałęzie): to uruchamia agent po zmianie i hook pre-commit przy commicie.
+3. **Pre-commit i CI.** `tenetmap-logic check --root . --staged` w hooku (`scripts/pre-commit-logic.sh` to przykład;
+   nic go nie instaluje) i `tenetmap-logic check --root <kod> --model <model> --strict` w CI; test repozytorium
    robi to samo dla sklepu testowego (`TestShopModelStoresTheGeneratedLogic`), więc zmiana kodu bez nowego `gen` nie
    przechodzi.
 4. **MCP dla agentów.** Dwa narzędzia obok `check_change`: `logic_check {project, scenario?}` (raport jak wyżej dla

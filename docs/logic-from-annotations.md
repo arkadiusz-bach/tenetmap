@@ -49,6 +49,9 @@ anchors in the code, the steps, variants and labels in a sidecar) were weighed a
 
 ## The format
 
+The full reference of the language, its grammar in EBNF, the comment openers of each language, the validation and
+the measurements on large code is [logic-annotation-spec.md](logic-annotation-spec.md).
+
 An annotation is a comment that starts with `@logic`. Any comment opener works: `//`, `#`, `--`, `/* … */`, `;`, `%`,
 `'`, `<!-- … -->`, ` * ` in a block comment.
 
@@ -190,8 +193,12 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
      `nodes[0].line: 32 → 25`; and each class, function or method of the model's code level that no line of the code
      declares any more. gen gives with `--model` the line declaring every one of them (`defs`), annotated or not, so the
      code level never keeps a line from an older build of the model.
-   It exits with 1 on an error, with `--strict` on a warning too.
-3. **Pre-commit and CI.** `tenetmap-logic check --root <code> --model <model> --strict` in the hook and in CI; a test of
+   It exits with 1 on an error, with `--strict` on a warning too. Each problem is `file:line:column: level: message
+   (hint)`, the hint giving the syntax of the kind or the word that was meant; `--json` gives the same for agents.
+   Given files (`check FILE …`) or `--staged`, it checks only those, each alone (grammar, nesting, branches): what an
+   agent runs after an edit and a pre-commit hook runs on a commit.
+3. **Pre-commit and CI.** `tenetmap-logic check --root . --staged` in the hook (`scripts/pre-commit-logic.sh` is an
+   example; nothing installs it) and `tenetmap-logic check --root <code> --model <model> --strict` in CI; a test of
    the repository does the same for the test shop (`TestShopModelStoresTheGeneratedLogic`), so a change of the code
    without a new `gen` fails.
 4. **MCP for agents.** Two tools beside `check_change`: `logic_check {project, scenario?}` (the report above, for the

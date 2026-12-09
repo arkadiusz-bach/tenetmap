@@ -10,7 +10,10 @@ package logicgen
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
+	"sync"
+	"unicode/utf8"
 )
 
 // Kinds of annotations. fn opens a function, the others are the nodes and markers inside one; error declares the
@@ -27,6 +30,7 @@ var containers = map[string]bool{"fn": true, "if": true, "loop": true, "tx": tru
 type Ann struct {
 	File     string
 	Line     int    // the line of the comment, 1-based
+	Col      int    // the column of @logic in it, 1-based
 	Anchor   int    // the line of code it stands for; 0 when there is none
 	Code     string // that line, trimmed, without a trailing @logic comment
 	Indent   int    // the indentation that nests it: the comment's own, or its line's when it trails code
@@ -42,6 +46,7 @@ type Ann struct {
 	Fn       *Ann              // the function it is in
 	lastCall *Ann              // of a fn: the last call seen, for the next catch
 	used     bool              // reached from a scenario
+	broken   bool              // the text could not be read: the annotation is left out
 }
 
 func (a *Ann) Name() string {
@@ -59,22 +64,49 @@ var openers = []string{"<!--", "//", "/*", "--", "#", ";", "%", "'", "*"}
 // splitComment finds a @logic annotation in a line: the text of the code before its comment, the annotation's text
 // and whether there is one. The opener must stand right before @logic, with spaces at most between.
 func splitComment(line string) (code, text string, ok bool) {
+	c, ok := findComment(line)
+	return c.code, c.text, ok
+}
+
+// comment is a @logic annotation found in a line: at is the byte offset of @logic, textAt that of its text, and
+// unclosed names a block comment the line opens before @logic and does not close.
+type comment struct {
+	code, text, unclosed string
+	at, textAt           int
+	glued                bool // a letter follows the marker at once, not a space: "@logicfn"
+}
+
+func findComment(line string) (comment, bool) {
 	at := strings.Index(line, "@logic")
 	if at < 0 {
-		return "", "", false
+		return comment{}, false
 	}
 	before := strings.TrimRight(line[:at], " \t")
 	for _, op := range openers {
-		if strings.HasSuffix(before, op) {
-			code = strings.TrimSpace(before[:len(before)-len(op)])
-			text = strings.TrimSpace(line[at+len("@logic"):])
-			for _, closer := range []string{"*/", "-->"} {
-				text = strings.TrimSpace(strings.TrimSuffix(text, closer))
-			}
-			return code, text, true
+		if !strings.HasSuffix(before, op) {
+			continue
 		}
+		c := comment{code: strings.TrimSpace(before[:len(before)-len(op)]), at: at}
+		rest := line[at+len("@logic"):]
+		c.glued = rest != "" && rest[0] != ' ' && rest[0] != '\t' && rest[0] != ':'
+		c.textAt = at + len("@logic") + len(rest) - len(strings.TrimLeft(rest, " \t"))
+		text := strings.TrimSpace(rest)
+		closer := map[string]string{"/*": "*/", "<!--": "-->"}[op]
+		for _, cl := range []string{"*/", "-->"} {
+			if strings.HasSuffix(text, cl) {
+				text = strings.TrimSpace(strings.TrimSuffix(text, cl))
+				if cl == closer {
+					closer = ""
+				}
+			}
+		}
+		if closer != "" {
+			c.unclosed = op
+		}
+		c.text = text
+		return c, true
 	}
-	return "", "", false
+	return comment{}, false
 }
 
 // isComment tells a line that holds only a comment.
@@ -107,135 +139,101 @@ func indentOf(line string) int {
 	return n
 }
 
-// tokens splits the text of an annotation: "quoted texts", key=value (the value may be quoted), -> and bare words.
-func tokens(s string) ([]string, error) {
-	var out []string
-	for i := 0; i < len(s); {
-		switch {
-		case s[i] == ' ' || s[i] == '\t':
-			i++
-		case s[i] == '"':
-			j := strings.IndexByte(s[i+1:], '"')
-			if j < 0 {
-				return nil, fmt.Errorf("unclosed quote")
-			}
-			out = append(out, s[i:i+j+2])
-			i += j + 2
-		default:
-			j := i
-			for j < len(s) && s[j] != ' ' && s[j] != '\t' {
-				if s[j] == '"' { // key="value with spaces"
-					k := strings.IndexByte(s[j+1:], '"')
-					if k < 0 {
-						return nil, fmt.Errorf("unclosed quote")
-					}
-					j += k + 2
-					continue
-				}
-				j++
-			}
-			out = append(out, s[i:j])
-			i = j
-		}
-	}
-	return out, nil
-}
-
-func unquote(s string) string {
-	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
-		return s[1 : len(s)-1]
-	}
-	return s
-}
-
-// parse reads the text after @logic into the annotation.
-func (a *Ann) parse(text string) error {
-	toks, err := tokens(text)
-	if err != nil {
-		return err
-	}
-	if len(toks) == 0 {
-		return fmt.Errorf("no kind after @logic")
-	}
-	// "ignore: the reason" — a colon after the kind starts free text, kept as the reason
-	a.Kind = strings.TrimSuffix(toks[0], ":")
-	if !kinds[a.Kind] {
-		return fmt.Errorf("unknown kind %q", a.Kind)
-	}
-	a.KV = map[string]string{}
-	if a.Kind == "ignore" || strings.HasSuffix(toks[0], ":") {
-		_, a.Label, _ = strings.Cut(text, toks[0])
-		a.Label = strings.TrimSpace(a.Label)
-		if a.Kind == "ignore" {
-			return nil
-		}
-		toks = toks[:1]
-	}
-	for i := 1; i < len(toks); i++ {
-		t := toks[i]
-		switch {
-		case t == "->":
-			if i+1 >= len(toks) {
-				return fmt.Errorf("nothing after ->")
-			}
-			a.Target = unquote(toks[i+1]) // a contract key may be quoted: -> "http:POST /v1/payments"
-			i++
-		case strings.HasPrefix(t, "->"):
-			a.Target = t[2:]
-		case strings.HasPrefix(t, "\""):
-			if a.Label == "" {
-				a.Label = unquote(t)
-			} else {
-				return fmt.Errorf("a second text %s", t)
-			}
-		case strings.Contains(t, "="):
-			k, v, _ := strings.Cut(t, "=")
-			a.KV[k] = unquote(v)
-		default:
-			a.Words = append(a.Words, t)
-		}
-	}
-	return nil
-}
-
 // File is a source file to scan.
 type File struct {
 	Path string // relative to the root, with slashes
 	Text string
 }
 
-// Problem is something check reports.
+// Problem is something check reports. Col is the 1-based column in the line (0: the whole line), Hint the syntax
+// or the fix that would make it right.
 type Problem struct {
-	File  string
-	Line  int
-	Error bool // else a warning
-	Msg   string
+	File  string `json:"file,omitempty"`
+	Line  int    `json:"line,omitempty"`
+	Error bool   `json:"-"`
+	Msg   string `json:"message"`
+	Col   int    `json:"col,omitempty"`
+	Hint  string `json:"hint,omitempty"`
+}
+
+// Level is "error" or "warning".
+func (p Problem) Level() string {
+	if p.Error {
+		return "error"
+	}
+	return "warning"
 }
 
 func (p Problem) String() string {
-	level := "warning"
-	if p.Error {
-		level = "error"
+	text := p.Level() + ": " + p.Msg
+	if p.Hint != "" {
+		text += " (" + p.Hint + ")"
 	}
-	if p.File == "" {
-		return level + ": " + p.Msg
+	switch {
+	case p.File == "":
+		return text
+	case p.Col > 0:
+		return fmt.Sprintf("%s:%d:%d: %s", p.File, p.Line, p.Col, text)
 	}
-	return fmt.Sprintf("%s:%d: %s: %s", p.File, p.Line, level, p.Msg)
+	return fmt.Sprintf("%s:%d: %s", p.File, p.Line, text)
 }
 
 // scan finds the annotations of a file, anchors them and nests them by indentation. It returns the top level
 // annotations (functions and error declarations) and the problems of the file.
 func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
+	s := scanFile(f)
+	return s.top, s.all, s.probs
+}
+
+// scanned is a file read once: its lines, its annotations and their problems, shared by generating and checking.
+type scanned struct {
+	file     File
+	lines    []string
+	top, all []*Ann
+	probs    []Problem
+}
+
+// scanAll scans the files in parallel, each alone, and keeps their order.
+func scanAll(files []File) []scanned {
+	out := make([]scanned, len(files))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < min(runtime.NumCPU(), max(1, len(files))); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				out[i] = scanFile(files[i])
+			}
+		}()
+	}
+	for i := range files {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return out
+}
+
+func scanFile(f File) scanned {
 	lines := strings.Split(strings.ReplaceAll(f.Text, "\r\n", "\n"), "\n")
+	top, all, probs := scanLines(f, lines)
+	return scanned{f, lines, top, all, probs}
+}
+
+func scanLines(f File, lines []string) (top []*Ann, all []*Ann, probs []Problem) {
 	for i, line := range lines {
-		code, text, ok := splitComment(line)
+		c, ok := findComment(line)
 		if !ok {
 			continue
 		}
-		a := &Ann{File: f.Path, Line: i + 1}
-		if err := a.parse(text); err != nil {
-			probs = append(probs, Problem{f.Path, i + 1, true, "@logic: " + err.Error()})
-			continue
+		code := c.code
+		a := &Ann{File: f.Path, Line: i + 1, Col: utf8.RuneCountInString(line[:c.at]) + 1}
+		if bad := a.parseLine(line, c); len(bad) > 0 {
+			probs = append(probs, bad...)
+			if a.Kind == "" || bad[0].Error && a.broken {
+				continue
+			}
 		}
 		if code != "" {
 			a.Trailing, a.Anchor, a.Code, a.Indent = true, i+1, code, indentOf(line)
@@ -296,7 +294,7 @@ func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
 			}
 			top := stack[len(stack)-1]
 			if top.ann == nil || top.ann.Kind != "if" || top.indent != a.Indent || top.list == &top.ann.Else {
-				probs = append(probs, Problem{a.File, a.Line, true, "else without an if at the same indentation above it"})
+				probs = append(probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "else without an if at the same indentation above it", Col: a.Col, Hint: "write the else at the indentation of its if, on the line of the other branch"})
 				continue
 			}
 			stack[len(stack)-1].list = &top.ann.Else
@@ -312,21 +310,21 @@ func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
 		parent := stack[len(stack)-1]
 		switch {
 		case a.Kind == "fn" && parent.ann != nil:
-			probs = append(probs, Problem{a.File, a.Line, true, "fn nested in " + parent.ann.Kind + "; a function opens at the top"})
+			probs = append(probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "fn nested in " + parent.ann.Kind + "; a function opens at the top", Col: a.Col, Hint: "a function inside a function is a call: @logic call \"text\" -> Name"})
 			continue
 		case a.Kind != "fn" && a.Kind != "error" && a.Kind != "ignore" && a.Fn == nil:
-			probs = append(probs, Problem{a.File, a.Line, true, "orphaned annotation: no @logic fn above it"})
+			probs = append(probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "orphaned annotation: no @logic fn above it", Col: a.Col, Hint: "open the function first, above its declaration: @logic fn Class.method"})
 			continue
 		}
 		if a.Anchor == 0 && a.Kind != "error" {
-			probs = append(probs, Problem{a.File, a.Line, true, "no line of code below the annotation"})
+			probs = append(probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "no line of code below the annotation", Col: a.Col, Hint: "an annotation stands for the next line of code, or trails its own line"})
 		}
 		switch a.Kind {
 		case "call":
 			a.Fn.lastCall = a
 		case "catch":
 			if a.Fn.lastCall == nil {
-				probs = append(probs, Problem{a.File, a.Line, true, "catch without a call above it in the function"})
+				probs = append(probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "catch without a call above it in the function", Col: a.Col, Hint: "catch handles the errors of the last @logic call above it"})
 			} else {
 				a.Fn.lastCall.Catch = a
 			}
@@ -334,6 +332,19 @@ func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
 		*parent.list = append(*parent.list, a)
 		if containers[a.Kind] {
 			stack = append(stack, frame{a, &a.Kids, a.Indent, scopeEnd(a.Anchor)})
+		}
+	}
+	// A block with nothing in it: an annotation meant for it stands outside it (indented no deeper than its line,
+	// or after the end of its block), or was never written.
+	for _, a := range all {
+		empty := len(a.Kids) == 0
+		if a.Kind == "if" {
+			empty = empty && len(a.Else) == 0
+		}
+		if containers[a.Kind] && a.Kind != "catch" && a.Kind != "fn" && empty && !a.broken && (a.Fn != nil) {
+			probs = append(probs, Problem{File: a.File, Line: a.Line, Error: false, Col: a.Col,
+				Msg:  a.Kind + " with no annotation inside its block",
+				Hint: "indent the annotations of the block deeper than the line the " + a.Kind + " stands for"})
 		}
 	}
 	return top, all, probs
