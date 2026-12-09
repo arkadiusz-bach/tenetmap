@@ -619,6 +619,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 			return nil, invalid(ctx, "Give expected_revision: the revision get_units returned with the model you "+
 				"changed. Without it an older copy of the model would overwrite newer changes.")
 		}
+		// @logic call "Dołóż brakujące części" -> keepMissingParts s=14
 		body, kept = keepMissingParts(body, data)
 		if err := checkSteps(ctx, body, current); err != nil {
 			return nil, err
