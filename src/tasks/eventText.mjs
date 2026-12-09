@@ -51,6 +51,7 @@ const list = (value) => (Array.isArray(value) ? value : [value]);
 
 // The name of an event: a task's or a question's from TASK_EVENTS, else the event's own word.
 export function eventName(e) {
+  if (e?.event === 'task_accepted' && e.closed_by_owner) return t('Closed with a result');
   return TASK_EVENTS[e?.event] || OTHER_EVENTS[e?.event] || String(e?.event ?? '');
 }
 
@@ -195,7 +196,7 @@ export function eventDetail(e, ctx, { plain = false } = {}) {
     case 'task_canceled':
       return [e.duplicate_of ? t('Duplicate of {id}', { id: e.duplicate_of }) : '', e.reason || ''].filter(Boolean).join(' · ');
     default:
-      return e.comment || e.note || e.feedback || (e.event === 'task_result' ? e.result : '') || e.question || e.answer || '';
+      return e.comment || e.note || e.feedback || (e.event === 'task_result' || e.closed_by_owner ? e.result : '') || e.question || e.answer || '';
   }
 }
 
@@ -216,6 +217,7 @@ function historyDetail(e, ctx) {
     case 'task_result':
       return excerpt(e.result);
     case 'task_accepted':
+      return excerpt(e.closed_by_owner ? e.result : e.feedback);
     case 'task_changes_requested':
       return excerpt(e.feedback);
     case 'task_comment':

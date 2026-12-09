@@ -28,7 +28,8 @@ test('statuses fall into the categories of the work', () => {
 // The rules of team.MoveTask (internal/team/tasks.go) for every pair of statuses, read line by line from the Go
 // switch. A cell is the kind of an allowed move, or the reason of a refusal:
 //   sub    "Only the assignee submits a result for review."           (target == review)
-//   close  "A person closes a task by accepting its result in To review." (target == done)
+//   close  "A person closes a task by accepting its result in To review, or with a result of their own in the task
+//          window." (target == done)
 //   rev    "A result waits for review: accept it or ask for changes."  (previous == review, target not done/in_progress)
 //   done   "A task that is done cannot be canceled. Reopen it first." (previous == done, target == canceled)
 //   owner  "Assign the task to someone before it moves to In progress."
@@ -36,7 +37,7 @@ test('statuses fall into the categories of the work', () => {
 // A move within the same status is a reorder ('move').
 const REASONS = {
   sub: 'Only the assignee submits a result for review.',
-  close: 'A person closes a task by accepting its result in To review.',
+  close: 'A person closes a task by accepting its result in To review, or with a result of their own in the task window.',
   rev: 'A result waits for review: accept it or ask for changes.',
   done: 'A task that is done cannot be canceled. Reopen it first.',
   owner: 'Assign the task to someone before it moves to In progress.',

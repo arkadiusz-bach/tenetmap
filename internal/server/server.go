@@ -1648,6 +1648,13 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 	case "move":
 		return team.MoveTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("status"), d.Value("before"),
 			getOr(d, "feedback", ""), d.Value("duplicate_of"), d.Value("expected_updated_at"))
+	case "close":
+		// Closing with the owner's own result is a person's decision: never an agent's key, even with API access.
+		if p := auth.FromContext(ctx); p != nil && p.IsAgent {
+			return nil, denied{i18n.T(ctx, "Only a person closes a task with a result.")}
+		}
+		return team.CloseTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), getOr(d, "result", ""),
+			d.Value("expected_updated_at"))
 	case "delete":
 		return team.DeleteTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("expected_updated_at"))
 	}

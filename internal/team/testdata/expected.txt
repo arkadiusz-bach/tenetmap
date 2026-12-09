@@ -1314,7 +1314,7 @@
 ### step 73
 {
  "error": "conflict",
- "message": "A person closes a task by accepting its result in To review."
+ "message": "A person closes a task by accepting its result in To review, or with a result of their own in the task window."
 }
 ### step 74
 {

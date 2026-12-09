@@ -153,6 +153,45 @@ export function CancelForm({ task, tasks, busy, onSubmit, onClose, returnTo }) {
   );
 }
 
+// <CloseForm busy onSubmit onClose returnTo />: the owner closes an open task with a result of their own (work done
+// outside MCP, or by an agent that no longer runs): the result is required and goes to the task's result
+// (team.CloseTask). onSubmit gets the result and answers whether the server took it.
+export function CloseForm({ busy, onSubmit, onClose, returnTo }) {
+  const [result, setResult] = useState('');
+  const [problem, setProblem] = useState('');
+
+  async function submit(event) {
+    event?.preventDefault();
+    if (busy) return;
+    const text = result.trim();
+    if (!text) {
+      setProblem(t('Write the result the task closes with.'));
+      return;
+    }
+    setProblem('');
+    const saved = await onSubmit(text);
+    if (saved) onClose();
+  }
+
+  return (
+    <InlineEditor className="tw-cancel tw-close" onCancel={onClose} returnTo={returnTo} dirty={result.trim() !== ''}>
+      <form onSubmit={submit} aria-label={t('Close with a result')}>
+        <textarea className="tw-cancel-reason" rows={3} value={result} autoFocus
+          aria-label={t('Result')} placeholder={t('What was done, and where (commits, links)')}
+          onChange={(event) => setResult(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') submit(event);
+          }} />
+        {problem && <p className="tw-problem" role="alert">{problem}</p>}
+        <div className="tw-form-actions">
+          <button type="submit" className="btn small primary" aria-disabled={busy || undefined}>{t('Close with a result')}</button>
+          <button type="button" className="btn small" onClick={onClose}>{t('Keep the task open')}</button>
+        </div>
+      </form>
+    </InlineEditor>
+  );
+}
+
 // <ClosedBanner task tasks history busy onReopen onOpenTask />: the strip above the title of a closed task. A canceled
 // one says who canceled it and when, the original it duplicates (it opens) and the reason; a done one who accepted
 // it and when. Reopen moves the task back: a canceled one to where it was before the cancel when it may go there,
@@ -170,7 +209,8 @@ export function ClosedBanner({ task, tasks, history, busy, onReopen, onOpenTask 
       <div className="tw-closed-text">
         <p>
           {by
-            ? info ? t('Canceled by {name}', { name: by }) : t('Accepted by {name}', { name: by })
+            ? info ? t('Canceled by {name}', { name: by })
+              : task.closed_by_owner ? t('Closed with a result by {name}', { name: by }) : t('Accepted by {name}', { name: by })
             : statusName(task.status)}
           {at && <span className="tw-closed-when"> · {when(at)}</span>}
         </p>

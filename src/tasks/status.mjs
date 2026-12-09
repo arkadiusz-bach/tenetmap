@@ -86,7 +86,7 @@ export function moveAllowed(task, to, { tasks = [], feedback, duplicateOf } = {}
     return allowed('changes');
   }
   if (to === 'review') return refused(t('Only the assignee submits a result for review.'));
-  if (to === 'done') return refused(t('A person closes a task by accepting its result in To review.'));
+  if (to === 'done') return refused(t('A person closes a task by accepting its result in To review, or with a result of their own in the task window.'));
   if (to === 'canceled') {
     return from === 'done' ? refused(t('A task that is done cannot be canceled. Reopen it first.')) : allowed('cancel');
   }
