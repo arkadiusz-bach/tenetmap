@@ -280,6 +280,7 @@ type ProposeArgs struct {
 }
 
 // Propose stores a draft for review.
+// @logic fn Propose partial
 func Propose(ctx context.Context, projectID, baseRevision, operations, author, reason any, opts ProposeArgs) (py.Dict, error) {
 	baseNumber, err := Revision(ctx, baseRevision)
 	if err != nil {
@@ -351,6 +352,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 				item.Set(k, fields.Value(k))
 			}
 		}
+		// @logic act "INSERT versions, proposals" s=18
 		result, err = storeVersion(tx, item)
 		return err
 	})

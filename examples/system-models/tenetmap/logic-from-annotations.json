@@ -1,0 +1,976 @@
+{
+ "scenarios": {
+  "model": {
+   "lanes": [
+    {
+     "id": "callTool",
+     "el": "srv/mcp#callTool"
+    },
+    {
+     "id": "CheckUnits",
+     "el": "srv/model#CheckUnits"
+    },
+    {
+     "id": "CheckUnitStyle",
+     "el": "srv/model#CheckUnitStyle"
+    },
+    {
+     "id": "ProposeUnits",
+     "el": "srv/model#ProposeUnits"
+    },
+    {
+     "id": "Propose",
+     "el": "srv/szkice#Propose"
+    }
+   ],
+   "nodes": [
+    {
+     "t": "if",
+     "in": "callTool",
+     "c": "check_only?",
+     "br": [
+      {
+       "g": "nie",
+       "do": []
+      },
+      {
+       "g": "tak",
+       "do": [
+        {
+         "t": "call",
+         "in": "callTool",
+         "l": "Sprawdź bez zapisu",
+         "to": "CheckUnits",
+         "line": 435,
+         "code": "return store.CheckUnits(ctx, project, arg(\"units\"))",
+         "s": [
+          3
+         ]
+        },
+        {
+         "t": "act",
+         "in": "CheckUnits",
+         "l": "Wczytaj mapę",
+         "line": 459,
+         "code": "data, err := MapData(ctx, projectID)",
+         "s": [
+          4
+         ]
+        },
+        {
+         "t": "if",
+         "in": "CheckUnits",
+         "c": "mapa ma System?",
+         "br": [
+          {
+           "g": "tak",
+           "do": [
+            {
+             "t": "call",
+             "in": "CheckUnits",
+             "l": "Dołóż brakujące części",
+             "to": "keepMissingParts",
+             "line": 466,
+             "code": "merged, left, err := keepMissingParts(ctx, body, data)",
+             "s": [
+              5
+             ]
+            }
+           ]
+          },
+          {
+           "g": "nie",
+           "do": []
+          }
+         ],
+         "line": 464,
+         "code": "if Item(Index(List(data, \"nodes\")), SystemRoot) != nil {"
+        },
+        {
+         "t": "loop",
+         "in": "CheckUnits",
+         "c": "checkUnits, checkExecutionFlow",
+         "do": [
+          {
+           "t": "act",
+           "in": "CheckUnits",
+           "l": "Kształt list i przepływ funkcji",
+           "line": 477,
+           "code": "if err := check(ctx, body); err != nil {",
+           "s": [
+            6
+           ]
+          }
+         ],
+         "line": 475,
+         "code": "for _, check := range []func(context.Context, py.Dict) error{checkUnits, checkExecutionFlow} {"
+        },
+        {
+         "t": "call",
+         "in": "CheckUnits",
+         "l": "Reguły diagramów",
+         "to": "CheckUnitStyle",
+         "line": 491,
+         "code": "style, warns := CheckUnitStyle(ctx, body)",
+         "s": [
+          7
+         ]
+        },
+        {
+         "t": "act",
+         "in": "CheckUnitStyle",
+         "l": "Systemy, usługi, części i kod",
+         "line": 109,
+         "code": "for i, s := range Dicts(List(units, \"services\")) {"
+        },
+        {
+         "t": "act",
+         "in": "CheckUnitStyle",
+         "l": "Kroki: końce, af/bf, gałęzie, ramki",
+         "line": 264,
+         "code": "for i, sc := range Dicts(List(units, \"scenarios\")) {"
+        },
+        {
+         "t": "act",
+         "in": "CheckUnitStyle",
+         "l": "Logika: tory, węzły, to",
+         "line": 427,
+         "code": "walk(lpath+\".nodes\", Dicts(List(logic, \"nodes\")))"
+        },
+        {
+         "t": "end",
+         "in": "CheckUnits",
+         "l": "{ok, errors, warnings, kept}; nic nie zapisano",
+         "k": "ok",
+         "line": 504,
+         "code": "out := py.NewDict(\"ok\", len(errs) == 0, \"errors\", errs, \"warnings\", warns, \"note\", note)",
+         "s": [
+          8,
+          9
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 433,
+     "code": "if py.Truthy(arg(\"check_only\")) {"
+    },
+    {
+     "t": "call",
+     "in": "callTool",
+     "l": "Zapisz jako szkic",
+     "to": "ProposeUnits",
+     "line": 438,
+     "code": "return store.ProposeUnits(ctx, project, arg(\"units\"), actor, arg(\"reason\"), arg(\"expected_revision\"),",
+     "s": [
+      12
+     ]
+    },
+    {
+     "t": "act",
+     "in": "ProposeUnits",
+     "l": "Wczytaj mapę",
+     "line": 617,
+     "code": "data, err := MapData(ctx, projectID)",
+     "s": [
+      13
+     ]
+    },
+    {
+     "t": "if",
+     "in": "ProposeUnits",
+     "c": "jest expected_revision?",
+     "br": [
+      {
+       "g": "tak",
+       "do": []
+      },
+      {
+       "g": "nie",
+       "v": "Bez expected_revision",
+       "do": [
+        {
+         "t": "end",
+         "in": "ProposeUnits",
+         "l": "invalid: podaj expected_revision",
+         "k": "err",
+         "line": 628,
+         "code": "return nil, invalid(ctx, \"Give expected_revision: the revision get_units returned with the model you \"+",
+         "s": [
+          27
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 626,
+     "code": "if expected == nil {"
+    },
+    {
+     "t": "call",
+     "in": "ProposeUnits",
+     "l": "Dołóż brakujące części",
+     "to": "keepMissingParts",
+     "line": 632,
+     "code": "body, kept, err = keepMissingParts(ctx, body, data)",
+     "s": [
+      14
+     ]
+    },
+    {
+     "t": "call",
+     "in": "ProposeUnits",
+     "l": "Reguły diagramów",
+     "to": "CheckUnitStyle",
+     "line": 641,
+     "code": "styleErrs, warnings := CheckUnitStyle(ctx, body)",
+     "s": [
+      15
+     ]
+    },
+    {
+     "t": "if",
+     "in": "ProposeUnits",
+     "c": "są błędy?",
+     "br": [
+      {
+       "g": "nie",
+       "do": []
+      },
+      {
+       "g": "tak",
+       "v": "Model łamie reguły",
+       "do": [
+        {
+         "t": "end",
+         "in": "ProposeUnits",
+         "l": "styleRefusal: problemy ze ścieżkami",
+         "k": "err",
+         "line": 645,
+         "code": "return nil, styleRefusal(ctx, styleErrs)",
+         "s": [
+          28,
+          29
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 643,
+     "code": "if len(styleErrs) > 0 {"
+    },
+    {
+     "t": "act",
+     "in": "ProposeUnits",
+     "l": "Węzły i krawędzie mapy",
+     "line": 648,
+     "code": "nodes, edges, err := UnitsToElements(ctx, body)"
+    },
+    {
+     "t": "act",
+     "in": "ProposeUnits",
+     "l": "Operacje na Systemie mapy",
+     "line": 663,
+     "code": "ops := systemOperations(data, nodes, edges)",
+     "s": [
+      16
+     ]
+    },
+    {
+     "t": "if",
+     "in": "ProposeUnits",
+     "c": "brak operacji?",
+     "br": [
+      {
+       "g": "nie",
+       "do": []
+      },
+      {
+       "g": "tak",
+       "v": "Bez zmian",
+       "do": [
+        {
+         "t": "end",
+         "in": "ProposeUnits",
+         "l": "„The map already has this model”",
+         "k": "ok",
+         "line": 670,
+         "code": "out.Set(\"note\", t(ctx, \"The map already has this model; nothing to propose.\"))",
+         "s": [
+          30
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 665,
+     "code": "if len(ops) == 0 {"
+    },
+    {
+     "t": "call",
+     "in": "ProposeUnits",
+     "l": "Szkic mapy",
+     "to": "Propose",
+     "line": 680,
+     "code": "draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})",
+     "s": [
+      17
+     ]
+    },
+    {
+     "t": "act",
+     "in": "Propose",
+     "l": "INSERT versions, proposals",
+     "line": 356,
+     "code": "result, err = storeVersion(tx, item)",
+     "s": [
+      18
+     ]
+    },
+    {
+     "t": "if",
+     "in": "ProposeUnits",
+     "c": "approve?",
+     "br": [
+      {
+       "g": "tak",
+       "do": [
+        {
+         "t": "call",
+         "in": "ProposeUnits",
+         "l": "Zatwierdź od razu",
+         "to": "Decide",
+         "line": 687,
+         "code": "draft, err = Decide(ctx, draft.Value(\"id\"), draft.Value(\"version\"), \"approve\", actor,"
+        }
+       ]
+      },
+      {
+       "g": "nie",
+       "do": []
+      }
+     ],
+     "line": 685,
+     "code": "if approve {"
+    },
+    {
+     "t": "end",
+     "in": "ProposeUnits",
+     "l": "model + proposal {id, wersja, operacje}",
+     "k": "ok",
+     "line": 698,
+     "code": "out.Set(\"proposal\", py.NewDict(\"id\", draft.Value(\"id\"), \"version\", draft.Value(\"version\"),",
+     "s": [
+      19,
+      20
+     ]
+    }
+   ]
+  },
+  "podjecie": {
+   "lanes": [
+    {
+     "id": "Server",
+     "el": "srv/http#Server"
+    },
+    {
+     "id": "Authenticate",
+     "el": "srv/team#Authenticate"
+    },
+    {
+     "id": "callTool",
+     "el": "srv/mcp#callTool"
+    },
+    {
+     "id": "ClaimTask",
+     "el": "srv/zadania#ClaimTask"
+    },
+    {
+     "id": "Prerequisites",
+     "el": "srv/zadania#Prerequisites"
+    }
+   ],
+   "nodes": [
+    {
+     "t": "act",
+     "in": "Server",
+     "l": "Token z nagłówka Authorization",
+     "line": 647,
+     "code": "if strings.HasPrefix(auth, \"Bearer \") {",
+     "s": [
+      1
+     ]
+    },
+    {
+     "t": "call",
+     "in": "Server",
+     "l": "Uwierzytelnij agenta",
+     "to": "Authenticate",
+     "line": 650,
+     "code": "if member, err = team.Authenticate(ctx, auth[7:]); err != nil {",
+     "s": [
+      2
+     ]
+    },
+    {
+     "t": "act",
+     "in": "Authenticate",
+     "l": "Połączenie po skrócie tokenu",
+     "line": 451,
+     "code": "r, err := Connection(ctx, token)",
+     "s": [
+      3,
+      4
+     ]
+    },
+    {
+     "t": "if",
+     "in": "Authenticate",
+     "c": "ostatnie użycie dawniej niż SeenEvery?",
+     "br": [
+      {
+       "g": "tak",
+       "do": [
+        {
+         "t": "act",
+         "in": "Authenticate",
+         "l": "UPDATE members SET last_seen",
+         "line": 465,
+         "code": "_, err := tx.Exec(\"UPDATE members SET last_seen=? WHERE id=?\", store.Now(), r.Value(\"id\"))"
+        }
+       ]
+      },
+      {
+       "g": "nie",
+       "do": []
+      }
+     ],
+     "line": 462,
+     "code": "if stale {"
+    },
+    {
+     "t": "if",
+     "in": "Server",
+     "c": "jest aktywne połączenie?",
+     "br": [
+      {
+       "g": "tak",
+       "do": []
+      },
+      {
+       "g": "nie",
+       "v": "Odwołany token",
+       "do": [
+        {
+         "t": "end",
+         "in": "Server",
+         "l": "401 An agent token is required",
+         "k": "err",
+         "line": 657,
+         "code": "return failure(401, i18n.T(ctx, \"An agent token is required.\"), [2]string{\"WWW-Authenticate\", \"Bearer\"}), nil",
+         "s": [
+          15,
+          16
+         ]
+        }
+       ]
+      }
+     ],
+     "line": 655,
+     "code": "if member == nil {"
+    },
+    {
+     "t": "call",
+     "in": "Server",
+     "l": "JSON-RPC tools/call",
+     "to": "HandleHTTP",
+     "line": 670,
+     "code": "code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value(\"name\")), s.Origin, scope)",
+     "s": [
+      6
+     ]
+    },
+    {
+     "t": "call",
+     "in": "callTool",
+     "l": "claim_task",
+     "to": "ClaimTask",
+     "line": 513,
+     "code": "task, err := store.ClaimTask(ctx, project, arg(\"task_id\"), actor)",
+     "s": [
+      7
+     ]
+    },
+    {
+     "t": "tx",
+     "in": "ClaimTask",
+     "c": "transakcja zapisu (BEGIN IMMEDIATE): z dwóch agentów wygrywa jeden",
+     "do": [
+      {
+       "t": "act",
+       "in": "ClaimTask",
+       "l": "Wczytaj projekt",
+       "line": 868,
+       "code": "data, err := Project(tx, projectID)",
+       "s": [
+        8
+       ]
+      },
+      {
+       "t": "act",
+       "in": "ClaimTask",
+       "l": "Znajdź zadanie",
+       "line": 873,
+       "code": "task, err := Task(ctx, data, taskID)"
+      },
+      {
+       "t": "if",
+       "in": "ClaimTask",
+       "c": "już moje i w toku?",
+       "br": [
+        {
+         "g": "nie",
+         "do": []
+        },
+        {
+         "g": "tak",
+         "do": [
+          {
+           "t": "end",
+           "in": "ClaimTask",
+           "l": "zadanie bez zmian",
+           "k": "ok",
+           "line": 881,
+           "code": "result = task"
+          }
+         ]
+        }
+       ],
+       "line": 879,
+       "code": "if py.Equal(owner, actor) && task.Value(\"status\") == \"in_progress\" {"
+      },
+      {
+       "t": "if",
+       "in": "ClaimTask",
+       "c": "ma innego wykonawcę?",
+       "br": [
+        {
+         "g": "nie",
+         "do": []
+        },
+        {
+         "g": "tak",
+         "v": "Zajęte",
+         "do": [
+          {
+           "t": "end",
+           "in": "ClaimTask",
+           "l": "conflict: The task already has an assignee",
+           "k": "err",
+           "line": 887,
+           "code": "return conflict(ctx, \"The task already has an assignee: {name}.\", i18n.P{\"name\": owner})",
+           "s": [
+            17,
+            18
+           ]
+          }
+         ]
+        }
+       ],
+       "line": 885,
+       "code": "if owner != nil && owner != \"\" && !py.Equal(owner, actor) {"
+      },
+      {
+       "t": "if",
+       "in": "ClaimTask",
+       "c": "status = todo?",
+       "br": [
+        {
+         "g": "tak",
+         "do": []
+        },
+        {
+         "g": "nie",
+         "do": [
+          {
+           "t": "end",
+           "in": "ClaimTask",
+           "l": "conflict: not available to claim",
+           "k": "err",
+           "line": 892,
+           "code": "return conflict(ctx, \"The task is not available to claim.\")"
+          }
+         ]
+        }
+       ],
+       "line": 890,
+       "code": "if task.Value(\"status\") != \"todo\" {"
+      },
+      {
+       "t": "call",
+       "in": "ClaimTask",
+       "l": "Zależności zamknięte?",
+       "to": "Prerequisites",
+       "line": 895,
+       "code": "if err := Prerequisites(ctx, data, task); err != nil {",
+       "s": [
+        9
+       ]
+      },
+      {
+       "t": "act",
+       "in": "Prerequisites",
+       "l": "Zależności, które nie są zamknięte",
+       "line": 845,
+       "code": "for _, key := range StrList(task.Value(\"depends\")) {"
+      },
+      {
+       "t": "if",
+       "in": "Prerequisites",
+       "c": "są niezamknięte zależności?",
+       "br": [
+        {
+         "g": "nie",
+         "do": []
+        },
+        {
+         "g": "tak",
+         "v": "Niedokończone zależności",
+         "do": [
+          {
+           "t": "end",
+           "in": "Prerequisites",
+           "l": "conflict: Finish these tasks first",
+           "k": "err",
+           "line": 853,
+           "code": "return conflict(ctx, \"Finish these tasks first: {tasks}.\", i18n.P{\"tasks\": strings.Join(unfinished, \", \")})",
+           "s": [
+            19,
+            20
+           ]
+          }
+         ]
+        }
+       ],
+       "line": 851,
+       "code": "if len(unfinished) > 0 {"
+      },
+      {
+       "t": "if",
+       "in": "ClaimTask",
+       "c": "właściciel ustawił limit WIP?",
+       "br": [
+        {
+         "g": "tak",
+         "do": [
+          {
+           "t": "act",
+           "in": "ClaimTask",
+           "l": "Policz zadania w toku",
+           "line": 902,
+           "code": "for _, item := range Dicts(List(data, \"tasks\")) {"
+          },
+          {
+           "t": "if",
+           "in": "ClaimTask",
+           "c": "limit osiągnięty?",
+           "br": [
+            {
+             "g": "nie",
+             "do": []
+            },
+            {
+             "g": "tak",
+             "do": [
+              {
+               "t": "end",
+               "in": "ClaimTask",
+               "l": "conflict: limit zadań w toku",
+               "k": "err",
+               "line": 910,
+               "code": "return conflict(ctx, \"The owner set a limit of tasks in progress per assignee: {limit}. Yours: {tasks}. \"+"
+              }
+             ]
+            }
+           ],
+           "line": 908,
+           "code": "if l, ok := py.Number(limit); ok && float64(len(busy)) >= l {"
+          }
+         ]
+        },
+        {
+         "g": "nie",
+         "do": []
+        }
+       ],
+       "line": 899,
+       "code": "if limit := BoardSettings(data).Value(\"wip_per_owner\"); py.Truthy(limit) {"
+      },
+      {
+       "t": "loop",
+       "in": "ClaimTask",
+       "c": "dla każdej kotwicy zadania",
+       "do": [
+        {
+         "t": "act",
+         "in": "ClaimTask",
+         "l": "Założenia elementu i otoczenia",
+         "line": 929,
+         "code": "rules.Set(key, elementAssumptions(data, key, element))",
+         "s": [
+          10
+         ]
+        }
+       ],
+       "line": 920,
+       "code": "for _, anchor := range StrList(task.Value(\"anchors\")) {"
+      },
+      {
+       "t": "act",
+       "in": "ClaimTask",
+       "l": "owner = agent, status in_progress",
+       "line": 934,
+       "code": "task.Set(\"owner\", actor)"
+      },
+      {
+       "t": "act",
+       "in": "ClaimTask",
+       "l": "claimed_revision i claimed_assumptions",
+       "line": 938,
+       "code": "task.Set(\"claimed_revision\", data.Value(\"revision\"))",
+       "s": [
+        10
+       ]
+      },
+      {
+       "t": "act",
+       "in": "ClaimTask",
+       "l": "Historia: task_claimed",
+       "line": 941,
+       "code": "History(data, \"task_claimed\", actor, \"task_id\", taskID)"
+      },
+      {
+       "t": "act",
+       "in": "ClaimTask",
+       "l": "Zapisz dokument projektu",
+       "line": 943,
+       "code": "if err := Save(tx, data); err != nil {",
+       "s": [
+        11
+       ]
+      }
+     ],
+     "line": 866,
+     "code": "err := Transaction(ctx, true, func(tx *Tx) error {"
+    },
+    {
+     "t": "end",
+     "in": "callTool",
+     "l": "zadanie z planem",
+     "k": "ok",
+     "line": 518,
+     "code": "return withTaskPlan(ctx, project, task, task)",
+     "s": [
+      12,
+      13,
+      14
+     ]
+    }
+   ]
+  }
+ },
+ "code": {
+  "srv/http": [
+   {
+    "id": "Server",
+    "n": "Server",
+    "k": "class",
+    "d": "Serwer HTTP: trasy, właściciel (bez Authorization) i agenci (token).",
+    "file": "internal/server/server.go",
+    "line": 56,
+    "m": [
+     {
+      "n": "Init",
+      "sig": "Init(ctx) error",
+      "line": 101
+     },
+     {
+      "n": "ServeHTTP",
+      "sig": "ServeHTTP(w, r)",
+      "line": 328
+     },
+     {
+      "n": "local",
+      "sig": "local(ctx, r)",
+      "line": 416
+     },
+     {
+      "n": "route",
+      "sig": "route(ctx, r, post) (*answer, error)",
+      "line": 430
+     },
+     {
+      "n": "units",
+      "sig": "units(ctx, r, project, q) (*answer, error)",
+      "line": 582
+     },
+     {
+      "n": "mcp",
+      "sig": "mcp(ctx, r, post) (*answer, error)",
+      "line": 640
+     },
+     {
+      "n": "state",
+      "sig": "state(ctx, r, q) (*answer, error)",
+      "line": 880
+     },
+     {
+      "n": "hook",
+      "sig": "hook(ctx, r, path, q, d) (*answer, error)",
+      "line": 1007
+     },
+     {
+      "n": "post",
+      "sig": "post(ctx, path, q, d) (*answer, error)",
+      "line": 1048
+     },
+     {
+      "n": "task",
+      "sig": "task(ctx, d) (any, error)",
+      "line": 1152
+     }
+    ]
+   }
+  ],
+  "srv/mcp": [
+   {
+    "id": "callTool",
+    "n": "callTool",
+    "k": "func",
+    "d": "Jedno narzędzie: get_rules, claim_task, propose_map_change, put_units…",
+    "file": "internal/mcp/mcp.go",
+    "line": 362,
+    "m": [
+     {
+      "n": "callTool",
+      "sig": "callTool(ctx, name, a, actor, baseURL, scope) (any, error)",
+      "line": 362
+     }
+    ]
+   }
+  ],
+  "srv/team": [
+   {
+    "id": "Authenticate",
+    "n": "Authenticate",
+    "k": "func",
+    "d": "Aktywne połączenie agenta dla tokenu, albo nic.",
+    "file": "internal/team/members.go",
+    "line": 449,
+    "m": [
+     {
+      "n": "Authenticate",
+      "sig": "Authenticate(ctx, token) (py.Dict, error)",
+      "line": 449
+     }
+    ]
+   }
+  ],
+  "srv/szkice": [
+   {
+    "id": "Propose",
+    "n": "Propose",
+    "k": "func",
+    "d": "Szkic albo jego nowa wersja na rewizji bazowej.",
+    "file": "internal/store/proposals.go",
+    "line": 284,
+    "m": [
+     {
+      "n": "Propose",
+      "sig": "Propose(ctx, projectID, baseRevision, operations, author, reason, opts) (py.Dict, error)",
+      "line": 284
+     }
+    ]
+   }
+  ],
+  "srv/model": [
+   {
+    "id": "ProposeUnits",
+    "n": "ProposeUnits",
+    "k": "func",
+    "d": "Cały model jako szkic mapy (put_units).",
+    "file": "internal/store/system.go",
+    "line": 605,
+    "m": [
+     {
+      "n": "ProposeUnits",
+      "sig": "ProposeUnits(ctx, projectID, units, actor, reason, expected, approve) (py.Dict, error)",
+      "line": 605
+     }
+    ]
+   },
+   {
+    "id": "CheckUnits",
+    "n": "CheckUnits",
+    "k": "func",
+    "d": "Sprawdzenie modelu bez zapisu (check_only).",
+    "file": "internal/store/unitstyle.go",
+    "line": 451,
+    "m": [
+     {
+      "n": "CheckUnits",
+      "sig": "CheckUnits(ctx, projectID, units) (py.Dict, error)",
+      "line": 451
+     }
+    ]
+   },
+   {
+    "id": "CheckUnitStyle",
+    "n": "CheckUnitStyle",
+    "k": "func",
+    "d": "Reguły diagramów Systemu: błędy i ostrzeżenia ze ścieżką pola.",
+    "file": "internal/store/unitstyle.go",
+    "line": 82,
+    "m": [
+     {
+      "n": "CheckUnitStyle",
+      "sig": "CheckUnitStyle(ctx, units) (errs, warns []any)",
+      "line": 82
+     }
+    ]
+   }
+  ],
+  "srv/zadania": [
+   {
+    "id": "ClaimTask",
+    "n": "ClaimTask",
+    "k": "func",
+    "d": "Agent zostaje wykonawcą i zaczyna zadanie.",
+    "file": "internal/store/tasks.go",
+    "line": 860,
+    "m": [
+     {
+      "n": "ClaimTask",
+      "sig": "ClaimTask(ctx, projectID, taskID, actor) (py.Dict, error)",
+      "line": 860
+     }
+    ]
+   },
+   {
+    "id": "Prerequisites",
+    "n": "Prerequisites",
+    "k": "func",
+    "d": "Zadania, od których zależy, muszą być zamknięte.",
+    "file": "internal/store/tasks.go",
+    "line": 841,
+    "m": [
+     {
+      "n": "Prerequisites",
+      "sig": "Prerequisites(ctx, data, task) error",
+      "line": 841
+     }
+    ]
+   }
+  ]
+ }
+}

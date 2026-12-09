@@ -80,11 +80,12 @@ type frame struct {
 }
 
 type ctx struct {
-	fn    *Ann
-	stack []frame
-	vars  map[string]string // the values of the error being handled, for the labels of a handler
-	up    *[]int            // the steps of the handler's nodes that give none, in order
-	depth int
+	scenario string
+	fn       *Ann
+	stack    []frame
+	vars     map[string]string // the values of the error being handled, for the labels of a handler
+	up       *[]int            // the steps of the handler's nodes that give none, in order
+	depth    int
 }
 
 // Generate reads the annotations of the files and builds the logic of every scenario a `@logic fn ... start=ID` opens.
@@ -135,7 +136,7 @@ func Generate(files []File, elements Elements) Result {
 			}
 			g.lanes, g.laneFile = nil, map[string]string{}
 			fn.used = true
-			nodes, _ := g.list(fn.Kids, ctx{fn: fn})
+			nodes, _ := g.list(fn.Kids, ctx{scenario: id, fn: fn})
 			res.Scenarios[id] = Logic{Lanes: g.lanes, Nodes: nonNil(nodes)}
 		}
 	}
@@ -226,6 +227,9 @@ func (g *gen) base(a *Ann, c ctx, t string) Node {
 func (g *gen) list(items []*Ann, c ctx) ([]Node, bool) {
 	var out []Node
 	for _, a := range items {
+		if only := splitList(a.KV["only"]); len(only) > 0 && !contains(only, c.scenario) {
+			continue // an annotation of another scenario, in a function several scenarios pass
+		}
 		a.used = true
 		switch a.Kind {
 		case "act":
@@ -234,18 +238,20 @@ func (g *gen) list(items []*Ann, c ctx) ([]Node, bool) {
 			n := g.base(a, c, "call")
 			n.To = a.Target
 			out = append(out, n)
-			target := g.fns[a.Target]
+			// into: the function whose logic follows, when the line calls it through a wrapper not drawn
+			into := or(a.KV["into"], a.Target)
+			target := g.fns[into]
 			switch {
 			case a.Target == "":
 				g.probs = append(g.probs, Problem{a.File, a.Line, true, "call without a target (-> Class.method)"})
-			case target == nil:
-				g.probs = append(g.probs, Problem{a.File, a.Line, true, "call of " + a.Target + ", which no @logic fn names"})
+			case target == nil || into == "none":
+				// a call of a function without @logic fn (or with into=none) is drawn without its inside
 			case c.depth > 32:
 				g.probs = append(g.probs, Problem{a.File, a.Line, true, "calls nested deeper than 32: a cycle?"})
 			default:
 				target.used = true
 				stack := append(append([]frame{}, c.stack...), frame{c.fn, a.Catch})
-				sub, ended := g.list(target.Kids, ctx{fn: target, stack: stack, vars: c.vars, up: c.up, depth: c.depth + 1})
+				sub, ended := g.list(target.Kids, ctx{scenario: c.scenario, fn: target, stack: stack, vars: c.vars, up: c.up, depth: c.depth + 1})
 				out = append(out, sub...)
 				if ended {
 					return out, true
@@ -310,13 +316,22 @@ func (g *gen) unwind(c ctx, vars map[string]string, up *[]int) []Node {
 			continue
 		}
 		f.catch.used = true
-		sub, ended := g.list(f.catch.Kids, ctx{fn: f.fn, stack: c.stack[:i], vars: vars, up: up, depth: c.depth + 1})
+		sub, ended := g.list(f.catch.Kids, ctx{scenario: c.scenario, fn: f.fn, stack: c.stack[:i], vars: vars, up: up, depth: c.depth + 1})
 		out = append(out, sub...)
 		if ended {
 			break
 		}
 	}
 	return out
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 func or(a, b string) string {

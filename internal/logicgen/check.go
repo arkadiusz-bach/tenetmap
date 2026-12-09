@@ -11,8 +11,9 @@ import (
 	"strings"
 )
 
-// ReadTree reads the text files under root that hold @logic, skipping .git, node_modules and the like.
-func ReadTree(root string) ([]File, error) {
+// ReadTree reads the text files under root that hold @logic, skipping .git, node_modules and the like. With include
+// (paths relative to root, a file or a folder each) it reads only those.
+func ReadTree(root string, include ...string) ([]File, error) {
 	var files []File
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -39,7 +40,20 @@ func ReadTree(root string) ([]File, error) {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
-		files = append(files, File{Path: filepath.ToSlash(rel), Text: string(b)})
+		rel = filepath.ToSlash(rel)
+		if len(include) > 0 {
+			in := false
+			for _, p := range include {
+				p = strings.TrimSuffix(filepath.ToSlash(p), "/")
+				if rel == p || strings.HasPrefix(rel, p+"/") {
+					in = true
+				}
+			}
+			if !in {
+				return nil
+			}
+		}
+		files = append(files, File{Path: rel, Text: string(b)})
 		return nil
 	})
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
@@ -195,7 +209,8 @@ func Unannotated(files []File) []Problem {
 			anchored[a.Anchor] = true
 		}
 		for _, fn := range top {
-			if fn.Kind != "fn" || fn.Anchor == 0 {
+			// partial: a function only some of whose branches belong to scenarios (a dispatcher, a long checker)
+			if fn.Kind != "fn" || fn.Anchor == 0 || fn.KV["partial"] == "true" || contains(fn.Words, "partial") {
 				continue
 			}
 			base := indentOf(lines[fn.Anchor-1])
@@ -241,7 +256,8 @@ func passesOn(lines []string, i int) bool {
 		}
 		body++
 		low := strings.ToLower(t)
-		if !(strings.HasPrefix(low, "return") && strings.Contains(low, "err") || strings.HasPrefix(low, "raise") || strings.HasPrefix(low, "throw")) {
+		if !(strings.HasPrefix(low, "return") && strings.Contains(low, "err") || strings.HasPrefix(low, "raise") ||
+			strings.HasPrefix(low, "throw") || low == "continue" || low == "break") {
 			return false
 		}
 	}

@@ -248,7 +248,6 @@ func Lonely() {}
 	for _, want := range []string{
 		"x.go:5: error: orphaned annotation",
 		"x.go:10: error: drift: the line 11 no longer calls Load",
-		"x.go:12: error: call of Repo.Missing, which no @logic fn names",
 		"x.go:22: error: @logic: unknown kind \"bogus\"",
 		"x.go:23: error: else without an if",
 		"x.go:29: warning: fn Lonely.Fn is reached by no scenario",
@@ -260,5 +259,42 @@ func Lonely() {}
 	}
 	if strings.Contains(text, "x.go:17:") {
 		t.Errorf("an if that only passes the error on is not a branch:\n%s", text)
+	}
+}
+
+// Tenetmap's own code carries annotations for two scenarios of its model (examples/system-models/tenetmap): an agent
+// writes a model with put_units, an agent claims a task over MCP. They stay without problems and name known code.
+func TestTenetmapAnnotations(t *testing.T) {
+	files, err := ReadTree("../..", "internal", "cmd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var code []File
+	for _, f := range files {
+		if !strings.HasSuffix(f.Path, "_test.go") {
+			code = append(code, f)
+		}
+	}
+	els, _, err := ReadModel("../../examples/system-models/tenetmap/units.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := Generate(code, els)
+	if len(res.Problems) > 0 {
+		t.Fatalf("problems: %v", res.Problems)
+	}
+	if w := Unannotated(code); len(w) > 0 {
+		t.Fatalf("branches without annotations: %v", w)
+	}
+	for id, want := range map[string]string{"model": "srv/mcp#callTool", "podjecie": "srv/http#Server"} {
+		lanes := res.Scenarios[id].Lanes
+		if len(lanes) == 0 || lanes[0].El != want {
+			t.Fatalf("%s: lanes %+v", id, lanes)
+		}
+		for _, l := range lanes {
+			if l.El == "" {
+				t.Errorf("%s: lane %s names no element of the model", id, l.ID)
+			}
+		}
 	}
 }

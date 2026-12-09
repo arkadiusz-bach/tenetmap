@@ -1,5 +1,5 @@
 // Package logicgen generates the logic of a scenario (the view Logic of the scenario map, src/scenarioLogic.mjs) from
-// @logic annotations in comments of the code, and checks that the annotations and the stored logic still match the code.
+// annotations @logic in comments of the code, and checks that the annotations and the stored logic still match the code.
 //
 // The annotations do not depend on the language: the scanner reads only comments (//, #, --, /* */, ;, %, ' and <!--),
 // and takes the structure of the logic from the indentation of the annotations, never from a parser of the language.
@@ -157,11 +157,20 @@ func (a *Ann) parse(text string) error {
 	if len(toks) == 0 {
 		return fmt.Errorf("no kind after @logic")
 	}
-	a.Kind = toks[0]
+	// "ignore: the reason" — a colon after the kind starts free text, kept as the reason
+	a.Kind = strings.TrimSuffix(toks[0], ":")
 	if !kinds[a.Kind] {
 		return fmt.Errorf("unknown kind %q", a.Kind)
 	}
 	a.KV = map[string]string{}
+	if a.Kind == "ignore" || strings.HasSuffix(toks[0], ":") {
+		_, a.Label, _ = strings.Cut(text, toks[0])
+		a.Label = strings.TrimSpace(a.Label)
+		if a.Kind == "ignore" {
+			return nil
+		}
+		toks = toks[:1]
+	}
 	for i := 1; i < len(toks); i++ {
 		t := toks[i]
 		switch {
@@ -247,12 +256,31 @@ func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
 		all = append(all, a)
 	}
 
+	// scopeEnd is the first line of code after the anchor indented no deeper than the anchor's line: where the block
+	// the anchor opens ends (a closing brace, an else, a case, a dedent). An annotation at or after it no longer
+	// belongs to the container, however deep it is indented.
+	scopeEnd := func(anchor int) int {
+		if anchor == 0 {
+			return 0
+		}
+		base := indentOf(lines[anchor-1])
+		for j := anchor; j < len(lines); j++ {
+			if strings.TrimSpace(lines[j]) == "" || isComment(lines[j]) {
+				continue
+			}
+			if indentOf(lines[j]) <= base {
+				return j + 1
+			}
+		}
+		return len(lines) + 1
+	}
 	type frame struct {
 		ann    *Ann
 		list   *[]*Ann
 		indent int
+		end    int // the line the block ends at; 0 for the top
 	}
-	stack := []frame{{nil, &top, -1}}
+	stack := []frame{{nil, &top, -1, 0}}
 	fnOf := func() *Ann {
 		for i := len(stack) - 1; i >= 0; i-- {
 			if a := stack[i].ann; a != nil && a.Kind == "fn" {
@@ -272,9 +300,10 @@ func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
 				continue
 			}
 			stack[len(stack)-1].list = &top.ann.Else
+			stack[len(stack)-1].end = scopeEnd(a.Anchor)
 			continue
 		}
-		for len(stack) > 1 && stack[len(stack)-1].indent >= a.Indent {
+		for len(stack) > 1 && (stack[len(stack)-1].indent >= a.Indent || a.Line >= stack[len(stack)-1].end) {
 			stack = stack[:len(stack)-1]
 		}
 		if a.Kind != "fn" {
@@ -304,7 +333,7 @@ func scan(f File) (top []*Ann, all []*Ann, probs []Problem) {
 		}
 		*parent.list = append(*parent.list, a)
 		if containers[a.Kind] {
-			stack = append(stack, frame{a, &a.Kids, a.Indent})
+			stack = append(stack, frame{a, &a.Kids, a.Indent, scopeEnd(a.Anchor)})
 		}
 	}
 	return top, all, probs

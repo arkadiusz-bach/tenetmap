@@ -78,6 +78,7 @@ type styleCode struct{ methods map[string]bool }
 // CheckUnitStyle checks the model against the rules of the System diagrams. It answers the errors, which refuse the
 // model, and the warnings, each {path, message}: path names the field ("scenarios[4].steps[7].b"), message says what
 // is wrong in the language of the request.
+// @logic fn CheckUnitStyle partial
 func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 	if !usesScenarioMap(units) {
 		return nil, nil
@@ -104,6 +105,7 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 			styleWarn(path+".d", "System {id} has no description d.", i18n.P{"id": id})
 		}
 	}
+	// @logic act "Systemy, usługi, części i kod"
 	for i, s := range Dicts(List(units, "services")) {
 		path := styleAt("services", i)
 		id := Str(s, "id")
@@ -258,6 +260,7 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 		}
 	}
 
+	// @logic act "Kroki: końce, af/bf, gałęzie, ramki"
 	for i, sc := range Dicts(List(units, "scenarios")) {
 		path := styleAt("scenarios", i)
 		id := Str(sc, "id")
@@ -420,6 +423,7 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 				}
 			}
 		}
+		// @logic act "Logika: tory, węzły, to"
 		walk(lpath+".nodes", Dicts(List(logic, "nodes")))
 	}
 	return errs, warns
@@ -443,6 +447,7 @@ func styleRefusal(ctx context.Context, errs []any) error {
 // CheckUnits checks a whole model as put_units would take it, without writing anything: merged with the System of
 // the project's map as put_units merges it (the parts left out stay, named in kept), then the shape of the lists, the
 // flow of the functions and the rules of the System diagrams. ok is false when put_units would refuse it.
+// @logic fn CheckUnits partial
 func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, error) {
 	body, ok := units.(py.Dict)
 	if !ok {
@@ -450,11 +455,14 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 	}
 	var errs, kept []any
 	if projectID != "" {
+		// @logic act "Wczytaj mapę" s=4
 		data, err := MapData(ctx, projectID)
 		if err != nil {
 			return nil, err
 		}
+		// @logic if "mapa ma System?"
 		if Item(Index(List(data, "nodes")), SystemRoot) != nil {
+			// @logic call "Dołóż brakujące części" -> keepMissingParts s=5
 			merged, left, err := keepMissingParts(ctx, body, data)
 			if err != nil {
 				errs = append(errs, py.NewDict("path", "", "message", err.Error()))
@@ -463,7 +471,9 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 			}
 		}
 	}
+	// @logic loop "checkUnits, checkExecutionFlow"
 	for _, check := range []func(context.Context, py.Dict) error{checkUnits, checkExecutionFlow} {
+		// @logic act "Kształt list i przepływ funkcji" s=6
 		if err := check(ctx, body); err != nil {
 			errs = append(errs, py.NewDict("path", "", "message", err.Error()))
 		}
@@ -477,6 +487,7 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 		errs = append(errs, py.NewDict("path", "", "message",
 			t(ctx, "The model of services is larger than {limit} bytes.", i18n.P{"limit": UnitsMaxBytes})))
 	}
+	// @logic call "Reguły diagramów" -> CheckUnitStyle s=7
 	style, warns := CheckUnitStyle(ctx, body)
 	errs = append(errs, style...)
 	if errs == nil {
@@ -489,6 +500,7 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 	if len(errs) > 0 {
 		note = t(ctx, "Nothing was written. put_units would refuse this model: fix the errors, each at its path.")
 	}
+	// @logic end ok "{ok, errors, warnings, kept}; nic nie zapisano" s=8,9
 	out := py.NewDict("ok", len(errs) == 0, "errors", errs, "warnings", warns, "note", note)
 	if len(kept) > 0 {
 		out.Set("kept", kept)

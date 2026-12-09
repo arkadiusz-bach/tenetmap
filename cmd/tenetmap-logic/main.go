@@ -1,8 +1,8 @@
 // Command tenetmap-logic generates the logic of scenarios (the view Logic of the scenario map) from @logic annotations
 // in the code of any language, and checks that the annotations and the stored logic still match the code.
 //
-//	tenetmap-logic gen   --root DIR [--model UNITS.json] [--out FILE]
-//	tenetmap-logic check --root DIR [--model UNITS.json] [--strict]
+//	tenetmap-logic gen   --root DIR [--include P,…] [--no-tests] [--model UNITS.json] [--out FILE]
+//	tenetmap-logic check --root DIR [--include P,…] [--no-tests] [--model UNITS.json] [--strict]
 //
 // gen prints {scenarios: {ID: {lanes, nodes}}, symbols: {Class.method: {file, line}}}; the lines are counted from the
 // code on each run. check reports the problems of the annotations, the branches no annotation stands for and, with a
@@ -15,6 +15,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path"
+	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/logicgen"
 )
@@ -33,10 +35,28 @@ func run(args []string) int {
 	modelPath := fs.String("model", "", "a units model: names the lanes' elements and, for check, stores the logic to compare")
 	out := fs.String("out", "", "gen: the output file (default: standard output)")
 	strict := fs.Bool("strict", false, "check: fail on warnings too")
+	include := fs.String("include", "", "comma-separated files or folders under the root to read (default: all)")
+	noTests := fs.Bool("no-tests", false, "skip test files (*_test.*, *.test.*, test_*)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
-	files, err := logicgen.ReadTree(*root)
+	var only []string
+	for _, p := range strings.Split(*include, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			only = append(only, p)
+		}
+	}
+	files, err := logicgen.ReadTree(*root, only...)
+	if *noTests {
+		kept := files[:0]
+		for _, f := range files {
+			base := path.Base(f.Path)
+			if !strings.Contains(base, "_test.") && !strings.Contains(base, ".test.") && !strings.HasPrefix(base, "test_") {
+				kept = append(kept, f)
+			}
+		}
+		files = kept
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
