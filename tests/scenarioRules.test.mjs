@@ -180,3 +180,15 @@ test('zs-stan-w-adresie: the scenario, variant, step, view, level and surroundin
   const steps = codeSteps(ix, variantSteps(scenario('zamowienie'), 'err:Brak towaru'));
   assert.ok(steps.every((s) => Number.isInteger(s.i)));
 });
+
+test('zs-wzorzec: the test shop, the pattern agents get, keeps no places and describes every element', () => {
+  assert.notEqual(shop.layout, 'manual');
+  for (const s of shop.services) {
+    for (const k of ['x', 'y', 'w', 'h']) assert.ok(!(k in s), s.id + ' keeps ' + k);
+    assert.ok(s.d && ['person', 'ext', 'cont'].includes(s.c4), s.id);
+    for (const p of s.parts || []) assert.ok(p.d, s.id + '/' + p.id);
+  }
+  for (const sc of shop.scenarios) assert.ok(sc.d && sc.steps.length > 0, sc.id);
+  const go = readFileSync(new URL('../internal/store/unitstyle.go', import.meta.url), 'utf8');
+  assert.ok(go.includes('func CheckUnitStyle'), 'the server checks the rules');
+});
