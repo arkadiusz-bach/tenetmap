@@ -110,7 +110,9 @@ func Check(files []File, m *Model, read func(file string) ([]byte, error)) Repor
 			res.Defs, p = DefsFrom(read, m.Code)
 			probs = append(probs, p...)
 		}
-		probs = append(probs, Drift(res, m.Stored)...)
+		if m.Stored != nil { // nil: the logic is being generated to replace it (logic_generate), not compared
+			probs = append(probs, Drift(res, m.Stored)...)
+		}
 		probs = append(probs, MissingSteps(res, m.Steps)...)
 	}
 	return report(len(files), res, probs)

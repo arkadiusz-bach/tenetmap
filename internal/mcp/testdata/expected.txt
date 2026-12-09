@@ -490,6 +490,90 @@
       }
      },
      {
+      "name": "logic_generate",
+      "description": "Generate the logic of the project's scenarios (the view Logic) from the @logic annotations in the code of its GitHub repositories, and send it as a draft of the map for a person to approve. The server reads the code at a branch or commit, read-only, and never runs it. Give task_id after a push to the task's branch: the draft of that task gets a new version, and the answer lists the scenarios and nodes that differ from the map (diff). Without task_id it reads repo at ref (default: main). Errors in the annotations, or a model that breaks the rules of the System (model_check), give no draft: the problems name file, line, column and a hint. dry_run: true saves nothing.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string",
+         "description": "The task whose branch is read: each repository of the project at the task's branch where the task has one there, and at its main branch elsewhere."
+        },
+        "repo": {
+         "type": "string",
+         "description": "Without task_id: the repository (owner/name) read at ref; the other repositories of the project are read at their main branch."
+        },
+        "ref": {
+         "type": "string",
+         "description": "The branch, tag or commit of repo (default: the repository's main branch)."
+        },
+        "include": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 50,
+         "description": "Folders or files of the repositories to read (e.g. [\"internal\", \"cmd\"]); default: those of the project's last run, or everything. Test files, dependencies and builds are never read."
+        },
+        "dry_run": {
+         "type": "boolean",
+         "description": "true: generate and compare, save nothing."
+        }
+       },
+       "required": [
+        "project_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": false,
+       "openWorldHint": true
+      }
+     },
+     {
+      "name": "logic_check",
+      "description": "Check the @logic annotations of the project's code on GitHub as logic_generate reads them, without saving anything: every problem with file, line, column and hint (up to 200), the generated logic of the scenarios that differ from the map, the diff and the rules of the System for the merged model. Same arguments as logic_generate.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string",
+         "description": "The task whose branch is read: each repository of the project at the task's branch where the task has one there, and at its main branch elsewhere."
+        },
+        "repo": {
+         "type": "string",
+         "description": "Without task_id: the repository (owner/name) read at ref; the other repositories of the project are read at their main branch."
+        },
+        "ref": {
+         "type": "string",
+         "description": "The branch, tag or commit of repo (default: the repository's main branch)."
+        },
+        "include": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 50,
+         "description": "Folders or files of the repositories to read (e.g. [\"internal\", \"cmd\"]); default: those of the project's last run, or everything. Test files, dependencies and builds are never read."
+        }
+       },
+       "required": [
+        "project_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": true,
+       "openWorldHint": true
+      }
+     },
+     {
       "name": "get_units_example",
       "description": "Read the example of the System diagrams: the model of the test shop (Sklep testowy) with the checklist an agent follows and the JSON schema of the fields the scenario map draws (systems, C4 roles, parts with code, scenarios with steps, error branches, frames and logic). Write a model in the same style; put_units checks these rules. Without scenario it gives the checklist, the schema, the services and one scenario; scenario gives another of the listed scenarios.",
       "inputSchema": {
@@ -872,6 +956,18 @@
           "type": "string"
          },
          "maxItems": 20
+        },
+        "repo": {
+         "type": "string",
+         "description": "The repository of the project the task's change is made in (owner/name); may be left out when the project has one repository."
+        },
+        "branch": {
+         "type": "string",
+         "description": "The git branch the task's change is made on. Every task that changes anything in a repository (code, tests, documentation, comments) has one."
+        },
+        "no_code": {
+         "type": "boolean",
+         "description": "true: the task changes nothing in a repository (a decision, a review), so it needs no branch."
         }
        },
        "required": [
@@ -887,7 +983,7 @@
      },
      {
       "name": "claim_task",
-      "description": "Atomically claim available work as the authenticated agent. Wait for success before starting work. If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. Retrying an in-progress claim with the same agent token returns the existing assignment.",
+      "description": "Atomically claim available work as the authenticated agent. Wait for success before starting work. If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. Retrying an in-progress claim with the same agent token returns the existing assignment. In a project with repositories give the branch of the task's change (repo, branch), or no_code: true for a task that changes nothing in a repository; a task without either is not started.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -896,6 +992,18 @@
         },
         "task_id": {
          "type": "string"
+        },
+        "repo": {
+         "type": "string",
+         "description": "The repository of the project the task's change is made in (owner/name); may be left out when the project has one repository."
+        },
+        "branch": {
+         "type": "string",
+         "description": "The git branch the task's change is made on. Every task that changes anything in a repository (code, tests, documentation, comments) has one."
+        },
+        "no_code": {
+         "type": "boolean",
+         "description": "true: the task changes nothing in a repository (a decision, a review), so it needs no branch."
         }
        },
        "required": [
@@ -911,7 +1019,7 @@
      },
      {
       "name": "update_task",
-      "description": "Update your task's status or progress note. Keep the status true while you work: blocked marks it as stuck (say why in note), in_progress resumes it, todo hands the task back. Submit results with record_result; only a human marks a task done. Every change is kept in the task history.",
+      "description": "Update your task's status or progress note. Keep the status true while you work: blocked marks it as stuck (say why in note), in_progress resumes it, todo hands the task back. Submit results with record_result; only a human marks a task done. Every change is kept in the task history. repo and branch name the branch of the task's change (one per repository); no_code: true says it changes nothing in a repository.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -931,6 +1039,18 @@
         },
         "note": {
          "type": "string"
+        },
+        "repo": {
+         "type": "string",
+         "description": "The repository of the project the task's change is made in (owner/name); may be left out when the project has one repository."
+        },
+        "branch": {
+         "type": "string",
+         "description": "The git branch the task's change is made on. Every task that changes anything in a repository (code, tests, documentation, comments) has one."
+        },
+        "no_code": {
+         "type": "boolean",
+         "description": "true: the task changes nothing in a repository (a decision, a review), so it needs no branch."
         }
        },
        "required": [
@@ -1151,7 +1271,7 @@
          },
          "required": [],
          "additionalProperties": false,
-         "description": "What changed in the code, for the owner and the reviewer: commits (lines \"<short sha> <subject>\"), pull_request (its address) and summary (what the diff does, the tests you ran and how they ended)."
+         "description": "What changed in the code, for the owner and the reviewer: commits (lines \"<short sha> <subject>\"), pull_request (its address) and summary (what the diff does, the tests you ran and how they ended). Commits need the task's branch (claim_task or update_task with repo and branch); the first commit becomes the newest commit of the branch, or with several repositories each line \"owner/name@sha Subject\" of its repository."
         }
        },
        "required": [
@@ -4727,6 +4847,90 @@
       }
      },
      {
+      "name": "logic_generate",
+      "description": "Generate the logic of the project's scenarios (the view Logic) from the @logic annotations in the code of its GitHub repositories, and send it as a draft of the map for a person to approve. The server reads the code at a branch or commit, read-only, and never runs it. Give task_id after a push to the task's branch: the draft of that task gets a new version, and the answer lists the scenarios and nodes that differ from the map (diff). Without task_id it reads repo at ref (default: main). Errors in the annotations, or a model that breaks the rules of the System (model_check), give no draft: the problems name file, line, column and a hint. dry_run: true saves nothing.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string",
+         "description": "The task whose branch is read: each repository of the project at the task's branch where the task has one there, and at its main branch elsewhere."
+        },
+        "repo": {
+         "type": "string",
+         "description": "Without task_id: the repository (owner/name) read at ref; the other repositories of the project are read at their main branch."
+        },
+        "ref": {
+         "type": "string",
+         "description": "The branch, tag or commit of repo (default: the repository's main branch)."
+        },
+        "include": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 50,
+         "description": "Folders or files of the repositories to read (e.g. [\"internal\", \"cmd\"]); default: those of the project's last run, or everything. Test files, dependencies and builds are never read."
+        },
+        "dry_run": {
+         "type": "boolean",
+         "description": "true: generate and compare, save nothing."
+        }
+       },
+       "required": [
+        "project_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": false,
+       "openWorldHint": true
+      }
+     },
+     {
+      "name": "logic_check",
+      "description": "Check the @logic annotations of the project's code on GitHub as logic_generate reads them, without saving anything: every problem with file, line, column and hint (up to 200), the generated logic of the scenarios that differ from the map, the diff and the rules of the System for the merged model. Same arguments as logic_generate.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string",
+         "description": "The task whose branch is read: each repository of the project at the task's branch where the task has one there, and at its main branch elsewhere."
+        },
+        "repo": {
+         "type": "string",
+         "description": "Without task_id: the repository (owner/name) read at ref; the other repositories of the project are read at their main branch."
+        },
+        "ref": {
+         "type": "string",
+         "description": "The branch, tag or commit of repo (default: the repository's main branch)."
+        },
+        "include": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 50,
+         "description": "Folders or files of the repositories to read (e.g. [\"internal\", \"cmd\"]); default: those of the project's last run, or everything. Test files, dependencies and builds are never read."
+        }
+       },
+       "required": [
+        "project_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": true,
+       "openWorldHint": true
+      }
+     },
+     {
       "name": "get_units_example",
       "description": "Read the example of the System diagrams: the model of the test shop (Sklep testowy) with the checklist an agent follows and the JSON schema of the fields the scenario map draws (systems, C4 roles, parts with code, scenarios with steps, error branches, frames and logic). Write a model in the same style; put_units checks these rules. Without scenario it gives the checklist, the schema, the services and one scenario; scenario gives another of the listed scenarios.",
       "inputSchema": {
@@ -5109,6 +5313,18 @@
           "type": "string"
          },
          "maxItems": 20
+        },
+        "repo": {
+         "type": "string",
+         "description": "The repository of the project the task's change is made in (owner/name); may be left out when the project has one repository."
+        },
+        "branch": {
+         "type": "string",
+         "description": "The git branch the task's change is made on. Every task that changes anything in a repository (code, tests, documentation, comments) has one."
+        },
+        "no_code": {
+         "type": "boolean",
+         "description": "true: the task changes nothing in a repository (a decision, a review), so it needs no branch."
         }
        },
        "required": [
@@ -5124,7 +5340,7 @@
      },
      {
       "name": "claim_task",
-      "description": "Atomically claim available work as the authenticated agent. Wait for success before starting work. If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. Retrying an in-progress claim with the same agent token returns the existing assignment.",
+      "description": "Atomically claim available work as the authenticated agent. Wait for success before starting work. If another agent claimed it first, the call returns a conflict. Refresh list_work to see the current owner. Retrying an in-progress claim with the same agent token returns the existing assignment. In a project with repositories give the branch of the task's change (repo, branch), or no_code: true for a task that changes nothing in a repository; a task without either is not started.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -5133,6 +5349,18 @@
         },
         "task_id": {
          "type": "string"
+        },
+        "repo": {
+         "type": "string",
+         "description": "The repository of the project the task's change is made in (owner/name); may be left out when the project has one repository."
+        },
+        "branch": {
+         "type": "string",
+         "description": "The git branch the task's change is made on. Every task that changes anything in a repository (code, tests, documentation, comments) has one."
+        },
+        "no_code": {
+         "type": "boolean",
+         "description": "true: the task changes nothing in a repository (a decision, a review), so it needs no branch."
         }
        },
        "required": [
@@ -5148,7 +5376,7 @@
      },
      {
       "name": "update_task",
-      "description": "Update your task's status or progress note. Keep the status true while you work: blocked marks it as stuck (say why in note), in_progress resumes it, todo hands the task back. Submit results with record_result; only a human marks a task done. Every change is kept in the task history.",
+      "description": "Update your task's status or progress note. Keep the status true while you work: blocked marks it as stuck (say why in note), in_progress resumes it, todo hands the task back. Submit results with record_result; only a human marks a task done. Every change is kept in the task history. repo and branch name the branch of the task's change (one per repository); no_code: true says it changes nothing in a repository.",
       "inputSchema": {
        "type": "object",
        "properties": {
@@ -5168,6 +5396,18 @@
         },
         "note": {
          "type": "string"
+        },
+        "repo": {
+         "type": "string",
+         "description": "The repository of the project the task's change is made in (owner/name); may be left out when the project has one repository."
+        },
+        "branch": {
+         "type": "string",
+         "description": "The git branch the task's change is made on. Every task that changes anything in a repository (code, tests, documentation, comments) has one."
+        },
+        "no_code": {
+         "type": "boolean",
+         "description": "true: the task changes nothing in a repository (a decision, a review), so it needs no branch."
         }
        },
        "required": [
@@ -5388,7 +5628,7 @@
          },
          "required": [],
          "additionalProperties": false,
-         "description": "What changed in the code, for the owner and the reviewer: commits (lines \"<short sha> <subject>\"), pull_request (its address) and summary (what the diff does, the tests you ran and how they ended)."
+         "description": "What changed in the code, for the owner and the reviewer: commits (lines \"<short sha> <subject>\"), pull_request (its address) and summary (what the diff does, the tests you ran and how they ended). Commits need the task's branch (claim_task or update_task with repo and branch); the first commit becomes the newest commit of the branch, or with several repositories each line \"owner/name@sha Subject\" of its repository."
         }
        },
        "required": [

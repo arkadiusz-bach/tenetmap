@@ -822,6 +822,17 @@ func taskFile(project py.Dict, task py.Dict) string {
 	if related := list(task.Value("related")); len(related) > 0 {
 		lines = append(lines, "- Related: "+taskLinks(related))
 	}
+	for _, ref := range list(task.Value("code_ref")) {
+		r := dict(ref)
+		code := cell(or(r, "repo", "")) + " · " + cell(or(r, "branch", ""))
+		if c := or(r, "commit", ""); c != "" {
+			code += " · " + cell(c)
+		}
+		lines = append(lines, "- Code: "+code)
+	}
+	if task.Value("no_code") == true {
+		lines = append(lines, "- Code: none (the task changes nothing in a repository)")
+	}
 	if py.Truthy(task.Value("duplicate_of")) {
 		lines = append(lines, "- Duplicate of: "+taskLinks([]any{task.Value("duplicate_of")}))
 	}

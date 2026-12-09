@@ -27,6 +27,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/logicrepo"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
@@ -1005,6 +1006,19 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		}
 		view, err := settings.View(ctx, pid)
 		return answerOrNotFound(view, err)
+	case "/api/logic/runs":
+		// The generations of the logic from the code (logic_generate): ?project=ID, optionally &task=ID.
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		task, _ := q.get("task")
+		var taskID any
+		if task != "" {
+			taskID = task
+		}
+		runs, err := logicrepo.Runs(ctx, pid, taskID, 20)
+		return answerOf(py.NewDict("project_id", pid, "runs", runs), err)
 	case "/api/github":
 		// How the project reads its repositories on GitHub: whether a token is set, and what each repository last
 		// answered. Never the token.
@@ -1479,6 +1493,21 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			return nil, err
 		}
 		result, err = s.members(ctx, d)
+	case "/api/logic":
+		// The logic of the scenarios from the code on GitHub, as logic_generate and logic_check: action generate
+		// (a draft for the owner, or dry_run) or check, with task_id, or repo and ref.
+		if s.authEnabled() {
+			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+				return nil, err
+			}
+		}
+		action := getOr(d, "action", "generate")
+		if action != "generate" && action != "check" {
+			return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on the logic."))
+		}
+		result, err = logicrepo.Generate(ctx, logicrepo.Request{ProjectID: projectOf(ctx, d), TaskID: d.Value("task_id"),
+			Repo: d.Value("repo"), Ref: d.Value("ref"), Include: d.Value("include"), DryRun: d.Value("dry_run") == true,
+			Actor: ownerName(ctx)}, action == "check")
 	case "/api/question":
 		if s.authEnabled() {
 			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {

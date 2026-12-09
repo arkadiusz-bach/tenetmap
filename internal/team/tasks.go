@@ -104,13 +104,14 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 
 // TaskEditFields are the fields the owner edits on the board.
 var TaskEditFields = []string{"label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority",
-	"labels", "checklist", "start", "due", "pulls", "parent", "estimate", "related", "cycle", "milestone"}
+	"labels", "checklist", "start", "due", "pulls", "parent", "estimate", "related", "cycle", "milestone", "code_ref",
+	"no_code"}
 
 // shortFields keep their old and new values in a task_edited event (in before_after: "changes" is the diff of a
 // map proposal, which the board does not get). Long texts and lists of steps only name the field.
 var shortFields = map[string]bool{"label": true, "owner": true, "reviewer": true, "priority": true, "labels": true,
 	"start": true, "due": true, "anchors": true, "depends": true, "pulls": true, "parent": true, "estimate": true,
-	"related": true, "cycle": true, "milestone": true}
+	"related": true, "cycle": true, "milestone": true, "code_ref": true, "no_code": true}
 
 // TrashDays is how long the trash keeps a deleted task.
 const TrashDays = 30
@@ -290,6 +291,17 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 			var l []any
 			l, err = store.TaskRelated(ctx, orEmptyList(value))
 			out = nilIfEmpty(l)
+		case "code_ref":
+			var l []any
+			l, err = store.TaskCodeRef(ctx, orEmptyList(value))
+			out = nilIfEmpty(l)
+		case "no_code":
+			if value != nil && value != false {
+				if value != true {
+					err = invalid(ctx, "no_code is true or false.")
+				}
+				out = true
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -614,6 +626,14 @@ func EditTask(ctx context.Context, projectID string, taskID, actor, values, expe
 		}
 		if err := expected(task, expectedUpdatedAt, conflict(ctx, changedElsewhere)); err != nil {
 			return err
+		}
+		if refs, ok := checked.Get("code_ref"); ok && refs != nil {
+			if err := store.CheckCodeRef(ctx, tx, projectID, refs.([]any)); err != nil {
+				return err
+			}
+			if checked.Value("no_code") == true {
+				return invalid(ctx, "Give either a branch or no_code: a task that changes a repository has a branch.")
+			}
 		}
 		changed, err := applyEdit(ctx, data, task, actor, checked)
 		if err != nil {

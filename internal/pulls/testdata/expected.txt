@@ -4353,8 +4353,15 @@
    "authorize"
   ],
   "depends": [],
-  "result": "Done",
+  "code_ref": [
+   {
+    "repo": "anna/shop",
+    "branch": "codex/auth",
+    "commit": "19ad959ccc5fed7fc86e8d3bf7bd02816ec0bb42"
+   }
+  ],
   "updated_at": "TIME",
+  "result": "Done",
   "rules_revision": 1,
   "result_request_id": "r1",
   "code": {

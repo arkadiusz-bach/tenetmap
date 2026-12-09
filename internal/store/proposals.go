@@ -275,6 +275,8 @@ type ProposeArgs struct {
 	// keep with the version beside them. With it the draft stands on the current revision whatever baseRevision
 	// says: the builder itself refuses what the map moved under (ProposeUnitChange).
 	Build func(data py.Dict) (operations []any, fields py.Dict, err error)
+	// Fields are kept with the version beside the operations, as those Build returns (e.g. task_id, logic_source).
+	Fields py.Dict
 }
 
 // Propose stores a draft for review.
@@ -344,9 +346,11 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		if opts.UI {
 			item.Set("source", "ui")
 		}
-		if fields != nil {
-			for _, k := range fields.Keys() {
-				item.Set(k, fields.Value(k))
+		for _, more := range []py.Dict{opts.Fields, fields} {
+			if more != nil {
+				for _, k := range more.Keys() {
+					item.Set(k, more.Value(k))
+				}
 			}
 		}
 		// @logic act "INSERT versions, proposals" s=18 only=model

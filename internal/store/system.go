@@ -594,7 +594,12 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 // out stay as the map has them (kept in the answer). approve accepts the draft at once in the name of the actor; the
 // owner allowed this while the System replaces the map, and the draft, its version and the decision stay in the history.
 // @logic fn ProposeUnits partial
-func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool) (py.Dict, error) {
+func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool,
+	more ...ProposeArgs) (py.Dict, error) {
+	var opts ProposeArgs // a revision of a pending draft of the same author, and fields kept with it (logic_generate)
+	if len(more) > 0 {
+		opts = more[0]
+	}
 	body, ok := units.(py.Dict)
 	if !ok {
 		return nil, invalid(ctx, "The model of services must be a JSON object.")
@@ -666,7 +671,8 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		base = expected
 	}
 	// @logic call "Szkic mapy" -> Propose s=17
-	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})
+	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{ProposalID: opts.ProposalID,
+		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields})
 	if err != nil {
 		return nil, err
 	}

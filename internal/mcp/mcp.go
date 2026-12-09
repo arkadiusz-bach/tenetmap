@@ -25,6 +25,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/logicrepo"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
@@ -384,6 +385,18 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		// @logic call "Zapisz jako szkic" -> ProposeUnits s=12 only=model
 		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
 			py.Truthy(arg("approve")))
+	case "logic_generate", "logic_check":
+		out, err := logicrepo.Generate(ctx, logicrepo.Request{ProjectID: project, TaskID: arg("task_id"),
+			Repo: arg("repo"), Ref: arg("ref"), Include: arg("include"), DryRun: py.Truthy(arg("dry_run")), Actor: actor},
+			name == "logic_check")
+		if err != nil {
+			return nil, err
+		}
+		if p, ok := out.Value("proposal").(py.Dict); ok && p != nil {
+			p.Set("project_id", project)
+			out.Set("proposal", withReviewURL(p, baseURL))
+		}
+		return out, err
 	case "get_units_example":
 		return store.UnitsExample(ctx, arg("scenario"))
 	case "get_element_context":
@@ -452,17 +465,17 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 			Owner: values["owner"], Reviewer: values["reviewer"], Priority: arg("priority"), Labels: arg("labels"),
 			Checklist: arg("checklist"), Start: arg("start"), Due: arg("due"), Parent: arg("parent"),
 			RequestID: arg("request_id"), Status: arg("status"), Estimate: arg("estimate"), Related: arg("related"),
-			Internal: internal})
+			Code: codeGiven(arg), Internal: internal})
 	case "claim_task":
 		// @logic call "claim_task" -> ClaimTask s=7 only=podjecie
-		task, err := store.ClaimTask(ctx, project, arg("task_id"), actor)
+		task, err := store.ClaimTask(ctx, project, arg("task_id"), actor, codeGiven(arg))
 		if err != nil {
 			return nil, err
 		}
 		// @logic end ok "zadanie z planem" s=12,13,14 only=podjecie
 		return withTaskPlan(ctx, project, task, task)
 	case "update_task":
-		return store.UpdateTask(ctx, project, arg("task_id"), actor, arg("status"), arg("note"))
+		return store.UpdateTask(ctx, project, arg("task_id"), actor, arg("status"), arg("note"), codeGiven(arg))
 	case "comment_task":
 		return team.AddComment(ctx, project, arg("task_id"), actor, arg("comment"), or(a, "kind", "progress"),
 			arg("minutes"), arg("reply_to"))
@@ -912,4 +925,9 @@ func stateless(ctx context.Context, m py.Dict, headers http.Header, requested st
 	result.Set("resultType", "complete")
 	result.Set("_meta", py.NewDict(meta+"serverInfo", info.Value("serverInfo")))
 	return 200, py.NewDict("jsonrpc", "2.0", "id", id, "result", result), nil
+}
+
+// codeGiven is the repository and branch of a task's change, or no_code, as a call gave them.
+func codeGiven(arg func(string) any) store.CodeGiven {
+	return store.CodeGiven{Repo: arg("repo"), Branch: arg("branch"), NoCode: arg("no_code")}
 }
