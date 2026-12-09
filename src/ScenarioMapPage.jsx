@@ -13,7 +13,7 @@ import {
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
-import { CODE_W, hasLogic, logicLayout, logicMarks, stepAt } from './scenarioLogic.mjs';
+import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
 import './system.css';
 import './scenarioMap.css';
 
@@ -104,10 +104,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
   // The code level is the logic of a scenario that describes it: without one it is not there, and an address that
   // asks for it opens the components. On it the only view is Logic; the levels above keep the view chosen last.
-  const codeOk = Boolean(sc && hasLogic(sc));
-  const asked = state.level || (sc ? 'components' : 'containers');
-  const level = asked === 'code' && !codeOk ? (sc ? 'components' : 'containers') : asked;
-  const view = !sc ? 'map' : level === 'code' ? 'logic' : state.view === 'logic' ? 'map' : state.view;
+  const { level, view, codeOk } = pageMode(sc, state.level, state.view);
   const variants = useMemo(() => variantsOf(sc), [sc]);
   const variant = variants.some((v) => v.key === state.variant) ? state.variant : 'main';
   // On the code level a step's ends are the classes and functions it names (af, bf); above it they lift as before.

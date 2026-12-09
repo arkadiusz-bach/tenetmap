@@ -32,6 +32,18 @@ const FRAME_PAD = 12;
 
 export const hasLogic = (sc) => Boolean(sc?.logic && Array.isArray(sc.logic.nodes) && sc.logic.nodes.length);
 
+// The level and view the page shows for what the address asks (assumption zs-kod-logika): the code level is the
+// logic of a scenario that describes it, its only view is Logic; without such a scenario the code level is not there
+// (codeOk false) and an address that asks for it opens the components (the containers without a scenario). The levels
+// above the code show the view asked last, Map or Sequence; Logic asked there shows the map.
+export function pageMode(scenario, level, view) {
+  const codeOk = Boolean(scenario && hasLogic(scenario));
+  const asked = level || (scenario ? 'components' : 'containers');
+  const shown = asked === 'code' && !codeOk ? (scenario ? 'components' : 'containers') : asked;
+  const mode = !scenario ? 'map' : shown === 'code' ? 'logic' : view === 'logic' || view === 'both' ? (view === 'both' ? 'sequence' : 'map') : view || 'map';
+  return { level: shown, view: mode, codeOk };
+}
+
 const fileOf = (ix, el) => ix?.elements?.get(el)?.file || '';
 
 // The diagram: lanes {id, el, n, x, w}, nodes {id, kind, lane, track, x, y, w, h, row, src, v, s, file},
