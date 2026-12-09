@@ -134,11 +134,16 @@ func Generate(files []File, elements Elements) Result {
 		}
 		for _, a := range all {
 			if a.Kind == "error" {
-				vals := map[string]string{"err": a.Name()}
+				// an error may be declared in several places, each adding its values: the status where the
+				// server answers, the message where the page shows it
+				vals := g.errs[a.Name()]
+				if vals == nil {
+					vals = map[string]string{"err": a.Name()}
+					g.errs[a.Name()] = vals
+				}
 				for k, v := range a.KV {
 					vals[k] = v
 				}
-				g.errs[a.Name()] = vals
 			}
 		}
 	}

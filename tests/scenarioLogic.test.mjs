@@ -87,8 +87,10 @@ test('the order: a loop over the items with the out-of-stock branch inside, a tr
   assert.deepEqual([...lanes].sort(), ['OrderService', 'Repository']);
   // the code beside: a row for each node with a line, the file named where it changes
   assert.ok(lay.code.length >= 25);
-  assert.equal(lay.code[0].file, 'api/http/orders.go');
+  // the logic starts at the client and the page (TypeScript), then the API (Go)
+  assert.equal(lay.code[0].file, 'web/src/pages/CheckoutPage.tsx');
   assert.ok(lay.code[0].fileHead);
+  assert.ok(lay.code.some((c) => c.file === 'api/http/orders.go' && c.fileHead));
   assert.ok(lay.code.some((c) => c.file === 'api/store/repository.go' && c.fileHead));
 });
 
@@ -98,13 +100,13 @@ test('the marks: the main path leads to the results, an error variant to its own
   const name = (id) => { const n = lay.nodes.find((x) => x.id === id); return n.src.l || n.src.c || n.kind; };
   const main = logicMarks(lay, 'main', 5);
   const ends = lay.nodes.filter((n) => n.kind === 'end');
-  assert.deepEqual(ends.filter((n) => main.path.has(n.id)).map((n) => n.src.l), ['201 Created']);
+  assert.deepEqual(ends.filter((n) => main.path.has(n.id)).map((n) => n.src.l), ['Przekierowanie do bramki']);
   assert.equal(main.err.size, 0);
   assert.deepEqual([...main.on].map(name), ['Utwórz zamówienie']);
   const stock = logicMarks(lay, 'err:Brak towaru', 28);
-  assert.deepEqual([...stock.err].map(name), ['return ErrOutOfStock', 'writeError → 409', '409 out_of_stock']);
+  assert.deepEqual([...stock.err].map(name), ['return ErrOutOfStock', 'writeError → 409 out_of_stock', '„Produktu zabrakło, popraw koszyk”']);
   assert.ok([...stock.path].map(name).includes('towar dostępny?'));
-  assert.ok(![...stock.path].map(name).includes('201 Created'));
+  assert.ok(![...stock.path].map(name).includes('Przekierowanie do bramki'));
   assert.ok(stock.path.has(lay.frames.find((f) => f.kind === 'loop').head), 'the loop is on the path');
   // the repeated webhook ends well (200) but is its own branch, not the main path
   const pay = logicLayout(ix, scenario('platnosc').logic);

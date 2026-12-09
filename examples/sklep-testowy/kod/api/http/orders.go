@@ -18,7 +18,7 @@ type OrderHandler struct {
 	svc orders.Orders
 }
 
-// @logic fn OrderHandler.Create start=zamowienie
+// @logic fn OrderHandler.Create entry="http:POST /orders"
 func (h *OrderHandler) Create(w http.ResponseWriter, r *http.Request) {
 	user := userOf(r)
 	// @logic act "Odczytaj i sprawdź ciało" s=4
@@ -32,14 +32,12 @@ func (h *OrderHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// @logic call "Utwórz zamówienie" -> OrderService.Create s=5
 	order, link, err := h.svc.Create(r.Context(), user, in)
 	if err != nil { // @logic catch
-		// @logic act "writeError → {status}"
+		// @logic act "writeError → {status} {code}"
 		writeError(w, err)
-		// @logic end err "{status} {code}"
 		return
 	}
 	// @logic act "201 + redirect_url" s=18
 	writeJSON(w, http.StatusCreated, created{order.ID, link.URL})
-	// @logic end ok "201 Created" s=19
 }
 
 func decodeOrder(r *http.Request) (orders.NewOrderIn, error) {

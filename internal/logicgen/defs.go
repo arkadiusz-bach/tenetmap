@@ -92,14 +92,14 @@ func Defs(root string, items []CodeItem) (map[string]Symbol, []Problem) {
 			probs = append(probs, Problem{it.File, 0, false, "code " + it.Ref + ": the file is not there"})
 			continue
 		}
-		if n := declLine(l, it.ID, it.Kind == "class"); n > 0 {
+		if n := declLine(l, it.ID, it.Kind != "func"); n > 0 {
 			out[it.ID] = Symbol{it.File, n}
 		} else {
 			probs = append(probs, Problem{it.File, 0, false, "code " + it.Ref + ": no line declares " + it.ID})
 		}
 		for _, m := range it.Methods {
 			key := it.ID + "." + m
-			if m == it.ID && it.Kind != "class" {
+			if m == it.ID && it.Kind == "func" {
 				continue // a function: its declaration is its method
 			}
 			n := methodLine(l, it.ID, m)

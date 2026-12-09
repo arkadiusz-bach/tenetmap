@@ -66,9 +66,14 @@ def table(id, n, d, sql, cols=()):
 # The code level (the fourth level of C4), for the components the orders go through: classes (class), interfaces
 # (iface), functions (func) and entities (entity) with their methods (m), and the columns of the tables (cols).
 def code(id, k, d, line, m=(), file=None):
-    c = {'id': id, 'n': id, 'k': k, 'd': d, 'line': line}
+    # The lines come from the code when kod/ has it (defs of `gen --model`: every class, function and method, with
+    # @logic or without); the numbers given here stand for the code the example only describes.
+    defs = generated.get('defs', {})
+    c = {'id': id, 'n': id, 'k': k, 'd': d, 'line': defs.get(id, {}).get('line', line)}
     if m:
-        c['m'] = [{'n': n, 'sig': sig, 'line': generated['symbols'].get(id + '.' + n, {}).get('line', ln)} for n, sig, ln in m]
+        c['m'] = [{'n': n, 'sig': sig, 'line': defs.get(id if n == id else id + '.' + n,
+                                                          generated['symbols'].get(id + '.' + n, {})).get('line', ln)}
+                  for n, sig, ln in m]
     if file:
         c['file'] = file
     return c
@@ -108,10 +113,15 @@ services = [
         comp('konto', 'AccountPage', 'Ustawienia konta i usunięcie konta.', 'web/src/pages/AccountPage.tsx'),
         comp('koszyk', 'CartPage', 'Koszyk z listą pozycji i sumą.', 'web/src/pages/CartPage.tsx',
              test='web/src/pages/CartPage.test.tsx'),
-        comp('kasa', 'CheckoutPage', 'Adres, sposób dostawy i przejście do płatności.', 'web/src/pages/CheckoutPage.tsx'),
+        comp('kasa', 'CheckoutPage', 'Adres, sposób dostawy i przejście do płatności.', 'web/src/pages/CheckoutPage.tsx',
+             code=[code('CheckoutPage', 'func', 'Strona kasy: formularz adresu i dostawy, zamówienie, przejście do bramki.',
+                        13, m=[('CheckoutPage', 'CheckoutPage(): JSX.Element', 13),
+                               ('submit', 'submit(e: FormEvent): Promise<void>', 19)])]),
         comp('zamowienia', 'OrdersPage', 'Historia zamówień klienta, edycja i anulowanie.', 'web/src/pages/OrdersPage.tsx'),
         comp('klient-api', 'apiClient', 'Wspólny klient HTTP: dokleja token sesji, zamienia błędy na komunikaty.',
-             'web/src/api/client.ts'),
+             'web/src/api/client.ts', code=[
+                 code('createOrder', 'func', 'POST /orders z tokenem sesji; odpowiedź błędu zamienia na ApiError.', 19,
+                      m=[('createOrder', 'createOrder(body: NewOrder): Promise<Created>', 19)])]),
     ]),
     svc('panel', 'Panel obsługi', 'cont', 'React, SPA', 'Aplikacja wewnętrzna dla obsługi sklepu.', 820, 210, sys='sklep',
         parts=[
@@ -340,7 +350,13 @@ LOGIC_ZAMOWIENIE = {'lanes': ORDERS_LANES, 'nodes': [
     end(H, '201 Created', 'ok', 44, 'return', s=[19]),
 ]}
 
-LOGIC_EDYCJA = {'lanes': [ORDERS_LANES[0], ORDERS_LANES[1], ORDERS_LANES[2], ORDERS_LANES[3]], 'nodes': [
+# The logic starts where the scenario starts, with the steps no code of the API does: the client and the page.
+LOGIC_EDYCJA = {'lanes': [{'id': 'klient', 'el': 'klient'}, {'id': 'zamowienia', 'el': W('zamowienia')},
+                          {'id': 'klient-api', 'el': W('klient-api')},
+                          ORDERS_LANES[0], ORDERS_LANES[1], ORDERS_LANES[2], ORDERS_LANES[3]], 'nodes': [
+    act('klient', 'Zmień adres', s=[1]),
+    act('zamowienia', 'updateOrder(id, adres, version)', s=[2]),
+    call('klient-api', 'PATCH /orders/{id}', 'OrderHandler.Update', s=[3]),
     act(H, 'Wersja z If-Match', 66, 'version, err := ifMatch(r)', s=[3]),
     when(H, 'jest If-Match?', br('tak'), br('nie', end(H, '428 Precondition Required', 'err', 68, 'writeError(w, ErrNoVersion); return')),
          line=67, code='if err != nil {'),
@@ -371,10 +387,13 @@ LOGIC_EDYCJA = {'lanes': [ORDERS_LANES[0], ORDERS_LANES[1], ORDERS_LANES[2], ORD
 
 W_, V_, K_ = 'w', 'v', 'k'
 LOGIC_PLATNOSC = {'lanes': [
+    {'id': 'klient', 'el': 'klient'}, {'id': 'platnosci', 'el': 'platnosci'},
     {'id': W_, 'el': 'api/webhook-ctl#WebhookHandler'}, {'id': V_, 'el': 'api/webhook-ctl#verifySignature'},
     {'id': P, 'el': 'api/plat-svc#PaymentService'}, {'id': RP, 'el': 'api/repo#Repository'},
     {'id': K_, 'el': 'worker/konsument'},
 ], 'nodes': [
+    act('klient', 'Płaci BLIK-iem', s=[1]),
+    call('platnosci', 'POST /payments/webhook', 'WebhookHandler.ServeHTTP', s=[2]),
     act(W_, 'Odczytaj ciało', 23, 'body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))', s=[2]),
     call(W_, 'Sprawdź podpis', 'verifySignature', 24, 'err = verifySignature(body, r.Header.Get("X-Signature"))', s=[3]),
     act(V_, 'HMAC-SHA256(t + body)', 60, 'mac := hmac.New(sha256.New, secret); mac.Write(signed(t, body))'),
@@ -514,10 +533,10 @@ scenario('koszyk', 'Dodanie do koszyka', 'Klient dodaje produkt; brak towaru odr
 ], frames=[{'t': 'alt', 'c': 'towar jest', 'a': 8, 'b': 11}, {'t': 'alt', 'c': 'brak towaru', 'a': 12, 'b': 14}], after={'Brak towaru': 7})
 
 scenario('zamowienie', 'Utworzenie zamówienia', 'Klient składa zamówienie z koszyka i przechodzi do płatności.', [
-    step(K, W('kasa'), 'Zamawiam i płacę'),
-    step(W('kasa'), W('kasa'), 'Adres i dostawa', 'self'),
-    step(W('kasa'), W('klient-api'), 'createOrder()'),
-    step(W('klient-api'), A('zam-ctl'), 'POST /orders', bf='OrderHandler.Create', http='POST /orders\nIdempotency-Key: 7f3c…\n{"address": {...}, "delivery": "kurier"}'),
+    step(K, W('kasa'), 'Zamawiam i płacę', bf='CheckoutPage.submit'),
+    step(W('kasa'), W('kasa'), 'Adres i dostawa', 'self', af='CheckoutPage.submit'),
+    step(W('kasa'), W('klient-api'), 'createOrder()', af='CheckoutPage.submit', bf='createOrder'),
+    step(W('klient-api'), A('zam-ctl'), 'POST /orders', af='createOrder', bf='OrderHandler.Create', http='POST /orders\nIdempotency-Key: 7f3c…\n{"address": {...}, "delivery": "kurier"}'),
     step(A('zam-ctl'), A('zam-svc'), 'create()', af='OrderHandler.Create', bf='OrderService.Create'),
     step(A('zam-svc'), A('repo'), 'loadCart()', af='OrderService.Create', bf='Repository.LoadCart'),
     step(A('repo'), D('carts'), 'SELECT carts', sql='SELECT items FROM carts WHERE user_id = $1'),

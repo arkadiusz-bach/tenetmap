@@ -231,6 +231,16 @@ The logic of `model` (an agent writes the model of the System) now begins agent 
 the steps 1–2 and 10–11 of the scenario, and goes on through CheckUnits or ProposeUnits as before. The same works for
 the owner in the browser or for a queue (`from kolejka "OrderPaid"`).
 
+Every step of the scenario has a node in its logic: check with `--model` warns of the steps no node names. Where the
+code of the page exists, it is annotated like the server's: in the test shop the order starts in
+`web/src/pages/CheckoutPage.tsx` (`@logic fn CheckoutPage.submit start=zamowienie` with `from klient "Zamawiam i płacę"
+s=1`), goes through the page's API client (`createOrder`, `call -> "http:POST /orders"`) into the Go handler
+(`OrderHandler.Create entry="http:POST /orders"`), and the errors of the API end on the page with its message: the
+handler's catch answers the error and the page's catch ends it, with the message an `error` declaration beside the
+page's texts adds (`// @logic error ErrEmptyCart msg="Koszyk jest pusty"`; the declarations of one error in several
+places add up). Where no code of the step is read (the client's click in a hand-written logic, an external system),
+the step is an act or a call in the lane of its element, without a line.
+
 A scenario that goes on later from another entry starts in several functions: `start=ID:2` draws the second part
 after the first, in the same lanes. The draft of an assumption (`szkic`) is so: `Server.mcp start=szkic` with
 `from agent "POST /mcp propose_map_change"` gives the agent's draft (Propose, storeVersion), and
