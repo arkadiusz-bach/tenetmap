@@ -428,8 +428,13 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return out.Set("proposal", withReviewURL(out.Value("proposal").(py.Dict), baseURL)), nil
 	case "put_units":
+		if py.Truthy(arg("check_only")) {
+			return store.CheckUnits(ctx, arg("units"))
+		}
 		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
 			py.Truthy(arg("approve")))
+	case "get_units_example":
+		return store.UnitsExample(ctx, arg("scenario"))
 	case "get_element_context":
 		result, err := store.ElementContext(ctx, project, arg("element_id"))
 		if err != nil {

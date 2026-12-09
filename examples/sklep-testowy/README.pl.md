@@ -13,8 +13,9 @@ wysyłka przez obsługę) ze 177 krokami, gałęziami błędów i ramkami.
 
 Model to zwykły model usług z kilkoma dodatkowymi polami: `c4`, `sys` i `parts` przy usłudze, `systems` w korzeniu,
 `steps` i `frames` przy scenariuszu. Opisuje je `src/scenarioMap.mjs`. Mapa układa się z nich sama
-(zob. [docs/agents.pl.md](../../docs/agents.pl.md#mapa-scenariuszy-układa-się-sama)); `x` i `y` zapisane przy usługach
-służą tylko widokowi System.
+(zob. [docs/agents.pl.md](../../docs/agents.pl.md#mapa-scenariuszy-układa-się-sama)), więc usługi nie mają `x`, `y`, `w`
+ani `h`. To wzór dla każdego projektu: `get_units_example` daje go agentom ze schematem pól, a `put_units` sprawdza te
+same zasady (zob. listę kontrolną w docs/agents.pl.md).
 
 Czwarty poziom C4, kod, jest opisany dla komponentów, przez które przechodzą zamówienia: `OrderController`,
 `OrderService`, `PaymentService`, `Repository` i `PaymentWebhook` mają `code` (klasy, interfejsy, funkcje i encję

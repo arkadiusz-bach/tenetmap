@@ -171,9 +171,15 @@ test('the parts of a container stand in columns by their calls, the caller left 
 });
 
 test('a manual layout keeps the stored places; an open container grows in place', () => {
-  const hand = c4Index({ ...shop, layout: 'manual' });
+  // The shop leaves the places out (layout auto); a manual layout takes them from the model, here placed by hand.
+  const places = {
+    klient: [60, 0], obsluga: [820, 0], web: [60, 210], panel: [820, 210], api: [440, 400], cache: [60, 400], db: [60, 590],
+    kolejka: [440, 590], worker: [820, 590], platnosci: [1240, 400], email: [1240, 590], kurier: [1240, 760],
+  };
+  const placed = shop.services.map((s) => ({ ...s, x: places[s.id][0], y: places[s.id][1], w: 260, h: 110 }));
+  const hand = c4Index({ ...shop, services: placed, layout: 'manual' });
   const closed = layout(hand, openState(hand, 'containers'));
-  const api = shop.services.find((s) => s.id === 'api');
+  const api = placed.find((s) => s.id === 'api');
   assert.equal(closed.boxes.get('api').x, api.x);
   assert.equal(closed.boxes.get('api').y, api.y);
   const open = layout(hand, openState(hand, 'containers', new Map([['api', true]])));

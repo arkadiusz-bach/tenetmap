@@ -20,7 +20,9 @@ OUT = os.path.join(HERE, '..', '..', 'internal', 'store', 'testdata', 'units-skl
 
 
 def svc(id, n, c4, tech, d, x, y, k='usluga', sys=None, parts=(), w=260, h=110):
-    s = {'id': id, 'n': n, 'k': k, 'c4': c4, 'tech': tech, 'd': d, 'x': x, 'y': y, 'w': w, 'h': h, 'as': [], 'procs': []}
+    # x, y, w and h were the places of a manual layout; the scenario map lays the model out by itself (layout auto),
+    # so the model leaves them out, as put_units asks.
+    s = {'id': id, 'n': n, 'k': k, 'c4': c4, 'tech': tech, 'd': d, 'as': [], 'procs': []}
     if sys:
         s['sys'] = sys
     if parts:
