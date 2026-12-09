@@ -300,3 +300,35 @@ func TestOnlyTheOwnersBrowserClosesATaskWithAResult(t *testing.T) {
 		t.Fatalf("closing twice: %d %s", status, ojson.DumpsCompact(again))
 	}
 }
+
+// Without logging in the local browser still decides on drafts and results as before TEN-89, and an agent's token
+// still decides nothing there.
+func TestTheLocalBrowserStillDecidesOnDraftsAndResults(t *testing.T) {
+	s := newTestServer(t)
+	token := agentToken(t, s)
+	accept := py.NewDict("project_id", "orders", "action", "review", "task_id", "t-copy", "decision", "accept")
+	if status, answer := post(t, s, "/api/task", token, accept); status != http.StatusForbidden {
+		t.Fatalf("an agent's token accepted a result: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	status, accepted := post(t, s, "/api/task", "", accept)
+	if status != http.StatusOK || accepted.Value("status") != "done" {
+		t.Fatalf("the local browser accepts a result: %d %s", status, ojson.DumpsCompact(accepted))
+	}
+	data, err := store.MapData(context.Background(), "orders")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, draft := post(t, s, "/api/propose", "", py.NewDict("project_id", "orders",
+		"base_revision", data.Value("revision"), "reason", "Rename the first step", "operations",
+		[]any{py.NewDict("op", "update", "kind", "node", "id", "order", "values", py.NewDict("label", "A new order"))}))
+	if status != http.StatusOK {
+		t.Fatalf("the local browser writes a draft: %d %s", status, ojson.DumpsCompact(draft))
+	}
+	approve := py.NewDict("id", draft.Value("id"), "version", draft.Value("version"), "action", "approve")
+	if status, answer := post(t, s, "/api/decision", token, approve); status != http.StatusForbidden {
+		t.Fatalf("an agent's token approved a draft: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	if status, answer := post(t, s, "/api/decision", "", approve); status != http.StatusOK {
+		t.Fatalf("the local browser approves a draft: %d %s", status, ojson.DumpsCompact(answer))
+	}
+}

@@ -334,3 +334,142 @@ func TestAnAgentKeyNeverClosesATaskWithAResult(t *testing.T) {
 		t.Fatalf("the owner's close: %d %#v", code, closed)
 	}
 }
+
+// cookieCall is authCall from a signed-in browser: the session cookies instead of a Bearer token.
+func cookieCall(s *Server, method, path string, cookies []string, body any) (int, map[string]any) {
+	rBody, _ := json.Marshal(body)
+	req := httptest.NewRequest(method, "http://127.0.0.1:8765"+path, bytes.NewReader(rBody))
+	req.Host = "127.0.0.1:8765"
+	req.Header.Set("Origin", "http://127.0.0.1:8765")
+	req.Header.Set("Content-Type", "application/json")
+	for _, c := range cookies {
+		req.Header.Add("Cookie", strings.SplitN(c, ";", 2)[0])
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	var out map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out
+}
+
+// With logging in on, an agent's API key with the role write and API write access writes drafts, but the decisions
+// on drafts and results stay a person's (TEN-89): a person signed in with the role write still makes them.
+func TestAnAgentKeyNeverDecidesOnADraftOrAResult(t *testing.T) {
+	s := newAuthTestServer(t, false)
+	code, setup, _ := authCall(s, http.MethodPost, "/api/auth/setup", "", map[string]any{
+		"email": "owner@corp.io", "name": "Owner", "password": "ownerpassword1",
+	})
+	if code != 200 {
+		t.Fatalf("setup: %d %#v", code, setup)
+	}
+	owner := setup["access_token"].(string)
+	code, created, _ := authCall(s, http.MethodPost, "/api/auth/api-keys", owner, map[string]any{
+		"project_id": "orders", "name": "Claude · orders", "agent_type": "claude", "role": "write",
+	})
+	if code != 201 {
+		t.Fatalf("api key: %d %#v", code, created)
+	}
+	agent := created["api_key"].(string)
+	code, _, _ = authCall(s, http.MethodPost, "/api/auth/users", owner, map[string]any{
+		"email": "writer@corp.io", "name": "Writer", "password": "writerpassword1", "role": "write",
+	})
+	if code != 201 {
+		t.Fatalf("writer: %d", code)
+	}
+	code, _, hdrs := authCall(s, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"email": "writer@corp.io", "password": "writerpassword1",
+	})
+	writer := hdrs.Values("Set-Cookie")
+	if code != 200 || len(writer) == 0 {
+		t.Fatalf("the writer signs in: %d %v", code, writer)
+	}
+	refused := func(what string, code int, answer map[string]any, message string) {
+		t.Helper()
+		if code != 403 || answer["error"] != message {
+			t.Fatalf("%s with an agent's key: %d %#v", what, code, answer)
+		}
+	}
+
+	// A draft of the map: the agent writes it, but approves, rejects and asks for changes on it never.
+	data, err := store.MapData(context.Background(), "orders")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, draft, _ := authCall(s, http.MethodPost, "/api/propose", agent, map[string]any{
+		"project_id": "orders", "base_revision": data.Value("revision"), "reason": "Rename the first step",
+		"operations": []any{map[string]any{"op": "update", "kind": "node", "id": "order",
+			"values": map[string]any{"label": "A new order"}}},
+	})
+	if code != 200 {
+		t.Fatalf("the agent writes a draft: %d %#v", code, draft)
+	}
+	for _, action := range []string{"approve", "request_changes", "reject"} {
+		code, answer, _ := authCall(s, http.MethodPost, "/api/decision", agent, map[string]any{
+			"id": draft["id"], "version": draft["version"], "action": action, "feedback": "Fine.", "confirm_rules": true,
+		})
+		refused("/api/decision "+action, code, answer, "Only a person decides on a draft of the map.")
+	}
+	if prop, err := store.Proposal(context.Background(), draft["id"], nil, false); err != nil ||
+		prop.Value("status") != "pending" {
+		t.Fatalf("the draft after the agent's decisions: %v %v", prop, err)
+	}
+	code, answer := cookieCall(s, http.MethodPost, "/api/decision", writer, map[string]any{
+		"id": draft["id"], "version": draft["version"], "action": "approve",
+	})
+	if code != 200 || answer["status"] != "approved" {
+		t.Fatalf("the writer approves the draft: %d %#v", code, answer)
+	}
+
+	// A result in To review: neither the action review nor a move on the board decides it for an agent.
+	for _, decision := range []string{"accept", "request_changes"} {
+		code, answer, _ := authCall(s, http.MethodPost, "/api/task", agent, map[string]any{
+			"project_id": "orders", "action": "review", "task_id": "t-copy", "decision": decision, "feedback": "Fix it.",
+		})
+		refused("review "+decision, code, answer, "Only a person accepts a result or asks for changes.")
+	}
+	for _, status := range []string{"done", "in_progress"} {
+		code, answer, _ := authCall(s, http.MethodPost, "/api/task", agent, map[string]any{
+			"project_id": "orders", "action": "move", "task_id": "t-copy", "status": status, "feedback": "Fix it.",
+		})
+		refused("a move to "+status, code, answer, "Only a person accepts a result or asks for changes.")
+	}
+	code, answer, _ = authCall(s, http.MethodPost, "/api/task", agent, map[string]any{
+		"project_id": "orders", "action": "accept_change", "task_id": "t-copy", "proposal_id": "p-1",
+	})
+	refused("accept_change", code, answer, "Only a person decides on a proposed change of a task.")
+	// The agent's own board moves that decide nothing still work.
+	code, answer, _ = authCall(s, http.MethodPost, "/api/task", agent, map[string]any{
+		"project_id": "orders", "action": "move", "task_id": "t-retry", "status": "backlog",
+	})
+	if code != 200 || answer["status"] != "backlog" {
+		t.Fatalf("the agent moves a task in todo: %d %#v", code, answer)
+	}
+	code, answer = cookieCall(s, http.MethodPost, "/api/task", writer, map[string]any{
+		"project_id": "orders", "action": "review", "task_id": "t-copy", "decision": "accept",
+	})
+	if code != 200 || answer["status"] != "done" || answer["accepted_by"] != "Writer" {
+		t.Fatalf("the writer accepts the result: %d %#v", code, answer)
+	}
+
+	// The System: a draft from an agent's key, but no approval at once, neither by PUT nor by moving into the System.
+	code, answer, _ = authCall(s, http.MethodPut, "/api/projects/orders/units", agent, map[string]any{
+		"units": map[string]any{}, "approve": true,
+	})
+	refused("PUT units with approve", code, answer, "Only a person approves a draft of the map.")
+	code, answer, _ = authCall(s, http.MethodPost, "/api/projects/orders/units/migrate", agent, map[string]any{
+		"approve": true,
+	})
+	refused("units/migrate with approve", code, answer, "Only a person approves a draft of the map.")
+
+	// A key without API write access writes nothing through the routes of the System view either.
+	code, created, _ = authCall(s, http.MethodPost, "/api/auth/api-keys", owner, map[string]any{
+		"project_id": "orders", "name": "Codex · orders", "agent_type": "codex", "role": "write",
+		"scopes": []any{"mcp"},
+	})
+	if code != 201 {
+		t.Fatalf("an MCP-only key: %d %#v", code, created)
+	}
+	code, answer, _ = authCall(s, http.MethodPut, "/api/projects/orders/units", created["api_key"].(string),
+		map[string]any{"units": map[string]any{}})
+	refused("PUT units with an MCP-only key", code, answer, "This API key does not include API write access.")
+}

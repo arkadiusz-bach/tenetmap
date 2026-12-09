@@ -591,10 +591,24 @@ func (s *Server) checkBrowserWrite(ctx context.Context, r *http.Request, project
 		if p.AuthType == "cookie" && !s.validOrigin(r) {
 			return denied{i18n.T(ctx, "Invalid request origin.")}
 		}
+		if p.IsAgent && !p.HasScope("api") {
+			return denied{i18n.T(ctx, "This API key does not include API write access.")}
+		}
 		return s.checkProjectAccess(ctx, project, true)
 	}
 	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
 		return denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+	}
+	return nil
+}
+
+// personOnly refuses a decision that belongs to a person when the request comes with an agent's credentials: an
+// agent's API key, a token of an agent connection or an agent's JWT (TEN-89). It matters only with logging in on;
+// without it the API takes writes only from the local browser and there is no principal. refusal is the translated
+// message of the 403.
+func personOnly(ctx context.Context, refusal string) error {
+	if p := auth.FromContext(ctx); p != nil && p.IsAgent {
+		return denied{refusal}
 	}
 	return nil
 }
@@ -623,6 +637,11 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 	reason := d.Value("reason")
 	if !py.Truthy(reason) {
 		reason = "System"
+	}
+	if py.Truthy(d.Value("approve")) {
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft of the map.")); err != nil {
+			return nil, err
+		}
 	}
 	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
 		py.Truthy(d.Value("approve"))))
@@ -695,6 +714,13 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		}
 		if py.Truthy(d.Value("check_only")) {
 			return answerOf(store.CheckUnits(ctx, project, d.Value("units")))
+		}
+		// An agent writes the System as a draft here; approving it at once is a person's decision. The exception of
+		// put_units over MCP stays (T-24).
+		if py.Truthy(d.Value("approve")) {
+			if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft of the map.")); err != nil {
+				return nil, err
+			}
 		}
 		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
 			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))
@@ -1377,6 +1403,10 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	var err error
 	switch path {
 	case "/api/decision":
+		// Approving, asking for changes on or rejecting a draft is a person's decision, never an agent's (TEN-89).
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person decides on a draft of the map.")); err != nil {
+			return nil, err
+		}
 		if s.authEnabled() {
 			if prop, pErr := store.Proposal(ctx, field(d, "id"), nil, false); pErr == nil && prop != nil {
 				if err := s.checkWriteAccess(ctx, py.Str(prop.Value("project_id"))); err != nil {
@@ -1630,6 +1660,10 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		}
 		return task, err
 	case "accept_change", "reject_change":
+		// A proposed change of a task waits for a person, often because its author may not edit the task (TEN-89).
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person decides on a proposed change of a task.")); err != nil {
+			return nil, err
+		}
 		project := projectOf(ctx, d)
 		task, err := team.DecideTaskChange(ctx, project, field(d, "task_id"), field(d, "proposal_id"), me(),
 			action == "accept_change", getOr(d, "note", ""))
@@ -1650,8 +1684,8 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 			getOr(d, "feedback", ""), d.Value("duplicate_of"), d.Value("expected_updated_at"))
 	case "close":
 		// Closing with the owner's own result is a person's decision: never an agent's key, even with API access.
-		if p := auth.FromContext(ctx); p != nil && p.IsAgent {
-			return nil, denied{i18n.T(ctx, "Only a person closes a task with a result.")}
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person closes a task with a result.")); err != nil {
+			return nil, err
 		}
 		return team.CloseTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), getOr(d, "result", ""),
 			d.Value("expected_updated_at"))

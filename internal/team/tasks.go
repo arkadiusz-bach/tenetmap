@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
@@ -14,7 +16,13 @@ import (
 
 // Tasks: the owner's side. Agents create, claim and submit tasks over MCP (store); the owner decides.
 
+// review is a person's decision on a result: accept it or ask for changes. With logging in on, an agent's API key may
+// write through the API, but never decides on a result, neither with action review nor by a move on the board
+// (TEN-89). Without logging in there is no principal: writes come only from the local browser.
 func review(ctx context.Context, data, task py.Dict, actor any, decision string, feedback string) error {
+	if p := auth.FromContext(ctx); p != nil && p.IsAgent {
+		return apperr.Forbiddenf(i18n.T(ctx, "Only a person accepts a result or asks for changes."))
+	}
 	feedback = py.Strip(feedback)
 	if decision != "accept" && decision != "request_changes" {
 		return invalid(ctx, "Unknown decision on a result.")
