@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, panelBack, DOUBLE_CLICK, groupSteps, stepRange, badgeRow, pillWidth, fitBadges, badgeMax, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, panelBack, DOUBLE_CLICK, groupSteps, stepRange, badgeRow, pillWidth, fitBadges, badgeMax, placeLabels, routeLinks, svgPath, crossingsOf, bridgePlan, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -399,8 +399,53 @@ test('lines cross as little as the shop allows, and a crossing left gets a bridg
   assert.deepEqual(crossings, [['h', 1, 100, 50]]);
   assert.equal(svgPath(routes.get('h'), 8, [[1, 100]]), 'M0 50L95 50A5 5 0 0 1 105 50L200 50');
   assert.equal(svgPath([[200, 50], [0, 50]], 8, [[1, 100]]), 'M200 50L105 50A5 5 0 0 0 95 50L0 50');
-  // no bridge right at a corner or an end
-  assert.equal(svgPath(routes.get('h'), 8, [[1, 3]]), 'M0 50L200 50');
+  // a crossing near an end still gets its bridge, kept on the segment
+  assert.equal(svgPath(routes.get('h'), 8, [[1, 3]]), 'M0 50L0 50A4 4 0 0 1 8 50L200 50');
+  // next to a corner the corner rounds less, so the bridge has room
+  const bend = [[0, 50], [100, 50], [100, 150]];
+  assert.equal(bridgePlan(bend, [], 8).radius[1], 8);
+  const near = bridgePlan(bend, [[1, 92]], 8);
+  assert.equal(near.radius[1], 2);
+  assert.deepEqual(near.arcs.map((a) => [a.x0, a.x1]), [[87, 97]]);
+  // two crossings close together share one wider bridge
+  assert.deepEqual(bridgePlan(routes.get('h'), [[1, 100], [1, 106]]).arcs.map((a) => [a.x0, a.x1]), [[95, 111]]);
+});
+
+test('every crossing left on the map has a bridge: each level without a scenario and every scenario on each level', () => {
+  const covered = (routes) => {
+    const missing = [];
+    const hops = new Map();
+    for (const [key, i, x] of crossingsOf(routes)) {
+      if (!hops.has(key)) hops.set(key, []);
+      hops.get(key).push([i, x]);
+    }
+    for (const [key, list] of hops) {
+      const { arcs } = bridgePlan(routes.get(key), list, 8);
+      for (const [i, x] of list) {
+        if (!arcs.some((a) => a.i === i && x > Math.min(a.x0, a.x1) && x < Math.max(a.x0, a.x1))) missing.push(key + ' at ' + x);
+      }
+    }
+    return missing;
+  };
+  let seen = 0;
+  for (const level of ['context', 'containers', 'components']) {
+    const lay = layout(ix, openState(ix, level));
+    const links = levelLinks(ix, shop.scenarios, (id) => resolve(ix, lay, id));
+    const routes = routeLinks(ix, lay, links.map((l) => ({ key: l.a + '>' + l.b, a: l.a, b: l.b })));
+    seen += crossingsOf(routes).length;
+    assert.deepEqual(covered(routes), [], level);
+    for (const sc of shop.scenarios) for (const v of variantsOf(sc)) {
+      const steps = variantSteps(sc, v.key);
+      for (const only of [pathElements(ix, steps), null]) {
+        const lay2 = layout(ix, openState(ix, level, new Map(), level === 'components' ? containersOf(ix, steps) : null), only);
+        const pairs = mapArrows(steps, (id) => resolve(ix, lay2, id)).pairs;
+        const r2 = routeLinks(ix, lay2, pairs.map((p) => ({ key: p.a + '>' + p.b, a: p.a, b: p.b })));
+        seen += crossingsOf(r2).length;
+        assert.deepEqual(covered(r2), [], level + ' ' + sc.id + ' ' + v.key);
+      }
+    }
+  }
+  assert.ok(seen > 0);
 });
 
 test('the scenario picker lists each scenario with its variants under it; a search finds a variant by its name', () => {

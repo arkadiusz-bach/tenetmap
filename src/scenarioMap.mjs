@@ -748,6 +748,54 @@ function tidy(pts) {
 // along that side (as level as the boxes allow), it goes round the boxes between its ends, and lines that run along
 // one gap are set apart.
 export function routeLinks(ix, lay, pairs) {
+  // Each line first takes the place on its box's side facing the other end; once the lines are routed, the places
+  // are taken again in the order the lines go off (one that turns up leaves above one that turns down), and the
+  // lines routed anew, when that crosses fewer of them.
+  const first = routeOnce(ix, lay, pairs, null);
+  const heads = new Map();
+  for (const pr of pairs) {
+    const pts = first.get(pr.key);
+    if (!pts || pts.length < 3) continue;
+    heads.set(pr.key + '|0', headOf(pts));
+    heads.set(pr.key + '|1', headOf([...pts].reverse()));
+  }
+  if (!heads.size) return first;
+  const second = routeOnce(ix, lay, pairs, heads);
+  const bad = (routes) => overBoxes(ix, lay, pairs, routes) * 1000 + crossingsOf(routes).length;
+  return bad(second) < bad(first) ? second : first;
+}
+
+// How many segments of the lines pass over a closed box that is not one of their ends or what holds them.
+function overBoxes(ix, lay, pairs, routes) {
+  let n = 0;
+  for (const pr of pairs) {
+    const pts = routes.get(pr.key);
+    if (!pts) continue;
+    const own = new Set([...pathOf(ix, pr.a), ...pathOf(ix, pr.b)]);
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      for (const [id, box] of lay.boxes) {
+        if (own.has(id) || box.open) continue;
+        if (x1 > box.x && x0 < box.x + box.w && y1 > box.y && y0 < box.y + box.h) n++;
+      }
+    }
+  }
+  return n;
+}
+
+// Where a line goes from its end: across a side's length, the place of its first turn away from the side.
+function headOf(pts) {
+  const [x0, y0] = pts[0];
+  const level = Math.abs(pts[1][1] - y0) < 0.5; // leaves a left or right side
+  for (let i = 2; i < pts.length; i++) {
+    const v = level ? pts[i][1] : pts[i][0];
+    if (Math.abs(v - (level ? y0 : x0)) >= 0.5) return v;
+  }
+  return level ? y0 : x0;
+}
+
+function routeOnce(ix, lay, pairs, heads) {
   const ends = new Map(); // box and side -> the ends of lines there
   const meta = [];
   for (const pr of pairs) {
@@ -768,8 +816,8 @@ export function routeLinks(ix, lay, pairs) {
       if (!ends.has(k)) ends.set(k, { box, side, list: [] });
       ends.get(k).list.push({ m, end, want, other });
     };
-    add(A, sides[0], 0, both ?? (b0 + b1) / 2, (b0 + b1) / 2);
-    add(B, sides[1], 1, both ?? (a0 + a1) / 2, (a0 + a1) / 2);
+    add(A, sides[0], 0, heads?.get(pr.key + '|0') ?? both ?? (b0 + b1) / 2, (b0 + b1) / 2);
+    add(B, sides[1], 1, heads?.get(pr.key + '|1') ?? both ?? (a0 + a1) / 2, (a0 + a1) / 2);
   }
   const SPACE = 14;
   for (const { box, side, list } of ends.values()) {
@@ -941,47 +989,73 @@ function permutations(list) {
   return list.flatMap((x, i) => permutations([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest]));
 }
 
-// An SVG path through the points, its corners rounded; hops [segment, x] put a small bridge on a level segment
-// where it passes over another line.
+// The bridges of a line: hops [segment, x] are where its level segments pass over other lines. Each hop gets a
+// bridge; hops nearer each other than two bridges share one wider bridge, and a corner next to a bridge rounds less,
+// down to a sharp corner, so the bridge always has room. arcs [{ i, x0, x1 }] run from x0 to x1 on segment i;
+// radius[i] is the rounding of corner i.
+export const BRIDGE = 5;
+export function bridgePlan(pts, hops = [], r = 8) {
+  const n = pts.length - 1;
+  const radius = pts.map(() => 0);
+  for (let i = 1; i < n; i++) {
+    const l1 = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const l2 = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    radius[i] = Math.min(r, l1 / 2, l2 / 2);
+  }
+  const arcs = [];
+  for (let i = 1; i <= n; i++) {
+    if (Math.abs(pts[i][1] - pts[i - 1][1]) >= 0.5) continue;
+    const dir = pts[i][0] > pts[i - 1][0] ? 1 : -1;
+    const xs = hops.filter((h) => h[0] === i).map((h) => h[1]).sort((u, w) => (u - w) * dir);
+    if (!xs.length) continue;
+    const groups = [[xs[0], xs[0]]];
+    for (const x of xs.slice(1)) {
+      const g = groups[groups.length - 1];
+      if ((x - g[1]) * dir < BRIDGE * 2 + 2) g[1] = x;
+      else groups.push([x, x]);
+    }
+    const start = pts[i - 1][0];
+    const end = pts[i][0];
+    if (i > 1) radius[i - 1] = Math.min(radius[i - 1], Math.max(0, (groups[0][0] - start) * dir - BRIDGE - 1));
+    if (i < n) radius[i] = Math.min(radius[i], Math.max(0, (end - groups[groups.length - 1][1]) * dir - BRIDGE - 1));
+    for (const [first, last] of groups) arcs.push({ i, dir, x0: first - dir * BRIDGE, x1: last + dir * BRIDGE });
+  }
+  // a bridge never reaches past the ends of its segment, nor into the rounding of its corners
+  for (const arc of arcs) {
+    const from = pts[arc.i - 1][0] + arc.dir * radius[arc.i - 1];
+    const to = pts[arc.i][0] - arc.dir * radius[arc.i];
+    arc.x0 = arc.dir > 0 ? Math.max(arc.x0, from) : Math.min(arc.x0, from);
+    arc.x1 = arc.dir > 0 ? Math.min(arc.x1, to) : Math.max(arc.x1, to);
+  }
+  return { radius, arcs };
+}
+
+// An SVG path through the points, its corners rounded, with a bridge where a level segment passes over another
+// line (bridgePlan).
 export function svgPath(pts, r = 8, hops = []) {
   if (!pts.length) return '';
-  const B = 5;
+  const { radius, arcs } = bridgePlan(pts, hops, r);
   let d = 'M' + pts[0][0] + ' ' + pts[0][1];
-  const bridge = (i, from, to) => {
-    const [ax] = pts[i - 1];
-    const [bx, by] = pts[i];
-    const dir = bx > ax ? 1 : -1;
-    const at = hops.filter((h) => h[0] === i).map((h) => h[1])
-      .filter((x) => (x - from) * dir > B + 1 && (to - x) * dir > B + 1).sort((u, w) => (u - w) * dir);
-    let last = -Infinity;
-    for (const x of at) {
-      if (Math.abs(x - last) < B * 2 + 2) continue;
-      d += 'L' + (x - dir * B) + ' ' + by + 'A' + B + ' ' + B + ' 0 0 ' + (dir > 0 ? 1 : 0) + ' ' + (x + dir * B) + ' ' + by;
-      last = x;
+  const bridges = (i) => {
+    const y = pts[i][1];
+    for (const arc of arcs.filter((a) => a.i === i)) {
+      const rx = Math.abs(arc.x1 - arc.x0) / 2;
+      d += 'L' + arc.x0 + ' ' + y + 'A' + rx + ' ' + Math.min(BRIDGE, Math.max(rx, 2)) + ' 0 0 ' + (arc.dir > 0 ? 1 : 0) + ' ' + arc.x1 + ' ' + y;
     }
   };
-  const level = (i) => Math.abs(pts[i][1] - pts[i - 1][1]) < 0.5;
   for (let i = 1; i < pts.length - 1; i++) {
     const [px, py] = pts[i - 1];
     const [cx, cy] = pts[i];
     const [nx, ny] = pts[i + 1];
-    const l1 = Math.hypot(cx - px, cy - py);
-    const l2 = Math.hypot(nx - cx, ny - cy);
-    const rr = Math.min(r, l1 / 2, l2 / 2);
-    const ax = cx - ((cx - px) / (l1 || 1)) * rr;
-    const ay = cy - ((cy - py) / (l1 || 1)) * rr;
-    const bx = cx + ((nx - cx) / (l2 || 1)) * rr;
-    const by = cy + ((ny - cy) / (l2 || 1)) * rr;
-    if (hops.length && level(i)) bridge(i, i === 1 ? pts[0][0] : pts[i - 1][0] + Math.sign(cx - px) * Math.min(r, l1 / 2), ax);
-    d += 'L' + ax + ' ' + ay + 'Q' + cx + ' ' + cy + ' ' + bx + ' ' + by;
+    const l1 = Math.hypot(cx - px, cy - py) || 1;
+    const l2 = Math.hypot(nx - cx, ny - cy) || 1;
+    const rr = radius[i];
+    bridges(i);
+    d += 'L' + (cx - ((cx - px) / l1) * rr) + ' ' + (cy - ((cy - py) / l1) * rr)
+      + 'Q' + cx + ' ' + cy + ' ' + (cx + ((nx - cx) / l2) * rr) + ' ' + (cy + ((ny - cy) / l2) * rr);
   }
   const last = pts[pts.length - 1];
-  const n = pts.length - 1;
-  if (hops.length && n >= 1 && level(n)) {
-    const [px] = pts[n - 1];
-    const l = Math.abs(last[0] - px);
-    bridge(n, n === 1 ? px : px + Math.sign(last[0] - px) * Math.min(r, l / 2), last[0]);
-  }
+  if (pts.length > 1) bridges(pts.length - 1);
   return d + 'L' + last[0] + ' ' + last[1];
 }
 
