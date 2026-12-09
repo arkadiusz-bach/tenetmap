@@ -719,10 +719,20 @@
   margin: 0;
   word-break: break-word;
 }
-.scm-tasks {
+.scm-tasks,
+.scm-assumptions {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.scm-assumptions li {
+  margin: 4px 0;
+  line-height: 1.45;
+}
+details.scm-sec > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12.5px;
 }
 .scm-tasks li {
   margin: 3px 0;
