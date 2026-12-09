@@ -101,7 +101,7 @@ test('zs-numery: as many step numbers as fit, the rest in +n with their list in 
   assert.ok(page.includes('<StepsPanel'), 'the list of a group in the panel');
 });
 
-test('zs-panel: a click shows it in the panel over the canvas, a second click on the same hides the panel at once', () => {
+test('zs-panel: a click shows it in the panel, a second click on the same hides the panel at once', () => {
   assert.equal(clickPick(false, 1), 'show');
   assert.equal(clickPick(true, 1), 'hide');
   assert.equal(clickPick(true, 2), 'none', 'the second click of a double-click is not a third');
@@ -109,15 +109,6 @@ test('zs-panel: a click shows it in the panel over the canvas, a second click on
   assert.equal(panelBack({ at: 1000, picked: 'x' }, 2000), null);
   const hide = page.slice(page.indexOf('const hide = () => {'), page.indexOf('const selectElement'));
   assert.ok(hide.length > 0 && !hide.includes('setTimeout'), 'hiding waits for nothing');
-  // the panel lies over the canvas (z-kamera): the canvas keeps its whole width, what is brought into view stays left
-  // of the panel
-  const css = readFileSync(new URL('../src/scenarioMap.css', import.meta.url), 'utf8');
-  const panel = css.slice(css.indexOf('.scm-panel {'), css.indexOf('}', css.indexOf('.scm-panel {')));
-  assert.match(panel, /position: absolute/);
-  const body = css.slice(css.indexOf('.scm-body {'), css.indexOf('}', css.indexOf('.scm-body {')));
-  assert.match(body, /grid-template-columns: minmax\(0, 1fr\);/);
-  assert.ok(!css.includes('grid-template-columns: minmax(0, 1fr) 330px'), 'no column for the panel');
-  assert.ok(page.includes('const seen = { w: Math.max(room.w - cover, 100), h: room.h }'), 'reveal and fit left of the panel');
 });
 
 test('zs-widoki: only Map and Sequence; everything with frames only in the Sequence', () => {

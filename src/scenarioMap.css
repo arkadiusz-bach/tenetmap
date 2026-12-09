@@ -104,20 +104,14 @@
   color: var(--sys-focus);
   font-weight: 600;
 }
-/* The panel lies over the right of the canvas (assumption z-kamera): the canvas always keeps the whole width, and
-   opening, hiding or changing the panel neither resizes nor moves it. PANEL_W in ScenarioMapPage.jsx is its width. */
 .scm-body {
   flex: 1;
   min-height: 0;
-  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+}
+.scm-no-panel .scm-body {
   grid-template-columns: minmax(0, 1fr);
-}
-.scm-page:not(.scm-no-panel) .scm-zoom {
-  right: 342px;
-}
-.scm-page:not(.scm-no-panel) .scm-run-box {
-  padding-right: 330px;
 }
 .scm-main {
   min-width: 0;
@@ -649,13 +643,6 @@
 
 /* the panel */
 .scm-panel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 330px;
-  z-index: 4;
-  box-shadow: -6px 0 18px rgb(0 0 0 / 0.08);
   border-left: 1px solid var(--line);
   min-height: 0;
   display: flex;
@@ -764,21 +751,10 @@
   .scm-body {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* on a narrow window the panel lies over the bottom of the canvas */
   .scm-panel {
-    top: auto;
-    left: 0;
-    width: auto;
-    max-height: 40vh;
     border-left: 0;
     border-top: 1px solid var(--line);
-    box-shadow: 0 -6px 18px rgb(0 0 0 / 0.08);
-  }
-  .scm-page:not(.scm-no-panel) .scm-zoom {
-    right: 12px;
-  }
-  .scm-page:not(.scm-no-panel) .scm-run-box {
-    padding-right: 0;
+    max-height: 40vh;
   }
   .scm-bar {
     flex-wrap: wrap;

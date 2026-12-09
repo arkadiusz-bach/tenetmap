@@ -99,6 +99,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const [picking, setPicking] = useState(false); // the window that chooses a scenario
   // What the panel showed before a click hid it: a double-click that opens a container shows it again.
   const hidden = useRef(null);
+  const holdView = useRef(false); // the panel opened or hidden by a click: the map stays where it is, under the pointer
   const lastStep = useRef(null); // the step a click on its number showed in the panel
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
   // The code level is the logic of a scenario that describes it: without one it is not there, and an address that
@@ -184,6 +185,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   };
   const setPanel = (open) => {
     if (prefs.panel === open) return;
+    holdView.current = true;
+    setTimeout(() => { holdView.current = false; }, 400);
     setPref('panel', open);
   };
   // Hiding is at once, as showing; what the panel showed is kept for a double-click.
@@ -266,8 +269,6 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
       { id: 'logic', label: t('Logic') }]
     : [{ id: 'map', label: t('Map') }, { id: 'sequence', label: t('Sequence') }];
   const counts = { steps: steps.length };
-  // on a narrow window the panel lies over the bottom instead (scenarioMap.css)
-  const cover = prefs.panel && (typeof window === 'undefined' || window.innerWidth > 1100) ? PANEL_W : 0;
   const errorVariants = variants.filter((v) => v.kind === 'error');
   const scIndex = scenarios.findIndex((x) => x.id === sc?.id);
 
@@ -328,13 +329,13 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
               ix={ix} lay={lay} level={level} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} surroundings={state.surroundings}
               setSurroundings={(v) => update({ surroundings: v })}
-              onStep={showStep} onElement={selectElement} onToggle={toggle} onClear={clearPick} cover={cover}
+              onStep={showStep} onElement={selectElement} onToggle={toggle} onClear={clearPick} holdView={holdView}
               onSystem={() => { restore(); update({ level: 'containers' }); }}
               full={full} setFull={setFull} />
           )}
           {sc && view === 'logic' && (logicLay ? (
             <LogicCanvas key={sc.id} ix={ix} lay={logicLay} sc={sc} variant={variant} current={current} picked={picked}
-              onNode={selectElement} onElement={selectElement} onClear={clearPick} cover={cover} full={full} setFull={setFull} />
+              onNode={selectElement} onElement={selectElement} onClear={clearPick} holdView={holdView} full={full} setFull={setFull} />
           ) : (
             <div className="scm-canvas-wrap scm-nologic">
               <EmptyState icon={Route} title={t('No logic for this scenario')}
@@ -346,7 +347,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
           )}
           {sc && view === 'sequence' && (
             <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={showStep}
-              onElement={selectElement} picked={picked} cover={cover} />
+              onElement={selectElement} picked={picked} />
           )}
         </div>
         {prefs.panel && (
@@ -389,8 +390,6 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
 
 // The layout the reader chose (the panel, the run of the steps), kept in this browser.
 const PREFS = 'tenetmap.scenarioMap.layout';
-// The width of the panel that lies over the right of the canvas (scm-panel in scenarioMap.css).
-export const PANEL_W = 330;
 function usePrefs() {
   const [prefs, setPrefs] = useState(() => {
     try {
@@ -667,7 +666,7 @@ function Segmented({ label, items, value, onChange }) {
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
 function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
-  onToggle, onSystem, onClear, cover = 0, full, setFull }) {
+  onToggle, onSystem, onClear, holdView, full, setFull }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -714,6 +713,11 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
     const el = box.current;
     if (!el) return undefined;
     const measure = () => {
+      // When a click opened the panel the canvas narrows, but what was under the pointer stays there.
+      if (holdView?.current) {
+        holdView.current = false;
+        setView((old) => old || live.current);
+      }
       setRoom({ w: Math.max(el.clientWidth, 100), h: Math.max(el.clientHeight, 100) });
     };
     measure();
@@ -722,19 +726,9 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
     return () => watch.disconnect();
   }, []);
   const [view, setView] = useState(null); // null: the default view
-  // The panel lies over the right of the canvas (z-kamera): what is fitted or brought into view stays left of it.
-  const seen = { w: Math.max(room.w - cover, 100), h: room.h };
   // Without a scenario the whole map fits the window (not below 38 %); a scenario keeps its texts readable.
-  const auto = fitView(vb, seen, sc ? 0.66 : 0.38);
+  const auto = fitView(vb, room, sc ? 0.66 : 0.38);
   const v = view || auto;
-  // Opening or hiding the panel over the canvas moves nothing: the view it had stays (z-kamera).
-  const lastAuto = useRef(auto);
-  const lastCover = useRef(cover);
-  useLayoutEffect(() => {
-    if (lastCover.current !== cover) setView((old) => old || lastAuto.current);
-    lastCover.current = cover;
-    lastAuto.current = auto;
-  });
   const live = useRef(auto);
   live.current = auto;
   useEffect(() => {
@@ -788,7 +782,7 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
     if (!rect) return;
     setView((old) => {
       const from = old || live.current;
-      const next = revealView(from, rect, seen, 30, vb);
+      const next = revealView(from, rect, room, 30, vb);
       return next === from ? old : next;
     });
   }, [current?.n, sc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -808,7 +802,7 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
         <button type="button" className="btn small" aria-label={t('Zoom out')} title={t('Zoom out') + ' · ' + Math.round(v.s * 100) + ' %'}
           disabled={v.s <= SCALE.min} onClick={() => zoomBy(1 / 1.25)}><Minus size={14} /></button>
         <button type="button" className="btn small" aria-label={t('Fit to the window')} title={t('Fit to the window')}
-          onClick={() => setView(fitView(vb, seen))}><Maximize2 size={14} /></button>
+          onClick={() => setView(fitView(vb, room))}><Maximize2 size={14} /></button>
         <button type="button" className="btn small" aria-label={t('Zoom in')} title={t('Zoom in') + ' · ' + Math.round(v.s * 100) + ' %'}
           disabled={v.s >= SCALE.max} onClick={() => zoomBy(1.25)}><Plus size={14} /></button>
       </div>
@@ -1033,7 +1027,7 @@ const shortName = (ix, id) => ix.elements.get(id)?.n || id;
 const longName = (ix, id) => pathOf(ix, id).filter((p) => ix.elements.get(p)?.kind !== 'system').map((p) => ix.elements.get(p).n).join(' › ') || id;
 
 // The steps of a variant as a sequence: a lane for every element they touch on the current level.
-function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, picked, cover = 0 }) {
+function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, picked }) {
   const lanes = lanesOf(ix, steps, at);
   const LW = 150;
   const ROW = 40;
@@ -1086,13 +1080,12 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
     const xs = [x.get(at(s.a)), x.get(at(s.b))].filter((v) => v !== undefined).map((v) => v * z);
     const left = Math.min(...xs) - 70 * z;
     const right = Math.max(...xs) + 70 * z;
-    const seen = el.clientWidth - cover; // the panel lies over the right of it
-    if (left < el.scrollLeft || right > el.scrollLeft + seen) {
-      el.scrollLeft = right - left > seen ? left : left - (seen - (right - left)) / 2;
+    if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) {
+      el.scrollLeft = right - left > el.clientWidth ? left : left - (el.clientWidth - (right - left)) / 2;
     }
   }, [current, steps]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="scm-seq-wrap" ref={ref} style={cover ? { paddingRight: cover } : undefined}>
+    <div className="scm-seq-wrap" ref={ref}>
       {/* the heads of the lanes stay at the top while the steps scroll under them */}
       <div className="scm-seq-head" style={{ width: width * z }}>
         <svg width={width * z} height={HEAD * z} viewBox={`0 0 ${width} ${HEAD}`} aria-hidden="true">
@@ -1431,7 +1424,7 @@ const LOGIC_KIND = {
 };
 const clip = (text, n) => (text.length > n ? text.slice(0, n - 1) + '…' : text);
 
-function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement, onClear, cover = 0, full, setFull }) {
+function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement, onClear, holdView, full, setFull }) {
   const marks = useMemo(() => logicMarks(lay, variant, current?.i ?? null), [lay, variant, current?.i]);
   const [hover, setHover] = useState(null);
   const chosen = pickedLogic(picked);
@@ -1444,6 +1437,10 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
     const el = box.current;
     if (!el) return undefined;
     const measure = () => {
+      if (holdView?.current) {
+        holdView.current = false;
+        setView((old) => old || live.current);
+      }
       setRoom({ w: Math.max(el.clientWidth, 100), h: Math.max(el.clientHeight, 100) });
     };
     measure();
@@ -1452,18 +1449,9 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
     return () => watch.disconnect();
   }, []);
   // By default the diagram fills the width of the canvas from its top, but its texts stay readable.
-  const seen = { w: Math.max(room.w - cover, 100), h: room.h }; // left of the panel over the canvas
-  const s = Math.min(1, Math.max(0.6, seen.w / vb.w));
+  const s = Math.min(1, Math.max(0.6, room.w / vb.w));
   const auto = { s, x: vb.x, y: vb.y };
   const v = view || auto;
-  // Opening or hiding the panel over the canvas moves nothing: the view it had stays (z-kamera).
-  const lastAuto = useRef(auto);
-  const lastCover = useRef(cover);
-  useLayoutEffect(() => {
-    if (lastCover.current !== cover) setView((old) => old || lastAuto.current);
-    lastCover.current = cover;
-    lastAuto.current = auto;
-  });
   const live = useRef(auto);
   live.current = auto;
   useEffect(() => {
@@ -1489,10 +1477,10 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
     const y1 = Math.max(...lit.map((n) => n.y + n.h));
     setView((old) => {
       const from = old || live.current;
-      const next = revealView(from, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, seen, 40, vb);
+      const next = revealView(from, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, room, 40, vb);
       if (next === from) return old;
       // the code beside stays in view when the nodes fit with it
-      return x1 + 40 / from.s <= vb.x + seen.w / from.s ? { ...next, x: vb.x } : next;
+      return x1 + 40 / from.s <= vb.x + room.w / from.s ? { ...next, x: vb.x } : next;
     });
   }, [current?.i, sc.id, variant]); // eslint-disable-line react-hooks/exhaustive-deps
   const cls = (n) => ['scm-ln', 'scm-ln-' + n.kind, marks.path.has(n.id) ? '' : 'dim', marks.err.has(n.id) ? 'err' : '',
@@ -1511,7 +1499,7 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
         <button type="button" className="btn small" aria-label={t('Zoom out')} title={t('Zoom out') + ' · ' + Math.round(v.s * 100) + ' %'}
           disabled={v.s <= SCALE.min} onClick={() => zoomBy(1 / 1.25)}><Minus size={14} /></button>
         <button type="button" className="btn small" aria-label={t('Fit to the window')} title={t('Fit to the window')}
-          onClick={() => setView(fitView(vb, seen))}><Maximize2 size={14} /></button>
+          onClick={() => setView(fitView(vb, room))}><Maximize2 size={14} /></button>
         <button type="button" className="btn small" aria-label={t('Zoom in')} title={t('Zoom in') + ' · ' + Math.round(v.s * 100) + ' %'}
           disabled={v.s >= SCALE.max} onClick={() => zoomBy(1.25)}><Plus size={14} /></button>
       </div>
