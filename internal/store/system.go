@@ -683,7 +683,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	}
 	// @logic if "approve?" then=tak else=nie
 	if approve {
-		// @logic call "Zatwierdź od razu" -> Decide
+		// @logic call "Zatwierdź od razu" -> Decide into=none
 		draft, err = Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
 			t(ctx, "Approved at once while the System replaces the map."), true)
 		if err != nil {

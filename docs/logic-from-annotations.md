@@ -212,8 +212,13 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 
 The logic of `model` (an agent writes the model of the System) now begins agent → srv/http#Server → srv/mcp#callTool,
 the steps 1–2 and 10–11 of the scenario, and goes on through CheckUnits or ProposeUnits as before. The same works for
-the owner in the browser (`from owner "Zatwierdź szkic"` in the handler of the decision) or for a queue
-(`from kolejka "OrderPaid"`).
+the owner in the browser or for a queue (`from kolejka "OrderPaid"`).
+
+A scenario that goes on later from another entry starts in several functions: `start=ID:2` draws the second part
+after the first, in the same lanes. The draft of an assumption (`szkic`) is so: `Server.mcp start=szkic` with
+`from agent "POST /mcp propose_map_change"` gives the agent's draft (Propose, storeVersion), and
+`Server.post start=szkic:2` with `from owner "Zatwierdź; potwierdź zmianę założeń"` the owner's decision (Decide);
+the polling of the page between them is no code of the server and stays in the sequence only.
 
 ## Several repositories
 
