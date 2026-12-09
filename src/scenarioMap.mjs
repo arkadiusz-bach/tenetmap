@@ -1305,6 +1305,67 @@ export function wheelFactor(ev) {
   return Math.exp(-d * (ev.ctrlKey ? 0.01 : 0.0015));
 }
 
+// ---- choosing on the map ----
+
+// A press that moves less than this many pixels is a click, not a drag.
+export const DRAG_SLOP = 4;
+
+// What a press on a canvas does, by the pointer's events alone: down starts a press (the main button, not on a
+// control), move reports how far to move the map once the press has moved DRAG_SLOP pixels (null before that), up
+// ends it and says whether the click that follows ends a drag and so must not choose what it lies on.
+export function pressTracker(slop = DRAG_SLOP) {
+  let start = null;
+  let last = null;
+  let moved = false;
+  return {
+    down(x, y, button = 0, onControl = false) {
+      if (button !== 0 || onControl) return false;
+      start = [x, y];
+      last = start;
+      moved = false;
+      return true;
+    },
+    move(x, y) {
+      if (!start) return null;
+      if (!moved && Math.hypot(x - start[0], y - start[1]) < slop) return null;
+      const first = !moved;
+      moved = true;
+      const d = { dx: x - last[0], dy: y - last[1], first };
+      last = [x, y];
+      return d;
+    },
+    up() {
+      const dragged = moved;
+      start = null;
+      moved = false;
+      return { dragged };
+    },
+    get pressed() { return start !== null; },
+    get dragging() { return moved; },
+  };
+}
+
+// A click on what is chosen lets it go; a click on anything else chooses it. A double-click (its second click,
+// detail 2) does what the first click did and no more, and letting go waits for the time of a double-click, so a
+// double-click that opens a container never makes the panel blink: 'choose', 'leave' (after the wait), or 'none'.
+export function clickPick(picked, id, detail = 1) {
+  if (detail > 1) return 'none';
+  return picked === id ? 'leave' : 'choose';
+}
+
+// The key of a relation on the map, kept apart from the elements' ids where both may be chosen.
+export const linkPick = (a, b) => 'link:' + a + '>' + b;
+export const pickedLink = (picked) => (typeof picked === 'string' && picked.startsWith('link:') ? picked.slice(5) : null);
+
+// The step a click on a scenario's arrow goes to: the first of its steps, or, when the current step is one of them,
+// the next of them (round to the first again), so clicks walk every step that passes the arrow.
+export function arrowStep(pair, current) {
+  const ns = pair.steps.map((s) => s.n).sort((x, y) => x - y);
+  if (!ns.length) return null;
+  const i = ns.indexOf(current);
+  return i < 0 ? ns[0] : ns[(i + 1) % ns.length];
+}
+
 // ---- the window with the steps ----
 
 // The frames a step lies in (numbers of the variant).

@@ -302,6 +302,24 @@
   stroke: var(--accent);
   stroke-width: 3;
 }
+/* the wide lines nobody sees that take the clicks on a relation or an arrow */
+.scm-link path.scm-hit,
+.scm-arrow path.scm-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  opacity: 1;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.scm-link:hover path:not(.scm-hit),
+.scm-arrow:hover path:not(.scm-hit) {
+  stroke: var(--accent);
+  opacity: 1;
+}
+.scm-link.picked path:not(.scm-hit) {
+  stroke-width: 3;
+}
 .scm-head {
   fill: var(--sys-wire);
 }

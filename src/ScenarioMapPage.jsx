@@ -9,7 +9,7 @@ import { useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
-  filterSteps, pickerGroups, mainStepOf, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
+  filterSteps, pickerGroups, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState,
 } from './scenarioMap.mjs';
@@ -22,6 +22,9 @@ import './scenarioMap.css';
 // a sequence, and a panel with the details and the code of a step or an element. The pure part is
 // src/scenarioMap.mjs; the page's state is in its address (scenario, variant, step, view, level, surroundings). The wheel
 // zooms the map round the pointer and a drag moves it; K opens the window with every step of the variant.
+
+// How long a click on what is chosen waits for a second click before it lets it go (a double-click opens a container).
+const DOUBLE_CLICK = 260;
 
 const KIND = {
   person: () => t('Person'),
@@ -86,6 +89,9 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const [prefs, setPref] = usePrefs();
   const [full, setFull] = useState(false); // the canvas over the whole window
   const [picking, setPicking] = useState(false); // the window that chooses a scenario
+  const leaving = useRef(null); // letting go of what is chosen waits for the time of a double-click
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  const holdView = useRef(false); // the panel opened by a click: the map stays where it is, under the pointer
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
   const level = state.level || (sc ? 'components' : 'containers');
   const variants = useMemo(() => variantsOf(sc), [sc]);
@@ -148,11 +154,42 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     setPicked(null);
     setManual(new Map());
   };
-  const toggle = (id) => setManual((m) => new Map(m).set(id, !opened.containers.has(id)));
-  const selectElement = (id) => {
-    setPicked(id);
-    setTab('details');
+  // A double-click that opens or closes a container keeps what its first click chose.
+  const toggle = (id) => {
+    clearTimeout(leaving.current);
+    setManual((m) => new Map(m).set(id, !opened.containers.has(id)));
   };
+  const showPanel = () => {
+    if (prefs.panel) return;
+    holdView.current = true;
+    setTimeout(() => { holdView.current = false; }, 400);
+    setPref('panel', true);
+  };
+  // A click on an element or a relation chooses it and shows its details (the panel opens when it is hidden); a
+  // click on what is chosen lets it go, back to the step or the whole system; a click on the empty canvas too.
+  const selectElement = (id, ev) => {
+    const what = clickPick(picked, id, ev?.detail ?? 1);
+    clearTimeout(leaving.current);
+    if (what === 'choose') {
+      setPicked(id);
+      setTab('details');
+      showPanel();
+    } else if (what === 'leave') {
+      if (ev) leaving.current = setTimeout(() => setPicked((p) => (p === id ? null : p)), DOUBLE_CLICK);
+      else setPicked(null);
+    }
+  };
+  const clearPick = () => {
+    clearTimeout(leaving.current);
+    setPicked(null);
+  };
+  // A step chosen on a canvas (its number, its arrow, its message) shows in the panel.
+  const showStep = (n) => {
+    go(n);
+    showPanel();
+  };
+  const linkKey = pickedLink(picked);
+  const link = linkKey && !sc ? levelLinks(ix, scenarios, at).find((l) => l.a + '>' + l.b === linkKey) : null;
   const view = sc ? state.view : 'map';
   const levelItems = LEVELS.map((key) => ({
     id: key,
@@ -224,15 +261,15 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
               ix={ix} lay={lay} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} surroundings={state.surroundings}
               setSurroundings={(v) => update({ surroundings: v })}
-              onStep={go} onElement={selectElement} onToggle={toggle}
-              onSystem={() => update({ level: 'containers' })}
+              onStep={showStep} onElement={selectElement} onToggle={toggle} onClear={clearPick} holdView={holdView}
+              onSystem={() => { clearTimeout(leaving.current); update({ level: 'containers' }); }}
               full={full} setFull={setFull} />
           )}
           {sc && view === 'map' && (
             <StepRun ix={ix} steps={steps} current={stepNo} onStep={go} open={prefs.run} onOpen={(v) => setPref('run', v)} />
           )}
           {sc && view !== 'map' && (
-            <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={go}
+            <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={showStep}
               onElement={selectElement} picked={picked} />
           )}
         </div>
@@ -241,7 +278,9 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
             <Tabs label={t('Details')} value={tab} onChange={setTab}
               items={[{ id: 'details', label: t('Details') }, { id: 'code', label: t('Code') }]} />
             <div className="scm-panel-body">
-              {picked ? (
+              {link ? (
+                <LinkPanel ix={ix} link={link} scenarios={scenarios} onScenario={chooseScenario} onElement={selectElement} />
+              ) : picked && !linkKey ? (
                 <ElementPanel ix={ix} id={picked} tab={tab} scenarios={scenarios} tasks={project?.tasks}
                   onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
               ) : current ? (
@@ -427,36 +466,27 @@ function useDrag(ref, onMove) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    let start = null;
-    let last = null;
-    let moved = false;
+    const press = pressTracker();
     let swallow = false;
     const down = (ev) => {
-      if (ev.button !== 0 || ev.target.closest?.('button, input, select, a, [role="button"]')) return;
-      start = [ev.clientX, ev.clientY];
-      last = start;
-      moved = false;
+      press.down(ev.clientX, ev.clientY, ev.button, Boolean(ev.target.closest?.('button, input, select, a, [role="button"]')));
     };
     const drag = (ev) => {
-      if (!start) return;
-      if (!moved) {
-        if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4) return;
-        moved = true;
+      const d = press.move(ev.clientX, ev.clientY);
+      if (!d) return;
+      if (d.first) {
         el.classList.add('dragging');
         el.setPointerCapture?.(ev.pointerId);
       }
-      move.current(ev.clientX - last[0], ev.clientY - last[1]);
-      last = [ev.clientX, ev.clientY];
+      move.current(d.dx, d.dy);
     };
     const up = (ev) => {
-      if (moved) {
+      if (press.up().dragged) {
         el.classList.remove('dragging');
         if (el.hasPointerCapture?.(ev.pointerId)) el.releasePointerCapture(ev.pointerId);
         swallow = true;
         setTimeout(() => { swallow = false; }, 0);
       }
-      start = null;
-      moved = false;
     };
     const click = (ev) => {
       if (!swallow) return;
@@ -553,7 +583,7 @@ function Segmented({ label, items, value, onChange }) {
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
 function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
-  onToggle, onSystem, full, setFull }) {
+  onToggle, onSystem, onClear, holdView, full, setFull }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -563,14 +593,18 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   // own. The lines part to part are a chosen scenario's.
   const [hover, setHover] = useState(null);
   const links = useMemo(() => (sc ? [] : levelLinks(ix, scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const focusRaw = sc ? null : hover || picked;
+  // A chosen relation stresses itself and its ends, unless the pointer is over an element.
+  const linkOn = sc ? null : pickedLink(picked);
+  const focusRaw = sc ? null : hover || (linkOn ? null : picked);
   const focusEl = focusRaw ? ix.elements.get(focusRaw) : null;
   const focus = focusEl && (focusEl.kind === 'comp' || focusEl.kind === 'table') ? focusEl.parent : focusRaw;
-  const focused = useMemo(() => new Set(focusLinks(ix, links, focus).map((l) => l.a + '>' + l.b)), [ix, links, focus]);
+  const focused = useMemo(() => (focus ? new Set(focusLinks(ix, links, focus).map((l) => l.a + '>' + l.b))
+    : new Set(linkOn ? [linkOn] : [])), [ix, links, focus, linkOn]);
+  const stress = focus || linkOn;
   const near = useMemo(() => {
-    if (!focus) return null;
-    const out = new Set(pathOf(ix, focusRaw));
-    for (const id of pathOf(ix, focus)) out.add(id);
+    if (!focus && !linkOn) return null;
+    const out = new Set(focus ? pathOf(ix, focusRaw) : []);
+    if (focus) for (const id of pathOf(ix, focus)) out.add(id);
     for (const l of links) {
       if (!focused.has(l.a + '>' + l.b)) continue;
       for (const end of [l.a, l.b]) for (const id of pathOf(ix, end)) out.add(id);
@@ -578,7 +612,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
     // what is inside a stressed container stays lit too
     for (const [id, e] of ix.elements) if (e.parent && out.has(e.parent) && e.kind !== 'cont') out.add(id);
     return out;
-  }, [ix, focus, focusRaw, focused, links]);
+  }, [ix, focus, focusRaw, focused, links, linkOn]);
   const curA = current ? at(current.a) : null;
   const curB = current ? at(current.b) : null;
   const order = [...lay.boxes.values()].sort((a, b) => depth(ix, a.id) - depth(ix, b.id));
@@ -589,7 +623,14 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const measure = () => setRoom({ w: Math.max(el.clientWidth, 100), h: Math.max(el.clientHeight, 100) });
+    const measure = () => {
+      // When a click opened the panel the canvas narrows, but what was under the pointer stays there.
+      if (holdView?.current) {
+        holdView.current = false;
+        setView((old) => old || live.current);
+      }
+      setRoom({ w: Math.max(el.clientWidth, 100), h: Math.max(el.clientHeight, 100) });
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
@@ -677,7 +718,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
           disabled={v.s >= SCALE.max} onClick={() => zoomBy(1.25)}><Plus size={14} /></button>
       </div>
       <div className="scm-canvas" ref={box}>
-        <svg className="scm-map" viewBox={`${v.x} ${v.y} ${room.w / v.s} ${room.h / v.s}`} width={room.w} height={room.h}
+        <svg className="scm-map" onClick={() => picked && onClear()} viewBox={`${v.x} ${v.y} ${room.w / v.s} ${room.h / v.s}`} width={room.w} height={room.h}
           role="img" aria-label={t('C4 map')}>
           <defs>
             <marker id="scm-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -695,8 +736,9 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
           ))}
           {links.map((l) => routes.has(keyOf(l)) && (
             <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} hops={hops.get(keyOf(l))}
-              faint={Boolean(focus) && !focused.has(keyOf(l))} strong={focused.has(keyOf(l))}
-              label={focus && !focused.has(keyOf(l)) ? null : labels.get(keyOf(l))} />
+              faint={Boolean(stress) && !focused.has(keyOf(l))} strong={focused.has(keyOf(l))}
+              picked={linkOn === keyOf(l)} onPick={(ev) => onElement(linkPick(l.a, l.b), ev)}
+              label={stress && !focused.has(keyOf(l)) ? null : labels.get(keyOf(l))} />
           ))}
           {arrows?.pairs.map((pair) => {
             const pts = routes.get(keyOf(pair));
@@ -713,6 +755,11 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
                   markerEnd={(on ? curForward : forward) ? head : undefined}
                   markerStart={(on ? !curForward : backward) ? head : undefined}
                   strokeDasharray={on && current.k === 'ret' ? '6 4' : undefined} />
+                {/* a wide line nobody sees takes the clicks: each click goes to the next step along the arrow */}
+                <path className="scm-hit" d={svgPath(pts, 8)}
+                  onClick={(ev) => { ev.stopPropagation(); onStep(arrowStep(pair, current?.n)); }}>
+                  <title>{tn('{count} step', '{count} steps', pair.steps.length) + ': ' + pair.steps.map((x) => x.n).join(', ')}</title>
+                </path>
                 <Badges steps={pair.steps} x={spot.x + spot.w / 2} y={spot.y + spot.h / 2} current={current?.n}
                   errors={new Set(steps.filter((s) => s.err).map((s) => s.n))} onStep={onStep} />
               </g>
@@ -770,13 +817,15 @@ function Badges({ steps, x, y, current, errors, onStep, align = 'middle' }) {
 
 // One relation without a scenario: a line with arrowheads where calls go, a bridge where it jumps another line, and
 // a label of what passes it where placeLabels found room for it.
-function Link({ link, pts, hops, label, faint = false, strong = false }) {
+function Link({ link, pts, hops, label, faint = false, strong = false, picked = false, onPick }) {
   const text = linkLabel(link);
   return (
-    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '')}>
+    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '') + (picked ? ' picked' : '')}
+      onClick={(ev) => { ev.stopPropagation(); onPick(ev); }}>
       <title>{text + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
       <path d={svgPath(pts, 8, hops)} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
         markerStart={link.backward ? 'url(#scm-head)' : undefined} />
+      <path className="scm-hit" d={svgPath(pts, 8)} />
       {label && <text x={label.x + label.w / 2} y={label.y + label.h - 3} textAnchor="middle">{text}</text>}
     </g>
   );
@@ -801,7 +850,7 @@ function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, o
   const canOpen = e.kind === 'cont' && e.children.length > 0;
   const lines = open || small ? [] : wrap(e.d, box.w - pad * 2, 11.5, e.kind === 'system' ? 3 : 2);
   return (
-    <g className={cls} onClick={(ev) => { ev.stopPropagation(); onElement(box.id); }}
+    <g className={cls} onClick={(ev) => { ev.stopPropagation(); onElement(box.id, ev); }}
       onMouseEnter={onHover ? (ev) => { ev.stopPropagation(); onHover(box.id); } : undefined}
       onMouseLeave={onHover ? () => onHover((h) => (h === box.id ? null : h)) : undefined}
       onDoubleClick={(ev) => { ev.stopPropagation(); if (canOpen) onToggle(box.id); else if (e.kind === 'system') onSystem(); }}>
@@ -942,7 +991,7 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           {lanes.map((id) => {
             const e = ix.elements.get(id);
             return (
-              <g key={id} className={'scm-lane scm-' + e.kind + (picked === id ? ' picked' : '')} onClick={() => onElement(id)}>
+              <g key={id} className={'scm-lane scm-' + e.kind + (picked === id ? ' picked' : '')} onClick={(ev) => onElement(id, ev)}>
                 <title>{longName(ix, id)}</title>
                 <rect x={x.get(id) - LW / 2 + 6} y={6} width={LW - 12} height={48} rx={e.kind === 'person' ? 16 : 8} />
                 <text x={x.get(id)} y={27} textAnchor="middle" className="scm-name">{wrap(e.n, LW - 24, 12.5, 1)[0]}</text>
@@ -1140,6 +1189,30 @@ function ElementPanel({ ix, id, tab, scenarios, tasks, onScenario, openTask, onC
         ) : <p className="muted">{t('No scenario passes it.')}</p>}
       </section>
       <Pinned tasks={tasks} anchors={[anchorOf(ix, id)]} openTask={openTask} />
+    </>
+  );
+}
+
+// A relation chosen on the map without a scenario: its two ends, what passes it and the scenarios along it.
+function LinkPanel({ ix, link, scenarios, onScenario, onElement }) {
+  const a = ix.elements.get(link.a);
+  const b = ix.elements.get(link.b);
+  if (!a || !b) return null;
+  const arrow = link.forward && link.backward ? '↔' : link.backward ? '←' : '→';
+  const along = scenarios.filter((s) => link.scenarios.includes(s.id));
+  const end = (id, e) => <button type="button" className="linklike" onClick={() => onElement(id)}>{e.n}</button>;
+  return (
+    <>
+      <p className="scm-eyebrow">{t('Relation')} · {linkLabel(link)}</p>
+      <h3 className="scm-panel-title">{a.n} {arrow} {b.n}</h3>
+      <p>{end(link.a, a)} <span className="muted">({KIND[a.kind]()})</span> {arrow} {end(link.b, b)} <span className="muted">({KIND[b.kind]()})</span></p>
+      <section className="scm-sec">
+        <h4>{t('Scenarios through it')} <b>{along.length}</b></h4>
+        <ul className="scm-tasks">
+          {along.map((s) => <li key={s.id}><button type="button" className="linklike" onClick={() => onScenario(s.id)}>{s.n}</button></li>)}
+        </ul>
+      </section>
+      <p className="muted">{t('Click the line again to let it go.')}</p>
     </>
   );
 }

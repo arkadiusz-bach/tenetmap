@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, placeLabels, routeLinks, svgPath, crossingsOf, variantFrames, variantSteps, variantsOf, writeState,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -442,4 +442,62 @@ test('everything with frames is the sequence: on the map alone a step of it goes
   const before = main.filter((s) => s.i < branch.i).pop();
   assert.equal(mainStepOf(sc, branch.n), before.n);
   assert.equal(mainStepOf(sc, 1), 1);
+});
+
+test('a press that does not move is a click that chooses; a drag moves the map and its click is swallowed', () => {
+  // pointerdown, pointerup without a move: a click, nothing to move
+  const p = pressTracker();
+  assert.equal(p.down(100, 100), true);
+  assert.equal(p.move(101, 102), null); // a tremble under DRAG_SLOP is still a click
+  assert.deepEqual(p.up(), { dragged: false });
+  // a press that moves: the map moves from where the press began, and the click after it does not choose
+  assert.equal(p.down(100, 100), true);
+  assert.deepEqual(p.move(100 + DRAG_SLOP, 100), { dx: DRAG_SLOP, dy: 0, first: true });
+  assert.deepEqual(p.move(110, 95), { dx: 6, dy: -5, first: false });
+  assert.equal(p.dragging, true);
+  assert.deepEqual(p.up(), { dragged: true });
+  assert.equal(p.pressed, false);
+  // a move with no press, another button, a press on a control: no drag
+  assert.equal(p.move(200, 200), null);
+  assert.equal(p.down(0, 0, 2), false);
+  assert.equal(p.down(0, 0, 0, true), false);
+  assert.equal(p.move(50, 50), null);
+  assert.deepEqual(p.up(), { dragged: false });
+});
+
+test('a click chooses an element or a relation, a click in the same place lets it go, a double-click does not blink', () => {
+  assert.equal(clickPick(null, 'api'), 'choose');
+  assert.equal(clickPick('api', 'web'), 'choose');
+  assert.equal(clickPick('api', 'api'), 'leave');
+  // the second click of a double-click (detail 2) does nothing: the first one chose, the double-click opens
+  assert.equal(clickPick(null, 'api', 2), 'none');
+  assert.equal(clickPick('api', 'api', 2), 'none');
+  // a relation has its own key, apart from the elements
+  const key = linkPick('web', 'api');
+  assert.equal(pickedLink(key), 'web>api');
+  assert.equal(pickedLink('api'), null);
+  assert.equal(pickedLink(null), null);
+  assert.equal(clickPick(key, linkPick('web', 'api')), 'leave');
+  // every relation of the map without a scenario can be chosen by its key
+  const at = (id) => resolve(ix, layout(ix, openState(ix, 'containers', new Map(), null)), id);
+  for (const l of levelLinks(ix, shop.scenarios, at)) assert.equal(pickedLink(linkPick(l.a, l.b)), l.a + '>' + l.b);
+});
+
+test('a click on a scenario\'s arrow goes to its step, the next clicks walk the other steps along it', () => {
+  const pair = { a: 'x', b: 'y', steps: [{ n: 7 }, { n: 3 }, { n: 12 }] };
+  assert.equal(arrowStep(pair, 1), 3);
+  assert.equal(arrowStep(pair, undefined), 3);
+  assert.equal(arrowStep(pair, 3), 7);
+  assert.equal(arrowStep(pair, 7), 12);
+  assert.equal(arrowStep(pair, 12), 3);
+  assert.equal(arrowStep({ steps: [] }, 1), null);
+  // on the shop: every arrow of the order scenario leads to a step that passes it
+  const sc = scenario('zamowienie');
+  const steps = variantSteps(sc, 'main');
+  const lay = layout(ix, openState(ix, 'components', new Map(), containersOf(ix, steps)));
+  const at = (id) => resolve(ix, lay, id);
+  for (const pr of mapArrows(steps, at).pairs) {
+    const n = arrowStep(pr, 0);
+    assert.ok(pr.steps.some((s) => s.n === n));
+  }
 });
