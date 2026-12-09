@@ -82,14 +82,14 @@ test('the breadcrumb names the workspace with the side menu\'s word', () => {
   assert.equal(pl.Workspace, 'Pracownia');
 });
 
-test('the project navigation embeds Tasks between Architecture and Scenarios', async () => {
+test('the project navigation embeds Tasks between System and Scenarios', async () => {
   const { html } = await bundle(`
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Sidebar from './src/shell/Sidebar.jsx';
 export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar, {
   ...props, renderProjectNav: (tasks, wiki, repository, renderGroup) => renderGroup('project-pages', 'Project', <>
-    <button>Architecture</button>{tasks}<button>Scenarios</button>{wiki}{repository}
+    <button>System</button>{tasks}<button>Scenarios</button>{wiki}{repository}
   </>),
 }));
 `);
@@ -98,7 +98,7 @@ export const html = (props) => renderToStaticMarkup(React.createElement(Sidebar,
   const project = markup.indexOf('id="sidebar-group-project-pages"');
   assert.ok(project > 0 && project < workspace, 'project, workspace');
   const projectNav = markup.slice(project, workspace);
-  assert.ok(projectNav.indexOf('Architecture') < projectNav.indexOf('>Tasks<'));
+  assert.ok(projectNav.indexOf('>System<') < projectNav.indexOf('>Tasks<'));
   assert.ok(projectNav.indexOf('>Tasks<') < projectNav.indexOf('Scenarios'));
   assert.ok(projectNav.indexOf('Scenarios') < projectNav.indexOf('>Wiki<'));
   assert.match(projectNav, /aria-controls="sidebar-task-views"/);

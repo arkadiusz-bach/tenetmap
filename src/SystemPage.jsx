@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
-  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Route, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
+  Bot, Check, Download, GitPullRequest, Info, Layers, Link2, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, Unlink, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import Markdown from './Markdown.jsx';
@@ -32,6 +32,7 @@ import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
 import { hasScenarioMap } from './scenarioMap.mjs';
+import { KEPT_ROUTES } from './systemSection.mjs';
 import './architectureDiagram.css';
 import './systemDiagram.css';
 
@@ -1086,8 +1087,7 @@ function Sequence({ ix, lanes, messages, ctx, link = false, lw = 200, resetKey, 
 const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#' + route;
 
 // ---------- the menu of the System section, in the sidebar of the project
-export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskNav, wikiLink, repositoryLink, renderGroup,
-  scenarioMapActive = false, onScenarioMap }) {
+export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, taskNav, wikiLink, repositoryLink, renderGroup }) {
   const { ix, data } = useUnits(pid);
   const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
@@ -1150,7 +1150,7 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
   const projectNavigation = (
     <>
       <div className="sys-architecture-link">
-        {item('overview', LayoutGrid, t('Architecture'), null, Boolean(current) || architectureSubview)}
+        {item('overview', LayoutGrid, t('System'), null, Boolean(current) || architectureSubview)}
         {data && rows.length > 1 && (
           <button type="button" className="sidebar-tree-toggle sys-architecture-toggle" aria-expanded={treeOpen}
             aria-controls="sidebar-architecture-tree"
@@ -1206,26 +1206,30 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen, 
       )}
       {taskNav}
       {item('scenarios', ListOrdered, t('Scenarios'), c.scenarios, cur === 'scenarios' || cur?.startsWith('w-'))}
-      {/* The scenario map (src/ScenarioMapPage.jsx), for a model whose scenarios have steps between C4 elements. */}
-      {onScenarioMap && hasScenarioMap(data?.units) && (
-        <button type="button" className={'nav sys-nav' + (scenarioMapActive ? ' active' : '')} title={t('Scenario map')}
-          aria-label={t('Scenario map')} aria-current={scenarioMapActive ? 'page' : undefined} onClick={onScenarioMap}>
-          <Route size={18} />
-          <span>{t('Scenario map')}</span>
-        </button>
-      )}
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {wikiLink}
       {item('proposals', GitPullRequest, t('Model changes'), openDrafts.length, cur === 'proposals' || cur === 'history')}
       {repositoryLink}
     </>
   );
-  return renderGroup('project-pages', t('Project'), projectNavigation);
+  // A model the System map draws (src/SystemSection.jsx): one item System opens the map, which holds the structure,
+  // the scenarios and the code; the old tree, exchanges, verification and scenarios are not in the menu.
+  const mapNavigation = (
+    <>
+      {item('overview', LayoutGrid, t('System'), null, cur !== null && !KEPT_ROUTES.includes(cur))}
+      {taskNav}
+      {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
+      {wikiLink}
+      {item('proposals', GitPullRequest, t('Model changes'), openDrafts.length, cur === 'proposals' || cur === 'history')}
+      {repositoryLink}
+    </>
+  );
+  return renderGroup('project-pages', t('Project'), hasScenarioMap(data?.units) ? mapNavigation : projectNavigation);
 }
 
 // The architecture tree shows the services and the execution contexts and steps they own.
 function structureRows(ix) {
-  const rows = [{ key: 'root', depth: 0, label: t('Architecture'), icon: LayoutGrid, address: 'overview' }];
+  const rows = [{ key: 'root', depth: 0, label: t('System'), icon: LayoutGrid, address: 'overview' }];
   for (const s of ix.services.filter(isProgram)) {
     const sk = 'u:' + s.id;
     rows.push({ key: sk, parent: 'root', depth: 1, label: s.n, address: 'u-' + s.id, color: colorOf(s.id) });
@@ -1584,7 +1588,7 @@ function Panel({ ix, pid, revision, page, sel, tasks, members, onClose, onSelect
           {e.place.map(([r, label], i) => (
             <span key={i}>
               {i > 0 && ' › '}
-              {r ? <a href={'#' + r}>{r === 'overview' ? t('Architecture') : label}</a> : label}
+              {r ? <a href={'#' + r}>{r === 'overview' ? t('System') : label}</a> : label}
             </span>
           ))}
         </div>
@@ -2506,7 +2510,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       body: <Overview ix={ix} ctx={ctx} />,
       steps: ix.scenarios.map((s) => ({ title: s.n, sub: (s.lanes || []).map((l) => ix.participants[l]?.n || l).join(' → '), go: 'w-' + s.id })),
       stepsTitle: t('Flows'),
-      page: listPage('overview', t('Architecture'),
+      page: listPage('overview', t('System'),
         t('{services} services, {external} external systems, {exchanges} exchanges; {scenarios} exchanges have their own sequence diagrams.', c), t('Page')),
     };
   } else if (/^[upt]-/.test(route)) {
@@ -2518,7 +2522,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: at?.p.n || s.n,
         lead: [s.tech, s.run, t('Choose an entry point to follow its steps.')].filter(Boolean).join(' · '),
-        crumbs: [['overview', t('Architecture')]],
+        crumbs: [['overview', t('System')]],
         full: true,
         body: <ServiceDiagram ix={ix} s={s} process={at?.p} ctx={ctx} />,
         steps: threads.flatMap((th) => (th.f || []).map((f) => ({ title: ix.fn.get(f)?.n || f, sub: [th.n, ix.fn.get(f)?.entry].filter(Boolean).join(' · '), go: 'f-' + f }))),
@@ -2535,7 +2539,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         title: f.n,
         lead: f.goal,
         entry: f.entry,
-        crumbs: [['overview', t('Architecture')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
+        crumbs: [['overview', t('System')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], [null, th?.n || f.th]],
         body: (
           <>
             <div className="sys-sec"><h2>{t('Activity')}</h2><span>{t('steps in the lanes of their participants; a click marks the step and its part of the sequence, a double click opens the step')}</span></div>
@@ -2557,7 +2561,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: t('Step {number}. {name}', { number: n, name: d.title }),
         lead: t('The description of the step is in the panel. Here are its part of the sequence and its place in the function.'),
-        crumbs: [['overview', t('Architecture')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
+        crumbs: [['overview', t('System')], ['u-' + f.svc, ix.service.get(f.svc)?.n || f.svc], ['f-' + f.id, f.n]],
         body: (
           <>
             <div className="sys-stepnav">
@@ -2582,7 +2586,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       pg = {
         title: s.n,
         lead: !showComposed && messages.length ? [s.d, t('One lane for each service. The group at the left names the function and step that handle a call; a click shows the step in the panel.')].filter(Boolean).join(' ') : s.d,
-        crumbs: [['overview', t('Architecture')], ['scenarios', t('Scenarios')]],
+        crumbs: [['overview', t('System')], ['scenarios', t('Scenarios')]],
         full: showComposed || messages.length > 0,
         body: showComposed ? renderComposedRun() : !messages.length ? (
           <section aria-label={t('Scenario details')}>
@@ -2665,7 +2669,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     pg = {
       title: t('Service exchanges'),
       lead: t('Every arrow of the architecture as a row: who talks to whom, with which protocol and what it sends.'),
-      crumbs: [['overview', t('Architecture')]],
+      crumbs: [['overview', t('System')]],
       body: (
         <>
           <div className="sys-exchange-filters">
@@ -2949,7 +2953,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       <section className="sys-empty">
         <h3>{t('This element is not in the model')}</h3>
         <p><code>{route}</code></p>
-        <p><a className="btn small" href="#overview">{t('Architecture')}</a></p>
+        <p><a className="btn small" href="#overview">{t('System')}</a></p>
       </section>
     );
   }

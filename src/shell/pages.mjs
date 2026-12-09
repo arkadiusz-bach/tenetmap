@@ -5,7 +5,7 @@ import { anchorAddress, isUnitAnchor, routeOf } from '../system.mjs';
 // and the menu at the side, the command menu, the shortcuts and the top bar read their names, groups and keys from
 // here. Tested in tests/pages.test.mjs.
 //
-// group: where the menu lists the page: top, workspace, project, system (the Architecture and its places,
+// group: where the menu lists the page: top, workspace, project, system (the System and its places,
 // rendered with the project links by SystemNav), knowledge, or project-menu (the project switcher).
 // scope: workspace for a page about the whole workspace (the top bar then names no
 // project), project for a page of the current project. shortcut: G and a letter.
@@ -20,7 +20,6 @@ export const PAGES = [
   { key: 'work', group: 'task-views', scope: 'project', title: t('Team work') },
   { key: 'deps', group: 'task-views', scope: 'project', title: t('Dependencies') },
   { key: 'system', group: 'system', scope: 'project', title: t('System'), shortcut: 'g m' },
-  { key: 'scenario-map', group: 'system', scope: 'project', title: t('Scenario map') },
   { key: 'kb', group: 'knowledge', scope: 'project', title: t('Wiki'), shortcut: 'g w' },
   { key: 'atlas-wiki', group: 'repository', scope: 'project', title: t('Repository documentation'), shortcut: 'g d' },
   { key: 'atlas-memory', group: 'knowledge', scope: 'project', title: t('Agent notes'), shortcut: 'g e' },
@@ -47,6 +46,10 @@ export const SYSTEM_PLACES = [
 // The pages of the old project map and their places in the System: the map itself is the System's home, its
 // assumptions, drafts and history are pages of the System.
 const LEGACY_PAGES = { map: '', assumptions: 'assumptions', proposals: 'proposals', history: 'history' };
+
+// Pages that became another page and keep their parameters there: the scenario map is the System now
+// (src/SystemSection.jsx), so ?page=scenario-map&scenario=… opens the same scenario on the System.
+const RENAMED_PAGES = { 'scenario-map': 'system' };
 
 // The keys of the address that belong to the app on every page, never to a page: the project, the page, the open
 // task window (?task=) and a link to a draft (?proposal=, which opens in the System's Proposals). A page names its own
@@ -79,6 +82,7 @@ export function entryPage(search) {
   const query = addressQuery(search);
   const key = query.get('page');
   if (BY_KEY.has(key)) return key;
+  if (Object.hasOwn(RENAMED_PAGES, key)) return RENAMED_PAGES[key];
   return query.get('task') ? 'board' : 'system';
 }
 
@@ -93,6 +97,8 @@ export function currentAddress(search, hash = '') {
   const kept = new URLSearchParams();
   if (BY_KEY.has(asked)) {
     for (const [key, value] of query) if (key !== 'proposal') kept.append(key, value);
+  } else if (Object.hasOwn(RENAMED_PAGES, asked)) {
+    for (const [key, value] of query) if (key !== 'proposal') kept.append(key, key === 'page' ? RENAMED_PAGES[asked] : value);
   } else {
     const page = entryPage(search);
     if (query.get('project')) kept.set('project', query.get('project'));

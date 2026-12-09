@@ -125,7 +125,7 @@ function Overview({ project, members, me, pid, teamRequest, openPage, openSystem
             busy={waiting.has('description')} onEdit={(open) => edit('description', open)}
             onSave={(description) => save({ description: description || null })} />
           <div className="pj-scope-links">
-            <button type="button" className="btn small" onClick={() => openSystem('overview')}>{t('Architecture')}</button>
+            <button type="button" className="btn small" onClick={() => openSystem('overview')}>{t('System')}</button>
             <button type="button" className="btn small" onClick={() => openSystem('scenarios')}>{t('Scenarios')}</button>
           </div>
         </div>

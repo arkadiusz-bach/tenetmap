@@ -1383,7 +1383,8 @@ export function tasksAt(tasks, anchors) {
 }
 
 // The state of the page in its address: scenario, variant, step, view, level and surroundings (with a scenario,
-// the elements off its path too).
+// the elements off its path too), and el, an element the page opens with in its panel (an old address of the System
+// view names one, src/systemSection.mjs); the page drops el from the address at its first change.
 export function readState(search) {
   const q = new URLSearchParams(search);
   const level = LEVELS.includes(q.get('level')) ? q.get('level') : null;
@@ -1398,6 +1399,7 @@ export function readState(search) {
     view,
     level,
     surroundings: q.get('surroundings') === '1',
+    el: q.get('el') || '',
   };
 }
 
@@ -1411,6 +1413,7 @@ export function writeState(search, state) {
   put('view', state.view, 'map');
   put('level', state.level, null);
   put('surroundings', state.scenario && state.surroundings ? 1 : '', '');
+  q.delete('el');
   return '?' + q.toString();
 }
 

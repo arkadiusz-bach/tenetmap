@@ -93,7 +93,7 @@ const drillable = (ix, address) =>
   address.startsWith('f-');
 
 const depthOf = (address) => (address === 'overview' ? 0 : address.startsWith('u-') || address.startsWith('t-') ? 1 : address.startsWith('f-') ? 2 : 3);
-const crumbName = (l) => (l.address === 'overview' ? t('Architecture') : l.title);
+const crumbName = (l) => (l.address === 'overview' ? t('System') : l.title);
 
 export default function SystemTree({ ix, parts, route, ctx, go, info, tools, scopedRun, scopedTools }) {
   const level = diagramLevel(ix, route);
