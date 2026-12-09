@@ -126,6 +126,9 @@ func run(args []string) int {
 	probs := append(res.Problems, logicgen.Unannotated(files)...)
 	if stored != nil {
 		probs = append(probs, logicgen.Drift(res, stored)...)
+		if steps, err := logicgen.StepsOf(*modelPath); err == nil {
+			probs = append(probs, logicgen.MissingSteps(res, steps)...)
+		}
 	}
 	errs, warns := 0, 0
 	for _, p := range probs {

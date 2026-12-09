@@ -80,6 +80,27 @@
      "n": "CheckoutPage",
      "k": "comp",
      "d": "Adres, sposób dostawy i przejście do płatności.",
+     "code": [
+      {
+       "id": "CheckoutPage",
+       "n": "CheckoutPage",
+       "k": "func",
+       "d": "Strona kasy: formularz adresu i dostawy, zamówienie, przejście do bramki.",
+       "line": 12,
+       "m": [
+        {
+         "n": "CheckoutPage",
+         "sig": "CheckoutPage(): JSX.Element",
+         "line": 12
+        },
+        {
+         "n": "submit",
+         "sig": "submit(e: FormEvent): Promise<void>",
+         "line": 18
+        }
+       ]
+      }
+     ],
      "file": "web/src/pages/CheckoutPage.tsx"
     },
     {
@@ -94,6 +115,22 @@
      "n": "apiClient",
      "k": "comp",
      "d": "Wspólny klient HTTP: dokleja token sesji, zamienia błędy na komunikaty.",
+     "code": [
+      {
+       "id": "createOrder",
+       "n": "createOrder",
+       "k": "func",
+       "d": "POST /orders z tokenem sesji; odpowiedź błędu zamienia na ApiError.",
+       "line": 18,
+       "m": [
+        {
+         "n": "createOrder",
+         "sig": "createOrder(body: NewOrder): Promise<Created>",
+         "line": 18
+        }
+       ]
+      }
+     ],
      "file": "web/src/api/client.ts"
     }
    ]
@@ -172,7 +209,7 @@
        "n": "OrderHandler",
        "k": "class",
        "d": "Obsługa żądań /orders: dekoduje, woła usługę, koduje odpowiedź.",
-       "line": 18,
+       "line": 17,
        "m": [
         {
          "n": "Create",
@@ -196,12 +233,12 @@
        "n": "decodeOrder",
        "k": "func",
        "d": "Czyta i sprawdza ciało POST /orders.",
-       "line": 120,
+       "line": 43,
        "m": [
         {
          "n": "decodeOrder",
          "sig": "decodeOrder(r *http.Request) (NewOrder, error)",
-         "line": 120
+         "line": 43
         }
        ]
       },
@@ -210,12 +247,12 @@
        "n": "writeError",
        "k": "func",
        "d": "Zamienia błędy usługi na kody HTTP (422, 409, 502).",
-       "line": 141,
+       "line": 55,
        "m": [
         {
          "n": "writeError",
          "sig": "writeError(w http.ResponseWriter, err error)",
-         "line": 141
+         "line": 55
         }
        ]
       }
@@ -307,12 +344,12 @@
        "n": "Orders",
        "k": "iface",
        "d": "Co kontroler może zrobić z zamówieniem.",
-       "line": 12,
+       "line": 6,
        "m": [
         {
          "n": "Create",
          "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
-         "line": 13
+         "line": 7
         },
         {
          "n": "Update",
@@ -331,7 +368,7 @@
        "n": "OrderService",
        "k": "class",
        "d": "Reguły i stany zamówienia.",
-       "line": 24,
+       "line": 25,
        "m": [
         {
          "n": "Create",
@@ -355,12 +392,12 @@
        "n": "Order",
        "k": "entity",
        "d": "Zamówienie: pozycje, adres, stan, wersja.",
-       "line": 8,
+       "line": 39,
        "m": [
         {
          "n": "Total",
          "sig": "Total() Money",
-         "line": 31
+         "line": 56
         },
         {
          "n": "CanChange",
@@ -397,7 +434,7 @@
        "n": "PaymentService",
        "k": "class",
        "d": "Płatności zamówień: start, potwierdzenie z webhooka, zwrot.",
-       "line": 20,
+       "line": 29,
        "m": [
         {
          "n": "Start",
@@ -421,12 +458,12 @@
        "n": "Gateway",
        "k": "iface",
        "d": "Bramka płatności widziana przez usługę.",
-       "line": 10,
+       "line": 18,
        "m": [
         {
          "n": "CreatePayment",
          "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
-         "line": 11
+         "line": 19
         }
        ]
       },
@@ -435,7 +472,7 @@
        "n": "PayClient",
        "k": "class",
        "d": "Klient HTTP bramki z limitem 10 s.",
-       "line": 12,
+       "line": 15,
        "m": [
         {
          "n": "CreatePayment",
@@ -471,7 +508,7 @@
        "n": "Repository",
        "k": "class",
        "d": "Zapytania SQL do bazy sklepu.",
-       "line": 16,
+       "line": 22,
        "m": [
         {
          "n": "LoadCart",
@@ -1513,21 +1550,25 @@
      "b": "web/kasa",
      "l": "Zamawiam i płacę",
      "k": "call",
-     "d": ""
+     "d": "",
+     "bf": "CheckoutPage.submit"
     },
     {
      "a": "web/kasa",
      "b": "web/kasa",
      "l": "Adres i dostawa",
      "k": "self",
-     "d": ""
+     "d": "",
+     "af": "CheckoutPage.submit"
     },
     {
      "a": "web/kasa",
      "b": "web/klient-api",
      "l": "createOrder()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "CheckoutPage.submit",
+     "bf": "createOrder"
     },
     {
      "a": "web/klient-api",
@@ -1536,6 +1577,7 @@
      "k": "call",
      "d": "",
      "http": "POST /orders\nIdempotency-Key: 7f3c…\n{\"address\": {...}, \"delivery\": \"kurier\"}",
+     "af": "createOrder",
      "bf": "OrderHandler.Create"
     },
     {
@@ -1787,6 +1829,18 @@
    "logic": {
     "lanes": [
      {
+      "id": "klient",
+      "el": "klient"
+     },
+     {
+      "id": "CheckoutPage",
+      "el": "web/kasa#CheckoutPage"
+     },
+     {
+      "id": "createOrder",
+      "el": "web/klient-api#createOrder"
+     },
+     {
       "id": "OrderHandler",
       "el": "api/zam-ctl#OrderHandler"
      },
@@ -1808,6 +1862,47 @@
      }
     ],
     "nodes": [
+     {
+      "t": "call",
+      "in": "klient",
+      "l": "Zamawiam i płacę",
+      "to": "CheckoutPage.submit",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "act",
+      "in": "CheckoutPage",
+      "l": "Adres i dostawa",
+      "line": 22,
+      "code": "const body = { address, delivery }",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "CheckoutPage",
+      "l": "createOrder()",
+      "to": "createOrder",
+      "line": 25,
+      "code": "const created = await createOrder(body)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "call",
+      "in": "createOrder",
+      "l": "POST /orders",
+      "to": "OrderHandler.Create",
+      "line": 20,
+      "code": "const res = await fetch('/api/orders', { method: 'POST', headers: session(), body: JSON.stringify(body) })",
+      "s": [
+       4
+      ]
+     },
      {
       "t": "act",
       "in": "OrderHandler",
@@ -1903,7 +1998,7 @@
          {
           "t": "act",
           "in": "OrderHandler",
-          "l": "writeError → 422",
+          "l": "writeError → 422 empty_cart",
           "line": 36,
           "code": "writeError(w, err)",
           "s": [
@@ -1912,11 +2007,11 @@
          },
          {
           "t": "end",
-          "in": "OrderHandler",
-          "l": "422 empty_cart",
+          "in": "CheckoutPage",
+          "l": "„Koszyk jest pusty”",
           "k": "err",
-          "line": 38,
-          "code": "return",
+          "line": 30,
+          "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
           "s": [
            22
           ]
@@ -1965,7 +2060,7 @@
            {
             "t": "act",
             "in": "OrderHandler",
-            "l": "writeError → 409",
+            "l": "writeError → 409 out_of_stock",
             "line": 36,
             "code": "writeError(w, err)",
             "s": [
@@ -1974,11 +2069,11 @@
            },
            {
             "t": "end",
-            "in": "OrderHandler",
-            "l": "409 out_of_stock",
+            "in": "CheckoutPage",
+            "l": "„Produktu zabrakło, popraw koszyk”",
             "k": "err",
-            "line": 38,
-            "code": "return",
+            "line": 30,
+            "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
             "s": [
              29
             ]
@@ -2109,7 +2204,7 @@
          {
           "t": "act",
           "in": "OrderHandler",
-          "l": "writeError → 502",
+          "l": "writeError → 502 payment_unavailable",
           "line": 36,
           "code": "writeError(w, err)",
           "s": [
@@ -2118,11 +2213,11 @@
          },
          {
           "t": "end",
-          "in": "OrderHandler",
-          "l": "502 payment_unavailable",
+          "in": "CheckoutPage",
+          "l": "„Spróbuj zapłacić za chwilę”",
           "k": "err",
-          "line": 38,
-          "code": "return",
+          "line": 30,
+          "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
           "s": [
            26
           ]
@@ -2161,7 +2256,7 @@
       "t": "act",
       "in": "OrderHandler",
       "l": "201 + redirect_url",
-      "line": 41,
+      "line": 40,
       "code": "writeJSON(w, http.StatusCreated, created{order.ID, link.URL})",
       "s": [
        18
@@ -2169,11 +2264,11 @@
      },
      {
       "t": "end",
-      "in": "OrderHandler",
-      "l": "201 Created",
+      "in": "CheckoutPage",
+      "l": "Przekierowanie do bramki",
       "k": "ok",
-      "line": 43,
-      "code": "}",
+      "line": 27,
+      "code": "window.location.assign(created.redirect_url)",
       "s": [
        19
       ]
@@ -2361,6 +2456,14 @@
    "logic": {
     "lanes": [
      {
+      "id": "klient",
+      "el": "klient"
+     },
+     {
+      "id": "platnosci",
+      "el": "platnosci"
+     },
+     {
       "id": "w",
       "el": "api/webhook-ctl#WebhookHandler"
      },
@@ -2382,6 +2485,23 @@
      }
     ],
     "nodes": [
+     {
+      "t": "act",
+      "in": "klient",
+      "l": "Płaci BLIK-iem",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "call",
+      "in": "platnosci",
+      "l": "POST /payments/webhook",
+      "to": "WebhookHandler.ServeHTTP",
+      "s": [
+       2
+      ]
+     },
      {
       "t": "act",
       "in": "w",
@@ -2805,6 +2925,18 @@
    "logic": {
     "lanes": [
      {
+      "id": "klient",
+      "el": "klient"
+     },
+     {
+      "id": "zamowienia",
+      "el": "web/zamowienia"
+     },
+     {
+      "id": "klient-api",
+      "el": "web/klient-api"
+     },
+     {
       "id": "h",
       "el": "api/zam-ctl#OrderHandler"
      },
@@ -2822,6 +2954,31 @@
      }
     ],
     "nodes": [
+     {
+      "t": "act",
+      "in": "klient",
+      "l": "Zmień adres",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "act",
+      "in": "zamowienia",
+      "l": "updateOrder(id, adres, version)",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "klient-api",
+      "l": "PATCH /orders/{id}",
+      "to": "OrderHandler.Update",
+      "s": [
+       3
+      ]
+     },
      {
       "t": "act",
       "in": "h",

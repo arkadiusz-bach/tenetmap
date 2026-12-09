@@ -145,6 +145,16 @@ krok: tor elementu modelu (tu `agent`) i jego wywołanie funkcji, z numerami kro
 teraz agent → srv/http#Server → srv/mcp#callTool (kroki 1–2 i 10–11), a `podjecie` agent → Server → Authenticate → callTool
 → ClaimTask. Tak samo dla właściciela w przeglądarce czy kolejki.
 
+Każdy krok scenariusza ma węzeł w jego logice: check z `--model` ostrzega o krokach, których nie nazywa żaden węzeł. Gdy
+kod strony istnieje, ma adnotacje jak kod serwera: w sklepie testowym zamówienie zaczyna się w
+`web/src/pages/CheckoutPage.tsx` (`@logic fn CheckoutPage.submit start=zamowienie` z `from klient "Zamawiam i płacę"
+s=1`), idzie przez klienta API strony (`createOrder`, `call -> "http:POST /orders"`) do handlera w Go
+(`OrderHandler.Create entry="http:POST /orders"`), a błędy API kończą się na stronie jej komunikatem: catch handlera
+odpowiada błędem, catch strony go kończy, z komunikatem dodanym przez deklarację `error` obok tekstów strony
+(`// @logic error ErrEmptyCart msg="Koszyk jest pusty"`; deklaracje jednego błędu w kilku miejscach się sumują). Gdy kodu
+kroku nie ma (kliknięcie klienta w logice pisanej ręcznie, system zewnętrzny), krok jest węzłem act albo call w torze
+swojego elementu, bez wiersza.
+
 Scenariusz, który toczy się dalej później z innego wejścia, zaczyna się w kilku funkcjach: `start=ID:2` rysuje drugą
 część po pierwszej, w tych samych torach. Tak jest ze szkicem założenia (`szkic`): `Server.mcp start=szkic` z
 `from agent "POST /mcp propose_map_change"` daje szkic agenta (Propose, storeVersion), a `Server.post start=szkic:2`

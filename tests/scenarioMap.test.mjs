@@ -14,7 +14,7 @@ const scenario = (id) => shop.scenarios.find((s) => s.id === id);
 test('the shop is a whole C4 model: people, external systems, containers in a system and their parts', () => {
   const kinds = {};
   for (const e of ix.elements.values()) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
-  assert.deepEqual(kinds, { system: 1, person: 2, cont: 7, comp: 24, table: 6, ext: 3, code: 13, col: 23 });
+  assert.deepEqual(kinds, { system: 1, person: 2, cont: 7, comp: 24, table: 6, ext: 3, code: 15, col: 23 });
   assert.equal(shop.scenarios.length, 9);
   assert.ok(hasScenarioMap(shop));
   assert.equal(hasScenarioMap({ scenarios: [{ id: 'a', m: [] }] }), false);
@@ -630,7 +630,7 @@ test('the code in the model: classes and functions inside a component, columns i
   // the shop describes the code of five components of the API and the columns of five tables
   const code = [...ix.elements.values()].filter((e) => e.kind === 'code');
   const cols = [...ix.elements.values()].filter((e) => e.kind === 'col');
-  assert.deepEqual([...new Set(code.map((e) => e.parent))].sort(), ['api/plat-svc', 'api/repo', 'api/webhook-ctl', 'api/zam-ctl', 'api/zam-svc']);
+  assert.deepEqual([...new Set(code.map((e) => e.parent))].sort(), ['api/plat-svc', 'api/repo', 'api/webhook-ctl', 'api/zam-ctl', 'api/zam-svc', 'web/kasa', 'web/klient-api']);
   assert.deepEqual([...new Set(cols.map((e) => e.parent))].sort(), ['db/carts', 'db/order_items', 'db/orders', 'db/outbox', 'db/payments']);
   const svc = ix.elements.get('api/zam-svc#OrderService');
   assert.equal(svc.ck, 'class');

@@ -567,7 +567,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			revision); err != nil {
 			return err
 		}
-		// @logic act "UPDATE proposals SET status" s=21
+		// @logic act "UPDATE proposals SET status" s=21,33
 		if _, err := tx.Exec("UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?", state, feedback, at, key); err != nil {
 			return err
 		}

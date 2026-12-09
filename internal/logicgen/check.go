@@ -74,8 +74,9 @@ type model struct {
 		} `json:"parts"`
 	} `json:"services"`
 	Scenarios []struct {
-		ID    string          `json:"id"`
-		Logic json.RawMessage `json:"logic"`
+		ID    string            `json:"id"`
+		Logic json.RawMessage   `json:"logic"`
+		Steps []json.RawMessage `json:"steps"`
 	} `json:"scenarios"`
 }
 
@@ -108,6 +109,67 @@ func ReadModel(path string) (Elements, map[string]json.RawMessage, error) {
 		}
 	}
 	return els, stored, nil
+}
+
+// StepsOf reads how many steps each scenario of a units model has.
+func StepsOf(path string) (map[string]int, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var m model
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	out := map[string]int{}
+	for _, s := range m.Scenarios {
+		out[s.ID] = len(s.Steps)
+	}
+	return out, nil
+}
+
+// MissingSteps warns of the steps of a scenario that no node of its generated logic names (s): the logic shows the
+// whole scenario, so a step without code of its own (the client's click, the page before the request, the e-mail
+// at the end) still needs a node: @logic from <element> for who starts, an act or a call in the code that does it.
+func MissingSteps(res Result, steps map[string]int) []Problem {
+	var out []Problem
+	ids := make([]string, 0, len(res.Scenarios))
+	for id := range res.Scenarios {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		n, ok := steps[id]
+		if !ok || n == 0 {
+			continue
+		}
+		seen := map[int]bool{}
+		var walk func([]Node)
+		walk = func(nodes []Node) {
+			for _, nd := range nodes {
+				for _, s := range nd.S {
+					seen[s] = true
+				}
+				walk(nd.Do)
+				for _, b := range nd.Br {
+					walk(b.Do)
+				}
+			}
+		}
+		walk(res.Scenarios[id].Nodes)
+		var missing []string
+		for s := 1; s <= n; s++ {
+			if !seen[s] {
+				missing = append(missing, fmt.Sprint(s))
+			}
+		}
+		if len(missing) > 0 {
+			out = append(out, Problem{"", 0, false, fmt.Sprintf("scenario %s: steps %s are in no node of the logic; "+
+				"a step without code of its own needs a node too (@logic from for who starts it, an act or a call "+
+				"where the code does it)", id, strings.Join(missing, ", "))})
+		}
+	}
+	return out
 }
 
 // Drift compares the logic generated now with the logic a model stores and tells each difference, so that check

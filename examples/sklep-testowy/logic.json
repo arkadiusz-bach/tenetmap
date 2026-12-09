@@ -3,6 +3,18 @@
   "zamowienie": {
    "lanes": [
     {
+     "id": "klient",
+     "el": "klient"
+    },
+    {
+     "id": "CheckoutPage",
+     "el": "web/kasa#CheckoutPage"
+    },
+    {
+     "id": "createOrder",
+     "el": "web/klient-api#createOrder"
+    },
+    {
      "id": "OrderHandler",
      "el": "api/zam-ctl#OrderHandler"
     },
@@ -24,6 +36,47 @@
     }
    ],
    "nodes": [
+    {
+     "t": "call",
+     "in": "klient",
+     "l": "Zamawiam i płacę",
+     "to": "CheckoutPage.submit",
+     "s": [
+      1
+     ]
+    },
+    {
+     "t": "act",
+     "in": "CheckoutPage",
+     "l": "Adres i dostawa",
+     "line": 22,
+     "code": "const body = { address, delivery }",
+     "s": [
+      2
+     ]
+    },
+    {
+     "t": "call",
+     "in": "CheckoutPage",
+     "l": "createOrder()",
+     "to": "createOrder",
+     "line": 25,
+     "code": "const created = await createOrder(body)",
+     "s": [
+      3
+     ]
+    },
+    {
+     "t": "call",
+     "in": "createOrder",
+     "l": "POST /orders",
+     "to": "OrderHandler.Create",
+     "line": 20,
+     "code": "const res = await fetch('/api/orders', { method: 'POST', headers: session(), body: JSON.stringify(body) })",
+     "s": [
+      4
+     ]
+    },
     {
      "t": "act",
      "in": "OrderHandler",
@@ -119,7 +172,7 @@
         {
          "t": "act",
          "in": "OrderHandler",
-         "l": "writeError → 422",
+         "l": "writeError → 422 empty_cart",
          "line": 36,
          "code": "writeError(w, err)",
          "s": [
@@ -128,11 +181,11 @@
         },
         {
          "t": "end",
-         "in": "OrderHandler",
-         "l": "422 empty_cart",
+         "in": "CheckoutPage",
+         "l": "„Koszyk jest pusty”",
          "k": "err",
-         "line": 38,
-         "code": "return",
+         "line": 30,
+         "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
          "s": [
           22
          ]
@@ -181,7 +234,7 @@
           {
            "t": "act",
            "in": "OrderHandler",
-           "l": "writeError → 409",
+           "l": "writeError → 409 out_of_stock",
            "line": 36,
            "code": "writeError(w, err)",
            "s": [
@@ -190,11 +243,11 @@
           },
           {
            "t": "end",
-           "in": "OrderHandler",
-           "l": "409 out_of_stock",
+           "in": "CheckoutPage",
+           "l": "„Produktu zabrakło, popraw koszyk”",
            "k": "err",
-           "line": 38,
-           "code": "return",
+           "line": 30,
+           "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
            "s": [
             29
            ]
@@ -325,7 +378,7 @@
         {
          "t": "act",
          "in": "OrderHandler",
-         "l": "writeError → 502",
+         "l": "writeError → 502 payment_unavailable",
          "line": 36,
          "code": "writeError(w, err)",
          "s": [
@@ -334,11 +387,11 @@
         },
         {
          "t": "end",
-         "in": "OrderHandler",
-         "l": "502 payment_unavailable",
+         "in": "CheckoutPage",
+         "l": "„Spróbuj zapłacić za chwilę”",
          "k": "err",
-         "line": 38,
-         "code": "return",
+         "line": 30,
+         "code": "setError(messages[(err as ApiError).code] ?? 'Coś poszło nie tak, spróbuj ponownie')",
          "s": [
           26
          ]
@@ -377,7 +430,7 @@
      "t": "act",
      "in": "OrderHandler",
      "l": "201 + redirect_url",
-     "line": 41,
+     "line": 40,
      "code": "writeJSON(w, http.StatusCreated, created{order.ID, link.URL})",
      "s": [
       18
@@ -385,11 +438,11 @@
     },
     {
      "t": "end",
-     "in": "OrderHandler",
-     "l": "201 Created",
+     "in": "CheckoutPage",
+     "l": "Przekierowanie do bramki",
      "k": "ok",
-     "line": 43,
-     "code": "}",
+     "line": 27,
+     "code": "window.location.assign(created.redirect_url)",
      "s": [
       19
      ]
@@ -398,6 +451,10 @@
   }
  },
  "symbols": {
+  "CheckoutPage.submit": {
+   "file": "web/src/pages/CheckoutPage.tsx",
+   "line": 18
+  },
   "OrderHandler.Create": {
    "file": "api/http/orders.go",
    "line": 22
@@ -425,6 +482,121 @@
   "Repository.LoadCart": {
    "file": "api/store/repository.go",
    "line": 27
+  },
+  "createOrder": {
+   "file": "web/src/api/client.ts",
+   "line": 18
   }
- }
+ },
+ "defs": {
+  "CheckoutPage": {
+   "file": "web/src/pages/CheckoutPage.tsx",
+   "line": 12
+  },
+  "CheckoutPage.submit": {
+   "file": "web/src/pages/CheckoutPage.tsx",
+   "line": 18
+  },
+  "Gateway": {
+   "file": "api/payments/service.go",
+   "line": 18
+  },
+  "Gateway.CreatePayment": {
+   "file": "api/payments/service.go",
+   "line": 19
+  },
+  "Order": {
+   "file": "api/orders/order.go",
+   "line": 39
+  },
+  "Order.Total": {
+   "file": "api/orders/order.go",
+   "line": 56
+  },
+  "OrderHandler": {
+   "file": "api/http/orders.go",
+   "line": 17
+  },
+  "OrderHandler.Create": {
+   "file": "api/http/orders.go",
+   "line": 22
+  },
+  "OrderService": {
+   "file": "api/orders/service.go",
+   "line": 25
+  },
+  "OrderService.Create": {
+   "file": "api/orders/service.go",
+   "line": 32
+  },
+  "Orders": {
+   "file": "api/orders/service.go",
+   "line": 6
+  },
+  "Orders.Create": {
+   "file": "api/orders/service.go",
+   "line": 7
+  },
+  "PayClient": {
+   "file": "api/payments/client.go",
+   "line": 15
+  },
+  "PayClient.CreatePayment": {
+   "file": "api/payments/client.go",
+   "line": 25
+  },
+  "PaymentService": {
+   "file": "api/payments/service.go",
+   "line": 29
+  },
+  "PaymentService.Start": {
+   "file": "api/payments/service.go",
+   "line": 35
+  },
+  "Repository": {
+   "file": "api/store/repository.go",
+   "line": 22
+  },
+  "Repository.InsertOrder": {
+   "file": "api/store/repository.go",
+   "line": 39
+  },
+  "Repository.InsertPayment": {
+   "file": "api/store/repository.go",
+   "line": 58
+  },
+  "Repository.LoadCart": {
+   "file": "api/store/repository.go",
+   "line": 27
+  },
+  "createOrder": {
+   "file": "web/src/api/client.ts",
+   "line": 18
+  },
+  "decodeOrder": {
+   "file": "api/http/orders.go",
+   "line": 43
+  },
+  "writeError": {
+   "file": "api/http/orders.go",
+   "line": 55
+  }
+ },
+ "entries": [
+  {
+   "key": "http:POST /orders",
+   "fn": "OrderHandler.Create",
+   "file": "api/http/orders.go",
+   "line": 22
+  }
+ ],
+ "calls": [
+  {
+   "key": "http:POST /orders",
+   "fn": "createOrder",
+   "file": "web/src/api/client.ts",
+   "line": 20,
+   "into": "OrderHandler.Create"
+  }
+ ]
 }

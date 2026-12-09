@@ -54,7 +54,7 @@ func TestShopModelStoresTheGeneratedLogic(t *testing.T) {
 	for _, l := range z.Lanes {
 		lanes = append(lanes, l.El)
 	}
-	want := []string{"api/zam-ctl#OrderHandler", "api/zam-svc#OrderService", "api/repo#Repository", "api/plat-svc#PaymentService", "api/plat-svc#PayClient"}
+	want := []string{"klient", "web/kasa#CheckoutPage", "web/klient-api#createOrder", "api/zam-ctl#OrderHandler", "api/zam-svc#OrderService", "api/repo#Repository", "api/plat-svc#PaymentService", "api/plat-svc#PayClient"}
 	if !reflect.DeepEqual(lanes, want) {
 		t.Fatalf("lanes %v, want %v", lanes, want)
 	}
@@ -196,7 +196,7 @@ func TestRaiseUnwindsToTheCallersHandlers(t *testing.T) {
 	for _, n := range branch {
 		got = append(got, n.In+": "+n.L)
 	}
-	want := []string{"PaymentService: status = payment_failed", "OrderHandler: writeError → 502", "OrderHandler: 502 payment_unavailable"}
+	want := []string{"PaymentService: status = payment_failed", "OrderHandler: writeError → 502 payment_unavailable", "CheckoutPage: „Spróbuj zapłacić za chwilę”"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -285,6 +285,13 @@ func TestTenetmapAnnotations(t *testing.T) {
 	}
 	if w := Unannotated(code); len(w) > 0 {
 		t.Fatalf("branches without annotations: %v", w)
+	}
+	steps, err := StepsOf("../../examples/system-models/tenetmap/units.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := MissingSteps(res, steps); len(p) > 0 { // every step of the three scenarios has a node
+		t.Fatalf("%v", p)
 	}
 	for id, want := range map[string]string{"model": "agent", "podjecie": "agent", "szkic": "agent"} {
 		lanes := res.Scenarios[id].Lanes
@@ -429,5 +436,48 @@ func TestDefsOfMethodsWithoutAnnotations(t *testing.T) {
 		if !ok || !strings.HasPrefix(lines[d.Line-1], "func (s *Server) "+m+"(") {
 			t.Errorf("Server.%s: %+v", m, d)
 		}
+	}
+}
+
+// The logic of the order starts where its scenario starts: the client, the checkout page and the API client of the
+// page (TypeScript) before the handler (Go), joined by the contract key http:POST /orders; every step of the scenario
+// is in a node, and the errors of the API end on the page with its message.
+func TestShopLogicStartsAtTheClient(t *testing.T) {
+	files, err := ReadTree(shopCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	els, _, err := ReadModel(shopModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := Generate(files, els)
+	for _, p := range res.Problems {
+		if p.Error {
+			t.Fatalf("problem: %v", p)
+		}
+	}
+	lg := res.Scenarios["zamowienie"]
+	var lanes []string
+	for _, l := range lg.Lanes[:4] {
+		lanes = append(lanes, l.ID+"="+l.El)
+	}
+	want := "klient=klient CheckoutPage=web/kasa#CheckoutPage createOrder=web/klient-api#createOrder OrderHandler=api/zam-ctl#OrderHandler"
+	if strings.Join(lanes, " ") != want {
+		t.Fatalf("lanes %s", strings.Join(lanes, " "))
+	}
+	if n := lg.Nodes[3]; n.In != "createOrder" || n.To != "OrderHandler.Create" || !reflect.DeepEqual(n.S, []int{4}) {
+		t.Fatalf("the call over the contract: %+v", n)
+	}
+	steps, err := StepsOf(shopModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := MissingSteps(res, steps); len(p) > 0 {
+		t.Fatalf("%v", p)
+	}
+	b, _ := json.Marshal(lg)
+	if !strings.Contains(string(b), `"in":"CheckoutPage","l":"„Koszyk jest pusty”"`) {
+		t.Fatalf("the empty cart does not end on the page: %s", b)
 	}
 }

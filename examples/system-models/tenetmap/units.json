@@ -1260,12 +1260,12 @@
        "k": "func",
        "d": "Zmiana pojedynczych elementów po adresach (propose_unit_change).",
        "file": "internal/store/unitchange.go",
-       "line": 973,
+       "line": 974,
        "m": [
         {
          "n": "ProposeUnitChange",
          "sig": "ProposeUnitChange(ctx, projectID, actor, c) (py.Dict, error)",
-         "line": 973
+         "line": 974
         }
        ]
       }
