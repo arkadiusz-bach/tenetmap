@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import ScenarioMapPage from './ScenarioMapPage.jsx';
-import SystemPage, { useSystemRoute, useUnits } from './SystemPage.jsx';
+import SystemPage, { useUnits } from './SystemPage.jsx';
+import { routeOf } from './system.mjs';
 import { hasScenarioMap } from './scenarioMap.mjs';
 import { mapAddress, mapTarget } from './systemSection.mjs';
 
@@ -26,8 +27,9 @@ function useHash() {
 // whole area).
 export default function SystemSection({ systemProps, mapProps, onMode }) {
   const { data, loading } = useUnits(systemProps.pid);
-  const route = useSystemRoute();
+  // The route from the same hash this reads (not useSystemRoute's own listener, which can run a render later).
   const hash = useHash();
+  const route = routeOf(hash);
   const [visit, setVisit] = useState(0); // a new address of the map remounts it, so it reads its state again
   const target = data && hasScenarioMap(data.units) ? mapTarget(route, data.units) : null;
   const map = target !== null;
