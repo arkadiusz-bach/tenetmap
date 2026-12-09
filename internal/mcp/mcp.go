@@ -598,12 +598,14 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return page(a).Paged(ctx, py.NewDict("project_id", project), "questions", items, store.PageBudget)
 	case "propose_map_change":
+		// @logic call "propose_map_change" -> Propose s=4 only=szkic
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
 				ProjectName: arg("project_name"), Dropped: py.Truthy(arg("confirm_dropped"))})
 		if err != nil {
 			return nil, err
 		}
+		// @logic end ok "szkic z adresem recenzji" s=9,10 only=szkic
 		return withReviewURL(item, baseURL), nil
 	case "get_change_proposal":
 		item, err := store.ReadDraft(ctx, arg("proposal_id"), store.DraftRead{Part: arg("part"),

@@ -146,19 +146,55 @@ func Generate(files []File, elements Elements) Result {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	// A scenario may start in several functions, one after another: start=szkic in the function that takes the
+	// agent's draft and start=szkic:2 in the one that takes the owner's decision later. Their logic is drawn in the
+	// order of the numbers (none is 1), in the same lanes.
+	type part struct {
+		n  int
+		fn *Ann
+	}
+	parts := map[string][]part{}
 	for _, n := range names {
 		fn := g.fns[n]
 		res.Symbols[n] = Symbol{fn.File, fn.Anchor}
-		for _, id := range splitList(fn.KV["start"]) {
-			if _, dup := res.Scenarios[id]; dup {
-				g.probs = append(g.probs, Problem{fn.File, fn.Line, true, "scenario " + id + " starts in two functions"})
-				continue
+		for _, s := range splitList(fn.KV["start"]) {
+			id, num, _ := strings.Cut(s, ":")
+			k := 1
+			if num != "" {
+				var err error
+				if k, err = strconv.Atoi(num); err != nil || k < 1 {
+					g.probs = append(g.probs, Problem{fn.File, fn.Line, true, "start=" + s + ": the part after : is a number from 1"})
+					continue
+				}
 			}
-			g.lanes, g.laneFile = nil, map[string]string{}
-			fn.used = true
-			nodes, _ := g.list(fn.Kids, ctx{scenario: id, fn: fn})
-			res.Scenarios[id] = Logic{Lanes: g.lanes, Nodes: nonNil(nodes)}
+			dup := false
+			for _, p := range parts[id] {
+				if p.n == k {
+					g.probs = append(g.probs, Problem{fn.File, fn.Line, true, fmt.Sprintf("scenario %s part %d starts in two functions (also %s)", id, k, p.fn.Where())})
+					dup = true
+				}
+			}
+			if !dup {
+				parts[id] = append(parts[id], part{k, fn})
+			}
 		}
+	}
+	ids := make([]string, 0, len(parts))
+	for id := range parts {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		ps := parts[id]
+		sort.Slice(ps, func(i, j int) bool { return ps[i].n < ps[j].n })
+		g.lanes, g.laneFile = nil, map[string]string{}
+		var nodes []Node
+		for _, p := range ps {
+			p.fn.used = true
+			more, _ := g.list(p.fn.Kids, ctx{scenario: id, fn: p.fn})
+			nodes = append(nodes, more...)
+		}
+		res.Scenarios[id] = Logic{Lanes: g.lanes, Nodes: nonNil(nodes)}
 	}
 	g.lint(anns)
 	keys := make([]string, 0, len(g.entries))

@@ -248,10 +248,13 @@ func base(tx *Tx, key, name any) (py.Dict, error) {
 	return blank(id, text), nil
 }
 
+// @logic fn storeVersion partial
 func storeVersion(tx *Tx, item py.Dict) (py.Dict, error) {
+	// @logic act "INSERT versions" s=7
 	if _, err := tx.Exec("INSERT INTO versions VALUES(?,?,?)", item.Value("id"), sqlArg(item.Value("version")), JSON(item)); err != nil {
 		return nil, err
 	}
+	// @logic act "INSERT proposals … pending" s=8
 	if _, err := tx.Exec(`INSERT INTO proposals VALUES(?,?,?,?,?,?)
            ON CONFLICT(id) DO UPDATE SET version=excluded.version,status=excluded.status,
                feedback=excluded.feedback,updated=excluded.updated`,
@@ -282,6 +285,7 @@ type ProposeArgs struct {
 // Propose stores a draft for review.
 // @logic fn Propose partial
 func Propose(ctx context.Context, projectID, baseRevision, operations, author, reason any, opts ProposeArgs) (py.Dict, error) {
+	// @logic act "Rewizja bazowa" only=szkic
 	baseNumber, err := Revision(ctx, baseRevision)
 	if err != nil {
 		return nil, err
@@ -293,6 +297,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		return nil, err
 	}
 	var result py.Dict
+	// @logic tx "transakcja zapisu (BEGIN IMMEDIATE)"
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		number := int64(1)
 		projectName := opts.ProjectName
@@ -312,6 +317,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			projectName = old.Value("project_name")
 			number = py.IntOr(old.Value("version"), 0) + 1
 		}
+		// @logic act "Wczytaj mapę" s=5 only=szkic
 		data, err := base(tx, projectID, projectName)
 		if err != nil {
 			return err
@@ -323,10 +329,12 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 				return err
 			}
 			operations, fields, baseRevision = built, more, data.Value("revision")
-		} else if !py.Equal(data.Value("revision"), baseNumber) {
+		} else if !py.Equal(data.Value("revision"), baseNumber) { // @logic if "mapa nowsza niż base_revision?" v="Mapa nowsza" only=szkic
+			// @logic end err "conflict: mapa jest już na nowszej rewizji" s=25,26
 			return conflict(ctx, "The map is already at revision {revision}. Get the current map and compare the changes.",
 				i18n.P{"revision": data.Value("revision")})
 		}
+		// @logic call "Operacje na kopii: różnica i zmiany założeń" -> applyWithImpact s=6 only=szkic
 		changes, ruleChanges, err := applyWithImpact(ctx, data, operations)
 		if err != nil {
 			return err
@@ -338,7 +346,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		}
 		id := opts.ProposalID
 		if !py.Truthy(id) {
-			id = UUIDHex()
+			id = UUIDHex() // @logic act "Nowy id szkicu" only=szkic
 		}
 		item := py.NewDict("id", id, "project_id", projectID, "project_name", data.Value("name"),
 			"base_revision", baseRevision, "version", number, "author", author, "reason", reason,
@@ -352,7 +360,8 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 				item.Set(k, fields.Value(k))
 			}
 		}
-		// @logic act "INSERT versions, proposals" s=18
+		// @logic act "INSERT versions, proposals" s=18 only=model
+		// @logic call "Zapisz wersję" -> storeVersion only=szkic
 		result, err = storeVersion(tx, item)
 		return err
 	})
@@ -439,6 +448,7 @@ func History(data py.Dict, event string, actor any, fields ...any) {
 //
 // confirmRules: the reviewer explicitly accepted that this version changes binding assumptions. The browser API
 // passes the reviewer's checkbox; approving such a version without it is refused.
+// @logic fn Decide partial
 func Decide(ctx context.Context, id, version, action, reviewer, feedback any, confirmRules bool) (py.Dict, error) {
 	if _, err := Text(ctx, reviewer, "reviewer", true); err != nil {
 		return nil, err
@@ -447,7 +457,9 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 		return nil, err
 	}
 	var result py.Dict
+	// @logic tx "transakcja zapisu"
 	err := Transaction(ctx, true, func(tx *Tx) error {
+		// @logic act "Wczytaj szkic i sprawdź wersję" s=17
 		item, err := proposalTx(tx, id, nil)
 		if err != nil {
 			return err
@@ -503,22 +515,29 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			return invalid(ctx, "Unknown decision.")
 		}
 		var revision any
+		// @logic if "action = approve?" then=approve else=request_changes ev="Poprawki"
 		if action == "approve" {
 			if item.Value("status") != "pending" {
 				return conflict(ctx, "This version waits for changes from its author.")
 			}
 			ruleChanges := List(item, "rule_changes")
+			// @logic if "zmienia założenia bez confirm_rules?" v="Bez potwierdzenia założeń"
 			if len(ruleChanges) > 0 && !confirmRules {
+				// @logic end err "invalid: potwierdź zmianę założeń" s=27,28
 				return invalid(ctx, "This version changes assumptions ({count}). Confirm the change of the assumptions "+
 					"before you approve it.", i18n.P{"count": len(ruleChanges)})
 			}
+			// @logic act "Wczytaj mapę"
 			data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
 			if err != nil {
 				return err
 			}
+			// @logic if "mapa zmieniła się od base_revision?" v="Mapa zmieniona"
 			if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
+				// @logic end err "conflict: mapa się zmieniła, odśwież porównanie" s=29,30
 				return conflict(ctx, "The map has changed. Refresh the comparison before you approve.")
 			}
+			// @logic act "Zastosuj operacje" s=18
 			changes, err := Apply(ctx, data, item.Value("operations"))
 			if err != nil {
 				return err
@@ -527,24 +546,28 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 				return conflict(ctx, "Related data has changed. Refresh the comparison before you approve.")
 			}
 			next := py.IntOr(data.Value("revision"), 0) + 1
-			data.Set("revision", next)
+			data.Set("revision", next) // @logic act "Rewizja + 1"
 			revision = next
 			summary := make([]any, 0, len(ruleChanges))
 			for _, c := range Dicts(ruleChanges) {
 				summary = append(summary, py.NewDict("id", c.Value("id"), "label", c.Value("label"),
 					"scope", c.Value("scope"), "action", c.Value("action")))
 			}
+			// @logic act "Historia: approved"
 			History(data, "approved", reviewer, "proposal_id", key, "version", version, "author", item.Value("author"),
 				"reviewer", reviewer, "reason", item.Value("reason"), "changes", changes, "rule_changes", summary)
+			// @logic act "Zapisz mapę" s=19
 			if err := Save(tx, data); err != nil {
 				return err
 			}
 		}
 		at := Now()
+		// @logic act "INSERT decisions" s=20
 		if _, err := tx.Exec("INSERT INTO decisions VALUES(?,?,?,?,?,?,?)", key, number, action, reviewer, feedback, at,
 			revision); err != nil {
 			return err
 		}
+		// @logic act "UPDATE proposals SET status" s=21
 		if _, err := tx.Exec("UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?", state, feedback, at, key); err != nil {
 			return err
 		}

@@ -125,7 +125,13 @@ Scenariusz zaczyna się od osoby albo innego systemu, nie w środku kodu: na map
 zanim ruszy jakakolwiek funkcja. `@logic from <element> "tekst"` w funkcji, która przyjmuje żądanie, rysuje ten pierwszy
 krok: tor elementu modelu (tu `agent`) i jego wywołanie funkcji, z numerami kroków scenariusza. Logika `model` zaczyna się
 teraz agent → srv/http#Server → srv/mcp#callTool (kroki 1–2 i 10–11), a `podjecie` agent → Server → Authenticate → callTool
-→ ClaimTask. Tak samo dla właściciela w przeglądarce (`from owner "Zatwierdź szkic"`) czy kolejki.
+→ ClaimTask. Tak samo dla właściciela w przeglądarce czy kolejki.
+
+Scenariusz, który toczy się dalej później z innego wejścia, zaczyna się w kilku funkcjach: `start=ID:2` rysuje drugą
+część po pierwszej, w tych samych torach. Tak jest ze szkicem założenia (`szkic`): `Server.mcp start=szkic` z
+`from agent "POST /mcp propose_map_change"` daje szkic agenta (Propose, storeVersion), a `Server.post start=szkic:2`
+z `from owner "Zatwierdź; potwierdź zmianę założeń"` decyzję właściciela (Decide); odpytywanie strony pomiędzy nimi nie
+jest kodem serwera i zostaje tylko w sekwencji.
 
 ## Kilka repozytoriów
 

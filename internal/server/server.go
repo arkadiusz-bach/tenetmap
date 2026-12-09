@@ -636,19 +636,20 @@ func body(ctx context.Context, r *http.Request, limit int64) (any, error) {
 	return value, nil
 }
 
-// @logic fn Server.mcp start=podjecie,model
+// @logic fn Server.mcp start=podjecie,model,szkic
 func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, error) {
 	// @logic from agent "POST /mcp claim_task" s=1 only=podjecie
 	// @logic from agent "POST /mcp put_units" s=1,10 only=model
+	// @logic from agent "POST /mcp propose_map_change" s=1 only=szkic
 	if !post { // @logic ignore: 405 for a GET
 		return raw(405, nil, "application/json", [2]string{"Allow", "POST"}), nil
 	}
 	auth := r.Header.Get("Authorization")
 	var member py.Dict
-	// @logic act "Token z nagłówka Authorization" s=1 only=podjecie
+	// @logic act "Token z nagłówka Authorization" s=1 only=podjecie,szkic
 	if strings.HasPrefix(auth, "Bearer ") {
 		var err error
-		// @logic call "Uwierzytelnij agenta" -> Authenticate s=2 only=podjecie
+		// @logic call "Uwierzytelnij agenta" -> Authenticate s=2 only=podjecie,szkic
 		if member, err = team.Authenticate(ctx, auth[7:]); err != nil {
 			return nil, err
 		}
@@ -670,6 +671,7 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	scope, _ := member.Value("project_id").(string)
 	// @logic call "JSON-RPC tools/call" -> HandleHTTP into=callTool s=6 only=podjecie
 	// @logic call "callTool(put_units)" -> HandleHTTP into=callTool s=2,11 only=model
+	// @logic call "callTool(propose_map_change)" -> HandleHTTP into=callTool s=3 only=szkic
 	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value("name")), s.Origin, scope)
 	if err != nil {
 		return nil, err
@@ -1054,7 +1056,9 @@ func ownerName(ctx context.Context) string {
 	return name
 }
 
+// @logic fn Server.post start=szkic:2 partial
 func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
+	// @logic from owner "Zatwierdź; potwierdź zmianę założeń" s=14,15 only=szkic
 	if strings.HasPrefix(path, "/api/atlas/") {
 		return s.atlasPost(ctx, path, d)
 	}
@@ -1062,6 +1066,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	var err error
 	switch path {
 	case "/api/decision":
+		// @logic call "POST /api/decision" -> Decide s=16
 		result, err = store.Decide(ctx, field(d, "id"), field(d, "version"), field(d, "action"), ownerName(ctx),
 			getOr(d, "feedback", ""), d.Value("confirm_rules") == true)
 	case "/api/propose":
@@ -1154,6 +1159,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	if err != nil {
 		return nil, err
 	}
+	// @logic end ok "200: nowa rewizja" s=22
 	return data(200, result), nil
 }
 

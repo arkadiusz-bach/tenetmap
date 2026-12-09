@@ -286,7 +286,7 @@ func TestTenetmapAnnotations(t *testing.T) {
 	if w := Unannotated(code); len(w) > 0 {
 		t.Fatalf("branches without annotations: %v", w)
 	}
-	for id, want := range map[string]string{"model": "agent", "podjecie": "agent"} {
+	for id, want := range map[string]string{"model": "agent", "podjecie": "agent", "szkic": "agent"} {
 		lanes := res.Scenarios[id].Lanes
 		if len(lanes) == 0 || lanes[0].El != want {
 			t.Fatalf("%s: lanes %+v", id, lanes)
@@ -341,5 +341,44 @@ func TestTwoRepositories(t *testing.T) {
 	alone := Generate(read("sklep"), nil)
 	if len(alone.Problems) != 1 || !strings.Contains(alone.Problems[0].Msg, "no entry= of the code read") {
 		t.Fatalf("the shop alone: %v", alone.Problems)
+	}
+}
+
+// A scenario that goes on later from another entry (the owner's decision on an agent's draft) starts in two
+// functions; start=ID:2 draws the second after the first, in the same lanes.
+func TestScenarioInParts(t *testing.T) {
+	files := []File{{Path: "a.go", Text: `
+// @logic fn Api.decide start=draft:2
+func (a *Api) decide() {
+	// @logic from owner "Approve" s=3
+	// @logic act "Apply" s=4
+	apply()
+}
+
+// @logic fn Api.propose start=draft
+func (a *Api) propose() {
+	// @logic from agent "Propose" s=1
+	// @logic act "Store the draft" s=2
+	store()
+}
+`}}
+	res := Generate(files, nil)
+	if len(res.Problems) > 0 {
+		t.Fatalf("problems: %v", res.Problems)
+	}
+	var got []string
+	for _, n := range res.Scenarios["draft"].Nodes {
+		got = append(got, n.In+":"+n.L)
+	}
+	if want := "agent:Propose Api:Store the draft owner:Approve Api:Apply"; strings.Join(got, " ") != want {
+		t.Fatalf("nodes %v, want %s", got, want)
+	}
+	if l := res.Scenarios["draft"].Lanes; len(l) != 3 {
+		t.Fatalf("lanes %+v", l)
+	}
+	files[0].Text = strings.Replace(files[0].Text, "start=draft:2", "start=draft", 1)
+	res = Generate(files, nil)
+	if len(res.Problems) == 0 || !res.Problems[0].Error || !strings.Contains(res.Problems[0].Msg, "part 1 starts in two functions") {
+		t.Fatalf("problems %v", res.Problems)
 	}
 }

@@ -447,7 +447,7 @@ func Connection(ctx context.Context, token string) (py.Dict, error) {
 // Authenticate is the active agent connection holding this bearer token, as {id, name, project_id}, or nil.
 // @logic fn Authenticate
 func Authenticate(ctx context.Context, token string) (py.Dict, error) {
-	// @logic act "Połączenie po skrócie tokenu" s=3,4
+	// @logic act "Połączenie po skrócie tokenu" s=3,4 s.szkic=2
 	r, err := Connection(ctx, token)
 	if err != nil || r == nil {
 		return nil, err

@@ -821,12 +821,12 @@
        "k": "func",
        "d": "Wersja protokołu z nagłówka i jedna wiadomość JSON-RPC.",
        "file": "internal/mcp/mcp.go",
-       "line": 861,
+       "line": 863,
        "m": [
         {
          "n": "HandleHTTP",
          "sig": "HandleHTTP(ctx, message, headers, actor, baseURL, scope) (int, py.Dict, error)",
-         "line": 861
+         "line": 863
         }
        ]
       },
@@ -938,12 +938,12 @@
        "k": "func",
        "d": "Operacje na kopii mapy: zmiany i zmiany założeń.",
        "file": "internal/store/proposals.go",
-       "line": 420,
+       "line": 429,
        "m": [
         {
          "n": "applyWithImpact",
          "sig": "applyWithImpact(ctx, data, operations) ([]any, []any, error)",
-         "line": 420
+         "line": 429
         }
        ]
       },
@@ -953,12 +953,12 @@
        "k": "func",
        "d": "Zapis wersji szkicu i jego stanu pending.",
        "file": "internal/store/proposals.go",
-       "line": 251,
+       "line": 252,
        "m": [
         {
          "n": "storeVersion",
          "sig": "storeVersion(tx, item) (py.Dict, error)",
-         "line": 251
+         "line": 252
         }
        ]
       },
@@ -968,12 +968,12 @@
        "k": "func",
        "d": "Decyzja recenzenta: approve, reject, request_changes albo rebase.",
        "file": "internal/store/proposals.go",
-       "line": 442,
+       "line": 452,
        "m": [
         {
          "n": "Decide",
          "sig": "Decide(ctx, id, version, action, reviewer, feedback, confirmRules) (py.Dict, error)",
-         "line": 442
+         "line": 452
         }
        ]
       }
@@ -3821,14 +3821,14 @@
       "s": [
        4
       ],
-      "line": 601,
+      "line": 602,
       "code": "item, err := store.Propose(ctx, arg(\"project_id\"), arg(\"base_revision\"), arg(\"operations\"), actor, arg(\"reason\"),"
      },
      {
       "t": "act",
       "in": "p",
       "l": "Rewizja bazowa",
-      "line": 285,
+      "line": 289,
       "code": "baseNumber, err := Revision(ctx, baseRevision)"
      },
      {
@@ -3843,7 +3843,7 @@
         "s": [
          5
         ],
-        "line": 315,
+        "line": 321,
         "code": "data, err := base(tx, projectID, projectName)"
        },
        {
@@ -3866,7 +3866,7 @@
              25,
              26
             ],
-            "line": 327,
+            "line": 334,
             "code": "return conflict(ctx, \"The map is already at revision {revision}. Get the current map and compare the changes.\",",
             "k": "err"
            }
@@ -3874,8 +3874,8 @@
           "v": "Mapa nowsza"
          }
         ],
-        "line": 326,
-        "code": "} else if !py.Equal(data.Value(\"revision\"), baseNumber) {"
+        "line": 332,
+        "code": "} else if !py.Equal(data.Value(\"revision\"), baseNumber) { // @logic if \"mapa nowsza niż base_revision?\" v=\"Mapa nowsza\" only=szkic"
        },
        {
         "t": "call",
@@ -3885,22 +3885,22 @@
         "s": [
          6
         ],
-        "line": 330,
+        "line": 338,
         "code": "changes, ruleChanges, err := applyWithImpact(ctx, data, operations)"
        },
        {
         "t": "act",
         "in": "p",
         "l": "Nowy id szkicu",
-        "line": 341,
-        "code": "id = UUIDHex()"
+        "line": 349,
+        "code": "id = UUIDHex() // @logic act \"Nowy id szkicu\" only=szkic"
        },
        {
         "t": "call",
         "in": "p",
         "l": "Zapisz wersję",
         "to": "storeVersion",
-        "line": 356,
+        "line": 365,
         "code": "result, err = storeVersion(tx, item)"
        },
        {
@@ -3910,7 +3910,7 @@
         "s": [
          7
         ],
-        "line": 252,
+        "line": 254,
         "code": "if _, err := tx.Exec(\"INSERT INTO versions VALUES(?,?,?)\", item.Value(\"id\"), sqlArg(item.Value(\"version\")), JSON(item)); err != nil {"
        },
        {
@@ -3920,11 +3920,11 @@
         "s": [
          8
         ],
-        "line": 255,
+        "line": 258,
         "code": "if _, err := tx.Exec(`INSERT INTO proposals VALUES(?,?,?,?,?,?)"
        }
       ],
-      "line": 296,
+      "line": 301,
       "code": "err = Transaction(ctx, true, func(tx *Tx) error {"
      },
      {
@@ -3935,7 +3935,7 @@
        9,
        10
       ],
-      "line": 607,
+      "line": 609,
       "code": "return withReviewURL(item, baseURL), nil",
       "k": "ok"
      },
@@ -3948,7 +3948,7 @@
        15,
        16
       ],
-      "line": 1065,
+      "line": 1070,
       "code": "result, err = store.Decide(ctx, field(d, \"id\"), field(d, \"version\"), field(d, \"action\"), ownerName(ctx),"
      },
      {
@@ -3963,7 +3963,7 @@
         "s": [
          17
         ],
-        "line": 451,
+        "line": 463,
         "code": "item, err := proposalTx(tx, id, nil)"
        },
        {
@@ -3994,7 +3994,7 @@
                  27,
                  28
                 ],
-                "line": 512,
+                "line": 527,
                 "code": "return invalid(ctx, \"This version changes assumptions ({count}). Confirm the change of the assumptions \"+",
                 "k": "err"
                }
@@ -4002,14 +4002,14 @@
               "v": "Bez potwierdzenia założeń"
              }
             ],
-            "line": 511,
+            "line": 525,
             "code": "if len(ruleChanges) > 0 && !confirmRules {"
            },
            {
             "t": "act",
             "in": "d",
             "l": "Wczytaj mapę",
-            "line": 515,
+            "line": 531,
             "code": "data, err := base(tx, item.Value(\"project_id\"), item.Value(\"project_name\"))"
            },
            {
@@ -4032,7 +4032,7 @@
                  29,
                  30
                 ],
-                "line": 520,
+                "line": 538,
                 "code": "return conflict(ctx, \"The map has changed. Refresh the comparison before you approve.\")",
                 "k": "err"
                }
@@ -4040,7 +4040,7 @@
               "v": "Mapa zmieniona"
              }
             ],
-            "line": 519,
+            "line": 536,
             "code": "if !py.Equal(data.Value(\"revision\"), item.Value(\"base_revision\")) {"
            },
            {
@@ -4050,21 +4050,21 @@
             "s": [
              18
             ],
-            "line": 522,
+            "line": 541,
             "code": "changes, err := Apply(ctx, data, item.Value(\"operations\"))"
            },
            {
             "t": "act",
             "in": "d",
             "l": "Rewizja + 1",
-            "line": 530,
-            "code": "data.Set(\"revision\", next)"
+            "line": 549,
+            "code": "data.Set(\"revision\", next) // @logic act \"Rewizja + 1\""
            },
            {
             "t": "act",
             "in": "d",
             "l": "Historia: approved",
-            "line": 537,
+            "line": 557,
             "code": "History(data, \"approved\", reviewer, \"proposal_id\", key, \"version\", version, \"author\", item.Value(\"author\"),"
            },
            {
@@ -4074,7 +4074,7 @@
             "s": [
              19
             ],
-            "line": 539,
+            "line": 560,
             "code": "if err := Save(tx, data); err != nil {"
            }
           ]
@@ -4094,7 +4094,7 @@
           "v": "Poprawki"
          }
         ],
-        "line": 506,
+        "line": 519,
         "code": "if action == \"approve\" {"
        },
        {
@@ -4104,7 +4104,7 @@
         "s": [
          20
         ],
-        "line": 544,
+        "line": 566,
         "code": "if _, err := tx.Exec(\"INSERT INTO decisions VALUES(?,?,?,?,?,?,?)\", key, number, action, reviewer, feedback, at,"
        },
        {
@@ -4114,11 +4114,11 @@
         "s": [
          21
         ],
-        "line": 548,
+        "line": 571,
         "code": "if _, err := tx.Exec(\"UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?\", state, feedback, at, key); err != nil {"
        }
       ],
-      "line": 450,
+      "line": 461,
       "code": "err := Transaction(ctx, true, func(tx *Tx) error {"
      },
      {
@@ -4128,7 +4128,7 @@
       "s": [
        22
       ],
-      "line": 1157,
+      "line": 1163,
       "code": "return data(200, result), nil",
       "k": "ok"
      }
