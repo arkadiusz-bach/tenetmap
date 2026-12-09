@@ -3,6 +3,9 @@
 //	tenetmap-server [--port 8765] [--host 127.0.0.1|0.0.0.0] [--root DIR]
 //	tenetmap-server health [PORT]     exit code 0 when the server on this machine answers /healthz
 //	tenetmap-server backup [DIR]      the state folder (MAP_STATE_DIR) as a tar.gz on stdout, databases consistent
+//	tenetmap-server migrate-features [--dry-run] PROJECT...
+//	                                  move the product functions of the old map into scenarios of the System map
+//	                                  (TEN-77), as accepted drafts; prints a report per project as JSON
 //
 // --root is the folder with web/ and scripts/ (the repository, or /app in the image); the current folder by
 // default. MAP_STATE_DIR names the folder of the tokens and the database (ROOT/.local by default), MAP_DB the
@@ -49,6 +52,8 @@ func main() {
 				os.Exit(2)
 			}
 			os.Exit(backup(dir))
+		case "migrate-features":
+			os.Exit(migrateFeatures(os.Args[2:]))
 		}
 	}
 	port := flag.Int("port", 8765, "port")
@@ -89,4 +94,31 @@ func main() {
 	}
 	atlas.CloseDefault()
 	store.Close()
+}
+
+// migrateFeatures runs store.MigrateFeatures for each project named, against the database of MAP_STATE_DIR / MAP_DB.
+func migrateFeatures(args []string) int {
+	dry := false
+	var projects []string
+	for _, a := range args {
+		if a == "--dry-run" {
+			dry = true
+		} else {
+			projects = append(projects, a)
+		}
+	}
+	if len(projects) == 0 {
+		fmt.Fprintln(os.Stderr, "tenetmap-server migrate-features: name the projects")
+		return 2
+	}
+	ctx := context.Background()
+	for _, id := range projects {
+		report, err := store.MigrateFeatures(ctx, id, "Migracja funkcji produktu", dry)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "tenetmap-server migrate-features %s: %v\n", id, err)
+			return 1
+		}
+		fmt.Println(store.JSON(report))
+	}
+	return 0
 }
