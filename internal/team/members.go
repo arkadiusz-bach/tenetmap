@@ -469,6 +469,7 @@ func Authenticate(ctx context.Context, token string) (py.Dict, error) {
 			return nil, err
 		}
 	}
+	// @logic act "agent: name, project_id" s=5 only=podjecie
 	return py.NewDict("id", r.Value("id"), "name", r.Value("name"), "project_id", r.Value("project_id")), nil
 }
 

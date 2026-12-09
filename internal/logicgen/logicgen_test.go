@@ -286,6 +286,13 @@ func TestTenetmapAnnotations(t *testing.T) {
 	if w := Unannotated(code); len(w) > 0 {
 		t.Fatalf("branches without annotations: %v", w)
 	}
+	steps, err := StepsOf("../../examples/system-models/tenetmap/units.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := MissingSteps(res, steps); len(p) > 0 { // every step of the three scenarios has a node
+		t.Fatalf("%v", p)
+	}
 	for id, want := range map[string]string{"model": "agent", "podjecie": "agent", "szkic": "agent"} {
 		lanes := res.Scenarios[id].Lanes
 		if len(lanes) == 0 || lanes[0].El != want {

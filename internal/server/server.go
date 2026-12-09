@@ -888,7 +888,9 @@ func answerOrNotFound(value py.Dict, err error) (*answer, error) {
 	return answerOf(value, err)
 }
 
+// @logic fn Server.state start=szkic:2 partial
 func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, error) {
+	// @logic from web/app "GET /api/state (odpytywanie)" s=11 only=szkic
 	// Without a project the answer lists the projects and holds none; the app then opens the first of them.
 	project, _ := q.get("project")
 	since, hasSince := q.get("since")
@@ -923,6 +925,7 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 	}
 	snapshot.Set("reviewer", owner(r))
 	snapshot.Set("providers", providers)
+	// @logic act "Szkic w Propozycjach i na pasku szkicu" s=12 only=szkic
 	return data(200, snapshot), nil
 }
 
@@ -1015,7 +1018,9 @@ func hookMember(ctx context.Context, r *http.Request) (py.Dict, error) {
 // hook answers the session hooks of Claude Code and Codex: the body is the hook's own JSON, the reply its context.
 // With the agent's token (tenetmap connect sends it) the reply also says what waits for that agent, so they come
 // before the owner's check, which refuses a token; they only read and note sessions.
+// @logic fn Server.hook start=szkic:4 partial
 func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query, d py.Dict) (*answer, error) {
+	// @logic from agent "Inny agent: POST /api/hook/prompt" s=23 only=szkic
 	member, err := hookMember(ctx, r)
 	if err != nil {
 		return nil, err
@@ -1032,6 +1037,7 @@ func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query
 	case strings.HasSuffix(path, "stop"):
 		text, err = hooks.Stop(ctx, project, d, client, member)
 	default:
+		// @logic act "Ostrzeżenie: założenia zmieniły się, pełna treść" s=24 only=szkic
 		text, err = hooks.Prompt(ctx, project, d, client, s.Origin, q.opt("relevant"), member)
 	}
 	if err != nil {
@@ -1056,9 +1062,9 @@ func ownerName(ctx context.Context) string {
 	return name
 }
 
-// @logic fn Server.post start=szkic:2 partial
+// @logic fn Server.post start=szkic:3 partial
 func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
-	// @logic from owner "Zatwierdź; potwierdź zmianę założeń" s=14,15 only=szkic
+	// @logic from owner "Recenzja różnicy; Zatwierdź albo Poproś o poprawki" s=13,14,15,31,32 only=szkic
 	if strings.HasPrefix(path, "/api/atlas/") {
 		return s.atlasPost(ctx, path, d)
 	}
