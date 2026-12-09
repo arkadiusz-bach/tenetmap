@@ -440,14 +440,29 @@ func styleRefusal(ctx context.Context, errs []any) error {
 	return apperr.Invalidf(strings.Join(lines, "\n"))
 }
 
-// CheckUnits checks a whole model as put_units would take it, without writing anything: the shape of the lists, the
+// CheckUnits checks a whole model as put_units would take it, without writing anything: merged with the System of
+// the project's map as put_units merges it (the parts left out stay, named in kept), then the shape of the lists, the
 // flow of the functions and the rules of the System diagrams. ok is false when put_units would refuse it.
-func CheckUnits(ctx context.Context, units any) (py.Dict, error) {
+func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, error) {
 	body, ok := units.(py.Dict)
 	if !ok {
 		return nil, invalid(ctx, "The model of services must be a JSON object.")
 	}
-	var errs []any
+	var errs, kept []any
+	if projectID != "" {
+		data, err := MapData(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
+		if Item(Index(List(data, "nodes")), SystemRoot) != nil {
+			merged, left, err := keepMissingParts(ctx, body, data)
+			if err != nil {
+				errs = append(errs, py.NewDict("path", "", "message", err.Error()))
+			} else {
+				body, kept = merged, left
+			}
+		}
+	}
 	for _, check := range []func(context.Context, py.Dict) error{checkUnits, checkExecutionFlow} {
 		if err := check(ctx, body); err != nil {
 			errs = append(errs, py.NewDict("path", "", "message", err.Error()))
@@ -474,5 +489,9 @@ func CheckUnits(ctx context.Context, units any) (py.Dict, error) {
 	if len(errs) > 0 {
 		note = t(ctx, "Nothing was written. put_units would refuse this model: fix the errors, each at its path.")
 	}
-	return py.NewDict("ok", len(errs) == 0, "errors", errs, "warnings", warns, "note", note), nil
+	out := py.NewDict("ok", len(errs) == 0, "errors", errs, "warnings", warns, "note", note)
+	if len(kept) > 0 {
+		out.Set("kept", kept)
+	}
+	return out, nil
 }

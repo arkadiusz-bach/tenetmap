@@ -605,7 +605,7 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 			return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 		}
 		if py.Truthy(d.Value("check_only")) {
-			return answerOf(store.CheckUnits(ctx, d.Value("units")))
+			return answerOf(store.CheckUnits(ctx, project, d.Value("units")))
 		}
 		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
 			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))

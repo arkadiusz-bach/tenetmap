@@ -211,11 +211,11 @@ func TestCheckOnlyWritesNothingAndPutUnitsRefusesBrokenModels(t *testing.T) {
 	ctx := unitsDB(t)
 	m := shopModel(t)
 	Dicts(List(Dicts(List(m, "scenarios"))[0], "steps"))[0].Set("b", "nie-ma")
-	out, err := CheckUnits(ctx, m)
+	out, err := CheckUnits(ctx, "", m)
 	if err != nil || out.Value("ok") != false || len(List(out, "errors")) != 1 {
 		t.Fatalf("check: %v %v", out, err)
 	}
-	if ok, err := CheckUnits(ctx, shopModel(t)); err != nil || ok.Value("ok") != true || len(List(ok, "warnings")) != 0 {
+	if ok, err := CheckUnits(ctx, "", shopModel(t)); err != nil || ok.Value("ok") != true || len(List(ok, "warnings")) != 0 {
 		t.Fatalf("the shop: %v %v", ok, err)
 	}
 	if _, err := PutUnits(ctx, "p", m, "agent", nil); err == nil || !strings.Contains(err.Error(), "scenarios[0].steps[0].b") {
