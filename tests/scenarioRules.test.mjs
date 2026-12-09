@@ -13,6 +13,7 @@ import { hasLogic, logicLayout, logicMarks, pageMode } from '../src/scenarioLogi
 
 const shop = JSON.parse(readFileSync(new URL('../internal/store/testdata/units-sklep-testowy.json', import.meta.url), 'utf8'));
 const page = readFileSync(new URL('../src/ScenarioMapPage.jsx', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/scenarioMap.css', import.meta.url), 'utf8');
 const ix = c4Index(shop);
 const scenario = (id) => shop.scenarios.find((s) => s.id === id);
 const kindOf = (id) => ix.elements.get(id)?.kind;
@@ -109,6 +110,12 @@ test('zs-panel: a click shows it in the panel, a second click on the same hides 
   assert.equal(panelBack({ at: 1000, picked: 'x' }, 2000), null);
   const hide = page.slice(page.indexOf('const hide = () => {'), page.indexOf('const selectElement'));
   assert.ok(hide.length > 0 && !hide.includes('setTimeout'), 'hiding waits for nothing');
+  // The owner's decision of 2026-12-09, an exception from z-kamera: in the System the panel is a column beside the
+  // canvas, not an overlay over it.
+  const body = css.slice(css.indexOf('.scm-body {'), css.indexOf('}', css.indexOf('.scm-body {')));
+  assert.match(body, /grid-template-columns: minmax\(0, 1fr\) 330px/, 'the panel is a column of 330 px beside the canvas');
+  const panel = css.slice(css.indexOf('.scm-panel {'), css.indexOf('}', css.indexOf('.scm-panel {')));
+  assert.ok(!panel.includes('position: absolute'), 'the panel does not lie over the canvas');
 });
 
 test('zs-widoki: only Map and Sequence; everything with frames only in the Sequence', () => {
