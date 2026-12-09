@@ -636,24 +636,31 @@ func body(ctx context.Context, r *http.Request, limit int64) (any, error) {
 	return value, nil
 }
 
+// @logic fn Server.mcp start=podjecie,model
 func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, error) {
-	if !post {
+	// @logic from agent "POST /mcp claim_task" s=1 only=podjecie
+	// @logic from agent "POST /mcp put_units" s=1,10 only=model
+	if !post { // @logic ignore: 405 for a GET
 		return raw(405, nil, "application/json", [2]string{"Allow", "POST"}), nil
 	}
 	auth := r.Header.Get("Authorization")
 	var member py.Dict
+	// @logic act "Token z nagłówka Authorization" s=1 only=podjecie
 	if strings.HasPrefix(auth, "Bearer ") {
 		var err error
+		// @logic call "Uwierzytelnij agenta" -> Authenticate s=2 only=podjecie
 		if member, err = team.Authenticate(ctx, auth[7:]); err != nil {
 			return nil, err
 		}
 	}
+	// @logic if "jest aktywne połączenie?" then=nie else=tak v="Odwołany token" only=podjecie
 	if member == nil {
+		// @logic end err "401 An agent token is required" s=15,16
 		return failure(401, i18n.T(ctx, "An agent token is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
 	}
 	message, err := body(ctx, r, 4_000_000)
-	if err != nil {
-		if apperr.Is(err, apperr.Invalid) {
+	if err != nil { // @logic ignore: a body that is no JSON gets 400 Parse error
+		if apperr.Is(err, apperr.Invalid) { // @logic ignore
 			return data(400, py.NewDict("jsonrpc", "2.0", "id", nil,
 				"error", py.NewDict("code", int64(-32700), "message", "Parse error"))), nil
 		}
@@ -661,11 +668,13 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	}
 	// The version check is in HandleHTTP: an unknown version gets the JSON-RPC error of 2026-07-28.
 	scope, _ := member.Value("project_id").(string)
+	// @logic call "JSON-RPC tools/call" -> HandleHTTP into=callTool s=6 only=podjecie
+	// @logic call "callTool(put_units)" -> HandleHTTP into=callTool s=2,11 only=model
 	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value("name")), s.Origin, scope)
 	if err != nil {
 		return nil, err
 	}
-	if reply == nil {
+	if reply == nil { // @logic ignore: a notification has no answer
 		return raw(code, nil, "application/json"), nil
 	}
 	return data(code, reply), nil

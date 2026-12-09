@@ -358,6 +358,7 @@ func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	return withAtlas(ctx, name, a, actor, func() (any, error) { return callTool(ctx, name, a, actor, baseURL, scope) })
 }
 
+// @logic fn callTool partial
 func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
 	if scope != "" {
 		if p, ok := a.Get("project_id"); ok && p != scope {
@@ -428,9 +429,12 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		return out.Set("proposal", withReviewURL(out.Value("proposal").(py.Dict), baseURL)), nil
 	case "put_units":
+		// @logic if "check_only?" only=model
 		if py.Truthy(arg("check_only")) {
+			// @logic call "Sprawdź bez zapisu" -> CheckUnits s=3
 			return store.CheckUnits(ctx, project, arg("units"))
 		}
+		// @logic call "Zapisz jako szkic" -> ProposeUnits s=12 only=model
 		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
 			py.Truthy(arg("approve")))
 	case "get_units_example":
@@ -505,10 +509,12 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 			RequestID: arg("request_id"), Status: arg("status"), Estimate: arg("estimate"), Related: arg("related"),
 			Internal: internal})
 	case "claim_task":
+		// @logic call "claim_task" -> ClaimTask s=7 only=podjecie
 		task, err := store.ClaimTask(ctx, project, arg("task_id"), actor)
 		if err != nil {
 			return nil, err
 		}
+		// @logic end ok "zadanie z planem" s=12,13,14 only=podjecie
 		return withTaskPlan(ctx, project, task, task)
 	case "update_task":
 		return store.UpdateTask(ctx, project, arg("task_id"), actor, arg("status"), arg("note"))

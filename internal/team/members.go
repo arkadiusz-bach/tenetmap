@@ -445,19 +445,23 @@ func Connection(ctx context.Context, token string) (py.Dict, error) {
 }
 
 // Authenticate is the active agent connection holding this bearer token, as {id, name, project_id}, or nil.
+// @logic fn Authenticate
 func Authenticate(ctx context.Context, token string) (py.Dict, error) {
+	// @logic act "Połączenie po skrócie tokenu" s=3,4
 	r, err := Connection(ctx, token)
 	if err != nil || r == nil {
 		return nil, err
 	}
 	seen, _ := r.Value("last_seen").(string)
 	stale := seen == ""
-	if !stale {
+	if !stale { // @logic ignore: the time of the last use
 		when, err := time.Parse("2006-01-02T15:04:05.999999-07:00", seen)
 		stale = err != nil || time.Since(when) >= SeenEvery
 	}
+	// @logic if "ostatnie użycie dawniej niż SeenEvery?" then=tak else=nie
 	if stale {
 		err := store.Transaction(ctx, true, func(tx *store.Tx) error {
+			// @logic act "UPDATE members SET last_seen"
 			_, err := tx.Exec("UPDATE members SET last_seen=? WHERE id=?", store.Now(), r.Value("id"))
 			return err
 		})

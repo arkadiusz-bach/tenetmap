@@ -634,7 +634,8 @@ test('the code in the model: classes and functions inside a component, columns i
   assert.deepEqual([...new Set(cols.map((e) => e.parent))].sort(), ['db/carts', 'db/order_items', 'db/orders', 'db/outbox', 'db/payments']);
   const svc = ix.elements.get('api/zam-svc#OrderService');
   assert.equal(svc.ck, 'class');
-  assert.ok(svc.m.some((m) => m.n === 'Create' && m.line === 40));
+  // the line of an annotated method comes from the code (examples/sklep-testowy/kod, the symbols of logic.json)
+  assert.ok(svc.m.some((m) => m.n === 'Create' && m.line === 32));
   assert.equal(ix.elements.get('db/orders#id').pk, true);
   assert.equal(ix.elements.get('db/order_items#order_id').fk, 'orders.id');
   assert.ok(ix.codeLinks.some((l) => l.a === 'api/zam-svc#OrderService' && l.b === 'api/zam-svc#Orders' && l.k === 'implements'));

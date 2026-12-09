@@ -837,57 +837,76 @@ func ownOpenWork(parent py.Dict, author any) bool {
 
 // Prerequisites refuses work on a task whose required tasks are not finished: done, or canceled, since work that
 // will not be done holds nothing up.
+// @logic fn Prerequisites
 func Prerequisites(ctx context.Context, data, task py.Dict) error {
 	tasks := Index(List(data, "tasks"))
 	var unfinished []string
+	// @logic act "Zależności, które nie są zamknięte"
 	for _, key := range StrList(task.Value("depends")) {
-		if !TaskClosed(Get(Item(tasks, key), "status")) {
+		if !TaskClosed(Get(Item(tasks, key), "status")) { // @logic ignore: collects them
 			unfinished = append(unfinished, key)
 		}
 	}
+	// @logic if "są niezamknięte zależności?" v="Niedokończone zależności"
 	if len(unfinished) > 0 {
+		// @logic end err "conflict: Finish these tasks first" s=19,20
 		return conflict(ctx, "Finish these tasks first: {tasks}.", i18n.P{"tasks": strings.Join(unfinished, ", ")})
 	}
 	return nil
 }
 
 // ClaimTask makes the actor the assignee of a task to do and starts it.
+// @logic fn ClaimTask partial
 func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dict, error) {
 	if _, err := Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
 	var result py.Dict
+	// @logic tx "transakcja zapisu (BEGIN IMMEDIATE): z dwóch agentów wygrywa jeden"
 	err := Transaction(ctx, true, func(tx *Tx) error {
+		// @logic act "Wczytaj projekt" s=8
 		data, err := Project(tx, projectID)
 		if err != nil {
 			return err
 		}
+		// @logic act "Znajdź zadanie"
 		task, err := Task(ctx, data, taskID)
 		if err != nil {
 			return err
 		}
 		owner := task.Value("owner")
+		// @logic if "już moje i w toku?"
 		if py.Equal(owner, actor) && task.Value("status") == "in_progress" {
+			// @logic end ok "zadanie bez zmian"
 			result = task
 			return nil
 		}
+		// @logic if "ma innego wykonawcę?" v="Zajęte"
 		if owner != nil && owner != "" && !py.Equal(owner, actor) {
+			// @logic end err "conflict: The task already has an assignee" s=17,18
 			return conflict(ctx, "The task already has an assignee: {name}.", i18n.P{"name": owner})
 		}
+		// @logic if "status = todo?" then=nie else=tak
 		if task.Value("status") != "todo" {
+			// @logic end err "conflict: not available to claim"
 			return conflict(ctx, "The task is not available to claim.")
 		}
+		// @logic call "Zależności zamknięte?" -> Prerequisites s=9
 		if err := Prerequisites(ctx, data, task); err != nil {
 			return err
 		}
+		// @logic if "właściciel ustawił limit WIP?" then=tak else=nie
 		if limit := BoardSettings(data).Value("wip_per_owner"); py.Truthy(limit) {
 			var busy []string
+			// @logic act "Policz zadania w toku"
 			for _, item := range Dicts(List(data, "tasks")) {
 				if py.Equal(item.Value("owner"), actor) && item.Value("status") == "in_progress" {
 					busy = append(busy, Str(item, "id"))
 				}
 			}
+			// @logic if "limit osiągnięty?"
 			if l, ok := py.Number(limit); ok && float64(len(busy)) >= l {
+				// @logic end err "conflict: limit zadań w toku"
 				return conflict(ctx, "The owner set a limit of tasks in progress per assignee: {limit}. Yours: {tasks}. "+
 					"Finish or hand back one of them first.", i18n.P{"limit": limit, "tasks": strings.Join(busy, ", ")})
 			}
@@ -897,6 +916,7 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
 		nodes := Index(List(data, "nodes"))
 		rules := ojson.NewObject()
+		// @logic loop "dla każdej kotwicy zadania"
 		for _, anchor := range StrList(task.Value("anchors")) {
 			target := AnchorElement(elements, anchor)
 			for _, element := range boundElements(List(data, "nodes"), elements, nodes, anchor) {
@@ -905,16 +925,21 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 					continue
 				}
 				if !Has(rules, key) {
+					// @logic act "Założenia elementu i otoczenia" s=10
 					rules.Set(key, elementAssumptions(data, key, element))
 				}
 			}
 		}
+		// @logic act "owner = agent, status in_progress"
 		task.Set("owner", actor)
 		task.Set("status", "in_progress")
 		task.Set("updated_at", Now())
+		// @logic act "claimed_revision i claimed_assumptions" s=10
 		task.Set("claimed_revision", data.Value("revision"))
 		task.Set("claimed_assumptions", rules)
+		// @logic act "Historia: task_claimed"
 		History(data, "task_claimed", actor, "task_id", taskID)
+		// @logic act "Zapisz dokument projektu" s=11
 		if err := Save(tx, data); err != nil {
 			return err
 		}
