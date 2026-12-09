@@ -1,10 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Settings, UserRound } from 'lucide-react';
+import { Building2, Check, ChevronRight, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react';
 import { t } from './i18n.mjs';
 
-// The person at the bottom of the menu. A click opens their own menu: personal settings (language, theme)
-// and their name with the agent connections, the way other apps keep these under the avatar.
-export default function UserMenu({ name, initials, role, onSettings, onProfile }) {
+// The person at the bottom of the menu. A click opens their own menu: personal settings (language, theme),
+// workspace switcher (in multi-tenant mode), access & audit, agent connections, and sign out when auth is enabled.
+export default function UserMenu({
+  name,
+  initials,
+  role,
+  authEnabled = false,
+  multitenant = false,
+  tenants = [],
+  currentTenantId = '',
+  onSettings,
+  onProfile,
+  onAccess,
+  onSwitchTenant,
+  onLogout,
+}) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const root = useRef(null);
@@ -29,7 +42,7 @@ export default function UserMenu({ name, initials, role, onSettings, onProfile }
   }, [open]);
   const choose = (action) => () => {
     setOpen(false);
-    action();
+    action?.();
   };
   return (
     <div className="user-menu" ref={root}>
@@ -45,7 +58,7 @@ export default function UserMenu({ name, initials, role, onSettings, onProfile }
           // menu does not cut the list off.
           const box = e.currentTarget.getBoundingClientRect();
           const bottom = window.innerHeight - box.top + 6;
-          setPlace(box.width < 80 ? { left: box.right + 8, bottom: window.innerHeight - box.bottom } : { left: box.left, bottom, width: Math.max(box.width, 220) });
+          setPlace(box.width < 80 ? { left: box.right + 8, bottom: window.innerHeight - box.bottom } : { left: box.left, bottom, width: Math.max(box.width, 230) });
           setOpen((v) => !v);
         }}
       >
@@ -66,6 +79,38 @@ export default function UserMenu({ name, initials, role, onSettings, onProfile }
             <UserRound size={15} aria-hidden="true" />
             {t('Your name and agent connections')}
           </button>
+          {onAccess && (
+            <button type="button" role="menuitem" onClick={choose(onAccess)}>
+              <ShieldCheck size={15} aria-hidden="true" />
+              {t('Access & audit')}
+            </button>
+          )}
+          {multitenant && tenants.length > 1 && onSwitchTenant && (
+            <>
+              <div className="user-menu-sep" />
+              <div className="user-menu-heading">{t('Workspaces')}</div>
+              {tenants.map((ten) => (
+                <button
+                  key={ten.tenant_id}
+                  type="button"
+                  role="menuitem"
+                  onClick={choose(() => ten.tenant_id !== currentTenantId && onSwitchTenant(ten.tenant_id))}
+                >
+                  {ten.tenant_id === currentTenantId ? <Check size={15} aria-hidden="true" /> : <Building2 size={15} aria-hidden="true" />}
+                  {ten.tenant_name || ten.tenant_id}
+                </button>
+              ))}
+            </>
+          )}
+          {authEnabled && onLogout && (
+            <>
+              <div className="user-menu-sep" />
+              <button type="button" role="menuitem" onClick={choose(onLogout)}>
+                <LogOut size={15} aria-hidden="true" />
+                {t('Sign out')}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

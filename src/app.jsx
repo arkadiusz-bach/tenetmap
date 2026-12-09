@@ -12,19 +12,19 @@ import {
   PanelLeft,
   LoaderCircle,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 import AgentPanel, { DEMO_AGENTS } from './AgentPanel.jsx';
 import ProjectMenu from './ProjectMenu.jsx';
 import ProjectSwitcher from './ProjectSwitcher.jsx';
-import ProjectSettings from './ProjectSettings.jsx';
 import UserMenu from './UserMenu.jsx';
 import InboxMenu from './InboxMenu.jsx';
 import InboxPage from './InboxPage.jsx';
 import { popstateAction, projectToOpen, stateQuery } from './address.mjs';
 import TaskBoard from './TaskBoard.jsx';
+import NewTaskModal from './tasks/NewTaskModal.jsx';
 import './sidebarExplorer.css';
-import MembersPage, { MembersIcon } from './Members.jsx';
-import AgentAccessPage from './AgentAccess.jsx';
+import { MembersIcon } from './Members.jsx';
 import { TaskModal, WorkBoard } from './TaskPanel.jsx';
 import { QuestionList } from './Questions.jsx';
 import { TaskGraph } from './TaskGraph.jsx';
@@ -33,6 +33,10 @@ import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.m
 import Trans from './Trans.jsx';
 import SystemPage, { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
 import { api } from './request.mjs';
+import { onUnauthorized } from './request.mjs';
+import LoginPage from './auth/LoginPage.jsx';
+import SetupWizard from './auth/SetupWizard.jsx';
+import SettingsPage from './auth/SettingsPage.jsx';
 import { atlasApi } from './atlas/api.js';
 import CodeSliceDrawer from './atlas/CodeSliceDrawer.jsx';
 import { hitTarget } from './atlas/searchHits.mjs';
@@ -52,7 +56,9 @@ import './atlas/atlasViews.css';
 import ErrorBoundary from './shell/ErrorBoundary.jsx';
 import CommandShell from './shell/CommandShell.jsx';
 import Sidebar from './shell/Sidebar.jsx';
-import { memoryNoteSaved, newTaskRequests } from './shell/requests.mjs';
+import Keys from './shell/Keys.jsx';
+import { ACTION_KEYS } from './shell/buildCommands.mjs';
+import { memoryNoteSaved } from './shell/requests.mjs';
 import { windowEscape } from './shell/shortcuts.mjs';
 import { useEscape } from './shell/useEscape.js';
 import { chainVersion } from './tasks/taskChanges.mjs';
@@ -90,6 +96,8 @@ const PAGE_KEYS = PAGES.map((page) => page.key);
 // read of the state when the link does not name the project.
 const entryQuery = new URLSearchParams(location.search.replace(/([?&])(amp;)+/g, '$1'));
 const entryDraft = entryQuery.get('proposal') || null;
+const entryInvite = entryQuery.get('invite') || '';
+const entryAuthError = entryQuery.get('auth_error') || '';
 if (entryQuery.get('project') && entryDraft) showSystemDraft(entryQuery.get('project'), entryDraft);
 const current = currentAddress(location.search, location.hash);
 if (current) history.replaceState(null, '', current);
@@ -224,6 +232,7 @@ function App() {
     // The parameters of the page from its address (readPageParams in src/shell/pages.mjs), the params of pageProps.
     [pageParams, setPageParams] = useState(() => readPageParams(location.search)),
     [modal, setModal] = useState(''),
+    [newTaskOpts, setNewTaskOpts] = useState(null),
     [deleteTarget, setDeleteTarget] = useState(null),
     [deleteTyped, setDeleteTyped] = useState(''),
     [menu, setMenu] = useState(false);
@@ -262,6 +271,87 @@ function App() {
       }}
     />
   );
+  // Authentication & multi-tenant state
+  const [authConfig, setAuthConfig] = useState(null);
+  const [authMe, setAuthMe] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [tenantTree, setTenantTree] = useState(null);
+  const [inviteToken, setInviteToken] = useState(entryInvite);
+  const [authError, setAuthError] = useState(entryAuthError);
+
+  async function refreshTenantTree() {
+    try {
+      const res = await api('/api/auth/switcher-tree');
+      setTenantTree(res.tenants || []);
+    } catch {
+      // ignore when auth/multitenant is off
+    }
+  }
+
+  async function loadAuth() {
+    try {
+      const cfg = await api('/api/auth/config');
+      setAuthConfig(cfg);
+      try {
+        const meRes = await api('/api/auth/me');
+        setAuthMe(meRes);
+        if (cfg?.enabled && cfg?.multitenant) {
+          void refreshTenantTree();
+        }
+      } catch (e) {
+        if (e.status === 401) setAuthMe(null);
+        else setAuthMe(null);
+      }
+    } catch {
+      // Fallback when talking to a server without /api/auth/config
+      setAuthConfig({ enabled: false, modes: ['none'], multitenant: false });
+      setAuthMe(null);
+    } finally {
+      setAuthReady(true);
+    }
+  }
+
+  useEffect(() => {
+    onUnauthorized(() => {
+      setAuthMe(null);
+      setTenantTree(null);
+    });
+    void loadAuth();
+  }, []);
+
+  async function handleLogout() {
+    try {
+      await api('/api/auth/logout', {});
+    } catch {
+      // ignore logout transport error
+    }
+    received.current = null;
+    setSnapshot(null);
+    setAuthMe(null);
+    setTenantTree(null);
+  }
+
+  async function handleSwitchTenant(tenantId, targetProjectId = null) {
+    try {
+      await api('/api/auth/switch-tenant', { tenant_id: tenantId });
+      received.current = null;
+      setSnapshot(null);
+      latestPid.current = targetProjectId;
+      setPid(targetProjectId);
+      if (targetProjectId) {
+        setPage('system');
+        setPageParams({});
+        setAddress('pushState', '/?' + new URLSearchParams({ project: targetProjectId, page: 'system' }));
+      }
+      await loadAuth();
+      await reload(targetProjectId);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  const authRequired = authReady && Boolean(authConfig?.enabled) && !authMe;
+
   const [notice, setNotice] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -479,12 +569,13 @@ function App() {
   }
 
   useEffect(() => {
+    if (!authReady || authRequired) return undefined;
     let active = true;
     async function poll() {
       try {
         if (active) await reload(pid);
       } catch (e) {
-        if (active) fail(e);
+        if (active && e.status !== 401) fail(e);
       }
     }
     poll();
@@ -493,7 +584,7 @@ function App() {
       active = false;
       clearInterval(timer);
     };
-  }, [pid]);
+  }, [pid, authReady, authRequired]);
   useEffect(() => {
     if (location.hash.startsWith('#reviewer=')) setAddress('replaceState', location.pathname + location.search);
   }, []);
@@ -875,6 +966,11 @@ function App() {
     setPage(key);
     setPageParams(target.params);
   }
+  function openNewTask(opts = {}) {
+    if (emptyWorkspace || !publishedProject) return;
+    setNewTaskOpts({ status: opts.status || 'todo', values: opts.values || {} });
+    setOpenModal('new-task');
+  }
   // The props every page receives. The pages are built against this list: change it only together with them.
   const pageProps = {
     snapshot,
@@ -900,11 +996,7 @@ function App() {
     openSystem,
     switchProject,
     openTask,
-    newTask: () => {
-      if (emptyWorkspace) return;
-      openPage('board');
-      newTaskRequests.send();
-    },
+    newTask: () => openNewTask(),
     setTheme,
     openMcp: () => setOpenModal('mcp'),
     // Ctrl+\ and the menu's own button fold the menu to its icons. Below 900 px the menu is an overlay (web/style.css)
@@ -938,6 +1030,50 @@ function App() {
   };
   // Everything the app renders reads pageProps with usePage() (src/shell/PageContext.jsx): the pages, the task
   // window and the other windows, the System's panel.
+  if (!authReady) {
+    return (
+      <div className="auth-screen">
+        <div className="loading">
+          <LoaderCircle size={22} /> {t('Loading…')}
+        </div>
+      </div>
+    );
+  }
+  if (authRequired && authConfig?.needs_setup) {
+    return (
+      <SetupWizard
+        config={authConfig}
+        initialError={authError}
+        onComplete={async () => {
+          setInviteToken('');
+          setAuthError('');
+          received.current = null;
+          await loadAuth();
+        }}
+      />
+    );
+  }
+  if (authRequired) {
+    return (
+      <LoginPage
+        config={authConfig}
+        inviteToken={inviteToken}
+        initialError={authError}
+        onAuthenticated={async () => {
+          setInviteToken('');
+          setAuthError('');
+          received.current = null;
+          await loadAuth();
+        }}
+      />
+    );
+  }
+  const userRoleSubtitle = authConfig?.enabled && authMe?.principal
+    ? [
+        authMe.principal.global_role || authMe.principal.tenant_role,
+        authConfig.multitenant ? authMe.principal.tenant_name : '',
+      ].filter(Boolean).join(' · ')
+    : (isLocalReviewer(me) ? t('Give your name') : t('Owner of the map'));
   return (
     <PageProvider value={pageProps}>
     <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '')}>
@@ -959,15 +1095,43 @@ function App() {
           'atlas-artifacts': atlasArtifacts.length,
           'atlas-tree': atlasFiles.length,
         }}
-        projectSwitcher={<ProjectSwitcher projects={projects} current={pid} waiting={inbox?.counts} onSwitch={switchProject}
-          onNew={() => setOpenModal('new')} onSettings={() => navigate('settings')} />}
+        projectSwitcher={
+          <ProjectSwitcher
+            projects={projects}
+            current={pid}
+            waiting={inbox?.counts}
+            onSwitch={switchProject}
+            onNew={() => setOpenModal('new')}
+            onSettings={() => navigate('settings', { section: 'project' })}
+            multitenant={Boolean(authConfig?.enabled && authConfig?.multitenant)}
+            tenants={authMe?.user?.tenants || []}
+            tenantTree={tenantTree}
+            currentTenantId={authMe?.principal?.tenant_id || ''}
+            currentTenantName={authMe?.principal?.tenant_name || ''}
+            isSuperAdmin={Boolean(authMe?.principal?.is_super_admin)}
+            onSwitchTenant={(tid) => handleSwitchTenant(tid, null)}
+            onSelectTenantProject={(tid, projId) => handleSwitchTenant(tid, projId)}
+            onManageTenants={() => navigate('settings', { section: 'tenants' })}
+            onOpenMenu={() => {
+              if (authConfig?.enabled && authConfig?.multitenant) void refreshTenantTree();
+            }}
+          />
+        }
         systemNav={!emptyWorkspace && pid && (
           <SystemNav pid={pid} tasks={publishedProject.tasks} questions={publishedProject.questions} members={members} me={me}
             active={page === 'system'} onOpen={openSystem} />
         )}
         userMenu={<UserMenu name={me} initials={initials(me)}
-          role={isLocalReviewer(me) ? t('Give your name') : t('Owner of the map')}
-          onSettings={() => setOpenModal('user-settings')} onProfile={() => navigate('people')} />}
+          role={userRoleSubtitle}
+          authEnabled={Boolean(authConfig?.enabled)}
+          multitenant={Boolean(authConfig?.multitenant)}
+          tenants={authMe?.user?.tenants || []}
+          currentTenantId={authMe?.principal?.tenant_id || ''}
+          onSettings={() => navigate('settings', { section: 'preferences' })}
+          onProfile={() => navigate('settings', { section: 'members' })}
+          onAccess={() => navigate('settings', { section: authMe?.principal?.can_admin ? 'users' : 'audit' })}
+          onSwitchTenant={handleSwitchTenant}
+          onLogout={handleLogout} />}
         onNavigate={openPage}
         onToggleCompact={shellActions.toggleSidebar}
         onCommands={() => setShellDialog('commands')}
@@ -975,7 +1139,7 @@ function App() {
         onMcp={shellActions.openMcp}
       />
       {menu && <button className="mobile-shade" onClick={() => setMenu(false)} aria-label={t('Close the menu')} />}
-      <div className={'shell' + (ATLAS_PAGES.includes(page) ? ' atlas-fullbleed' : '')}>
+      <div className={'shell' + (ATLAS_PAGES.includes(page) || page === 'settings' ? ' atlas-fullbleed' : '')}>
         {/* An empty workspace on the System shows the way to the first project in place of the page and its bar. */}
         {!(emptyWorkspace && page === 'system') && (
           <div className="topbar">
@@ -989,7 +1153,7 @@ function App() {
                     <span className="crumb-project">{publishedProject.name}</span>
                     {publishedProject.revision > 0 && (
                       <ProjectMenu name={publishedProject.name} disabled={busy}
-                        onSettings={() => navigate('settings')}
+                        onSettings={() => navigate('settings', { section: 'project' })}
                         onExport={() => exportProject(publishedProject.id)}
                         onDelete={() => {
                           setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
@@ -1002,6 +1166,18 @@ function App() {
                 )}
                 <h1 className="crumb-page">{pageTitle(page)}</h1>
               </nav>
+            </div>
+            <div className="topbar-search">
+              <button
+                type="button"
+                className="sh-topbar-search"
+                onClick={() => setShellDialog('commands')}
+                title={t('Command menu')}
+                aria-label={t('Search…')}
+              >
+                <span><Search size={14} aria-hidden="true" /> <span>{t('Search…')}</span></span>
+                <Keys keys={ACTION_KEYS.commands} />
+              </button>
             </div>
             <div className="boardtools">
               {ATLAS_PAGES.includes(page) && atlasRepo?.rootPath && (
@@ -1106,7 +1282,7 @@ function App() {
               {page === 'board' && (
                 <section className="listboard">
                   <TaskBoard {...pageProps} tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}
-                    busy={busy} onOpen={(task) => openTask(task)} pulls={pulls}
+                    busy={busy} onOpen={(task) => openTask(task)} onNewTask={openNewTask} pulls={pulls}
                     request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
                     requestAll={(bodies) => teamRequestAll('/api/task', bodies.map((body) => ({ project_id: pid, ...body })))} />
                 </section>
@@ -1153,31 +1329,31 @@ function App() {
                   {!visibleTasks.length && <p className="muted">{t('No matching tasks.')}</p>}
                 </section>
               )}
-              {page === 'agents' && <AgentAccessPage />}
-              {page === 'settings' && snapshot && !emptyWorkspace && (
-                <ProjectSettings
-                  key={pid}
+              {page === 'settings' && snapshot && (
+                <SettingsPage
+                  section={pageParams.section || ''}
+                  onSelectSection={(sec) => navigate('settings', { section: sec })}
+                  authMe={authMe}
+                  authConfig={authConfig}
+                  projects={projects}
                   project={publishedProject}
-                  api={api}
+                  pid={pid}
+                  emptyWorkspace={emptyWorkspace}
+                  members={members}
+                  me={me}
+                  snapshot={snapshot}
                   busy={busy}
-                  stamp={snapshot.generation}
-                  onDelete={publishedProject.revision > 0 ? () => {
+                  theme={theme}
+                  onTheme={setTheme}
+                  api={api}
+                  teamRequest={teamRequest}
+                  onSwitchTenant={handleSwitchTenant}
+                  onRefreshAuth={loadAuth}
+                  onDeleteProject={() => {
                     setDeleteTarget({ id: publishedProject.id, name: publishedProject.name, revision: publishedProject.revision });
                     setDeleteTyped('');
                     setOpenModal('delete-project');
-                  } : null}
-                />
-              )}
-              {page === 'people' && snapshot && (
-                <MembersPage
-                  members={members}
-                  me={me}
-                  projects={projects}
-                  pid={pid}
-                  tasks={publishedProject.tasks}
-                  busy={busy}
-                  origin={location.origin}
-                  request={(body) => teamRequest('/api/members', body)}
+                  }}
                 />
               )}
               {page === 'atlas-artifacts' && (
@@ -1326,7 +1502,7 @@ function App() {
           onSelectDefault={() => {}}
           review={null}
           onReview={() => {}}
-          onConfigure={() => navigate('agents')}
+          onConfigure={() => navigate('settings', { section: 'agents' })}
           onChanged={() => reload(pid).catch(() => {})}
           onOpenDraft={(id) => showDraftInSystem(pid, id)}
           onOpenTask={(id) => {
@@ -1347,7 +1523,7 @@ function App() {
           key={windowDocked ? 'docked' : 'modal'}
           docked={windowDocked}
           wide={modal === 'task'}
-          dialog={modal === 'task' ? 'task' : undefined}
+          dialog={modal === 'task' ? 'task' : modal === 'new-task' ? 'new-task' : undefined}
           header={
             modal === 'task' && taskDetail ? (() => {
               const liveTask = publishedProject.tasks.find((item) => item.id === taskDetail.id) || taskDetail;
@@ -1385,6 +1561,7 @@ function App() {
             {
               'user-settings': t('Your settings'),
               task: t('Task'),
+              'new-task': t('New task'),
               new: t('New project'),
               'delete-project': t('Delete the project “{name}”?', { name: deleteTarget?.name }),
               mcp: t('MCP connection'),
@@ -1451,6 +1628,21 @@ function App() {
               </label>
             </>
           )}
+          {modal === 'new-task' && publishedProject && (
+            <NewTaskModal
+              key={pid + ' ' + (newTaskOpts?.status || 'todo')}
+              project={publishedProject}
+              members={members}
+              me={me}
+              busy={busy}
+              status={newTaskOpts?.status || 'todo'}
+              values={newTaskOpts?.values || {}}
+              request={(body) => teamRequest('/api/task', { project_id: pid, ...body })}
+              teamRequest={teamRequest}
+              onClose={() => setModal('')}
+              onCreated={(task) => msg(t('Task {id} created.', { id: task.id }))}
+            />
+          )}
           {modal === 'task' && taskDetail && (
             <TaskModal
               key={pid + ' ' + taskDetail.id}
@@ -1491,7 +1683,7 @@ function App() {
                 icon={MembersIcon}
                 onClick={() => {
                   setModal('');
-                  navigate('people');
+                  navigate('settings', { section: 'members' });
                 }}
               >
                 {t('Open Members')}

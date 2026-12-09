@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -62,6 +63,9 @@ func (s *Server) request(path string, body any, headers map[string]string, timeo
 	req.Header.Set("User-Agent", "tenetmap-cli")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if apiKey := strings.TrimSpace(os.Getenv("TENETMAP_API_KEY")); apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)

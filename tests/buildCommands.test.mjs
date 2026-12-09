@@ -57,7 +57,7 @@ test('the other projects can be switched to', () => {
   assert.equal(byId.has('project:orders'), false);
   byId.get('project:notes').run();
   assert.deepEqual(calls, [['switchProject', 'notes']]);
-  assert.equal(commandsFor({ projects: [] }).byId.has('go:settings'), false);
+  assert.equal(commandsFor({ projects: [] }).byId.has('go:settings'), true);
 });
 
 test('a workspace without projects has no task to make', () => {

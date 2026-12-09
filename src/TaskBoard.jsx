@@ -318,7 +318,7 @@ export default function TaskBoard(props) {
   return <TasksPage key={[pid, JSON.stringify(props.params || {}), arrived].join('\u0000')} {...props} pid={pid} />;
 }
 
-function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOpen, request, requestAll, teamRequest, params, pulls = null }) {
+function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOpen, request, requestAll, teamRequest, params, pulls = null, onNewTask = null }) {
   const tasks = given || EMPTY;
   const members = people || EMPTY;
   const views = useMemo(() => savedViews(project), [project?.views]);
@@ -807,10 +807,14 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   // The form opens at the top of the list, in a group of a status, or under a column of the board; its task starts
   // in that status and with the values of the filters in force (createValues), never in a completed iteration.
   function startAdd(where = null) {
+    const status = where?.status || (current.tab === 'backlog' ? 'backlog' : 'todo');
+    if (typeof onNewTask === 'function') {
+      onNewTask({ status, values: createValues(current.filters, project) });
+      return;
+    }
     const from = document.activeElement;
     let place = where;
     if (!place) {
-      const status = current.tab === 'backlog' ? 'backlog' : 'todo';
       place = body === 'board' && shown.board.columns.includes(status) ? { where: 'column', status } : { where: 'top', status };
     }
     setAdding({ ...place, from });

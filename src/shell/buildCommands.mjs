@@ -90,7 +90,6 @@ export function buildCommands({ query = '', projects = [], currentProject = null
   const actionsSection = t('Actions');
   const themeSection = t('Theme');
   const commands = PAGES.map((page) => page.key)
-    .filter((page) => page !== 'settings' || projects.length > 0)
     .map((page) => ({
       id: 'go:' + page,
       title: pageTitle(page),

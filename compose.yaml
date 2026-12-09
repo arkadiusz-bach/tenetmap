@@ -17,6 +17,13 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    # Uncomment to enable authentication and/or multi-tenancy (see docs/auth.md):
+    # environment:
+    #   TENETMAP_AUTH_MODE: "database"           # none | database | google | clerk | oidc | ldap (comma-separated)
+    #   TENETMAP_MULTITENANT: "false"            # true = isolated company workspaces
+    #   TENETMAP_PUBLIC_URL: "http://127.0.0.1:8765"
+    #   TENETMAP_ADMIN_EMAIL: "admin@example.com"
+    #   TENETMAP_ADMIN_PASSWORD: "change-me-now"
 
 volumes:
   data:

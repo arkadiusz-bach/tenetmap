@@ -27,9 +27,7 @@ export const PAGES = [
   { key: 'atlas-tree', group: 'knowledge', scope: 'project', title: t('Code') },
   { key: 'atlas-graphs', group: 'knowledge', scope: 'project', title: t('Code graphs') },
   { key: 'atlas-commits', group: 'knowledge', scope: 'project', title: t('Change log') },
-  { key: 'people', group: 'footer', scope: 'workspace', title: t('Members') },
-  { key: 'agents', group: 'footer', scope: 'workspace', title: t('Agent access') },
-  { key: 'settings', group: 'footer', scope: 'project', title: t('Project settings') },
+  { key: 'settings', group: 'footer', scope: 'workspace', title: t('Settings') },
 ];
 
 const BY_KEY = new Map(PAGES.map((page) => [page.key, page]));
@@ -45,6 +43,9 @@ export const SYSTEM_PLACES = [
 // The pages of the old project map and their places in the System: the map itself is the System's home, its
 // assumptions, drafts and history are pages of the System.
 const LEGACY_PAGES = { map: '', assumptions: 'assumptions', proposals: 'proposals', history: 'history' };
+
+// Former standalone footer/admin pages now live as sections inside the unified Settings page.
+const LEGACY_SETTINGS_SECTIONS = { people: 'members', agents: 'agents', access: 'users', tenants: 'tenants' };
 
 // The keys of the address that belong to the app on every page, never to a page: the project, the page, the open
 // task window (?task=) and a link to a draft (?proposal=, which opens in the System's Proposals). A page names its own
@@ -77,6 +78,7 @@ export function entryPage(search) {
   const query = addressQuery(search);
   const key = query.get('page');
   if (BY_KEY.has(key)) return key;
+  if (Object.hasOwn(LEGACY_SETTINGS_SECTIONS, key)) return 'settings';
   return query.get('task') ? 'board' : 'system';
 }
 
@@ -91,6 +93,10 @@ export function currentAddress(search, hash = '') {
   const kept = new URLSearchParams();
   if (BY_KEY.has(asked)) {
     for (const [key, value] of query) if (key !== 'proposal') kept.append(key, value);
+  } else if (Object.hasOwn(LEGACY_SETTINGS_SECTIONS, asked)) {
+    if (query.get('project')) kept.set('project', query.get('project'));
+    kept.set('page', 'settings');
+    kept.set('section', LEGACY_SETTINGS_SECTIONS[asked]);
   } else {
     const page = entryPage(search);
     if (query.get('project')) kept.set('project', query.get('project'));

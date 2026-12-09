@@ -82,10 +82,20 @@ func run(argv []string) int {
 			{name: "--dry-run", dest: "dry_run", flag: true, help: tr("check the file and save nothing")},
 		}, positional: &option{dest: "file", help: tr("a JSON file from tenetmap export, or a directory or zip from tenetmap export " +
 			"--md or the Export button")}},
+		{name: "register", help: tr("register an agent with an API key or registration token"), options: []*option{
+			{name: "--project", dest: "project", required: true, help: projectHelp},
+			server(),
+			{name: "--dir", dest: "dir", def: ".", help: tr("the repository directory (default: the current one)")},
+			{name: "--clients", dest: "clients", def: "claude,codex", help: tr("claude, codex or both (the default)")},
+			{name: "--token", dest: "token", help: tr("agent registration token issued by an administrator")},
+			{name: "--api-key", dest: "api_key", help: tr("existing agent API key (or set TENETMAP_API_KEY)")},
+			{name: "--name", dest: "name", help: tr("name for the registered agent")},
+			{name: "--yes", dest: "yes", flag: true, help: tr("save without asking")},
+		}},
 	}
 	a := parseArgs(commands, argv, description)
 	actions := map[string]func(*args) (int, error){
-		"connect": connect, "doctor": doctor, "rules": rules, "export": export, "import": importFile,
+		"connect": connect, "doctor": doctor, "rules": rules, "export": export, "import": importFile, "register": registerAgent,
 	}
 	code, err := actions[a.command](a)
 	if err != nil {

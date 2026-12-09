@@ -40,6 +40,8 @@ import {
 } from 'lucide-react';
 import { MembersIcon } from '../Members.jsx';
 import { AgentAccessIcon } from '../AgentAccess.jsx';
+import { AccessIcon } from '../auth/AdminPage.jsx';
+import { TenantsIcon } from '../auth/TenantsPage.jsx';
 
 // The icons of the shell by name. A page goes by its key, so the menu at the side and the command menu show the
 // same icon for it, and a place of the System by its route, with the icon of its row in the System's menu (SystemNav
@@ -49,6 +51,7 @@ export const ICONS = {
   inbox: Inbox,
   my: CircleUserRound,
   projects: Boxes,
+  tenants: TenantsIcon,
   overview: House,
   board: SquareKanban,
   triage: ListFilter,
@@ -68,6 +71,7 @@ export const ICONS = {
   'atlas-commits': GitCommitHorizontal,
   people: MembersIcon,
   agents: AgentAccessIcon,
+  access: AccessIcon,
   settings: Settings,
   'new-task': SquarePen,
   shortcuts: Keyboard,
