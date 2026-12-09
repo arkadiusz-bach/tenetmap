@@ -75,7 +75,7 @@ Adresy są stałe: `u-<usługa>`, `p-<usługa>-<proces>`, `t-<usługa>-<wątek>`
 
 ### Mapa scenariuszy układa się sama
 
-Mapa scenariuszy (`?page=scenario-map`) rysuje model jako C4, od kontekstu do komponentów i ich kodu, z krokami scenariusza na nim. Agent opisuje, czym są elementy i jak się wywołują, nigdy gdzie stoją:
+Mapa scenariuszy, czyli sekcja System projektu (`?page=system`), rysuje model jako C4, od kontekstu do komponentów i ich kodu, z krokami scenariusza na nim. Agent opisuje, czym są elementy i jak się wywołują, nigdy gdzie stoją:
 
 - `c4` usługi mówi o jej roli: `person` (osoba), `ext` (system zewnętrzny) albo `cont` (kontener); `sys` wskazuje system (`systems` w korzeniu modelu), do którego należy kontener, a `parts` to jego komponenty i tabele.
 - Kroki scenariuszy (`steps`, gdzie `a` i `b` to usługa albo `usługa/część`) dają wywołania.

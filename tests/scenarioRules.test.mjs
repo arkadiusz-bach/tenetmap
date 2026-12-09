@@ -173,7 +173,7 @@ test('zs-zoom: the wheel zooms round the pointer, a drag moves the map', () => {
 });
 
 test('zs-stan-w-adresie: the scenario, variant, step, view, level and surroundings are in the address', () => {
-  const state = { scenario: 'platnosc', variant: 'err:Zły podpis', step: 3, view: 'sequence', level: 'components', surroundings: true };
+  const state = { scenario: 'platnosc', variant: 'err:Zły podpis', step: 3, view: 'sequence', level: 'components', surroundings: true, el: '' };
   assert.deepEqual(readState(writeState('?project=sklep-testowy', state)), state);
   assert.equal(new URLSearchParams(writeState('?project=sklep-testowy', state)).get('project'), 'sklep-testowy');
   // the steps keep their place in the whole scenario, which the logic names

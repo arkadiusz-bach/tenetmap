@@ -95,10 +95,15 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     createTask: request ? async (body) => Boolean(await request({ action: 'create', ...body })) : null };
   const [state, update] = useAddressState();
   const [manual, setManual] = useState(() => new Map()); // containers opened or closed by hand
-  const [picked, setPicked] = useState(null); // an element chosen on the map, else the current step
+  // an element chosen on the map, else the current step; an address with el opens with that element
+  const [picked, setPicked] = useState(() => (state.el && ix.elements.has(state.el) ? state.el : null));
   const [tab, setTab] = useState('details');
   const [stepsOpen, setStepsOpen] = useState(false); // the window with the steps of the variant
   const [prefs, setPref] = usePrefs();
+  // The element an address names shows in the panel, even when the reader hid the panel before.
+  useEffect(() => {
+    if (picked && !prefs.panel) setPref('panel', true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [full, setFull] = useState(false); // the canvas over the whole window
   const [picking, setPicking] = useState(false); // the window that chooses a scenario
   // What the panel showed before a click hid it: a double-click that opens a container shows it again.

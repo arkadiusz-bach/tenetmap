@@ -73,7 +73,7 @@ Addresses are fixed: `u-<service>`, `p-<service>-<process>`, `t-<service>-<threa
 
 ### The scenario map lays itself out
 
-The scenario map (`?page=scenario-map`) draws the model as C4, from the context to the components and their code, with a scenario's steps on it. An agent describes what the elements are and how they call each other, never where they stand:
+The scenario map, the section System of a project (`?page=system`), draws the model as C4, from the context to the components and their code, with a scenario's steps on it. An agent describes what the elements are and how they call each other, never where they stand:
 
 - `c4` on a service says its role: `person`, `ext` (an external system) or `cont` (a container); `sys` names the system (`systems` at the root) a container belongs to, and `parts` are its components and tables.
 - The steps of the scenarios (`steps`, with `a` and `b` a service or `service/part`) give the calls.

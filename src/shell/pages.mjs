@@ -20,7 +20,6 @@ export const PAGES = [
   { key: 'work', group: 'project', scope: 'project', title: t('Team work') },
   { key: 'deps', group: 'project', scope: 'project', title: t('Dependencies') },
   { key: 'system', group: 'system', scope: 'project', title: t('System'), shortcut: 'g m' },
-  { key: 'scenario-map', group: 'system', scope: 'project', title: t('Scenario map') },
   { key: 'kb', group: 'knowledge', scope: 'project', title: t('Wiki'), shortcut: 'g w' },
   { key: 'atlas-wiki', group: 'knowledge', scope: 'project', title: t('Repository docs'), shortcut: 'g d' },
   { key: 'atlas-memory', group: 'knowledge', scope: 'project', title: t('Memory'), shortcut: 'g e' },
@@ -46,6 +45,10 @@ export const SYSTEM_PLACES = [
 // The pages of the old project map and their places in the System: the map itself is the System's home, its
 // assumptions, drafts and history are pages of the System.
 const LEGACY_PAGES = { map: '', assumptions: 'assumptions', proposals: 'proposals', history: 'history' };
+
+// Pages that became another page and keep their parameters there: the scenario map is the System now
+// (src/SystemSection.jsx), so ?page=scenario-map&scenario=… opens the same scenario on the System.
+const RENAMED_PAGES = { 'scenario-map': 'system' };
 
 // The keys of the address that belong to the app on every page, never to a page: the project, the page, the open
 // task window (?task=) and a link to a draft (?proposal=, which opens in the System's Proposals). A page names its own
@@ -78,6 +81,7 @@ export function entryPage(search) {
   const query = addressQuery(search);
   const key = query.get('page');
   if (BY_KEY.has(key)) return key;
+  if (Object.hasOwn(RENAMED_PAGES, key)) return RENAMED_PAGES[key];
   return query.get('task') ? 'board' : 'system';
 }
 
@@ -92,6 +96,8 @@ export function currentAddress(search, hash = '') {
   const kept = new URLSearchParams();
   if (BY_KEY.has(asked)) {
     for (const [key, value] of query) if (key !== 'proposal') kept.append(key, value);
+  } else if (Object.hasOwn(RENAMED_PAGES, asked)) {
+    for (const [key, value] of query) if (key !== 'proposal') kept.append(key, key === 'page' ? RENAMED_PAGES[asked] : value);
   } else {
     const page = entryPage(search);
     if (query.get('project')) kept.set('project', query.get('project'));

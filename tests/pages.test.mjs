@@ -33,7 +33,7 @@ test('the registry holds every page once, in the order of the menu', () => {
     'inbox', 'my',
     'projects',
     'overview', 'board', 'triage', 'cycles', 'work', 'deps',
-    'system', 'scenario-map',
+    'system',
     'kb', 'atlas-wiki', 'atlas-memory', 'atlas-artifacts', 'atlas-tree', 'atlas-graphs', 'atlas-commits',
     'people', 'agents', 'settings',
   ]);
@@ -47,7 +47,7 @@ test('the registry holds every page once, in the order of the menu', () => {
   assert.deepEqual(pagesOfGroup('workspace').map((page) => page.key), ['projects']);
   assert.deepEqual(pagesOfGroup('project').map((page) => page.key), ['overview', 'board', 'triage', 'cycles', 'work', 'deps']);
   // The System's own menu (SystemNav) stands for its page, right after the project's group.
-  assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system', 'scenario-map']);
+  assert.deepEqual(pagesOfGroup('system').map((page) => page.key), ['system']);
   // The pages of the old map are places of the System: no page of the registry, a route of the System's address.
   for (const key of ['map', 'assumptions', 'proposals', 'history']) assert.equal(pageOf(key), null, key);
   assert.deepEqual(SYSTEM_PLACES.map((place) => place.route), ['assumptions', 'proposals', 'history']);
@@ -82,6 +82,10 @@ test('?page= opens every page of the registry, and an unknown or missing key ope
   for (const old of ['map', 'assumptions', 'proposals', 'history']) assert.equal(entryPage('?project=orders&page=' + old), 'system', old);
   // A link to a task without a page opens the task over the Tasks page.
   assert.equal(entryPage('?project=orders&task=ORD-4'), 'board');
+  // the scenario map is the System now: its old address opens the System with the same scenario
+  assert.equal(entryPage('?project=orders&page=scenario-map'), 'system');
+  assert.equal(currentAddress('?project=orders&page=scenario-map&scenario=koszyk&step=2'),
+    '/?project=orders&page=system&scenario=koszyk&step=2');
   // A link copied out of HTML carries &amp; for &.
   assert.equal(entryPage('?project=orders&amp;page=cycles'), 'cycles');
   assert.deepEqual([...addressQuery('?project=orders&amp;amp;page=board&amp;task=ORD-4').keys()], ['project', 'page', 'task']);

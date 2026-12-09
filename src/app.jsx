@@ -31,7 +31,7 @@ import { TaskGraph } from './TaskGraph.jsx';
 import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal } from './team.mjs';
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
-import SystemPage, { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
+import { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
 import { api } from './request.mjs';
 import { atlasApi } from './atlas/api.js';
 import CodeSliceDrawer from './atlas/CodeSliceDrawer.jsx';
@@ -78,7 +78,7 @@ import ProjectsPage from './projects/ProjectsPage.jsx';
 import ProjectOverview from './projects/ProjectOverview.jsx';
 import CyclesPage from './projects/CyclesPage.jsx';
 import WikiPage from './knowledge/WikiPage.jsx';
-import ScenarioMapPage from './ScenarioMapPage.jsx';
+import SystemSection from './SystemSection.jsx';
 import ElementKnowledge from './knowledge/ElementKnowledge.jsx';
 
 const ATLAS_PAGES = ['atlas-artifacts', 'atlas-wiki', 'atlas-tree', 'atlas-graphs', 'atlas-memory', 'atlas-commits'];
@@ -227,7 +227,9 @@ function App() {
     [modal, setModal] = useState(''),
     [deleteTarget, setDeleteTarget] = useState(null),
     [deleteTyped, setDeleteTyped] = useState(''),
-    [menu, setMenu] = useState(false);
+    [menu, setMenu] = useState(false),
+    // Whether the System shows its map (src/SystemSection.jsx), which takes the whole area as the atlas pages do.
+    [systemMap, setSystemMap] = useState(false);
   const [compact, setCompact] = useState(() => localStorage.getItem('sidebar-compact') === 'true');
   useEffect(() => {
     localStorage.setItem('sidebar-compact', String(compact));
@@ -976,7 +978,7 @@ function App() {
         onMcp={shellActions.openMcp}
       />
       {menu && <button className="mobile-shade" onClick={() => setMenu(false)} aria-label={t('Close the menu')} />}
-      <div className={'shell' + (ATLAS_PAGES.includes(page) || page === 'scenario-map' ? ' atlas-fullbleed' : '')}>
+      <div className={'shell' + (ATLAS_PAGES.includes(page) || (page === 'system' && systemMap) ? ' atlas-fullbleed' : '')}>
         {/* An empty workspace on the System shows the way to the first project in place of the page and its bar. */}
         {!(emptyWorkspace && page === 'system') && (
           <div className="topbar">
@@ -1089,10 +1091,11 @@ function App() {
                   open forms and pending saves do not carry over. */}
               <React.Fragment key={pageIdentity(page, pid)}>
               {page === 'system' && !emptyWorkspace && (
-                <SystemPage pid={pid} project={publishedProject} tasks={publishedProject.tasks} questions={publishedProject.questions}
-                  members={members} me={me} busy={busy} onOpenTask={(task) => openTask(task)} onNavigate={openPage} elementExtras={elementExtras}
-                  onCreateTask={async (body) =>
-                    Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body }))} />
+                <SystemSection onMode={setSystemMap} mapProps={pageProps} systemProps={{
+                  pid, project: publishedProject, tasks: publishedProject.tasks, questions: publishedProject.questions,
+                  members, me, busy, onOpenTask: (task) => openTask(task), onNavigate: openPage, elementExtras,
+                  onCreateTask: async (body) =>
+                    Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body })) }} />
               )}
               {page === 'inbox' && (
                 <InboxPage inbox={inbox} current={pid} busy={busy} request={inboxRequest} onOpen={openInboxItem} />
@@ -1104,7 +1107,6 @@ function App() {
               {page === 'triage' && <TriagePage {...pageProps} />}
               {page === 'cycles' && <CyclesPage {...pageProps} />}
               {page === 'kb' && <WikiPage {...pageProps} />}
-              {page === 'scenario-map' && <ScenarioMapPage {...pageProps} />}
               {page === 'board' && (
                 <section className="listboard">
                   <TaskBoard {...pageProps} tasks={publishedProject.tasks} project={publishedProject} members={members} me={me}

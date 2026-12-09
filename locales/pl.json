@@ -1640,7 +1640,6 @@
   "Saving writes {count} files into {directory} ({total} in the export). Nothing is written until you confirm.": "Zapis zmieni {count} plików w {directory} (w eksporcie jest ich {total}). Nic nie zostanie zapisane bez Twojego potwierdzenia.",
   "Saving…": "Zapisywanie…",
   "Scenario": "Scenariusz",
-  "Scenario map": "Mapa scenariuszy",
   "Scenario {id} has no description d.": "Scenariusz {id} nie ma opisu d.",
   "Scenario {scenario} has logic but no steps: the logic shows the code of a scenario's steps.": "Scenariusz {scenario} ma logikę, ale nie ma kroków: logika pokazuje kod kroków scenariusza.",
   "Scenario {scenario} has no main path: every step belongs to an error branch.": "Scenariusz {scenario} nie ma ścieżki głównej: każdy krok należy do gałęzi błędu.",
