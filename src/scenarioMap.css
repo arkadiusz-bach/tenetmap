@@ -1,3 +1,26 @@
+/* The colours of the System diagrams that the map draws with. On main they live in src/system.css (702a159); this
+   branch keeps them here, beside the map that uses them. */
+:root {
+  --sys-canvas: #edf2f8;
+  --sys-grid: #c4cfdd;
+  --sys-card: #fff;
+  --sys-card-soft: #f5f7fb;
+  --sys-card-outline: #7688a0;
+  --sys-wire: #526882;
+  --sys-focus: #0759a6;
+  --sys-focus-bg: #e6f1ff;
+}
+:root[data-theme='dark'] {
+  --sys-canvas: #151d29;
+  --sys-grid: #354357;
+  --sys-card: #222c3c;
+  --sys-card-soft: #1d2735;
+  --sys-card-outline: #788ca7;
+  --sys-wire: #a0b2ca;
+  --sys-focus: #95caff;
+  --sys-focus-bg: #263d57;
+}
+
 /* The scenario map (ScenarioMapPage.jsx): the C4 canvas, the sequence and their panel. Colours come from the theme
    (--ink, --muted, --line, --surface, --accent, --bg) and the System's tokens (system.css), so both themes hold. */
 /* the page takes the whole area beside the menu (the shell's atlas-fullbleed: no margins, a flex column) */
