@@ -618,7 +618,7 @@ test('hiding the panel is at once; a double-click soon after brings back what it
   assert.equal(panelBack(null, 1000), null);
 });
 
-test('the code level: classes and functions inside a component, columns inside a table, steps at their methods', () => {
+test('the code in the model: classes and functions inside a component, columns inside a table, steps at their methods', () => {
   // the shop describes the code of five components of the API and the columns of five tables
   const code = [...ix.elements.values()].filter((e) => e.kind === 'code');
   const cols = [...ix.elements.values()].filter((e) => e.kind === 'col');
@@ -641,50 +641,19 @@ test('the code level: classes and functions inside a component, columns inside a
   assert.equal(create.a, 'api/zam-ctl#OrderHandler');
   assert.equal(create.b, 'api/zam-svc#OrderService');
   assert.equal(create.a0, 'api/zam-ctl');
-  const needed = containersOf(ix, steps);
-  assert.ok(needed.has('api') && needed.has('api/zam-svc') && needed.has('db'));
-  const state = openState(ix, 'code', new Map(), needed);
-  assert.ok(state.parts.has('api/zam-svc') && !state.parts.has('api/auth-svc'));
-  const lay = layout(ix, state, pathElements(ix, steps));
-  const at = (id) => resolve(ix, lay, id);
-  assert.equal(at(create.a), 'api/zam-ctl#OrderHandler');
-  assert.equal(at(create.b), 'api/zam-svc#OrderService');
+  // on the map the steps stand at the components: the code is the view Logic's (tests/scenarioLogic.test.mjs)
   const comps = layout(ix, openState(ix, 'components', new Map(), containersOf(ix, steps)), pathElements(ix, steps));
   assert.equal(resolve(ix, comps, create.b), 'api/zam-svc');
-  // the code sits inside its component, the component inside its container, nothing overlaps
-  assertTidy(lay, tops, 'on the code level');
-  for (const e of [...code, ...cols]) {
-    const b = lay.boxes.get(e.id);
-    if (!b) continue;
-    const p = lay.boxes.get(e.parent);
-    assert.ok(b.x >= p.x && b.y >= p.y && b.x + b.w <= p.x + p.w && b.y + b.h <= p.y + p.h, e.id);
-  }
-  // without a scenario every component with code and every table with columns is open; a table shows its columns
-  // in one column, in the order the model gives them
-  const whole = layout(ix, openState(ix, 'code'));
-  assertTidy(whole, tops, 'on the whole code level');
-  const orders = [...whole.boxes.values()].filter((b) => b.id.startsWith('db/orders#'));
-  assert.equal(orders.length, 6);
-  assert.equal(new Set(orders.map((b) => b.x)).size, 1);
-  assert.deepEqual(orders.map((b) => b.id.split('#')[1]), ['id', 'user_id', 'status', 'total', 'address', 'version']);
-  // without a scenario the lines stay between containers on the code level too
-  for (const l of levelLinks(ix, shop.scenarios, (id) => resolve(ix, whole, id))) {
-    for (const end of [l.a, l.b]) assert.ok(!isCode(ix.elements.get(end).kind) && ix.elements.get(end).kind !== 'comp', end);
-  }
-  // a component without code stays closed on the code level; by hand a component closes there, above it nothing opens
-  assert.ok(!openState(ix, 'code').parts.has('api/auth-svc'));
-  assert.ok(openState(ix, 'code', new Map([['api/repo', false]])).parts.has('api/repo') === false);
-  assert.ok(!openState(ix, 'components', new Map([['api/repo', true]])).parts.has('api/repo'));
+  assert.equal(resolve(ix, comps, create.a), 'api/zam-ctl');
 });
 
-test('above the code level nothing opens a component or table to its code, by hand neither', () => {
+test('no level opens a component or table on the map, by hand neither: its code is the view Logic', () => {
   const manual = new Map([['api/repo', true], ['db/orders', true], ['api', true]]);
-  for (const level of ['containers', 'components']) {
+  for (const level of ['containers', 'components', 'code']) {
     const state = openState(ix, level, manual);
     assert.equal(state.parts.size, 0, level);
     assert.ok(state.containers.has('api'));
     const lay = layout(ix, state);
     assert.ok(![...lay.boxes.keys()].some((id) => isCode(ix.elements.get(id)?.kind)), level + ': no code boxes');
   }
-  assert.ok(openState(ix, 'code', manual).parts.has('api/repo'));
 });

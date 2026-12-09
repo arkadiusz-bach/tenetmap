@@ -102,7 +102,12 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const holdView = useRef(false); // the panel opened or hidden by a click: the map stays where it is, under the pointer
   const lastStep = useRef(null); // the step a click on its number showed in the panel
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
-  const level = state.level || (sc ? 'components' : 'containers');
+  // The code level is the logic of a scenario that describes it: without one it is not there, and an address that
+  // asks for it opens the components. On it the only view is Logic; the levels above keep the view chosen last.
+  const codeOk = Boolean(sc && hasLogic(sc));
+  const asked = state.level || (sc ? 'components' : 'containers');
+  const level = asked === 'code' && !codeOk ? (sc ? 'components' : 'containers') : asked;
+  const view = !sc ? 'map' : level === 'code' ? 'logic' : state.view === 'logic' ? 'map' : state.view;
   const variants = useMemo(() => variantsOf(sc), [sc]);
   const variant = variants.some((v) => v.key === state.variant) ? state.variant : 'main';
   // On the code level a step's ends are the classes and functions it names (af, bf); above it they lift as before.
@@ -112,8 +117,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   // Everything with frames shows only in the sequence: the map alone goes back to the main path, at the same step or
   // the nearest one before it.
   useEffect(() => {
-    if (sc && variant === 'all' && state.view !== 'sequence') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
-  }, [sc, variant, state.view]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (sc && variant === 'all' && view !== 'sequence') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
+  }, [sc, variant, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = steps[stepNo - 1] || null;
   const logicLay = useMemo(() => (sc && hasLogic(sc) ? logicLayout(ix, sc.logic) : null), [ix, sc]);
   const needed = useMemo(() => (sc ? containersOf(ix, steps) : null), [ix, sc, steps]);
@@ -230,7 +235,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const groupKey = pickedGroup(picked);
   const group = groupKey && sc ? groupSteps(ix, steps, at, groupKey) : [];
   const offMap = new Set(groupKey ? badgeRow(group, stepNo, { max: badgeMax(ix, lay, groupKey) }).pill?.ns || [] : []);
-  const logicKey = state.view === 'logic' && level === 'code' && logicLay ? pickedLogic(picked) : null;
+  const logicKey = view === 'logic' && logicLay ? pickedLogic(picked) : null;
   const plainPicked = picked && !linkKey && !groupKey && !pickedLogic(picked) ? picked : null;
   // A step a node of the logic names: in the variant shown, else in the branch it belongs to.
   const logicStep = (i) => {
@@ -256,17 +261,16 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     }
     setPicked(null);
   };
-  // Logic is a view of the code level; on the levels above it the map shows.
-  const view = sc ? (state.view === 'logic' && level !== 'code' ? 'map' : state.view) : 'map';
   const levelItems = LEVELS.map((key) => ({
     id: key,
     label: { context: t('Context'), containers: t('Containers'), components: t('Components'), code: t('Code') }[key],
+    ...(key === 'code' && !codeOk ? { disabled: true, title: t('Choose a scenario with described logic') } : {}),
   }));
-  const viewItems = [
-    { id: 'map', label: t('Map') },
-    { id: 'sequence', label: t('Sequence') },
-    ...(level === 'code' ? [{ id: 'logic', label: t('Logic') }] : []),
-  ];
+  const logicOnly = t('On the Code level there is only Logic');
+  const viewItems = level === 'code'
+    ? [{ id: 'map', label: t('Map'), disabled: true, title: logicOnly }, { id: 'sequence', label: t('Sequence'), disabled: true, title: logicOnly },
+      { id: 'logic', label: t('Logic') }]
+    : [{ id: 'map', label: t('Map') }, { id: 'sequence', label: t('Sequence') }];
   const counts = { steps: steps.length };
   const errorVariants = variants.filter((v) => v.kind === 'error');
   const scIndex = scenarios.findIndex((x) => x.id === sc?.id);
@@ -655,7 +659,8 @@ function Segmented({ label, items, value, onChange }) {
     <div className="scm-segmented" role="group" aria-label={label}>
       {items.map((item) => (
         <button key={item.id} type="button" aria-pressed={item.id === value} className={item.id === value ? 'on' : ''}
-          onClick={() => item.id !== value && onChange(item.id)}>{item.label}</button>
+          aria-disabled={item.disabled || undefined} title={item.title}
+          onClick={() => item.id !== value && !item.disabled && onChange(item.id)}>{item.label}</button>
       ))}
     </div>
   );
@@ -929,36 +934,6 @@ function Link({ link, pts, hops, label, faint = false, strong = false, picked = 
   );
 }
 
-// A box of the code level: a class, interface, function or entity with its kind and methods, or a table's column with
-// its type and keys.
-function CodeBox({ e, box, cls, onElement }) {
-  const click = (ev) => { ev.stopPropagation(); onElement(box.id, ev); };
-  if (e.kind === 'col') {
-    const keys = [e.pk ? 'PK' : '', e.fk ? 'FK' : ''].filter(Boolean).join(' ');
-    return (
-      <g className={cls} onClick={click}>
-        <title>{e.n + ' · ' + e.t + (e.fk ? ' → ' + e.fk : '')}</title>
-        <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="3" />
-        <text x={box.x + 8} y={box.y + 15} className="scm-col-name">{wrap(e.n, box.w - 70, 11, 1)[0]}</text>
-        <text x={box.x + box.w - 8} y={box.y + 15} textAnchor="end" className="scm-col-type">
-          {keys && <tspan className="scm-col-key">{keys} </tspan>}{wrap(e.t, 60, 10, 1)[0]}
-        </text>
-      </g>
-    );
-  }
-  const methods = e.m.map((m) => m.n).filter((n) => n !== e.n);
-  return (
-    <g className={cls} onClick={click}>
-      <title>{[kindName(e) + ' ' + e.n, ...e.m.map((m) => m.sig || m.n)].join('\n')}</title>
-      <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={e.ck === 'func' ? 12 : 4} />
-      <text x={box.x + 8} y={box.y + 17} className="scm-name">{wrap(e.n, box.w - 16, 12, 1)[0]}</text>
-      <text x={box.x + 8} y={box.y + 33} className="scm-kind">
-        {wrap(['«' + kindName(e).toLowerCase() + '»', methods.join(', ')].filter(Boolean).join(' '), box.w - 16, 10, 1)[0]}
-      </text>
-    </g>
-  );
-}
-
 function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSystem, onHover }) {
   const e = ix.elements.get(box.id);
   if (!e) return null;
@@ -972,12 +947,11 @@ function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSy
       </g>
     );
   }
-  if (isCode(e.kind)) return <CodeBox e={e} box={box} cls={cls} onElement={onElement} />;
   const small = e.kind === 'comp' || e.kind === 'table';
   const pad = small ? 9 : 14;
   const kindText = e.kind === 'cont' || small ? (e.tech ? KIND[e.kind]() + ': ' + e.tech : KIND[e.kind]()) : KIND[e.kind]();
-  // a component or table opens to its code on the code level only; above it nothing tells of the code
-  const canOpen = (e.kind === 'cont' || (small && level === 'code')) && e.children.length > 0;
+  // only a container opens in place; the code inside a component is the view Logic's
+  const canOpen = e.kind === 'cont' && e.children.length > 0;
   const lines = open || small ? [] : wrap(e.d, box.w - pad * 2, 11.5, e.kind === 'system' ? 3 : 2);
   return (
     <g className={cls} onClick={(ev) => { ev.stopPropagation(); onElement(box.id, ev); }}
@@ -1007,9 +981,7 @@ function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSy
       )}
       {!open && canOpen && (
         <text x={box.x + box.w - pad} y={box.y + box.h - 9} textAnchor="end" className="scm-count">
-          {e.kind === 'cont' ? tn('{count} part', '{count} parts', e.children.length)
-            : e.kind === 'table' ? tn('{count} column', '{count} columns', e.children.length)
-              : tn('{count} code element', '{count} code elements', e.children.length)}
+          {tn('{count} part', '{count} parts', e.children.length)}
         </text>
       )}
     </g>

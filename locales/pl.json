@@ -428,6 +428,7 @@
   "Choose a file in the tree on the left.": "Wybierz plik z drzewa po lewej.",
   "Choose a scenario": "Wybierz scenariusz",
   "Choose a scenario above (S) to see its steps on the map. Double-click a container to open it in place; point at an element to see its connections.": "Wybierz scenariusz u góry (S), żeby zobaczyć jego kroki na mapie. Dwuklik w kontener rozwija go w miejscu; najedź na element, żeby zobaczyć jego połączenia.",
+  "Choose a scenario with described logic": "Wybierz scenariusz z opisaną logiką",
   "Choose an entry point to follow its steps.": "Wybierz punkt wejścia, aby prześledzić jego kroki.",
   "Choose the map element the task belongs to": "Wybierz element mapy, do którego należy zadanie",
   "Citation": "Cytat",
@@ -1327,6 +1328,7 @@
   "Off track": "Poza planem",
   "Older version": "Starsza wersja",
   "On GitHub open {link} (Settings, Developer settings, Personal access tokens, Fine-grained tokens).": "Na GitHubie otwórz {link} (Settings, Developer settings, Personal access tokens, Fine-grained tokens).",
+  "On the Code level there is only Logic": "Na poziomie Kod jest tylko Logika",
   "On the main map": "Na mapie głównej",
   "On the map": "Na mapie",
   "On the map you can only change the anchors of an existing task.": "Na mapie można zmieniać przypięcia istniejącego zadania.",
@@ -2762,18 +2764,6 @@
   },
   "{count} calls": "wywołania: {count}",
   "{count} changes": "zmiany: {count}",
-  "{count} code element": {
-    "few": "{count} elementy kodu",
-    "many": "{count} elementów kodu",
-    "one": "{count} element kodu"
-  },
-  "{count} code elements": "elementy kodu: {count}",
-  "{count} column": {
-    "few": "{count} kolumny",
-    "many": "{count} kolumn",
-    "one": "{count} kolumna"
-  },
-  "{count} columns": "kolumny: {count}",
   "{count} commit": {
     "few": "{count} commity",
     "many": "{count} commitów",

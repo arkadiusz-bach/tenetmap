@@ -223,34 +223,6 @@
   fill: var(--muted);
   font-size: 10.5px;
 }
-/* the code level: classes, functions and columns inside an open component or table */
-.scm-box.scm-code rect:first-of-type,
-.scm-box.scm-col rect:first-of-type {
-  fill: var(--surface);
-  stroke-width: 1;
-}
-.scm-box.scm-comp.open rect:first-of-type,
-.scm-box.scm-table.open rect:first-of-type {
-  fill: var(--sys-card-soft);
-}
-.scm-code .scm-name {
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--mono, ui-monospace, monospace);
-}
-.scm-col-name {
-  fill: var(--ink);
-  font-size: 11px;
-  font-family: var(--mono, ui-monospace, monospace);
-}
-.scm-col-type {
-  fill: var(--muted);
-  font-size: 10px;
-}
-.scm-col-key {
-  fill: var(--accent);
-  font-weight: 650;
-}
 .scm-methods {
   margin: 0;
   padding-left: 16px;
@@ -1228,4 +1200,10 @@
   display: grid;
   place-items: center;
   padding: 24px;
+}
+/* a level or view that is not there now: greyed, its tip says why (aria-disabled keeps the tip on hover) */
+.scm-segmented button[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: not-allowed;
 }

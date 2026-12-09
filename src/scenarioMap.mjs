@@ -262,12 +262,8 @@ export function openState(ix, level, manual = new Map(), needed = null) {
       if (e.kind === 'cont') {
         const byLevel = (level === 'components' || level === 'code') && (!needed || needed.has(id));
         if (manual.has(id) ? manual.get(id) : byLevel) containers.add(id);
-      } else if (isPart(e.kind)) {
-        // the code inside a component or table shows on the code level only
-        if (level !== 'code') continue;
-        const byLevel = !needed || needed.has(id);
-        if (manual.has(id) ? manual.get(id) : byLevel) parts.add(id);
       }
+      // A component or table does not open on the map: the code inside it is the view Logic's (parts stays empty).
     }
   }
   return { systems, containers, parts };
