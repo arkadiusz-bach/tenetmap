@@ -16,3 +16,9 @@ The model is an ordinary model by services with a few more fields: `c4`, `sys` a
 the root, `steps` and `frames` on a scenario. `src/scenarioMap.mjs` describes them. The map lays itself out from these
 (see [docs/agents.md](../../docs/agents.md#the-scenario-map-lays-itself-out)); the `x` and `y` the services keep are
 for the System view only.
+
+The fourth level of C4, the code, is there for the components the orders go through: `OrderController`,
+`OrderService`, `PaymentService`, `Repository` and `PaymentWebhook` have `code` (classes, interfaces, functions and
+an entity with their methods) and `links`, the tables `carts`, `orders`, `order_items`, `payments` and `outbox` have
+`cols`, and the steps of placing and paying for an order name their methods in `af` and `bf`. The other components have
+no code level, as most components of a real model would not.

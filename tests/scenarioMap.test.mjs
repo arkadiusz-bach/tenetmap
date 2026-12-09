@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   c4Index, containersOf, edgePoint, focusLinks, frameDepths, groupScenarios, hasScenarioMap, levelLinks, linkKinds, lanesOf, layout, mapArrows, openState, readState,
-  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, panelBack, DOUBLE_CLICK, groupSteps, stepRange, badgeRow, pillWidth, fitBadges, badgeMax, placeLabels, routeLinks, svgPath, crossingsOf, bridgePlan, variantFrames, variantSteps, variantsOf, writeState,
+  resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, panelBack, DOUBLE_CLICK, groupSteps, stepRange, badgeRow, pillWidth, fitBadges, badgeMax, placeLabels, routeLinks, svgPath, crossingsOf, bridgePlan, variantFrames, variantSteps, variantsOf, writeState, codeSteps, codeEnd, isCode,
 } from '../src/scenarioMap.mjs';
 
 // The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
@@ -14,7 +14,7 @@ const scenario = (id) => shop.scenarios.find((s) => s.id === id);
 test('the shop is a whole C4 model: people, external systems, containers in a system and their parts', () => {
   const kinds = {};
   for (const e of ix.elements.values()) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
-  assert.deepEqual(kinds, { system: 1, person: 2, cont: 7, comp: 24, table: 6, ext: 3 });
+  assert.deepEqual(kinds, { system: 1, person: 2, cont: 7, comp: 24, table: 6, ext: 3, code: 13, col: 23 });
   assert.equal(shop.scenarios.length, 9);
   assert.ok(hasScenarioMap(shop));
   assert.equal(hasScenarioMap({ scenarios: [{ id: 'a', m: [] }] }), false);
@@ -97,7 +97,7 @@ function assertTidy(lay, ids, what) {
   }
   for (const [id, box] of lay.boxes) {
     const e = ix.elements.get(id);
-    if (e.kind !== 'comp' && e.kind !== 'table') continue;
+    if (e.kind !== 'comp' && e.kind !== 'table' && e.kind !== 'code' && e.kind !== 'col') continue;
     const c = lay.boxes.get(e.parent);
     assert.ok(box.x >= c.x && box.y >= c.y && box.x + box.w <= c.x + c.w && box.y + box.h <= c.y + c.h, id + ' ' + what);
     for (const other of ix.elements.get(e.parent).children) {
@@ -183,7 +183,7 @@ test('a manual layout keeps the stored places; an open container grows in place'
 });
 
 test('lines leave by the side facing the other end, in level and upright runs, clear of other boxes', () => {
-  for (const level of ['context', 'containers', 'components']) {
+  for (const level of ['context', 'containers', 'components', 'code']) {
     const lay = layout(ix, openState(ix, level));
     const at = (id) => resolve(ix, lay, id);
     const links = levelLinks(ix, shop.scenarios, at);
@@ -263,11 +263,14 @@ test('elements tell the scenarios through them and the tasks pinned to their ser
 
 test('the state of the page lives in its address next to the app\'s own keys', () => {
   assert.deepEqual(readState('?project=p&page=scenario-map'), { scenario: '', variant: 'main', step: 1, view: 'map', level: null, surroundings: false });
-  const search = writeState('?project=p&page=scenario-map', { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'both', level: 'context' });
+  const search = writeState('?project=p&page=scenario-map', { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'sequence', level: 'context' });
   const q = new URLSearchParams(search);
   assert.equal(q.get('project'), 'p');
   assert.equal(q.get('page'), 'scenario-map');
-  assert.deepEqual(readState(search), { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'both', level: 'context', surroundings: false });
+  assert.deepEqual(readState(search), { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'sequence', level: 'context', surroundings: false });
+  // the view with both is gone: an old address with it opens the sequence
+  assert.equal(readState('?view=both&scenario=koszyk').view, 'sequence');
+  assert.equal(readState('?view=other').view, 'map');
   assert.equal(readState(writeState('', { scenario: 'koszyk', step: 1, view: 'map', level: null, surroundings: true })).surroundings, true);
   assert.ok(!writeState('', { scenario: '', step: 1, view: 'map', level: null, surroundings: true }).includes('surroundings'), 'no scenario, no surroundings');
   // defaults and a whole-system view leave no keys behind
@@ -428,7 +431,7 @@ test('every crossing left on the map has a bridge: each level without a scenario
     return missing;
   };
   let seen = 0;
-  for (const level of ['context', 'containers', 'components']) {
+  for (const level of ['context', 'containers', 'components', 'code']) {
     const lay = layout(ix, openState(ix, level));
     const links = levelLinks(ix, shop.scenarios, (id) => resolve(ix, lay, id));
     const routes = routeLinks(ix, lay, links.map((l) => ({ key: l.a + '>' + l.b, a: l.a, b: l.b })));
@@ -437,8 +440,9 @@ test('every crossing left on the map has a bridge: each level without a scenario
     for (const sc of shop.scenarios) for (const v of variantsOf(sc)) {
       const steps = variantSteps(sc, v.key);
       for (const only of [pathElements(ix, steps), null]) {
-        const lay2 = layout(ix, openState(ix, level, new Map(), level === 'components' ? containersOf(ix, steps) : null), only);
-        const pairs = mapArrows(steps, (id) => resolve(ix, lay2, id)).pairs;
+        const own = level === 'code' ? codeSteps(ix, steps) : steps;
+        const lay2 = layout(ix, openState(ix, level, new Map(), level === 'components' || level === 'code' ? containersOf(ix, own) : null), only);
+        const pairs = mapArrows(own, (id) => resolve(ix, lay2, id)).pairs;
         const r2 = routeLinks(ix, lay2, pairs.map((p) => ({ key: p.a + '>' + p.b, a: p.a, b: p.b })));
         seen += crossingsOf(r2).length;
         assert.deepEqual(covered(r2), [], level + ' ' + sc.id + ' ' + v.key);
@@ -612,4 +616,62 @@ test('hiding the panel is at once; a double-click soon after brings back what it
   // later, or with nothing hidden, nothing comes back
   assert.equal(panelBack(was, 1000 + DOUBLE_CLICK + 1), null);
   assert.equal(panelBack(null, 1000), null);
+});
+
+test('the code level: classes and functions inside a component, columns inside a table, steps at their methods', () => {
+  // the shop describes the code of five components of the API and the columns of five tables
+  const code = [...ix.elements.values()].filter((e) => e.kind === 'code');
+  const cols = [...ix.elements.values()].filter((e) => e.kind === 'col');
+  assert.deepEqual([...new Set(code.map((e) => e.parent))].sort(), ['api/plat-svc', 'api/repo', 'api/webhook-ctl', 'api/zam-ctl', 'api/zam-svc']);
+  assert.deepEqual([...new Set(cols.map((e) => e.parent))].sort(), ['db/carts', 'db/order_items', 'db/orders', 'db/outbox', 'db/payments']);
+  const svc = ix.elements.get('api/zam-svc#OrderService');
+  assert.equal(svc.ck, 'class');
+  assert.ok(svc.m.some((m) => m.n === 'Create' && m.line === 40));
+  assert.equal(ix.elements.get('db/orders#id').pk, true);
+  assert.equal(ix.elements.get('db/order_items#order_id').fk, 'orders.id');
+  assert.ok(ix.codeLinks.some((l) => l.a === 'api/zam-svc#OrderService' && l.b === 'api/zam-svc#Orders' && l.k === 'implements'));
+  // a step's end at the class it names; an unknown name or none stays at the component
+  assert.equal(codeEnd(ix, 'api/zam-svc', 'OrderService.Create'), 'api/zam-svc#OrderService');
+  assert.equal(codeEnd(ix, 'api/zam-svc', 'Nothing.Here'), 'api/zam-svc');
+  assert.equal(codeEnd(ix, 'api/auth-svc', undefined), 'api/auth-svc');
+  // the order scenario on the code level: components with code open inside their open containers, the steps go
+  // from class to class, and on the components level the same steps stand at the components
+  const steps = codeSteps(ix, variantSteps(scenario('zamowienie'), 'main'));
+  const create = steps.find((s) => s.l === 'create()');
+  assert.equal(create.a, 'api/zam-ctl#OrderHandler');
+  assert.equal(create.b, 'api/zam-svc#OrderService');
+  assert.equal(create.a0, 'api/zam-ctl');
+  const needed = containersOf(ix, steps);
+  assert.ok(needed.has('api') && needed.has('api/zam-svc') && needed.has('db'));
+  const state = openState(ix, 'code', new Map(), needed);
+  assert.ok(state.parts.has('api/zam-svc') && !state.parts.has('api/auth-svc'));
+  const lay = layout(ix, state, pathElements(ix, steps));
+  const at = (id) => resolve(ix, lay, id);
+  assert.equal(at(create.a), 'api/zam-ctl#OrderHandler');
+  assert.equal(at(create.b), 'api/zam-svc#OrderService');
+  const comps = layout(ix, openState(ix, 'components', new Map(), containersOf(ix, steps)), pathElements(ix, steps));
+  assert.equal(resolve(ix, comps, create.b), 'api/zam-svc');
+  // the code sits inside its component, the component inside its container, nothing overlaps
+  assertTidy(lay, tops, 'on the code level');
+  for (const e of [...code, ...cols]) {
+    const b = lay.boxes.get(e.id);
+    if (!b) continue;
+    const p = lay.boxes.get(e.parent);
+    assert.ok(b.x >= p.x && b.y >= p.y && b.x + b.w <= p.x + p.w && b.y + b.h <= p.y + p.h, e.id);
+  }
+  // without a scenario every component with code and every table with columns is open; a table shows its columns
+  // in one column, in the order the model gives them
+  const whole = layout(ix, openState(ix, 'code'));
+  assertTidy(whole, tops, 'on the whole code level');
+  const orders = [...whole.boxes.values()].filter((b) => b.id.startsWith('db/orders#'));
+  assert.equal(orders.length, 6);
+  assert.equal(new Set(orders.map((b) => b.x)).size, 1);
+  assert.deepEqual(orders.map((b) => b.id.split('#')[1]), ['id', 'user_id', 'status', 'total', 'address', 'version']);
+  // without a scenario the lines stay between containers on the code level too
+  for (const l of levelLinks(ix, shop.scenarios, (id) => resolve(ix, whole, id))) {
+    for (const end of [l.a, l.b]) assert.ok(!isCode(ix.elements.get(end).kind) && ix.elements.get(end).kind !== 'comp', end);
+  }
+  // a component without code stays closed on the code level, opening by hand opens a component with code
+  assert.ok(!openState(ix, 'code').parts.has('api/auth-svc'));
+  assert.ok(openState(ix, 'components', new Map([['api/repo', true]])).parts.has('api/repo'));
 });

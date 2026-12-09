@@ -28,8 +28,12 @@ def svc(id, n, c4, tech, d, x, y, k='usluga', sys=None, parts=(), w=260, h=110):
     return s
 
 
-def comp(id, n, d, file=None, api=None, test=None):
+def comp(id, n, d, file=None, api=None, test=None, code=(), links=()):
     p = {'id': id, 'n': n, 'k': 'comp', 'd': d}
+    if code:
+        p['code'] = list(code)
+    if links:
+        p['links'] = [{'a': a, 'b': b, 'k': k} for a, b, k in links]
     if file:
         p['file'] = file
     if api:
@@ -39,20 +43,44 @@ def comp(id, n, d, file=None, api=None, test=None):
     return p
 
 
-def table(id, n, d, sql):
-    return {'id': id, 'n': n, 'k': 'table', 'd': d, 'sql': sql, 'file': 'db/migrations/' + id + '.sql'}
+def table(id, n, d, sql, cols=()):
+    t = {'id': id, 'n': n, 'k': 'table', 'd': d, 'sql': sql, 'file': 'db/migrations/' + id + '.sql'}
+    if cols:
+        t['cols'] = list(cols)
+    return t
 
 
-def step(a, b, l, k='call', d='', http=None, sql=None, err=None, test=None):
+# The code level (the fourth level of C4), for the components the orders go through: classes (class), interfaces
+# (iface), functions (func) and entities (entity) with their methods (m), and the columns of the tables (cols).
+def code(id, k, d, line, m=(), file=None):
+    c = {'id': id, 'n': id, 'k': k, 'd': d, 'line': line}
+    if m:
+        c['m'] = [{'n': n, 'sig': sig, 'line': ln} for n, sig, ln in m]
+    if file:
+        c['file'] = file
+    return c
+
+
+def col(n, t, pk=False, fk=None):
+    c = {'n': n, 't': t}
+    if pk:
+        c['pk'] = True
+    if fk:
+        c['fk'] = fk
+    return c
+
+
+def step(a, b, l, k='call', d='', http=None, sql=None, err=None, test=None, af=None, bf=None):
+    # af / bf: the code at the ends on the code level, 'Class.method' or 'function' inside the component a / b.
     s = {'a': a, 'b': b, 'l': l, 'k': k, 'd': d}
-    for key, value in (('http', http), ('sql', sql), ('err', err), ('test', test)):
+    for key, value in (('http', http), ('sql', sql), ('err', err), ('test', test), ('af', af), ('bf', bf)):
         if value:
             s[key] = value
     return s
 
 
-def ret(a, b, l, d='', http=None, err=None):
-    return step(a, b, l, 'ret', d, http=http, err=err)
+def ret(a, b, l, d='', http=None, err=None, af=None, bf=None):
+    return step(a, b, l, 'ret', d, http=http, err=err, af=af, bf=bf)
 
 
 services = [
@@ -84,15 +112,57 @@ services = [
             comp('konto-ctl', 'AccountController', 'DELETE /account.', 'api/http/account.go', api='DELETE /account'),
             comp('koszyk-ctl', 'CartController', 'POST /cart/items, GET /cart.', 'api/http/cart.go', api='/cart'),
             comp('zam-ctl', 'OrderController', 'POST /orders, PATCH /orders/{id}, POST /orders/{id}/cancel, '
-                 'POST /orders/{id}/shipment.', 'api/http/orders.go', api='/orders', test='api/http/orders_test.go'),
+                 'POST /orders/{id}/shipment.', 'api/http/orders.go', api='/orders', test='api/http/orders_test.go', code=[
+                     code('OrderHandler', 'class', 'Obsługa żądań /orders: dekoduje, woła usługę, koduje odpowiedź.', 18, m=[
+                         ('Create', 'Create(w http.ResponseWriter, r *http.Request)', 31),
+                         ('Update', 'Update(w http.ResponseWriter, r *http.Request)', 64),
+                         ('Cancel', 'Cancel(w http.ResponseWriter, r *http.Request)', 92)]),
+                     code('decodeOrder', 'func', 'Czyta i sprawdza ciało POST /orders.', 120,
+                          m=[('decodeOrder', 'decodeOrder(r *http.Request) (NewOrder, error)', 120)]),
+                     code('writeError', 'func', 'Zamienia błędy usługi na kody HTTP (422, 409, 502).', 141,
+                          m=[('writeError', 'writeError(w http.ResponseWriter, err error)', 141)]),
+                 ], links=[('OrderHandler', 'decodeOrder', 'calls'), ('OrderHandler', 'writeError', 'calls')]),
             comp('webhook-ctl', 'PaymentWebhook', 'POST /payments/webhook: przyjmuje zdarzenia bramki, sprawdza podpis.',
-                 'api/http/webhook.go', api='POST /payments/webhook', test='api/http/webhook_test.go'),
+                 'api/http/webhook.go', api='POST /payments/webhook', test='api/http/webhook_test.go', code=[
+                     code('WebhookHandler', 'class', 'Przyjmuje zdarzenia bramki płatności.', 15,
+                          m=[('ServeHTTP', 'ServeHTTP(w http.ResponseWriter, r *http.Request)', 22)]),
+                     code('verifySignature', 'func', 'HMAC-SHA256 ciała z nagłówka X-Signature, okno 5 minut.', 58,
+                          m=[('verifySignature', 'verifySignature(body []byte, header string) error', 58)]),
+                 ], links=[('WebhookHandler', 'verifySignature', 'calls')]),
             comp('auth-svc', 'AuthService', 'Hasła (argon2), sesje, tokeny.', 'api/auth/service.go'),
             comp('koszyk-svc', 'CartService', 'Reguły koszyka: dostępność, limity, ceny.', 'api/cart/service.go'),
             comp('zam-svc', 'OrderService', 'Stany zamówienia: nowe → opłacone → wysłane, edycja i anulowanie.',
-                 'api/orders/service.go', test='api/orders/service_test.go'),
-            comp('plat-svc', 'PaymentService', 'Rozmowa z bramką płatności, zwroty.', 'api/payments/service.go'),
-            comp('repo', 'Repository', 'Zapytania SQL do bazy, transakcje.', 'api/store/repository.go'),
+                 'api/orders/service.go', test='api/orders/service_test.go', code=[
+                     code('Orders', 'iface', 'Co kontroler może zrobić z zamówieniem.', 12,
+                          m=[('Create', 'Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)', 13),
+                             ('Update', 'Update(ctx, id OrderID, in Change, version int) (Order, error)', 14),
+                             ('Cancel', 'Cancel(ctx, id OrderID) error', 15)]),
+                     code('OrderService', 'class', 'Reguły i stany zamówienia.', 24, m=[
+                         ('Create', 'Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)', 40),
+                         ('Update', 'Update(ctx, id OrderID, in Change, version int) (Order, error)', 88),
+                         ('Cancel', 'Cancel(ctx, id OrderID) error', 121)]),
+                     code('Order', 'entity', 'Zamówienie: pozycje, adres, stan, wersja.', 8, file='api/orders/order.go',
+                          m=[('Total', 'Total() Money', 31), ('CanChange', 'CanChange() bool', 39)]),
+                 ], links=[('OrderService', 'Orders', 'implements'), ('OrderService', 'Order', 'uses')]),
+            comp('plat-svc', 'PaymentService', 'Rozmowa z bramką płatności, zwroty.', 'api/payments/service.go', code=[
+                code('PaymentService', 'class', 'Płatności zamówień: start, potwierdzenie z webhooka, zwrot.', 20, m=[
+                    ('Start', 'Start(ctx, o Order) (PaymentLink, error)', 33),
+                    ('Handle', 'Handle(ctx, ev Event) error', 71),
+                    ('Refund', 'Refund(ctx, id OrderID) error', 104)]),
+                code('Gateway', 'iface', 'Bramka płatności widziana przez usługę.', 10,
+                     m=[('CreatePayment', 'CreatePayment(ctx, amount Money, returnURL string) (Payment, error)', 11)]),
+                code('PayClient', 'class', 'Klient HTTP bramki z limitem 10 s.', 12, file='api/payments/client.go',
+                     m=[('CreatePayment', 'CreatePayment(ctx, amount Money, returnURL string) (Payment, error)', 25)]),
+            ], links=[('PaymentService', 'Gateway', 'uses'), ('PayClient', 'Gateway', 'implements')]),
+            comp('repo', 'Repository', 'Zapytania SQL do bazy, transakcje.', 'api/store/repository.go', code=[
+                code('Repository', 'class', 'Zapytania SQL do bazy sklepu.', 16, m=[
+                    ('LoadCart', 'LoadCart(ctx, user UserID) ([]Item, error)', 30),
+                    ('InsertOrder', 'InsertOrder(ctx, tx Tx, o Order) (OrderID, error)', 52),
+                    ('InsertPayment', 'InsertPayment(ctx, p Payment) error', 81),
+                    ('MarkPaid', 'MarkPaid(ctx, providerID string) (bool, error)', 98)]),
+                code('withTx', 'func', 'Jedna transakcja z ponowieniem przy konflikcie.', 140,
+                     m=[('withTx', 'withTx(ctx, fn func(Tx) error) error', 140)]),
+            ], links=[('Repository', 'withTx', 'calls')]),
             comp('zdarzenia', 'EventPublisher', 'Publikuje zdarzenia domenowe do kolejki (outbox).', 'api/events/publisher.go'),
         ]),
     svc('cache', 'Cache sesji', 'cont', 'Redis', 'Sesje zalogowanych klientów i limity prób logowania.', 60, 400, sys='sklep',
@@ -100,11 +170,20 @@ services = [
     svc('db', 'Baza danych', 'cont', 'PostgreSQL', 'Konta, koszyki, zamówienia i płatności.', 60, 590, sys='sklep', k='baza',
         parts=[
             table('users', 'users', 'Konta klientów.', 'id, email UNIQUE, password_hash, deleted_at'),
-            table('carts', 'carts', 'Koszyki z pozycjami.', 'id, user_id, items JSONB, updated_at'),
-            table('orders', 'orders', 'Zamówienia i ich stan.', 'id, user_id, status, total, address, version'),
-            table('order_items', 'order_items', 'Pozycje zamówień.', 'order_id, product_id, qty, price'),
-            table('payments', 'payments', 'Płatności i zwroty.', 'id, order_id, provider_id UNIQUE, status, amount'),
-            table('outbox', 'outbox', 'Zdarzenia do wysłania w tej samej transakcji.', 'id, topic, payload, sent_at'),
+            table('carts', 'carts', 'Koszyki z pozycjami.', 'id, user_id, items JSONB, updated_at', cols=[
+                col('id', 'bigint', pk=True), col('user_id', 'bigint', fk='users.id'), col('items', 'jsonb'),
+                col('updated_at', 'timestamptz')]),
+            table('orders', 'orders', 'Zamówienia i ich stan.', 'id, user_id, status, total, address, version', cols=[
+                col('id', 'bigint', pk=True), col('user_id', 'bigint', fk='users.id'), col('status', 'text'),
+                col('total', 'numeric(10,2)'), col('address', 'jsonb'), col('version', 'int')]),
+            table('order_items', 'order_items', 'Pozycje zamówień.', 'order_id, product_id, qty, price', cols=[
+                col('order_id', 'bigint', pk=True, fk='orders.id'), col('product_id', 'bigint', pk=True),
+                col('qty', 'int'), col('price', 'numeric(10,2)')]),
+            table('payments', 'payments', 'Płatności i zwroty.', 'id, order_id, provider_id UNIQUE, status, amount', cols=[
+                col('id', 'bigint', pk=True), col('order_id', 'bigint', fk='orders.id'), col('provider_id', 'text UNIQUE'),
+                col('status', 'text'), col('amount', 'numeric(10,2)')]),
+            table('outbox', 'outbox', 'Zdarzenia do wysłania w tej samej transakcji.', 'id, topic, payload, sent_at', cols=[
+                col('id', 'bigint', pk=True), col('topic', 'text'), col('payload', 'jsonb'), col('sent_at', 'timestamptz')]),
         ]),
     svc('kolejka', 'Kolejka zdarzeń', 'cont', 'RabbitMQ', 'Zdarzenia zamówień dla procesów w tle.', 440, 590, sys='sklep',
         k='baza', parts=[
@@ -247,21 +326,21 @@ scenario('zamowienie', 'Utworzenie zamówienia', 'Klient składa zamówienie z k
     step(K, W('kasa'), 'Zamawiam i płacę'),
     step(W('kasa'), W('kasa'), 'Adres i dostawa', 'self'),
     step(W('kasa'), W('klient-api'), 'createOrder()'),
-    step(W('klient-api'), A('zam-ctl'), 'POST /orders', http='POST /orders\nIdempotency-Key: 7f3c…\n{"address": {...}, "delivery": "kurier"}'),
-    step(A('zam-ctl'), A('zam-svc'), 'create()'),
-    step(A('zam-svc'), A('repo'), 'loadCart()'),
+    step(W('klient-api'), A('zam-ctl'), 'POST /orders', bf='OrderHandler.Create', http='POST /orders\nIdempotency-Key: 7f3c…\n{"address": {...}, "delivery": "kurier"}'),
+    step(A('zam-ctl'), A('zam-svc'), 'create()', af='OrderHandler.Create', bf='OrderService.Create'),
+    step(A('zam-svc'), A('repo'), 'loadCart()', af='OrderService.Create', bf='Repository.LoadCart'),
     step(A('repo'), D('carts'), 'SELECT carts', sql='SELECT items FROM carts WHERE user_id = $1'),
-    ret(A('repo'), A('zam-svc'), 'pozycje'),
-    step(A('zam-svc'), A('repo'), 'insertOrder() w transakcji'),
-    step(A('repo'), D('orders'), 'INSERT orders', sql="INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id"),
-    step(A('repo'), D('order_items'), 'INSERT order_items', sql='INSERT INTO order_items(order_id, product_id, qty, price) SELECT …'),
+    ret(A('repo'), A('zam-svc'), 'pozycje', af='Repository.LoadCart', bf='OrderService.Create'),
+    step(A('zam-svc'), A('repo'), 'insertOrder() w transakcji', af='OrderService.Create', bf='Repository.InsertOrder'),
+    step(A('repo'), D('orders'), 'INSERT orders', af='Repository.InsertOrder', sql="INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id"),
+    step(A('repo'), D('order_items'), 'INSERT order_items', af='Repository.InsertOrder', sql='INSERT INTO order_items(order_id, product_id, qty, price) SELECT …'),
     step(A('repo'), D('carts'), 'DELETE carts', sql='DELETE FROM carts WHERE user_id = $1'),
-    step(A('zam-svc'), A('plat-svc'), 'startPayment()'),
-    step(A('plat-svc'), 'platnosci', 'POST /v1/payments', http='POST https://pay.example/v1/payments\n{"amount": 12900, "currency": "PLN", "return_url": "…"}'),
-    ret('platnosci', A('plat-svc'), 'redirect_url'),
-    step(A('plat-svc'), A('repo'), 'insertPayment()'),
-    step(A('repo'), D('payments'), 'INSERT payments', sql="INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)"),
-    ret(A('zam-ctl'), W('klient-api'), '201 + redirect_url', http='201 Created\n{"order_id": "o_5521", "redirect_url": "https://pay.example/…"}'),
+    step(A('zam-svc'), A('plat-svc'), 'startPayment()', af='OrderService.Create', bf='PaymentService.Start'),
+    step(A('plat-svc'), 'platnosci', 'POST /v1/payments', af='PayClient.CreatePayment', http='POST https://pay.example/v1/payments\n{"amount": 12900, "currency": "PLN", "return_url": "…"}'),
+    ret('platnosci', A('plat-svc'), 'redirect_url', bf='PayClient.CreatePayment'),
+    step(A('plat-svc'), A('repo'), 'insertPayment()', af='PaymentService.Start', bf='Repository.InsertPayment'),
+    step(A('repo'), D('payments'), 'INSERT payments', af='Repository.InsertPayment', sql="INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)"),
+    ret(A('zam-ctl'), W('klient-api'), '201 + redirect_url', af='OrderHandler.Create', http='201 Created\n{"order_id": "o_5521", "redirect_url": "https://pay.example/…"}'),
     ret(W('kasa'), K, 'Przekierowanie do bramki'),
     ret(A('repo'), A('zam-svc'), 'Pusty koszyk', err='Pusty koszyk'),
     ret(A('zam-ctl'), W('klient-api'), '422', http='422 Unprocessable Entity\n{"error": "empty_cart"}', err='Pusty koszyk'),
@@ -275,15 +354,15 @@ scenario('zamowienie', 'Utworzenie zamówienia', 'Klient składa zamówienie z k
 
 scenario('platnosc', 'Opłacenie przez webhook', 'Bramka potwierdza płatność; zamówienie staje się opłacone, klient dostaje e-mail.', [
     step(K, 'platnosci', 'Płaci BLIK-iem'),
-    step('platnosci', A('webhook-ctl'), 'POST /payments/webhook', 'async', 'Bramka woła nas, gdy płatność się zakończy.',
+    step('platnosci', A('webhook-ctl'), 'POST /payments/webhook', 'async', bf='WebhookHandler.ServeHTTP', d= 'Bramka woła nas, gdy płatność się zakończy.',
          http='POST /payments/webhook\nX-Signature: t=…,v1=…\n{"id": "pay_88", "status": "succeeded"}'),
-    step(A('webhook-ctl'), A('webhook-ctl'), 'Sprawdź podpis HMAC', 'self'),
-    step(A('webhook-ctl'), A('plat-svc'), 'handle(event)'),
-    step(A('plat-svc'), A('repo'), 'markPaid() w transakcji'),
-    step(A('repo'), D('payments'), 'UPDATE payments', d='provider_id jest unikalny, więc powtórzony webhook nic nie zmienia.',
+    step(A('webhook-ctl'), A('webhook-ctl'), 'Sprawdź podpis HMAC', 'self', af='WebhookHandler.ServeHTTP', bf='verifySignature'),
+    step(A('webhook-ctl'), A('plat-svc'), 'handle(event)', af='WebhookHandler.ServeHTTP', bf='PaymentService.Handle'),
+    step(A('plat-svc'), A('repo'), 'markPaid() w transakcji', af='PaymentService.Handle', bf='Repository.MarkPaid'),
+    step(A('repo'), D('payments'), 'UPDATE payments', af='Repository.MarkPaid', d='provider_id jest unikalny, więc powtórzony webhook nic nie zmienia.',
          sql="UPDATE payments SET status = 'succeeded' WHERE provider_id = $1 AND status = 'pending'"),
-    step(A('repo'), D('orders'), 'UPDATE orders', sql="UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1"),
-    step(A('repo'), D('outbox'), 'INSERT OrderPaid', sql="INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')"),
+    step(A('repo'), D('orders'), 'UPDATE orders', af='Repository.MarkPaid', sql="UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1"),
+    step(A('repo'), D('outbox'), 'INSERT OrderPaid', af='Repository.MarkPaid', sql="INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')"),
     ret(A('webhook-ctl'), 'platnosci', '200 OK', http='200 OK'),
     step(D('outbox'), Q, 'OrderPaid', 'async'),
     step(Q, R('konsument'), 'OrderPaid', 'async'),

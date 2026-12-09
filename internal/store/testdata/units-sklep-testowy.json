@@ -186,6 +186,72 @@
      "n": "OrderController",
      "k": "comp",
      "d": "POST /orders, PATCH /orders/{id}, POST /orders/{id}/cancel, POST /orders/{id}/shipment.",
+     "code": [
+      {
+       "id": "OrderHandler",
+       "n": "OrderHandler",
+       "k": "class",
+       "d": "Obsługa żądań /orders: dekoduje, woła usługę, koduje odpowiedź.",
+       "line": 18,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(w http.ResponseWriter, r *http.Request)",
+         "line": 31
+        },
+        {
+         "n": "Update",
+         "sig": "Update(w http.ResponseWriter, r *http.Request)",
+         "line": 64
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(w http.ResponseWriter, r *http.Request)",
+         "line": 92
+        }
+       ]
+      },
+      {
+       "id": "decodeOrder",
+       "n": "decodeOrder",
+       "k": "func",
+       "d": "Czyta i sprawdza ciało POST /orders.",
+       "line": 120,
+       "m": [
+        {
+         "n": "decodeOrder",
+         "sig": "decodeOrder(r *http.Request) (NewOrder, error)",
+         "line": 120
+        }
+       ]
+      },
+      {
+       "id": "writeError",
+       "n": "writeError",
+       "k": "func",
+       "d": "Zamienia błędy usługi na kody HTTP (422, 409, 502).",
+       "line": 141,
+       "m": [
+        {
+         "n": "writeError",
+         "sig": "writeError(w http.ResponseWriter, err error)",
+         "line": 141
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "OrderHandler",
+       "b": "decodeOrder",
+       "k": "calls"
+      },
+      {
+       "a": "OrderHandler",
+       "b": "writeError",
+       "k": "calls"
+      }
+     ],
      "file": "api/http/orders.go",
      "api": "/orders",
      "test": "api/http/orders_test.go"
@@ -195,6 +261,43 @@
      "n": "PaymentWebhook",
      "k": "comp",
      "d": "POST /payments/webhook: przyjmuje zdarzenia bramki, sprawdza podpis.",
+     "code": [
+      {
+       "id": "WebhookHandler",
+       "n": "WebhookHandler",
+       "k": "class",
+       "d": "Przyjmuje zdarzenia bramki płatności.",
+       "line": 15,
+       "m": [
+        {
+         "n": "ServeHTTP",
+         "sig": "ServeHTTP(w http.ResponseWriter, r *http.Request)",
+         "line": 22
+        }
+       ]
+      },
+      {
+       "id": "verifySignature",
+       "n": "verifySignature",
+       "k": "func",
+       "d": "HMAC-SHA256 ciała z nagłówka X-Signature, okno 5 minut.",
+       "line": 58,
+       "m": [
+        {
+         "n": "verifySignature",
+         "sig": "verifySignature(body []byte, header string) error",
+         "line": 58
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "WebhookHandler",
+       "b": "verifySignature",
+       "k": "calls"
+      }
+     ],
      "file": "api/http/webhook.go",
      "api": "POST /payments/webhook",
      "test": "api/http/webhook_test.go"
@@ -218,6 +321,88 @@
      "n": "OrderService",
      "k": "comp",
      "d": "Stany zamówienia: nowe → opłacone → wysłane, edycja i anulowanie.",
+     "code": [
+      {
+       "id": "Orders",
+       "n": "Orders",
+       "k": "iface",
+       "d": "Co kontroler może zrobić z zamówieniem.",
+       "line": 12,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
+         "line": 13
+        },
+        {
+         "n": "Update",
+         "sig": "Update(ctx, id OrderID, in Change, version int) (Order, error)",
+         "line": 14
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(ctx, id OrderID) error",
+         "line": 15
+        }
+       ]
+      },
+      {
+       "id": "OrderService",
+       "n": "OrderService",
+       "k": "class",
+       "d": "Reguły i stany zamówienia.",
+       "line": 24,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
+         "line": 40
+        },
+        {
+         "n": "Update",
+         "sig": "Update(ctx, id OrderID, in Change, version int) (Order, error)",
+         "line": 88
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(ctx, id OrderID) error",
+         "line": 121
+        }
+       ]
+      },
+      {
+       "id": "Order",
+       "n": "Order",
+       "k": "entity",
+       "d": "Zamówienie: pozycje, adres, stan, wersja.",
+       "line": 8,
+       "m": [
+        {
+         "n": "Total",
+         "sig": "Total() Money",
+         "line": 31
+        },
+        {
+         "n": "CanChange",
+         "sig": "CanChange() bool",
+         "line": 39
+        }
+       ],
+       "file": "api/orders/order.go"
+      }
+     ],
+     "links": [
+      {
+       "a": "OrderService",
+       "b": "Orders",
+       "k": "implements"
+      },
+      {
+       "a": "OrderService",
+       "b": "Order",
+       "k": "uses"
+      }
+     ],
      "file": "api/orders/service.go",
      "test": "api/orders/service_test.go"
     },
@@ -226,6 +411,73 @@
      "n": "PaymentService",
      "k": "comp",
      "d": "Rozmowa z bramką płatności, zwroty.",
+     "code": [
+      {
+       "id": "PaymentService",
+       "n": "PaymentService",
+       "k": "class",
+       "d": "Płatności zamówień: start, potwierdzenie z webhooka, zwrot.",
+       "line": 20,
+       "m": [
+        {
+         "n": "Start",
+         "sig": "Start(ctx, o Order) (PaymentLink, error)",
+         "line": 33
+        },
+        {
+         "n": "Handle",
+         "sig": "Handle(ctx, ev Event) error",
+         "line": 71
+        },
+        {
+         "n": "Refund",
+         "sig": "Refund(ctx, id OrderID) error",
+         "line": 104
+        }
+       ]
+      },
+      {
+       "id": "Gateway",
+       "n": "Gateway",
+       "k": "iface",
+       "d": "Bramka płatności widziana przez usługę.",
+       "line": 10,
+       "m": [
+        {
+         "n": "CreatePayment",
+         "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
+         "line": 11
+        }
+       ]
+      },
+      {
+       "id": "PayClient",
+       "n": "PayClient",
+       "k": "class",
+       "d": "Klient HTTP bramki z limitem 10 s.",
+       "line": 12,
+       "m": [
+        {
+         "n": "CreatePayment",
+         "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
+         "line": 25
+        }
+       ],
+       "file": "api/payments/client.go"
+      }
+     ],
+     "links": [
+      {
+       "a": "PaymentService",
+       "b": "Gateway",
+       "k": "uses"
+      },
+      {
+       "a": "PayClient",
+       "b": "Gateway",
+       "k": "implements"
+      }
+     ],
      "file": "api/payments/service.go"
     },
     {
@@ -233,6 +485,58 @@
      "n": "Repository",
      "k": "comp",
      "d": "Zapytania SQL do bazy, transakcje.",
+     "code": [
+      {
+       "id": "Repository",
+       "n": "Repository",
+       "k": "class",
+       "d": "Zapytania SQL do bazy sklepu.",
+       "line": 16,
+       "m": [
+        {
+         "n": "LoadCart",
+         "sig": "LoadCart(ctx, user UserID) ([]Item, error)",
+         "line": 30
+        },
+        {
+         "n": "InsertOrder",
+         "sig": "InsertOrder(ctx, tx Tx, o Order) (OrderID, error)",
+         "line": 52
+        },
+        {
+         "n": "InsertPayment",
+         "sig": "InsertPayment(ctx, p Payment) error",
+         "line": 81
+        },
+        {
+         "n": "MarkPaid",
+         "sig": "MarkPaid(ctx, providerID string) (bool, error)",
+         "line": 98
+        }
+       ]
+      },
+      {
+       "id": "withTx",
+       "n": "withTx",
+       "k": "func",
+       "d": "Jedna transakcja z ponowieniem przy konflikcie.",
+       "line": 140,
+       "m": [
+        {
+         "n": "withTx",
+         "sig": "withTx(ctx, fn func(Tx) error) error",
+         "line": 140
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "Repository",
+       "b": "withTx",
+       "k": "calls"
+      }
+     ],
      "file": "api/store/repository.go"
     },
     {
@@ -288,7 +592,27 @@
      "k": "table",
      "d": "Koszyki z pozycjami.",
      "sql": "id, user_id, items JSONB, updated_at",
-     "file": "db/migrations/carts.sql"
+     "file": "db/migrations/carts.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "user_id",
+       "t": "bigint",
+       "fk": "users.id"
+      },
+      {
+       "n": "items",
+       "t": "jsonb"
+      },
+      {
+       "n": "updated_at",
+       "t": "timestamptz"
+      }
+     ]
     },
     {
      "id": "orders",
@@ -296,7 +620,35 @@
      "k": "table",
      "d": "Zamówienia i ich stan.",
      "sql": "id, user_id, status, total, address, version",
-     "file": "db/migrations/orders.sql"
+     "file": "db/migrations/orders.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "user_id",
+       "t": "bigint",
+       "fk": "users.id"
+      },
+      {
+       "n": "status",
+       "t": "text"
+      },
+      {
+       "n": "total",
+       "t": "numeric(10,2)"
+      },
+      {
+       "n": "address",
+       "t": "jsonb"
+      },
+      {
+       "n": "version",
+       "t": "int"
+      }
+     ]
     },
     {
      "id": "order_items",
@@ -304,7 +656,28 @@
      "k": "table",
      "d": "Pozycje zamówień.",
      "sql": "order_id, product_id, qty, price",
-     "file": "db/migrations/order_items.sql"
+     "file": "db/migrations/order_items.sql",
+     "cols": [
+      {
+       "n": "order_id",
+       "t": "bigint",
+       "pk": true,
+       "fk": "orders.id"
+      },
+      {
+       "n": "product_id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "qty",
+       "t": "int"
+      },
+      {
+       "n": "price",
+       "t": "numeric(10,2)"
+      }
+     ]
     },
     {
      "id": "payments",
@@ -312,7 +685,31 @@
      "k": "table",
      "d": "Płatności i zwroty.",
      "sql": "id, order_id, provider_id UNIQUE, status, amount",
-     "file": "db/migrations/payments.sql"
+     "file": "db/migrations/payments.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "order_id",
+       "t": "bigint",
+       "fk": "orders.id"
+      },
+      {
+       "n": "provider_id",
+       "t": "text UNIQUE"
+      },
+      {
+       "n": "status",
+       "t": "text"
+      },
+      {
+       "n": "amount",
+       "t": "numeric(10,2)"
+      }
+     ]
     },
     {
      "id": "outbox",
@@ -320,7 +717,26 @@
      "k": "table",
      "d": "Zdarzenia do wysłania w tej samej transakcji.",
      "sql": "id, topic, payload, sent_at",
-     "file": "db/migrations/outbox.sql"
+     "file": "db/migrations/outbox.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "topic",
+       "t": "text"
+      },
+      {
+       "n": "payload",
+       "t": "jsonb"
+      },
+      {
+       "n": "sent_at",
+       "t": "timestamptz"
+      }
+     ]
     }
    ]
   },
@@ -1157,21 +1573,26 @@
      "l": "POST /orders",
      "k": "call",
      "d": "",
-     "http": "POST /orders\nIdempotency-Key: 7f3c…\n{\"address\": {...}, \"delivery\": \"kurier\"}"
+     "http": "POST /orders\nIdempotency-Key: 7f3c…\n{\"address\": {...}, \"delivery\": \"kurier\"}",
+     "bf": "OrderHandler.Create"
     },
     {
      "a": "api/zam-ctl",
      "b": "api/zam-svc",
      "l": "create()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "OrderHandler.Create",
+     "bf": "OrderService.Create"
     },
     {
      "a": "api/zam-svc",
      "b": "api/repo",
      "l": "loadCart()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "Repository.LoadCart"
     },
     {
      "a": "api/repo",
@@ -1186,14 +1607,18 @@
      "b": "api/zam-svc",
      "l": "pozycje",
      "k": "ret",
-     "d": ""
+     "d": "",
+     "af": "Repository.LoadCart",
+     "bf": "OrderService.Create"
     },
     {
      "a": "api/zam-svc",
      "b": "api/repo",
      "l": "insertOrder() w transakcji",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "Repository.InsertOrder"
     },
     {
      "a": "api/repo",
@@ -1201,7 +1626,8 @@
      "l": "INSERT orders",
      "k": "call",
      "d": "",
-     "sql": "INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id"
+     "sql": "INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id",
+     "af": "Repository.InsertOrder"
     },
     {
      "a": "api/repo",
@@ -1209,7 +1635,8 @@
      "l": "INSERT order_items",
      "k": "call",
      "d": "",
-     "sql": "INSERT INTO order_items(order_id, product_id, qty, price) SELECT …"
+     "sql": "INSERT INTO order_items(order_id, product_id, qty, price) SELECT …",
+     "af": "Repository.InsertOrder"
     },
     {
      "a": "api/repo",
@@ -1224,7 +1651,9 @@
      "b": "api/plat-svc",
      "l": "startPayment()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "PaymentService.Start"
     },
     {
      "a": "api/plat-svc",
@@ -1232,21 +1661,25 @@
      "l": "POST /v1/payments",
      "k": "call",
      "d": "",
-     "http": "POST https://pay.example/v1/payments\n{\"amount\": 12900, \"currency\": \"PLN\", \"return_url\": \"…\"}"
+     "http": "POST https://pay.example/v1/payments\n{\"amount\": 12900, \"currency\": \"PLN\", \"return_url\": \"…\"}",
+     "af": "PayClient.CreatePayment"
     },
     {
      "a": "platnosci",
      "b": "api/plat-svc",
      "l": "redirect_url",
      "k": "ret",
-     "d": ""
+     "d": "",
+     "bf": "PayClient.CreatePayment"
     },
     {
      "a": "api/plat-svc",
      "b": "api/repo",
      "l": "insertPayment()",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "PaymentService.Start",
+     "bf": "Repository.InsertPayment"
     },
     {
      "a": "api/repo",
@@ -1254,7 +1687,8 @@
      "l": "INSERT payments",
      "k": "call",
      "d": "",
-     "sql": "INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)"
+     "sql": "INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)",
+     "af": "Repository.InsertPayment"
     },
     {
      "a": "api/zam-ctl",
@@ -1262,7 +1696,8 @@
      "l": "201 + redirect_url",
      "k": "ret",
      "d": "",
-     "http": "201 Created\n{\"order_id\": \"o_5521\", \"redirect_url\": \"https://pay.example/…\"}"
+     "http": "201 Created\n{\"order_id\": \"o_5521\", \"redirect_url\": \"https://pay.example/…\"}",
+     "af": "OrderHandler.Create"
     },
     {
      "a": "web/kasa",
@@ -1374,28 +1809,35 @@
      "l": "POST /payments/webhook",
      "k": "async",
      "d": "Bramka woła nas, gdy płatność się zakończy.",
-     "http": "POST /payments/webhook\nX-Signature: t=…,v1=…\n{\"id\": \"pay_88\", \"status\": \"succeeded\"}"
+     "http": "POST /payments/webhook\nX-Signature: t=…,v1=…\n{\"id\": \"pay_88\", \"status\": \"succeeded\"}",
+     "bf": "WebhookHandler.ServeHTTP"
     },
     {
      "a": "api/webhook-ctl",
      "b": "api/webhook-ctl",
      "l": "Sprawdź podpis HMAC",
      "k": "self",
-     "d": ""
+     "d": "",
+     "af": "WebhookHandler.ServeHTTP",
+     "bf": "verifySignature"
     },
     {
      "a": "api/webhook-ctl",
      "b": "api/plat-svc",
      "l": "handle(event)",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "WebhookHandler.ServeHTTP",
+     "bf": "PaymentService.Handle"
     },
     {
      "a": "api/plat-svc",
      "b": "api/repo",
      "l": "markPaid() w transakcji",
      "k": "call",
-     "d": ""
+     "d": "",
+     "af": "PaymentService.Handle",
+     "bf": "Repository.MarkPaid"
     },
     {
      "a": "api/repo",
@@ -1403,7 +1845,8 @@
      "l": "UPDATE payments",
      "k": "call",
      "d": "provider_id jest unikalny, więc powtórzony webhook nic nie zmienia.",
-     "sql": "UPDATE payments SET status = 'succeeded' WHERE provider_id = $1 AND status = 'pending'"
+     "sql": "UPDATE payments SET status = 'succeeded' WHERE provider_id = $1 AND status = 'pending'",
+     "af": "Repository.MarkPaid"
     },
     {
      "a": "api/repo",
@@ -1411,7 +1854,8 @@
      "l": "UPDATE orders",
      "k": "call",
      "d": "",
-     "sql": "UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1"
+     "sql": "UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1",
+     "af": "Repository.MarkPaid"
     },
     {
      "a": "api/repo",
@@ -1419,7 +1863,8 @@
      "l": "INSERT OrderPaid",
      "k": "call",
      "d": "",
-     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')"
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')",
+     "af": "Repository.MarkPaid"
     },
     {
      "a": "api/webhook-ctl",

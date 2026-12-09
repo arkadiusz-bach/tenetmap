@@ -11,7 +11,7 @@ import {
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
   filterSteps, pickerGroups, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, groupPick, pickedGroup, panelBack, groupSteps, badgeRow, pillWidth, badgeMax, fitView, framesOf, panBy, pathElements, revealView, wheelFactor, zoomAt, SCALE,
   tasksAt, touched, variantFrames,
-  variantSteps, variantsOf, writeState,
+  variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
 import './system.css';
 import './scenarioMap.css';
@@ -30,7 +30,17 @@ const KIND = {
   cont: () => t('Container'),
   comp: () => t('Component'),
   table: () => t('Table'),
+  code: () => t('Code'),
+  col: () => t('Column'),
 };
+// The kinds of code inside a component (the fourth level of C4) and the relations between them.
+const CODE_KIND = {
+  class: () => t('Class'),
+  iface: () => t('Interface'),
+  func: () => t('Code function'),
+  entity: () => t('Entity'),
+};
+const kindName = (e) => (e.kind === 'code' ? CODE_KIND[e.ck]?.() || KIND.code() : KIND[e.kind]?.() || '');
 const STEP_KIND = {
   call: () => t('Call'),
   ret: () => t('Return'),
@@ -94,7 +104,8 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const level = state.level || (sc ? 'components' : 'containers');
   const variants = useMemo(() => variantsOf(sc), [sc]);
   const variant = variants.some((v) => v.key === state.variant) ? state.variant : 'main';
-  const steps = useMemo(() => (sc ? variantSteps(sc, variant) : []), [sc, variant]);
+  // On the code level a step's ends are the classes and functions it names (af, bf); above it they lift as before.
+  const steps = useMemo(() => (sc ? codeSteps(ix, variantSteps(sc, variant)) : []), [ix, sc, variant]);
   const frames = useMemo(() => (sc ? frameDepths(variantFrames(sc, variant, steps)) : []), [sc, variant, steps]);
   const stepNo = Math.min(Math.max(state.step, 1), steps.length || 1);
   // Everything with frames shows only in the sequence: the map alone goes back to the main path, at the same step or
@@ -163,9 +174,10 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
     lastStep.current = was.step;
     setPanel(true);
   };
+  const isOpen = (id) => opened.containers.has(id) || opened.parts.has(id);
   const toggle = (id) => {
     restore();
-    setManual((m) => new Map(m).set(id, !opened.containers.has(id)));
+    setManual((m) => new Map(m).set(id, !isOpen(id)));
   };
   const setPanel = (open) => {
     if (prefs.panel === open) return;
@@ -222,7 +234,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const groupEnds = groupKey ? (ix.elements.has(groupKey) ? [groupKey] : groupKey.split('>')) : [];
   const closed = groupEnds.filter((id) => {
     const e = ix.elements.get(id);
-    return (e?.kind === 'system' && level === 'context') || (e?.kind === 'cont' && e.children.length && !opened.containers.has(id));
+    return (e?.kind === 'system' && level === 'context') || (e && e.kind !== 'system' && e.children.length && !isOpen(id));
   });
   const expandGroup = () => {
     for (const id of closed) {
@@ -234,12 +246,11 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
   const view = sc ? state.view : 'map';
   const levelItems = LEVELS.map((key) => ({
     id: key,
-    label: { context: t('Context'), containers: t('Containers'), components: t('Components') }[key],
+    label: { context: t('Context'), containers: t('Containers'), components: t('Components'), code: t('Code') }[key],
   }));
   const viewItems = [
     { id: 'map', label: t('Map') },
     { id: 'sequence', label: t('Sequence') },
-    { id: 'both', label: t('Both') },
   ];
   const counts = { steps: steps.length };
   const errorVariants = variants.filter((v) => v.kind === 'error');
@@ -268,7 +279,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
                     {errorVariants.map((v) => <option key={v.key} value={v.key}>{v.name}</option>)}
                   </optgroup>
                 )}
-                {view !== 'map' && <option value="all">{t('Everything with frames')}</option>}
+                {view === 'sequence' && <option value="all">{t('Everything with frames')}</option>}
               </select>
             </label>
             <span className="scm-bar-space" />
@@ -297,7 +308,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
       </header>
       <div className="scm-body">
         <div className={'scm-main scm-view-' + view}>
-          {view !== 'sequence' && (
+          {view === 'map' && (
             <MapCanvas key={level + ' ' + (sc?.id || '') + ' ' + variant + ' ' + Boolean(only)}
               ix={ix} lay={lay} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} surroundings={state.surroundings}
@@ -309,7 +320,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
           {sc && view === 'map' && (
             <StepRun ix={ix} steps={steps} current={stepNo} onStep={go} open={prefs.run} onOpen={(v) => setPref('run', v)} />
           )}
-          {sc && view !== 'map' && (
+          {sc && view === 'sequence' && (
             <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={showStep}
               onElement={selectElement} picked={picked} />
           )}
@@ -325,7 +336,7 @@ export default function ScenarioMapPage({ pid, project, openTask }) {
                 <StepsPanel ix={ix} gkey={groupKey} steps={group} offMap={offMap} current={stepNo} onStep={showStep}
                   onExpand={closed.length ? expandGroup : null} />
               ) : plainPicked ? (
-                <ElementPanel ix={ix} id={plainPicked} tab={tab} scenarios={scenarios} tasks={project?.tasks}
+                <ElementPanel ix={ix} id={plainPicked} level={level} tab={tab} scenarios={scenarios} tasks={project?.tasks}
                   onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)} />
               ) : current ? (
                 <StepPanel ix={ix} sc={sc} step={current} count={steps.length} frames={frames} tab={tab}
@@ -781,7 +792,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
           {order.map((b) => (
             <Box key={b.id} ix={ix} box={b} lay={lay} dim={(lit && !lit.has(b.id)) || (near && !near.has(b.id))} picked={picked === b.id}
               onHover={sc ? undefined : setHover}
-              open={opened.containers.has(b.id)}
+              open={opened.containers.has(b.id) || opened.parts.has(b.id)}
               end={b.id === curA || b.id === curB} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
           ))}
           {links.map((l) => routes.has(keyOf(l)) && (
@@ -832,7 +843,7 @@ function MapCanvas({ ix, lay, at, sc, steps, current, scenarios, opened, picked,
 
 const depth = (ix, id) => {
   const e = ix.elements.get(id);
-  return e?.kind === 'system' ? 0 : e?.kind === 'comp' || e?.kind === 'table' ? 2 : 1;
+  return e?.kind === 'system' ? 0 : isCode(e?.kind) ? 3 : e?.kind === 'comp' || e?.kind === 'table' ? 2 : 1;
 };
 
 // The size of a relation's label.
@@ -892,11 +903,41 @@ function Link({ link, pts, hops, label, faint = false, strong = false, picked = 
   );
 }
 
+// A box of the code level: a class, interface, function or entity with its kind and methods, or a table's column with
+// its type and keys.
+function CodeBox({ e, box, cls, onElement }) {
+  const click = (ev) => { ev.stopPropagation(); onElement(box.id, ev); };
+  if (e.kind === 'col') {
+    const keys = [e.pk ? 'PK' : '', e.fk ? 'FK' : ''].filter(Boolean).join(' ');
+    return (
+      <g className={cls} onClick={click}>
+        <title>{e.n + ' · ' + e.t + (e.fk ? ' → ' + e.fk : '')}</title>
+        <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="3" />
+        <text x={box.x + 8} y={box.y + 15} className="scm-col-name">{wrap(e.n, box.w - 70, 11, 1)[0]}</text>
+        <text x={box.x + box.w - 8} y={box.y + 15} textAnchor="end" className="scm-col-type">
+          {keys && <tspan className="scm-col-key">{keys} </tspan>}{wrap(e.t, 60, 10, 1)[0]}
+        </text>
+      </g>
+    );
+  }
+  const methods = e.m.map((m) => m.n).filter((n) => n !== e.n);
+  return (
+    <g className={cls} onClick={click}>
+      <title>{[kindName(e) + ' ' + e.n, ...e.m.map((m) => m.sig || m.n)].join('\n')}</title>
+      <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={e.ck === 'func' ? 12 : 4} />
+      <text x={box.x + 8} y={box.y + 17} className="scm-name">{wrap(e.n, box.w - 16, 12, 1)[0]}</text>
+      <text x={box.x + 8} y={box.y + 33} className="scm-kind">
+        {wrap(['«' + kindName(e).toLowerCase() + '»', methods.join(', ')].filter(Boolean).join(' '), box.w - 16, 10, 1)[0]}
+      </text>
+    </g>
+  );
+}
+
 function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, onHover }) {
   const e = ix.elements.get(box.id);
   if (!e) return null;
   const cls = ['scm-box', 'scm-' + e.kind, e.store ? 'scm-store' : '', dim ? 'dim' : '', picked ? 'picked' : '', end ? 'end' : '',
-    open && e.kind === 'cont' ? 'open' : ''].filter(Boolean).join(' ');
+    open && e.kind !== 'system' ? 'open' : ''].filter(Boolean).join(' ');
   if (e.kind === 'system' && box.open) {
     return (
       <g className={'scm-boundary' + (dim ? ' dim' : '')}>
@@ -905,10 +946,11 @@ function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, o
       </g>
     );
   }
+  if (isCode(e.kind)) return <CodeBox e={e} box={box} cls={cls} onElement={onElement} />;
   const small = e.kind === 'comp' || e.kind === 'table';
   const pad = small ? 9 : 14;
   const kindText = e.kind === 'cont' || small ? (e.tech ? KIND[e.kind]() + ': ' + e.tech : KIND[e.kind]()) : KIND[e.kind]();
-  const canOpen = e.kind === 'cont' && e.children.length > 0;
+  const canOpen = (e.kind === 'cont' || small) && e.children.length > 0;
   const lines = open || small ? [] : wrap(e.d, box.w - pad * 2, 11.5, e.kind === 'system' ? 3 : 2);
   return (
     <g className={cls} onClick={(ev) => { ev.stopPropagation(); onElement(box.id, ev); }}
@@ -938,7 +980,9 @@ function Box({ ix, box, dim, picked, open, end, onElement, onToggle, onSystem, o
       )}
       {!open && canOpen && (
         <text x={box.x + box.w - pad} y={box.y + box.h - 9} textAnchor="end" className="scm-count">
-          {tn('{count} part', '{count} parts', e.children.length)}
+          {e.kind === 'cont' ? tn('{count} part', '{count} parts', e.children.length)
+            : e.kind === 'table' ? tn('{count} column', '{count} columns', e.children.length)
+              : tn('{count} code element', '{count} code elements', e.children.length)}
         </text>
       )}
     </g>
@@ -1166,10 +1210,11 @@ function Code({ title, text }) {
 function CodeOf({ ix, id }) {
   const e = ix.elements.get(id);
   if (!e) return null;
-  const rows = [[t('File'), e.file], [t('Interface'), e.api], [t('Columns'), e.sql], [t('Test'), e.test]].filter(([, v]) => v);
+  const rows = [[t('File'), e.file && e.line ? e.file + ':' + e.line : e.file], [t('Interface'), e.api], [t('Columns'), e.sql],
+    [t('Test'), e.test]].filter(([, v]) => v);
   return (
     <section className="scm-sec">
-      <h4>{longName(ix, id)} <small className="muted">{KIND[e.kind]()}</small></h4>
+      <h4>{longName(ix, id)} <small className="muted">{kindName(e)}</small></h4>
       {rows.length ? (
         <dl className="scm-dl">
           {rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd><code>{v}</code></dd></React.Fragment>)}
@@ -1177,6 +1222,16 @@ function CodeOf({ ix, id }) {
       ) : <p className="muted">{t('The model names no code for this element.')}</p>}
     </section>
   );
+}
+
+// The method a step's end names (af or bf, 'Class.method'), with its signature and line where the model gives them.
+function methodText(ix, id, f) {
+  if (!f) return '';
+  const e = ix.elements.get(id);
+  const name = String(f).split('.').slice(1).join('.') || String(f);
+  const m = e?.kind === 'code' ? e.m.find((x) => x.n === name) : null;
+  const cls = e?.kind === 'code' && e.ck !== 'func' ? e.n + '.' : '';
+  return m ? cls + (m.sig || m.n) + (m.line ? '  :' + m.line : '') : String(f);
 }
 
 function StepPanel({ ix, sc, step, count, frames, tab, tasks, openTask, onElement }) {
@@ -1200,6 +1255,11 @@ function StepPanel({ ix, sc, step, count, frames, tab, tasks, openTask, onElemen
       <p className="scm-eyebrow">{t('Step {n} of {count}', { n: step.n, count })} · {STEP_KIND[step.k || 'call']()}</p>
       <h3 className="scm-panel-title">{step.l}</h3>
       <p className="scm-ends">{end(step.a)} <span aria-hidden="true">→</span> {end(step.b)}</p>
+      {(step.af || step.bf) && (
+        <p className="scm-methods-line">
+          <code>{methodText(ix, step.a, step.af) || '…'}</code> <span aria-hidden="true">→</span> <code>{methodText(ix, step.b, step.bf) || '…'}</code>
+        </p>
+      )}
       {step.err && <p className="scm-err-chip">{t('Error branch: {name}', { name: step.err })}</p>}
       {step.d && <p>{step.d}</p>}
       {inFrames.length > 0 && (
@@ -1216,7 +1276,7 @@ function StepPanel({ ix, sc, step, count, frames, tab, tasks, openTask, onElemen
   );
 }
 
-function ElementPanel({ ix, id, tab, scenarios, tasks, onScenario, openTask, onClose, back }) {
+function ElementPanel({ ix, id, level, tab, scenarios, tasks, onScenario, openTask, onClose, back }) {
   const e = ix.elements.get(id);
   if (!e) return null;
   if (tab === 'code') {
@@ -1231,15 +1291,30 @@ function ElementPanel({ ix, id, tab, scenarios, tasks, onScenario, openTask, onC
   return (
     <>
       {back && <button type="button" className="btn small scm-back" onClick={onClose}><ChevronLeft size={14} /> {t('Back to the step')}</button>}
-      <p className="scm-eyebrow">{KIND[e.kind]()}{e.tech ? ' · ' + e.tech : ''}</p>
+      <p className="scm-eyebrow">{kindName(e)}{e.tech ? ' · ' + e.tech : ''}</p>
       <h3 className="scm-panel-title">{e.n}</h3>
       {pathOf(ix, id).length > 1 && <p className="muted">{pathOf(ix, id).slice(0, -1).map((p) => ix.elements.get(p).n).join(' › ')}</p>}
       {e.d && <p>{e.d}</p>}
+      {e.kind === 'code' && e.m.length > 0 && (
+        <section className="scm-sec">
+          <h4>{t('Methods')} <b>{e.m.length}</b></h4>
+          <ul className="scm-methods">
+            {e.m.map((m) => <li key={m.n}><code>{m.sig || m.n}</code>{m.line ? <span className="muted"> · {t('line {n}', { n: m.line })}</span> : null}</li>)}
+          </ul>
+        </section>
+      )}
+      {e.kind === 'col' && (
+        <p><code>{e.t}</code>{e.pk ? ' · ' + t('Primary key') : ''}{e.fk ? ' · ' + t('Foreign key to {target}', { target: e.fk }) : ''}</p>
+      )}
       {e.children.length > 0 && (
         <section className="scm-sec">
-          <h4>{e.kind === 'system' ? t('Containers') : t('Components and tables')} <b>{e.children.length}</b></h4>
+          <h4>{e.kind === 'system' ? t('Containers') : e.kind === 'cont' ? t('Components and tables') : e.kind === 'table' ? t('Columns')
+            : t('Code')} <b>{e.children.length}</b></h4>
           <p className="muted">{e.children.map((c) => ix.elements.get(c).n).join(', ')}</p>
         </section>
+      )}
+      {e.kind === 'comp' && !e.children.length && level === 'code' && (
+        <p className="muted">{t('No code details: the model does not describe the inside of this component.')}</p>
       )}
       <section className="scm-sec">
         <h4>{t('Scenarios through it')} <b>{using.length}</b></h4>

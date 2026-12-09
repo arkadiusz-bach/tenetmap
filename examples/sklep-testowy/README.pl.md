@@ -15,3 +15,9 @@ Model to zwykły model usług z kilkoma dodatkowymi polami: `c4`, `sys` i `parts
 `steps` i `frames` przy scenariuszu. Opisuje je `src/scenarioMap.mjs`. Mapa układa się z nich sama
 (zob. [docs/agents.pl.md](../../docs/agents.pl.md#mapa-scenariuszy-układa-się-sama)); `x` i `y` zapisane przy usługach
 służą tylko widokowi System.
+
+Czwarty poziom C4, kod, jest opisany dla komponentów, przez które przechodzą zamówienia: `OrderController`,
+`OrderService`, `PaymentService`, `Repository` i `PaymentWebhook` mają `code` (klasy, interfejsy, funkcje i encję
+z metodami) oraz `links`, tabele `carts`, `orders`, `order_items`, `payments` i `outbox` mają `cols`, a kroki złożenia
+i opłacenia zamówienia wskazują swoje metody w `af` i `bf`. Pozostałe komponenty nie mają poziomu kodu, tak jak
+większość komponentów w prawdziwym modelu.

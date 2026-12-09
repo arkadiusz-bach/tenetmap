@@ -17,11 +17,18 @@
 //
 // Everything here is pure, so tests/scenarioMap.test.mjs checks it without a browser.
 
-export const LEVELS = ['context', 'containers', 'components'];
-export const VIEWS = ['map', 'sequence', 'both'];
+export const LEVELS = ['context', 'containers', 'components', 'code'];
+export const VIEWS = ['map', 'sequence'];
 
 // The sizes of the canvas, in its own units.
 export const PART = { w: 176, h: 52, gap: 12 };
+// The fourth level of C4, the code: a class, interface, function or entity inside a component, a column inside a table.
+export const CODE = { w: 168, h: 46 };
+export const COL = { w: 168, h: 22 };
+const PART_HEAD = 40; // the name of an open component above its code
+const PART_PAD = 10;
+const isPart = (kind) => kind === 'comp' || kind === 'table';
+export const isCode = (kind) => kind === 'code' || kind === 'col';
 const HEAD = 58;
 const PAD = 14;
 const SYSTEM_PAD = 26;
@@ -51,6 +58,7 @@ export function c4Index(units = {}) {
     systems.push(s.id);
   }
   const top = [];
+  const codeLinks = []; // the relations between the code inside one component
   for (const s of units.services || []) {
     if (!s?.id) continue;
     const kind = kindOf(s);
@@ -66,22 +74,71 @@ export function c4Index(units = {}) {
     for (const p of s.parts || []) {
       if (!p?.id) continue;
       const id = partId(s.id, p.id);
-      elements.set(id, {
+      const part = {
         id, n: p.n || p.id, kind: p.k === 'table' ? 'table' : 'comp', d: p.d || '', parent: s.id, service: s.id,
         file: p.file, api: p.api, sql: p.sql, test: p.test, children: [],
-      });
+      };
+      elements.set(id, part);
       item.children.push(id);
+      // The code inside a component (code: classes, interfaces, functions, entities, each with its methods m) and
+      // the columns of a table (cols), the fourth level of C4; both are optional.
+      for (const c of p.code || []) {
+        if (!c?.id) continue;
+        const cid = id + '#' + c.id;
+        elements.set(cid, {
+          id: cid, n: c.n || c.id, kind: 'code', ck: CODE_KINDS.includes(c.k) ? c.k : 'class', d: c.d || '', parent: id,
+          service: s.id, file: c.file || p.file, line: c.line, sig: c.sig, m: (c.m || []).filter((x) => x?.n), children: [],
+        });
+        part.children.push(cid);
+      }
+      for (const c of p.cols || []) {
+        if (!c?.n) continue;
+        const cid = id + '#' + c.n;
+        elements.set(cid, { id: cid, n: c.n, kind: 'col', t: c.t || '', pk: Boolean(c.pk), fk: c.fk || '', parent: id, service: s.id, children: [] });
+        part.children.push(cid);
+      }
+      for (const l of p.links || []) {
+        const a = id + '#' + l.a;
+        const b = id + '#' + l.b;
+        if (elements.has(a) && elements.has(b) && a !== b) codeLinks.push({ a, b, k: CODE_LINKS.includes(l.k) ? l.k : 'uses' });
+      }
     }
   }
   // The calls of the scenarios between elements (not the answers), which the automatic layout follows.
   const calls = [];
+  const ix = { elements };
   for (const sc of units.scenarios || []) {
     for (const st of sc?.steps || []) {
-      if (!st || st.k === 'ret' || !st.a || !st.b || st.a === st.b) continue;
-      if (elements.has(st.a) && elements.has(st.b)) calls.push([st.a, st.b]);
+      if (!st || st.k === 'ret' || !st.a || !st.b) continue;
+      const a = codeEnd(ix, st.a, st.af);
+      const b = codeEnd(ix, st.b, st.bf);
+      if (a !== b && elements.has(a) && elements.has(b)) calls.push([a, b]);
     }
   }
-  return { elements, systems, top, calls, manual: units.layout === 'manual' };
+  for (const l of codeLinks) calls.push([l.a, l.b]);
+  return { elements, systems, top, calls, codeLinks, manual: units.layout === 'manual' };
+}
+
+export const CODE_KINDS = ['class', 'iface', 'func', 'entity'];
+export const CODE_LINKS = ['calls', 'implements', 'uses'];
+
+// The element a step's end stands at on the code level: af / bf name the code in the component a / b
+// ('OrderService.Create': the class OrderService, its method Create); without it, or when the component describes no
+// such code, the component itself.
+export function codeEnd(ix, id, f) {
+  if (!f || !id) return id;
+  const name = String(f).split('.')[0];
+  const full = id + '#' + name;
+  return ix.elements.has(full) ? full : id;
+}
+
+// The steps with their ends at the code they name (codeEnd); a step keeps its component in a0 / b0.
+export function codeSteps(ix, steps) {
+  return steps.map((s) => {
+    const a = codeEnd(ix, s.a, s.af);
+    const b = codeEnd(ix, s.b, s.bf);
+    return a === s.a && b === s.b ? s : { ...s, a, b, a0: s.a, b0: s.b };
+  });
 }
 
 // The C4 element above an element, ending with the element itself.
@@ -174,12 +231,17 @@ export function variantFrames(scenario, key, steps) {
 }
 
 // The containers a scenario needs open to show its parts: those of the parts its steps name.
+// On the code level also the components and tables whose code they name.
 export function containersOf(ix, steps) {
   const out = new Set();
   for (const s of steps) {
     for (const end of [s.a, s.b]) {
       const e = ix.elements.get(end);
-      if (e && (e.kind === 'comp' || e.kind === 'table')) out.add(e.parent);
+      if (e && isPart(e.kind)) out.add(e.parent);
+      if (e && isCode(e.kind)) {
+        out.add(e.parent);
+        out.add(ix.elements.get(e.parent).parent);
+      }
     }
   }
   return out;
@@ -188,17 +250,25 @@ export function containersOf(ix, steps) {
 // What is open on a level: whether each system shows its containers, and which containers show their parts.
 // context: no system open; containers: systems open, containers closed; components: every container with parts, or
 // only the ones a scenario needs (needed). manual (container -> true or false) opens or closes one by hand.
+// code: also every component and table with code inside open, or the ones a scenario needs; manual opens or closes
+// a component the same way.
 export function openState(ix, level, manual = new Map(), needed = null) {
   const systems = new Set(level === 'context' ? [] : ix.systems);
   const containers = new Set();
+  const parts = new Set();
   if (level !== 'context') {
     for (const [id, e] of ix.elements) {
-      if (e.kind !== 'cont' || !e.children.length) continue;
-      const byLevel = level === 'components' && (!needed || needed.has(id));
-      if (manual.has(id) ? manual.get(id) : byLevel) containers.add(id);
+      if (!e.children.length) continue;
+      if (e.kind === 'cont') {
+        const byLevel = (level === 'components' || level === 'code') && (!needed || needed.has(id));
+        if (manual.has(id) ? manual.get(id) : byLevel) containers.add(id);
+      } else if (isPart(e.kind)) {
+        const byLevel = level === 'code' && (!needed || needed.has(id));
+        if (manual.has(id) ? manual.get(id) : byLevel) parts.add(id);
+      }
     }
   }
-  return { systems, containers };
+  return { systems, containers, parts };
 }
 
 // How the map is laid out (units.layout): auto, the default, places and sizes every element from its role in C4 and
@@ -314,8 +384,9 @@ function orderColumns(columns, edges, group = () => 0) {
 // The calls between the top elements (persons, external systems, containers): a part's call is its container's.
 function topCalls(ix) {
   const lift = (id) => {
-    const e = ix.elements.get(id);
-    return e && (e.kind === 'comp' || e.kind === 'table') ? e.parent : id;
+    let e = ix.elements.get(id);
+    while (e && (isPart(e.kind) || isCode(e.kind))) e = ix.elements.get(e.parent);
+    return e ? e.id : id;
   };
   return ix.calls.map(([a, b]) => [lift(a), lift(b)]).filter(([a, b]) => a !== b);
 }
@@ -363,16 +434,23 @@ function plan(ix) {
 // container whose parts do not call each other in a grid of up to three columns. Gives the container's open size and
 // each part's place from its top left.
 const insides = new WeakMap();
-export function innerOf(ix, id) {
+export function innerOf(ix, id, open = NONE) {
   if (!insides.has(ix)) insides.set(ix, new Map());
   const memo = insides.get(ix);
-  if (memo.has(id)) return memo.get(id);
   const e = ix.elements.get(id);
   const kids = e.children;
+  const key = id + '|' + kids.filter((k) => open.has(k)).join(',');
+  if (memo.has(key)) return memo.get(key);
+  const part = isPart(e.kind);
+  const table = e.kind === 'table';
+  const unit = table ? COL : part ? CODE : PART;
+  const size = (k) => (open.has(k) && ix.elements.get(k).children.length ? innerOf(ix, k, open) : unit);
+  const [head, pad, gx, gy] = part ? [PART_HEAD, PART_PAD, 24, table ? 4 : 14] : [HEAD, PAD, PART_GAP_X, PART_GAP_Y];
   const own = new Set(kids);
   const edges = ix.calls.filter(([a, b]) => own.has(a) && own.has(b) && a !== b);
   let columns;
-  if (!edges.length) {
+  if (table) columns = [kids];
+  else if (!edges.length) {
     const cols = kids.length <= 2 ? Math.max(kids.length, 1) : kids.length <= 4 ? 2 : 3;
     const rows = Math.ceil(kids.length / cols);
     columns = Array.from({ length: cols }, (_, c) => kids.slice(c * rows, c * rows + rows)).filter((c) => c.length);
@@ -390,21 +468,31 @@ export function innerOf(ix, id) {
       for (let i = 0; i < c.length; i += per) columns.push(c.slice(i, i + per));
     }
   }
-  const rows = Math.max(1, ...columns.map((c) => c.length));
+  // Each column as wide as its widest box, centred on one line; an open component is as big as its code.
+  const widths = columns.map((c) => Math.max(0, ...c.map((k) => size(k).w)));
+  const heights = columns.map((c) => c.reduce((h, k) => h + size(k).h, 0) + Math.max(0, c.length - 1) * gy);
+  const tall = Math.max(0, ...heights);
   const at = new Map();
+  let x = pad;
   columns.forEach((c, ci) => {
-    const skip = Math.floor((rows - c.length) / 2);
-    c.forEach((k, ri) => at.set(k, { x: PAD + ci * (PART.w + PART_GAP_X), y: HEAD + (skip + ri) * (PART.h + PART_GAP_Y) }));
+    let y = head + Math.round((tall - heights[ci]) / 2);
+    for (const k of c) {
+      const z = size(k);
+      at.set(k, { x: x + Math.round((widths[ci] - z.w) / 2), y, w: z.w, h: z.h });
+      y += z.h + gy;
+    }
+    x += widths[ci] + gx;
   });
-  const n = Math.max(columns.length, 1);
+  const inner = pad * 2 + widths.reduce((w, c) => w + c, 0) + Math.max(0, columns.length - 1) * gx;
   const out = {
-    w: Math.max(ix.manual ? e.w : BOX.w, PAD * 2 + n * PART.w + (n - 1) * PART_GAP_X),
-    h: HEAD + rows * (PART.h + PART_GAP_Y) - PART_GAP_Y + PAD,
+    w: Math.max(part ? PART.w + 24 : ix.manual ? e.w : BOX.w, inner),
+    h: head + (kids.length ? tall : 0) + pad,
     at,
   };
-  memo.set(id, out);
+  memo.set(key, out);
   return out;
 }
+const NONE = new Set();
 
 // The layout of a level: a box for every element shown (persons, external systems, systems, containers and the
 // parts of open containers) with x, y, w, h, and the size of the whole. only: the persons, external systems and
@@ -418,12 +506,19 @@ export function layout(ix, state, only = null) {
       if (!keep) boxes.delete(id);
     }
   }
-  // The parts of open containers, where the container's inside puts them.
+  // The parts of open containers, where the container's inside puts them, and the code of open components.
+  const parts = state.parts || NONE;
   for (const id of state.containers) {
     const box = boxes.get(id);
     if (!box) continue;
     box.open = true;
-    for (const [child, p] of innerOf(ix, id).at) boxes.set(child, { id: child, x: box.x + p.x, y: box.y + p.y, w: PART.w, h: PART.h });
+    for (const [child, p] of innerOf(ix, id, parts).at) boxes.set(child, { id: child, x: box.x + p.x, y: box.y + p.y, w: p.w, h: p.h });
+  }
+  for (const id of parts) {
+    const box = boxes.get(id);
+    if (!box || !ix.elements.get(id).children.length) continue;
+    box.open = true;
+    for (const [child, p] of innerOf(ix, id, parts).at) boxes.set(child, { id: child, x: box.x + p.x, y: box.y + p.y, w: p.w, h: p.h });
   }
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const b of boxes.values()) {
@@ -439,7 +534,7 @@ export function layout(ix, state, only = null) {
 const sizeOf = (ix, state, id) => {
   const e = ix.elements.get(id);
   if (state.containers.has(id)) {
-    const inner = innerOf(ix, id);
+    const inner = innerOf(ix, id, state.parts || NONE);
     return { w: inner.w, h: inner.h };
   }
   return ix.manual ? { w: e.w, h: e.h } : { ...BOX };
@@ -852,7 +947,8 @@ function routeOnce(ix, lay, pairs, heads) {
       if (!b.open) continue;
       const sys = ix.elements.get(b.id)?.kind === 'system';
       if (sys) obstacles.push({ x: b.x, y: b.y, w: b.w, h: SYSTEM_HEAD + SYSTEM_PAD - 8, strip: true });
-      else if (skip.has(b.id)) obstacles.push({ x: b.x, y: b.y, w: b.w, h: HEAD - 10, strip: true });
+      // (inset from its sides, so a line may still leave the box by a side at the height of its name)
+      else if (skip.has(b.id)) obstacles.push({ x: b.x + 4, y: b.y, w: b.w - 8, h: (isPart(ix.elements.get(b.id)?.kind) ? PART_HEAD : HEAD) - 10, strip: true });
     }
     let [p, q] = m.at;
     const back = m.sides[0] === 'l' || m.sides[0] === 't';
@@ -1183,8 +1279,9 @@ export function staticLinks(scenarios, at) {
 // draws a web of lines between parts, however large it is; the lines part to part are a chosen scenario's.
 export function levelLinks(ix, scenarios, at) {
   const lift = (id) => {
-    const e = ix.elements.get(id);
-    return e && (e.kind === 'comp' || e.kind === 'table') ? e.parent : id;
+    let e = ix.elements.get(id);
+    while (e && (isPart(e.kind) || isCode(e.kind))) e = ix.elements.get(e.parent);
+    return e ? e.id : id;
   };
   return collectLinks(scenarios, (s) => {
     const a = at(s.a);
@@ -1292,7 +1389,9 @@ export function tasksAt(tasks, anchors) {
 export function readState(search) {
   const q = new URLSearchParams(search);
   const level = LEVELS.includes(q.get('level')) ? q.get('level') : null;
-  const view = VIEWS.includes(q.get('view')) ? q.get('view') : 'map';
+  // An address from the time of the view with both (view=both) opens the sequence, which it showed with the frames.
+  const asked = q.get('view') === 'both' ? 'sequence' : q.get('view');
+  const view = VIEWS.includes(asked) ? asked : 'map';
   const step = Number(q.get('step'));
   return {
     scenario: q.get('scenario') || '',
