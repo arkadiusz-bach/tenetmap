@@ -778,22 +778,22 @@
         {
          "n": "state",
          "sig": "state(ctx, r, q) (*answer, error)",
-         "line": 889
+         "line": 891
         },
         {
          "n": "hook",
          "sig": "hook(ctx, r, path, q, d) (*answer, error)",
-         "line": 1016
+         "line": 1018
         },
         {
          "n": "post",
          "sig": "post(ctx, path, q, d) (*answer, error)",
-         "line": 1057
+         "line": 1060
         },
         {
          "n": "task",
          "sig": "task(ctx, d) (any, error)",
-         "line": 1161
+         "line": 1167
         }
        ]
       }
@@ -923,12 +923,12 @@
        "k": "func",
        "d": "Szkic albo jego nowa wersja na rewizji bazowej.",
        "file": "internal/store/proposals.go",
-       "line": 284,
+       "line": 287,
        "m": [
         {
          "n": "Propose",
          "sig": "Propose(ctx, projectID, baseRevision, operations, author, reason, opts) (py.Dict, error)",
-         "line": 284
+         "line": 287
         }
        ]
       },
@@ -2820,7 +2820,7 @@
       "t": "act",
       "in": "Server",
       "l": "Token z nagłówka Authorization",
-      "line": 649,
+      "line": 650,
       "code": "if strings.HasPrefix(auth, \"Bearer \") {",
       "s": [
        1
@@ -2831,7 +2831,7 @@
       "in": "Server",
       "l": "Uwierzytelnij agenta",
       "to": "Authenticate",
-      "line": 652,
+      "line": 653,
       "code": "if member, err = team.Authenticate(ctx, auth[7:]); err != nil {",
       "s": [
        2
@@ -2891,7 +2891,7 @@
           "in": "Server",
           "l": "401 An agent token is required",
           "k": "err",
-          "line": 659,
+          "line": 660,
           "code": "return failure(401, i18n.T(ctx, \"An agent token is required.\"), [2]string{\"WWW-Authenticate\", \"Bearer\"}), nil",
           "s": [
            15,
@@ -2901,7 +2901,7 @@
         ]
        }
       ],
-      "line": 657,
+      "line": 658,
       "code": "if member == nil {"
      },
      {
@@ -2909,7 +2909,7 @@
       "in": "Server",
       "l": "JSON-RPC tools/call",
       "to": "HandleHTTP",
-      "line": 673,
+      "line": 675,
       "code": "code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value(\"name\")), s.Origin, scope)",
       "s": [
        6
@@ -3792,112 +3792,200 @@
    "logic": {
     "lanes": [
      {
-      "id": "h",
+      "id": "agent",
+      "el": "agent"
+     },
+     {
+      "id": "Server",
       "el": "srv/http#Server"
      },
      {
-      "id": "m",
+      "id": "Authenticate",
+      "el": "srv/team#Authenticate"
+     },
+     {
+      "id": "callTool",
       "el": "srv/mcp#callTool"
      },
      {
-      "id": "p",
+      "id": "Propose",
       "el": "srv/szkice#Propose"
      },
      {
-      "id": "v",
+      "id": "storeVersion",
       "el": "srv/szkice#storeVersion"
      },
      {
-      "id": "d",
+      "id": "owner",
+      "el": "owner"
+     },
+     {
+      "id": "Decide",
       "el": "srv/szkice#Decide"
      }
     ],
     "nodes": [
      {
       "t": "call",
-      "in": "m",
-      "l": "propose_map_change",
-      "to": "Propose",
+      "in": "agent",
+      "l": "POST /mcp propose_map_change",
+      "to": "Server.mcp",
       "s": [
-       4
-      ],
-      "line": 602,
-      "code": "item, err := store.Propose(ctx, arg(\"project_id\"), arg(\"base_revision\"), arg(\"operations\"), actor, arg(\"reason\"),"
+       1
+      ]
      },
      {
       "t": "act",
-      "in": "p",
+      "in": "Server",
+      "l": "Token z nagłówka Authorization",
+      "line": 650,
+      "code": "if strings.HasPrefix(auth, \"Bearer \") {",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "call",
+      "in": "Server",
+      "l": "Uwierzytelnij agenta",
+      "to": "Authenticate",
+      "line": 653,
+      "code": "if member, err = team.Authenticate(ctx, auth[7:]); err != nil {",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "act",
+      "in": "Authenticate",
+      "l": "Połączenie po skrócie tokenu",
+      "line": 451,
+      "code": "r, err := Connection(ctx, token)",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "if",
+      "in": "Authenticate",
+      "c": "ostatnie użycie dawniej niż SeenEvery?",
+      "br": [
+       {
+        "g": "tak",
+        "do": [
+         {
+          "t": "act",
+          "in": "Authenticate",
+          "l": "UPDATE members SET last_seen",
+          "line": 465,
+          "code": "_, err := tx.Exec(\"UPDATE members SET last_seen=? WHERE id=?\", store.Now(), r.Value(\"id\"))"
+         }
+        ]
+       },
+       {
+        "g": "nie",
+        "do": []
+       }
+      ],
+      "line": 462,
+      "code": "if stale {"
+     },
+     {
+      "t": "call",
+      "in": "Server",
+      "l": "callTool(propose_map_change)",
+      "to": "HandleHTTP",
+      "line": 675,
+      "code": "code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value(\"name\")), s.Origin, scope)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "call",
+      "in": "callTool",
+      "l": "propose_map_change",
+      "to": "Propose",
+      "line": 602,
+      "code": "item, err := store.Propose(ctx, arg(\"project_id\"), arg(\"base_revision\"), arg(\"operations\"), actor, arg(\"reason\"),",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "act",
+      "in": "Propose",
       "l": "Rewizja bazowa",
       "line": 289,
       "code": "baseNumber, err := Revision(ctx, baseRevision)"
      },
      {
       "t": "tx",
-      "in": "p",
+      "in": "Propose",
       "c": "transakcja zapisu (BEGIN IMMEDIATE)",
       "do": [
        {
         "t": "act",
-        "in": "p",
+        "in": "Propose",
         "l": "Wczytaj mapę",
+        "line": 321,
+        "code": "data, err := base(tx, projectID, projectName)",
         "s": [
          5
-        ],
-        "line": 321,
-        "code": "data, err := base(tx, projectID, projectName)"
+        ]
        },
        {
         "t": "if",
-        "in": "p",
-        "c": "mapa na base_revision?",
+        "in": "Propose",
+        "c": "mapa nowsza niż base_revision?",
         "br": [
          {
-          "g": "tak",
+          "g": "nie",
           "do": []
          },
          {
-          "g": "nie",
+          "g": "tak",
+          "v": "Mapa nowsza",
           "do": [
            {
             "t": "end",
-            "in": "p",
+            "in": "Propose",
             "l": "conflict: mapa jest już na nowszej rewizji",
+            "k": "err",
+            "line": 334,
+            "code": "return conflict(ctx, \"The map is already at revision {revision}. Get the current map and compare the changes.\",",
             "s": [
              25,
              26
-            ],
-            "line": 334,
-            "code": "return conflict(ctx, \"The map is already at revision {revision}. Get the current map and compare the changes.\",",
-            "k": "err"
+            ]
            }
-          ],
-          "v": "Mapa nowsza"
+          ]
          }
         ],
         "line": 332,
-        "code": "} else if !py.Equal(data.Value(\"revision\"), baseNumber) { // @logic if \"mapa nowsza niż base_revision?\" v=\"Mapa nowsza\" only=szkic"
+        "code": "} else if !py.Equal(data.Value(\"revision\"), baseNumber) {"
        },
        {
         "t": "call",
-        "in": "p",
+        "in": "Propose",
         "l": "Operacje na kopii: różnica i zmiany założeń",
         "to": "applyWithImpact",
+        "line": 338,
+        "code": "changes, ruleChanges, err := applyWithImpact(ctx, data, operations)",
         "s": [
          6
-        ],
-        "line": 338,
-        "code": "changes, ruleChanges, err := applyWithImpact(ctx, data, operations)"
+        ]
        },
        {
         "t": "act",
-        "in": "p",
+        "in": "Propose",
         "l": "Nowy id szkicu",
         "line": 349,
-        "code": "id = UUIDHex() // @logic act \"Nowy id szkicu\" only=szkic"
+        "code": "id = UUIDHex()"
        },
        {
         "t": "call",
-        "in": "p",
+        "in": "Propose",
         "l": "Zapisz wersję",
         "to": "storeVersion",
         "line": 365,
@@ -3905,23 +3993,23 @@
        },
        {
         "t": "act",
-        "in": "v",
+        "in": "storeVersion",
         "l": "INSERT versions",
+        "line": 254,
+        "code": "if _, err := tx.Exec(\"INSERT INTO versions VALUES(?,?,?)\", item.Value(\"id\"), sqlArg(item.Value(\"version\")), JSON(item)); err != nil {",
         "s": [
          7
-        ],
-        "line": 254,
-        "code": "if _, err := tx.Exec(\"INSERT INTO versions VALUES(?,?,?)\", item.Value(\"id\"), sqlArg(item.Value(\"version\")), JSON(item)); err != nil {"
+        ]
        },
        {
         "t": "act",
-        "in": "v",
+        "in": "storeVersion",
         "l": "INSERT proposals … pending",
+        "line": 258,
+        "code": "if _, err := tx.Exec(`INSERT INTO proposals VALUES(?,?,?,?,?,?)",
         "s": [
          8
-        ],
-        "line": 258,
-        "code": "if _, err := tx.Exec(`INSERT INTO proposals VALUES(?,?,?,?,?,?)"
+        ]
        }
       ],
       "line": 301,
@@ -3929,54 +4017,63 @@
      },
      {
       "t": "end",
-      "in": "m",
+      "in": "callTool",
       "l": "szkic z adresem recenzji",
+      "k": "ok",
+      "line": 609,
+      "code": "return withReviewURL(item, baseURL), nil",
       "s": [
        9,
        10
-      ],
-      "line": 609,
-      "code": "return withReviewURL(item, baseURL), nil",
-      "k": "ok"
+      ]
      },
      {
       "t": "call",
-      "in": "h",
+      "in": "owner",
+      "l": "Zatwierdź; potwierdź zmianę założeń",
+      "to": "Server.post",
+      "s": [
+       14,
+       15
+      ]
+     },
+     {
+      "t": "call",
+      "in": "Server",
       "l": "POST /api/decision",
       "to": "Decide",
-      "s": [
-       15,
-       16
-      ],
       "line": 1070,
-      "code": "result, err = store.Decide(ctx, field(d, \"id\"), field(d, \"version\"), field(d, \"action\"), ownerName(ctx),"
+      "code": "result, err = store.Decide(ctx, field(d, \"id\"), field(d, \"version\"), field(d, \"action\"), ownerName(ctx),",
+      "s": [
+       16
+      ]
      },
      {
       "t": "tx",
-      "in": "d",
+      "in": "Decide",
       "c": "transakcja zapisu",
       "do": [
        {
         "t": "act",
-        "in": "d",
+        "in": "Decide",
         "l": "Wczytaj szkic i sprawdź wersję",
+        "line": 463,
+        "code": "item, err := proposalTx(tx, id, nil)",
         "s": [
          17
-        ],
-        "line": 463,
-        "code": "item, err := proposalTx(tx, id, nil)"
+        ]
        },
        {
         "t": "if",
-        "in": "d",
+        "in": "Decide",
         "c": "action = approve?",
         "br": [
          {
-          "g": "tak",
+          "g": "approve",
           "do": [
            {
             "t": "if",
-            "in": "d",
+            "in": "Decide",
             "c": "zmienia założenia bez confirm_rules?",
             "br": [
              {
@@ -3985,21 +4082,21 @@
              },
              {
               "g": "tak",
+              "v": "Bez potwierdzenia założeń",
               "do": [
                {
                 "t": "end",
-                "in": "d",
+                "in": "Decide",
                 "l": "invalid: potwierdź zmianę założeń",
+                "k": "err",
+                "line": 527,
+                "code": "return invalid(ctx, \"This version changes assumptions ({count}). Confirm the change of the assumptions \"+",
                 "s": [
                  27,
                  28
-                ],
-                "line": 527,
-                "code": "return invalid(ctx, \"This version changes assumptions ({count}). Confirm the change of the assumptions \"+",
-                "k": "err"
+                ]
                }
-              ],
-              "v": "Bez potwierdzenia założeń"
+              ]
              }
             ],
             "line": 525,
@@ -4007,37 +4104,37 @@
            },
            {
             "t": "act",
-            "in": "d",
+            "in": "Decide",
             "l": "Wczytaj mapę",
             "line": 531,
             "code": "data, err := base(tx, item.Value(\"project_id\"), item.Value(\"project_name\"))"
            },
            {
             "t": "if",
-            "in": "d",
-            "c": "mapa wciąż na base_revision?",
+            "in": "Decide",
+            "c": "mapa zmieniła się od base_revision?",
             "br": [
              {
-              "g": "tak",
+              "g": "nie",
               "do": []
              },
              {
-              "g": "nie",
+              "g": "tak",
+              "v": "Mapa zmieniona",
               "do": [
                {
                 "t": "end",
-                "in": "d",
+                "in": "Decide",
                 "l": "conflict: mapa się zmieniła, odśwież porównanie",
+                "k": "err",
+                "line": 538,
+                "code": "return conflict(ctx, \"The map has changed. Refresh the comparison before you approve.\")",
                 "s": [
                  29,
                  30
-                ],
-                "line": 538,
-                "code": "return conflict(ctx, \"The map has changed. Refresh the comparison before you approve.\")",
-                "k": "err"
+                ]
                }
-              ],
-              "v": "Mapa zmieniona"
+              ]
              }
             ],
             "line": 536,
@@ -4045,53 +4142,44 @@
            },
            {
             "t": "act",
-            "in": "d",
+            "in": "Decide",
             "l": "Zastosuj operacje",
+            "line": 541,
+            "code": "changes, err := Apply(ctx, data, item.Value(\"operations\"))",
             "s": [
              18
-            ],
-            "line": 541,
-            "code": "changes, err := Apply(ctx, data, item.Value(\"operations\"))"
+            ]
            },
            {
             "t": "act",
-            "in": "d",
+            "in": "Decide",
             "l": "Rewizja + 1",
             "line": 549,
-            "code": "data.Set(\"revision\", next) // @logic act \"Rewizja + 1\""
+            "code": "data.Set(\"revision\", next)"
            },
            {
             "t": "act",
-            "in": "d",
+            "in": "Decide",
             "l": "Historia: approved",
             "line": 557,
             "code": "History(data, \"approved\", reviewer, \"proposal_id\", key, \"version\", version, \"author\", item.Value(\"author\"),"
            },
            {
             "t": "act",
-            "in": "d",
+            "in": "Decide",
             "l": "Zapisz mapę",
+            "line": 560,
+            "code": "if err := Save(tx, data); err != nil {",
             "s": [
              19
-            ],
-            "line": 560,
-            "code": "if err := Save(tx, data); err != nil {"
+            ]
            }
           ]
          },
          {
           "g": "request_changes",
-          "do": [
-           {
-            "t": "act",
-            "in": "d",
-            "l": "stan changes_requested",
-            "s": [
-             33
-            ]
-           }
-          ],
-          "v": "Poprawki"
+          "v": "Poprawki",
+          "do": []
          }
         ],
         "line": 519,
@@ -4099,23 +4187,23 @@
        },
        {
         "t": "act",
-        "in": "d",
+        "in": "Decide",
         "l": "INSERT decisions",
+        "line": 566,
+        "code": "if _, err := tx.Exec(\"INSERT INTO decisions VALUES(?,?,?,?,?,?,?)\", key, number, action, reviewer, feedback, at,",
         "s": [
          20
-        ],
-        "line": 566,
-        "code": "if _, err := tx.Exec(\"INSERT INTO decisions VALUES(?,?,?,?,?,?,?)\", key, number, action, reviewer, feedback, at,"
+        ]
        },
        {
         "t": "act",
-        "in": "d",
+        "in": "Decide",
         "l": "UPDATE proposals SET status",
+        "line": 571,
+        "code": "if _, err := tx.Exec(\"UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?\", state, feedback, at, key); err != nil {",
         "s": [
          21
-        ],
-        "line": 571,
-        "code": "if _, err := tx.Exec(\"UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?\", state, feedback, at, key); err != nil {"
+        ]
        }
       ],
       "line": 461,
@@ -4123,14 +4211,14 @@
      },
      {
       "t": "end",
-      "in": "h",
+      "in": "Server",
       "l": "200: nowa rewizja",
-      "s": [
-       22
-      ],
+      "k": "ok",
       "line": 1163,
       "code": "return data(200, result), nil",
-      "k": "ok"
+      "s": [
+       22
+      ]
      }
     ]
    }
@@ -4482,7 +4570,7 @@
       "in": "Server",
       "l": "callTool(put_units)",
       "to": "HandleHTTP",
-      "line": 673,
+      "line": 675,
       "code": "code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, py.Str(member.Value(\"name\")), s.Origin, scope)",
       "s": [
        2,
@@ -4783,14 +4871,23 @@
       ]
      },
      {
-      "t": "act",
+      "t": "tx",
       "in": "Propose",
-      "l": "INSERT versions, proposals",
-      "line": 356,
-      "code": "result, err = storeVersion(tx, item)",
-      "s": [
-       18
-      ]
+      "c": "transakcja zapisu (BEGIN IMMEDIATE)",
+      "do": [
+       {
+        "t": "act",
+        "in": "Propose",
+        "l": "INSERT versions, proposals",
+        "line": 365,
+        "code": "result, err = storeVersion(tx, item)",
+        "s": [
+         18
+        ]
+       }
+      ],
+      "line": 301,
+      "code": "err = Transaction(ctx, true, func(tx *Tx) error {"
      },
      {
       "t": "if",
