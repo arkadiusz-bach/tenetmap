@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
-import { DraftBar, ElementHistory, useSystemDraft, useUnits } from './SystemPage.jsx';
+import { DraftPreviewLabel, ElementHistory, useSystemDraft, useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
@@ -1976,13 +1976,9 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
   );
 }
 
-// The model the map draws is a draft's whenever a draft was opened in this tab (from Proposals, the inbox or a link):
-// the bar of the draft says so on every level and view, with its version, the decision and Close the preview, so a
-// draft never passes for the map (TEN-100).
-export function MapDraftBar({ pid, data, draft, setDraft }) {
-  if (!data?.proposal) return null;
-  return (
-    <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft}
-      note={t('The map shows the System as this draft would leave it. Close the preview to see the approved map.')} />
-  );
+// The model the map draws is a draft's whenever a draft was opened in this tab (from the inbox, the bell or a link): a
+// small label says so on every level and view, with the draft's title and Close, so a draft never passes for the map
+// (TEN-100). The decision is on the draft's own page, not here (TEN-72).
+export function MapDraftBar({ pid, data, setDraft }) {
+  return <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} />;
 }

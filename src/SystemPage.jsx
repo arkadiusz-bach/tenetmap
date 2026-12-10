@@ -1571,7 +1571,49 @@ async function decideDraft(body) {
   return data;
 }
 
-export function DraftBar({ pid, data, draft, setDraft, note = null }) {
+/**
+ * The kind of a draft in words, for its page and its label: the logic of scenarios from the code, assumptions, or
+ * elements of the System (several when it changes more than one kind).
+ */
+export function draftKinds(proposal, changes = []) {
+  const out = [];
+  if (proposal?.logic_source || changes.some((c) => (c.fields || []).includes('unit') && c.type === 'diagram')) out.push('logic');
+  if (changes.some((c) => c.type === 'assumption')) out.push('assumptions');
+  // a generation of logic also carries the lines of the code items it read: those are its own, not other elements
+  if (!proposal?.logic_source && changes.some((c) => c.type !== 'assumption')) out.push('elements');
+  return out;
+}
+const KIND_WORDS = { logic: t('Logic from the code'), assumptions: t('Assumptions'), elements: t('Elements of the System') };
+
+/** The counts of a draft's changes: added, changed and removed elements. */
+export function draftCounts(changes = []) {
+  const out = { added: 0, changed: 0, removed: 0 };
+  for (const c of changes) if (out[c.change] != null) out[c.change] += 1;
+  return out;
+}
+
+/**
+ * A small neutral label over a page that draws a draft's model (the map, Logic, the diagrams of the System): the draft's
+ * title, a link to its page and Close. No decision here: a draft is decided on its own page, opened from the inbox or
+ * the bell (TEN-72, TEN-100).
+ */
+export function DraftPreviewLabel({ pid, data, setDraft }) {
+  const p = data?.proposal;
+  if (!p) return null;
+  const href = '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#proposals';
+  return (
+    <div className="sys-draft-label" role="status">
+      <GitPullRequest size={13} aria-hidden="true" />
+      <span className="sys-draft-label-what">{t('Draft preview:')}</span>
+      <a className="sys-draft-label-title" href={href} title={p.reason}>{p.reason}</a>
+      <span className="sys-draft-meta">{t('Version {version}', { version: p.version })}</span>
+      <button type="button" className="linklike" onClick={() => setDraft(null)}>{t('Close')}</button>
+    </div>
+  );
+}
+
+/** The decision on a draft, on its own page under its changes: approve, request changes or reject, and its version. */
+export function DraftDecision({ pid, data, draft, setDraft }) {
   const p = data.proposal;
   const [feedback, setFeedback] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -1605,24 +1647,15 @@ export function DraftBar({ pid, data, draft, setDraft, note = null }) {
     }
   };
   return (
-    <div className="sys-draftbar" role="region" aria-label={t('A draft of the map')}>
-      <div className="sys-draftbar-row">
-        <GitPullRequest size={16} />
-        <b>{t('Draft')}</b>
-        <span className="sys-draft-reason" title={p.reason}>{p.reason}</span>
-        <span className="sys-draft-meta">{p.author} · {t('{count} changes of the System', { count: p.changes })}</span>
-        {p.versions?.length > 1 ? (
+    <section className="sys-draft-decide" aria-label={t('Decision on the draft')}>
+      <div className="sys-sec"><h2>{t('Decision')}</h2>
+        <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
+        {p.versions?.length > 1 && (
           <select aria-label={t('Version')} value={p.version}
             onChange={(ev) => setDraft({ ...draft, version: Number(ev.target.value) === p.latest ? null : Number(ev.target.value) })}>
             {p.versions.map((v) => <option key={v} value={v}>{t('Version {version}', { version: v })}</option>)}
           </select>
-        ) : (
-          <span className="sys-draft-meta">{t('Version {version}', { version: p.version })}</span>
         )}
-        <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
-        <a className="btn small" href="#proposals">{t('Changes of the System')}</a>
-        <button type="button" className="btn small sys-draft-close" onClick={() => setDraft(null)} title={t('Close the preview')}
-          aria-label={t('Close the preview')}><X size={14} /></button>
       </div>
       {open && (
         <div className="sys-draftbar-row">
@@ -1663,9 +1696,8 @@ export function DraftBar({ pid, data, draft, setDraft, note = null }) {
         </div>
       )}
       {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
-      {note && <div className="sys-draftbar-row sys-draft-meta sys-draft-note">{note}</div>}
       {error && <div className="sys-draftbar-row sys-err">{error}</div>}
-    </div>
+    </section>
   );
 }
 const STATUS_NAMES = {
@@ -1883,7 +1915,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         <SystemStart pid={pid} name={ix.units.project?.name || project?.name} assumptions={ix.project.assumptions || []} tasks={tasks || []}
           openDrafts={openDrafts} onNavigate={onNavigate}
           onAddAssumption={canEdit ? () => setEdit({ kind: 'assumption', node: null }) : null}
-          draftBar={data.proposal ? <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} /> : null} />
+          draftBar={data.proposal && route !== 'proposals' ? <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} /> : null} />
         {edit?.kind === 'assumption' && (
           <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
         )}
@@ -2149,21 +2181,42 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   } else if (route === 'proposals') {
     const p = data.proposal;
     const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
-    pg = {
-      title: p ? t('Draft: {reason}', { reason: p.reason }) : t('Proposals'),
-      lead: p
-        ? t('The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.') +
-          (p.other_changes ? ' ' + t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes }) : '')
-        : t('Drafts of the map that change the System and wait for a decision. Open one to see it on the diagrams.'),
+    const changes = data.changes || [];
+    const counts = draftCounts(changes);
+    // One draft: its whole title, its kind and counts, its changes and the decision under them. Without one: the
+    // drafts that wait for a decision.
+    pg = p ? {
+      title: t('Draft: {reason}', { reason: p.reason }),
+      lead: (
+        <span className="sys-draft-head">
+          <button type="button" className="btn small" onClick={() => setDraft(null)}>← {t('All drafts')}</button>
+          {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
+          {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
+          {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
+          {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+          <span className="sys-draft-meta">{p.author} · {t('Version {version}', { version: p.version })} · {when(p.updated_at)}</span>
+          {p.other_changes ? <span className="sys-draft-meta">{t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes })}</span> : null}
+        </span>
+      ),
       body: (
         <>
-          {p && <DraftChanges ix={ix} changes={data.changes || []} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />}
+          <DraftChanges ix={ix} changes={changes} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />
+          <DraftDecision pid={pid} data={data} draft={draft} setDraft={setDraft} />
+        </>
+      ),
+      steps: [],
+      page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
+    } : {
+      title: t('Proposals'),
+      lead: t('Drafts of the map that change the System and wait for a decision. Open one to see its changes and decide.'),
+      body: (
+        <>
           <div className="sys-sec"><h2>{t('Waiting for a decision')}</h2><span>{t('{count} drafts', { count: openDrafts.length })}</span></div>
           <table className="sys-table">
             <thead><tr><th>{t('Draft')}</th><th>{t('Author')}</th><th className="num">{t('Changes of the System')}</th><th>{t('State')}</th><th>{t('Updated')}</th></tr></thead>
             <tbody>
               {openDrafts.map((d) => (
-                <tr key={d.id} className={'clk' + (p?.id === d.id ? ' selr' : '')} onClick={() => setDraft({ pid, id: d.id, version: null })}>
+                <tr key={d.id} className="clk" onClick={() => setDraft({ pid, id: d.id, version: null })}>
                   <td>{d.reason}<small className="sys-where">{t('Version {version}', { version: d.version })}</small></td>
                   <td>{d.author}</td>
                   <td className="num">{d.changes}</td>
@@ -2278,7 +2331,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           (ev.target.closest('svg') && !ev.target.closest('.clk'));
         if (empty) setSel(null);
       }}>
-        {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
+        {data.proposal && route !== 'proposals' && <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} />}
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
