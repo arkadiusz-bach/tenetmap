@@ -51,7 +51,7 @@ const fileOf = (ix, el) => ix?.elements?.get(el)?.file || '';
 // {node, y, line, file, code, fileHead}, and the size of the whole.
 export function logicLayout(ix, logic) {
   const lanes = (logic?.lanes || []).filter((l) => l && l.id).map((l) => ({
-    id: l.id, el: l.el || '', n: l.n || ix?.elements?.get(l.el)?.n || l.el || l.id,
+    id: l.id, el: l.el || '', n: l.n || ix?.elements?.get(l.el)?.n || l.el || l.id, ...(l._d ? { d: l._d } : {}),
   }));
   const laneAt = new Map(lanes.map((l, i) => [l.id, i]));
   const nodes = [];
@@ -78,19 +78,31 @@ export function logicLayout(ix, logic) {
     return max - off + 1;
   };
 
-  // A list of nodes one after another from the track; what comes after an end is not reached.
+  // A list of nodes one after another from the track; what comes after an end is not reached. In the logic of a diff
+  // (src/logicDiff.mjs, _d on the nodes) an end that only one version has does not end the other: after a removed
+  // end the list goes on from what came before it, and after an added end so do the removed nodes of the old version.
   function block(list, track, lane, v, depth) {
     let entry = null;
     let exits = null;
+    let before = null; // what came before an end that only one version has
+    let endMark = null;
     for (const item of list || []) {
       if (!item || !LOGIC_KINDS.includes(item.t)) continue;
-      if (exits && !exits.length) break;
+      if (exits && !exits.length) {
+        if (before && (endMark === 'removed' || item._d === 'removed')) exits = before;
+        else break;
+      }
+      const prev = exits;
       const r = one(item, track, lane, v, depth);
       if (!r.entry) continue;
       if (exits) link(exits, r.entry);
       else entry = r.entry;
       exits = r.exits;
       lane = r.lane;
+      if (item.t === 'end' && (item._d === 'added' || item._d === 'removed')) {
+        before = prev || [];
+        endMark = item._d;
+      }
     }
     return { entry, exits: exits || [], lane };
   }

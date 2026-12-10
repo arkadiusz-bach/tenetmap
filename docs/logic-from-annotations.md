@@ -218,6 +218,13 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
    400 000 entries, 2 MiB a file, three minutes. The same is `POST /api/logic` (`action: generate|check`) for the
    app, `GET /api/logic/runs?project=ID&task=ID`, and `tenetmap logic --task ID | --repo R --ref X [--include DIRS]
    [--check] [--dry-run] [--json]` on the command line.
+   The view Logic reads the result with `GET /api/projects/ID/units/logic?scenario=S&source=plan|main|task|draft`
+   (`&task=ID`, `&draft=ID&version=N`): the logic of the scenario from that source, the logic it is compared with
+   (a task's branch with main, main and a draft with the map) and, for each repository, the ref, the commit and the
+   paths of its annotated files. The view lays both over the diagram: nodes added, removed, changed and moved to
+   another line, each with its line on GitHub at its commit; the address keeps the source as `src=main`,
+   `src=task:ID` or `src=draft:ID@N`. A task's panel opens it with "Logic of this branch", and the review of a draft
+   counts the nodes it changes and links there instead of showing the JSON.
 5. **Annotating old code.** The same convention works backwards: an agent gets a scenario and its entry (the handler,
    the command), follows the calls, writes the annotations, runs `logic_generate`, and the owner checks the diagram
    beside the code in the view Logic (each node shows its line). Procedure for the agent:

@@ -520,6 +520,30 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		}
 		return answerOf(store.ProjectHistory(ctx, m[1], detail))
 	}
+	if m := unitsLogicPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		if err := s.checkProjectAccess(ctx, m[1], false); err != nil {
+			return nil, err
+		}
+		req := logicrepo.ViewRequest{ProjectID: m[1], Source: "plan"}
+		req.Scenario, _ = q.get("scenario")
+		if v, ok := q.get("source"); ok {
+			req.Source = v
+		}
+		if v, ok := q.get("task"); ok && v != "" {
+			req.Task = v
+		}
+		if v, ok := q.get("draft"); ok && v != "" {
+			req.Draft = v
+		}
+		if v, ok := q.get("version"); ok && v != "" {
+			n, _ := strconv.ParseInt(v, 10, 64) // not a number: version 0, which no draft has
+			req.Version = n
+		}
+		return answerOf(logicrepo.View(ctx, req))
+	}
 	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
@@ -573,6 +597,10 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 
 // unitsPath is the address of a project's model of services: GET reads it, PUT replaces it.
 var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
+
+// unitsLogicPath is the logic of one scenario from a source (?scenario=&source=plan|main|task|draft&task=&draft=
+// &version=), with the logic it is compared with: the view Logic with its differences (TEN-72).
+var unitsLogicPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/logic$`)
 
 // unitsDraftsPath lists the open drafts of the map that change the System.
 var unitsDraftsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/drafts$`)

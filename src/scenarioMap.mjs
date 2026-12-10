@@ -1400,6 +1400,8 @@ export function readState(search) {
     level,
     surroundings: q.get('surroundings') === '1',
     el: q.get('el') || '',
+    // the source of the view Logic (src/logicDiff.mjs readSource): main, task:<id>, draft:<id>[@<version>]; '' the plan
+    src: q.get('src') || '',
   };
 }
 
@@ -1413,6 +1415,7 @@ export function writeState(search, state) {
   put('view', state.view, 'map');
   put('level', state.level, null);
   put('surroundings', state.scenario && state.surroundings ? 1 : '', '');
+  put('src', state.scenario ? state.src : '', '');
   q.delete('el');
   return '?' + q.toString();
 }

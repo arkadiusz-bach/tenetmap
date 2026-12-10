@@ -1701,6 +1701,23 @@ dialog.wide .taskeditor {
   margin-left: auto;
   font-size: 12px;
 }
+/* the view Logic of the task's branch (TEN-72) */
+.taskcode-logic {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12.5px;
+}
+.taskcode-logic .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.taskcode-logic-sc {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+}
 .taskcode-edit {
   display: flex;
   flex-direction: column;

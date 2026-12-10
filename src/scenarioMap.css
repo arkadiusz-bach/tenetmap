@@ -1240,3 +1240,202 @@ details.scm-sec > summary {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* The source of the view Logic and its diff (TEN-72): a strip above the canvas, and the marks of the nodes added,
+   removed, changed and moved to another line, in the colours of the marks of a draft (system.css .sys-chg). */
+:root {
+  --scm-redbg: #fbe0e4;
+}
+:root[data-theme='dark'] {
+  --scm-redbg: #552a33;
+}
+.scm-src {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.scm-src-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.scm-src-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.scm-src-task {
+  max-width: 320px;
+  font-size: 12.5px;
+}
+.scm-src-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scm-src-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  white-space: nowrap;
+}
+.scm-src-chip.task {
+  border-color: var(--sys-zal);
+  background: var(--sys-zalbg);
+}
+.scm-src-chip a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--sys-focus);
+}
+.scm-src-chip code {
+  font-size: 11.5px;
+}
+.scm-src-draft {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--sys-focus);
+}
+.scm-src-diff .sys-chg.zero {
+  opacity: 0.45;
+}
+.scm-src-walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.scm-ln.d-added rect,
+.scm-ln.d-added path:not(.scm-rake) {
+  fill: var(--sys-planbg);
+  stroke: var(--sys-plan);
+  stroke-width: 2.4;
+}
+.scm-ln.d-changed rect,
+.scm-ln.d-changed path:not(.scm-rake) {
+  fill: var(--sys-zalbg);
+  stroke: var(--sys-zal);
+  stroke-width: 2.4;
+}
+.scm-ln.d-removed rect,
+.scm-ln.d-removed path:not(.scm-rake) {
+  fill: var(--scm-redbg);
+  stroke: var(--sys-red);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 3;
+}
+.scm-ln.d-removed text {
+  text-decoration: line-through;
+  fill: var(--sys-red);
+}
+.scm-ln.d-added .scm-bar,
+.scm-ln.d-changed .scm-bar {
+  fill: var(--sys-plan);
+}
+.scm-ln.d-removed .scm-bar {
+  fill: var(--sys-red);
+  opacity: 0.6;
+}
+.scm-ln.picked.d-added rect,
+.scm-ln.picked.d-changed rect,
+.scm-ln.picked.d-removed rect,
+.scm-ln.picked.d-added path:not(.scm-rake),
+.scm-ln.picked.d-changed path:not(.scm-rake),
+.scm-ln.picked.d-removed path:not(.scm-rake) {
+  stroke-width: 3.4;
+}
+.scm-ledge.d-added path {
+  stroke: var(--sys-plan);
+  stroke-width: 2;
+}
+.scm-ledge.d-removed path {
+  stroke: var(--sys-red);
+  stroke-dasharray: 5 3;
+}
+.scm-codeline.d-added .scm-hit {
+  fill: var(--sys-planbg);
+}
+.scm-codeline.d-changed .scm-hit {
+  fill: var(--sys-zalbg);
+}
+.scm-codeline.d-removed .scm-hit {
+  fill: var(--scm-redbg);
+}
+.scm-codeline.d-removed .scm-codetext,
+.scm-codeline.d-removed .scm-codeno {
+  text-decoration: line-through;
+  fill: var(--sys-red);
+}
+.scm-codeline.d-moved .scm-codeno {
+  fill: var(--sys-zal);
+  font-weight: 700;
+}
+.scm-swim.d-added .scm-swim-head rect {
+  fill: var(--sys-planbg);
+}
+.scm-swim.d-removed .scm-swim-head rect {
+  fill: var(--scm-redbg);
+}
+.scm-swim.d-removed .scm-lane-name {
+  text-decoration: line-through;
+}
+.scm-dmark circle {
+  stroke: var(--sys-card);
+  stroke-width: 1.5;
+}
+.scm-dmark text {
+  font-size: 13px;
+  font-weight: 800;
+  fill: #fff;
+}
+.scm-dmark.d-added circle {
+  fill: var(--sys-plan);
+}
+.scm-dmark.d-changed circle {
+  fill: var(--sys-zal);
+}
+.scm-dmark.d-removed circle {
+  fill: var(--sys-red);
+}
+:root[data-theme='dark'] .scm-dmark text {
+  fill: #10161f;
+}
+.scm-gone {
+  text-decoration: line-through;
+  color: var(--sys-red);
+}
+.scm-dsec h4 .sys-chg {
+  font-size: 12px;
+}
+.scm-dline {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+.scm-dline del {
+  color: var(--sys-red);
+}
+.scm-dline ins {
+  color: var(--sys-plan);
+  text-decoration: none;
+}
+.scm-gh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 6px;
+  font-size: 12px;
+  color: var(--sys-focus);
+  overflow-wrap: anywhere;
+}

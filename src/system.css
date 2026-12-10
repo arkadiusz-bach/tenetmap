@@ -1635,3 +1635,33 @@ dialog.sys-edit p.sys-err {
 .sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
   display: none;
 }
+/* The logic and the code lines a draft changes, in the list of its changes (TEN-72): counts and a link, no JSON. */
+.sys-logic-change,
+.sys-parts-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.sys-chg.d-moved {
+  background: var(--soft);
+  color: var(--muted);
+}
+.sys-parts-row {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sys-parts-row del {
+  color: var(--sys-red);
+}
+.sys-parts-row ins {
+  color: var(--sys-plan);
+  text-decoration: none;
+}
+.sys-parts-row.d-added code {
+  color: var(--sys-plan);
+}
+.sys-parts-row.d-removed code {
+  color: var(--sys-red);
+  text-decoration: line-through;
+}

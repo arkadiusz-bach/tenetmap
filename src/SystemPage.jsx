@@ -3,7 +3,8 @@ import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
   Bot, Check, Download, GitPullRequest, History, Info, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
-import { t } from './i18n.mjs';
+import { t, tn } from './i18n.mjs';
+import { diffLogic, hasChanges, logicHref, partsLines } from './logicDiff.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
@@ -1677,8 +1678,50 @@ const shortValue = (v) => {
   return text.length > 160 ? text.slice(0, 159) + '…' : text;
 };
 
+// The logic of a scenario that a draft changes: the counts of its diff and a link to the view Logic that draws it
+// (TEN-72), instead of the JSON of the logic.
+function LogicChange({ pid, proposal, address, before, after }) {
+  const { counts } = diffLogic(before || null, after || null);
+  const href = proposal && address.startsWith('w-')
+    ? logicHref(pid, address.slice(2), { kind: 'draft', draft: proposal.id, version: proposal.version }) : null;
+  return (
+    <span className="sys-logic-change">
+      {['added', 'removed', 'changed', 'moved'].filter((k) => counts[k]).map((k) => (
+        <span key={k} className={'sys-chg d-' + k}>{LOGIC_COUNTS[k](counts[k])}</span>
+      ))}
+      {!hasChanges(counts) && !counts.moved && <span className="muted">{t('The same nodes')}</span>}
+      {href && <a href={href} onClick={(ev) => ev.stopPropagation()}>{t('Show the differences in Logic')}</a>}
+    </span>
+  );
+}
+const LOGIC_COUNTS = {
+  added: (n) => tn('+{count} node', '+{count} nodes', n),
+  removed: (n) => tn('−{count} node', '−{count} nodes', n),
+  changed: (n) => tn('~{count} node changed', '~{count} nodes changed', n),
+  moved: (n) => tn('{count} on another line', '{count} on other lines', n),
+};
+// The code items of a service whose lines or fields a draft changes, instead of the JSON of its parts.
+function PartsChange({ before, after }) {
+  const rows = partsLines(before, after);
+  if (!rows.length) return <span className="muted">—</span>;
+  const shown = rows.slice(0, 6);
+  return (
+    <span className="sys-parts-change">
+      {shown.map((r) => (
+        <span key={r.id + r.kind} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
+          <code>{r.id}</code>{' '}
+          {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
+          {r.before != null && r.after != null && r.before !== r.after ? <><del>{r.before}</del>→<ins>{r.after}</ins></> : null}
+          {r.kind === 'changed' ? ' ~' : ''}
+        </span>
+      ))}
+      {rows.length > shown.length && <span className="muted">{t('and {n} more', { n: rows.length - shown.length })}</span>}
+    </span>
+  );
+}
+
 // The changes of a draft to the System, by element, with before and after.
-function DraftChanges({ ix, changes, onPick }) {
+function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
   return (
     <table className="sys-table sys-changes">
@@ -1701,7 +1744,11 @@ function DraftChanges({ ix, changes, onPick }) {
                     {lines.map((l) => (
                       <React.Fragment key={l.field}>
                         <dt>{l.field}</dt>
-                        <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+                        <dd>
+                          {l.field === 'logic' ? <LogicChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
+                            : l.field === 'parts' ? <PartsChange before={l.before} after={l.after} />
+                            : <><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></>}
+                        </dd>
                       </React.Fragment>
                     ))}
                   </dl>
@@ -2089,7 +2136,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         : t('Drafts of the map that change the System and wait for a decision. Open one to see it on the diagrams.'),
       body: (
         <>
-          {p && <DraftChanges ix={ix} changes={data.changes || []} onPick={(address, page) => selectAt(address, page)} />}
+          {p && <DraftChanges ix={ix} changes={data.changes || []} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />}
           <div className="sys-sec"><h2>{t('Waiting for a decision')}</h2><span>{t('{count} drafts', { count: openDrafts.length })}</span></div>
           <table className="sys-table">
             <thead><tr><th>{t('Draft')}</th><th>{t('Author')}</th><th className="num">{t('Changes of the System')}</th><th>{t('State')}</th><th>{t('Updated')}</th></tr></thead>

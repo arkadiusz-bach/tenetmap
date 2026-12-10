@@ -146,6 +146,13 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
    bierze ostatnie). Limity: 300 MB archiwum, 2 GB po rozpakowaniu, 400 000 pozycji, 2 MiB na plik, trzy minuty. To samo
    daje `POST /api/logic` (`action: generate|check`) dla aplikacji, `GET /api/logic/runs?project=ID&task=ID` i w wierszu
    poleceń `tenetmap logic --task ID | --repo R --ref X [--include KATALOGI] [--check] [--dry-run] [--json]`.
+   Widok Logika czyta wynik przez `GET /api/projects/ID/units/logic?scenario=S&source=plan|main|task|draft`
+   (`&task=ID`, `&draft=ID&version=N`): Logikę scenariusza z tego źródła, Logikę, z którą się ją porównuje (gałąź
+   zadania z main, main i szkic z mapą), a dla każdego repozytorium ref, commit i ścieżki plików z adnotacjami. Widok
+   nakłada obie na diagram: węzły dodane, usunięte, zmienione i przesunięte na inną linię, każdy z linią na GitHubie
+   przy swoim commicie; adres trzyma źródło jako `src=main`, `src=task:ID` albo `src=draft:ID@N`. Panel zadania
+   otwiera go przyciskiem „Logika tej gałęzi”, a przegląd szkicu liczy zmienione węzły i prowadzi tam zamiast
+   pokazywać JSON.
 5. **Adnotowanie starego kodu.** Ta sama konwencja działa wstecz: agent dostaje scenariusz i jego wejście (handler,
    polecenie), idzie po wywołaniach, dopisuje adnotacje, uruchamia `logic_generate`, a właściciel sprawdza diagram obok
    kodu w widoku Logika (każdy węzeł pokazuje swój wiersz). Procedura:

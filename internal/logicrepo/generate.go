@@ -55,6 +55,8 @@ type Source struct {
 	Commit string `json:"commit,omitempty"`
 	Files  int    `json:"files"`
 	Task   bool   `json:"task_branch,omitempty"` // the ref is the task's branch
+	// Paths are the files with @logic read from this repository, so a line of the logic links to its repository.
+	Paths []string `json:"paths,omitempty"`
 }
 
 // token is the project's read-only GitHub token, "" without one.
@@ -232,6 +234,7 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 				continue
 			}
 			seen[f.Path] = s.Repo
+			s.Paths = append(s.Paths, f.Path)
 			files = append(files, f)
 		}
 		for p, b := range snap.Other {

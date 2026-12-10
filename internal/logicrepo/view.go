@@ -1,0 +1,240 @@
+package logicrepo
+
+import (
+	"context"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+)
+
+// ViewRequest asks for the logic of one scenario from one source, as the view Logic shows it (TEN-72):
+//
+//	plan   the logic in the accepted map
+//	main   the logic of the code on the main branches: the open draft logic_generate made without a task
+//	task   the logic of a task's branch (Task): the open draft logic_generate made for the task
+//	draft  the logic as one draft (Draft, Version: nil for its newest) would leave it, from a link of its review
+type ViewRequest struct {
+	ProjectID, Scenario, Source string
+	Task, Draft, Version        any
+}
+
+// Sources of the view Logic.
+var viewSources = map[string]bool{"plan": true, "main": true, "task": true, "draft": true}
+
+// View is the logic of a scenario from a source and the logic it is compared with (base): a task's branch with
+// main (the draft of main, or the map without one), main and a draft with the map. Each side names the repository,
+// ref and commit it was read at (sources, with the paths of the annotated files of each repository) and its draft.
+// choices are what the view can switch to: main when it was generated, and the tasks with an open draft of logic.
+func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
+	if !viewSources[r.Source] {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Unknown source of the logic: give plan, main, task or draft."))
+	}
+	if r.Scenario == "" {
+		return nil, apperr.Invalidf(i18n.T(ctx, "Give the scenario whose logic to read."))
+	}
+	unitsAnswer, err := store.Units(ctx, r.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	units, _ := unitsAnswer.Value("units").(py.Dict)
+	planLogic := scenarioLogic(units, r.Scenario)
+	all, err := store.Proposals(ctx, r.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := store.MapData(ctx, r.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	// The open drafts of logic_generate, newest first.
+	var open []py.Dict
+	for _, p := range store.Dicts(all) {
+		status := py.Str(p.Value("status"))
+		if (status == "pending" || status == "changes_requested") && p.Value("logic_source") != nil {
+			open = append(open, p)
+		}
+	}
+	plan := py.NewDict("source", "plan", "logic", planLogic, "sources", []any{})
+	side := func(source string, task any) (py.Dict, error) {
+		for _, p := range open {
+			if (task == nil && p.Value("task_id") == nil) || (task != nil && py.Equal(p.Value("task_id"), task)) {
+				return draftSide(ctx, r, source, p, nil)
+			}
+		}
+		return runSide(ctx, r, source, task, planLogic)
+	}
+	var shown, base py.Dict
+	switch r.Source {
+	case "plan":
+		shown = plan
+	case "main":
+		if shown, err = side("main", nil); err != nil {
+			return nil, err
+		}
+		base = plan
+	case "task":
+		if !py.Truthy(r.Task) {
+			return nil, apperr.Invalidf(i18n.T(ctx, "Give the task whose branch to read."))
+		}
+		task, err := store.Task(ctx, data, r.Task)
+		if err != nil {
+			return nil, err
+		}
+		if shown, err = side("task", task.Value("id")); err != nil {
+			return nil, err
+		}
+		main, err := side("main", nil)
+		if err != nil {
+			return nil, err
+		}
+		base = plan
+		if main.Value("logic") != nil {
+			base = main
+		}
+	case "draft":
+		p, err := store.Proposal(ctx, r.Draft, nil, false)
+		if err != nil {
+			return nil, err
+		}
+		if shown, err = draftSide(ctx, r, "draft", p, r.Version); err != nil {
+			return nil, err
+		}
+		base = plan
+	}
+	out := py.NewDict("project_id", r.ProjectID, "scenario", r.Scenario, "source", r.Source, "revision",
+		unitsAnswer.Value("revision"))
+	for _, key := range []string{"logic", "sources", "proposal", "task_id", "run", "note"} {
+		if v, ok := shown.Get(key); ok {
+			out.Set(key, v)
+		}
+	}
+	if base != nil {
+		out.Set("base", base)
+	}
+	// What the view can switch to.
+	tasks := []any{}
+	seen := map[string]bool{}
+	hasMain := false
+	for _, p := range open {
+		id := p.Value("task_id")
+		if id == nil {
+			hasMain = true
+			continue
+		}
+		if seen[py.Str(id)] {
+			continue
+		}
+		seen[py.Str(id)] = true
+		label := ""
+		if task, err := store.Task(ctx, data, id); err == nil {
+			label = store.Str(task, "label")
+		}
+		tasks = append(tasks, py.NewDict("task_id", id, "label", label, "proposal_id", p.Value("id"),
+			"version", p.Value("version")))
+	}
+	if !hasMain {
+		runs, err := Runs(ctx, r.ProjectID, nil, 20)
+		if err != nil {
+			return nil, err
+		}
+		for _, run := range store.Dicts(runs) {
+			if run.Value("task_id") == nil {
+				hasMain = true
+				break
+			}
+		}
+	}
+	out.Set("choices", py.NewDict("main", hasMain, "tasks", tasks))
+	return out, nil
+}
+
+// scenarioLogic is the logic of a scenario in a model, nil without one.
+func scenarioLogic(units py.Dict, id string) any {
+	for _, s := range store.Dicts(store.List(units, "scenarios")) {
+		if store.Str(s, "id") == id {
+			if v := s.Value("logic"); v != nil {
+				return ojson.Clone(v)
+			}
+		}
+	}
+	return nil
+}
+
+// draftSide is the logic of a scenario as a draft would leave it, with the sources it was generated from.
+func draftSide(ctx context.Context, r ViewRequest, source string, p py.Dict, version any) (py.Dict, error) {
+	answer, err := store.UnitsDraft(ctx, r.ProjectID, p.Value("id"), version)
+	if err != nil {
+		return nil, err
+	}
+	units, _ := answer.Value("units").(py.Dict)
+	summary, _ := answer.Value("proposal").(py.Dict)
+	versioned := p
+	if version != nil {
+		if v, err := store.Proposal(ctx, p.Value("id"), version, false); err == nil {
+			versioned = v
+		}
+	}
+	sources := versioned.Value("logic_source")
+	if sources == nil {
+		sources = []any{}
+	}
+	out := py.NewDict("source", source, "logic", scenarioLogic(units, r.Scenario), "sources", ojson.Clone(sources),
+		"proposal", py.NewDict("id", summary.Value("id"), "version", summary.Value("version"), "latest",
+			summary.Value("latest"), "status", summary.Value("status"), "author", summary.Value("author"),
+			"updated_at", summary.Value("updated_at")))
+	if task := p.Value("task_id"); task != nil {
+		out.Set("task_id", task)
+	}
+	return out, nil
+}
+
+// runSide is a source without an open draft: the last generation of main or of the task's branch says whether the
+// code has the logic of the map (unchanged), or why there is nothing to show.
+func runSide(ctx context.Context, r ViewRequest, source string, task, planLogic any) (py.Dict, error) {
+	out := py.NewDict("source", source, "logic", nil, "sources", []any{})
+	if task != nil {
+		out.Set("task_id", task)
+	}
+	runs, err := Runs(ctx, r.ProjectID, task, 20)
+	if err != nil {
+		return nil, err
+	}
+	var last py.Dict
+	for _, run := range store.Dicts(runs) {
+		if task != nil || run.Value("task_id") == nil {
+			last = run
+			break
+		}
+	}
+	if last == nil {
+		out.Set("note", i18n.T(ctx, "No logic was generated from this code yet. An agent runs logic_generate (with "+
+			"task_id for the branch of a task) or tenetmap logic."))
+		return out, nil
+	}
+	out.Set("sources", last.Value("sources"))
+	out.Set("run", py.NewDict("id", last.Value("id"), "status", last.Value("status"), "kind", last.Value("kind"),
+		"created_at", last.Value("created_at"), "proposal_id", last.Value("proposal_id")))
+	switch last.Value("status") {
+	case "unchanged":
+		out.Set("logic", planLogic)
+		out.Set("note", i18n.T(ctx, "The code gave the logic the map has."))
+	case "proposed":
+		// its draft is no longer open: approved, it is the map's logic now
+		if p, err := store.Proposal(ctx, last.Value("proposal_id"), nil, false); err == nil && p.Value("status") == "approved" {
+			out.Set("logic", planLogic)
+			out.Set("note", i18n.T(ctx, "The draft of the last generation was approved: the map has its logic."))
+		} else {
+			out.Set("note", i18n.T(ctx, "The draft of the last generation was rejected or withdrawn. Generate the logic again."))
+		}
+	case "failed":
+		out.Set("note", i18n.T(ctx, "The last generation found errors in the @logic annotations, so it made no draft. "+
+			"logic_check names them."))
+	default:
+		out.Set("note", i18n.T(ctx, "The last generation was a check or a dry run, which keep no logic. Generate it "+
+			"without dry_run."))
+	}
+	return out, nil
+}

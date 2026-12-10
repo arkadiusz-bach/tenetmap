@@ -1,0 +1,219 @@
+// The difference of two versions of a scenario's logic and its view (TEN-72): src/logicDiff.mjs and the view Logic
+// of src/ScenarioMapPage.jsx with a diff laid over the diagram.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { c4Index } from '../src/scenarioMap.mjs';
+import { logicLayout } from '../src/scenarioLogic.mjs';
+import {
+  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, partsLines, readSource, sourceOf, sourceQuery, writeSource,
+} from '../src/logicDiff.mjs';
+import { bundle } from './render.mjs';
+
+const units = JSON.parse(fs.readFileSync(new URL('../internal/store/pattern/units-sklep-testowy.json', import.meta.url)));
+const ix = c4Index(units);
+const order = units.scenarios.find((s) => s.id === 'zamowienie').logic;
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const labels = (diff, d) => diff.changes.filter((n) => n._d === d).map((n) => n.l || n.c);
+
+// The branch of a task as logic_generate reads it: a new check of the discount before loading the cart, the cart
+// check gone, the payment renamed, the lines below shifted by one, and a new error branch with its own end.
+function branch() {
+  const after = clone(order);
+  const nodes = after.nodes;
+  const at = nodes.findIndex((n) => n.l === 'Wczytaj koszyk');
+  for (const n of nodes.slice(at)) if (n.line && n.in === 'OrderService') n.line += 1;
+  nodes.splice(at, 0, { t: 'act', in: 'OrderService', l: 'Policz rabat', line: 34, code: 'd := discount(user)', s: [5] });
+  const cart = nodes.findIndex((n) => n.l === 'SELECT items FROM carts');
+  nodes.splice(cart, 1);
+  nodes.find((n) => n.l === 'Rozpocznij płatność').l = 'Rozpocznij płatność z rabatem';
+  const body = nodes.find((n) => n.c === 'ciało poprawne?');
+  body.br.push({ g: 'za duże', do: [{ t: 'end', in: 'OrderHandler', l: '413 Too Large', k: 'err', line: 30 }] });
+  return after;
+}
+
+test('the same logic has no difference; a branch names what it adds, removes, changes and moves', () => {
+  const same = diffLogic(order, clone(order));
+  assert.deepEqual(same.counts, { added: 0, removed: 0, changed: 0, moved: 0 });
+  assert.equal(hasChanges(same.counts), false);
+
+  const d = diffLogic(order, branch());
+  assert.deepEqual(labels(d, 'added'), ['413 Too Large', 'Policz rabat']);
+  assert.deepEqual(labels(d, 'removed'), ['SELECT items FROM carts']);
+  assert.deepEqual(labels(d, 'changed'), ['ciało poprawne?', 'Rozpocznij płatność z rabatem']);
+  const rename = d.changes.find((n) => n.l === 'Rozpocznij płatność z rabatem');
+  assert.deepEqual(rename._fields, [{ field: 'l', before: 'Rozpocznij płatność', after: 'Rozpocznij płatność z rabatem' }]);
+  assert.equal(rename._was.line, 65);
+  assert.deepEqual(d.changes.find((n) => n.c === 'ciało poprawne?')._fields, [{ field: 'br', before: undefined, after: 'za duże' }],
+    'a new branch is a change of its decision');
+  // the nodes of OrderService below the new action only moved a line
+  const moved = d.changes.filter((n) => n._d === 'moved');
+  assert.ok(moved.length >= 5 && moved.every((n) => n.line === n._was.line + 1), moved.map((n) => n.l || n.c).join(', '));
+  assert.equal(hasChanges(d.counts), true);
+  assert.equal(countsText(d.counts, { added: (n) => '+' + n, removed: (n) => '-' + n, changed: (n) => '~' + n, moved: (n) => n + 'm', none: () => '0' }),
+    '+2 · -1 · ~2 · ' + d.counts.moved + 'm');
+});
+
+test('the laid-over tree keeps every node of both versions in the order of the code', () => {
+  const after = branch();
+  const d = diffLogic(order, after);
+  const flat = (nodes, out = []) => {
+    for (const n of nodes || []) {
+      out.push(n);
+      flat(n.do, out);
+      for (const b of n.br || []) flat(b.do, out);
+    }
+    return out;
+  };
+  const merged = flat(d.logic.nodes);
+  assert.equal(merged.filter((n) => n._d !== 'removed').length, flat(after.nodes).length);
+  assert.equal(merged.filter((n) => n._d !== 'added').length, flat(order.nodes).length);
+  // the removed SELECT stands where it was: after loading the cart
+  const i = merged.findIndex((n) => n.l === 'SELECT items FROM carts');
+  assert.equal(merged[i - 1].l, 'Wczytaj koszyk');
+  assert.equal(merged[i]._d, 'removed');
+});
+
+test('the diagram draws the removed nodes, and an end only one version has does not cut the other one off', () => {
+  const lay = logicLayout(ix, diffLogic(order, branch()).logic);
+  const into = new Set(lay.edges.map((e) => e.to));
+  for (const n of lay.nodes) if (n.kind !== 'start' && n.kind !== 'frame') assert.ok(into.has(n.id), 'no line into ' + (n.src.l || n.src.c || n.kind));
+  assert.ok(lay.nodes.some((n) => n.src._d === 'removed' && n.src.l === 'SELECT items FROM carts'));
+  // an end that changed its text is one end that changed
+  const one = diffLogic({ nodes: [{ t: 'act', in: 'a', l: 'A' }, { t: 'end', in: 'a', l: 'stop', k: 'err' }] },
+    { nodes: [{ t: 'act', in: 'a', l: 'A' }, { t: 'end', in: 'a', l: 'ok', k: 'ok' }] });
+  assert.deepEqual(one.counts, { added: 0, removed: 0, changed: 1, moved: 0 });
+  // an end removed in the middle of a list: what came before it goes on to the nodes after it
+  const before = { lanes: [{ id: 'a' }, { id: 'b' }], nodes: [{ t: 'act', in: 'a', l: 'A' }, { t: 'end', in: 'b', l: 'stop', k: 'err' }] };
+  const now = { lanes: [{ id: 'a' }, { id: 'b' }], nodes: [{ t: 'act', in: 'a', l: 'A' }, { t: 'act', in: 'a', l: 'B' }, { t: 'end', in: 'a', l: 'ok', k: 'ok' }] };
+  const gone = logicLayout(ix, diffLogic(before, now).logic);
+  const byLabel = (l) => gone.nodes.find((n) => n.src.l === l);
+  assert.equal(byLabel('stop').src._d, 'removed');
+  assert.ok(gone.edges.some((e) => e.from === byLabel('A').id && e.to === byLabel('B').id), 'A goes on to B past the removed end');
+  // and the other way round: the removed nodes, their end too, and the new end after them are all reached
+  const back = logicLayout(ix, diffLogic(now, before).logic);
+  const at = (l) => back.nodes.find((n) => n.src.l === l);
+  assert.equal(at('stop').src._d, 'added');
+  assert.ok(back.edges.some((e) => e.to === at('B').id), 'the removed B is reached');
+  assert.ok(back.edges.some((e) => e.to === at('stop').id), 'the added end after the removed one is reached');
+});
+
+test('lanes only one version has are marked; a logic with no before is all added', () => {
+  const after = branch();
+  after.lanes.push({ id: 'Rabat', el: 'api/zam-svc#OrderService' });
+  const before = clone(order);
+  before.lanes.push({ id: 'Stary', n: 'Stary moduł' });
+  const d = diffLogic(before, after);
+  assert.equal(d.logic.lanes.find((l) => l.id === 'Rabat')._d, 'added');
+  assert.equal(d.logic.lanes.find((l) => l.id === 'Stary')._d, 'removed');
+  assert.equal(logicLayout(ix, d.logic).lanes.find((l) => l.id === 'Stary').d, 'removed');
+  const fresh = diffLogic(null, order);
+  assert.equal(fresh.counts.removed + fresh.counts.changed + fresh.counts.moved, 0);
+  assert.ok(fresh.counts.added > 30);
+});
+
+// The scenario of an order through two repositories: the page in the web and the API, each read at its own ref.
+const sources = [
+  { repo: 'anna/sklep-api', ref: 'claude/rabat', commit: '3'.repeat(40), task_branch: true, paths: ['api/orders/service.go', 'api/http/orders.go', 'api/store/repository.go'] },
+  { repo: 'anna/sklep-web', ref: 'main', commit: '2'.repeat(40), paths: ['web/src/pages/CheckoutPage.tsx'] },
+];
+
+test('a line links to GitHub in the repository and at the commit its file was read from', () => {
+  assert.equal(sourceOf(sources, 'web/src/pages/CheckoutPage.tsx').repo, 'anna/sklep-web');
+  assert.equal(sourceOf(sources, 'api/orders/service.go').ref, 'claude/rabat');
+  assert.equal(sourceOf(sources, 'nowhere.go'), null, 'two repositories and no path: no guess');
+  assert.equal(sourceOf([{ repo: 'anna/one', ref: 'main', commit: 'abc' }], 'x.go').repo, 'anna/one', 'one repository: its own');
+  assert.equal(lineURL(sources[0], 'api/orders/service.go', 34),
+    'https://github.com/anna/sklep-api/blob/' + '3'.repeat(40) + '/api/orders/service.go#L34');
+  assert.equal(lineURL({ repo: 'anna/x', ref: 'claude/a b' }, 'a b.go', 2), 'https://github.com/anna/x/blob/claude%2Fa%20b/a%20b.go#L2');
+  assert.equal(lineURL({ repo: 'javascript:alert(1)', commit: 'a' }, 'x', 1), null);
+  assert.equal(commitURL(sources[1]), 'https://github.com/anna/sklep-web/commit/' + '2'.repeat(40));
+});
+
+test('the source lives in the address as src, never as the app\'s own key task', () => {
+  for (const src of [{ kind: 'main' }, { kind: 'task', task: 'TEN-72' }, { kind: 'draft', draft: 'abc123', version: 2 }, { kind: 'draft', draft: 'abc', version: null }]) {
+    assert.deepEqual(readSource(writeSource(src)), src);
+  }
+  assert.deepEqual(readSource(''), { kind: 'plan' });
+  assert.deepEqual(readSource('nonsense'), { kind: 'plan' });
+  assert.equal(writeSource({ kind: 'plan' }), '');
+  assert.equal(sourceQuery('zamowienie', { kind: 'task', task: 'TEN-7' }), 'scenario=zamowienie&source=task&task=TEN-7');
+  assert.equal(sourceQuery('z', { kind: 'draft', draft: 'd1', version: 3 }), 'scenario=z&source=draft&draft=d1&version=3');
+  const href = new URLSearchParams(logicHref('tenetmap', 'podjecie', { kind: 'task', task: 'TEN-72' }).slice(2));
+  assert.deepEqual(Object.fromEntries(href), { project: 'tenetmap', page: 'system', scenario: 'podjecie', level: 'code', view: 'logic', src: 'task:TEN-72' });
+});
+
+test('the code items of a service a draft changes: lines that moved, fields that changed, added and removed', () => {
+  const before = [{ id: 'api', code: [{ id: 'A', line: 3, m: [{ n: 'Run', line: 5 }] }, { id: 'B', line: 9 }, { id: 'C', line: 1 }] }];
+  const after = [{ id: 'api', code: [{ id: 'A', line: 4, m: [{ n: 'Run', line: 6 }] }, { id: 'B', line: 9, file: 'b.go' }, { id: 'D', line: 2 }] }];
+  assert.deepEqual(partsLines(before, after), [
+    { id: 'A', kind: 'line', before: 3, after: 4 },
+    { id: 'B', kind: 'changed', before: 9, after: 9 },
+    { id: 'D', kind: 'added', before: null, after: 2 },
+    { id: 'C', kind: 'removed', before: 1, after: null },
+  ]);
+});
+
+// ---- the view, rendered
+
+let parts;
+const load = async () => (parts ??= await bundle(`
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { LogicCanvas, LogicPanel, LogicSourceBar } from './src/ScenarioMapPage.jsx';
+export { React, renderToStaticMarkup, LogicCanvas, LogicPanel, LogicSourceBar };
+`));
+
+test('the diagram marks the added, removed and changed nodes, their lines of code and their arrows', async () => {
+  const { React, renderToStaticMarkup, LogicCanvas } = await load();
+  const d = diffLogic(order, branch());
+  const lay = logicLayout(ix, d.logic);
+  const sc = units.scenarios.find((s) => s.id === 'zamowienie');
+  const html = renderToStaticMarkup(React.createElement(LogicCanvas, { ix, lay, sc, variant: 'main', current: null, picked: null,
+    onNode() {}, onElement() {}, onClear() {}, holdView: { current: false }, full: false, setFull() {} }));
+  const count = (re) => (html.match(re) || []).length;
+  assert.equal(count(/class="scm-ln scm-ln-[a-z]+ (?:dim )?d-added/g), 2);
+  assert.equal(count(/class="scm-ln scm-ln-[a-z]+ (?:dim )?d-removed/g), 1);
+  assert.equal(count(/class="scm-ln scm-ln-[a-z]+ (?:dim )?d-changed/g), 2);
+  assert.equal(count(/class="scm-dmark d-(?:added|removed|changed)"/g), 5, 'a sign beside each, not only a colour');
+  assert.ok(html.includes('class="scm-codeline d-removed'), 'the removed line of code stays, struck through');
+  assert.ok(/class="scm-ledge[^"]* d-added"/.test(html) && /class="scm-ledge[^"]* d-removed"/.test(html));
+});
+
+test('the bar names each repository with its ref and commit, what it compares with and the counts', async () => {
+  const { React, renderToStaticMarkup, LogicSourceBar } = await load();
+  const d = diffLogic(order, branch());
+  const lay = logicLayout(ix, d.logic);
+  const data = {
+    logic: branch(), sources, task_id: 'TEN-7', proposal: { id: 'p1', version: 2 },
+    base: { source: 'main', logic: order, sources: [{ ...sources[0], ref: 'main', commit: '1'.repeat(40), task_branch: undefined }, sources[1]] },
+    choices: { main: true, tasks: [{ task_id: 'TEN-7', label: 'Rabat' }] },
+  };
+  const html = renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source: { kind: 'task', task: 'TEN-7' },
+    fetched: { data, loading: false, error: '' }, diff: d, lay, onSource() {}, onPick() {}, picked: null }));
+  assert.ok(html.includes('anna/sklep-api') && html.includes('<b>claude/rabat</b>') && html.includes('3333333'));
+  assert.ok(html.includes('anna/sklep-web') && html.includes('<b>main</b>') && html.includes('2222222'));
+  assert.ok(html.includes('class="scm-src-chip task"'), 'the task\'s branch stands out');
+  assert.ok(html.includes('1111111'), 'main is read at its own commit');
+  assert.ok(html.includes('TEN-7 · Rabat'));
+  assert.ok(html.includes('href="/?project=sklep&amp;proposal=p1"'));
+  assert.match(html, /d-added">.*?2 added/);
+  assert.match(html, /d-removed">.*?1 removed/);
+  assert.match(html, /<span>–\/5<\/span>/, 'five changes to walk, none chosen');
+});
+
+test('the panel of a changed node compares its fields and links its line on GitHub, before and after', async () => {
+  const { React, renderToStaticMarkup, LogicPanel } = await load();
+  const d = diffLogic(order, branch());
+  const lay = logicLayout(ix, d.logic);
+  const sc = units.scenarios.find((s) => s.id === 'zamowienie');
+  const node = lay.nodes.find((n) => n.src.l === 'Rozpocznij płatność z rabatem');
+  const base = [{ ...sources[0], ref: 'main', commit: '1'.repeat(40) }, sources[1]];
+  const html = renderToStaticMarkup(React.createElement(LogicPanel, { ix, sc, lay, id: node.id, onStep() {}, onElement() {}, sources, baseSources: base }));
+  assert.ok(html.includes('<del>Rozpocznij płatność</del> <ins>Rozpocznij płatność z rabatem</ins>'));
+  assert.ok(html.includes('https://github.com/anna/sklep-api/blob/' + '3'.repeat(40) + '/api/orders/service.go#L66'), 'after: the branch');
+  assert.ok(html.includes('https://github.com/anna/sklep-api/blob/' + '1'.repeat(40) + '/api/orders/service.go#L65'), 'before: main');
+  const gone = lay.nodes.find((n) => n.src.l === 'SELECT items FROM carts');
+  const removed = renderToStaticMarkup(React.createElement(LogicPanel, { ix, sc, lay, id: gone.id, onStep() {}, onElement() {}, sources, baseSources: base }));
+  assert.ok(removed.includes('scm-gone') && removed.includes('/blob/' + '1'.repeat(40) + '/'), 'a removed node links to the commit it was in');
+});

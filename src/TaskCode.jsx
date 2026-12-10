@@ -1,8 +1,45 @@
 import React, { useEffect, useState } from 'react';
-import { GitBranch, GitCommitHorizontal, Plus, Trash2 } from 'lucide-react';
+import { GitBranch, GitCommitHorizontal, Plus, Trash2, Workflow } from 'lucide-react';
 import { t } from './i18n.mjs';
 import { api } from './request.mjs';
 import { codeLinks, codeRefValues } from './taskCode.mjs';
+import { logicHref } from './logicDiff.mjs';
+
+// "Logic of this branch": the view Logic of the scenarios that the last generation from the task's branch changed
+// (logic_generate with task_id), compared with main (TEN-72). Without a generation it says how to make one.
+export function BranchLogic({ task, projectId }) {
+  const [scenarios, setScenarios] = useState(null);
+  useEffect(() => {
+    let current = true;
+    api('/api/logic/runs?' + new URLSearchParams({ project: projectId, task: task.id })).then(
+      (data) => {
+        const run = (data.runs || []).find((r) => r.changed) || (data.runs || [])[0];
+        if (current) setScenarios(run?.changed ? String(run.changed).split(',').filter(Boolean) : []);
+      },
+      () => current && setScenarios([]),
+    );
+    return () => { current = false; };
+  }, [projectId, task.id]);
+  if (scenarios === null) return null;
+  const src = { kind: 'task', task: task.id };
+  if (!scenarios.length) {
+    return (
+      <span className="taskcode-logic muted" title={t('An agent generates it after a push: logic_generate with task_id, or tenetmap logic --task.')}>
+        <Workflow size={13} aria-hidden="true" /> {t('No logic generated from this branch yet')}
+      </span>
+    );
+  }
+  return (
+    <span className="taskcode-logic">
+      <a className="btn small" href={logicHref(projectId, scenarios[0], src)}>
+        <Workflow size={13} aria-hidden="true" /> {t('Logic of this branch')}
+      </a>
+      {scenarios.length > 1 && scenarios.map((id) => (
+        <a key={id} className="taskcode-logic-sc" href={logicHref(projectId, id, src)}>{id}</a>
+      ))}
+    </span>
+  );
+}
 
 // The code of a task in its panel: "repo · branch · commit" for each repository the task changes, linked to GitHub,
 // or that the task changes nothing in a repository. The owner changes it here (onSave: the values of an edit,
@@ -100,6 +137,7 @@ export default function TaskCode({ task, projectId, busy, onSave }) {
   return (
     <div className="cu-prop-val taskcode">
       {body}
+      {refs.length > 0 && <BranchLogic task={task} projectId={projectId} />}
       {onSave && (
         <button type="button" className="cu-ghostbtn taskcode-change" disabled={busy} onClick={open}>
           {t('Edit')}
