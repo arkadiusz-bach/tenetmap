@@ -263,7 +263,15 @@ test('the bar has no tabs: the tasks by title with counts, one line on the plan,
   const same = render({ kind: 'main' }, null, { inCode: true, planned: true, counts: { added: 0, removed: 0, changed: 0, moved: 0 } });
   assert.ok(same.includes('The code matches the plan.') && !same.includes('Show the plan'), 'one line, nothing to show');
   const differs = render({ kind: 'main' }, null, { inCode: true, planned: true, counts: { added: 2, removed: 0, changed: 1, moved: 0 } });
-  assert.ok(differs.includes('The plan differs from the code: 2 added, 1 changed.') && differs.includes('Show the plan'));
+  const text = (h) => h.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '');
+  assert.ok(text(differs).includes('The plan of the System differs from the code of main: 2 added, 1 changed.') && differs.includes('Show the plan'));
+  const withPlan = renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source: { kind: 'main' },
+    fetched: { data: { logic: order, sources: [{ repo: 'a/b', ref: 'main', commit: '1'.repeat(40) }] }, loading: false },
+    tasksData: { data: { tasks: [{ task_id: 'SKL-1', kind: 'code', logic: branch(), plan_logic: order, plan_proposal: { status: 'approved' }, sources }] } },
+    diff: null, lay: null, planLine: { inCode: true, planned: true, counts: { added: 1, removed: 3, changed: 1, moved: 0 } },
+    onSource() {}, onPick() {}, picked: null }));
+  assert.ok(text(withPlan).includes('The approved plan of the task SKL-1 differs from the code of main: 1 added, 3 removed, 1 changed.'),
+    'the line names the task whose plan it is');
   const planned = render({ kind: 'main' }, null, { inCode: false, planned: true, counts: { added: 5, removed: 0, changed: 0, moved: 0 } });
   assert.ok(planned.includes('Not in the code yet') && planned.includes('Show the plan'));
   assert.ok(render({ kind: 'plan' }, null, { inCode: false, planned: true, counts: null }).includes('Hide the plan'));

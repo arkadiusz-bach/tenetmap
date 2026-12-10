@@ -449,7 +449,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
             <LogicSourceBar pid={pid} source={source} fetched={fetched} tasksData={tasksData} taskCounts={taskCounts}
               planLine={planLine} diff={diff} lay={logicLay} taskView={state.tv}
               onTaskView={(tv) => { update({ tv }); setPicked(null); }}
-              onSource={(next) => { update({ src: writeSource(next), tv: '' }); setPicked(null); }}
+              onSource={(next, tv = '') => { update({ src: writeSource(next), tv }); setPicked(null); }}
               onPick={(id) => { hidden.current = null; setPicked('logic:' + id); setTab('details'); setPanel(true); }}
               picked={pickedLogic(picked)} />
           )}
@@ -1753,6 +1753,9 @@ function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openT
 // ones laid over the code (TEN-72), and one line on the plan, which differs from the code only where a task plans
 // what the code does not have yet, with a button that lays it over the code. The repositories, branches and commits
 // are in the details, not in the way.
+// The ref of main the view Code reads (the first source of main's logic), 'main' when it says none.
+const mainRefOf = (tasksData) => (tasksData?.data?.sources || []).map((s) => s.ref).find(Boolean) || 'main';
+
 export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked, taskView = '', onTaskView = () => {} }) {
   const data = fetched.data;
   const all = tasksData?.data?.tasks || [];
@@ -1790,14 +1793,18 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
         )}
         {fetched.loading && <span className="muted">{t('Loading…')}</span>}
       </div>
-      {planLine && <PlanLine line={planLine} shown={source.kind === 'plan'} onSource={onSource} />}
+      {planLine && <PlanLine line={planLine} shown={source.kind === 'plan'} onSource={onSource}
+        pinned={all.filter((x) => x.plan_logic && (x.plan_proposal?.status || 'approved') === 'approved')}
+        mainRef={(data?.sources || []).map((s) => s.ref).find(Boolean) || 'main'} />}
       {diff && (
         <div className="scm-src-row scm-src-diff">
           <span className="scm-src-label">
-            {source.kind === 'tasks' ? (both && taskView === 'diff' ? t('The code of {task} against its plan', { task: both.task_id })
+            {source.kind === 'tasks' ? (both && taskView === 'diff' ? t('The code of the branch {branch} against the plan of {task}', { task: both.task_id, branch: taskStage(both).branch || '?' })
               : both && taskView === 'plan' ? t('What the plan of {task} changes', { task: both.task_id })
               : chosenTasks.length === 1 && chosenTasks[0].kind === 'plan' ? t('What the plan of {task} changes', { task: chosenTasks[0].task_id })
-              : t('Changes of {tasks} over the code', { tasks: chosen.join(', ') }))
+              : chosenTasks.length === 1 && taskStage(chosenTasks[0]).branch
+                ? t('The code of the branch {branch} against {ref}', { branch: taskStage(chosenTasks[0]).branch, ref: mainRefOf(tasksData) })
+                : t('Changes of {tasks} over the code of {ref}', { tasks: chosen.join(', '), ref: mainRefOf(tasksData) }))
               : source.kind === 'plan' ? t('The plan over the code') : t('Compared with the plan')}
           </span>
           {['added', 'removed', 'changed'].map((k) => (
@@ -1849,9 +1856,21 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
 
 // The one line on the plan above main's code: the scenario is only planned, the plan differs from the code (with its
 // counts), or the code matches it; the button lays the plan over the code and takes it away.
-function PlanLine({ line, shown, onSource }) {
+// The plan of the System holds the approved plans of open tasks (TEN-72), so the line names them, with a link that
+// shows the task's plan, and says the code is main's.
+function PlanLine({ line, shown, onSource, pinned = [], mainRef = 'main' }) {
   const counts = line.counts;
   const differs = counts && hasChanges(counts);
+  const ids = pinned.map((x) => String(x.task_id));
+  const what = ids.length
+    ? <>{tn('The approved plan of the task', 'The approved plans of the tasks', ids.length)}{' '}
+      {ids.map((id, i) => (
+        <React.Fragment key={id}>{i > 0 && ', '}
+          <button type="button" className="linklike" title={t('Show the plan of {task}', { task: id })}
+            onClick={() => onSource({ kind: 'tasks', tasks: [id] }, ids.length === 1 ? 'plan' : '')}>{id}</button>
+        </React.Fragment>
+      ))}</>
+    : t('The plan of the System');
   const toggle = (
     <button type="button" className="linklike" onClick={() => onSource({ kind: shown ? 'main' : 'plan' })}>
       {shown ? t('Hide the plan') : t('Show the plan')}
@@ -1861,7 +1880,7 @@ function PlanLine({ line, shown, onSource }) {
   return (
     <div className="scm-src-row muted scm-src-plan">
       {!line.inCode ? <span>{t('Not in the code yet: this scenario is only planned.')}</span>
-        : differs ? <span>{t('The plan differs from the code: {counts}.', { counts: ['added', 'removed', 'changed'].filter((k) => counts[k]).map((k) => DIFF_NAMES[k](counts[k])).join(', ') })}</span>
+        : differs ? <span>{what}{' '}{t('differs from the code of {ref}: {counts}.', { ref: mainRef, counts: ['added', 'removed', 'changed'].filter((k) => counts[k]).map((k) => DIFF_NAMES[k](counts[k])).join(', ') })}</span>
         : <span>{t('The code matches the plan.')}</span>}
       {(differs || !line.inCode || shown) && toggle}
     </div>
