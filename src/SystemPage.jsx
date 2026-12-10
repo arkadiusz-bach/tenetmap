@@ -9,7 +9,7 @@ import { statusName } from './tasks/status.mjs';
 import { diffLogic, draftStage, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
 import { stepsChange } from './mapDraft.mjs';
 import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
-import { refreshLogicChanges } from './logicSignals.mjs';
+import { conflictSteps, refreshLogicChanges, useLogicChanges } from './logicSignals.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
@@ -1641,7 +1641,7 @@ export function DraftPreviewLabel({ pid, data, setDraft }) {
 }
 
 /** The decision on a draft, on its own page under its changes: approve, request changes or reject, and its version. */
-export function DraftDecision({ pid, data, draft, setDraft }) {
+export function DraftDecision({ pid, data, draft, setDraft, held = false }) {
   const p = data.proposal;
   const [feedback, setFeedback] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -1698,7 +1698,9 @@ export function DraftDecision({ pid, data, draft, setDraft }) {
                   {t('I understand that approval changes the binding assumptions ({count}). Agents will get the new version.', { count: rules })}
                 </label>
               )}
-              <button type="button" className="btn small primary" disabled={busy || (rules > 0 && !confirm)} onClick={() => decide('approve')}>
+              <button type="button" className="btn small primary" disabled={busy || held || (rules > 0 && !confirm)}
+                title={held ? t('Approve waits until the task builds its plan again on the logic of main.') : undefined}
+                onClick={() => decide('approve')}>
                 <Check size={14} /> {t('Approve version {version}', { version: p.version })}
               </button>
             </>
@@ -1919,6 +1921,7 @@ export function TaskDraft({ pid, task, found }) {
     }, (e) => current && setRead({ error: e.message }));
     return () => { current = false; };
   }, [pid, id, version, found?.version, again]);
+  const work = useLogicChanges(pid).work;
   if (!found) return null;
   const data = read?.data?.proposal?.id === id ? read.data : null;
   const logic = Boolean(found.logic_source);
@@ -1926,6 +1929,9 @@ export function TaskDraft({ pid, task, found }) {
   // the nodes of the Logic it adds, changes and removes, as the task's card counts them
   const counts = { added: 0, changed: 0, removed: 0 };
   for (const sc of found.scenarios || []) for (const k of Object.keys(counts)) counts[k] += sc[k] || 0;
+  // a conflict with main holds the draft (TEN-103): of this plan, or of the task's code while its plan is held
+  const held = (work.get(String(task.id))?.conflicts || [])
+    .filter((c) => c.main && (logic || c.proposal === id));
   return (
     <section className="tld" aria-label={logic ? t('Change of the Logic') : t('Draft of the task')}>
       <div className="tld-head">
@@ -1947,10 +1953,35 @@ export function TaskDraft({ pid, task, found }) {
       {logic && decidable && (
         <p className="tld-note muted">{t('Approving it changes nothing now: the plan takes the logic from main after the merge.')}</p>
       )}
+      {held.map((c, i) => (
+        <p key={'held' + i} className="tld-note tld-conflict" role="status">
+          {t('Conflict with main in {scenario}: {steps}.', { scenario: c.scenario_label, steps: conflictSteps(c) })}{' '}
+          {t('Approve waits until the task builds its plan again on the logic of main.')}
+        </p>
+      ))}
+      {found.elsewhere?.length > 0 && (
+        <p className="tld-note tld-elsewhere" role="status">
+          {t('The same steps run in other scenarios too, so this change reaches them:')}{' '}
+          {found.elsewhere.map((e, i) => (
+            <React.Fragment key={e.id}>
+              {i > 0 && ', '}
+              <a href={'/?' + new URLSearchParams({ project: pid, page: 'system', scenario: e.id, level: 'code', view: 'logic' })}
+                title={(e.steps || []).join(', ')}>{e.label}</a>
+              {e.steps?.length > 0 && <small> ({e.steps.join(', ')})</small>}
+            </React.Fragment>
+          ))}
+        </p>
+      )}
+      {found.conflicts?.length > 0 && (
+        <p className="tld-note tld-conflict" role="status">
+          {t('Changed in the System since this draft was written, so kept as they are now, not overwritten:')}{' '}
+          {found.conflicts.map((c) => c.label || c.id).join(', ')}
+        </p>
+      )}
       {read?.error && <p className="sys-err">{read.error}</p>}
       {data && <DraftChanges ix={indexUnits(data.units || {})} changes={data.changes || []} pid={pid} proposal={data.proposal} />}
       {data && decidable && (
-        <DraftDecision pid={pid} data={data} draft={{ pid, id, version }}
+        <DraftDecision pid={pid} data={data} draft={{ pid, id, version }} held={held.length > 0}
           setDraft={(next) => {
             if (next) {
               setVersion(next.version || null);
