@@ -18,7 +18,8 @@ web/app.css.LEGAL.txt
 web/chunks/
 **/testdata/
 **/*_test.go
-# the shared tables the frontend tests read (tests/systemStates.test.mjs)
+# the shared tables the frontend tests read (tests/systemStates.test.mjs, tests/logicDiff.test.mjs)
 !internal/store/testdata/unit-states.json
 !internal/store/testdata/unit-states-tree.json
 !internal/store/testdata/units-tenetmap.json
+!internal/store/testdata/logic-diff.json
