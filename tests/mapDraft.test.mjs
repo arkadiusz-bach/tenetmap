@@ -9,9 +9,10 @@ const load = async () => (parts ??= await bundle(`
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MapDraftBar } from './src/ScenarioMapPage.jsx';
-import { DraftDecision, DraftPreviewLabel, draftCounts, draftKinds } from './src/SystemPage.jsx';
+import { DraftDecision, DraftPreviewLabel, draftCounts, draftKinds, inTask, taskLogicDraft } from './src/SystemPage.jsx';
+import { draftOfTask } from './src/inbox.mjs';
 import InboxPage, { DraftFacts } from './src/InboxPage.jsx';
-export { React, renderToStaticMarkup, MapDraftBar, DraftDecision, DraftPreviewLabel, draftCounts, draftKinds, InboxPage, DraftFacts };
+export { React, renderToStaticMarkup, MapDraftBar, DraftDecision, DraftPreviewLabel, draftCounts, draftKinds, InboxPage, DraftFacts, inTask, taskLogicDraft, draftOfTask };
 `));
 
 const proposal = (over = {}) => ({
@@ -70,4 +71,25 @@ test('the inbox names what a draft changes, its task and size, and leads to its 
     busy: false, request() {}, onOpen() {} }));
   assert.ok(page.includes('Open the draft and decide') && !page.includes('Nowe'), 'opened on Drafts, without the task in Triage');
   assert.ok(!page.includes('Approve'), 'no decision in the row');
+});
+
+test('the logic of a task is its draft, decided in the task window; the inbox opens the task', async () => {
+  const { React, renderToStaticMarkup, InboxPage, DraftPreviewLabel, inTask, taskLogicDraft, draftOfTask } = await load();
+  const drafts = [
+    { id: 'm', logic_source: [{ repo: 'a/b' }] },
+    { id: 'r', logic_source: [{ repo: 'a/b' }], task_id: 'SKL-1', logic_ref: 'a/b@x' },
+    { id: 'e', task_id: 'SKL-1' },
+    { id: 'b', logic_source: [{ repo: 'a/b' }], task_id: 'SKL-1' },
+  ];
+  assert.equal(taskLogicDraft(drafts, 'SKL-1')?.id, 'b', 'the branch, not another ref or a change of elements');
+  assert.equal(taskLogicDraft(drafts, 'SKL-2'), null);
+  assert.deepEqual(drafts.map(inTask), [false, false, false, true]);
+  const label = renderToStaticMarkup(React.createElement(DraftPreviewLabel, { pid: 'shop',
+    data: { proposal: proposal({ logic_source: [{ repo: 'a/b' }], task_id: 'SKL-1' }) }, setDraft() {} }));
+  assert.ok(label.includes('page=board') && label.includes('task=SKL-1') && !label.includes('#proposals'), 'the label leads to the task');
+  const item = { kind: 'draft', id: 'b', project_id: 'shop', label: 'Logika', draft_kinds: ['logic'], task_id: 'SKL-1', in_task: true };
+  assert.ok(draftOfTask(item) && !draftOfTask({ ...item, in_task: undefined }));
+  const page = renderToStaticMarkup(React.createElement(InboxPage, { inbox: { items: [item], counts: { shop: 1 }, total: 1 },
+    current: 'shop', kind: 'draft', busy: false, request() {}, onOpen() {} }));
+  assert.ok(page.includes('Open the task and decide') && !page.includes('Open the draft and decide'));
 });

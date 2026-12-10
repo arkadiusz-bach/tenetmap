@@ -32,6 +32,7 @@ import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
+import { TaskLogicDraft } from './SystemPage.jsx';
 import PullRequests from './PullRequests.jsx';
 import TaskCode from './TaskCode.jsx';
 import { resultPullShown } from './pulls.mjs';
@@ -770,6 +771,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
           </div>
         )}
         <TaskProposals task={task} busy={busy} request={request} />
+        <TaskLogicDraft pid={project.id} task={task} />
 
         <section className="cu-section">
           {editingDesc ? (

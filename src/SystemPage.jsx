@@ -120,10 +120,21 @@ export function useUnits(pid) {
   return { ...entry, ix, reload: () => loadUnits(key, url) };
 }
 
-// The open drafts of the map that change the System, read again every half minute.
+// The open drafts that change the System, read again every half minute.
 const drafts = new Map();
 const draftReaders = new Map();
-function useDrafts(pid) {
+/** Reads the open drafts of a project again now, after a decision on one of them. */
+export function refreshDrafts(pid) {
+  draftReaders.get(pid)?.();
+}
+/** A task's open draft of logic from its branch (TEN-72): a generation for the task, not one of another ref. */
+export function taskLogicDraft(list, taskId) {
+  return (list || []).find((d) => d.logic_source && !d.logic_ref && d.task_id != null && String(d.task_id) === String(taskId)) || null;
+}
+/** Whether a draft is a task's logic, which is decided in the task's window and has no page of its own. */
+export const inTask = (p) => Boolean(p?.logic_source && !p.logic_ref && p.task_id != null);
+const taskHref = (pid, taskId) => '/?' + new URLSearchParams({ project: pid, page: 'board', task: String(taskId) });
+export function useDrafts(pid) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!pid) return undefined;
@@ -1598,7 +1609,8 @@ export function draftCounts(changes = []) {
 export function DraftPreviewLabel({ pid, data, setDraft }) {
   const p = data?.proposal;
   if (!p) return null;
-  const href = '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#proposals';
+  // a task's logic is decided in the task's window; any other draft on its own page
+  const href = inTask(p) ? taskHref(pid, p.task_id) : '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#proposals';
   return (
     <div className="sys-draft-label" role="status">
       <GitPullRequest size={13} aria-hidden="true" />
@@ -1791,7 +1803,7 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
           // An assumption of the project opens in its own panel on the Assumptions page.
           const rule = c.type === 'assumption' && c.change !== 'removed';
           const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
-          const pick = rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
+          const pick = !onPick ? null : rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
           return (
             <tr key={c.kind + c.address} className={'d-row d-' + c.change + (pick ? ' clk' : '')} onClick={() => pick && pick()}>
               <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
@@ -1819,6 +1831,61 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
         })}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * A task's draft of logic in the task's window (TEN-72): what the code of its branch changes in the System, with the
+ * links to the view Code, and the decision once the task waits for review. Before that the draft is a preview that
+ * the server refreshes after each push. Nothing without an open draft of the task.
+ */
+export function TaskLogicDraft({ pid, task }) {
+  const found = taskLogicDraft(useDrafts(pid), task.id);
+  const [version, setVersion] = useState(null);
+  const [read, setRead] = useState(null);
+  const [again, setAgain] = useState(0);
+  const id = found?.id;
+  useEffect(() => {
+    if (!id) return undefined;
+    let current = true;
+    const q = new URLSearchParams({ draft: id, ...(version ? { version } : {}) });
+    fetch(unitsURL(pid) + '?' + q).then(async (res) => {
+      const data = await res.json();
+      if (current) setRead(res.ok ? { data } : { error: data.error || t('Connection error.') });
+    }, (e) => current && setRead({ error: e.message }));
+    return () => { current = false; };
+  }, [pid, id, version, found?.version, again]);
+  if (!found) return null;
+  const data = read?.data?.proposal?.id === id ? read.data : null;
+  const decidable = task.status === 'review' || task.status === 'done' || task.status === 'canceled';
+  const counts = draftCounts(data?.changes || []);
+  return (
+    <section className="tld" aria-label={t('Change of the Logic')}>
+      <div className="tld-head">
+        <h4><GitPullRequest size={14} aria-hidden="true" /> {t('Change of the Logic from the branch')}</h4>
+        {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
+        {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
+        {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+        <span className="sys-draft-meta">{t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString()}</span>
+      </div>
+      {!decidable && (
+        <p className="tld-note muted">{t('A preview: the server refreshes it after each push. You decide it once the task waits for review.')}</p>
+      )}
+      {read?.error && <p className="sys-err">{read.error}</p>}
+      {data && <DraftChanges ix={indexUnits(data.units || {})} changes={data.changes || []} pid={pid} proposal={data.proposal} />}
+      {data && decidable && (
+        <DraftDecision pid={pid} data={data} draft={{ pid, id, version }}
+          setDraft={(next) => {
+            if (next) {
+              setVersion(next.version || null);
+              setAgain((n) => n + 1);
+            } else {
+              setVersion(null);
+              refreshDrafts(pid);
+            }
+          }} />
+      )}
+    </section>
   );
 }
 
@@ -2191,7 +2258,23 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     const counts = draftCounts(changes);
     // One draft: its whole title, its kind and counts, its changes and the decision under them. Without one: the
     // drafts that wait for a decision.
-    pg = p ? {
+    const owner = inTask(p) ? (tasks || []).find((task) => String(task.id) === String(p.task_id)) : null;
+    pg = p && inTask(p) ? {
+      title: t('Draft: {reason}', { reason: p.reason }),
+      lead: (
+        <span className="sys-draft-head">
+          {t('This draft is the logic of task {task}: it is decided in the window of the task.', { task: p.task_id })}
+          {owner && onOpenTask && (
+            <button type="button" className="btn small primary" onClick={() => { setDraft(null); onOpenTask(owner); }}>
+              {t('Open the task')}
+            </button>
+          )}
+        </span>
+      ),
+      body: null,
+      steps: [],
+      page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
+    } : p ? {
       title: t('Draft: {reason}', { reason: p.reason }),
       lead: (
         <span className="sys-draft-head">
@@ -2233,7 +2316,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             <thead><tr><th>{t('Draft')}</th><th>{t('Author')}</th><th className="num">{t('Changes of the System')}</th><th>{t('State')}</th><th>{t('Updated')}</th></tr></thead>
             <tbody>
               {openDrafts.map((d) => (
-                <tr key={d.id} className="clk" onClick={() => setDraft({ pid, id: d.id, version: null })}>
+                <tr key={d.id} className="clk" onClick={() => {
+                  const owner = inTask(d) && (tasks || []).find((task) => String(task.id) === String(d.task_id));
+                  if (owner && onOpenTask) onOpenTask(owner);
+                  else setDraft({ pid, id: d.id, version: null });
+                }}>
                   <td>{d.reason}<small className="sys-where">{t('Version {version}', { version: d.version })}</small></td>
                   <td>{d.author}</td>
                   <td className="num">{d.changes}</td>

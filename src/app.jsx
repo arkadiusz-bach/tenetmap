@@ -31,6 +31,7 @@ import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
+import { draftOfTask } from './inbox.mjs';
 import { api } from './request.mjs';
 import { onUnauthorized } from './request.mjs';
 import LoginPage from './auth/LoginPage.jsx';
@@ -749,7 +750,8 @@ function App() {
     };
   }, [snapshot?.generation]);
   function openInboxItem(item) {
-    if (item.kind === 'draft') {
+    // a task's logic is decided in the task's window (TEN-72): the item opens the task
+    if (item.kind === 'draft' && !draftOfTask(item)) {
       showDraftInSystem(item.project_id, item.id);
       return;
     }

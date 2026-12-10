@@ -18,6 +18,9 @@ export function inboxTime(at, lang = language) {
   return at ? new Date(at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }) : '';
 }
 
+// Whether a draft of the inbox is a task's logic, which is decided in the task's window: the item opens the task.
+export const draftOfTask = (item) => Boolean(item?.kind === 'draft' && item.in_task && item.task_id);
+
 // What a draft in the inbox is called: by what it changes (logic from the code, assumptions, elements of the System),
 // a draft of several kinds or of none named just a draft to decide.
 export function draftKindText(item) {

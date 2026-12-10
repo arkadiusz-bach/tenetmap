@@ -1720,3 +1720,35 @@ dialog.sys-edit p.sys-err {
   color: var(--sys-red);
   text-decoration: line-through;
 }
+
+/* A task's draft of logic in the task's window (TEN-72): its changes and the decision. */
+.tld {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.tld-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.tld-head h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.tld-note {
+  margin: 6px 0 0;
+}
+.tld .sys-changes {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.tld .sys-draft-decide {
+  margin-top: 10px;
+}

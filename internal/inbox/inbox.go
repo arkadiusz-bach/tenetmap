@@ -61,6 +61,7 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
             SELECT p.id,p.project_id,p.updated,json_extract(v.body,'$.reason') AS reason,
                    json_extract(v.body,'$.author') AS author,json_extract(v.body,'$.task_id') AS task_id,
                    json_type(v.body,'$.logic_source') IS NOT NULL AS logic,
+                   json_type(v.body,'$.logic_ref') IS NOT NULL AS logic_ref,
                    coalesce(json_array_length(v.body,'$.changes'),0) AS changes,
                    coalesce(json_array_length(v.body,'$.rule_changes'),0) AS rules,v.number AS version
             FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
@@ -369,6 +370,9 @@ func draftFacts(row py.Dict, p project) []any {
 	out := []any{"draft_kinds", kinds, "changes", changes + rules, "version", row.Value("version")}
 	if task := row.Value("task_id"); task != nil {
 		out = append(out, "task_id", task)
+		if logic && !py.Truthy(row.Value("logic_ref")) {
+			out = append(out, "in_task", true) // the logic of the task's branch: decided in the task's window (TEN-72)
+		}
 		for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
 			if py.Equal(t.Value("id"), task) {
 				out = append(out, "task_label", taskLabel(t))

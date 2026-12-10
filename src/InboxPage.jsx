@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { CircleHelp, FilePen, GitPullRequest, ListChecks, ListFilter, Send, X } from 'lucide-react';
 import { t } from './i18n.mjs';
-import { draftKindText, inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
+import { draftKindText, draftOfTask, inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
@@ -180,7 +180,7 @@ function InboxRow({ item, busy, request, onOpen }) {
         )}
         <button type="button" className={'btn small' + (item.kind === 'draft' ? ' primary' : '')}
           onClick={() => { setAnswer(null); onOpen(item); }}>
-          {item.kind === 'draft' ? t('Open the draft and decide') : t('Open the item')}
+          {draftOfTask(item) ? t('Open the task and decide') : item.kind === 'draft' ? t('Open the draft and decide') : t('Open the item')}
         </button>
       </div>
       {confirmDialog}

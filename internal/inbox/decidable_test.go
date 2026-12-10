@@ -27,3 +27,27 @@ func TestDraftOfLogicWaitsForTheReviewOfItsTask(t *testing.T) {
 		}
 	}
 }
+
+// The logic of a task's branch is decided in the task's window: its item says so (in_task), so it opens the task; the
+// logic of another ref, or a draft without a task, keeps its own page (TEN-72).
+func TestDraftOfATasksLogicOpensTheTask(t *testing.T) {
+	p := project{id: "p", data: py.NewDict("tasks", []any{py.NewDict("id", "T-2", "label", "Rabat", "status", "review")})}
+	in := func(row py.Dict) bool {
+		facts := draftFacts(row, p)
+		for i := 0; i+1 < len(facts); i += 2 {
+			if facts[i] == "in_task" {
+				return facts[i+1] == true
+			}
+		}
+		return false
+	}
+	if !in(py.NewDict("logic", int64(1), "logic_ref", int64(0), "task_id", "T-2")) {
+		t.Error("the logic of a task's branch is decided in the task")
+	}
+	if in(py.NewDict("logic", int64(1), "logic_ref", int64(1), "task_id", "T-2")) {
+		t.Error("the logic of another ref has its own page")
+	}
+	if in(py.NewDict("logic", int64(0), "task_id", "T-2")) || in(py.NewDict("logic", int64(1), "task_id", nil)) {
+		t.Error("an element change or main's logic has its own page")
+	}
+}
