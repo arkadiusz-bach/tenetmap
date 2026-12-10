@@ -127,6 +127,13 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 			targets = append(targets, task)
 		}
 	}
+	for _, task := range targets[1:] {
+		if task.Value("status") == "todo" {
+			if moved, err := startPushed(ctx, projectID, reader, heads, repos, task); err == nil && moved {
+				done = append(done, "started "+py.Str(task.Value("id")))
+			}
+		}
+	}
 	released, err := releasedPins(ctx, projectID, data)
 	if err != nil {
 		return nil, err
@@ -345,4 +352,38 @@ func closeDrafts(ctx context.Context, projectID string, data py.Dict) ([]string,
 		done = append(done, "closed "+py.Str(task))
 	}
 	return done, nil
+}
+
+// startPushed moves a task in To do to In progress when its branch has commits main has not: the first push to it
+// (TEN-103). A branch GitHub does not know yet, or one still at main's commit, leaves the task as it is.
+func startPushed(ctx context.Context, projectID string, reader Reader, heads committer, repos []py.Dict, task py.Dict) (bool, error) {
+	srcs, err := sources(ctx, Request{ProjectID: projectID}, repos, task)
+	if err != nil {
+		return false, err
+	}
+	for _, s := range srcs {
+		if !s.Task {
+			continue
+		}
+		commit, err := heads.Commit(ctx, s.Repo, s.Ref)
+		if err != nil || commit == "" {
+			continue
+		}
+		def, err := reader.DefaultBranch(ctx, s.Repo)
+		if err != nil {
+			continue
+		}
+		mainCommit, err := heads.Commit(ctx, s.Repo, def)
+		if err != nil || mainCommit == commit {
+			continue
+		}
+		short := commit
+		if len(short) > 7 {
+			short = short[:7]
+		}
+		note := i18n.T(ctx, "The first push to the branch {branch} ({repo} @ {commit}) started the work.", i18n.P{
+			"branch": s.Ref, "repo": s.Repo, "commit": short})
+		return store.StartPushedTask(ctx, projectID, task.Value("id"), WatchActor, note)
+	}
+	return false, nil
 }

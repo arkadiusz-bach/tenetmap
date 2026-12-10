@@ -48,6 +48,14 @@ func TestWatchFollowsThePushes(t *testing.T) {
 		t.Fatalf("branch: %v %v", out, err)
 	}
 	draft := out.Value("proposal").(py.Dict)
+	// the branch has a commit main has not: the first push moves the task in To do to In progress (TEN-103)
+	if done, _ := Watch(ctx, id); len(done) != 1 || done[0] != "started "+taskID {
+		t.Fatalf("the first push starts the task: %v", done)
+	}
+	data, _ := store.MapData(ctx, id)
+	if started, _ := store.Task(ctx, data, taskID); started.Value("status") != "in_progress" {
+		t.Fatalf("the task after its first push: %v", started.Value("status"))
+	}
 	if done, _ := Watch(ctx, id); len(done) != 0 {
 		t.Fatalf("no push, yet: %v", done)
 	}

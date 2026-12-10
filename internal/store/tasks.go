@@ -1329,3 +1329,30 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 	})
 	return out, err
 }
+
+// StartPushedTask moves a task in To do to In progress after the first push to its branch (TEN-103), with the
+// reason in its history. A task elsewhere, or one whose prerequisites are not done, stays as it is; it says whether
+// the task moved.
+func StartPushedTask(ctx context.Context, projectID string, taskID any, actor, note string) (bool, error) {
+	moved := false
+	err := Transaction(ctx, true, func(tx *Tx) error {
+		data, err := Project(tx, projectID)
+		if err != nil {
+			return err
+		}
+		task, err := Task(ctx, data, taskID)
+		if err != nil {
+			return err
+		}
+		if task.Value("status") != "todo" || py.Truthy(task.Value("deleted_at")) || Prerequisites(ctx, data, task) != nil {
+			return nil
+		}
+		task.Set("status", "in_progress")
+		task.Set("updated_at", Now())
+		History(data, "task_updated", actor, "task_id", task.Value("id"), "before", "todo", "after", "in_progress",
+			"note", note)
+		moved = true
+		return Save(tx, data)
+	})
+	return moved, err
+}
