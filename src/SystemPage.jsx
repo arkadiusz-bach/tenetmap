@@ -1713,10 +1713,18 @@ const shortValue = (v) => {
 
 // The logic of a scenario that a draft changes: the counts of its diff and a link to the view Logic that draws it
 // (TEN-72), instead of the JSON of the logic.
+// Where the review of a draft links its logic: a generation for a task shows that task's changes over the code, one
+// of main what is in the code; any other draft (logic written by hand) the logic as the draft leaves it.
+function linkSource(proposal) {
+  if (proposal.logic_source && proposal.task_id != null) return { kind: 'tasks', tasks: [String(proposal.task_id)] };
+  if (proposal.logic_source) return { kind: 'main' };
+  return { kind: 'draft', draft: proposal.id, version: proposal.version };
+}
+
 function LogicChange({ pid, proposal, address, before, after }) {
   const { counts } = diffLogic(before || null, after || null);
   const href = proposal && address.startsWith('w-')
-    ? logicHref(pid, address.slice(2), { kind: 'draft', draft: proposal.id, version: proposal.version }) : null;
+    ? logicHref(pid, address.slice(2), linkSource(proposal)) : null;
   return (
     <span className="sys-logic-change">
       {['added', 'removed', 'changed', 'moved'].filter((k) => counts[k]).map((k) => (

@@ -538,6 +538,13 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		if v, ok := q.get("draft"); ok && v != "" {
 			req.Draft = v
 		}
+		if v, ok := q.get("tasks"); ok && v != "" {
+			for _, id := range strings.Split(v, ",") {
+				if id = strings.TrimSpace(id); id != "" {
+					req.Tasks = append(req.Tasks, id)
+				}
+			}
+		}
 		if v, ok := q.get("version"); ok && v != "" {
 			n, _ := strconv.ParseInt(v, 10, 64) // not a number: version 0, which no draft has
 			req.Version = n

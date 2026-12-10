@@ -1434,3 +1434,93 @@ details.scm-sec > summary {
   color: var(--sys-focus);
   overflow-wrap: anywhere;
 }
+
+/* The tasks that change a scenario's logic, chosen one or several at a time and laid over the code (TEN-72). */
+.scm-tpick {
+  position: relative;
+}
+.scm-tpick > .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.scm-tpick > .btn.on {
+  border-color: var(--accent, var(--sys-zal));
+}
+.scm-tpick-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 320px;
+  max-width: min(560px, 90vw);
+  max-height: 60vh;
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.scm-tpick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.scm-tpick-row:hover {
+  background: var(--soft);
+}
+.scm-tpick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scm-tpick-list .linklike {
+  justify-self: start;
+  margin: 4px 6px 0;
+}
+.scm-src-details > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sys-chg.d-conflict {
+  background: #fbe0e4;
+  color: #a63a4b;
+}
+:root[data-theme='dark'] .sys-chg.d-conflict {
+  background: #552a33;
+  color: #ffb3be;
+}
+.scm-ln.conflict rect,
+.scm-ln.conflict path:not(.scm-rake) {
+  stroke: var(--sys-red);
+  stroke-dasharray: 5 3;
+  stroke-width: 2.6;
+}
+.scm-ttag text {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--muted);
+}
+.scm-ttag.conflict text {
+  fill: var(--sys-red);
+}
+.scm-ttag .scm-tadd {
+  fill: var(--sys-plan);
+  font-weight: 600;
+}
+.scm-ln.adds rect {
+  stroke: var(--sys-plan);
+}
+.scm-tsec.conflict h4 {
+  color: var(--sys-red);
+}

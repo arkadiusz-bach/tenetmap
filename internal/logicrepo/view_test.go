@@ -117,6 +117,22 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 		t.Fatal("main was generated but is not a choice")
 	}
 
+	// The tasks that change the scenario, for the view to lay their changes over main: each with its logic.
+	for _, ids := range [][]string{nil, {py.Str(task.Value("id"))}} {
+		all, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "tasks", Tasks: ids})
+		if err != nil {
+			t.Fatal(err)
+		}
+		each := store.Dicts(all.Value("tasks").([]any))
+		if len(each) != 1 || !py.Equal(each[0].Value("task_id"), task.Value("id")) || store.Str(each[0], "label") != "Rabat" ||
+			!strings.Contains(store.JSON(each[0].Value("logic")), "Policz rabat") {
+			t.Fatalf("tasks %v: %s", ids, store.JSON(all.Value("tasks")))
+		}
+		if strings.Contains(store.JSON(all.Value("logic")), "Policz rabat") || all.Value("logic") == nil {
+			t.Fatalf("the logic under the tasks is not main's: %s", store.JSON(all.Value("logic")))
+		}
+	}
+
 	// Many runs of the branch and a check of main later: main is still the generation from main, and the base.
 	for i := 0; i < 22; i++ {
 		if _, err := Generate(ctx, Request{ProjectID: id, TaskID: task.Value("id"), Actor: "Claude", DryRun: true}, false); err != nil {

@@ -21,7 +21,7 @@ export function BranchLogic({ task, projectId }) {
     return () => { current = false; };
   }, [projectId, task.id]);
   if (scenarios === null) return null;
-  const src = { kind: 'task', task: task.id };
+  const src = { kind: 'tasks', tasks: [String(task.id)] };
   if (!scenarios.length) {
     return (
       <span className="taskcode-logic muted" title={t('An agent generates it after a push: logic_generate with task_id, or tenetmap logic --task.')}>

@@ -16,13 +16,16 @@ import (
 //	main   the logic of the code on the main branches: the open draft logic_generate made without a task
 //	task   the logic of a task's branch (Task): the open draft logic_generate made for the task
 //	draft  the logic as one draft (Draft, Version: nil for its newest) would leave it, from a link of its review
+//	tasks  the logic of main and, in tasks, that of each task's branch (Tasks; empty: every task with an open draft
+//	       of logic), for the view to lay the changes of one or several tasks over main
 type ViewRequest struct {
 	ProjectID, Scenario, Source string
 	Task, Draft, Version        any
+	Tasks                       []string
 }
 
 // Sources of the view Logic.
-var viewSources = map[string]bool{"plan": true, "main": true, "task": true, "draft": true}
+var viewSources = map[string]bool{"plan": true, "main": true, "task": true, "draft": true, "tasks": true}
 
 // View is the logic of a scenario from a source and the logic it is compared with (base): a task's branch with
 // main (the draft of main, or the map without one), main and a draft with the map. Each side names the repository,
@@ -30,7 +33,7 @@ var viewSources = map[string]bool{"plan": true, "main": true, "task": true, "dra
 // choices are what the view can switch to: main when it was generated, and the tasks with an open draft of logic.
 func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	if !viewSources[r.Source] {
-		return nil, apperr.Invalidf(i18n.T(ctx, "Unknown source of the logic: give plan, main, task or draft."))
+		return nil, apperr.Invalidf(i18n.T(ctx, "Unknown source of the logic: give plan, main, task, tasks or draft."))
 	}
 	if r.Scenario == "" {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Give the scenario whose logic to read."))
@@ -67,6 +70,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 		return runSide(ctx, r, source, task, planLogic)
 	}
 	var shown, base py.Dict
+	var each []any // the tasks' logic of the source tasks
 	switch r.Source {
 	case "plan":
 		shown = plan
@@ -94,6 +98,39 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 		if main.Value("logic") != nil {
 			base = main
 		}
+	case "tasks":
+		// main is what the changes of the tasks are laid over: its logic, else the map's
+		if shown, err = side("main", nil); err != nil {
+			return nil, err
+		}
+		if shown.Value("logic") == nil {
+			shown = plan
+		}
+		base = plan
+		ids := r.Tasks
+		if len(ids) == 0 {
+			seen := map[string]bool{}
+			for _, p := range open {
+				if id := p.Value("task_id"); id != nil && !seen[py.Str(id)] {
+					seen[py.Str(id)] = true
+					ids = append(ids, py.Str(id))
+				}
+			}
+		}
+		each = []any{}
+		for _, id := range ids {
+			task, err := store.Task(ctx, data, id)
+			if err != nil {
+				return nil, err
+			}
+			one, err := side("task", task.Value("id"))
+			if err != nil {
+				return nil, err
+			}
+			one.Set("task_id", task.Value("id"))
+			one.Set("label", store.Str(task, "label"))
+			each = append(each, one)
+		}
 	case "draft":
 		p, err := store.Proposal(ctx, r.Draft, nil, false)
 		if err != nil {
@@ -113,6 +150,9 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	}
 	if base != nil {
 		out.Set("base", base)
+	}
+	if each != nil {
+		out.Set("tasks", each)
 	}
 	// What the view can switch to.
 	tasks := []any{}

@@ -38,7 +38,8 @@ function lcs(a, b, key) {
 
 // A whole subtree marked as added or removed.
 function mark(node, d) {
-  const out = { ...node, _d: d };
+  // a removed node keeps the node of the old version it is, so the changes of several tasks meet on it (overlayTasks)
+  const out = d === 'removed' ? { ...node, _d: d, _was: node } : { ...node, _d: d };
   if (Array.isArray(node.do)) out.do = node.do.filter(valid).map((n) => mark(n, d));
   if (Array.isArray(node.br)) out.br = node.br.map((b) => ({ ...b, _d: d, do: (b?.do || []).filter(valid).map((n) => mark(n, d)) }));
   return out;
@@ -219,14 +220,20 @@ export function commitURL(source) {
   return 'https://github.com/' + source.repo + '/commit/' + encodeURIComponent(source.commit);
 }
 
-// ---- the source of the logic in the address of the page: src=main, src=task:TEN-7, src=draft:<id>[@<version>]
+// ---- the source of the logic in the address of the page: src=main, src=tasks:TEN-7,TEN-9, src=draft:<id>[@<version>]
 
-/** The source an address names: {kind: 'plan'|'main'|'task'|'draft', task, draft, version}. */
+/**
+ * The source an address names: {kind: 'plan'|'main'|'tasks'|'draft', tasks, draft, version}. plan is what the map
+ * plans, main what is in the code, tasks the changes of the chosen tasks laid over main (an old src=task:X is one).
+ */
 export function readSource(value) {
   const v = String(value || '');
   if (v === 'main') return { kind: 'main' };
-  let m = /^task:(.+)$/.exec(v);
-  if (m) return { kind: 'task', task: m[1] };
+  let m = /^tasks?:(.+)$/.exec(v);
+  if (m) {
+    const tasks = [...new Set(m[1].split(',').map((x) => x.trim()).filter(Boolean))];
+    return tasks.length ? { kind: 'tasks', tasks } : { kind: 'main' };
+  }
   m = /^draft:([\w-]+)(?:@(\d+))?$/.exec(v);
   if (m) return { kind: 'draft', draft: m[1], version: m[2] ? Number(m[2]) : null };
   return { kind: 'plan' };
@@ -236,15 +243,18 @@ export function readSource(value) {
 export function writeSource(src) {
   if (!src || src.kind === 'plan') return '';
   if (src.kind === 'main') return 'main';
-  if (src.kind === 'task') return src.task ? 'task:' + src.task : '';
+  if (src.kind === 'tasks') return src.tasks?.length ? 'tasks:' + src.tasks.join(',') : 'main';
   if (src.kind === 'draft') return src.draft ? 'draft:' + src.draft + (src.version ? '@' + src.version : '') : '';
   return '';
 }
 
-/** The query of GET /api/projects/{id}/units/logic for a scenario and a source. */
+/**
+ * The query of GET /api/projects/{id}/units/logic for a scenario and a source. The tasks are read all at once (every
+ * task with a draft of logic, with main under them): the view lists them with their counts and lays the chosen ones
+ * over main.
+ */
 export function sourceQuery(scenario, src) {
   const q = new URLSearchParams({ scenario, source: src.kind });
-  if (src.kind === 'task') q.set('task', src.task);
   if (src.kind === 'draft') {
     q.set('draft', src.draft);
     if (src.version) q.set('version', String(src.version));
@@ -306,4 +316,96 @@ function methodLines(before, after) {
   }
   for (const [k, m] of a) if (!b.has(k)) out.push({ n: m.n || k, before: m.line ?? null, after: null });
   return out;
+}
+
+// ---- the changes of several tasks laid over main
+
+/**
+ * The changes of the chosen tasks laid over the logic of main: {logic, counts, changes, conflicts}. tasks are
+ * [{id, logic}]. With one task it is that task's diff (its added nodes in their places); with several, main's tree
+ * with each node a task changes or removes marked (_d, and _tasks: [{task, d, fields}]), a node more than one task
+ * touches marked _conflict, and the nodes a task adds after a node of main counted on it (_adds: [{task, count,
+ * labels}]) rather than drawn, since the order of several tasks' new nodes is only known when they are merged.
+ */
+export function overlayTasks(main, tasks) {
+  const list = (tasks || []).filter((x) => x && x.logic);
+  if (list.length === 1) {
+    const d = diffLogic(main, list[0].logic);
+    const tag = (items) => {
+      for (const n of items || []) {
+        if (n._d && n._d !== 'moved') n._tasks = [{ task: list[0].id, d: n._d, fields: n._fields || [] }];
+        tag(n.do);
+        for (const b of n.br || []) tag(b.do);
+      }
+    };
+    tag(d.logic.nodes);
+    return { ...d, conflicts: 0 };
+  }
+  const touched = new Map(); // node of main → [{task, d, fields}]
+  const adds = new Map(); // node of main → [{task, count, labels}]
+  const firstOf = (items) => (items || []).find(valid) || null;
+  const size = (n) => 1 + (n.do || []).reduce((k, c) => k + size(c), 0) + (n.br || []).reduce((k, b) => k + (b.do || []).reduce((j, c) => j + size(c), 0), 0);
+  const addTo = (anchor, task, n) => {
+    if (!anchor) return;
+    const all = adds.get(anchor) || [];
+    let one = all.find((x) => x.task === task);
+    if (!one) all.push((one = { task, count: 0, labels: [] }));
+    one.count += size(n);
+    if (n.l || n.c) one.labels.push(n.l || n.c);
+    adds.set(anchor, all);
+  };
+  for (const { id, logic } of list) {
+    const d = diffLogic(main, logic);
+    const walk = (items, parent) => {
+      let before = null; // the last node of main met in this list
+      for (const n of items || []) {
+        if (n._d === 'added') addTo(before || parent || firstOf(main?.nodes), id, n);
+        else if (n._was) {
+          if (n._d === 'changed' || n._d === 'removed') {
+            const all = touched.get(n._was) || [];
+            all.push({ task: id, d: n._d, fields: n._fields || [] });
+            touched.set(n._was, all);
+          }
+          before = n._was;
+          if (n._d !== 'removed') {
+            walk(n.do, n._was);
+            for (const b of n.br || []) {
+              if (b._d === 'added') for (const c of b.do || []) addTo(n._was, id, c);
+              else walk(b.do, n._was);
+            }
+          }
+        }
+      }
+    };
+    walk(d.logic.nodes, null);
+  }
+  const counts = { added: 0, removed: 0, changed: 0, moved: 0 };
+  const changes = [];
+  let conflicts = 0;
+  const copy = (n) => {
+    const out = { ...n };
+    if (Array.isArray(n.do)) out.do = n.do.filter(valid).map(copy);
+    if (Array.isArray(n.br)) out.br = n.br.map((b) => ({ ...b, do: (b?.do || []).filter(valid).map(copy) }));
+    const hits = touched.get(n);
+    if (hits) {
+      out._tasks = hits;
+      out._d = hits.every((h) => h.d === 'removed') ? 'removed' : 'changed';
+      out._fields = hits.flatMap((h) => h.fields);
+      if (new Set(hits.map((h) => h.task)).size > 1) {
+        out._conflict = true;
+        conflicts++;
+      }
+      counts[out._d]++;
+      changes.push(out);
+    }
+    const more = adds.get(n);
+    if (more) {
+      out._adds = more;
+      counts.added += more.reduce((k, x) => k + x.count, 0);
+      if (!hits) changes.push(out);
+    }
+    return out;
+  };
+  const nodes = (main?.nodes || []).filter(valid).map(copy);
+  return { logic: { ...(main || {}), nodes }, counts, changes, conflicts };
 }

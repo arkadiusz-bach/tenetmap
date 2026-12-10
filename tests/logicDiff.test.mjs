@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { c4Index } from '../src/scenarioMap.mjs';
 import { logicLayout } from '../src/scenarioLogic.mjs';
 import {
-  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, partsLines, readSource, sourceOf, sourceQuery, writeSource,
+  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, readSource, sourceOf, sourceQuery, writeSource,
 } from '../src/logicDiff.mjs';
 import { bundle } from './render.mjs';
 
@@ -142,16 +142,54 @@ test('a line links to GitHub in the repository and at the commit its file was re
 });
 
 test('the source lives in the address as src, never as the app\'s own key task', () => {
-  for (const src of [{ kind: 'main' }, { kind: 'task', task: 'TEN-72' }, { kind: 'draft', draft: 'abc123', version: 2 }, { kind: 'draft', draft: 'abc', version: null }]) {
+  for (const src of [{ kind: 'main' }, { kind: 'tasks', tasks: ['TEN-72'] }, { kind: 'tasks', tasks: ['TEN-7', 'TEN-9'] },
+    { kind: 'draft', draft: 'abc123', version: 2 }, { kind: 'draft', draft: 'abc', version: null }]) {
     assert.deepEqual(readSource(writeSource(src)), src);
   }
   assert.deepEqual(readSource(''), { kind: 'plan' });
   assert.deepEqual(readSource('nonsense'), { kind: 'plan' });
+  assert.deepEqual(readSource('task:TEN-7'), { kind: 'tasks', tasks: ['TEN-7'] }, 'an old link to one task\'s branch still opens it');
   assert.equal(writeSource({ kind: 'plan' }), '');
-  assert.equal(sourceQuery('zamowienie', { kind: 'task', task: 'TEN-7' }), 'scenario=zamowienie&source=task&task=TEN-7');
+  assert.equal(writeSource({ kind: 'tasks', tasks: [] }), 'main', 'no task chosen: what is in the code');
+  assert.equal(sourceQuery('zamowienie', { kind: 'tasks', tasks: ['TEN-7'] }), 'scenario=zamowienie&source=tasks', 'every task at once');
   assert.equal(sourceQuery('z', { kind: 'draft', draft: 'd1', version: 3 }), 'scenario=z&source=draft&draft=d1&version=3');
-  const href = new URLSearchParams(logicHref('tenetmap', 'podjecie', { kind: 'task', task: 'TEN-72' }).slice(2));
-  assert.deepEqual(Object.fromEntries(href), { project: 'tenetmap', page: 'system', scenario: 'podjecie', level: 'code', view: 'logic', src: 'task:TEN-72' });
+  const href = new URLSearchParams(logicHref('tenetmap', 'podjecie', { kind: 'tasks', tasks: ['TEN-72'] }).slice(2));
+  assert.deepEqual(Object.fromEntries(href), { project: 'tenetmap', page: 'system', scenario: 'podjecie', level: 'code', view: 'logic', src: 'tasks:TEN-72' });
+});
+
+// A second task beside the branch: it changes the guard of the body check (as the branch does not), renames the
+// payment (as the branch does) and adds a log line after loading the cart.
+function second() {
+  const after = clone(order);
+  const nodes = after.nodes;
+  nodes.find((n) => n.l === 'Rozpocznij płatność').l = 'Rozpocznij płatność odroczoną';
+  const at = nodes.findIndex((n) => n.l === 'Wczytaj koszyk');
+  nodes.splice(at + 1, 0, { t: 'act', in: 'OrderService', l: 'Zapisz w logu', line: 40, code: 'log.Print(cart)', s: [5] });
+  return after;
+}
+
+test('one task is its own diff; several are laid over main with the nodes both change marked and the new ones counted', () => {
+  const one = overlayTasks(order, [{ id: 'TEN-7', logic: branch() }]);
+  assert.deepEqual(one.counts, diffLogic(order, branch()).counts);
+  assert.ok(one.changes.filter((n) => n._d !== 'moved').every((n) => n._tasks?.[0]?.task === 'TEN-7'));
+
+  const both = overlayTasks(order, [{ id: 'TEN-7', logic: branch() }, { id: 'TEN-9', logic: second() }]);
+  const flat = [];
+  const walk = (items) => { for (const n of items || []) { flat.push(n); walk(n.do); for (const b of n.br || []) walk(b.do); } };
+  walk(both.logic.nodes);
+  const pay = flat.find((n) => n.l === 'Rozpocznij płatność');
+  assert.ok(pay, 'main\'s tree: the node keeps main\'s label');
+  assert.equal(pay._d, 'changed');
+  assert.ok(pay._conflict, 'both tasks rename the payment');
+  assert.deepEqual(pay._tasks.map((x) => x.task).sort(), ['TEN-7', 'TEN-9']);
+  assert.equal(both.conflicts, 1);
+  const cart = flat.find((n) => n.l === 'Wczytaj koszyk');
+  assert.deepEqual(cart._adds, [{ task: 'TEN-9', count: 1, labels: ['Zapisz w logu'] }], 'the new log line is counted after the cart');
+  assert.ok(!flat.some((n) => n.l === 'Zapisz w logu' || n.l === 'Policz rabat'), 'new nodes of several tasks are not drawn');
+  const select = flat.find((n) => n.l === 'SELECT items FROM carts');
+  assert.equal(select._d, 'removed');
+  assert.deepEqual(select._tasks.map((x) => x.task), ['TEN-7']);
+  assert.ok(both.counts.added >= 2 && both.counts.removed === 1);
 });
 
 test('the code items of a service a draft changes: lines that moved, fields that changed, added and removed', () => {
@@ -196,26 +234,27 @@ test('the diagram marks the added, removed and changed nodes, their lines of cod
   assert.ok(/class="scm-ledge[^"]* d-added"/.test(html) && /class="scm-ledge[^"]* d-removed"/.test(html));
 });
 
-test('the bar names each repository with its ref and commit, what it compares with and the counts', async () => {
+test('the bar shows what is planned or in the code, the tasks by title with counts, and their repositories in the details', async () => {
   const { React, renderToStaticMarkup, LogicSourceBar } = await load();
-  const d = diffLogic(order, branch());
+  const d = overlayTasks(order, [{ id: 'TEN-7', logic: branch() }]);
   const lay = logicLayout(ix, d.logic);
-  const data = {
-    logic: branch(), sources, task_id: 'TEN-7', proposal: { id: 'p1', version: 2 },
-    base: { source: 'main', logic: order, sources: [{ ...sources[0], ref: 'main', commit: '1'.repeat(40), task_branch: undefined }, sources[1]] },
-    choices: { main: true, tasks: [{ task_id: 'TEN-7', label: 'Rabat' }] },
-  };
-  const html = renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source: { kind: 'task', task: 'TEN-7' },
-    fetched: { data, loading: false, error: '' }, diff: d, lay, onSource() {}, onPick() {}, picked: null }));
-  assert.ok(html.includes('anna/sklep-api') && html.includes('<b>claude/rabat</b>') && html.includes('3333333'));
-  assert.ok(html.includes('anna/sklep-web') && html.includes('<b>main</b>') && html.includes('2222222'));
-  assert.ok(html.includes('class="scm-src-chip scm-src-branch"'), 'the task\'s branch stands out');
-  assert.ok(html.includes('1111111'), 'main is read at its own commit');
-  assert.ok(html.includes('TEN-7 · Rabat'));
-  assert.ok(html.includes('href="/?project=sklep&amp;proposal=p1"'));
+  const mainSources = [{ ...sources[0], ref: 'main', commit: '1'.repeat(40), task_branch: undefined }, sources[1]];
+  const tasksData = { data: { logic: order, sources: mainSources, choices: { main: true, tasks: [] },
+    tasks: [{ task_id: 'TEN-7', label: 'Rabat', logic: branch(), sources }] }, loading: false, error: '' };
+  const counts = new Map([['TEN-7', diffLogic(order, branch()).counts]]);
+  const render = (source, diff) => renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source,
+    fetched: tasksData, tasksData, taskCounts: counts, diff, lay, onSource() {}, onPick() {}, picked: null }));
+  const html = render({ kind: 'tasks', tasks: ['TEN-7'] }, d);
+  assert.ok(html.includes('Planned') && html.includes('In the code'));
+  assert.ok(html.includes('Changed by tasks (1)') && html.includes('TEN-7'), 'the tasks that change it, counted');
+  assert.ok(!html.includes('Task branch') && !html.includes('>Draft<'), 'no tab of a branch or a draft');
+  assert.ok(html.includes('<details class="scm-src-details">') && html.includes('<b>claude/rabat</b>') && html.includes('1111111'),
+    'the branches and commits are in the details');
   assert.match(html, /d-added">.*?2 added/);
   assert.match(html, /d-removed">.*?1 removed/);
   assert.match(html, /<span>–\/5<\/span>/, 'five changes to walk, none chosen');
+  const plain = render({ kind: 'main' }, null);
+  assert.ok(!plain.includes('d-added'), 'what is in the code shows no change of a task');
 });
 
 test('the panel of a changed node compares its fields and links its line on GitHub, before and after', async () => {
