@@ -143,7 +143,7 @@ export default function TaskCode({ task, projectId, busy, onSave, subtasks = [] 
           )}
           <span className="taskcode-spacer" />
           <button type="button" className="btn small" disabled={busy} onClick={() => setEditing(false)}>{t('Cancel')}</button>
-          <button type="submit" className="btn small primary" disabled={busy}>{t('Save')}</button>
+          <button type="submit" className="btn small primary" disabled={busy || (!noCode && rows.length > 1)}>{t('Save')}</button>
         </div>
       </form>
     );

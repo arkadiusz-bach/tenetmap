@@ -82,8 +82,7 @@ func oneRepo(ctx context.Context) error {
 func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 	list, ok := value.([]any)
 	if !ok || len(list) > MaxCodeRefs {
-		return nil, invalid(ctx, "code_ref is a list of at most {count} entries {repo, branch, commit}.",
-			i18n.P{"count": MaxCodeRefs})
+		return nil, invalid(ctx, "code_ref is a list with one entry {repo, branch, commit}.")
 	}
 	var out []any
 	at := map[string]int{}
@@ -97,8 +96,7 @@ func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 			}
 		}
 		if !ok {
-			return nil, invalid(ctx, "code_ref is a list of at most {count} entries {repo, branch, commit}.",
-				i18n.P{"count": MaxCodeRefs})
+			return nil, invalid(ctx, "code_ref is a list with one entry {repo, branch, commit}.")
 		}
 		repo := RepoOf(d.Value("repo"))
 		if repo == "" {
@@ -247,7 +245,9 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 			refs = append(refs, entry)
 			replaced = true
 		} else {
-			return oneRepo(ctx)
+			return invalid(ctx, "The task names another repository: {repo}. A task's code is one repository and one "+
+				"branch; the owner leaves one in the task's panel, and a change in another repository is a subtask.",
+				i18n.P{"repo": Str(ref, "repo")})
 		}
 	}
 	if !replaced {

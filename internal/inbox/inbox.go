@@ -370,12 +370,13 @@ func draftFacts(row py.Dict, p project) []any {
 	out := []any{"draft_kinds", kinds, "changes", changes + rules, "version", row.Value("version")}
 	if task := row.Value("task_id"); task != nil {
 		out = append(out, "task_id", task)
-		if logic && !py.Truthy(row.Value("logic_ref")) {
-			out = append(out, "in_task", true) // the logic of the task's branch: decided in the task's window (TEN-72)
-		}
 		for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
 			if py.Equal(t.Value("id"), task) {
 				out = append(out, "task_label", taskLabel(t))
+				if logic && !py.Truthy(row.Value("logic_ref")) && !py.Truthy(t.Value("deleted_at")) {
+					// the logic of the task's branch: decided in the task's window (TEN-72)
+					out = append(out, "in_task", true)
+				}
 				break
 			}
 		}

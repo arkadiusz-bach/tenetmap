@@ -50,4 +50,7 @@ func TestDraftOfATasksLogicOpensTheTask(t *testing.T) {
 	if in(py.NewDict("logic", int64(0), "task_id", "T-2")) || in(py.NewDict("logic", int64(1), "task_id", nil)) {
 		t.Error("an element change or main's logic has its own page")
 	}
+	if in(py.NewDict("logic", int64(1), "logic_ref", int64(0), "task_id", "T-9")) {
+		t.Error("the logic of a task that is gone keeps its own page, to be decided there")
+	}
 }

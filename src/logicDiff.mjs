@@ -262,7 +262,6 @@ export function sourceQuery(scenario, src) {
   return q.toString();
 }
 
-/** The address of the view Logic of a scenario from a source, for a link from a task or a draft. */
 /**
  * The tasks of the picker of the view Code in rows (TEN-72): a change across several repositories is a parent task
  * without code with a subtask for each repository (assumption z-zadanie-jedno-repo), so the subtasks of one parent
@@ -299,6 +298,7 @@ export function toggleParent(chosen, parent) {
   return all ? chosen.filter((id) => !parent.tasks.includes(id)) : [...chosen, ...parent.tasks.filter((id) => !chosen.includes(id))];
 }
 
+/** The address of the view Logic of a scenario from a source, for a link from a task or a draft. */
 export function logicHref(pid, scenario, src) {
   const q = new URLSearchParams({ project: pid, page: 'system', scenario, level: 'code', view: 'logic' });
   const value = writeSource(src);

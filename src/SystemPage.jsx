@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { language, t, tn } from './i18n.mjs';
 import { diffLogic, hasChanges, logicHref, partsLines } from './logicDiff.mjs';
+import { refreshLogicChanges } from './logicSignals.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
@@ -1883,7 +1884,9 @@ export function TaskLogicDraft({ pid, task }) {
               setAgain((n) => n + 1);
             } else {
               setVersion(null);
+              setAgain((n) => n + 1);
               refreshDrafts(pid);
+              refreshLogicChanges(pid);
             }
           }} />
       )}
@@ -2260,13 +2263,14 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     const counts = draftCounts(changes);
     // One draft: its whole title, its kind and counts, its changes and the decision under them. Without one: the
     // drafts that wait for a decision.
-    const owner = inTask(p) ? (tasks || []).find((task) => String(task.id) === String(p.task_id)) : null;
-    pg = p && inTask(p) ? {
+    // a task's logic is decided in its window; a draft whose task is gone keeps its own page to be decided
+    const owner = inTask(p) ? (tasks || []).find((task) => String(task.id) === String(p.task_id) && !task.deleted_at) : null;
+    pg = p && owner ? {
       title: t('Draft: {reason}', { reason: p.reason }),
       lead: (
         <span className="sys-draft-head">
           {t('This draft is the logic of task {task}: it is decided in the window of the task.', { task: p.task_id })}
-          {owner && onOpenTask && (
+          {onOpenTask && (
             <button type="button" className="btn small primary" onClick={() => { setDraft(null); onOpenTask(owner); }}>
               {t('Open the task')}
             </button>
@@ -2319,7 +2323,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
             <tbody>
               {openDrafts.map((d) => (
                 <tr key={d.id} className="clk" onClick={() => {
-                  const owner = inTask(d) && (tasks || []).find((task) => String(task.id) === String(d.task_id));
+                  const owner = inTask(d) && (tasks || []).find((task) => String(task.id) === String(d.task_id) && !task.deleted_at);
                   if (owner && onOpenTask) onOpenTask(owner);
                   else setDraft({ pid, id: d.id, version: null });
                 }}>

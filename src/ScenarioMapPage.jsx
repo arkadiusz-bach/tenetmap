@@ -1490,7 +1490,7 @@ function StepsPanel({ ix, gkey, steps, offMap, current, onStep, onExpand }) {
       )}
       {offMap.size > 0 ? (
         <>
-          <h4 className="scm-group-head">{t('Outside the System')} <b>{offMap.size}</b></h4>
+          <h4 className="scm-group-head">{t('Not on the map')} <b>{offMap.size}</b></h4>
           <StepList ix={ix} steps={steps.filter((s) => offMap.has(s.n))} current={current} onStep={onStep} />
           <h4 className="scm-group-head">{t('On the map')} <b>{steps.length - offMap.size}</b></h4>
           <StepList ix={ix} steps={steps.filter((s) => !offMap.has(s.n))} current={current} onStep={onStep} />
@@ -1763,7 +1763,7 @@ function TaskPicker({ tasks, counts, chosen, loading, onChange }) {
               const some = !all && p.tasks.some((id) => chosen.includes(id));
               return (
                 <label key={'p:' + p.id} className="scm-tpick-row scm-tpick-parent" title={t('Chooses all its subtasks')}>
-                  <input type="checkbox" checked={all} aria-checked={some ? 'mixed' : all}
+                  <input type="checkbox" checked={all}
                     ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => onChange(toggleParent(chosen, p))} />
                   <span className="scm-tpick-name"><b>{p.id}</b> {p.label}</span>
                   <span className="muted">{tn('{count} subtask', '{count} subtasks', p.tasks.length)}</span>

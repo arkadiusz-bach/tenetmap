@@ -39,6 +39,12 @@ export function logicTotals(scenarios = []) {
 
 const EMPTY = { byTask: new Map(), byScenario: new Map() };
 const known = new Map(); // pid -> the last answer, shared by every user of the hook
+const readers = new Map(); // pid -> the reads of the hooks in use, to read again at once after a decision
+
+/** Reads the signals of a project again now, after a decision on a draft. */
+export function refreshLogicChanges(pid) {
+  for (const read of readers.get(pid) || []) read();
+}
 
 /** logicChanges of a project's open drafts, read when first used and again every minute. */
 export function useLogicChanges(pid) {
@@ -60,8 +66,11 @@ export function useLogicChanges(pid) {
     };
     read();
     const timer = setInterval(read, 60000);
+    if (!readers.has(pid)) readers.set(pid, new Set());
+    readers.get(pid).add(read);
     return () => {
       alive = false;
+      readers.get(pid)?.delete(read);
       clearInterval(timer);
     };
   }, [pid]);
