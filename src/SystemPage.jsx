@@ -3,7 +3,7 @@ import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
   Bot, Check, Download, GitPullRequest, History, Info, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
-import { t, tn } from './i18n.mjs';
+import { language, t, tn } from './i18n.mjs';
 import { diffLogic, hasChanges, logicHref, partsLines } from './logicDiff.mjs';
 import Markdown from './Markdown.jsx';
 import {
@@ -1858,15 +1858,17 @@ export function TaskLogicDraft({ pid, task }) {
   if (!found) return null;
   const data = read?.data?.proposal?.id === id ? read.data : null;
   const decidable = task.status === 'review' || task.status === 'done' || task.status === 'canceled';
-  const counts = draftCounts(data?.changes || []);
+  // the nodes of the Logic it adds, changes and removes, as the task's card counts them
+  const counts = { added: 0, changed: 0, removed: 0 };
+  for (const sc of found.scenarios || []) for (const k of Object.keys(counts)) counts[k] += sc[k] || 0;
   return (
     <section className="tld" aria-label={t('Change of the Logic')}>
       <div className="tld-head">
         <h4><GitPullRequest size={14} aria-hidden="true" /> {t('Change of the Logic from the branch')}</h4>
-        {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
-        {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
-        {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
-        <span className="sys-draft-meta">{t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString()}</span>
+        {counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
+        {counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
+        {counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}
+        <span className="sys-draft-meta">{t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
       </div>
       {!decidable && (
         <p className="tld-note muted">{t('A preview: the server refreshes it after each push. You decide it once the task waits for review.')}</p>
