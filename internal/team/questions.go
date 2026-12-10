@@ -352,18 +352,15 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		assumptions := append(append([]any{}, anyList(getOr(element, "assumptions", []any{}))...), rule)
 		operations = []any{py.NewDict("op", "update", "kind", kind, "id", k, "values", py.NewDict("assumptions", assumptions))}
 	}
-	// the draft belongs to the question's task while that task is open; a closed one leaves it without a task
-	var taskID any
+	// the draft has no task (the owner's decision, TEN-72): the project grows from its assumptions, so the task's plan,
+	// its block on closing and its cancelling never touch it; the question's task is only named in from_question
 	if id := item.Value("task_id"); py.Truthy(id) {
-		if task, err := store.Task(ctx, data, id); err == nil && task != nil && !store.TaskClosed(task.Value("status")) &&
-			!py.Truthy(task.Value("deleted_at")) {
-			taskID = id
-		}
+		from.Set("task_id", id)
 	}
 	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), operations, actor,
 		t(ctx, "Assumption from the answer to a question: {question}",
 			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true,
-			TaskID: taskID, Fields: py.NewDict("from_question", from)})
+			Fields: py.NewDict("from_question", from)})
 	if err != nil {
 		return nil, err
 	}

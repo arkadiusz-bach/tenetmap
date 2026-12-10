@@ -49,6 +49,10 @@ func TestAnAnswerWithoutAnElementBecomesAProjectAssumption(t *testing.T) {
 			from.Value("answer") != answer || store.Str(from, "group") == "" {
 			t.Fatalf("the draft does not say where its assumption comes from: %s", store.JSON(draft.Value("from_question")))
 		}
+		// it has no task: the task's plan, its block on closing and its cancelling never touch it
+		if draft.Value("task_id") != nil || !py.Equal(from.Value("task_id"), task.Value("id")) || store.TaskPlan(draft) {
+			t.Fatalf("the assumption belongs to a task: %v, from %v", draft.Value("task_id"), from.Value("task_id"))
+		}
 		if _, err := store.Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
 			t.Fatal(err)
 		}

@@ -15,7 +15,8 @@ import (
 
 // TaskPlan is whether a draft is a task's plan: sent for a task, not generated from code.
 func TaskPlan(item py.Dict) bool {
-	return item.Value("logic_source") == nil && py.Truthy(item.Value("task_id"))
+	// an assumption from the answer to a question is never a task's plan (it has no task; older ones may name one)
+	return item.Value("logic_source") == nil && item.Value("from_question") == nil && py.Truthy(item.Value("task_id"))
 }
 
 // taskOpen is whether a task of the map is still open: not done, canceled or deleted.

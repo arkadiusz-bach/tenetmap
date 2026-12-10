@@ -688,7 +688,7 @@ func WaitingTaskDrafts(tx *Tx, projectID string, taskID any) ([]py.Dict, error) 
 		if err != nil {
 			return nil, err
 		}
-		if py.Truthy(taskID) && py.Equal(item.Value("task_id"), taskID) {
+		if py.Truthy(taskID) && py.Equal(item.Value("task_id"), taskID) && item.Value("from_question") == nil {
 			out = append(out, item)
 		}
 	}
