@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { c4Index } from '../src/scenarioMap.mjs';
 import { logicLayout } from '../src/scenarioLogic.mjs';
 import {
-  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource,
+  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, partsOwn, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource,
 } from '../src/logicDiff.mjs';
 import { bundle } from './render.mjs';
 
@@ -298,4 +298,17 @@ test('the subtasks of a parent stand under its row, which chooses them all (one 
   assert.deepEqual(toggleParent(['SKL-1'], parent), ['SKL-1', 'SKL-3', 'SKL-4']);
   assert.deepEqual(toggleParent(['SKL-4'], parent), ['SKL-4', 'SKL-3'], 'some chosen: the rest joins');
   assert.deepEqual(toggleParent(['SKL-3', 'SKL-1', 'SKL-4'], parent), ['SKL-1'], 'all chosen: none of them');
+});
+
+test('the server counts a change of the logic as the view does (internal/store/testdata/logic-diff.json)', () => {
+  const cases = JSON.parse(fs.readFileSync(new URL('../internal/store/testdata/logic-diff.json', import.meta.url)));
+  assert.ok(cases.length >= 10);
+  for (const c of cases) assert.deepEqual(diffLogic(c.before, c.after).counts, c.counts, c.name);
+});
+
+test('a part without code items that came, went or changed is named in the review of a draft', () => {
+  const before = [{ id: 'repo', n: 'Repository', k: 'comp', code: [{ id: 'Save', line: 3 }] }, { id: 'old', n: 'Old' }];
+  const after = [{ id: 'repo', n: 'Repository', k: 'comp', code: [{ id: 'Save', line: 9 }] }, { id: 'rabat', n: 'DiscountService' }];
+  assert.deepEqual(partsOwn(before, after), [{ id: 'rabat', n: 'DiscountService', kind: 'added' }, { id: 'old', n: 'Old', kind: 'removed' }]);
+  assert.deepEqual(partsOwn(after, [{ ...after[0], d: 'Saves.' }, after[1]]), [{ id: 'repo', n: 'Repository', kind: 'changed' }]);
 });

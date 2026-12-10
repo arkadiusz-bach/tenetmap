@@ -4,7 +4,8 @@ import {
   Bot, Check, Download, GitPullRequest, History, Info, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { language, t, tn } from './i18n.mjs';
-import { diffLogic, hasChanges, logicHref, partsLines } from './logicDiff.mjs';
+import { diffLogic, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
+import { stepsChange } from './mapDraft.mjs';
 import { refreshLogicChanges } from './logicSignals.mjs';
 import Markdown from './Markdown.jsx';
 import {
@@ -1645,7 +1646,8 @@ export function DraftDecision({ pid, data, draft, setDraft }) {
   const latest = p.version === p.latest;
   const pending = latest && p.status === 'pending';
   const open = latest && (p.status === 'pending' || p.status === 'changes_requested');
-  const outdated = p.base_revision !== data.revision;
+  // a task's logic is approved for the merge and changes nothing now, so a newer System does not stop it (as the server)
+  const outdated = !(p.logic_source && p.task_id) && p.base_revision !== data.revision;
   const rules = p.rule_changes?.length || 0;
   const decide = async (action) => {
     setBusy(true);
@@ -1741,7 +1743,12 @@ function linkSource(proposal) {
 }
 
 function LogicChange({ pid, proposal, address, before, after }) {
-  const { counts } = diffLogic(before || null, after || null);
+  // the server's counts of the scenario (against main's code when the server has it), so the row says what the card,
+  // the task and the view Logic say; the change's own before and after otherwise
+  const counted = (proposal?.scenarios || []).find((x) => 'w-' + x.id === address);
+  const counts = counted
+    ? { added: counted.added || 0, removed: counted.removed || 0, changed: counted.changed || 0, moved: counted.moved || 0 }
+    : diffLogic(before || null, after || null).counts;
   const href = proposal && address.startsWith('w-')
     ? logicHref(pid, address.slice(2), linkSource(proposal)) : null;
   return (
@@ -1763,7 +1770,20 @@ const LOGIC_COUNTS = {
 // The code items of a service whose lines or fields a draft changes, instead of the JSON of its parts.
 function PartsChange({ before, after }) {
   const rows = partsLines(before, after);
-  if (!rows.length) return <span className="muted">—</span>;
+  if (!rows.length) {
+    // no code item changed: the parts themselves, as a new component without code
+    const own = partsOwn(before, after);
+    if (!own.length) return <span className="muted">—</span>;
+    return (
+      <span className="sys-parts-change">
+        {own.map((r) => (
+          <span key={r.id} className={'sys-parts-row d-' + r.kind}>
+            {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : '~'}<code>{r.n}</code> <span className="muted">{PART_CHANGE[r.kind]}</span>
+          </span>
+        ))}
+      </span>
+    );
+  }
   const shown = rows.slice(0, 6);
   const lines = (a, b) => (a != null && b != null && a !== b ? <><del>{a}</del>→<ins>{b}</ins></> : a ?? b);
   return (
@@ -1793,6 +1813,25 @@ function PartsChange({ before, after }) {
         );
       })}
       {rows.length > shown.length && <span className="muted">{t('and {n} more', { n: rows.length - shown.length })}</span>}
+    </span>
+  );
+}
+
+const PART_CHANGE = { added: t('new part'), removed: t('part removed'), changed: t('part changed') };
+
+// The steps of a scenario a draft changes, counted, with the way to see them in the sequence with the task's draft.
+function StepsChange({ pid, proposal, address, before, after }) {
+  const n = stepsChange(before, after);
+  const scenario = address.startsWith('w-') ? address.slice(2) : '';
+  const href = scenario && proposal?.task_id
+    ? '/?' + new URLSearchParams({ project: pid, page: 'system', scenario, view: 'sequence', tk: proposal.task_id }) : null;
+  return (
+    <span className="sys-logic-change">
+      {n.added > 0 && <span className="sys-chg d-added">{tn('+{count} step', '+{count} steps', n.added)}</span>}
+      {n.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} step', '−{count} steps', n.removed)}</span>}
+      {n.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} step changed', '~{count} steps changed', n.changed)}</span>}
+      {!n.added && !n.removed && !n.changed && <span className="muted">{t('The same steps')}</span>}
+      {href && <a href={href} onClick={(ev) => ev.stopPropagation()}>{t('Show in the sequence')}</a>}
     </span>
   );
 }
@@ -1827,6 +1866,7 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
                         <dd>
                           {l.field === 'logic' ? <LogicChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
                             : l.field === 'parts' ? <PartsChange before={l.before} after={l.after} />
+                            : l.field === 'steps' ? <StepsChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
                             : <><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></>}
                         </dd>
                       </React.Fragment>

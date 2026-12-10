@@ -32,6 +32,11 @@
     "many": "+{count} węzłów z {task}",
     "one": "+{count} węzeł z {task}"
   },
+  "+{count} step": {
+    "few": "+{count} kroki",
+    "many": "+{count} kroków",
+    "one": "+{count} krok"
+  },
   ", last checked for changes {time}": ", ostatnio sprawdzała zmiany {time}",
   "--dry-run: nothing was saved.": "Tryb --dry-run: niczego nie zapisano.",
   ".codex/config.toml would not be valid TOML after the change ({error}), so it stays as it is.": ".codex/config.toml po zmianie nie byłby poprawnym TOML ({error}), więc go nie zmieniam.",
@@ -1960,6 +1965,7 @@
   "Show closed tasks": "Pokaż zamknięte zadania",
   "Show empty groups": "Pokazuj puste grupy",
   "Show in the System": "Pokaż w Systemie",
+  "Show in the sequence": "Pokaż w sekwencji",
   "Show less": "Pokaż mniej",
   "Show more": "Pokaż więcej",
   "Show more notes ({count})": "Pokaż kolejne notatki ({count})",
@@ -2391,6 +2397,7 @@
   "The result has commits, but the task has no branch. Give it first with update_task (repo, branch): a task that changes code has a branch.": "Wynik ma commity, ale zadanie nie ma gałęzi. Podaj ją najpierw przez update_task (repo, branch): zadanie, które zmienia kod, ma gałąź.",
   "The result is recorded, but the handoff was not saved: {error}. Save it with the memory tool, action save, category handoff.": "Wynik jest zapisany, ale przekazania nie zapisano: {error}. Zapisz je narzędziem memory, akcją save, w kategorii handoff.",
   "The same nodes": "Te same węzły",
+  "The same steps": "Te same kroki",
   "The scenario map draws scenarios whose steps name the containers and components they pass. An agent writes them into the model with put_units: services with c4, sys and parts, scenarios with steps and frames.": "Mapa scenariuszy rysuje scenariusze, których kroki wskazują kontenery i komponenty, przez które przechodzą. Agent zapisuje je w modelu przez put_units: usługi z polami c4, sys i parts, scenariusze z polami steps i frames.",
   "The scenario map lays the elements out by itself, so {field} is ignored; leave it out, or set layout: manual at the root to keep stored places.": "Mapa scenariuszy sama rozmieszcza elementy, więc {field} jest pomijane; nie wysyłaj go albo ustaw layout: manual w korzeniu modelu, aby zachować zapisane miejsca.",
   "The scope of a memory is long_term or short_term.": "Zakres notatki to long_term lub short_term.",
@@ -2954,6 +2961,7 @@
   "name": "nazwa",
   "name for the registered agent": "nazwa rejestrowanego agenta",
   "new agent connection “{name}” with its own token, only for the project {project}": "nowe połączenie agenta „{name}” z własnym tokenem, tylko dla projektu {project}",
+  "new part": "dodany",
   "new token for the connection “{name}” (the previous token stops working)": "nowy token dla połączenia „{name}” (poprzedni token przestanie działać)",
   "no": "nie",
   "no MCP server “{name}” with the address {url} in {file}": "brak serwera MCP „{name}” z adresem {url} w {file}",
@@ -2986,6 +2994,8 @@
   "overwrite an existing file": "nadpisz istniejący plik",
   "owner/name": "właściciel/nazwa",
   "parent task": "zadanie nadrzędne",
+  "part changed": "zmieniony",
+  "part removed": "usunięty",
   "passed: {count}": "zaliczone: {count}",
   "pinned": "przypięta",
   "planned": "planowane",
@@ -3500,6 +3510,11 @@
     "many": "~{count} węzłów zmienionych",
     "one": "~{count} węzeł zmieniony"
   },
+  "~{count} step changed": {
+    "few": "~{count} kroki zmienione",
+    "many": "~{count} kroków zmienionych",
+    "one": "~{count} krok zmieniony"
+  },
   "“{branch}” is not a branch name.": "„{branch}” nie jest nazwą gałęzi.",
   "“{branch}” is not a branch name. Give the name of the git branch, e.g. claude/logic-from-repo.": "„{branch}” nie jest nazwą gałęzi. Podaj nazwę gałęzi git, np. claude/logika-z-repo.",
   "“{commit}” is not a commit: give its hash (7 to 40 characters 0-9 a-f).": "„{commit}” nie jest commitem: podaj jego hash (od 7 do 40 znaków 0-9 a-f).",
@@ -3514,6 +3529,11 @@
     "few": "−{count} węzły",
     "many": "−{count} węzłów",
     "one": "−{count} węzeł"
+  },
+  "−{count} step": {
+    "few": "−{count} kroki",
+    "many": "−{count} kroków",
+    "one": "−{count} krok"
   },
   "⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.": "⫴ tor z wieloma równoległymi gorutynami. Czerwone romby to punkty styku torów."
 }

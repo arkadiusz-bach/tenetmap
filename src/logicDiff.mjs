@@ -341,6 +341,25 @@ export function partsLines(before, after) {
   return out;
 }
 
+/**
+ * The parts of a service a draft adds, removes or changes by their own fields (not their code items, partsLines):
+ * [{id, n, kind}] with kind 'added', 'removed' or 'changed', so a new component without code says it came.
+ */
+export function partsOwn(before, after) {
+  const own = (p) => { const { code, ...rest } = p || {}; return rest; };
+  const byId = (parts) => new Map((parts || []).filter((p) => p?.id).map((p) => [p.id, p]));
+  const a = byId(before);
+  const b = byId(after);
+  const out = [];
+  for (const [id, p] of b) {
+    const old = a.get(id);
+    if (!old) out.push({ id, n: p.n || id, kind: 'added' });
+    else if (!same(own(old), own(p))) out.push({ id, n: p.n || id, kind: 'changed' });
+  }
+  for (const [id, p] of a) if (!b.has(id)) out.push({ id, n: p.n || id, kind: 'removed' });
+  return out;
+}
+
 // The methods of a code item whose line moved, that came or that went: [{n, before, after}], in the order of after.
 function methodLines(before, after) {
   const key = (m) => m?.sig || m?.n;

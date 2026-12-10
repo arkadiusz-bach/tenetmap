@@ -175,9 +175,9 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 						before = code.Value(strings.TrimPrefix(id, "w-"))
 					}
 				}
-				added, changed, removed := LogicCounts(before, logicOf("after"))
+				n := LogicDiff(before, logicOf("after"))
 				scenarios = append(scenarios, py.NewDict("id", strings.TrimPrefix(id, "w-"), "label", c.Value("label"),
-					"change", c.Value("change"), "added", added, "changed", changed, "removed", removed))
+					"change", c.Value("change"), "added", n.Added, "changed", n.Changed, "removed", n.Removed, "moved", n.Moved))
 			}
 		}
 		out.Set("scenarios", scenarios)

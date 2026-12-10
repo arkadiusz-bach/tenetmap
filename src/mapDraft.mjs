@@ -196,6 +196,15 @@ export function stepMarks(before = [], after = []) {
   return { marks: new Map([...marks].sort((x, y) => x[0] - y[0])), removed: gone.length };
 }
 
+/** How many steps of a scenario a draft adds, changes and removes, from the steps before and after: {added, changed, removed}. */
+export function stepsChange(before, after) {
+  const numbered = (steps) => (Array.isArray(steps) ? steps : []).map((s, i) => ({ ...s, n: i + 1, i }));
+  const { marks, removed } = stepMarks(numbered(before), numbered(after));
+  const out = { added: 0, changed: 0, removed };
+  for (const d of marks.values()) out[d]++;
+  return out;
+}
+
 /** The drafts the map and the sequence can lay over the System, by task: [{task_id, draft}] (TEN-72). */
 export function draftsByTask(drafts = []) {
   const out = new Map();
