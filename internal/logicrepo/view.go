@@ -136,19 +136,42 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 			"version", p.Value("version")))
 	}
 	if !hasMain {
-		runs, err := Runs(ctx, r.ProjectID, nil, 20)
+		run, err := lastRun(ctx, r.ProjectID, nil)
 		if err != nil {
 			return nil, err
 		}
-		for _, run := range store.Dicts(runs) {
-			if run.Value("task_id") == nil {
-				hasMain = true
-				break
-			}
-		}
+		hasMain = run != nil
 	}
 	out.Set("choices", py.NewDict("main", hasMain, "tasks", tasks))
 	return out, nil
+}
+
+// lastRun is the newest run of main (task nil) or of a task's branch, a generation before a check or a dry run,
+// which keep no logic; nil without one.
+func lastRun(ctx context.Context, projectID string, task any) (py.Dict, error) {
+	var out py.Dict
+	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
+		table, err := store.Row(tx, "SELECT name FROM sqlite_master WHERE type='table' AND name='logic_runs'")
+		if err != nil || table == nil {
+			return err
+		}
+		query := "SELECT * FROM logic_runs WHERE project_id=? AND task_id IS NULL"
+		args := []any{projectID}
+		if task != nil {
+			query = "SELECT * FROM logic_runs WHERE project_id=? AND task_id=?"
+			args = append(args, py.Str(task))
+		}
+		row, err := store.Row(tx, query+" ORDER BY kind='generate' DESC, id DESC LIMIT 1", args...)
+		if err != nil || row == nil {
+			return err
+		}
+		if src, err := store.Load(store.Str(row, "sources")); err == nil {
+			row.Set("sources", src)
+		}
+		out = row
+		return nil
+	})
+	return out, err
 }
 
 // scenarioLogic is the logic of a scenario in a model, nil without one.
@@ -198,16 +221,9 @@ func runSide(ctx context.Context, r ViewRequest, source string, task, planLogic 
 	if task != nil {
 		out.Set("task_id", task)
 	}
-	runs, err := Runs(ctx, r.ProjectID, task, 20)
+	last, err := lastRun(ctx, r.ProjectID, task)
 	if err != nil {
 		return nil, err
-	}
-	var last py.Dict
-	for _, run := range store.Dicts(runs) {
-		if task != nil || run.Value("task_id") == nil {
-			last = run
-			break
-		}
 	}
 	if last == nil {
 		out.Set("note", i18n.T(ctx, "No logic was generated from this code yet. An agent runs logic_generate (with "+

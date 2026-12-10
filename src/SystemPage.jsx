@@ -1708,7 +1708,7 @@ function PartsChange({ before, after }) {
   return (
     <span className="sys-parts-change">
       {shown.map((r) => (
-        <span key={r.id + r.kind} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
+        <span key={r.key} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
           <code>{r.id}</code>{' '}
           {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
           {r.before != null && r.after != null && r.before !== r.after ? <><del>{r.before}</del>→<ins>{r.after}</ins></>

@@ -209,8 +209,8 @@ export function lineURL(source, file, line) {
   if (!source || !file || !/^[\w.-]+\/[\w.-]+$/.test(source.repo)) return null;
   const at = source.commit || source.ref;
   if (!at) return null;
-  const path = file.split('/').map(encodeURIComponent).join('/');
-  return 'https://github.com/' + source.repo + '/blob/' + encodeURIComponent(at) + '/' + path + (line ? '#L' + Number(line) : '');
+  const segments = (text) => text.split('/').map(encodeURIComponent).join('/');
+  return 'https://github.com/' + source.repo + '/blob/' + segments(at) + '/' + segments(file) + (line ? '#L' + Number(line) : '');
 }
 
 /** The address of a commit on GitHub. */
@@ -263,7 +263,7 @@ export function logicHref(pid, scenario, src) {
 // ---- the lines of the code items of a service, for the review of a draft (parts of a unit)
 
 /**
- * The code items of a service's parts that a draft changes: [{id, kind, before, after}], kind 'line' when only the
+ * The code items of a service's parts that a draft changes: [{key, id, kind, before, after}] (key: part#id), kind 'line' when only the
  * lines of the item or its methods moved, 'changed' for any other field, 'added' or 'removed'; before and after are
  * the item's lines.
  */
@@ -279,9 +279,9 @@ export function partsLines(before, after) {
   const out = [];
   for (const [key, c] of b) {
     const old = a.get(key);
-    if (!old) out.push({ id: c.id, kind: 'added', before: null, after: c.line ?? null });
-    else if (!same(old, c)) out.push({ id: c.id, kind: same(noLines(old), noLines(c)) ? 'line' : 'changed', before: old.line ?? null, after: c.line ?? null });
+    if (!old) out.push({ key, id: c.id, kind: 'added', before: null, after: c.line ?? null });
+    else if (!same(old, c)) out.push({ key, id: c.id, kind: same(noLines(old), noLines(c)) ? 'line' : 'changed', before: old.line ?? null, after: c.line ?? null });
   }
-  for (const [key, c] of a) if (!b.has(key)) out.push({ id: c.id, kind: 'removed', before: c.line ?? null, after: null });
+  for (const [key, c] of a) if (!b.has(key)) out.push({ key, id: c.id, kind: 'removed', before: c.line ?? null, after: null });
   return out;
 }

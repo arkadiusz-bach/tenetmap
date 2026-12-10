@@ -117,6 +117,23 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 		t.Fatal("main was generated but is not a choice")
 	}
 
+	// Many runs of the branch and a check of main later: main is still the generation from main, and the base.
+	for i := 0; i < 22; i++ {
+		if _, err := Generate(ctx, Request{ProjectID: id, TaskID: task.Value("id"), Actor: "Claude", DryRun: true}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, true); err != nil {
+		t.Fatal(err)
+	}
+	again, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "task", Task: task.Value("id")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Value("base").(py.Dict).Value("source") != "main" || again.Value("choices").(py.Dict).Value("main") != true {
+		t.Fatalf("main lost among the runs of the branch: %s", store.JSON(again.Value("base")))
+	}
+
 	// The link from the review of the draft reads the same logic, compared with the map.
 	draft, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "draft", Draft: p.Value("id")})
 	if err != nil {

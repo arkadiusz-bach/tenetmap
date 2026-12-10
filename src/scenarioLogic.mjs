@@ -68,6 +68,9 @@ export function logicLayout(ix, logic) {
   const link = (exits, to) => {
     for (const x of exits) edges.push({ from: x.id, to: to.id, g: x.g || '', via: x.via || null, side: x.side || null });
   };
+  // The entries of a block: its first node, and in a diff the first node after an end that only one version has
+  // at its start, which the same line reaches.
+  const entries = (r) => (r.entry ? [r.entry, ...(r.also || [])] : []);
   const laneOf = (item, lane) => (laneAt.has(item.in) ? laneAt.get(item.in) : lane);
   const plain = (item, kind, lane, track, v, depth) => add({
     kind, lane, track, v: v || null, depth, src: item, s: (Array.isArray(item.s) ? item.s : []).map(Number).filter(Number.isFinite),
@@ -80,9 +83,11 @@ export function logicLayout(ix, logic) {
 
   // A list of nodes one after another from the track; what comes after an end is not reached. In the logic of a diff
   // (src/logicDiff.mjs, _d on the nodes) an end that only one version has does not end the other: after a removed
-  // end the list goes on from what came before it, and after an added end so do the removed nodes of the old version.
+  // end the list goes on from what came before it, and after an added end so do the removed nodes of the old version;
+  // such an end at the start of the list leaves the next node a second entry of the list.
   function block(list, track, lane, v, depth) {
     let entry = null;
+    const also = [];
     let exits = null;
     let before = null; // what came before an end that only one version has
     let endMark = null;
@@ -95,16 +100,23 @@ export function logicLayout(ix, logic) {
       const prev = exits;
       const r = one(item, track, lane, v, depth);
       if (!r.entry) continue;
-      if (exits) link(exits, r.entry);
-      else entry = r.entry;
+      if (exits) for (const to of entries(r)) link(exits, to);
+      else if (entry) also.push(...entries(r));
+      else {
+        entry = r.entry;
+        also.push(...(r.also || []));
+      }
       exits = r.exits;
       lane = r.lane;
       if (item.t === 'end' && (item._d === 'added' || item._d === 'removed')) {
-        before = prev || [];
-        endMark = item._d;
+        if (prev === null) exits = null; // the end opens the list: the next node is an entry beside it
+        else {
+          before = prev;
+          endMark = item._d;
+        }
       }
     }
-    return { entry, exits: exits || [], lane };
+    return { entry, also, exits: exits || [], lane };
   }
 
   // Branches side by side from the track: the first one in it, each next one right of what the one before took.
@@ -116,7 +128,7 @@ export function logicLayout(ix, logic) {
       const start = nodes.length;
       const r = block(br?.do, off, lane, bv, depth);
       if (r.entry) {
-        edges.push({ from: head.id, to: r.entry.id, g: br.g || '', side: fromBar ? 'bar' : i === 0 ? null : 'side', via: null });
+        for (const to of entries(r)) edges.push({ from: head.id, to: to.id, g: br.g || '', side: fromBar ? 'bar' : i === 0 ? null : 'side', via: null });
         exits.push(...r.exits);
         off += widthFrom(start, off);
       } else {
@@ -151,7 +163,7 @@ export function logicLayout(ix, logic) {
       const r = block(item.do, track, L, vv, depth + 1);
       frames.push({ kind: item.t, c: item.c || '', head: head.id, from: head.row, to: nodes.length - 1, depth, v: vv });
       if (!r.entry) return { entry: null, exits: [], lane: L };
-      return { entry: r.entry, exits: r.exits, lane: r.lane, head };
+      return { entry: r.entry, also: r.also, exits: r.exits, lane: r.lane, head };
     }
     // fork
     const f = plain(item, 'fork', L, track, vv, depth);
@@ -184,7 +196,7 @@ export function logicLayout(ix, logic) {
   const top = block(logic?.nodes || [], 0, 0, null, 0);
   if (top.entry) {
     start.lane = top.entry.lane;
-    edges.unshift({ from: 'n0', to: top.entry.id, g: '' });
+    edges.unshift(...entries(top).map((to) => ({ from: 'n0', to: to.id, g: '' })));
   }
   const all = [start, ...nodes];
 

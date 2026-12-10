@@ -1544,7 +1544,8 @@ function useLogicSource(pid, scenario, source) {
     );
     return () => { current = false; };
   }, [pid, query]);
-  return state;
+  // until the answer for this scenario and source comes, nothing of the one before
+  return state.key === query ? state : { data: null, loading: Boolean(query), error: '' };
 }
 
 const DIFF_NAMES = {

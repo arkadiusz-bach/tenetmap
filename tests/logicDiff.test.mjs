@@ -96,6 +96,17 @@ test('the diagram draws the removed nodes, and an end only one version has does 
   assert.equal(at('stop').src._d, 'added');
   assert.ok(back.edges.some((e) => e.to === at('B').id), 'the removed B is reached');
   assert.ok(back.edges.some((e) => e.to === at('stop').id), 'the added end after the removed one is reached');
+  // an end that opened a list and is gone: the nodes that now come first are reached all the same
+  const opened = (nodes) => ({ lanes: [{ id: 'a' }], nodes });
+  for (const [old, now] of [
+    [[{ t: 'end', in: 'a', l: 'stop', k: 'err' }], [{ t: 'act', in: 'a', l: 'X' }, { t: 'act', in: 'a', l: 'Y' }]],
+    [[{ t: 'if', in: 'a', c: 'q', br: [{ g: 'tak', do: [] }, { g: 'nie', do: [{ t: 'end', in: 'a', l: 'stop', k: 'err' }] }] }],
+      [{ t: 'if', in: 'a', c: 'q', br: [{ g: 'tak', do: [] }, { g: 'nie', do: [{ t: 'act', in: 'a', l: 'X' }] }] }, { t: 'act', in: 'a', l: 'Y' }]],
+  ]) {
+    const lay2 = logicLayout(ix, diffLogic(opened(old), opened(now)).logic);
+    const into2 = new Set(lay2.edges.map((e) => e.to));
+    for (const n of lay2.nodes) if (n.kind !== 'start') assert.ok(into2.has(n.id), 'no line into ' + (n.src.l || n.src.c || n.kind));
+  }
 });
 
 test('lanes only one version has are marked; a logic with no before is all added', () => {
@@ -125,7 +136,7 @@ test('a line links to GitHub in the repository and at the commit its file was re
   assert.equal(sourceOf([{ repo: 'anna/one', ref: 'main', commit: 'abc' }], 'x.go').repo, 'anna/one', 'one repository: its own');
   assert.equal(lineURL(sources[0], 'api/orders/service.go', 34),
     'https://github.com/anna/sklep-api/blob/' + '3'.repeat(40) + '/api/orders/service.go#L34');
-  assert.equal(lineURL({ repo: 'anna/x', ref: 'claude/a b' }, 'a b.go', 2), 'https://github.com/anna/x/blob/claude%2Fa%20b/a%20b.go#L2');
+  assert.equal(lineURL({ repo: 'anna/x', ref: 'claude/a b' }, 'a b.go', 2), 'https://github.com/anna/x/blob/claude/a%20b/a%20b.go#L2');
   assert.equal(lineURL({ repo: 'javascript:alert(1)', commit: 'a' }, 'x', 1), null);
   assert.equal(commitURL(sources[1]), 'https://github.com/anna/sklep-web/commit/' + '2'.repeat(40));
 });
@@ -147,10 +158,10 @@ test('the code items of a service a draft changes: lines that moved, fields that
   const before = [{ id: 'api', code: [{ id: 'A', line: 3, m: [{ n: 'Run', line: 5 }] }, { id: 'B', line: 9 }, { id: 'C', line: 1 }] }];
   const after = [{ id: 'api', code: [{ id: 'A', line: 4, m: [{ n: 'Run', line: 6 }] }, { id: 'B', line: 9, file: 'b.go' }, { id: 'D', line: 2 }] }];
   assert.deepEqual(partsLines(before, after), [
-    { id: 'A', kind: 'line', before: 3, after: 4 },
-    { id: 'B', kind: 'changed', before: 9, after: 9 },
-    { id: 'D', kind: 'added', before: null, after: 2 },
-    { id: 'C', kind: 'removed', before: 1, after: null },
+    { key: 'api#A', id: 'A', kind: 'line', before: 3, after: 4 },
+    { key: 'api#B', id: 'B', kind: 'changed', before: 9, after: 9 },
+    { key: 'api#D', id: 'D', kind: 'added', before: null, after: 2 },
+    { key: 'api#C', id: 'C', kind: 'removed', before: 1, after: null },
   ]);
 });
 
