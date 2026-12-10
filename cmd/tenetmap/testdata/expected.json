@@ -344,7 +344,7 @@
  "connect unknown project": {
   "code": 2,
   "stdout": "",
-  "stderr": "tenetmap connect: The server {server} has no project nope. The project ID is in the map's address after ?project=.\n",
+  "stderr": "tenetmap connect: The server {server} has no project nope. The project ID is in the app's address after ?project=.\n",
   "requests": [
    "GET /healthz",
    "GET /api/rules?project=nope"
@@ -406,7 +406,7 @@
  },
  "doctor connected": {
   "code": 1,
-  "stdout": "Tenetmap: {server}\n  ✓ the server works\n  ✓ project orders: revision 7, binding rules: 3\n\nRepository: {work}/shop\n\nClaude Code\n  ✓ the hooks in .claude/settings.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .mcp.json\n  ✓ the token belongs to the connection “Claude · shop”\n  ✓ the agent's last MCP call: 2026-12-05 15:13\n  ✓ the session from 2026-12-05 11:00 got the rules index (revision 6), last checked for changes 2026-12-05 12:30\n  · the map is at revision 7 now; the agent gets the rule changes with its next prompt\n\nCodex\n  ✓ the hooks in .codex/hooks.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .codex/config.toml\n  ✓ the token belongs to the connection “Codex · shop”\n  ✗ Codex worked in the repository but did not connect to the map's MCP\n    → mark the repository as trusted in Codex, otherwise it skips .codex/config.toml\n  ✓ the session from 2026-12-05 10:00 got the rules index (revision 7)\n\nProblems to fix: 1.\n",
+  "stdout": "Tenetmap: {server}\n  ✓ the server works\n  ✓ project orders: revision 7, binding rules: 3\n\nRepository: {work}/shop\n\nClaude Code\n  ✓ the hooks in .claude/settings.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .mcp.json\n  ✓ the token belongs to the connection “Claude · shop”\n  ✓ the agent's last MCP call: 2026-12-05 15:13\n  ✓ the session from 2026-12-05 11:00 got the rules index (revision 6), last checked for changes 2026-12-05 12:30\n  · the project is at revision 7 now; the agent gets the rule changes with its next prompt\n\nCodex\n  ✓ the hooks in .codex/hooks.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .codex/config.toml\n  ✓ the token belongs to the connection “Codex · shop”\n  ✗ Codex worked in the repository but did not connect to Tenetmap's MCP\n    → mark the repository as trusted in Codex, otherwise it skips .codex/config.toml\n  ✓ the session from 2026-12-05 10:00 got the rules index (revision 7)\n\nProblems to fix: 1.\n",
   "stderr": "",
   "requests": [
    "GET /healthz",
@@ -432,7 +432,7 @@
  },
  "doctor connected in Polish": {
   "code": 1,
-  "stdout": "Tenetmap: {server}\n  ✓ serwer działa\n  ✓ projekt orders: rewizja 7, wiążących założeń: 3\n\nRepozytorium: {work}/shop\n\nClaude Code\n  ✓ hooki w .claude/settings.json pytają serwer o założenia projektu orders\n  ✓ serwer MCP „tenetmap” w .mcp.json\n  ✓ token należy do połączenia „Claude · shop”\n  ✓ ostatnie wywołanie MCP przez agenta: 2026-12-05 15:13\n  ✓ sesja z 2026-12-05 11:00 dostała spis założeń (rewizja 6), ostatnio sprawdzała zmiany 2026-12-05 12:30\n  · mapa ma już rewizję 7; zmiany założeń agent dostanie przy kolejnym poleceniu\n\nCodex\n  ✓ hooki w .codex/hooks.json pytają serwer o założenia projektu orders\n  ✓ serwer MCP „tenetmap” w .codex/config.toml\n  ✓ token należy do połączenia „Codex · shop”\n  ✗ Codex pracował w repozytorium, ale nie połączył się z MCP mapy\n    → oznacz repozytorium w Codex jako zaufane, inaczej pomija .codex/config.toml\n  ✓ sesja z 2026-12-05 10:00 dostała spis założeń (rewizja 7)\n\nDo poprawy: 1.\n",
+  "stdout": "Tenetmap: {server}\n  ✓ serwer działa\n  ✓ projekt orders: rewizja 7, wiążących założeń: 3\n\nRepozytorium: {work}/shop\n\nClaude Code\n  ✓ hooki w .claude/settings.json pytają serwer o założenia projektu orders\n  ✓ serwer MCP „tenetmap” w .mcp.json\n  ✓ token należy do połączenia „Claude · shop”\n  ✓ ostatnie wywołanie MCP przez agenta: 2026-12-05 15:13\n  ✓ sesja z 2026-12-05 11:00 dostała spis założeń (rewizja 6), ostatnio sprawdzała zmiany 2026-12-05 12:30\n  · projekt ma już rewizję 7; zmiany założeń agent dostanie przy kolejnym poleceniu\n\nCodex\n  ✓ hooki w .codex/hooks.json pytają serwer o założenia projektu orders\n  ✓ serwer MCP „tenetmap” w .codex/config.toml\n  ✓ token należy do połączenia „Codex · shop”\n  ✗ Codex pracował w repozytorium, ale nie połączył się z MCP Tenetmap\n    → oznacz repozytorium w Codex jako zaufane, inaczej pomija .codex/config.toml\n  ✓ sesja z 2026-12-05 10:00 dostała spis założeń (rewizja 7)\n\nDo poprawy: 1.\n",
   "stderr": "",
   "requests": [
    "GET /healthz",
@@ -480,7 +480,7 @@
  },
  "doctor unknown project": {
   "code": 1,
-  "stdout": "Tenetmap: {server}\n  ✓ the server works\n  ✗ The server {server} has no project nope. The project ID is in the map's address after ?project=.\n",
+  "stdout": "Tenetmap: {server}\n  ✓ the server works\n  ✗ The server {server} has no project nope. The project ID is in the app's address after ?project=.\n",
   "stderr": "",
   "requests": [
    "GET /healthz",
@@ -550,7 +550,7 @@
  },
  "doctor without sessions or calls": {
   "code": 1,
-  "stdout": "Tenetmap: {server}\n  ✓ the server works\n  ✓ project orders: revision 7, binding rules: 3\n\nRepository: {work}/shop\n\nClaude Code\n  ✓ the hooks in .claude/settings.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .mcp.json\n  ✓ the token belongs to the connection “Claude · shop”\n  · Claude Code has not connected to the map's MCP yet\n  ✗ no session has fetched the rules index yet\n    → run `claude` in the repository\n\nCodex\n  ✓ the hooks in .codex/hooks.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .codex/config.toml\n  ✗ no token file {work}/config/tenetmap/headers/orders--codex.json\n    → tenetmap connect --project orders\n  ✗ no session has fetched the rules index yet\n    → mark the repository as trusted and approve the hooks in /hooks, then run `codex`\n\nProblems to fix: 3.\n",
+  "stdout": "Tenetmap: {server}\n  ✓ the server works\n  ✓ project orders: revision 7, binding rules: 3\n\nRepository: {work}/shop\n\nClaude Code\n  ✓ the hooks in .claude/settings.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .mcp.json\n  ✓ the token belongs to the connection “Claude · shop”\n  · Claude Code has not connected to Tenetmap's MCP yet\n  ✗ no session has fetched the rules index yet\n    → run `claude` in the repository\n\nCodex\n  ✓ the hooks in .codex/hooks.json ask the server for the rules of the project orders\n  ✓ the MCP server “tenetmap” in .codex/config.toml\n  ✗ no token file {work}/config/tenetmap/headers/orders--codex.json\n    → tenetmap connect --project orders\n  ✗ no session has fetched the rules index yet\n    → mark the repository as trusted and approve the hooks in /hooks, then run `codex`\n\nProblems to fix: 3.\n",
   "stderr": "",
   "requests": [
    "GET /healthz",
@@ -678,7 +678,7 @@
  },
  "import a directory": {
   "code": 0,
-  "stdout": "Imported project “Kopia \u0026 co” (orders copy), revision 7: nodes 1, arrows 0, tasks 1, drafts 2 (waiting for review: 1), history entries 2, task results 1.\nMap: {server}/?project=orders%20copy\n",
+  "stdout": "Imported project “Kopia \u0026 co” (orders copy), revision 7: nodes 1, arrows 0, tasks 1, drafts 2 (waiting for review: 1), history entries 2, task results 1.\nProject: {server}/?project=orders%20copy\n",
   "stderr": "",
   "requests": [
    "POST /api/project/import origin={server} body={\"format\": \"tenetmap-project\", \"version\": 1, \"project\": {\"id\": \"orders\", \"name\": \"Zam\\u00f3wienia \\u2028 \u003cb\u003e\u0026\", \"revision\": 7, \"nodes\": [{\"id\": \"n1\", \"x\": 1.5, \"y\": -2e-05, \"label\": \"P\\u0142atno\\u015b\\u0107\\u0001\"}], \"edges\": [], \"tasks\": [{\"id\": \"t\"}], \"history\": [1, 2], \"empty\": {}, \"list\": []}, \"drafts\": [{\"id\": \"d1\", \"status\": \"pending\"}, {\"id\": \"d2\", \"status\": \"accepted\"}], \"results\": [{\"z\": 1, \"a\": 2}]}"
@@ -691,7 +691,7 @@
  },
  "import a file": {
   "code": 0,
-  "stdout": "Imported project “Kopia \u0026 co” (orders copy), revision 7: nodes 1, arrows 0, tasks 1, drafts 2 (waiting for review: 1), history entries 2, task results 1.\nThis is a copy under a new ID, so its drafts got new IDs, and the history and questions point to them.\nMap: {server}/?project=orders%20copy\n",
+  "stdout": "Imported project “Kopia \u0026 co” (orders copy), revision 7: nodes 1, arrows 0, tasks 1, drafts 2 (waiting for review: 1), history entries 2, task results 1.\nThis is a copy under a new ID, so its drafts got new IDs, and the history and questions point to them.\nProject: {server}/?project=orders%20copy\n",
   "stderr": "",
   "requests": [
    "POST /api/project/import?as=orders+copy\u0026name=Kopia+%26+co origin={server} body={\"format\": \"tenetmap-project\", \"version\": 1, \"project\": {\"id\": \"orders\", \"name\": \"Zam\\u00f3wienia \\u2028 \u003cb\u003e\u0026\", \"revision\": 7, \"nodes\": [{\"id\": \"n1\", \"x\": 1.5, \"y\": -2e-05, \"label\": \"P\\u0142atno\\u015b\\u0107\\u0001\"}], \"edges\": [], \"tasks\": [{\"id\": \"t\"}], \"history\": [1, 2], \"empty\": {}, \"list\": []}, \"drafts\": [{\"id\": \"d1\", \"status\": \"pending\"}, {\"id\": \"d2\", \"status\": \"accepted\"}], \"results\": [{\"z\": 1, \"a\": 2}]}"
@@ -712,7 +712,7 @@
  },
  "import a zip": {
   "code": 0,
-  "stdout": "Imported project “Kopia \u0026 co” (orders copy), revision 7: nodes 1, arrows 0, tasks 1, drafts 2 (waiting for review: 1), history entries 2, task results 1.\nMap: {server}/?project=orders%20copy\n",
+  "stdout": "Imported project “Kopia \u0026 co” (orders copy), revision 7: nodes 1, arrows 0, tasks 1, drafts 2 (waiting for review: 1), history entries 2, task results 1.\nProject: {server}/?project=orders%20copy\n",
   "stderr": "",
   "requests": [
    "POST /api/project/import origin={server} body={\"format\": \"tenetmap-project\", \"version\": 1, \"project\": {\"id\": \"orders\", \"name\": \"Zam\\u00f3wienia \\u2028 \u003cb\u003e\u0026\", \"revision\": 7, \"nodes\": [{\"id\": \"n1\", \"x\": 1.5, \"y\": -2e-05, \"label\": \"P\\u0142atno\\u015b\\u0107\\u0001\"}], \"edges\": [], \"tasks\": [{\"id\": \"t\"}], \"history\": [1, 2], \"empty\": {}, \"list\": []}, \"drafts\": [{\"id\": \"d1\", \"status\": \"pending\"}, {\"id\": \"d2\", \"status\": \"accepted\"}], \"results\": [{\"z\": 1, \"a\": 2}]}"
@@ -769,7 +769,7 @@
  "invalid command": {
   "code": 2,
   "stdout": "",
-  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,register} ...\ntenetmap: error: argument command: invalid choice: 'bogus' (choose from connect, doctor, rules, export, import, register)\n",
+  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register} ...\ntenetmap: error: argument command: invalid choice: 'bogus' (choose from connect, doctor, rules, export, import, logic, register)\n",
   "requests": [],
   "files": [
    "shop/ 755"
@@ -778,7 +778,7 @@
  "missing command": {
   "code": 2,
   "stdout": "",
-  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,register} ...\ntenetmap: error: the following arguments are required: command\n",
+  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register} ...\ntenetmap: error: the following arguments are required: command\n",
   "requests": [],
   "files": [
    "shop/ 755"
@@ -805,7 +805,7 @@
  "unrecognized argument": {
   "code": 2,
   "stdout": "",
-  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,register} ...\ntenetmap: error: unrecognized arguments: --nope\n",
+  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register} ...\ntenetmap: error: unrecognized arguments: --nope\n",
   "requests": [],
   "files": [
    "shop/ 755"

@@ -143,7 +143,7 @@ test('each grouping, with a group for tasks without a value', () => {
 
   const byArea = groups({ ...all, group: 'area' });
   assert.deepEqual(byArea.map((group) => [group.key, group.title, ids(group.tasks)]),
-    [['ops', 'Operations', ['ORD-4']], ['shop', 'Shop', ['ORD-3', 'ORD-7']], ['', 'Not on the map', ['ORD-1', 'ORD-2', 'ORD-5', 'ORD-6', 'ORD-8', 'ORD-9']]]);
+    [['ops', 'Operations', ['ORD-4']], ['shop', 'Shop', ['ORD-3', 'ORD-7']], ['', 'Outside the System', ['ORD-1', 'ORD-2', 'ORD-5', 'ORD-6', 'ORD-8', 'ORD-9']]]);
 
   // A task with two labels is in both groups; the name keeps the case it was first written in. ORD-5 nests under its
   // parent ORD-4, which is in the same group.
@@ -250,7 +250,7 @@ test('a plain pin and a unit: pin of one element are one value of the element fi
   ];
   const context = { ...ctx, elements: system };
   assert.deepEqual(filterOptions('element', pinned, context), [
-    { id: '', label: 'Not on the map' },
+    { id: '', label: 'Outside the System' },
     { id: 'u-srv', label: 'Server' },
   ]);
   assert.equal(valueName('element', 'unit:u-srv', { ...context, tasks: pinned }), 'Server');

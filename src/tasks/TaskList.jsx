@@ -70,7 +70,7 @@ export function RowExtras({ task, ctx, nested }) {
       <TaskSignals task={task} ctx={ctx} />
       {!nested && <ParentChip task={task} ctx={ctx} />}
       {anchor && (
-        <span className="tv-extra-element" title={t('Pinned to the map element') + ': ' + name}>
+        <span className="tv-extra-element" title={t('Pinned to the System element') + ': ' + name}>
           <MapPin size={11} aria-hidden="true" />
           <span className="tv-chip-text">{name}</span>
         </span>

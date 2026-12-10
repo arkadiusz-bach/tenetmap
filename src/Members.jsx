@@ -309,7 +309,7 @@ export default function MembersPage({ members, me, projects, pid, tasks, busy, r
       <section className="membersection">
         <h2>{t('Agent connections')}</h2>
         <p>
-          {t('Each connection has its own MCP token. The agent signs drafts, tasks and results with it. A connection limited to one project does not see other maps.')}
+          {t('Each connection has its own MCP token. The agent signs drafts, tasks and results with it. A connection limited to one project does not see other projects.')}
         </p>
         {issued && <TokenReveal issued={issued} origin={origin} onDone={() => setIssued(null)} />}
         <ul className="memberlist">

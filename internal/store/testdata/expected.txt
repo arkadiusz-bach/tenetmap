@@ -1525,12 +1525,29 @@
 ### step 13
 {
  "error": "not_found",
- "message": "“missing” is neither an assumption of the project nor a group of assumptions."
+ "message": "“missing” is neither an assumption of the project, nor a group of assumptions, nor an element the map has or had."
 }
 ### step 14
 {
- "error": "not_found",
- "message": "„cart” nie jest założeniem projektu ani grupą założeń."
+ "ok": {
+  "project_id": "orders",
+  "name": "Order system",
+  "revision": 2,
+  "total": 4,
+  "count": 0,
+  "rules": [],
+  "elements": [
+   {
+    "id": "cart",
+    "label": "Cart check",
+    "assumptions": [
+     "Koszyk ma co najmniej jedną pozycję",
+     "Ceny z cennika"
+    ],
+    "changed_revision": 2
+   }
+  ]
+ }
 }
 ### step 15
 {
@@ -1975,27 +1992,27 @@
 }
 ### step 46
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — matches: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Assumptions of the element `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — matches: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Assumptions of the element `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
 }
 ### step 47
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nNo assumption matches the description. When the change concerns the rules of the product, look through the list with `get_rules`.\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nNo assumption matches the description. When the change concerns the rules of the product, look through the list with `get_rules`.\n"
 }
 ### step 48
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\n… (list shortened)\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\n… (list shortened)\n"
 }
 ### step 49
 {
- "ok": "# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — pasuje: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Założenia elementu `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — pasuje: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Założenia elementu `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
 }
 ### step 50
 {
- "ok": "# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nŻadne założenie nie pasuje do opisu. Gdy zmiana dotyczy zasad produktu, przejrzyj spis przez `get_rules`.\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nŻadne założenie nie pasuje do opisu. Gdy zmiana dotyczy zasad produktu, przejrzyj spis przez `get_rules`.\n"
 }
 ### step 51
 {
- "ok": "# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\n… (lista skrócona)\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\n… (lista skrócona)\n"
 }
 ### step 52
 {
@@ -3016,7 +3033,7 @@
 ### step 62
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 63
 {
@@ -3127,7 +3144,7 @@
 ### step 71
 {
  "error": "invalid",
- "message": "Pin the task to at least one element of the map (anchors: the ID of a node or an arrow). A task without a place on the map cannot be created."
+ "message": "Pin the task to at least one System element (anchors: the ID of a node or an arrow). A task without a System element cannot be created."
 }
 ### step 72
 {
@@ -3147,7 +3164,7 @@
 ### step 75
 {
  "error": "conflict",
- "message": "This ID belongs to an element of the map."
+ "message": "This ID belongs to a System element."
 }
 ### step 76
 {
@@ -12986,7 +13003,7 @@
 ### step 135
 {
  "error": "conflict",
- "message": "The map has changed. Refresh the comparison before you approve."
+ "message": "The System has changed since the draft. Refresh the comparison before you approve."
 }
 ### step 136
 {
@@ -16441,7 +16458,7 @@
 ### step 153
 {
  "error": "invalid",
- "message": "Tasks t-ship would lose their place on the map. First pin them to another element of the map or finish them."
+ "message": "Tasks t-ship would lose their System element. First pin them to another System element or finish them."
 }
 ### step 154
 {
@@ -16471,7 +16488,7 @@
 ### step 159
 {
  "error": "invalid",
- "message": "The successor of assumption a-free must be another assumption on the map, and “cart” is not one."
+ "message": "The successor of assumption a-free must be another assumption of the project, and “cart” is not one."
 }
 ### step 160
 {
@@ -16600,7 +16617,7 @@
 ### step 172
 {
  "error": "invalid",
- "message": "Tasks t-retry would lose their place on the map. First pin them to another element of the map or finish them."
+ "message": "Tasks t-retry would lose their System element. First pin them to another System element or finish them."
 }
 ### step 173
 {
@@ -16666,7 +16683,7 @@
 ### step 175
 {
  "error": "invalid",
- "message": "Tasks t-min would lose their place on the map. First pin them to another element of the map or finish them."
+ "message": "Tasks t-min would lose their System element. First pin them to another System element or finish them."
 }
 ### step 176
 {
@@ -16681,7 +16698,7 @@
 ### step 178
 {
  "error": "invalid",
- "message": "Zadania t-ship straciłyby powiązanie z mapą. Najpierw przepnij je do innego elementu mapy albo zakończ."
+ "message": "Zadania t-ship straciłyby element Systemu. Najpierw przepnij je do innego elementu Systemu albo zakończ."
 }
 ### step 179
 {
@@ -17267,7 +17284,7 @@
 ### step 184
 {
  "error": "not_found",
- "message": "Map newq not found."
+ "message": "Project newq not found."
 }
 ### step 185
 {
@@ -20094,7 +20111,7 @@
 ### step 194
 {
  "error": "not_found",
- "message": "Map nope not found."
+ "message": "Project nope not found."
 }
 ### step 195
 {

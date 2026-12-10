@@ -18,7 +18,7 @@ func Project(tx *Tx, key string) (py.Dict, error) {
 	var body string
 	err := tx.QueryRow("SELECT body FROM projects WHERE id=?", key).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, notFound(tx.Ctx, "Map {project} not found.", i18n.P{"project": key})
+		return nil, notFound(tx.Ctx, "Project {project} not found.", i18n.P{"project": key})
 	}
 	if err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 			return err
 		}
 		if row == nil {
-			return notFound(ctx, "Map {project} not found.", i18n.P{"project": key})
+			return notFound(ctx, "Project {project} not found.", i18n.P{"project": key})
 		}
 		if py.IntOr(row.Value("revision"), -1) != expected {
 			return conflict(ctx, "The project changed after you confirmed. Refresh it before you delete it.")

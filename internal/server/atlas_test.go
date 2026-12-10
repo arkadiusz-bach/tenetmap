@@ -207,8 +207,8 @@ func TestOwnerAtlasWritesNeedAProjectOfTheMap(t *testing.T) {
 		{"/api/atlas/pages/verify", py.NewDict("projectId", "ghost", "slug", "guide")},
 	} {
 		status, value := c.do("POST", tc.path, tc.body)
-		if status != 404 || !strings.Contains(ojson.Dumps(value, -1), "Map ghost not found.") {
-			t.Errorf("POST %s %v: expected 404 Map ghost not found., got %d %v", tc.path, tc.body.Keys(), status, value)
+		if status != 404 || !strings.Contains(ojson.Dumps(value, -1), "Project ghost not found.") {
+			t.Errorf("POST %s %v: expected 404 Project ghost not found., got %d %v", tc.path, tc.body.Keys(), status, value)
 		}
 	}
 	if status, _ := c.do("POST", "/api/atlas/pages", py.NewDict("slug", "guide", "title", "Guide", "body", "B")); status != 400 {
@@ -459,7 +459,7 @@ func TestOwnerReadsTheKnowledgeAgentsAreHanded(t *testing.T) {
 
 	t.Run("unknown project, task or element", func(t *testing.T) {
 		for query, message := range map[string]string{
-			"project=ghost&task=t-retry":  "Map ghost not found.",
+			"project=ghost&task=t-retry":  "Project ghost not found.",
 			"project=orders&task=nope":    "Task nope not found.",
 			"project=orders&element=nope": "Element nope not found.",
 		} {

@@ -34,7 +34,7 @@ function saveLastAnchor(pid, anchor) {
 
 // Modal form for creating a new task from anywhere in the app (sidebar New task button, C shortcut, command menu,
 // or any + button on the Tasks page). Supports quick tokens (#label, @person, !high) in the title as well as full
-// fields, and explains / lets the user resolve the project's "Tasks need a place on the map" requirement inline.
+// fields, and explains / lets the user resolve the project's "Tasks need a System element" requirement inline.
 export default function NewTaskModal({
   project,
   members = EMPTY,
@@ -234,7 +234,7 @@ export default function NewTaskModal({
         <div className="nt-field-head">
           <span className="nt-field-label">
             <MapPin size={13} aria-hidden="true" />
-            <span>{t('Map elements')}</span>
+            <span>{t('System elements')}</span>
           </span>
           {!free && <span className="nt-required">{t('Required')}</span>}
         </div>
@@ -246,7 +246,7 @@ export default function NewTaskModal({
               setAnchors(next);
               if (next.length) setNeedAnchor(false);
             }}
-            label={t('Map elements')}
+            label={t('System elements')}
             placeholder={t('Find a step or an arrow')}
           />
         )}
@@ -256,8 +256,8 @@ export default function NewTaskModal({
             <div className="nt-anchor-note-body">
               <span>
                 {elements.length > 0
-                  ? t('This project requires a map element for each task. Choose one above, or allow tasks without a map element.')
-                  : t('This project has no map elements yet, and tasks require one. Allow tasks without a map element to create this task.')}
+                  ? t('This project requires a System element for each task. Choose one above, or allow tasks without a System element.')
+                  : t('This project has no System elements yet, and tasks require one. Allow tasks without a System element to create this task.')}
               </span>
               {teamRequest && (
                 <button
@@ -266,7 +266,7 @@ export default function NewTaskModal({
                   disabled={allowingFree || busy}
                   onClick={allowFreeTasks}
                 >
-                  {allowingFree ? t('Saving…') : t('Allow tasks without a map element')}
+                  {allowingFree ? t('Saving…') : t('Allow tasks without a System element')}
                 </button>
               )}
             </div>

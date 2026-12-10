@@ -149,6 +149,14 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "store.claim_task":
 		return store.ClaimTask(ctx, project, arg("task_id"), arg("actor"))
 	case "store.record_result":
+		// A result with commits in a project with repositories needs the task's branch (zs-zadanie-repo-galaz); the
+		// script gives it with the result, as the agent would with update_task before.
+		if branch := arg("branch"); branch != nil {
+			if _, err := store.UpdateTask(ctx, project, arg("task_id"), arg("actor"), nil, nil,
+				store.CodeGiven{Repo: arg("repo"), Branch: branch}); err != nil {
+				return nil, err
+			}
+		}
 		return store.RecordResult(ctx, project, arg("task_id"), arg("actor"), arg("result"), arg("request_id"),
 			arg("rules_revision"), arg("code"))
 	}

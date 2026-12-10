@@ -2270,6 +2270,7 @@
    "data": {
     "provider": "Local demo",
     "project_id": "orders",
+    "task_id": "t-retry",
     "base_revision": 1,
     "selected": "cart",
     "prompt": "add step Check stock"
@@ -2429,6 +2430,7 @@
    "data": {
     "provider": "Claude",
     "project_id": "orders",
+    "task_id": "t-retry",
     "base_revision": 1,
     "selected": "cart",
     "prompt": "Dodaj węzeł z CLI"
@@ -2455,6 +2457,7 @@
    "data": {
     "provider": "Codex",
     "project_id": "orders",
+    "task_id": "t-retry",
     "base_revision": 1,
     "selected": "cart",
     "prompt": "Add a node"

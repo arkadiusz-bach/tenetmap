@@ -47,7 +47,7 @@ const KIND_META = {
 // What a code anchor is pinned for (the targetType of an anchor), as the anchor form offers it.
 const ANCHOR_TARGETS = [
   { id: 'rule', label: t('Rule') },
-  { id: 'element', label: t('Map element') },
+  { id: 'element', label: t('System element') },
   { id: 'task', label: t('Task') },
 ];
 const anchorTargetName = (type) => ANCHOR_TARGETS.find((target) => target.id === type)?.label || type;
@@ -876,7 +876,7 @@ export function GraphsSearchView({
                 {!anchors?.length ? (
                   <div className="at-table-note">
                     <Trans
-                      text={t('No anchors. Pin a rule or a map element to a file or a symbol to feed {check} and {brief}.')}
+                      text={t('No anchors. Pin a rule or a System element to a file or a symbol to feed {check} and {brief}.')}
                       values={{ check: <code>check_change</code>, brief: <code>get_review_brief</code> }}
                     />
                   </div>

@@ -67,7 +67,7 @@ func TestUnitsRoute(t *testing.T) {
 	if code != 200 || got["revision"] != float64(0) {
 		t.Fatalf("GET of an empty model: %d %v", code, got)
 	}
-	draft := `{"units":{"services":[{"id":"srv","n":"Server","v":"kod","ref":"main.go:29"}]},"expected_revision":0}`
+	draft := `{"units":{"services":[{"id":"srv","n":"Server","v":"kod","ref":"main.go:29"}]},"expected_revision":0,"task_id":"t-retry"}`
 	code, got = call(s, http.MethodPut, path, draft, ui)
 	if proposal, _ := got["proposal"].(map[string]any); code != 200 || proposal["status"] != "pending" || got["source"] == "map" {
 		t.Fatalf("PUT from the interface makes a draft of the map: %d %v", code, got)
@@ -150,7 +150,7 @@ func TestUnitChangeRoute(t *testing.T) {
 
 	change := func(operations string, at any) string {
 		rev, _ := json.Marshal(at)
-		return `{"expected_revision":` + string(rev) + `,"reason":"Fix the description by hand","operations":` + operations + `}`
+		return `{"expected_revision":` + string(rev) + `,"reason":"Fix the description by hand","task_id":"t-retry","operations":` + operations + `}`
 	}
 	ops := `[{"op":"update","address":"k-srv-start-1","values":{"d":"Reads the flags and the environment."}},` +
 		`{"op":"update","address":"f-srv-start","values":{"entry":"main() in cmd/tenetmap-server","life":"building"}}]`

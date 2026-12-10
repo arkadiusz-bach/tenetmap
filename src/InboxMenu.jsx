@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, CircleHelp, FilePen, GitPullRequest, ListChecks } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
+import { draftKindText } from './inbox.mjs';
 import './inboxMenu.css';
 
 const KINDS = {
-  draft: { icon: GitPullRequest, text: () => t('Draft of the map to decide') },
+  draft: { icon: GitPullRequest, text: () => t('Draft to decide') },
   result: { icon: ListChecks, text: () => t('Result to accept') },
   task_change: { icon: FilePen, text: () => t('Proposed change of a task') },
   question: { icon: CircleHelp, text: () => t('Question from an agent') },
@@ -111,7 +112,7 @@ export default function InboxMenu({ inbox, current, onOpen }) {
                         <Icon size={15} aria-hidden="true" />
                         <span>
                           <strong>{item.label}</strong>
-                          <small>{kind.text()}{item.actor ? ' · ' + item.actor : ''}</small>
+                          <small>{item.kind === 'draft' ? draftKindText(item) : kind.text()}{item.actor ? ' · ' + item.actor : ''}</small>
                         </span>
                       </button>
                     );

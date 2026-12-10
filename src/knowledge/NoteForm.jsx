@@ -66,7 +66,7 @@ export default function NoteForm({ project, initial = {}, onSubmit, onCancel, su
     }
     if (menu === 'element') {
       return [
-        { id: '', label: t('No map element'), checked: !elementId },
+        { id: '', label: t('No System element'), checked: !elementId },
         ...(elementId && !elements.has(elementId) ? [{ id: elementId, label: elementId, checked: true }] : []),
         ...[...elements.keys()].map((id) => ({ id, label: linkedElement(elements, id).name, checked: id === elementId })),
       ];
@@ -75,7 +75,7 @@ export default function NoteForm({ project, initial = {}, onSubmit, onCancel, su
   }, [menu, category, taskId, task, tasks, elementId, elements]);
   const choose = { category: setCategory, task: setTaskId, element: setElementId };
   const anchor = { category: categoryButton, task: taskButton, element: elementButton }[menu];
-  const menuTitle = { category: t('Category of the note'), task: t('Linked task'), element: t('Linked map element') }[menu];
+  const menuTitle = { category: t('Category of the note'), task: t('Linked task'), element: t('Linked System element') }[menu];
 
   async function submit(event) {
     event?.preventDefault();
@@ -107,7 +107,7 @@ export default function NoteForm({ project, initial = {}, onSubmit, onCancel, su
   const toggle = (name) => setMenu((open) => (open === name ? '' : name));
   const categoryValue = categoryName(category);
   const taskValue = taskId ? (task?.label ? taskId + ' · ' + task.label : taskId) : t('No task');
-  const elementValue = element?.name || t('No map element');
+  const elementValue = element?.name || t('No System element');
   return (
     <form ref={form} className={'nt-form' + (compact ? ' compact' : '')} onSubmit={submit} onKeyDown={onKeyDown}
       aria-label={label || undefined}>
@@ -125,7 +125,7 @@ export default function NoteForm({ project, initial = {}, onSubmit, onCancel, su
           <ChevronDown size={12} aria-hidden="true" />
         </button>
         <button ref={elementButton} type="button" className="nt-pick" aria-haspopup="menu" aria-expanded={menu === 'element'}
-          aria-label={t('Linked map element: {value}', { value: elementValue })} onClick={() => toggle('element')}>
+          aria-label={t('Linked System element: {value}', { value: elementValue })} onClick={() => toggle('element')}>
           <MapPin size={12} aria-hidden="true" />
           <span className="nt-pick-value">{elementValue}</span>
           <ChevronDown size={12} aria-hidden="true" />

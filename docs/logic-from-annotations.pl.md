@@ -51,6 +51,9 @@ model nie trzyma wierszy ze starszej budowy.
 
 ## Format
 
+Pełny opis języka, jego gramatyka w EBNF, znaki komentarzy każdego języka, walidacja i pomiary na dużym kodzie są w
+[logic-annotation-spec.pl.md](logic-annotation-spec.pl.md).
+
 Adnotacja to komentarz zaczynający się od `@logic`. Działa każdy znak komentarza: `//`, `#`, `--`, `/* … */`, `;`,
 `%`, `'`, `<!-- … -->`, ` * ` w komentarzu blokowym.
 
@@ -119,13 +122,37 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
    kluczowych); decyzję lub pętlę w opisanej funkcji bez adnotacji — nową gałąź (heurystyka słów i wcięć; blok, który
    tylko przekazuje błąd, `return …err`, `raise`, `throw`, się nie liczy; `@logic ignore` ucisza); z `--model` każdą
    różnicę między logiką zapisaną w modelu a wygenerowaną teraz, np. `nodes[0].line: 32 → 25`. Kończy się kodem 1 przy
-   błędzie, z `--strict` także przy ostrzeżeniu.
-3. **Pre-commit i CI.** `tenetmap-logic check --root <kod> --model <model> --strict` w hooku i w CI; test repozytorium
+   błędzie, z `--strict` także przy ostrzeżeniu. Każdy problem ma postać `plik:wiersz:kolumna: poziom: komunikat
+   (podpowiedź)`, a podpowiedź daje składnię rodzaju albo słowo, o które chodziło; `--json` daje to samo dla agentów.
+   Z listą plików (`check PLIK …`) albo z `--staged` sprawdza tylko te pliki, każdy osobno (gramatyka, zagnieżdżenie,
+   gałęzie): to uruchamia agent po zmianie i hook pre-commit przy commicie.
+3. **Pre-commit i CI.** `tenetmap-logic check --root . --staged` w hooku (`scripts/pre-commit-logic.sh` to przykład;
+   nic go nie instaluje) i `tenetmap-logic check --root <kod> --model <model> --strict` w CI; test repozytorium
    robi to samo dla sklepu testowego (`TestShopModelStoresTheGeneratedLogic`), więc zmiana kodu bez nowego `gen` nie
    przechodzi.
-4. **MCP dla agentów.** Dwa narzędzia obok `check_change`: `logic_check {project, scenario?}` (raport jak wyżej dla
-   plików zmienionych przez agenta) i `logic_generate {project, scenario}` (logika jako szkic scenariusza, który
-   zatwierdza człowiek, jak każdą zmianę mapy — założenie z-czlowiek-zatwierdza).
+4. **Serwer generuje ją z GitHuba (TEN-71).** `logic_generate {project_id, task_id | repo + ref, include?, dry_run?}`
+   czyta kod repozytoriów GitHub projektu na gałęzi albo commicie, tylko do odczytu (założenie zs-repo-tylko-odczyt):
+   pobiera z GitHuba archiwum commitu, trzyma pliki tekstowe w pamięci i nigdy ich nie buduje ani nie uruchamia; token
+   projektu tylko do odczytu trafia wyłącznie do API GitHuba, nigdy pod własny adres archiwum. Z `task_id` każde
+   repozytorium jest czytane na gałęzi zadania, gdy zadanie ją tam ma (`code_ref`, zob. [agents.pl.md](agents.pl.md)),
+   a w pozostałych na głównej gałęzi. Logika jest scalana z modelem projektu w Go (`internal/logicrepo`: każdy
+   scenariusz otwierany w kodzie dostaje wygenerowaną logikę, każdy element kodu jego torów wiersze policzone z kodu),
+   sprawdzana (`logicgen.Check` i reguły Systemu, `check_only`) i wysyłana jako szkic mapy z zadaniem: kolejne
+   generowanie tego samego zadania daje nową wersję tego szkicu. Błędy w adnotacjach albo scalony model łamiący reguły
+   nie dają szkicu. Odpowiedź podaje źródła (repozytorium, ref, commit), problemy z plikiem, wierszem, kolumną i
+   podpowiedzią oraz różnicę względem mapy: dla każdego scenariusza węzły dodane i usunięte oraz liczbę przesuniętych.
+   `logic_check` daje to samo bez szkicu, z całym raportem i wygenerowaną logiką. Każde uruchomienie zostaje w tabeli
+   `logic_runs` (tworzonej przy pierwszym użyciu) ze źródłami i `include` (czytane katalogi; następne uruchomienie
+   bierze ostatnie). Limity: 300 MB archiwum, 2 GB po rozpakowaniu, 400 000 pozycji, 2 MiB na plik, trzy minuty. To samo
+   daje `POST /api/logic` (`action: generate|check`) dla aplikacji, `GET /api/logic/runs?project=ID&task=ID` i w wierszu
+   poleceń `tenetmap logic --task ID | --repo R --ref X [--include KATALOGI] [--check] [--dry-run] [--json]`.
+   Widok Logika czyta wynik przez `GET /api/projects/ID/units/logic?scenario=S&source=plan|main|task|draft`
+   (`&task=ID`, `&draft=ID&version=N`): Logikę scenariusza z tego źródła, Logikę, z którą się ją porównuje (gałąź
+   zadania z main, main i szkic z mapą), a dla każdego repozytorium ref, commit i ścieżki plików z adnotacjami. Widok
+   nakłada obie na diagram: węzły dodane, usunięte, zmienione i przesunięte na inną linię, każdy z linią na GitHubie
+   przy swoim commicie; adres trzyma źródło jako `src=main`, `src=task:ID` albo `src=draft:ID@N`. Panel zadania
+   otwiera go przyciskiem „Logika tej gałęzi”, a przegląd szkicu liczy zmienione węzły i prowadzi tam zamiast
+   pokazywać JSON.
 5. **Adnotowanie starego kodu.** Ta sama konwencja działa wstecz: agent dostaje scenariusz i jego wejście (handler,
    polecenie), idzie po wywołaniach, dopisuje adnotacje, uruchamia `logic_generate`, a właściciel sprawdza diagram obok
    kodu w widoku Logika (każdy węzeł pokazuje swój wiersz). Procedura:

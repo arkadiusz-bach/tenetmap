@@ -5,10 +5,12 @@ import {
   Bot,
   CalendarDays,
   Check,
+  CheckCheck,
   Clock,
   Copy,
   Flag,
   Gauge,
+  GitBranch,
   IterationCcw,
   ListChecks,
   ListTree,
@@ -30,7 +32,9 @@ import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
+import { TaskDrafts, useWaitingDrafts } from './SystemPage.jsx';
 import PullRequests from './PullRequests.jsx';
+import TaskCode from './TaskCode.jsx';
 import { resultPullShown } from './pulls.mjs';
 import { anchorAddress } from './system.mjs';
 import {
@@ -55,7 +59,7 @@ import { tabStorage } from './stored.mjs';
 import InlineEditor from './tasks/InlineEditor.jsx';
 import Relations from './tasks/Relations.jsx';
 import {
-  AssigneeMenu, CancelForm, ClosedBanner, EstimateMenu, PlanMenu, PriorityMenu, ReviewerMenu, StatusMenu,
+  AssigneeMenu, CancelForm, CloseForm, ClosedBanner, EstimateMenu, PlanMenu, PriorityMenu, ReviewerMenu, StatusMenu,
 } from './tasks/TaskWindowParts.jsx';
 import TaskKnowledge from './knowledge/TaskKnowledge.jsx';
 import {
@@ -219,7 +223,7 @@ export function WorkBoard({ tasks, total, members, me, drafts = 0, inbox = null,
       {filter === 'waiting' && drafts > 0 && (
         <div className="workdrafts">
           <span>
-            {tn('Map draft waiting for your review:', 'Map drafts waiting for your review:', drafts)} <b>{drafts}</b>
+            {tn('Draft waiting for your review:', 'Drafts waiting for your review:', drafts)} <b>{drafts}</b>
           </span>
           <button type="button" className="btn small" onClick={onDrafts}>
             {t('Open the proposals')}
@@ -331,6 +335,12 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
   const [editingCriteria, setEditingCriteria] = useState(false);
   const [criteriaDraft, setCriteriaDraft] = useState('');
   const [canceling, setCanceling] = useState(false);
+  const [closing, setClosing] = useState(false);
+  // a change of the task's diagrams that waits for a decision keeps the task open (TEN-72)
+  const waiting = useWaitingDrafts(project.id, task.id);
+  const waitingText = tn('A change of the diagrams waits for your decision below: approve or reject it before the task is closed.',
+    '{count} changes of the diagrams wait for your decision below: approve or reject them before the task is closed.', waiting.length);
+  const closeButton = useRef(null);
   const feedRef = useRef(null);
   const commentRef = useRef(null);
   // What opened each inline editor, which gets the focus back when the editor closes; and the decision on a result,
@@ -362,12 +372,16 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
     setEditingDesc(false);
     setEditingCriteria(false);
     setCanceling(false);
+    setClosing(false);
     setNewCheck('');
     setNewSub('');
   }, [task.id]);
   // A task closed elsewhere while the cancel form was open: the form is gone for good, not back after a reopen.
   useEffect(() => {
-    if (isClosed(task.status)) setCanceling(false);
+    if (isClosed(task.status)) {
+      setCanceling(false);
+      setClosing(false);
+    }
   }, [task.status]);
 
   const elements = useMemo(
@@ -551,6 +565,13 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
               <Pencil size={13} aria-hidden="true" /> {t('Edit')}
             </button>
           )}
+          {request && !isClosed(task.status) && (
+            <button ref={closeButton} type="button" className="cu-ghostbtn taskclose-btn" aria-disabled={busy || waiting.length > 0 || undefined}
+              aria-expanded={closing} title={waiting.length ? waitingText : t('Closes the task as done with a result you write, whatever its state.')}
+              onClick={() => !busy && !waiting.length && setClosing((open) => !open)}>
+              <CheckCheck size={13} aria-hidden="true" /> {t('Close with a result')}
+            </button>
+          )}
         </div>
 
         {canceling && request && !isClosed(task.status) && (
@@ -558,6 +579,12 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
             onSubmit={({ reason, duplicateOf }) =>
               move('canceled', { feedback: reason, ...(duplicateOf ? { duplicate_of: duplicateOf } : {}) })}
             onClose={() => setCanceling(false)} />
+        )}
+        {closing && request && !isClosed(task.status) && (
+          <CloseForm busy={busy} returnTo={closeButton}
+            onSubmit={(result) =>
+              request({ action: 'close', task_id: task.id, result, expected_updated_at: task.updated_at })}
+            onClose={() => setClosing(false)} />
         )}
         <ClosedBanner task={task} tasks={project.tasks} history={project.history} busy={busy}
           onReopen={request ? async (status) => {
@@ -669,7 +696,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
           </div>
 
           <div className="cu-prop cu-prop-wide">
-            <span className="cu-prop-label"><MapPin size={13} aria-hidden="true" /> {t('Map elements')}</span>
+            <span className="cu-prop-label"><MapPin size={13} aria-hidden="true" /> {t('System elements')}</span>
             <div className="cu-prop-val cu-anchors-wrap">
               {task.anchors?.length ? (
                 task.anchors.map((a) => (
@@ -679,9 +706,15 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
                   </button>
                 ))
               ) : (
-                <span className="muted">{t('The task is not pinned to the map.')}</span>
+                <span className="muted">{t('The task is not pinned to the System.')}</span>
               )}
             </div>
+          </div>
+
+          <div className="cu-prop cu-prop-wide">
+            <span className="cu-prop-label"><GitBranch size={13} aria-hidden="true" /> {t('Code')}</span>
+            <TaskCode task={task} projectId={project.id} busy={busy} onSave={request ? (values) => quickEdit(values) : null}
+              subtasks={(project.tasks || []).filter((x) => x.parent === task.id && !x.deleted_at).map((x) => String(x.id))} />
           </div>
 
           {(time.activeMinutes > 0 || time.reportedMinutes > 0 || time.running || task.created_by || task.claimed_revision || task.rules_revision || task.accepted_by) && (
@@ -743,6 +776,10 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
           </div>
         )}
         <TaskProposals task={task} busy={busy} request={request} />
+        {waiting.length > 0 && !isClosed(task.status) && (
+          <p className="task-waiting" role="status">{waitingText}</p>
+        )}
+        <TaskDrafts pid={project.id} task={task} />
 
         <section className="cu-section">
           {editingDesc ? (
@@ -950,7 +987,8 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
               <button
                 type="button"
                 className="btn primary"
-                disabled={busy}
+                disabled={busy || waiting.length > 0}
+                title={waiting.length ? waitingText : undefined}
                 onClick={() => onReview('accept', feedback.trim())}
               >
                 <Check size={16} /> {t('Accept the result')}
@@ -1186,10 +1224,10 @@ export function TaskEditor({ task, project, members, me, busy, returnTo, onSave,
           <ChecklistEditor value={form.checklist} onChange={set('checklist')} />
         </div>
         <div className="field">
-          {t('Map elements')}
-          <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('Map elements')}
+          {t('System elements')}
+          <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('System elements')}
             placeholder={t('Find a step or an arrow')} />
-          {!free && !form.anchors.length && <small className="muted">{t('A task needs at least one place on the map.')}</small>}
+          {!free && !form.anchors.length && <small className="muted">{t('A task needs at least one System element.')}</small>}
         </div>
         <div className="field">
           {t('Requires the tasks')}
@@ -1200,7 +1238,7 @@ export function TaskEditor({ task, project, members, me, busy, returnTo, onSave,
           {t('Subtask of')}
           <SearchPicker options={others} value={form.parent} single onChange={set('parent')} label={t('Subtask of')}
             placeholder={t('Find a task')} />
-          <small className="muted">{t('A subtask without its own map elements takes the parent’s place on the map.')}</small>
+          <small className="muted">{t('A subtask without its own System elements takes the parent’s.')}</small>
         </div>
         <div className="form-actions taskeditor-actions">
           <button type="submit" className="btn primary" disabled={busy || !valid || !Object.keys(changed).length}>

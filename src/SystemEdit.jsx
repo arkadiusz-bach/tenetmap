@@ -34,6 +34,27 @@ async function changeUnits(pid, body) {
   return data;
 }
 
+/** The open tasks a draft can belong to: not done, not canceled, not deleted. */
+export const openTasks = (tasks) => (tasks || []).filter((x) => !x.deleted_at && x.status !== 'done' && x.status !== 'canceled');
+
+// The task a draft belongs to (assumption z-plan-z-zadania): every draft of the plan, the model and the assumptions
+// is filed in an open task and decided in its window.
+function TaskField({ tasks, value, onChange }) {
+  const list = openTasks(tasks);
+  return (
+    <label className="field">
+      {t('Task')}
+      <select value={value} required onChange={(ev) => onChange(ev.target.value)}>
+        <option value="">{t('Choose the task')}</option>
+        {list.map((x) => <option key={x.id} value={x.id}>{x.id} · {x.label}</option>)}
+      </select>
+      <small className="sys-flink-note">
+        {list.length ? t('The draft belongs to this task and is decided in its window.') : t('No open task: create one on the board first.')}
+      </small>
+    </label>
+  );
+}
+
 function Dialog({ title, onClose, children }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -57,7 +78,8 @@ function Dialog({ title, onClose, children }) {
 }
 
 /** The form of one assumption of the project: new when node is null. */
-export function AssumptionEditor({ project, node, onDraft, onClose }) {
+export function AssumptionEditor({ project, tasks, node, onDraft, onClose }) {
+  const [task, setTask] = useState('');
   const places = assumptionPlaces(project.nodes);
   const others = project.nodes.filter((n) => n.type === 'assumption' && n.id !== node?.id && places.some((p) => p.id === n.parent));
   const [form, setForm] = useState(() => ({
@@ -76,6 +98,7 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
   const save = async (ev) => {
     ev?.preventDefault();
     setError('');
+    if (!task) return setError(t('Choose the task the draft belongs to.'));
     let operations;
     let reason;
     if (removing) {
@@ -111,7 +134,8 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
     }
     setBusy(true);
     try {
-      onDraft(await propose({ project_id: project.id, base_revision: project.revision, operations, reason }));
+      const out = await propose({ project_id: project.id, task_id: task, base_revision: project.revision, operations, reason });
+      onDraft({ ...out, task_id: task });
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -171,6 +195,7 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
             )}
           </>
         )}
+        <TaskField tasks={tasks} value={task} onChange={setTask} />
         {error && <p className="sys-err" role="alert">{error}</p>}
         <footer className="sys-edit-actions">
           {node && (
@@ -184,7 +209,7 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
             {removing ? t('Draft the removal') : t('Save as a draft')}
           </button>
         </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision. A binding assumption changes only after approval.')}</p>
+        <p className="sys-flink-note">{t('Saving makes a draft of the task, decided in the window of the task. A binding assumption changes only after approval.')}</p>
       </form>
     </Dialog>
   );
@@ -194,7 +219,8 @@ const STATES = [['kod', t('in the code')], ['plan', t('from the plan')], ['zal',
 
 /** The own assumptions of a service or a step of the System. A service keeps the id, state and source of each beside
  * its text (unit.as_meta, in the same order); a step keeps only texts. */
-export function ElementAssumptionsEditor({ project, address, title, onDraft, onClose }) {
+export function ElementAssumptionsEditor({ project, tasks, address, title, onDraft, onClose }) {
+  const [task, setTask] = useState('');
   const node = project.nodes.find((n) => n.id === address);
   const service = address.startsWith('u-');
   const meta = (service && node?.unit?.as_meta) || [];
@@ -207,6 +233,7 @@ export function ElementAssumptionsEditor({ project, address, title, onDraft, onC
   const save = async (ev) => {
     ev?.preventDefault();
     setError('');
+    if (!task) return setError(t('Choose the task the draft belongs to.'));
     const kept = rows.map((r) => ({ ...r, t: r.t.trim() })).filter((r) => r.t);
     const values = { assumptions: kept.map((r) => r.t) };
     if (service) {
@@ -217,11 +244,12 @@ export function ElementAssumptionsEditor({ project, address, title, onDraft, onC
       (!service || JSON.stringify(values.unit.as_meta) === JSON.stringify(meta))) return onClose();
     setBusy(true);
     try {
-      onDraft(await propose({
-        project_id: project.id, base_revision: project.revision,
+      const out = await propose({
+        project_id: project.id, task_id: task, base_revision: project.revision,
         operations: [{ op: 'update', kind: 'node', id: address, values }],
         reason: t('Change the assumptions of {name}', { name: title }),
-      }));
+      });
+      onDraft({ ...out, task_id: task });
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -254,13 +282,14 @@ export function ElementAssumptionsEditor({ project, address, title, onDraft, onC
             <Plus size={14} /> {t('Add an assumption')}
           </button>
         </div>
+        <TaskField tasks={tasks} value={task} onChange={setTask} />
         {error && <p className="sys-err" role="alert">{error}</p>}
         <footer className="sys-edit-actions">
           <span />
           <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
           <button type="submit" className="btn small primary" disabled={busy}>{t('Save as a draft')}</button>
         </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+        <p className="sys-flink-note">{t('Saving makes a draft of the task, decided in the window of the task.')}</p>
       </form>
     </Dialog>
   );
@@ -273,7 +302,8 @@ const STATE_NAMES = Object.fromEntries(STATES);
  * the element. The form keeps the element and the revision it opened with, so whatever the page reads meanwhile, the
  * change is compared with what the owner saw; when an approved draft changed the element since, the server refuses
  * the change and onReload reads the System again. */
-export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onReload, onClose }) {
+export function ElementFieldsEditor({ pid, ix, tasks, revision, address, onDraft, onReload, onClose }) {
+  const [task, setTask] = useState('');
   const [base] = useState(() => ({ found: unitItem(ix, address), title: describe(ix, address)?.title || address, revision }));
   const { found, title } = base;
   const [values, setValues] = useState(() => (found ? formValues(found.kind, found.item) : {}));
@@ -286,6 +316,7 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onRel
   const save = async (ev) => {
     ev?.preventDefault();
     setError('');
+    if (!task) return setError(t('Choose the task the draft belongs to.'));
     const missing = missingField(found.kind, values);
     if (missing) return setError(t('Fill in the field “{field}”.', { field: missing.label }));
     const change = unitChange(address, found.kind, found.item, values);
@@ -293,10 +324,10 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onRel
     setBusy(true);
     try {
       const out = await changeUnits(pid, {
-        expected_revision: base.revision, operations: change.operations,
+        expected_revision: base.revision, operations: change.operations, task_id: task,
         reason: t('Change of “{name}”: {fields}', { name: title, fields: change.fields.join(', ') }),
       });
-      onDraft({ id: out.proposal.id });
+      onDraft({ id: out.proposal.id, task_id: task });
     } catch (e) {
       // 409: an approved draft changed this element after the page read it. The server's words are for agents.
       setStale(e.status === 409);
@@ -326,6 +357,7 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onRel
             {f.hint && <small className="sys-flink-note">{f.hint}</small>}
           </label>
         ))}
+        <TaskField tasks={tasks} value={task} onChange={setTask} />
         {error && <p className="sys-err" role="alert">{error}</p>}
         <footer className="sys-edit-actions">
           {stale && onReload && (
@@ -337,7 +369,7 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onRel
           <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
           <button type="submit" className="btn small primary" disabled={busy || stale}>{t('Save as a draft')}</button>
         </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+        <p className="sys-flink-note">{t('Saving makes a draft of the task, decided in the window of the task.')}</p>
       </form>
     </Dialog>
   );

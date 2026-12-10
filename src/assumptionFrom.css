@@ -1,0 +1,18 @@
+/* An assumption from the answer to a question, said in words (TEN-72). */
+.assumption-from {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.assumption-from dt {
+  color: var(--muted);
+}
+.assumption-from dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.assumption-from .assumption-text {
+  font-weight: 600;
+}

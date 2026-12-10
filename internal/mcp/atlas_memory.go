@@ -209,7 +209,7 @@ func RequireProject(ctx context.Context, project string) error {
 		return err
 	}
 	if row == nil {
-		return apperr.NotFoundf(i18n.T(ctx, "Map {project} not found.", i18n.P{"project": project}))
+		return apperr.NotFoundf(i18n.T(ctx, "Project {project} not found.", i18n.P{"project": project}))
 	}
 	return nil
 }

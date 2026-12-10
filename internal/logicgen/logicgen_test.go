@@ -246,10 +246,10 @@ func Lonely() {}
 	}
 	text := strings.Join(msgs, "\n")
 	for _, want := range []string{
-		"x.go:5: error: orphaned annotation",
+		"x.go:5:4: error: orphaned annotation",
 		"x.go:10: error: drift: the line 11 no longer calls Load",
-		"x.go:22: error: @logic: unknown kind \"bogus\"",
-		"x.go:23: error: else without an if",
+		"x.go:22:12: error: unknown kind \"bogus\"",
+		"x.go:23:5: error: else without an if",
 		"x.go:29: warning: fn Lonely.Fn is reached by no scenario",
 		"x.go:14: warning: a branch no @logic annotation stands for (if, loop): if s.ready {",
 	} {

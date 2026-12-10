@@ -2166,7 +2166,7 @@
 ### step 84
 {
  "error": "invalid",
- "message": "Select the map element to add the step to."
+ "message": "Select the System element to add the step to."
 }
 ### step 85
 {
@@ -2908,7 +2908,7 @@
    "--allowedTools",
    "mcp__tenetmap",
    "--append-system-prompt",
-   "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change. It makes a draft that the owner\n  reviews and approves. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
+   "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change, with task_id of the open task the change\n  belongs to (create one first if there is none). It makes a draft that the owner reviews and\n  approves in that task's window. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
    "--no-session-persistence"
   ],
   "env": {},
@@ -2933,7 +2933,7 @@
    "--allowedTools",
    "mcp__tenetmap",
    "--append-system-prompt",
-   "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change. It makes a draft that the owner\n  reviews and approves. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
+   "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change, with task_id of the open task the change\n  belongs to (create one first if there is none). It makes a draft that the owner reviews and\n  approves in that task's window. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
    "--no-session-persistence",
    "--model",
    "opus"
@@ -3015,7 +3015,7 @@
 ### step 117
 {
  "error": "invalid",
- "message": "The map has changed. Refresh the view before you repeat the command."
+ "message": "The project has changed. Refresh the view before you repeat the command."
 }
 ### step 118
 {
@@ -3086,6 +3086,7 @@
   "rule_changes": [],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3256,6 +3257,7 @@
   ],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3428,6 +3430,7 @@
   "rule_changes": [],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3510,6 +3513,7 @@
   "rule_changes": [],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3910,7 +3914,7 @@
     "--allowedTools",
     "mcp__tenetmap",
     "--append-system-prompt",
-    "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change. It makes a draft that the owner\n  reviews and approves. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
+    "You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).\nYou talk with the owner of the project in the agent panel. You have the tools of the MCP server \"tenetmap\":\nreading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.\n- Prepare map changes only through propose_map_change, with task_id of the open task the change\n  belongs to (create one first if there is none). It makes a draft that the owner reviews and\n  approves in that task's window. Never say that the map has already changed.\n- You can create tasks with create_task, always anchored to elements of the map (anchors).\n- Before a change, run check_change so that it does not break the binding assumptions.\n- Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.\n- Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks\n  you created, with their IDs.\n",
     "--no-session-persistence",
     "--model",
     "sonnet"

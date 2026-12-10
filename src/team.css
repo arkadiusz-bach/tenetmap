@@ -1672,3 +1672,87 @@ dialog.wide .taskeditor {
     overflow: visible;
   }
 }
+
+/* The code of a task: repository · branch · commit (src/TaskCode.jsx). */
+.taskcode {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.taskcode-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.taskcode-ref a {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.taskcode-ref a:hover {
+  color: var(--accent);
+}
+.taskcode-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+}
+.taskcode-change {
+  margin-left: auto;
+  font-size: 12px;
+}
+/* the view Logic of the task's branch (TEN-72) */
+.taskcode-logic {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12.5px;
+}
+.taskcode-logic .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.taskcode-logic-sc {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.taskcode-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 0;
+}
+.taskcode-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.taskcode-row input {
+  min-width: 0;
+  font-size: 13px;
+}
+.taskcode-nocode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.taskcode-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.taskcode-spacer {
+  flex: 1;
+}
+.taskcode-many {
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--warnline);
+  border-radius: 6px;
+  background: var(--warnbg);
+  font-size: 12.5px;
+}

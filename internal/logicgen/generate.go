@@ -104,28 +104,30 @@ type ctx struct {
 }
 
 // Generate reads the annotations of the files and builds the logic of every scenario a `@logic fn ... start=ID` opens.
-func Generate(files []File, elements Elements) Result {
+func Generate(files []File, elements Elements) Result { return generate(scanAll(files), elements) }
+
+func generate(files []scanned, elements Elements) Result {
 	g := &gen{fns: map[string]*Ann{}, entries: map[string]*Ann{}, errs: map[string]map[string]string{}, elements: elements}
 	var anns []*Ann
 	for _, f := range files {
-		top, all, probs := scan(f)
+		top, all, probs := f.top, f.all, f.probs
 		g.probs = append(g.probs, probs...)
 		anns = append(anns, all...)
 		for _, a := range top {
 			switch a.Kind {
 			case "fn":
 				if prev, ok := g.fns[a.Name()]; ok {
-					g.probs = append(g.probs, Problem{a.File, a.Line, true, "fn " + a.Name() + " is annotated twice (also " + prev.Where() + ")"})
+					g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "fn " + a.Name() + " is annotated twice (also " + prev.Where() + ")"})
 					continue
 				}
 				if a.Name() == "" {
-					g.probs = append(g.probs, Problem{a.File, a.Line, true, "fn without a name"})
+					g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "fn without a name"})
 					continue
 				}
 				g.fns[a.Name()] = a
 				for _, key := range splitList(a.KV["entry"]) {
 					if prev, ok := g.entries[key]; ok {
-						g.probs = append(g.probs, Problem{a.File, a.Line, true, "entry " + key + " is taken twice (also " + prev.Where() + ")"})
+						g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "entry " + key + " is taken twice (also " + prev.Where() + ")"})
 						continue
 					}
 					g.entries[key] = a
@@ -170,14 +172,14 @@ func Generate(files []File, elements Elements) Result {
 			if num != "" {
 				var err error
 				if k, err = strconv.Atoi(num); err != nil || k < 1 {
-					g.probs = append(g.probs, Problem{fn.File, fn.Line, true, "start=" + s + ": the part after : is a number from 1"})
+					g.probs = append(g.probs, Problem{File: fn.File, Line: fn.Line, Error: true, Msg: "start=" + s + ": the part after : is a number from 1"})
 					continue
 				}
 			}
 			dup := false
 			for _, p := range parts[id] {
 				if p.n == k {
-					g.probs = append(g.probs, Problem{fn.File, fn.Line, true, fmt.Sprintf("scenario %s part %d starts in two functions (also %s)", id, k, p.fn.Where())})
+					g.probs = append(g.probs, Problem{File: fn.File, Line: fn.Line, Error: true, Msg: fmt.Sprintf("scenario %s part %d starts in two functions (also %s)", id, k, p.fn.Where())})
 					dup = true
 				}
 			}
@@ -331,11 +333,11 @@ func (g *gen) list(items []*Ann, c ctx) ([]Node, bool) {
 			}
 			switch {
 			case a.Target == "":
-				g.probs = append(g.probs, Problem{a.File, a.Line, true, "call without a target (-> Class.method)"})
+				g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "call without a target (-> Class.method)"})
 			case target == nil || into == "none":
 				// a call of a function without @logic fn (or with into=none) is drawn without its inside
 			case c.depth > 32:
-				g.probs = append(g.probs, Problem{a.File, a.Line, true, "calls nested deeper than 32: a cycle?"})
+				g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "calls nested deeper than 32: a cycle?"})
 			default:
 				target.used = true
 				stack := append(append([]frame{}, c.stack...), frame{c.fn, a.Catch})
@@ -392,7 +394,7 @@ func (g *gen) list(items []*Ann, c ctx) ([]Node, bool) {
 			// where the request comes from: an actor or another system of the model calls this function
 			el := a.Name()
 			if el == "" {
-				g.probs = append(g.probs, Problem{a.File, a.Line, true, "from without the element the request comes from"})
+				g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "from without the element the request comes from"})
 				continue
 			}
 			if _, ok := g.laneFile[el]; !ok {
@@ -459,9 +461,9 @@ func (g *gen) lint(anns []*Ann) {
 	for _, a := range anns {
 		switch {
 		case a.Kind == "fn" && !a.used:
-			g.probs = append(g.probs, Problem{a.File, a.Line, false, "fn " + a.Name() + " is reached by no scenario (no start= and no call)"})
+			g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: false, Msg: "fn " + a.Name() + " is reached by no scenario (no start= and no call)"})
 		case a.Kind == "call" && isContract(a.Target) && g.entries[a.Target] == nil:
-			g.probs = append(g.probs, Problem{a.File, a.Line, false, "call of " + a.Target + ", which no entry= of the code read takes: " +
+			g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: false, Msg: "call of " + a.Target + ", which no entry= of the code read takes: " +
 				"another repository, or a broken contract (check every repository together)"})
 		case a.Kind == "call" && a.Target != "" && a.Anchor > 0 && !isContract(a.Target):
 			m := a.Target
@@ -469,16 +471,16 @@ func (g *gen) lint(anns []*Ann) {
 				m = m[i+1:]
 			}
 			if !strings.Contains(a.Code, m+"(") {
-				g.probs = append(g.probs, Problem{a.File, a.Line, true, fmt.Sprintf("drift: the line %d no longer calls %s: %s", a.Anchor, m, a.Code)})
+				g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: fmt.Sprintf("drift: the line %d no longer calls %s: %s", a.Anchor, m, a.Code)})
 			}
 		case a.Kind == "if" && !hasWord(a.Code, ifWords):
-			g.probs = append(g.probs, Problem{a.File, a.Line, false, fmt.Sprintf("if stands for line %d, which is not a decision: %s", a.Anchor, a.Code)})
+			g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: false, Msg: fmt.Sprintf("if stands for line %d, which is not a decision: %s", a.Anchor, a.Code)})
 		case a.Kind == "loop" && !hasWord(a.Code, loopWords):
-			g.probs = append(g.probs, Problem{a.File, a.Line, false, fmt.Sprintf("loop stands for line %d, which is not a loop: %s", a.Anchor, a.Code)})
+			g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: false, Msg: fmt.Sprintf("loop stands for line %d, which is not a loop: %s", a.Anchor, a.Code)})
 		case a.Kind == "raise" && a.Name() == "":
-			g.probs = append(g.probs, Problem{a.File, a.Line, true, "raise without the name of the error"})
+			g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: true, Msg: "raise without the name of the error"})
 		case a.Kind == "raise" && g.errs[a.Name()] == nil:
-			g.probs = append(g.probs, Problem{a.File, a.Line, false, "raise " + a.Name() + ": no @logic error declares it, the handler's labels keep their {placeholders}"})
+			g.probs = append(g.probs, Problem{File: a.File, Line: a.Line, Error: false, Msg: "raise " + a.Name() + ": no @logic error declares it, the handler's labels keep their {placeholders}"})
 		}
 	}
 }

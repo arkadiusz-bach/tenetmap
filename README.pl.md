@@ -378,7 +378,7 @@ Zamiast zmiennej `.mcp.json` może odczytać token poleceniem `headersHelper`: `
 | `list_projects`, `get_project_map` | Zatwierdzone projekty i rewizje, węzły, krawędzie, zadania. Parametr `max_depth` ogranicza głębokość zagnieżdżenia. Poziom 0 oznacza węzły główne. |
 | `list_project_diagrams` | Katalog mapy głównej i poddiagramów projektu, ich identyfikatory, typy, rodzice i etykiety. |
 | `get_submap` | Jeden poziom zatwierdzonej mapy. Podaj `project_id`. Opcjonalny `parent_id` wskazuje węzeł, którego bezpośrednie dzieci chcesz odczytać. Domyślnie zwracany jest poziom główny. |
-| `get_rules` | Wiążące założenia projektu: zwięzły indeks, pełna treść dla `ids` (założenia lub grupy), wyszukiwanie `query`, zmiany i usunięcia od `since_revision`. Propozycje i założenia nieaktualne są osobno w `not_binding`. Ten sam spis jako tekst daje `GET /api/rules?project=<id>&format=md`. Hooki agentów opisuje [docs/agents.pl.md](docs/agents.pl.md). |
+| `get_rules` | Wiążące założenia projektu: zwięzły indeks, pełna treść dla `ids` (założenia, grupy albo elementy mapy, także usunięte), wyszukiwanie `query`, zmiany i usunięcia od `since_revision`. Propozycje i założenia nieaktualne są osobno w `not_binding`. Ten sam spis jako tekst daje `GET /api/rules?project=<id>&format=md`. Hooki agentów opisuje [docs/agents.pl.md](docs/agents.pl.md). |
 | `check_change` | Wiążące założenia, których może dotyczyć opisana zmiana: dopasowanie słów z opisu, ID założeń wpisane w opis i założenia wskazanych elementów. Wynik zawiera fragmenty treści. Ten sam wynik jako tekst daje `GET /api/check?project=<id>&text=…&format=md`. Przez MCP `paths` albo `base_branch` z `target_branch` dodają `code_anchors_impact`: zasady, elementy mapy i zadania zakotwiczone w kodzie, którego dotyka zmiana, wprost albo przez importy. |
 | `get_element_context` | Element, sąsiedzi, połączenia, ścieżki węzłów nadrzędnych, założenia z wersją, przypięte zadania i pytania przy elemencie. `knowledge` dodaje notatki, strony wiki i artefakty o elemencie, jeśli jakieś są. |
 | `propose_map_change` | Wersjonowany szkic operacji, wartości przed i po zmianie oraz `review_url`. |
@@ -414,6 +414,7 @@ docker compose exec -T tenetmap mcp-client call list_projects
 docker compose exec -T tenetmap mcp-client call propose_map_change - <<'JSON'
 {
   "project_id": "orders",
+  "task_id": "t-retry",
   "base_revision": 1,
   "reason": "Doprecyzowanie przyczyny odmowy",
   "operations": [

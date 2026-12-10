@@ -275,6 +275,17 @@ type ProposeArgs struct {
 	// keep with the version beside them. With it the draft stands on the current revision whatever baseRevision
 	// says: the builder itself refuses what the map moved under (ProposeUnitChange).
 	Build func(data py.Dict) (operations []any, fields py.Dict, err error)
+	// Fields are kept with the version beside the operations, as those Build returns (e.g. task_id, logic_source).
+	Fields py.Dict
+	// Refresh revises a draft whoever wrote it: the logic of the same code read again (logic_generate, and the
+	// server after a push), which belongs to its branch rather than to the one who generated it first.
+	Refresh bool
+	// TaskID is the task the draft belongs to, an open one; a new version keeps the task of the one before.
+	TaskID any
+	// NeedTask refuses a draft of an existing project without a task: every draft an agent or a person files belongs
+	// to an open task and is decided in it (assumption z-plan-z-zadania). The callers that file them set it (MCP,
+	// the API of the app); the server's own drafts approved at once need none.
+	NeedTask bool
 }
 
 // Propose stores a draft for review.
@@ -296,15 +307,17 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		number := int64(1)
 		projectName := opts.ProjectName
+		var previous py.Dict
 		if opts.ProposalID != nil {
 			old, err := proposalTx(tx, opts.ProposalID, nil)
+			previous = old
 			if err != nil {
 				return err
 			}
 			if err := checkVersion(ctx, old, opts.ExpectedVersion); err != nil {
 				return err
 			}
-			own := py.Equal(old.Value("author"), author) || (opts.UI && fromUI(old))
+			own := py.Equal(old.Value("author"), author) || (opts.UI && fromUI(old)) || opts.Refresh
 			if !own || !py.Equal(old.Value("project_id"), projectID) {
 				return forbidden(ctx, "Only its author can revise a draft, in the same project.")
 			}
@@ -328,6 +341,10 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			return conflict(ctx, "The map is already at revision {revision}. Get the current map and compare the changes.",
 				i18n.P{"revision": data.Value("revision")})
 		}
+		task, err := draftTask(ctx, data, py.IntOr(data.Value("revision"), 0), opts, previous)
+		if err != nil {
+			return err
+		}
 		// @logic call "Operacje na kopii: różnica i zmiany założeń" -> applyWithImpact s=6 only=szkic
 		changes, ruleChanges, err := applyWithImpact(ctx, data, operations)
 		if err != nil {
@@ -344,10 +361,15 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		if opts.UI {
 			item.Set("source", "ui")
 		}
-		if fields != nil {
-			for _, k := range fields.Keys() {
-				item.Set(k, fields.Value(k))
+		for _, more := range []py.Dict{opts.Fields, fields} {
+			if more != nil {
+				for _, k := range more.Keys() {
+					item.Set(k, more.Value(k))
+				}
 			}
+		}
+		if task != nil {
+			item.Set("task_id", task)
 		}
 		// @logic act "INSERT versions, proposals" s=18 only=model
 		// @logic call "Zapisz wersję" -> storeVersion only=szkic
@@ -355,6 +377,39 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		return err
 	})
 	return result, err
+}
+
+// TaskLogic is whether a draft is a task's logic generated from a branch (logic_generate with task_id), which is
+// approved for the merge and decided in the task's window: the plan takes logic only from main's code.
+func TaskLogic(item py.Dict) bool {
+	return item.Value("logic_source") != nil && py.Truthy(item.Value("task_id"))
+}
+
+// draftTask is the task a draft belongs to: the one given (TaskID, or task_id among the fields), else the task of
+// the version before. With NeedTask a draft of an existing project without one is refused.
+func draftTask(ctx context.Context, data py.Dict, base int64, opts ProposeArgs, previous py.Dict) (any, error) {
+	given := opts.TaskID
+	if !py.Truthy(given) && opts.Fields != nil {
+		given = opts.Fields.Value("task_id")
+	}
+	if !py.Truthy(given) && previous != nil {
+		given = previous.Value("task_id")
+	}
+	if !py.Truthy(given) {
+		if !opts.NeedTask || base == 0 {
+			return nil, nil
+		}
+		return nil, invalid(ctx, "Give task_id: every draft of the plan, the model or the assumptions belongs to an "+
+			"open task and is decided in it.")
+	}
+	task, err := Task(ctx, data, given)
+	if err != nil {
+		return nil, err
+	}
+	if py.Truthy(task.Value("deleted_at")) || TaskClosed(task.Value("status")) {
+		return nil, invalid(ctx, "Task {id} is closed: a draft belongs to an open task.", i18n.P{"id": task.Value("id")})
+	}
+	return task.Value("id"), nil
 }
 
 // fromUI tells a draft from the local map editor, including drafts saved before drafts recorded a source.
@@ -464,38 +519,42 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 				return invalid(ctx, "This version changes assumptions ({count}). Confirm the change of the assumptions "+
 					"before you approve it.", i18n.P{"count": len(ruleChanges)})
 			}
-			// @logic act "Wczytaj mapę"
-			data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
-			if err != nil {
-				return err
-			}
-			// @logic if "mapa zmieniła się od base_revision?" v="Mapa zmieniona"
-			if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
-				// @logic end err "conflict: mapa się zmieniła, odśwież porównanie" s=29,30
-				return conflict(ctx, "The map has changed. Refresh the comparison before you approve.")
-			}
-			// @logic act "Zastosuj operacje" s=18
-			changes, err := Apply(ctx, data, item.Value("operations"))
-			if err != nil {
-				return err
-			}
-			if !py.Equal(changes, item.Value("changes")) {
-				return conflict(ctx, "Related data has changed. Refresh the comparison before you approve.")
-			}
-			next := py.IntOr(data.Value("revision"), 0) + 1
-			data.Set("revision", next) // @logic act "Rewizja + 1"
-			revision = next
-			summary := make([]any, 0, len(ruleChanges))
-			for _, c := range Dicts(ruleChanges) {
-				summary = append(summary, py.NewDict("id", c.Value("id"), "label", c.Value("label"),
-					"scope", c.Value("scope"), "action", c.Value("action")))
-			}
-			// @logic act "Historia: approved"
-			History(data, "approved", reviewer, "proposal_id", key, "version", version, "author", item.Value("author"),
-				"reviewer", reviewer, "reason", item.Value("reason"), "changes", changes, "rule_changes", summary)
-			// @logic act "Zapisz mapę" s=19
-			if err := Save(tx, data); err != nil {
-				return err
+			// A task's logic from its branch is approved for the merge: the plan takes it from main's code after the
+			// merge, so approving it changes nothing now (assumption z-plan-z-zadania).
+			if !TaskLogic(item) {
+				// @logic act "Wczytaj mapę"
+				data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
+				if err != nil {
+					return err
+				}
+				// @logic if "mapa zmieniła się od base_revision?" v="Mapa zmieniona"
+				if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
+					// @logic end err "conflict: mapa się zmieniła, odśwież porównanie" s=29,30
+					return conflict(ctx, "The System has changed since the draft. Refresh the comparison before you approve.")
+				}
+				// @logic act "Zastosuj operacje" s=18
+				changes, err := Apply(ctx, data, item.Value("operations"))
+				if err != nil {
+					return err
+				}
+				if !py.Equal(changes, item.Value("changes")) {
+					return conflict(ctx, "Related data has changed. Refresh the comparison before you approve.")
+				}
+				next := py.IntOr(data.Value("revision"), 0) + 1
+				data.Set("revision", next) // @logic act "Rewizja + 1"
+				revision = next
+				summary := make([]any, 0, len(ruleChanges))
+				for _, c := range Dicts(ruleChanges) {
+					summary = append(summary, py.NewDict("id", c.Value("id"), "label", c.Value("label"),
+						"scope", c.Value("scope"), "action", c.Value("action")))
+				}
+				// @logic act "Historia: approved"
+				History(data, "approved", reviewer, "proposal_id", key, "version", version, "author", item.Value("author"),
+					"reviewer", reviewer, "reason", item.Value("reason"), "changes", changes, "rule_changes", summary)
+				// @logic act "Zapisz mapę" s=19
+				if err := Save(tx, data); err != nil {
+					return err
+				}
 			}
 		}
 		at := Now()
@@ -520,12 +579,7 @@ func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
 	rules := getOr(item, "assumptions", []any{})
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
-			if change.Value("id") != key {
-				continue
-			}
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
-			if !py.Equal(Get(before, "assumptions"), Get(after, "assumptions")) {
+			if change.Value("id") == key && assumptionsChanged(change) {
 				version = event.Value("revision")
 			}
 		}
@@ -618,4 +672,25 @@ func ancestors(nodes *ojson.Object, key string) []string {
 		path[i], path[j] = path[j], path[i]
 	}
 	return path
+}
+
+// WaitingTaskDrafts are the drafts of a task that still wait for a decision (pending or with changes asked), read in
+// the transaction that is about to close the task: a task with a change of its diagrams waiting is not closed nor its
+// result accepted until that change is approved or rejected (TEN-72).
+func WaitingTaskDrafts(tx *Tx, projectID string, taskID any) ([]py.Dict, error) {
+	rows, err := Rows(tx, "SELECT id FROM proposals WHERE project_id=? AND status IN ('pending','changes_requested')", projectID)
+	if err != nil {
+		return nil, err
+	}
+	var out []py.Dict
+	for _, row := range rows {
+		item, err := proposalTx(tx, row.Value("id"), nil)
+		if err != nil {
+			return nil, err
+		}
+		if py.Truthy(taskID) && py.Equal(item.Value("task_id"), taskID) && item.Value("from_question") == nil {
+			out = append(out, item)
+		}
+	}
+	return out, nil
 }

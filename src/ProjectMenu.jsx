@@ -35,7 +35,7 @@ export default function ProjectMenu({ name, disabled, onSettings, onExport, onDe
             </button>
           )}
           {onExport && (
-            <button type="button" role="menuitem" disabled={disabled} title={t('Write the assumptions, the map and the tasks to docs/export of the project repository, or download them as a zip')}
+            <button type="button" role="menuitem" disabled={disabled} title={t('Write the assumptions, the System and the tasks to docs/export of the project repository, or download them as a zip')}
               onClick={() => { setOpen(false); onExport(); }}>
               <Download size={15} aria-hidden="true" />
               {t('Export')}

@@ -24,6 +24,7 @@ import { bulkOutcome, dropPlan, editBody, plannedEdits, undoMove, withVersion } 
 import TaskList, { rowColumns } from './tasks/TaskList.jsx';
 import { BulkBar, TaskMenu } from './tasks/TaskMenus.jsx';
 import { newsIndex } from './tasks/TaskSignals.jsx';
+import { useLogicChanges } from './logicSignals.mjs';
 import ViewBar from './tasks/ViewBar.jsx';
 import {
   MAX_VIEWS,
@@ -253,7 +254,7 @@ function Decision({ decision, busy, onClose, onDone, onOpen }) {
         </h3>
         <p><code>{task.id}</code> {task.label}</p>
         {kind === 'accept' && <p className="muted">{t('Accepting closes the task as done. Read the result first if you have not.')}</p>}
-        {kind === 'delete' && <p className="muted">{t('The task leaves the board and the map. Its history stays in the project history.')}</p>}
+        {kind === 'delete' && <p className="muted">{t('The task leaves the board and the System. Its history stays in the project history.')}</p>}
         {kind === 'changes' && (
           <MarkdownEditor label={t('What to change')} rows={3} value={feedback} onChange={setFeedback} disabled={busy}
             placeholder={t('What to change? The assignee gets this comment.')} />
@@ -408,7 +409,9 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   }, [project?.questions]);
   const wip = project?.board?.wip || NO_LIMITS;
   const show = current.display.show;
+  const logic = useLogicChanges(pid).byTask;
   const ctx = useMemo(() => ({
+    logic,
     tasks,
     byId,
     members,
@@ -431,7 +434,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
     menuFor: (task, anchor) => latest.current.showMenu('actions', latest.current.targetIds(task), anchor),
     drop: (task, from, to) => latest.current.drop(task, from, to),
     notify: (text) => latest.current.notify(text),
-  }), [tasks, byId, members, me, project, elements, day, show, pulls, news, seen, mentioned, asked, wip, totals]);
+  }), [logic, tasks, byId, members, me, project, elements, day, show, pulls, news, seen, mentioned, asked, wip, totals]);
   const filterCtx = useMemo(() => ({ me, members, project, elements }), [me, members, project, elements]);
 
   // --- notices, focus and selection ------------------------------------------------------------------------------
@@ -1157,7 +1160,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
       {adding?.where === 'top' && <div className="tv-add-top">{addForm}</div>}
       {body === 'none' && (
         <EmptyState icon={ListTodo} title={t('No tasks yet')}
-          text={t('A task is a piece of work on the map: agents take tasks from To do and bring the results back for review. Add the first one, or ask an agent to plan the work.')}
+          text={t('A task is a piece of work in the System: agents take tasks from To do and bring the results back for review. Add the first one, or ask an agent to plan the work.')}
           action={{ label: t('New task'), onClick: () => startAdd({ where: 'top', status: current.tab === 'backlog' ? 'backlog' : 'todo' }) }} />
       )}
       {body === 'nomatch' && (

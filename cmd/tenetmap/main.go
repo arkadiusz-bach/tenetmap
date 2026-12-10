@@ -8,6 +8,8 @@
 //	tenetmap export --project ID    Saves the project with its drafts and history to a JSON file;
 //	              [--md DIR]        with --md, readable Markdown and project.json for a repository.
 //	tenetmap import FILE [--as ID]  Adds a project from such a file or directory, or a copy under another ID.
+//	tenetmap logic [--task ID]      Generates the logic of the scenarios from the @logic annotations in the
+//	              [--repo R --ref X] project's GitHub repositories (on the server) and sends it as a draft.
 //
 // Tokens never go into the repository. Each connection's header file lives in
 // ${XDG_CONFIG_HOME:-~/.config}/tenetmap/headers/ with mode 0600, and the clients read it with a
@@ -39,7 +41,7 @@ func main() {
 func run(argv []string) int {
 	language = shellLanguage()
 	loadCatalog(language)
-	projectHelp := tr("the project's ID on the map (map address: ?project=ID)")
+	projectHelp := tr("the project's ID (in the app's address: ?project=ID)")
 	serverHelp := tr("the Tenetmap address (default: %(default)s)")
 	server := func() *option {
 		return &option{name: "--server", dest: "server", def: defaultServer(), help: serverHelp}
@@ -64,7 +66,7 @@ func run(argv []string) int {
 			{name: "--dir", dest: "dir", def: ".", help: tr("the repository directory (default: the current one)")},
 			{name: "--ids", dest: "ids", metavar: "ID,ID", help: tr("the whole text of these assumptions or groups")},
 			{name: "--query", short: "-q", dest: "q", help: tr("search in the names and texts of the assumptions")},
-			{name: "--since", dest: "since", metavar: "REVISION", help: tr("only what changed after this revision of the map")},
+			{name: "--since", dest: "since", metavar: "REVISION", help: tr("only what changed after this revision of the project")},
 			{name: "--full", dest: "full", flag: true, help: tr("the whole text of everything chosen")},
 		}, positional: &option{dest: "ID", many: true, help: tr("the whole text of these assumptions or groups (as --ids)")}},
 		{name: "export", help: tr("save a project with its drafts and history to a JSON file"), options: []*option{
@@ -82,6 +84,19 @@ func run(argv []string) int {
 			{name: "--dry-run", dest: "dry_run", flag: true, help: tr("check the file and save nothing")},
 		}, positional: &option{dest: "file", help: tr("a JSON file from tenetmap export, or a directory or zip from tenetmap export " +
 			"--md or the Export button")}},
+		{name: "logic", help: tr("generate the logic of the scenarios from the @logic annotations in the project's repositories"),
+			options: []*option{
+				{name: "--project", dest: "project", help: projectHelp},
+				server(),
+				{name: "--dir", dest: "dir", def: ".", help: tr("the repository directory (default: the current one)")},
+				{name: "--task", dest: "task_id", metavar: "ID", help: tr("the task whose branch is read (main elsewhere)")},
+				{name: "--repo", dest: "repo", metavar: "OWNER/NAME", help: tr("without --task: the repository read at --ref")},
+				{name: "--ref", dest: "ref", metavar: "REF", help: tr("the branch, tag or commit of --repo (default: main)")},
+				{name: "--include", dest: "include", metavar: "DIR,DIR", help: tr("the folders of the repositories to read")},
+				{name: "--check", dest: "check", flag: true, help: tr("only check the annotations; no draft")},
+				{name: "--dry-run", dest: "dry_run", flag: true, help: tr("generate and compare, save nothing")},
+				{name: "--json", dest: "json", flag: true, help: tr("print the whole answer as JSON")},
+			}},
 		{name: "register", help: tr("register an agent with an API key or registration token"), options: []*option{
 			{name: "--project", dest: "project", required: true, help: projectHelp},
 			server(),
@@ -96,6 +111,7 @@ func run(argv []string) int {
 	a := parseArgs(commands, argv, description)
 	actions := map[string]func(*args) (int, error){
 		"connect": connect, "doctor": doctor, "rules": rules, "export": export, "import": importFile, "register": registerAgent,
+		"logic": logic,
 	}
 	code, err := actions[a.command](a)
 	if err != nil {

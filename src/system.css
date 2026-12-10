@@ -965,26 +965,59 @@ main:has(> .sys-page) {
   flex: none;
 }
 
-/* a draft of the map shown over the model */
-.sys-draftbar {
-  display: grid;
-  /* The rows take the width of the bar and no more: a long reason is cut with an ellipsis and does not push the
-     buttons out of the window. */
-  grid-template-columns: minmax(0, 1fr);
+/* A page that draws a draft's model says so in a small neutral label: the draft's title, its page and Close. The
+   decision is on the draft's own page (TEN-72). */
+.sys-draft-label {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  padding: 8px 10px !important;
-  background: var(--sys-hi);
-  border-bottom: 1px solid var(--line);
-  position: relative;
-  z-index: 4;
+  min-width: 0;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px dashed var(--line);
 }
-/* The open panel lies over the right side of the page. The bar ends where the panel starts, so every button of the
-   draft stays in view. On a phone the panel is a drawer over nearly the whole page; the bar keeps its width there
-   and is back once the drawer closes. */
-@media (min-width: 801px) {
-  .sys-page:has(> .sys-panel) .sys-draftbar {
-    margin-right: var(--sys-panel-w, 0px);
-  }
+.sys-draft-label-what {
+  flex: none;
+  font-weight: 600;
+  color: var(--text);
+}
+.sys-draft-label-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+.sys-draft-label .linklike {
+  flex: none;
+  margin-left: auto;
+}
+/* the page of one draft: back to the list, its kinds and counts; the decision under its changes */
+.sys-draft-head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sys-draft-kind {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text);
+}
+.sys-draft-decide {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 4px;
+}
+.sys-draft-decide .sys-sec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .sys-draftbar-row {
   display: flex;
@@ -1634,4 +1667,157 @@ dialog.sys-edit p.sys-err {
 .sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sys-workline,
 .sys-structure .sidebar-tree-row:not(:hover):not(:has([aria-current])) .sidebar-node-tasks:not(.sys-count) {
   display: none;
+}
+/* The logic and the code lines a draft changes, in the list of its changes (TEN-72): counts and a link, no JSON. */
+.sys-logic-change,
+.sys-parts-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.sys-chg.d-moved {
+  background: var(--soft);
+  color: var(--muted);
+}
+.sys-parts-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  font-size: 12px;
+}
+.sys-parts-row > *,
+.sys-parts-methods > * {
+  white-space: nowrap;
+}
+.sys-parts-methods {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.sys-parts-methods .d-added code {
+  color: var(--sys-plan);
+}
+.sys-parts-methods .d-removed code {
+  color: var(--sys-red);
+  text-decoration: line-through;
+}
+.sys-parts-why {
+  font-size: 11.5px;
+}
+.sys-parts-row del {
+  color: var(--sys-red);
+}
+.sys-parts-row ins {
+  color: var(--sys-plan);
+  text-decoration: none;
+}
+.sys-parts-row.d-added code {
+  color: var(--sys-plan);
+}
+.sys-parts-row.d-removed code {
+  color: var(--sys-red);
+  text-decoration: line-through;
+}
+
+/* A task's draft of logic in the task's window (TEN-72): its changes and the decision. */
+.tld {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.tld-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.tld-head h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.tld-note {
+  margin: 6px 0 0;
+}
+/* the short ID of a draft or a proposal, the one agents name it by */
+.tld-id {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.tld .sys-changes {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.tld .sys-draft-decide {
+  margin-top: 10px;
+}
+
+/* A change of the task's diagrams that waits for a decision keeps the task open (TEN-72). */
+.task-waiting {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--warnbg);
+  color: var(--warnink);
+  font-size: 13px;
+}
+
+/* where a task's change is (TEN-72): only planned in the task, or in the code of its branch */
+.stage-chip {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.stage-chip.stage-plan {
+  color: var(--sys-plan);
+  border-style: dashed;
+}
+.stage-chip.stage-code {
+  color: var(--sys-srv);
+}
+.scm-tview {
+  display: inline-flex;
+}
+.scm-tview .btn {
+  border-radius: 0;
+  margin: 0;
+}
+.scm-tview .btn + .btn {
+  margin-left: -1px;
+}
+.scm-tview .btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.scm-tview .btn:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.scm-tview .btn.on {
+  background: var(--accent-soft, rgba(47, 111, 219, 0.12));
+  border-color: var(--accent, var(--sys-srv));
+  color: var(--accent, var(--sys-srv));
+  position: relative;
+}
+.tld-note.tld-wait {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
 }

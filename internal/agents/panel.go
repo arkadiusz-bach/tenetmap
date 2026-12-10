@@ -278,7 +278,7 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 		node = byID[key(get(edges[key(selected)], "target"))]
 	}
 	if node == nil {
-		return nil, apperr.Invalidf(i18n.T(ctx, "Select the map element to add the step to."))
+		return nil, apperr.Invalidf(i18n.T(ctx, "Select the System element to add the step to."))
 	}
 	step, _ := command(prompt, stepCommand)
 	if step == "" {
@@ -476,7 +476,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		return nil, keyError("base_revision")
 	}
 	if !py.Equal(project.Value("revision"), data.Value("base_revision")) {
-		return nil, apperr.Invalidf(i18n.T(ctx, "The map has changed. Refresh the view before you repeat the command."))
+		return nil, apperr.Invalidf(i18n.T(ctx, "The project has changed. Refresh the view before you repeat the command."))
 	}
 	var ops any
 	var err error
@@ -494,7 +494,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		return nil, err
 	}
 	args := py.NewDict("project_id", pid, "base_revision", project.Value("revision"), "operations", ops, "reason", prompt)
-	for _, k := range []string{"proposal_id", "expected_version", "project_name"} {
+	for _, k := range []string{"proposal_id", "expected_version", "project_name", "task_id"} {
 		if v := data.Value(k); v != nil {
 			args.Set(k, v)
 		}

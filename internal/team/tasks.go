@@ -2,10 +2,14 @@ package team
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
@@ -14,7 +18,13 @@ import (
 
 // Tasks: the owner's side. Agents create, claim and submit tasks over MCP (store); the owner decides.
 
-func review(ctx context.Context, data, task py.Dict, actor any, decision string, feedback string) error {
+// review is a person's decision on a result: accept it or ask for changes. With logging in on, an agent's API key may
+// write through the API, but never decides on a result, neither with action review nor by a move on the board
+// (TEN-89). Without logging in there is no principal: writes come only from the local browser.
+func review(ctx context.Context, tx *store.Tx, data, task py.Dict, actor any, decision string, feedback string) error {
+	if p := auth.FromContext(ctx); p != nil && p.IsAgent {
+		return apperr.Forbiddenf(i18n.T(ctx, "Only a person accepts a result or asks for changes."))
+	}
 	feedback = py.Strip(feedback)
 	if decision != "accept" && decision != "request_changes" {
 		return invalid(ctx, "Unknown decision on a result.")
@@ -24,6 +34,11 @@ func review(ctx context.Context, data, task py.Dict, actor any, decision string,
 	}
 	if task.Value("status") != "review" {
 		return conflict(ctx, "This task does not wait for review. Refresh the view.")
+	}
+	if decision == "accept" {
+		if err := noWaitingDrafts(ctx, tx, data, task); err != nil {
+			return err
+		}
 	}
 	now := store.Now()
 	var note []any
@@ -45,6 +60,25 @@ func review(ctx context.Context, data, task py.Dict, actor any, decision string,
 		store.History(data, "task_changes_requested", actor, fields...)
 	}
 	return nil
+}
+
+// noWaitingDrafts refuses to close a task, or accept its result, while a draft of it (a change of the plan, the model
+// or its Logic) waits for a decision: the task window shows it, and it is approved or rejected first (TEN-72).
+func noWaitingDrafts(ctx context.Context, tx *store.Tx, data, task py.Dict) error {
+	waiting, err := store.WaitingTaskDrafts(tx, store.Str(data, "id"), task.Value("id"))
+	if err != nil || len(waiting) == 0 {
+		return err
+	}
+	ids := make([]string, 0, len(waiting))
+	for _, d := range waiting {
+		id := store.Str(d, "id")
+		if len(id) > 8 {
+			id = id[:8]
+		}
+		ids = append(ids, id)
+	}
+	return conflict(ctx, "A change of the diagrams of this task waits for a decision ({drafts}): approve or reject it in the "+
+		"task window before the task is closed.", i18n.P{"drafts": strings.Join(ids, ", ")})
 }
 
 func expected(task py.Dict, expectedUpdatedAt any, err error) error {
@@ -90,7 +124,7 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 			}
 		}
 		d, _ := decision.(string)
-		if err := review(ctx, data, task, actor, d, text); err != nil {
+		if err := review(ctx, tx, data, task, actor, d, text); err != nil {
 			return err
 		}
 		result = task
@@ -100,17 +134,18 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 }
 
 // The owner's board: tasks added, edited, moved between columns and reordered by a person in the app. A person
-// still closes a task only by accepting its result, and only an assignee submits a result.
+// closes a task by accepting its result or with a result of their own (CloseTask), and only an assignee submits one.
 
 // TaskEditFields are the fields the owner edits on the board.
 var TaskEditFields = []string{"label", "description", "criteria", "owner", "reviewer", "anchors", "depends", "priority",
-	"labels", "checklist", "start", "due", "pulls", "parent", "estimate", "related", "cycle", "milestone"}
+	"labels", "checklist", "start", "due", "pulls", "parent", "estimate", "related", "cycle", "milestone", "code_ref",
+	"no_code"}
 
 // shortFields keep their old and new values in a task_edited event (in before_after: "changes" is the diff of a
 // map proposal, which the board does not get). Long texts and lists of steps only name the field.
 var shortFields = map[string]bool{"label": true, "owner": true, "reviewer": true, "priority": true, "labels": true,
 	"start": true, "due": true, "anchors": true, "depends": true, "pulls": true, "parent": true, "estimate": true,
-	"related": true, "cycle": true, "milestone": true}
+	"related": true, "cycle": true, "milestone": true, "code_ref": true, "no_code": true}
 
 // TrashDays is how long the trash keeps a deleted task.
 const TrashDays = 30
@@ -187,7 +222,7 @@ func elementsOf(data py.Dict) *ojson.Object {
 // tasks.
 func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 	if len(anchors) == 0 && !store.FreeTasks(data) {
-		return invalid(ctx, "Pin the task to at least one element of the map.")
+		return invalid(ctx, "Pin the task to at least one System element.")
 	}
 	elements := elementsOf(data)
 	var unknown []string
@@ -197,7 +232,7 @@ func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 		}
 	}
 	if len(unknown) > 0 {
-		return invalid(ctx, "These elements are not on the map: {ids}.", i18n.P{"ids": strings.Join(unknown, ", ")})
+		return invalid(ctx, "These elements are not in the project: {ids}.", i18n.P{"ids": strings.Join(unknown, ", ")})
 	}
 	return nil
 }
@@ -290,6 +325,17 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 			var l []any
 			l, err = store.TaskRelated(ctx, orEmptyList(value))
 			out = nilIfEmpty(l)
+		case "code_ref":
+			var l []any
+			l, err = store.TaskCodeRef(ctx, orEmptyList(value))
+			out = nilIfEmpty(l)
+		case "no_code":
+			if value != nil && value != false {
+				if value != true {
+					err = invalid(ctx, "no_code is true or false.")
+				}
+				out = true
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -615,6 +661,14 @@ func EditTask(ctx context.Context, projectID string, taskID, actor, values, expe
 		if err := expected(task, expectedUpdatedAt, conflict(ctx, changedElsewhere)); err != nil {
 			return err
 		}
+		if refs, ok := checked.Get("code_ref"); ok && refs != nil {
+			if err := store.CheckCodeRef(ctx, tx, projectID, refs.([]any)); err != nil {
+				return err
+			}
+			if checked.Value("no_code") == true {
+				return invalid(ctx, "Give either a branch or no_code: a task that changes a repository has a branch.")
+			}
+		}
 		changed, err := applyEdit(ctx, data, task, actor, checked)
 		if err != nil {
 			return err
@@ -860,8 +914,8 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 // MoveTask is a card moved on the board: to another column, to another place in the order, or both.
 //
 // Moving a result from To review to Done accepts it, and back to In progress asks for changes with the feedback.
-// Only an assignee submits a result, so no card moves into To review, and a person closes a task only by accepting
-// its result. Done reopens into any open column but To review.
+// Only an assignee submits a result, so no card moves into To review, and a move closes a task only by accepting
+// its result: CloseTask closes it with the owner's own result. Done reopens into any open column but To review.
 //
 // Any open task but one waiting for review can be canceled: work that will not be done. The feedback is the reason,
 // and duplicateOf names the task that does the same work. A canceled task reopens into any open column but To review.
@@ -892,6 +946,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 			return nil, err
 		}
 	}
+	canceled := false
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
@@ -930,13 +985,13 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 				if target == "done" {
 					decision = "accept"
 				}
-				if err := review(ctx, data, task, actor, decision, text); err != nil {
+				if err := review(ctx, tx, data, task, actor, decision, text); err != nil {
 					return err
 				}
 			case target == "review":
 				return conflict(ctx, "Only the assignee submits a result for review.")
 			case target == "done":
-				return conflict(ctx, "A person closes a task by accepting its result in To review.")
+				return conflict(ctx, "A person closes a task by accepting its result in To review, or with a result of their own in the task window.")
 			case target == "canceled":
 				if previous == "done" {
 					return conflict(ctx, "A task that is done cannot be canceled. Reopen it first.")
@@ -955,6 +1010,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 					fields = append(fields, "reason", reason)
 				}
 				store.History(data, "task_canceled", actor, fields...)
+				canceled = true
 			default:
 				if target == "in_progress" {
 					if !py.Truthy(task.Value("owner")) {
@@ -967,7 +1023,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 				event := "task_updated"
 				if store.TaskClosed(previous) {
 					event = "task_reopened"
-					for _, field := range []string{"accepted_by", "accepted_at", "canceled_by", "canceled_at", "duplicate_of"} {
+					for _, field := range []string{"accepted_by", "accepted_at", "closed_by_owner", "canceled_by", "canceled_at", "duplicate_of"} {
 						task.Delete(field)
 					}
 				}
@@ -983,7 +1039,107 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 		result = task
 		return store.Save(tx, data)
 	})
+	if err == nil && canceled {
+		// a canceled task takes its plan back: what it planned will not be built (TEN-72)
+		takeBackPlan(ctx, projectID, result.Value("id"), false)
+	}
 	return result, err
+}
+
+// takeBackPlan takes back the approved plans of a canceled or deleted task (store.RevertTaskPlans) and says on the
+// task what happened, also a failure: as a comment on a canceled task, as an event of the history of a deleted one,
+// which the trash keeps and a restored task shows (TEN-72).
+func takeBackPlan(ctx context.Context, projectID string, taskID any, deleted bool) {
+	done, kept, rerr := store.RevertTaskPlans(ctx, projectID, taskID, "Tenetmap")
+	short := func(ids []string) string {
+		out := make([]string, len(ids))
+		for i, id := range ids {
+			out[i] = id
+			if len(id) > 8 {
+				out[i] = id[:8]
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	var notes []string
+	if len(done) > 0 {
+		notes = append(notes, t(ctx, "The plan of the task was taken back from the System: {drafts}.", i18n.P{"drafts": short(done)}))
+	}
+	if len(kept) > 0 {
+		notes = append(notes, t(ctx, "Not taken back, as everything it changed was changed again since: {drafts}.", i18n.P{"drafts": short(kept)}))
+	}
+	if rerr != nil {
+		fmt.Fprintf(os.Stderr, "taking back the plan of task %v: %v\n", taskID, rerr)
+		notes = append(notes, t(ctx, "Taking back the plan of the task failed: {error}. Check the System and undo it by hand.", i18n.P{"error": rerr.Error()}))
+	}
+	if len(notes) == 0 {
+		return
+	}
+	text := strings.Join(notes, " ")
+	var err error
+	if deleted {
+		err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+			store.History(data, "task_comment", "Tenetmap", "task_id", taskID, "comment", text, "kind", "decision",
+				"comment_id", "c-"+store.UUIDHex()[:12])
+			return store.Save(tx, data)
+		})
+	} else {
+		_, err = store.CommentTask(ctx, projectID, taskID, "Tenetmap", text, store.Comment{Kind: "decision"})
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "noting the plan of task %v: %v\n", taskID, err)
+	}
+}
+
+// CloseTask is the owner closing an open task in any state with a result of their own: work done outside MCP, or
+// by an agent that no longer runs. The result is required and replaces the task's result; the task_accepted event
+// carries it with closed_by_owner, the status before and who closed it. Only a person's request from the app reaches
+// it: the server refuses an agent's key before this (Server.task), and MCP has no tool for it.
+func CloseTask(ctx context.Context, projectID string, taskID, actor, result, expectedUpdatedAt any) (py.Dict, error) {
+	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
+		return nil, err
+	}
+	if !py.Truthy(result) {
+		result = ""
+	}
+	text, err := store.Text(ctx, result, "result", false)
+	if err != nil {
+		return nil, err
+	}
+	text = py.Strip(text)
+	if text == "" {
+		return nil, invalid(ctx, "Write the result the task closes with.")
+	}
+	var out py.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		task, err := store.Task(ctx, data, taskID)
+		if err != nil {
+			return err
+		}
+		if err := expected(task, expectedUpdatedAt, conflict(ctx, changedElsewhere)); err != nil {
+			return err
+		}
+		previous := task.Value("status")
+		if store.TaskClosed(previous) {
+			return conflict(ctx, "This task is already closed.")
+		}
+		if err := noWaitingDrafts(ctx, tx, data, task); err != nil {
+			return err
+		}
+		now := store.Now()
+		task.Set("status", "done")
+		task.Set("result", text)
+		task.Set("accepted_by", actor)
+		task.Set("accepted_at", now)
+		task.Set("closed_by_owner", true)
+		task.Set("updated_at", now)
+		task.Delete("review_feedback")
+		store.History(data, "task_accepted", actor, "task_id", task.Value("id"), "label", task.Value("label"),
+			"before", previous, "after", "done", "result", text, "closed_by_owner", true)
+		out = task
+		return store.Save(tx, data)
+	})
+	return out, err
 }
 
 // DeleteTask removes a task the owner no longer wants. Tasks that require it must drop it first.
@@ -1056,6 +1212,10 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 		result = py.NewDict("deleted", id)
 		return store.Save(tx, data)
 	})
+	if err == nil {
+		// a deleted task takes its plan back like a canceled one (the owner's decision, TEN-72)
+		takeBackPlan(ctx, projectID, taskID, true)
+	}
 	return result, err
 }
 
@@ -1108,7 +1268,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		for _, field := range []string{"tasks", "nodes", "edges"} {
 			for _, item := range store.Dicts(store.List(data, field)) {
 				if py.Equal(item.Value("id"), taskID) {
-					return conflict(ctx, "Another task or map element has this ID now.")
+					return conflict(ctx, "Another task or System element has this ID now.")
 				}
 			}
 		}
@@ -1122,7 +1282,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		}
 		task.Set("anchors", anchors)
 		if len(anchors) == 0 && !store.FreeTasks(data) {
-			return conflict(ctx, "The map elements of this task are gone, so it cannot come back.")
+			return conflict(ctx, "The System elements of this task are gone, so it cannot come back.")
 		}
 		depends := []any{}
 		for _, k := range store.StrList(getOr(task, "depends", []any{})) {

@@ -263,9 +263,9 @@ func doctor(a *args) (int, error) {
 					fix = tr("run `claude` in the repository without -p, accept trust in the folder and approve the " +
 						"server “tenetmap” (the /mcp command); without trust Claude Code does not run headersHelper")
 				}
-				r.bad(tr("{program} worked in the repository but did not connect to the map's MCP", P{"program": info.program}), fix)
+				r.bad(tr("{program} worked in the repository but did not connect to Tenetmap's MCP", P{"program": info.program}), fix)
 			} else {
-				r.note(tr("{program} has not connected to the map's MCP yet", P{"program": info.program}))
+				r.note(tr("{program} has not connected to Tenetmap's MCP yet", P{"program": info.program}))
 			}
 		}
 		if latest != nil {
@@ -276,7 +276,7 @@ func doctor(a *args) (int, error) {
 			}
 			r.ok(text)
 			if number(latest.Value("revision")) < number(revision) {
-				r.note(tr("the map is at revision {revision} now; the agent gets the rule changes with its next prompt",
+				r.note(tr("the project is at revision {revision} now; the agent gets the rule changes with its next prompt",
 					P{"revision": revision}))
 			}
 		} else {

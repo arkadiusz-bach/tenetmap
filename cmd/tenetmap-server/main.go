@@ -28,6 +28,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
+	"github.com/arkadiusz-bach/tenetmap/internal/logicrepo"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
 	"github.com/arkadiusz-bach/tenetmap/internal/server"
@@ -93,6 +94,7 @@ func main() {
 		os.Exit(1)
 	}
 	pulls.Start()
+	logicrepo.StartWatch()
 	team.StartIterationCloser()
 	fmt.Printf("Tenetmap: %s\nMCP: %s/mcp\n", s.Origin, s.Origin)
 	if s.Auth != nil && s.Auth.NeedsSetup(context.Background()) {

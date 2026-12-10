@@ -25,6 +25,14 @@ func ReadCode(path string) ([]CodeItem, error) {
 	if err != nil {
 		return nil, err
 	}
+	items, err := codeItems(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return items, nil
+}
+
+func codeItems(b []byte) ([]CodeItem, error) {
 	var m struct {
 		Services []struct {
 			ID    string `json:"id"`
@@ -43,7 +51,7 @@ func ReadCode(path string) ([]CodeItem, error) {
 		} `json:"services"`
 	}
 	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, err
 	}
 	var out []CodeItem
 	for _, s := range m.Services {
@@ -68,6 +76,12 @@ func ReadCode(path string) ([]CodeItem, error) {
 // item's id (its declaration: the type, the class, the function) and Class.method; a function's one method is its
 // own id. What is not found is a warning: the model names code that is gone or was renamed.
 func Defs(root string, items []CodeItem) (map[string]Symbol, []Problem) {
+	return DefsFrom(func(file string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(file))) }, items)
+}
+
+// DefsFrom is Defs over files given by read (a path relative to the root of the code, with slashes), so that the
+// server can count the lines in code it holds in memory.
+func DefsFrom(read func(file string) ([]byte, error), items []CodeItem) (map[string]Symbol, []Problem) {
 	out := map[string]Symbol{}
 	var probs []Problem
 	texts := map[string][]string{}
@@ -75,7 +89,7 @@ func Defs(root string, items []CodeItem) (map[string]Symbol, []Problem) {
 		if l, ok := texts[file]; ok {
 			return l
 		}
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+		b, err := read(file)
 		var l []string
 		if err == nil {
 			l = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
@@ -89,13 +103,13 @@ func Defs(root string, items []CodeItem) (map[string]Symbol, []Problem) {
 		}
 		l := lines(it.File)
 		if l == nil {
-			probs = append(probs, Problem{it.File, 0, false, "code " + it.Ref + ": the file is not there"})
+			probs = append(probs, Problem{File: it.File, Line: 0, Error: false, Msg: "code " + it.Ref + ": the file is not there"})
 			continue
 		}
 		if n := declLine(l, it.ID, it.Kind != "func"); n > 0 {
 			out[it.ID] = Symbol{it.File, n}
 		} else {
-			probs = append(probs, Problem{it.File, 0, false, "code " + it.Ref + ": no line declares " + it.ID})
+			probs = append(probs, Problem{File: it.File, Line: 0, Error: false, Msg: "code " + it.Ref + ": no line declares " + it.ID})
 		}
 		for _, m := range it.Methods {
 			key := it.ID + "." + m
@@ -104,7 +118,7 @@ func Defs(root string, items []CodeItem) (map[string]Symbol, []Problem) {
 			}
 			n := methodLine(l, it.ID, m)
 			if n == 0 {
-				probs = append(probs, Problem{it.File, 0, false, "code " + it.Ref + ": no line declares the method " + m})
+				probs = append(probs, Problem{File: it.File, Line: 0, Error: false, Msg: "code " + it.Ref + ": no line declares the method " + m})
 				continue
 			}
 			out[key] = Symbol{it.File, n}

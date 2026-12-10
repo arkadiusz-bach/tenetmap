@@ -1,63 +1,129 @@
 package logicgen
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 )
 
-// ReadTree reads the text files under root that hold @logic, skipping .git, node_modules and the like. With include
-// (paths relative to root, a file or a folder each) it reads only those.
+// ReadTree reads the files under root that hold @logic, with paths relative to root (with slashes), in order of
+// their paths. include limits it to some files or folders under root; the folders of dependencies and builds
+// (.git, node_modules, vendor, dist, build, __pycache__, .venv) are never entered, nor those outside include.
+// A file larger than MaxFileBytes or with a NUL byte in its first 4 KiB (a binary) is skipped. The files are
+// read by a pool of NumCPU workers, and a file without the bytes @logic is dropped before it is split into lines.
 func ReadTree(root string, include ...string) ([]File, error) {
-	var files []File
+	var inc []string
+	for _, p := range include {
+		inc = append(inc, strings.TrimSuffix(filepath.ToSlash(p), "/"))
+	}
+	// wanted tells whether a path relative to root lies in include, and dir whether a folder may lead into it
+	wanted := func(rel string, dir bool) bool {
+		if len(inc) == 0 || rel == "." {
+			return true
+		}
+		for _, p := range inc {
+			if rel == p || strings.HasPrefix(rel, p+"/") || dir && strings.HasPrefix(p, rel+"/") {
+				return true
+			}
+		}
+		return false
+	}
+	var paths []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
-			switch d.Name() {
-			case ".git", "node_modules", "vendor", "dist", "build", "__pycache__", ".venv":
-				if path != root {
-					return filepath.SkipDir
-				}
-			}
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil || info.Size() > 2<<20 {
-			return err
-		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if !strings.Contains(string(b), "@logic") || strings.ContainsRune(string(b[:min(len(b), 4096)]), 0) {
-			return nil
-		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
-		if len(include) > 0 {
-			in := false
-			for _, p := range include {
-				p = strings.TrimSuffix(filepath.ToSlash(p), "/")
-				if rel == p || strings.HasPrefix(rel, p+"/") {
-					in = true
-				}
+		if d.IsDir() {
+			if path != root && (skipDirs[d.Name()] || !wanted(rel, true)) {
+				return filepath.SkipDir
 			}
-			if !in {
-				return nil
-			}
+			return nil
 		}
-		files = append(files, File{Path: rel, Text: string(b)})
+		if d.Type().IsRegular() && wanted(rel, false) {
+			paths = append(paths, rel)
+		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	files, err := ReadFiles(root, paths)
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	return files, err
+}
+
+// skipDirs are the folders of dependencies, builds and version control, never read.
+var skipDirs = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
+	"__pycache__": true, ".venv": true, ".hg": true, ".svn": true}
+
+// MaxFileBytes is the largest file read; a larger one is generated or data, not code with annotations.
+const MaxFileBytes = 2 << 20
+
+var marker = []byte("@logic")
+
+// ReadFiles reads the given files under root (paths relative to it, with slashes) in parallel and keeps those that
+// hold @logic, in the order given.
+func ReadFiles(root string, paths []string) ([]File, error) {
+	type got struct {
+		file File
+		ok   bool
+		err  error
+	}
+	out := make([]got, len(paths))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < min(runtime.NumCPU(), max(1, len(paths))); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				b, err := readSmall(filepath.Join(root, filepath.FromSlash(paths[i])))
+				if err != nil {
+					out[i].err = err
+					continue
+				}
+				if b == nil || !bytes.Contains(b, marker) || bytes.IndexByte(b[:min(len(b), 4096)], 0) >= 0 {
+					continue
+				}
+				out[i] = got{File{Path: paths[i], Text: string(b)}, true, nil}
+			}
+		}()
+	}
+	for i := range paths {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	var files []File
+	var firstErr error
+	for _, g := range out {
+		if g.err != nil && firstErr == nil {
+			firstErr = g.err
+		}
+		if g.ok {
+			files = append(files, g.file)
+		}
+	}
+	return files, firstErr
+}
+
+// readSmall reads a file of at most MaxFileBytes; nil for a larger one.
+func readSmall(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil || info.Size() > MaxFileBytes {
+		return nil, err
+	}
+	return os.ReadFile(path)
 }
 
 // model is the part of a units model (get_units) the generator reads: the code level and the stored logic.
@@ -86,9 +152,17 @@ func ReadModel(path string) (Elements, map[string]json.RawMessage, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	els, stored, err := modelOf(b)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return els, stored, nil
+}
+
+func modelOf(b []byte) (Elements, map[string]json.RawMessage, error) {
 	var m model
 	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", path, err)
+		return nil, nil, err
 	}
 	els := Elements{}
 	for _, s := range m.Services {
@@ -117,9 +191,17 @@ func StepsOf(path string) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	out, err := stepsOf(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return out, nil
+}
+
+func stepsOf(b []byte) (map[string]int, error) {
 	var m model
 	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, err
 	}
 	out := map[string]int{}
 	for _, s := range m.Scenarios {
@@ -164,7 +246,7 @@ func MissingSteps(res Result, steps map[string]int) []Problem {
 			}
 		}
 		if len(missing) > 0 {
-			out = append(out, Problem{"", 0, false, fmt.Sprintf("scenario %s: steps %s are in no node of the logic; "+
+			out = append(out, Problem{File: "", Line: 0, Error: false, Msg: fmt.Sprintf("scenario %s: steps %s are in no node of the logic; "+
 				"a step without code of its own needs a node too (@logic from for who starts it, an act or a call "+
 				"where the code does it)", id, strings.Join(missing, ", "))})
 		}
@@ -184,7 +266,7 @@ func Drift(res Result, stored map[string]json.RawMessage) []Problem {
 	for _, id := range ids {
 		raw, ok := stored[id]
 		if !ok {
-			out = append(out, Problem{"", 0, true, "scenario " + id + ": the model stores no logic; generate it"})
+			out = append(out, Problem{File: "", Line: 0, Error: true, Msg: "scenario " + id + ": the model stores no logic; generate it"})
 			continue
 		}
 		var have, want any
@@ -195,10 +277,10 @@ func Drift(res Result, stored map[string]json.RawMessage) []Problem {
 		diff("", have, want, &diffs)
 		for i, d := range diffs {
 			if i == 12 {
-				out = append(out, Problem{"", 0, true, fmt.Sprintf("scenario %s: … and %d more differences", id, len(diffs)-i)})
+				out = append(out, Problem{File: "", Line: 0, Error: true, Msg: fmt.Sprintf("scenario %s: … and %d more differences", id, len(diffs)-i)})
 				break
 			}
-			out = append(out, Problem{"", 0, true, "scenario " + id + ": stored logic is out of date: " + d})
+			out = append(out, Problem{File: "", Line: 0, Error: true, Msg: "scenario " + id + ": stored logic is out of date: " + d})
 		}
 	}
 	return out
@@ -261,11 +343,12 @@ func short(v any) string {
 // the logic does not show yet. It reads only lines and indentation, so it works in any language that indents its
 // blocks; a block that only passes an error on (return …err…, raise, throw) is not a branch of the logic, and
 // `@logic ignore` on or above a line silences it.
-func Unannotated(files []File) []Problem {
+func Unannotated(files []File) []Problem { return unannotated(scanAll(files)) }
+
+func unannotated(files []scanned) []Problem {
 	var out []Problem
-	for _, f := range files {
-		top, all, _ := scan(f)
-		lines := strings.Split(strings.ReplaceAll(f.Text, "\r\n", "\n"), "\n")
+	for _, s := range files {
+		f, top, all, lines := s.file, s.top, s.all, s.lines
 		anchored := map[int]bool{}
 		for _, a := range all {
 			anchored[a.Anchor] = true
@@ -288,7 +371,7 @@ func Unannotated(files []File) []Problem {
 				if anchored[i+1] || !opensBranch(t) || passesOn(lines, i) {
 					continue
 				}
-				out = append(out, Problem{f.Path, i + 1, false, "a branch no @logic annotation stands for (if, loop): " + t})
+				out = append(out, Problem{File: f.Path, Line: i + 1, Error: false, Msg: "a branch no @logic annotation stands for (if, loop): " + t})
 			}
 		}
 	}

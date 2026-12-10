@@ -3,7 +3,13 @@ import {
   ArrowLeftRight, ChevronDown, ChevronRight, Copy, Diamond, LayoutGrid, ListChecks, ListOrdered, Maximize2,
   Bot, Check, Download, GitPullRequest, History, Info, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
-import { t } from './i18n.mjs';
+import { language, t, tn } from './i18n.mjs';
+import { StageChip } from './StageChip.jsx';
+import { statusName } from './tasks/status.mjs';
+import { diffLogic, draftStage, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
+import { stepsChange } from './mapDraft.mjs';
+import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
+import { refreshLogicChanges } from './logicSignals.mjs';
 import Markdown from './Markdown.jsx';
 import {
   anchorAddress, assumptionRows, counts, describe, functionMessages, indexUnits, isProgram, lanesOf, routeOf, scenarioMessages,
@@ -33,7 +39,7 @@ import { KEPT_ROUTES } from './systemSection.mjs';
 // ---------- the model, shared by the menu and the page
 const cache = new Map();
 const listeners = new Set();
-const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+export const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
 const reads = new Map(); // key -> the number of its latest read, so an older answer never replaces a newer one
 async function loadUnits(key, url) {
   const n = (reads.get(key) || 0) + 1;
@@ -84,7 +90,7 @@ export function showSystemDraft(pid, id) {
 export function dropSystemDraft(id) {
   if (draftValue?.id === id) setSystemDraft(null);
 }
-function useSystemDraft() {
+export function useSystemDraft() {
   const [value, setValue] = useState(draftValue);
   useEffect(() => {
     draftListeners.add(setValue);
@@ -119,10 +125,34 @@ export function useUnits(pid) {
   return { ...entry, ix, reload: () => loadUnits(key, url) };
 }
 
-// The open drafts of the map that change the System, read again every half minute.
+// The open drafts that change the System, read again every half minute.
 const drafts = new Map();
 const draftReaders = new Map();
-function useDrafts(pid) {
+/** Reads the open drafts of a project again now, after a decision on one of them. */
+export function refreshDrafts(pid) {
+  draftReaders.get(pid)?.();
+}
+/** A task's open draft of logic from its branch (TEN-72): a generation for the task, not one of another ref. */
+export function taskLogicDraft(list, taskId) {
+  return (list || []).find((d) => d.logic_source && !d.logic_ref && d.task_id != null && String(d.task_id) === String(taskId)) || null;
+}
+/** The open drafts of a task (TEN-72): its logic from the branch first, then those of the plan, the model and the assumptions. */
+export function taskDrafts(list, taskId) {
+  const own = (list || []).filter((d) => d.task_id != null && String(d.task_id) === String(taskId));
+  const logic = taskLogicDraft(own, taskId);
+  return logic ? [logic, ...own.filter((d) => d !== logic)] : own;
+}
+/** The drafts of a task that wait for a decision: the task is not closed nor its result accepted until they are decided. */
+export const waitingDrafts = (list, taskId) => taskDrafts(list, taskId).filter((d) => d.status === 'pending' || d.status === 'changes_requested');
+export function useWaitingDrafts(pid, taskId) {
+  return waitingDrafts(useDrafts(pid), taskId);
+}
+/** Whether a draft belongs to a task, which decides it in its window (assumption z-plan-z-zadania). */
+export const inTask = (p) => Boolean(p && p.task_id != null && p.task_id !== '');
+/** The short ID of a draft or a proposal, the one agents use too: its first eight characters. */
+export const shortId = (id) => String(id || '').slice(0, 8);
+const taskHref = (pid, taskId) => '/?' + new URLSearchParams({ project: pid, page: 'board', task: String(taskId) });
+export function useDrafts(pid) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!pid) return undefined;
@@ -872,7 +902,6 @@ const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, pa
 // ---------- the menu of the System section, in the sidebar of the project
 export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
   const { ix, data } = useUnits(pid);
-  const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
@@ -980,7 +1009,6 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
       {item('history', History, t('History'))}
     </section>
   );
@@ -1570,7 +1598,50 @@ async function decideDraft(body) {
   return data;
 }
 
-function DraftBar({ pid, data, draft, setDraft }) {
+/**
+ * The kind of a draft in words, for its page and its label: the logic of scenarios from the code, assumptions, or
+ * elements of the System (several when it changes more than one kind).
+ */
+export function draftKinds(proposal, changes = []) {
+  const out = [];
+  if (proposal?.logic_source || changes.some((c) => (c.fields || []).includes('unit') && c.type === 'diagram')) out.push('logic');
+  if (changes.some((c) => c.type === 'assumption')) out.push('assumptions');
+  // a generation of logic also carries the lines of the code items it read: those are its own, not other elements
+  if (!proposal?.logic_source && changes.some((c) => c.type !== 'assumption')) out.push('elements');
+  return out;
+}
+const KIND_WORDS = { logic: t('Logic from the code'), assumptions: t('Assumptions'), elements: t('Elements of the System') };
+
+/** The counts of a draft's changes: added, changed and removed elements. */
+export function draftCounts(changes = []) {
+  const out = { added: 0, changed: 0, removed: 0 };
+  for (const c of changes) if (out[c.change] != null) out[c.change] += 1;
+  return out;
+}
+
+/**
+ * A small neutral label over a page that draws a draft's model (the map, Logic, the diagrams of the System): the draft's
+ * title, a link to its page and Close. No decision here: a draft is decided on its own page, opened from the inbox or
+ * the bell (TEN-72, TEN-100).
+ */
+export function DraftPreviewLabel({ pid, data, setDraft }) {
+  const p = data?.proposal;
+  if (!p) return null;
+  // a task's logic is decided in the task's window; any other draft on its own page
+  const href = inTask(p) ? taskHref(pid, p.task_id) : '/?' + new URLSearchParams({ project: pid, page: 'system' }) + '#proposals';
+  return (
+    <div className="sys-draft-label" role="status">
+      <GitPullRequest size={13} aria-hidden="true" />
+      <span className="sys-draft-label-what">{t('Draft preview:')}</span>
+      <a className="sys-draft-label-title" href={href} title={p.reason}>{p.reason}</a>
+      <span className="sys-draft-meta">{t('Version {version}', { version: p.version })}</span>
+      <button type="button" className="linklike" onClick={() => setDraft(null)}>{t('Close')}</button>
+    </div>
+  );
+}
+
+/** The decision on a draft, on its own page under its changes: approve, request changes or reject, and its version. */
+export function DraftDecision({ pid, data, draft, setDraft }) {
   const p = data.proposal;
   const [feedback, setFeedback] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -1583,7 +1654,8 @@ function DraftBar({ pid, data, draft, setDraft }) {
   const latest = p.version === p.latest;
   const pending = latest && p.status === 'pending';
   const open = latest && (p.status === 'pending' || p.status === 'changes_requested');
-  const outdated = p.base_revision !== data.revision;
+  // a task's logic is approved for the merge and changes nothing now, so a newer System does not stop it (as the server)
+  const outdated = !(p.logic_source && p.task_id) && p.base_revision !== data.revision;
   const rules = p.rule_changes?.length || 0;
   const decide = async (action) => {
     setBusy(true);
@@ -1604,29 +1676,20 @@ function DraftBar({ pid, data, draft, setDraft }) {
     }
   };
   return (
-    <div className="sys-draftbar" role="region" aria-label={t('A draft of the map')}>
-      <div className="sys-draftbar-row">
-        <GitPullRequest size={16} />
-        <b>{t('Draft')}</b>
-        <span className="sys-draft-reason" title={p.reason}>{p.reason}</span>
-        <span className="sys-draft-meta">{p.author} · {t('{count} changes of the System', { count: p.changes })}</span>
-        {p.versions?.length > 1 ? (
+    <section className="sys-draft-decide" aria-label={t('Decision on the draft')}>
+      <div className="sys-sec"><h2>{t('Decision')}</h2>
+        <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
+        {p.versions?.length > 1 && (
           <select aria-label={t('Version')} value={p.version}
             onChange={(ev) => setDraft({ ...draft, version: Number(ev.target.value) === p.latest ? null : Number(ev.target.value) })}>
             {p.versions.map((v) => <option key={v} value={v}>{t('Version {version}', { version: v })}</option>)}
           </select>
-        ) : (
-          <span className="sys-draft-meta">{t('Version {version}', { version: p.version })}</span>
         )}
-        <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
-        <a className="btn small" href="#proposals">{t('Changes of the System')}</a>
-        <button type="button" className="btn small sys-draft-close" onClick={() => setDraft(null)} title={t('Close the preview')}
-          aria-label={t('Close the preview')}><X size={14} /></button>
       </div>
       {open && (
         <div className="sys-draftbar-row">
           {!pending ? null : outdated ? (
-            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current map')}</button>
+            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current System')}</button>
           ) : (
             <>
               {rules > 0 && (
@@ -1663,7 +1726,7 @@ function DraftBar({ pid, data, draft, setDraft }) {
       )}
       {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
       {error && <div className="sys-draftbar-row sys-err">{error}</div>}
-    </div>
+    </section>
   );
 }
 const STATUS_NAMES = {
@@ -1677,8 +1740,115 @@ const shortValue = (v) => {
   return text.length > 160 ? text.slice(0, 159) + '…' : text;
 };
 
+// The logic of a scenario that a draft changes: the counts of its diff and a link to the view Logic that draws it
+// (TEN-72), instead of the JSON of the logic.
+// Where the review of a draft links its logic: a generation for a task shows that task's changes over the code, one
+// of main what is in the code; any other draft (logic written by hand) the logic as the draft leaves it.
+function linkSource(proposal) {
+  if (proposal.logic_source && proposal.task_id != null) return { kind: 'tasks', tasks: [String(proposal.task_id)] };
+  if (proposal.logic_source) return { kind: 'main' };
+  return { kind: 'draft', draft: proposal.id, version: proposal.version };
+}
+
+function LogicChange({ pid, proposal, address, before, after }) {
+  // the server's counts of the scenario (against main's code when the server has it), so the row says what the card,
+  // the task and the view Logic say; the change's own before and after otherwise
+  const counted = (proposal?.scenarios || []).find((x) => 'w-' + x.id === address);
+  const counts = counted
+    ? { added: counted.added || 0, removed: counted.removed || 0, changed: counted.changed || 0, moved: counted.moved || 0 }
+    : diffLogic(before || null, after || null).counts;
+  const href = proposal && address.startsWith('w-')
+    ? logicHref(pid, address.slice(2), linkSource(proposal)) : null;
+  return (
+    <span className="sys-logic-change">
+      {['added', 'removed', 'changed', 'moved'].filter((k) => counts[k]).map((k) => (
+        <span key={k} className={'sys-chg d-' + k}>{LOGIC_COUNTS[k](counts[k])}</span>
+      ))}
+      {!hasChanges(counts) && !counts.moved && <span className="muted">{t('The same nodes')}</span>}
+      {href && <a href={href} onClick={(ev) => ev.stopPropagation()}>{t('Show the differences in Logic')}</a>}
+    </span>
+  );
+}
+const LOGIC_COUNTS = {
+  added: (n) => tn('+{count} node', '+{count} nodes', n),
+  removed: (n) => tn('−{count} node', '−{count} nodes', n),
+  changed: (n) => tn('~{count} node changed', '~{count} nodes changed', n),
+  moved: (n) => tn('{count} on another line', '{count} on other lines', n),
+};
+// The code items of a service whose lines or fields a draft changes, instead of the JSON of its parts.
+function PartsChange({ before, after }) {
+  const rows = partsLines(before, after);
+  if (!rows.length) {
+    // no code item changed: the parts themselves, as a new component without code
+    const own = partsOwn(before, after);
+    if (!own.length) return <span className="muted">—</span>;
+    return (
+      <span className="sys-parts-change">
+        {own.map((r) => (
+          <span key={r.id} className={'sys-parts-row d-' + r.kind}>
+            {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : '~'}<code>{r.n}</code> <span className="muted">{PART_CHANGE[r.kind]}</span>
+          </span>
+        ))}
+      </span>
+    );
+  }
+  const shown = rows.slice(0, 6);
+  const lines = (a, b) => (a != null && b != null && a !== b ? <><del>{a}</del>→<ins>{b}</ins></> : a ?? b);
+  return (
+    <span className="sys-parts-change">
+      {shown.map((r) => {
+        const methods = (r.methods || []).slice(0, 4);
+        return (
+          <span key={r.key} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
+            <code>{r.id}</code>{' '}
+            {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
+            {r.before != null && r.after != null && r.before !== r.after && <> {t('line')} {lines(r.before, r.after)}</>}
+            {r.kind === 'changed' && r.fields?.length > 0 && (
+              <span className="muted"> {t('changed: {fields}', { fields: r.fields.map((f) => PART_FIELDS[f] || f).join(', ') })}</span>
+            )}
+            {methods.length > 0 && (
+              <span className="sys-parts-methods">
+                {methods.map((m) => (
+                  <span key={m.n} className={m.before == null ? 'd-added' : m.after == null ? 'd-removed' : ''}>
+                    {m.before == null ? '+' : m.after == null ? '−' : ''}<code>{m.n}</code> {lines(m.before, m.after)}
+                  </span>
+                ))}
+                {r.methods.length > methods.length && <span className="muted">{t('and {n} more', { n: r.methods.length - methods.length })}</span>}
+              </span>
+            )}
+            {r.kind === 'line' && <span className="muted sys-parts-why">{t('only the lines moved: code above them was added or removed')}</span>}
+          </span>
+        );
+      })}
+      {rows.length > shown.length && <span className="muted">{t('and {n} more', { n: rows.length - shown.length })}</span>}
+    </span>
+  );
+}
+
+const PART_CHANGE = { added: t('new part'), removed: t('part removed'), changed: t('part changed') };
+
+// The steps of a scenario a draft changes, counted, with the way to see them in the sequence with the task's draft.
+function StepsChange({ pid, proposal, address, before, after }) {
+  const n = stepsChange(before, after);
+  const scenario = address.startsWith('w-') ? address.slice(2) : '';
+  const href = scenario && proposal?.task_id
+    ? '/?' + new URLSearchParams({ project: pid, page: 'system', scenario, view: 'sequence', tk: proposal.task_id }) : null;
+  return (
+    <span className="sys-logic-change">
+      {n.added > 0 && <span className="sys-chg d-added">{tn('+{count} step', '+{count} steps', n.added)}</span>}
+      {n.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} step', '−{count} steps', n.removed)}</span>}
+      {n.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} step changed', '~{count} steps changed', n.changed)}</span>}
+      {!n.added && !n.removed && !n.changed && <span className="muted">{t('The same steps')}</span>}
+      {href && <a href={href} onClick={(ev) => ev.stopPropagation()}>{t('Show in the sequence')}</a>}
+    </span>
+  );
+}
+
+// The fields of a code item in words, for the review of a draft.
+const PART_FIELDS = { d: t('description'), n: t('name'), k: t('kind'), file: t('file'), sig: t('signature'), m: t('methods') };
+
 // The changes of a draft to the System, by element, with before and after.
-function DraftChanges({ ix, changes, onPick }) {
+function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
   return (
     <table className="sys-table sys-changes">
@@ -1689,7 +1859,7 @@ function DraftChanges({ ix, changes, onPick }) {
           // An assumption of the project opens in its own panel on the Assumptions page.
           const rule = c.type === 'assumption' && c.change !== 'removed';
           const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
-          const pick = rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
+          const pick = !onPick ? null : rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
           return (
             <tr key={c.kind + c.address} className={'d-row d-' + c.change + (pick ? ' clk' : '')} onClick={() => pick && pick()}>
               <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
@@ -1701,7 +1871,12 @@ function DraftChanges({ ix, changes, onPick }) {
                     {lines.map((l) => (
                       <React.Fragment key={l.field}>
                         <dt>{l.field}</dt>
-                        <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+                        <dd>
+                          {l.field === 'logic' ? <LogicChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
+                            : l.field === 'parts' ? <PartsChange before={l.before} after={l.after} />
+                            : l.field === 'steps' ? <StepsChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
+                            : <><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></>}
+                        </dd>
                       </React.Fragment>
                     ))}
                   </dl>
@@ -1716,6 +1891,82 @@ function DraftChanges({ ix, changes, onPick }) {
   );
 }
 
+/**
+ * The drafts of a task in the task's window (TEN-72, assumption z-plan-z-zadania): each with its short ID, what it
+ * changes and the decision. The logic of the branch is a preview the server refreshes after each push until the task
+ * waits for review; approving it changes nothing before the merge. A draft of the plan, the model or the assumptions
+ * is decided at once. Nothing without an open draft of the task.
+ */
+export function TaskDrafts({ pid, task }) {
+  const list = taskDrafts(useDrafts(pid), task.id);
+  if (!list.length) return null;
+  return <>{list.map((d) => <TaskDraft key={d.id} pid={pid} task={task} found={d} />)}</>;
+}
+
+/** One draft of a task: its logic from the branch, or a draft of the plan, the model or the assumptions. */
+export function TaskDraft({ pid, task, found }) {
+  const [version, setVersion] = useState(null);
+  const [read, setRead] = useState(null);
+  const [again, setAgain] = useState(0);
+  const id = found?.id;
+  useEffect(() => {
+    if (!id) return undefined;
+    let current = true;
+    const q = new URLSearchParams({ draft: id, ...(version ? { version } : {}) });
+    fetch(unitsURL(pid) + '?' + q).then(async (res) => {
+      const data = await res.json();
+      if (current) setRead(res.ok ? { data } : { error: data.error || t('Connection error.') });
+    }, (e) => current && setRead({ error: e.message }));
+    return () => { current = false; };
+  }, [pid, id, version, found?.version, again]);
+  if (!found) return null;
+  const data = read?.data?.proposal?.id === id ? read.data : null;
+  const logic = Boolean(found.logic_source);
+  const decidable = !logic || task.status === 'review' || task.status === 'done' || task.status === 'canceled';
+  // the nodes of the Logic it adds, changes and removes, as the task's card counts them
+  const counts = { added: 0, changed: 0, removed: 0 };
+  for (const sc of found.scenarios || []) for (const k of Object.keys(counts)) counts[k] += sc[k] || 0;
+  return (
+    <section className="tld" aria-label={logic ? t('Change of the Logic') : t('Draft of the task')}>
+      <div className="tld-head">
+        <h4>
+          <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : found.reason}
+          {' '}<code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(id)}</code>
+        </h4>
+        <StageChip stage={draftStage(found)} />
+        {logic && counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
+        {logic && counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
+        {logic && counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}
+        <span className="sys-draft-meta">{found.author} · {t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
+      </div>
+      {logic && !decidable && (
+        <p className="tld-note tld-wait">
+          {t('No Approve here yet: this is a preview of the code on the branch, refreshed after each push. You decide it once the task is in {review} (now: {status}).', { review: statusName('review'), status: statusName(task.status) })}
+        </p>
+      )}
+      {logic && decidable && (
+        <p className="tld-note muted">{t('Approving it changes nothing now: the plan takes the logic from main after the merge.')}</p>
+      )}
+      {read?.error && <p className="sys-err">{read.error}</p>}
+      {data && <DraftChanges ix={indexUnits(data.units || {})} changes={data.changes || []} pid={pid} proposal={data.proposal} />}
+      {data && decidable && (
+        <DraftDecision pid={pid} data={data} draft={{ pid, id, version }}
+          setDraft={(next) => {
+            if (next) {
+              setVersion(next.version || null);
+              setAgain((n) => n + 1);
+            } else {
+              setVersion(null);
+              setAgain((n) => n + 1);
+              refreshDrafts(pid);
+              refreshLogicChanges(pid);
+            }
+          }} />
+      )}
+    </section>
+  );
+}
+
 // ---------- the page
 export default function SystemPage({ pid, project, tasks, questions, members, me, busy, onOpenTask, onCreateTask, onNavigate, elementExtras = null }) {
   // The open editor: of an assumption (T-28), {kind, node}; of the assumptions or
@@ -1723,7 +1974,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
   const [draft, setDraft] = useSystemDraft();
-  const openDrafts = useDrafts(pid);
+  // a task's logic approved for the merge is listed with its task, not as waiting
+  const openDrafts = useDrafts(pid).filter((d) => d.status !== 'approved');
   const marks = useMemo(() => (data?.proposal ? draftMarks(ix, data.changes) : null), [ix, data]);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens, setLens] = useSystemLens();
@@ -1803,10 +2055,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
   const canEdit = Boolean(project?.id === pid && project.nodes && !data.proposal && data.source === 'map');
+  // A saved draft belongs to a task, which decides it: its window opens (assumption z-plan-z-zadania).
   const editDraft = (d) => {
     setEdit(null);
     forgetUnits(pid);
-    setDraft({ pid, id: d.id, version: null });
+    const owner = (tasks || []).find((x) => String(x.id) === String(d.task_id));
+    if (owner && onOpenTask) onOpenTask(owner);
+    else setDraft({ pid, id: d.id, version: null });
   };
   // Without a model yet the project starts with three cards (T-23); its drafts, history and assumptions stay reachable.
   if (!ix.services.length && route !== 'proposals' && route !== 'history' && route !== 'assumptions')
@@ -1815,9 +2070,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         <SystemStart pid={pid} name={ix.units.project?.name || project?.name} assumptions={ix.project.assumptions || []} tasks={tasks || []}
           openDrafts={openDrafts} onNavigate={onNavigate}
           onAddAssumption={canEdit ? () => setEdit({ kind: 'assumption', node: null }) : null}
-          draftBar={data.proposal ? <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} /> : null} />
+          draftBar={data.proposal && route !== 'proposals' ? <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} /> : null} />
         {edit?.kind === 'assumption' && (
-          <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+          <AssumptionEditor project={project} tasks={tasks} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
         )}
       </>
     );
@@ -2065,12 +2320,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </div>
       ),
       steps: [],
-      page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
+      page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the Assumptions page.'), t('Page')),
     };
   } else if (route === 'history') {
     pg = {
       title: t('History of the project'),
-      lead: t('Every approved change of the map, the newest first: who proposed it, who approved it, why and which elements it changed. Open a revision to see the differences; an element leads to its place in the System.'),
+      lead: t('Every approved change, the newest first: who proposed it, who approved it, why and which elements it changed. Open a revision to see the differences; an element leads to its place in the System.'),
       body: (
         <SystemHistory pid={pid} ix={ix} revision={data.revision} events={project?.id === pid ? project.history : []}
           onPick={(to) => (to.address ? selectAt(to.address, to.page) : go(to.page))} query={hashQuery} setQuery={setHashQuery} />
@@ -2081,22 +2336,81 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   } else if (route === 'proposals') {
     const p = data.proposal;
     const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
-    pg = {
-      title: p ? t('Draft: {reason}', { reason: p.reason }) : t('Proposals'),
-      lead: p
-        ? t('The diagrams show the model as this version would leave it: added elements in green, changed ones in amber, the places above them with a thin frame. Removed elements are only in the list.') +
-          (p.other_changes ? ' ' + t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes }) : '')
-        : t('Drafts of the map that change the System and wait for a decision. Open one to see it on the diagrams.'),
+    const changes = data.changes || [];
+    const counts = draftCounts(changes);
+    // One draft: its whole title, its kind and counts, its changes and the decision under them. Without one: the
+    // drafts that wait for a decision.
+    // a task's logic is decided in its window; a draft whose task is gone keeps its own page to be decided
+    const owner = inTask(p) ? (tasks || []).find((task) => String(task.id) === String(p.task_id) && !task.deleted_at) : null;
+    pg = p && owner ? {
+      title: t('Draft: {reason}', { reason: p.reason }),
+      lead: (
+        <span className="sys-draft-head">
+          <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
+          {t('This draft belongs to task {task}: it is decided in the window of the task.', { task: p.task_id })}
+          {onOpenTask && (
+            <button type="button" className="btn small primary" onClick={() => { setDraft(null); onOpenTask(owner); }}>
+              {t('Open the task')}
+            </button>
+          )}
+        </span>
+      ),
+      // its changes to read; the decision is the task's
+      body: <DraftChanges ix={ix} changes={changes} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />,
+      steps: [],
+      page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
+    } : p ? {
+      title: t('Draft: {reason}', { reason: p.reason }),
+      lead: (
+        <span className="sys-draft-head">
+          <button type="button" className="btn small" onClick={() => (onNavigate ? onNavigate('inbox', { kind: 'draft' }) : setDraft(null))}>
+            ← {t('Drafts in the Inbox')}
+          </button>
+          <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
+          {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
+          {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
+          {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
+          {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+          <span className="sys-draft-meta">{p.author} · {t('Version {version}', { version: p.version })} · {when(p.updated_at)}</span>
+          {p.other_changes ? <span className="sys-draft-meta">{t('The draft also changes {count} elements outside the System.', { count: p.other_changes })}</span> : null}
+        </span>
+      ),
       body: (
         <>
-          {p && <DraftChanges ix={ix} changes={data.changes || []} onPick={(address, page) => selectAt(address, page)} />}
+          <AssumptionFromAnswer from={p.from_question} />
+          {!(p.from_question && !changes.length) && (
+            <DraftChanges ix={ix} changes={changes} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />
+          )}
+          <DraftDecision pid={pid} data={data} draft={draft} setDraft={setDraft} />
+        </>
+      ),
+      steps: [],
+      page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
+    } : {
+      title: t('Proposals'),
+      lead: (
+        <span className="sys-draft-head">
+          {t('Drafts that change the System and wait for a decision. Open one to see its changes and decide.')}
+          {onNavigate && (
+            <button type="button" className="btn small" onClick={() => onNavigate('inbox', { kind: 'draft' })}>
+              {t('Drafts in the Inbox')}
+            </button>
+          )}
+        </span>
+      ),
+      body: (
+        <>
           <div className="sys-sec"><h2>{t('Waiting for a decision')}</h2><span>{t('{count} drafts', { count: openDrafts.length })}</span></div>
           <table className="sys-table">
             <thead><tr><th>{t('Draft')}</th><th>{t('Author')}</th><th className="num">{t('Changes of the System')}</th><th>{t('State')}</th><th>{t('Updated')}</th></tr></thead>
             <tbody>
               {openDrafts.map((d) => (
-                <tr key={d.id} className={'clk' + (p?.id === d.id ? ' selr' : '')} onClick={() => setDraft({ pid, id: d.id, version: null })}>
-                  <td>{d.reason}<small className="sys-where">{t('Version {version}', { version: d.version })}</small></td>
+                <tr key={d.id} className="clk" onClick={() => {
+                  const owner = inTask(d) && (tasks || []).find((task) => String(task.id) === String(d.task_id) && !task.deleted_at);
+                  if (owner && onOpenTask) onOpenTask(owner);
+                  else setDraft({ pid, id: d.id, version: null });
+                }}>
+                  <td>{d.reason}<small className="sys-where"><code>{shortId(d.id)}</code> · {t('Version {version}', { version: d.version })}</small></td>
                   <td>{d.author}</td>
                   <td className="num">{d.changes}</td>
                   <td><span className={'sys-status s-' + d.status}>{STATUS_NAMES[d.status] || d.status}</span></td>
@@ -2109,7 +2423,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </>
       ),
       steps: [],
-      page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
+      page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
     };
   } else if (route === 'verification') {
     // What should be in the code, the least certain first; below it what is not expected there, which nobody has to
@@ -2210,7 +2524,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           (ev.target.closest('svg') && !ev.target.closest('.clk'));
         if (empty) setSel(null);
       }}>
-        {data.proposal && <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />}
+        {data.proposal && route !== 'proposals' && <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} />}
         {navOn ? (
           <div className="sys-fullbody">
             <FullPage.Provider value={{ full: true }}>
@@ -2276,13 +2590,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           onEditFields={canEdit ? (address) => setEdit({ kind: 'fields', address }) : null} />
       )}
       {edit?.kind === 'assumption' && (
-        <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+        <AssumptionEditor project={project} tasks={tasks} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       {edit?.kind === 'element' && (
-        <ElementAssumptionsEditor project={project} address={edit.address} title={edit.title} onDraft={editDraft} onClose={() => setEdit(null)} />
+        <ElementAssumptionsEditor project={project} tasks={tasks} address={edit.address} title={edit.title} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       {edit?.kind === 'fields' && (
-        <ElementFieldsEditor pid={pid} ix={ix} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}
+        <ElementFieldsEditor pid={pid} ix={ix} tasks={tasks} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}
           onReload={() => { setEdit(null); forgetUnits(pid); }} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}

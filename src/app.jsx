@@ -31,6 +31,7 @@ import { LOCAL_REVIEWER, initials, isLocalReviewer, openQuestions, waitingTotal 
 import { LANGUAGES, LANGUAGE_NAMES, chooseLanguage, language, t } from './i18n.mjs';
 import Trans from './Trans.jsx';
 import { SystemNav, dropSystemDraft, showSystemDraft } from './SystemPage.jsx';
+import { draftOfTask } from './inbox.mjs';
 import { api } from './request.mjs';
 import { onUnauthorized } from './request.mjs';
 import LoginPage from './auth/LoginPage.jsx';
@@ -749,7 +750,8 @@ function App() {
     };
   }, [snapshot?.generation]);
   function openInboxItem(item) {
-    if (item.kind === 'draft') {
+    // a task's logic is decided in the task's window (TEN-72): the item opens the task
+    if (item.kind === 'draft' && !draftOfTask(item)) {
       showDraftInSystem(item.project_id, item.id);
       return;
     }
@@ -880,6 +882,8 @@ function App() {
         prompt,
         selected: null,
         parent_id: null,
+        // a draft belongs to a task: the one open in its window
+        ...(modal === 'task' && taskDetail?.id ? { task_id: taskDetail.id } : {}),
       });
       setPrompt('');
       await reload(pid);
@@ -925,7 +929,7 @@ function App() {
     if (!elementId) return;
     const route = elementRoute(publishedProject, elementId);
     if (route === null) {
-      msg(t('This element is not on the current map.'));
+      msg(t('This element is not in the current System.'));
       return;
     }
     setModal('');
@@ -1071,7 +1075,7 @@ function App() {
         authMe.principal.global_role || authMe.principal.tenant_role,
         authConfig.multitenant ? authMe.principal.tenant_name : '',
       ].filter(Boolean).join(' · ')
-    : (isLocalReviewer(me) ? t('Give your name') : t('Owner of the map'));
+    : (isLocalReviewer(me) ? t('Give your name') : t('Owner of the project'));
   return (
     <PageProvider value={pageProps}>
     <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '')}>
@@ -1269,7 +1273,8 @@ function App() {
                     Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body })) }} />
               )}
               {page === 'inbox' && (
-                <InboxPage inbox={inbox} current={pid} busy={busy} request={inboxRequest} onOpen={openInboxItem} />
+                <InboxPage key={pageParams.kind || ''} kind={pageParams.kind} inbox={inbox} current={pid} busy={busy}
+                  request={inboxRequest} onOpen={openInboxItem} />
               )}
               {/* Pages with a module of their own: each gets pageProps. */}
               {page === 'my' && <MyTasksPage {...pageProps} />}
@@ -1550,7 +1555,7 @@ function App() {
           )}
           {modal === 'delete-project' && (
             <>
-              <p>{t('This permanently deletes the map, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}</p>
+              <p>{t('This permanently deletes the System, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}</p>
               <form className="delete-project-form" onSubmit={(e) => { e.preventDefault(); if (deleteTyped === deleteTarget?.name) confirmDeleteProject(); }}>
                 <label className="field">
                   <span>{t('To confirm, type the name of the project:')} <b className="delete-confirm-name">{deleteTarget?.name}</b></span>
@@ -1631,7 +1636,7 @@ function App() {
                 <i />
                 Online
               </span>
-              <p>{t('Agents can read the shared map and send a draft for review.')}</p>
+              <p>{t('Agents can read the shared System and send a draft for review.')}</p>
               <label className="field">
                 Streamable HTTP
                 <input readOnly value={location.origin + '/mcp'} />

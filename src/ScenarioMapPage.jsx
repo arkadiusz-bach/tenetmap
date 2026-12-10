@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Expand, ListOrdered, Maximize2, Minimize2, Minus, PanelRightClose,
-  PanelRightOpen, Plus, Route, Search,
+  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Expand, ExternalLink, GitBranch, GitCommitHorizontal, ListOrdered, Maximize2,
+  Minimize2, Minus, PanelRightClose, SquareArrowOutUpRight, PanelRightOpen, Plus, Route, Search,
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
-import { ElementHistory, useUnits } from './SystemPage.jsx';
+import { DraftPreviewLabel, ElementHistory, shortId, unitsURL, useDrafts, useSystemDraft, useUnits } from './SystemPage.jsx';
+import { draftLinks, draftModel, draftsByTask, stepMarks } from './mapDraft.mjs';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
@@ -14,6 +15,10 @@ import {
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
 import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
+import { StageChip } from './StageChip.jsx';
+import { chosenLogic, commitURL, diffLogic, draftStage, hasChanges, lineURL, taskStage, overlayTasks, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource } from './logicDiff.mjs';
+import { api } from './request.mjs';
+import { useLogicChanges } from './logicSignals.mjs';
 import './system.css';
 import './scenarioMap.css';
 
@@ -73,6 +78,22 @@ function wrap(text, width, size, max) {
   return lines;
 }
 
+// The model a task's draft leaves (GET …/units?draft=<id>&version=<n>), null while it is read or without a draft.
+function useDraftUnits(pid, d) {
+  const [read, setRead] = useState(null);
+  const key = d ? d.id + '@' + d.version : '';
+  useEffect(() => {
+    if (!pid || !d) return undefined;
+    let current = true;
+    const q = new URLSearchParams({ draft: d.id, version: String(d.version) });
+    api(unitsURL(pid) + '?' + q).then((out) => current && setRead({ key, units: out.units, base: out.base_units || null }),
+      () => current && setRead({ key, units: null, base: null }));
+    return () => { current = false; };
+  }, [pid, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a task's plan approved already stands in the map: it is laid over the map as it was before it (base)
+  return read?.key === key ? read : null;
+}
+
 function useAddressState() {
   const [state, setState] = useState(() => readState(window.location.search));
   const update = (change) => setState((old) => {
@@ -86,14 +107,25 @@ function useAddressState() {
 
 export default function ScenarioMapPage({ pid, project, openTask, request, busy }) {
   const { data, loading, error } = useUnits(pid);
-  const units = data?.units;
+  const [draft, setDraft] = useSystemDraft();
+  const [state, update] = useAddressState();
+  // A task chosen on the map or the sequence lays its draft over the System (TEN-72): the model the draft leaves, with
+  // what it removes put back as ghosts and every change marked (src/mapDraft.mjs). The view Code has its own tasks.
+  const previewing = Boolean(draft && draft.pid === pid);
+  const byTask = draftsByTask(useDrafts(pid), state.scenario);
+  const taskDraft = !previewing && state.view !== 'logic' ? byTask.find((x) => x.task_id === state.tk)?.draft || null : null;
+  const draftRead = useDraftUnits(pid, taskDraft);
+  const draftUnits = draftRead?.units || null;
+  const baseUnits = draftRead?.base || data?.units;
+  const overlay = useMemo(() => (draftUnits && baseUnits ? draftModel(baseUnits, draftUnits) : null), [baseUnits, draftUnits]);
+  const units = overlay ? overlay.units : data?.units;
   const ix = useMemo(() => c4Index(units || {}), [units]);
+  const baseIx = useMemo(() => (overlay ? c4Index(baseUnits || {}) : null), [overlay, baseUnits]);
   const scenarios = useMemo(() => (units?.scenarios || []).filter((s) => (s.steps || []).length), [units]);
   // What the panel needs for the work on an element: its assumptions, the tasks pinned to it with the form that pins
   // a new one, and its history (the same as the panel of the old System view).
   const work = { pid, revision: data?.revision, units, tasks: project?.tasks, openTask, busy,
     createTask: request ? async (body) => Boolean(await request({ action: 'create', ...body })) : null };
-  const [state, update] = useAddressState();
   const [manual, setManual] = useState(() => new Map()); // containers opened or closed by hand
   // an element chosen on the map, else the current step; an address with el opens with that element
   const [picked, setPicked] = useState(() => (state.el && ix.elements.has(state.el) ? state.el : null));
@@ -111,6 +143,8 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   const holdView = useRef(false); // the panel opened or hidden by a click: the map stays where it is, under the pointer
   const lastStep = useRef(null); // the step a click on its number showed in the panel
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
+  // The scenarios whose logic the open drafts of tasks (and of main) change, for the dot in the picker.
+  const byScenario = useLogicChanges(pid).byScenario;
   // The code level is the logic of a scenario that describes it: without one it is not there, and an address that
   // asks for it opens the components. On it the only view is Logic; the levels above keep the view chosen last.
   const { level, view, codeOk } = pageMode(sc, state.level, state.view);
@@ -119,6 +153,12 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   // On the code level a step's ends are the classes and functions it names (af, bf); above it they lift as before.
   const steps = useMemo(() => (sc ? codeSteps(ix, variantSteps(sc, variant)) : []), [ix, sc, variant]);
   const frames = useMemo(() => (sc ? frameDepths(variantFrames(sc, variant, steps)) : []), [sc, variant, steps]);
+  // the steps of the scenario the task's draft adds or changes, and how many it removes
+  const changedSteps = useMemo(() => {
+    if (!overlay || !sc) return null;
+    const was = (baseUnits?.scenarios || []).find((x) => x.id === sc.id);
+    return stepMarks(was ? variantSteps(was, variant) : [], variantSteps(sc, variant));
+  }, [overlay, baseUnits, sc, variant]);
   const stepNo = Math.min(Math.max(state.step, 1), steps.length || 1);
   // Everything with frames shows only in the sequence: the map alone goes back to the main path, at the same step or
   // the nearest one before it.
@@ -126,7 +166,53 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     if (sc && variant === 'all' && view !== 'sequence') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
   }, [sc, variant, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = steps[stepNo - 1] || null;
-  const logicLay = useMemo(() => (sc && hasLogic(sc) ? logicLayout(ix, sc.logic) : null), [ix, sc]);
+  // The view Code shows the logic in the code of main (TEN-72): no tabs, nothing of a task until one is chosen. The
+  // tasks that change the scenario are listed beside, and the chosen ones (one or several, src=tasks:…) are laid over
+  // main; the plan differs from main only where a task plans what the code does not have yet, which one line says
+  // and src=plan lays over the code. The marks of a diff ride on the nodes (src/logicDiff.mjs).
+  const source = useMemo(() => readSource(state.src), [state.src]);
+  const logicOn = sc && view === 'logic' ? sc.id : null;
+  const fetched = useLogicSource(pid, logicOn, source.kind === 'tasks' ? TASKS_SOURCE : source);
+  const ofTasks = useLogicSource(pid, logicOn && source.kind !== 'tasks' ? logicOn : null, TASKS_SOURCE);
+  const tasksData = source.kind === 'tasks' ? fetched : ofTasks;
+  const underTasks = tasksData.data?.logic ?? null; // main's logic (the plan's when main has none yet)
+  // a task only planned counts against the logic its plan was made on, so it shows its own change, not another
+  // task's plan approved before it
+  const taskCounts = useMemo(() => new Map((tasksData.data?.tasks || []).filter((x) => x.logic)
+    .map((x) => [String(x.task_id), diffLogic(x.kind === 'plan' && 'plan_before' in x ? x.plan_before ?? null : underTasks, x.logic).counts])),
+  [tasksData.data, underTasks]);
+  const diff = useMemo(() => {
+    if (source.kind === 'tasks') {
+      const all = tasksData.data?.tasks || [];
+      const chosen = chosenLogic(all, source.tasks, state.tv);
+      if (!chosen.length) return null;
+      // one task with a plan and code: Difference lays its code over its plan (what the code does other than planned)
+      const one = chosen.length === 1 ? all.find((x) => String(x.task_id) === chosen[0].id) : null;
+      if (one && state.tv === 'diff' && taskStage(one).both) return diffLogic(one.plan_logic, one.logic);
+      // one task's plan (only planned, or Plan of one with code): against the logic it was made on
+      // (a plan that gives the scenario its first logic is all added: plan_before is null)
+      if (one && 'plan_before' in one && (one.kind === 'plan' || (state.tv === 'plan' && taskStage(one).both))) {
+        return diffLogic(one.plan_before ?? null, one.plan_logic);
+      }
+      // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; with
+      // several, the first is drawn, as added nodes of several tasks have no node of main to stand by
+      if (!underTasks) return overlayTasks({ lanes: [], nodes: [] }, chosen.slice(0, 1));
+      return overlayTasks(underTasks, chosen);
+    }
+    if (source.kind === 'draft' && fetched.data?.logic) return diffLogic(fetched.data.base?.logic ?? null, fetched.data.logic);
+    if (source.kind === 'plan' && fetched.data?.base?.logic) return diffLogic(fetched.data.logic ?? null, fetched.data.base.logic);
+    return null;
+  }, [source, fetched.data, tasksData.data, underTasks, state.tv]);
+  // The plan against the code, for the one line above main: what the plan has that the code has not (yet).
+  const planLine = useMemo(() => {
+    if ((source.kind !== 'main' && source.kind !== 'plan') || !fetched.data) return null;
+    const code = fetched.data.logic ?? null;
+    const plan = fetched.data.base?.logic ?? null;
+    return { inCode: fetched.data.in_code ?? Boolean(code), planned: Boolean(plan),
+      counts: plan ? diffLogic(code, plan).counts : null };
+  }, [source.kind, fetched.data]);
+  const shownLogic = source.kind === 'main' ? fetched.data?.logic : diff?.logic;
+  const logicLay = useMemo(() => (shownLogic && hasLogic({ logic: shownLogic }) ? logicLayout(ix, shownLogic) : null), [ix, shownLogic]);
   const needed = useMemo(() => (sc ? containersOf(ix, steps) : null), [ix, sc, steps]);
   const opened = useMemo(() => openState(ix, level, manual, needed), [ix, level, manual, needed]);
   // With a scenario the map shows only what its steps pass, laid out anew, unless the surroundings are asked for.
@@ -160,11 +246,21 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (error) return <section className="scm-page"><p className="error">{String(error)}</p></section>;
+  if (error) {
+    return (
+      <section className="scm-page">
+        <p className="error">{String(error)}</p>
+        {draft && draft.pid === pid && (
+          <p><button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button></p>
+        )}
+      </section>
+    );
+  }
   if (loading || !data) return <section className="scm-page"><p className="muted">{t('Loading the model…')}</p></section>;
   if (!hasScenarioMap(units)) {
     return (
       <section className="scm-page">
+        <MapDraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />
         <EmptyState icon={Route} title={t('No scenario map yet')}
           text={t('The scenario map draws scenarios whose steps name the containers and components they pass. An agent writes them into the model with put_units: services with c4, sys and parts, scenarios with steps and frames.')} />
       </section>
@@ -283,12 +379,14 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
 
   return (
     <section className={'scm-page' + (full ? ' scm-full' : '') + (prefs.panel ? '' : ' scm-no-panel')}>
+      <MapDraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />
       <header className="scm-bar">
         <div className="scm-pick">
           <button type="button" className="scm-pick-open" onClick={() => setPicking(true)} aria-haspopup="dialog"
             title={t('Choose a scenario') + ' (S)'}>
             <ListOrdered size={15} aria-hidden="true" />
             <span>{sc ? (scIndex + 1) + '. ' + sc.n : t('Whole system')}</span>
+            {sc && byScenario.has(sc.id) && <ChangedBy tasks={byScenario.get(sc.id)} />}
             <ChevronDown size={14} aria-hidden="true" />
           </button>
         </div>
@@ -333,8 +431,13 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
       </header>
       <div className="scm-body">
         <div className={'scm-main scm-view-' + view}>
+          {(view === 'map' || view === 'sequence') && !previewing && (byTask.length > 0 || state.tk) && (
+            <TaskDraftBar byTask={byTask} chosen={state.tk} overlay={overlay} steps={changedSteps} loading={Boolean(taskDraft && !draftUnits)}
+              onChoose={(tk) => update({ tk })} openTask={openTask} tasks={project?.tasks} />
+          )}
           {view === 'map' && (
             <MapCanvas key={level + ' ' + (sc?.id || '') + ' ' + variant + ' ' + Boolean(only)}
+              draft={overlay ? { marks: overlay.marks, baseIx, baseScenarios: (baseUnits?.scenarios || []).filter((x) => (x.steps || []).length) } : null}
               ix={ix} lay={lay} level={level} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} surroundings={state.surroundings}
               setSurroundings={(v) => update({ surroundings: v })}
@@ -342,13 +445,28 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
               onSystem={() => { restore(); update({ level: 'containers' }); }}
               full={full} setFull={setFull} />
           )}
+          {sc && view === 'logic' && (
+            <LogicSourceBar pid={pid} source={source} fetched={fetched} tasksData={tasksData} taskCounts={taskCounts}
+              planLine={planLine} diff={diff} lay={logicLay} taskView={state.tv} openTask={openTask}
+              onTaskView={(tv) => { update({ tv }); setPicked(null); }}
+              onSource={(next, tv = '') => { update({ src: writeSource(next), tv }); setPicked(null); }}
+              onPick={(id) => { hidden.current = null; setPicked('logic:' + id); setTab('details'); setPanel(true); }}
+              picked={pickedLogic(picked)} />
+          )}
           {sc && view === 'logic' && (logicLay ? (
-            <LogicCanvas key={sc.id} ix={ix} lay={logicLay} sc={sc} variant={variant} current={current} picked={picked}
+            <LogicCanvas key={sc.id + ' ' + state.src} ix={ix} lay={logicLay} sc={sc} variant={variant} current={current} picked={picked}
+              multi={source.kind === 'tasks' && source.tasks.length > 1}
               onNode={selectElement} onElement={selectElement} onClear={clearPick} holdView={holdView} full={full} setFull={setFull} />
           ) : (
             <div className="scm-canvas-wrap scm-nologic">
-              <EmptyState icon={Route} title={t('No logic for this scenario')}
-                text={t('The model does not describe this scenario in the code yet. An agent adds it with put_units: logic on the scenario, with lanes for the classes and functions and nodes for the actions, calls, decisions, loops and ends, each with its line of code and its steps.')} />
+              {fetched.error ? <p className="error">{fetched.error}</p>
+                : fetched.loading || !fetched.data ? <p className="muted">{t('Loading the logic…')}</p>
+                : source.kind === 'main' && planLine?.planned
+                  ? <EmptyState icon={Route} title={t('Not in the code yet')} text={t('This scenario is only planned. The line above shows the plan.')} />
+                : source.kind === 'main' || source.kind === 'plan'
+                  ? <EmptyState icon={Route} title={t('No logic for this scenario')}
+                    text={t('The model does not describe this scenario in the code yet. An agent adds it with put_units: logic on the scenario, with lanes for the classes and functions and nodes for the actions, calls, decisions, loops and ends, each with its line of code and its steps.')} />
+                : <EmptyState icon={Route} title={t('No logic from this source')} text={fetched.data.note || ''} />}
             </div>
           ))}
           {sc && (view === 'map' || view === 'logic') && (
@@ -356,7 +474,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           )}
           {sc && view === 'sequence' && (
             <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={showStep}
-              onElement={selectElement} picked={picked} />
+              onElement={selectElement} picked={picked} marks={changedSteps?.marks} elementMarks={overlay?.marks} />
           )}
         </div>
         {prefs.panel && (
@@ -370,7 +488,8 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
                 <StepsPanel ix={ix} gkey={groupKey} steps={group} offMap={offMap} current={stepNo} onStep={showStep}
                   onExpand={closed.length ? expandGroup : null} />
               ) : logicKey ? (
-                <LogicPanel ix={ix} sc={sc} lay={logicLay} id={logicKey} onStep={logicStep} onElement={selectElement} />
+                <LogicPanel ix={ix} sc={sc} lay={logicLay} id={logicKey} onStep={logicStep} onElement={selectElement}
+                  {...panelSources(source, fetched.data, tasksData.data)} />
               ) : plainPicked ? (
                 <ElementPanel ix={ix} id={plainPicked} level={level} tab={tab} scenarios={scenarios} tasks={project?.tasks}
                   onScenario={chooseScenario} openTask={openTask} onClose={() => setPicked(null)} back={Boolean(current)}
@@ -390,7 +509,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           onPick={(n) => { go(n); setStepsOpen(false); }} onClose={() => setStepsOpen(false)} />
       )}
       {picking && (
-        <ScenarioPicker scenarios={scenarios} onClose={() => setPicking(false)}
+        <ScenarioPicker scenarios={scenarios} changed={byScenario} onClose={() => setPicking(false)}
           current={sc?.id || ''} variant={variant}
           onPick={(id, key) => { setPicking(false); chooseScenario(id, key); }} />
       )}
@@ -420,9 +539,21 @@ function usePrefs() {
   return [prefs, setPref];
 }
 
+// A dot that says the code of tasks (or of main, '') changes the logic of a scenario; with words, their ids too.
+export function ChangedBy({ tasks, words = false }) {
+  const names = tasks.map((id) => id || t('main'));
+  const title = t('The code changes the logic of this scenario: {names}', { names: names.join(', ') });
+  return (
+    <span className={'scm-changed' + (words ? ' words' : '')} title={title} aria-label={title}>
+      <span className="scm-changed-dot" aria-hidden="true" />
+      {words && <span>{t('changed by {names}', { names: names.join(', ') })}</span>}
+    </span>
+  );
+}
+
 // The window that chooses a scenario: a search with the focus, the scenarios by group with their steps and a short
 // description, and the whole system first. ↑ ↓ move, Enter chooses, Esc closes.
-function ScenarioPicker({ scenarios, current, variant, onPick, onClose }) {
+function ScenarioPicker({ scenarios, current, variant, changed = new Map(), onPick, onClose }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(() => new Set(current ? [current] : []));
   const label = (v) => (v.kind === 'main' ? t('Main path') : v.kind === 'all' ? t('Everything with frames') : v.name);
@@ -511,6 +642,7 @@ function ScenarioPicker({ scenarios, current, variant, onPick, onClose }) {
                             {tn('{count} step', '{count} steps', (it.sc.steps || []).filter((st) => !st.err).length)}
                             {errors > 0 ? ' · ' + tn('{count} error branch', '{count} error branches', errors) : ''}
                           </span>
+                          {changed.has(it.sc.id) && <ChangedBy tasks={changed.get(it.sc.id)} words />}
                           {it.sc.d && <span className="scm-picker-text">{it.sc.d}</span>}
                         </button>
                       </div>
@@ -676,7 +808,7 @@ function Segmented({ label, items, value, onChange }) {
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
 function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
-  onToggle, onSystem, onClear, holdView, full, setFull }) {
+  onToggle, onSystem, onClear, holdView, full, setFull, draft = null }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -685,7 +817,9 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
   // every level (C4); a part's relations are its container's. The element under the pointer or chosen stresses its
   // own. The lines part to part are a chosen scenario's.
   const [hover, setHover] = useState(null);
-  const links = useMemo(() => (sc ? [] : levelLinks(ix, scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
+  // with a task's draft the relations it adds and removes are marked (the removed ones drawn as ghosts)
+  const links = useMemo(() => (sc ? [] : draft ? draftLinks(levelLinks(draft.baseIx, draft.baseScenarios, at), levelLinks(ix, scenarios, at))
+    : levelLinks(ix, scenarios, at)), [sc, scenarios, lay, draft]); // eslint-disable-line react-hooks/exhaustive-deps
   // A chosen relation stresses itself and its ends, unless the pointer is over an element.
   const linkOn = sc ? null : pickedLink(picked);
   const focusRaw = sc ? null : hover || (linkOn ? null : picked);
@@ -831,7 +965,8 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
             <Box key={b.id} ix={ix} box={b} lay={lay} dim={(lit && !lit.has(b.id)) || (near && !near.has(b.id))} picked={picked === b.id}
               onHover={sc ? undefined : setHover}
               open={opened.containers.has(b.id) || opened.parts.has(b.id)}
-              end={b.id === curA || b.id === curB} level={level} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
+              end={b.id === curA || b.id === curB} level={level} onElement={onElement} onToggle={onToggle} onSystem={onSystem}
+              mark={draft?.marks.get(b.id)} />
           ))}
           {links.map((l) => routes.has(keyOf(l)) && (
             <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} hops={hops.get(keyOf(l))}
@@ -930,7 +1065,7 @@ function Badges({ steps, x, y, current, errors, onStep, onGroup, describe, picke
 function Link({ link, pts, hops, label, faint = false, strong = false, picked = false, onPick }) {
   const text = linkLabel(link);
   return (
-    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '') + (picked ? ' picked' : '')}
+    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '') + (picked ? ' picked' : '') + (link.d ? ' d-' + link.d : '')}
       onClick={(ev) => { ev.stopPropagation(); onPick(ev); }}>
       <title>{text + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
       <path d={svgPath(pts, 8, hops)} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
@@ -941,16 +1076,31 @@ function Link({ link, pts, hops, label, faint = false, strong = false, picked = 
   );
 }
 
-function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSystem, onHover }) {
+// The sign of a change a task's draft makes on an element of the map, beside its colour.
+const MARK_SIGN = { added: '+', removed: '−', changed: '~', inside: '•' };
+const MARK_TIP = {
+  added: () => t('Added by the task'), removed: () => t('Removed by the task'), changed: () => t('Changed by the task'),
+  inside: () => t('The task changes something inside'),
+};
+
+function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSystem, onHover, mark }) {
   const e = ix.elements.get(box.id);
   if (!e) return null;
   const cls = ['scm-box', 'scm-' + e.kind, e.store ? 'scm-store' : '', dim ? 'dim' : '', picked ? 'picked' : '', end ? 'end' : '',
-    open && e.kind !== 'system' ? 'open' : ''].filter(Boolean).join(' ');
+    open && e.kind !== 'system' ? 'open' : '', mark ? 'd-' + mark : ''].filter(Boolean).join(' ');
+  const sign = mark && (
+    <g className={'scm-dsign d-' + mark} transform={`translate(${box.x + box.w - 9} ${box.y - 9})`}>
+      <title>{MARK_TIP[mark]()}</title>
+      <circle r="9" />
+      <text y="4" textAnchor="middle">{MARK_SIGN[mark]}</text>
+    </g>
+  );
   if (e.kind === 'system' && box.open) {
     return (
-      <g className={'scm-boundary' + (dim ? ' dim' : '')}>
+      <g className={'scm-boundary' + (dim ? ' dim' : '') + (mark ? ' d-' + mark : '')}>
         <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="14" />
         <text x={box.x + 14} y={box.y + 21} className="scm-boundary-name">{e.n} <tspan>[{KIND.system()}]</tspan></text>
+        {sign}
       </g>
     );
   }
@@ -991,6 +1141,7 @@ function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSy
           {tn('{count} part', '{count} parts', e.children.length)}
         </text>
       )}
+      {sign}
     </g>
   );
 }
@@ -1037,7 +1188,7 @@ const shortName = (ix, id) => ix.elements.get(id)?.n || id;
 const longName = (ix, id) => pathOf(ix, id).filter((p) => ix.elements.get(p)?.kind !== 'system').map((p) => ix.elements.get(p).n).join(' › ') || id;
 
 // The steps of a variant as a sequence: a lane for every element they touch on the current level.
-function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, picked }) {
+function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, picked, marks = null, elementMarks = null }) {
   const lanes = lanesOf(ix, steps, at);
   const LW = 150;
   const ROW = 40;
@@ -1102,7 +1253,8 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           {lanes.map((id) => {
             const e = ix.elements.get(id);
             return (
-              <g key={id} className={'scm-lane scm-' + e.kind + (picked === id ? ' picked' : '')} onClick={(ev) => onElement(id, ev)}>
+              <g key={id} className={'scm-lane scm-' + e.kind + (picked === id ? ' picked' : '') + (elementMarks?.get(id) ? ' d-' + elementMarks.get(id) : '')}
+                onClick={(ev) => onElement(id, ev)}>
                 <title>{longName(ix, id)}</title>
                 <rect x={x.get(id) - LW / 2 + 6} y={6} width={LW - 12} height={48} rx={e.kind === 'person' ? 16 : 8} />
                 <text x={x.get(id)} y={27} textAnchor="middle" className="scm-name">{wrap(e.n, LW - 24, 12.5, 1)[0]}</text>
@@ -1153,7 +1305,7 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           const xb = x.get(b);
           const y = row(s.n);
           const on = s.n === current;
-          const cls = 'scm-msg scm-msg-' + (s.k || 'call') + (on ? ' on' : '') + (s.err ? ' err' : '');
+          const cls = 'scm-msg scm-msg-' + (s.k || 'call') + (on ? ' on' : '') + (s.err ? ' err' : '') + (marks?.get(s.n) ? ' d-' + marks.get(s.n) : '');
           const marker = s.k === 'call' || !s.k ? 'url(#scm-seq-fill)' : 'url(#scm-seq-open)';
           if (a === b || s.k === 'self') {
             return (
@@ -1496,8 +1648,333 @@ const LOGIC_KIND = {
   join: () => t('Join'), end: () => t('End'), frame: () => t('Region'), start: () => t('Start'),
 };
 const clip = (text, n) => (text.length > n ? text.slice(0, n - 1) + '…' : text);
+const DIFF_WORD = {
+  added: () => t('Added'), removed: () => t('Removed'), changed: () => t('Changed'), moved: () => t('Moved to another line'),
+};
+// The fields of a node of the logic, in the panel of a change.
+const FIELD_NAMES = {
+  t: () => t('Kind'), in: () => t('Lane'), l: () => t('Label'), c: () => t('Condition'), to: () => t('Calls'),
+  k: () => t('End'), v: () => t('Error branch'), s: () => t('Steps'), code: () => t('Code'), join: () => t('Join'),
+  br: () => t('Branch'),
+};
+const fieldText = (v) => (v === undefined || v === null || v === '' ? '—' : Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement, onClear, holdView, full, setFull }) {
+// The logic of a scenario from a source (GET /api/projects/{id}/units/logic): {data, loading, error}. Read for the plan
+// too, for the sources the view can switch to.
+const TASKS_SOURCE = { kind: 'tasks', tasks: [] };
+
+// The repositories and commits the panel links a node's line to: the source's own and those it is compared with. The
+// changes of one task are its branch's lines; of several, main's tree with each task's lines in that task's sources.
+function panelSources(source, data, tasks) {
+  if (source.kind === 'plan') return { sources: data?.sources, baseSources: data?.sources }; // the plan over main
+  if (source.kind !== 'tasks') return { sources: data?.sources, baseSources: data?.base?.sources };
+  const bySource = new Map((tasks?.tasks || []).map((x) => [String(x.task_id), x.sources || []]));
+  const one = source.tasks.length === 1 ? bySource.get(source.tasks[0]) : null;
+  return { sources: one || tasks?.sources, baseSources: tasks?.sources, taskSources: bySource };
+}
+
+function useLogicSource(pid, scenario, source) {
+  const [state, setState] = useState({ data: null, loading: false, error: '' });
+  const query = scenario ? sourceQuery(scenario, source) : '';
+  useEffect(() => {
+    if (!pid || !query) return undefined;
+    let current = true;
+    setState((old) => ({ data: old.key === query ? old.data : null, loading: true, error: '', key: query }));
+    api('/api/projects/' + encodeURIComponent(pid) + '/units/logic?' + query).then(
+      (data) => current && setState({ data, loading: false, error: '', key: query }),
+      (err) => current && setState({ data: null, loading: false, error: String(err?.message || err), key: query }),
+    );
+    return () => { current = false; };
+  }, [pid, query]);
+  // until the answer for this scenario and source comes, nothing of the one before
+  return state.key === query ? state : { data: null, loading: Boolean(query), error: '' };
+}
+
+const DIFF_NAMES = {
+  added: (n) => tn('{count} added', '{count} added', n),
+  removed: (n) => tn('{count} removed', '{count} removed', n),
+  changed: (n) => tn('{count} changed', '{count} changed', n),
+  moved: (n) => tn('{count} moved to another line', '{count} moved to another line', n),
+};
+const DIFF_SIGN = { added: '+', removed: '−', changed: '~', moved: '↕' };
+const short = (sha) => (sha ? String(sha).slice(0, 7) : '');
+
+// One repository the logic was read from: repo · ref · commit, the branch of the task stressed.
+function SourceChip({ s }) {
+  const url = commitURL(s);
+  return (
+    <span className={'scm-src-chip' + (s.task_branch ? ' scm-src-branch' : '')} title={s.task_branch ? t('The branch of the task') : t('The main branch')}>
+      <GitBranch size={12} aria-hidden="true" />
+      <span>{s.repo}</span>
+      <b>{s.ref}</b>
+      {s.commit && (url
+        ? <a href={url} target="_blank" rel="noreferrer"><GitCommitHorizontal size={12} aria-hidden="true" /><code>{short(s.commit)}</code></a>
+        : <code>{short(s.commit)}</code>)}
+    </span>
+  );
+}
+
+// Above the map and the sequence: the tasks whose drafts change the System (TEN-72). The chosen one lays its draft over
+// the System, with the counts of what it adds, changes and removes; the decision is in the task's window.
+function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openTask, tasks }) {
+  const labelOf = (id) => (tasks || []).find((x) => String(x.id) === id)?.label || '';
+  const task = (tasks || []).find((x) => String(x.id) === chosen);
+  const c = overlay?.counts;
+  const chosenDraft = byTask.find((x) => x.task_id === chosen)?.draft || null;
+  return (
+    <div className="scm-src" role="region" aria-label={t('Changes of a task')}>
+      <div className="scm-src-row">
+        <label className="scm-tdraft">
+          <span>{t('Changes of a task')}</span>
+          <select value={chosen} onChange={(ev) => onChoose(ev.target.value)}>
+            <option value="">{t('None: the System as it is')}</option>
+            {byTask.map((x) => (
+              <option key={x.task_id} value={x.task_id}>{x.task_id} · {labelOf(x.task_id) || x.draft.reason} ({shortId(x.draft.id)}){draftStage(x.draft).approved ? ' · ' + t('Planned') : ' · ' + t('Planned · to decide')}</option>
+            ))}
+          </select>
+        </label>
+        {chosenDraft && <StageChip stage={draftStage(chosenDraft)} />}
+        {loading && <span className="muted">{t('Loading…')}</span>}
+        {c && ['added', 'removed', 'changed'].map((k) => (
+          <span key={k} className={'sys-chg d-' + k + (c[k] ? '' : ' zero')}>{DIFF_SIGN[k]} {DIFF_NAMES[k](c[k])}</span>
+        ))}
+        {steps && (steps.marks.size > 0 || steps.removed > 0) && (
+          <span className="muted">{t('Steps: {added} added or changed, {removed} removed', { added: steps.marks.size, removed: steps.removed })}</span>
+        )}
+        {task && openTask && (
+          <button type="button" className="linklike" onClick={() => openTask(task.id)}>{t('Open the task and decide')}</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Above the logic of main's code: the tasks that change the scenario, by their titles with their counts, the chosen
+// ones laid over the code (TEN-72), and one line on the plan, which differs from the code only where a task plans
+// what the code does not have yet, with a button that lays it over the code. The repositories, branches and commits
+// are in the details, not in the way.
+// The ref of main the view Code reads (the first source of main's logic), 'main' when it says none.
+const mainRefOf = (tasksData) => (tasksData?.data?.sources || []).map((s) => s.ref).find(Boolean) || 'main';
+
+export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked, taskView = '', onTaskView = () => {}, openTask = null }) {
+  const data = fetched.data;
+  const all = tasksData?.data?.tasks || [];
+  const chosen = source.kind === 'tasks' ? source.tasks : [];
+  const setTasks = (next) => onSource(next.length ? { kind: 'tasks', tasks: next } : { kind: 'main' });
+  // The changes in the order of the diagram, for ‹ and ›; lines that only moved are not walked.
+  const changes = lay && diff ? lay.nodes.filter((n) => (n.src?._d && n.src._d !== 'moved') || n.src?._adds) : [];
+  const at = changes.findIndex((n) => n.id === picked);
+  const step = (by) => {
+    if (!changes.length) return;
+    const next = at < 0 ? (by > 0 ? 0 : changes.length - 1) : (at + by + changes.length) % changes.length;
+    onPick(changes[next].id);
+  };
+  const p = data?.proposal;
+  const shownSources = source.kind === 'tasks' ? tasksData?.data?.sources || [] : data?.sources || [];
+  const chosenTasks = all.filter((x) => chosen.includes(String(x.task_id)));
+  const both = chosenTasks.length === 1 && taskStage(chosenTasks[0]).both ? chosenTasks[0] : null;
+  return (
+    <div className="scm-src" role="region" aria-label={t('Source of the logic')}>
+      <div className="scm-src-row">
+        <TaskPicker tasks={all} counts={taskCounts} chosen={chosen} loading={tasksData?.loading} onChange={setTasks} openTask={openTask} />
+        {source.kind === 'draft' && p && (
+          <a className="scm-src-draft" href={'/?' + new URLSearchParams({ project: pid, proposal: p.id })}>
+            {t('Draft, version {version}', { version: p.version })} <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        )}
+        {chosenTasks.map((x) => (
+          <React.Fragment key={x.task_id}>
+            <StageChip task={x} />
+            {openTask && <OpenTask id={String(x.task_id)} openTask={openTask} named={chosenTasks.length > 1} />}
+          </React.Fragment>
+        ))}
+        {both && (
+          <span className="seg scm-tview" role="group" aria-label={t('What of {task} to show', { task: both.task_id })}>
+            {[['plan', t('Plan')], ['', t('Code')], ['diff', t('Difference')]].map(([v, label]) => (
+              <button key={v || 'code'} type="button" className={'btn small' + (taskView === v ? ' on' : '')}
+                aria-pressed={taskView === v} onClick={() => onTaskView(v)}>{label}</button>
+            ))}
+          </span>
+        )}
+        {fetched.loading && <span className="muted">{t('Loading…')}</span>}
+      </div>
+      {planLine && <PlanLine line={planLine} shown={source.kind === 'plan'} onSource={onSource}
+        pinned={all.filter((x) => x.plan_logic && (x.plan_proposal?.status || 'approved') === 'approved')}
+        mainRef={(data?.sources || []).map((s) => s.ref).find(Boolean) || 'main'} />}
+      {diff && (
+        <div className="scm-src-row scm-src-diff">
+          <span className="scm-src-label">
+            {source.kind === 'tasks' ? (both && taskView === 'diff' ? t('The code of the branch {branch} against the plan of {task}', { task: both.task_id, branch: taskStage(both).branch || '?' })
+              : both && taskView === 'plan' ? t('What the plan of {task} changes', { task: both.task_id })
+              : chosenTasks.length === 1 && chosenTasks[0].kind === 'plan' ? t('What the plan of {task} changes', { task: chosenTasks[0].task_id })
+              : chosenTasks.length === 1 && taskStage(chosenTasks[0]).branch
+                ? t('The code of the branch {branch} against {ref}', { branch: taskStage(chosenTasks[0]).branch, ref: mainRefOf(tasksData) })
+                : t('Changes of {tasks} over the code of {ref}', { tasks: chosen.join(', '), ref: mainRefOf(tasksData) }))
+              : source.kind === 'plan' ? t('The plan over the code') : t('Compared with the plan')}
+          </span>
+          {['added', 'removed', 'changed'].map((k) => (
+            <span key={k} className={'sys-chg d-' + k + (diff.counts[k] ? '' : ' zero')}>
+              <span aria-hidden="true">{DIFF_SIGN[k]} </span>{DIFF_NAMES[k](diff.counts[k])}
+            </span>
+          ))}
+          {diff.conflicts > 0 && (
+            <span className="sys-chg d-conflict" title={t('Nodes that more than one chosen task changes')}>
+              ⚠ {tn('{count} node changed by several tasks', '{count} nodes changed by several tasks', diff.conflicts)}
+            </span>
+          )}
+          {changes.length > 0 ? (
+            <span className="scm-src-walk">
+              <button type="button" className="btn small" onClick={() => step(-1)} aria-label={t('Previous change')} title={t('Previous change')}>
+                <ChevronUp size={14} />
+              </button>
+              <span>{at < 0 ? '–' : at + 1}/{changes.length}</span>
+              <button type="button" className="btn small" onClick={() => step(1)} aria-label={t('Next change')} title={t('Next change')}>
+                <ChevronDown size={14} />
+              </button>
+            </span>
+          ) : <span className="muted">{t('No node added, removed or changed.')}</span>}
+        </div>
+      )}
+      {(shownSources.length > 0 || chosenTasks.length > 0) && (
+        <details className="scm-src-details">
+          <summary>{t('Code: repositories and commits')}</summary>
+          {shownSources.length > 1 && (
+            <p className="muted scm-src-note">
+              {tn('The scenario runs through the code of {count} repository.', 'The scenario runs through the code of {count} repositories.', shownSources.length)}
+            </p>
+          )}
+          <div className="scm-src-row">
+            <span className="scm-src-label">{source.kind === 'draft' ? t('Draft') : t('Code from:')}</span>
+            {shownSources.map((s) => <SourceChip key={s.repo} s={s} />)}
+          </div>
+          {chosenTasks.map((x) => (
+            <div key={x.task_id} className="scm-src-row">
+              <span className="scm-src-label">{t('Code from ({task}):', { task: x.task_id })}</span>
+              {(x.sources || []).map((s) => <SourceChip key={s.repo} s={s} />)}
+            </div>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
+// The one line on the plan above main's code: the scenario is only planned, the plan differs from the code (with its
+// counts), or the code matches it; the button lays the plan over the code and takes it away.
+// The plan of the System holds the approved plans of open tasks (TEN-72), so the line names them, with a link that
+// shows the task's plan, and says the code is main's.
+function PlanLine({ line, shown, onSource, pinned = [], mainRef = 'main' }) {
+  const counts = line.counts;
+  const differs = counts && hasChanges(counts);
+  const ids = pinned.map((x) => String(x.task_id));
+  const what = ids.length
+    ? <>{tn('The approved plan of the task', 'The approved plans of the tasks', ids.length)}{' '}
+      {ids.map((id, i) => (
+        <React.Fragment key={id}>{i > 0 && ', '}
+          <button type="button" className="linklike" title={t('Show the plan of {task}', { task: id })}
+            onClick={() => onSource({ kind: 'tasks', tasks: [id] }, ids.length === 1 ? 'plan' : '')}>{id}</button>
+        </React.Fragment>
+      ))}</>
+    : t('The plan of the System');
+  const toggle = (
+    <button type="button" className="linklike" onClick={() => onSource({ kind: shown ? 'main' : 'plan' })}>
+      {shown ? t('Hide the plan') : t('Show the plan')}
+    </button>
+  );
+  if (!line.planned) return null;
+  return (
+    <div className="scm-src-row muted scm-src-plan">
+      {!line.inCode ? <span>{t('Not in the code yet: this scenario is only planned.')}</span>
+        : differs ? <span>{what}{' '}{t('differs from the code of {ref}: {counts}.', { ref: mainRef, counts: ['added', 'removed', 'changed'].filter((k) => counts[k]).map((k) => DIFF_NAMES[k](counts[k])).join(', ') })}</span>
+        : <span>{t('The code matches the plan.')}</span>}
+      {(differs || !line.inCode || shown) && toggle}
+    </div>
+  );
+}
+
+// The tasks that change the scenario, by their titles with their counts against the code: one or several are chosen
+// and laid over it. Nothing is chosen at first.
+// Opens the window of a task from the view Code (TEN-72): the picker and the line above the diagram lead to it.
+function OpenTask({ id, openTask, named = true }) {
+  return (
+    <button type="button" className="btn small scm-open-task" title={t('Open the task {task}', { task: id })}
+      aria-label={t('Open the task {task}', { task: id })}
+      onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); openTask(id); }}>
+      <SquareArrowOutUpRight size={13} aria-hidden="true" />{named ? ' ' + id : ' ' + t('Open the task')}
+    </button>
+  );
+}
+
+function TaskPicker({ tasks, counts, chosen, loading, onChange, openTask = null }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (ev) => { if (ref.current && !ref.current.contains(ev.target)) setOpen(false); };
+    const key = (ev) => { if (ev.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', key); };
+  }, [open]);
+  const toggle = (id) => onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  return (
+    <div className="scm-tpick" ref={ref}>
+      <button type="button" className={'btn small' + (chosen.length ? ' on' : '')} aria-expanded={open} aria-haspopup="true"
+        disabled={!tasks.length && !chosen.length} onClick={() => setOpen((v) => !v)}
+        title={tasks.length ? t('Choose the tasks whose changes to show') : loading ? t('Loading…') : t('No task changes this scenario')}>
+        {t('Changed by tasks ({count})', { count: tasks.length })}
+        {chosen.length > 0 && <b> · {chosen.join(', ')}</b>}
+        <ChevronDown size={13} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="scm-tpick-list" role="group" aria-label={t('Tasks that change the scenario')}>
+          {pickerRows(tasks).map((row) => {
+            if (row.parent) {
+              const p = row.parent;
+              const all = p.tasks.every((id) => chosen.includes(id));
+              const some = !all && p.tasks.some((id) => chosen.includes(id));
+              return (
+                <label key={'p:' + p.id} className="scm-tpick-row scm-tpick-parent" title={t('Chooses all its subtasks')}>
+                  <input type="checkbox" checked={all}
+                    ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => onChange(toggleParent(chosen, p))} />
+                  <span className="scm-tpick-name"><b>{p.id}</b> {p.label}</span>
+                  <span className="muted">{tn('{count} subtask', '{count} subtasks', p.tasks.length)}</span>
+                </label>
+              );
+            }
+            const x = row.task;
+            const id = String(x.task_id);
+            const c = counts.get(id);
+            return (
+              <label key={id} className={'scm-tpick-row' + (row.sub ? ' scm-tpick-sub' : '')}>
+                <input type="checkbox" checked={chosen.includes(id)} onChange={() => toggle(id)} />
+                {openTask ? (
+                  <button type="button" className="linklike scm-tpick-name" title={t('Open the task {task}', { task: id })}
+                    onClick={(ev) => { ev.preventDefault(); setOpen(false); openTask(id); }}><b>{id}</b> {x.label}</button>
+                ) : <span className="scm-tpick-name"><b>{id}</b> {x.label}</span>}
+                {c && ['added', 'removed', 'changed'].filter((k) => c[k]).map((k) => (
+                  <span key={k} className={'sys-chg d-' + k}>{DIFF_SIGN[k]}{c[k]}</span>
+                ))}
+                {!x.logic && <span className="muted">{t('no logic yet')}</span>}
+                {x.logic && <StageChip task={x} />}
+                {openTask && (
+                  <button type="button" className="btn small icon scm-open-task" title={t('Open the task {task}', { task: id })}
+                    aria-label={t('Open the task {task}', { task: id })}
+                    onClick={(ev) => { ev.preventDefault(); setOpen(false); openTask(id); }}>
+                    <SquareArrowOutUpRight size={13} aria-hidden="true" />
+                  </button>
+                )}
+              </label>
+            );
+          })}
+          {chosen.length > 0 && <button type="button" className="linklike" onClick={() => onChange([])}>{t('Show no task')}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement, onClear, holdView, full, setFull, multi = false }) {
   const marks = useMemo(() => logicMarks(lay, variant, current?.i ?? null), [lay, variant, current?.i]);
   const [hover, setHover] = useState(null);
   const chosen = pickedLogic(picked);
@@ -1556,11 +2033,22 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
       return x1 + 40 / from.s <= vb.x + room.w / from.s ? { ...next, x: vb.x } : next;
     });
   }, [current?.i, sc.id, variant]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cls = (n) => ['scm-ln', 'scm-ln-' + n.kind, marks.path.has(n.id) ? '' : 'dim', marks.err.has(n.id) ? 'err' : '',
-    marks.on.has(n.id) ? 'now' : '', chosen === n.id ? 'picked' : '', hover === n.id ? 'hover' : '',
-    n.kind === 'end' && n.src.k === 'err' ? 'bad' : ''].filter(Boolean).join(' ');
-  const pick = (n) => (ev) => { ev.stopPropagation(); onNode('logic:' + n.id, ev); };
+  // A node chosen from outside the canvas (the walk through the changes) comes into view.
+  useEffect(() => {
+    const n = chosen && lay.nodes.find((x) => x.id === chosen);
+    if (!n) return;
+    setView((old) => {
+      const from = old || live.current;
+      const next = revealView(from, { x: n.x - n.w / 2, y: n.y, w: n.w, h: n.h }, room, 60, vb);
+      return next === from ? old : next;
+    });
+  }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+  const markOf = (id) => byId.get(id)?.src?._d || null;
+  const cls = (n) => ['scm-ln', 'scm-ln-' + n.kind, n.src?._d ? 'd-' + n.src._d : '', marks.path.has(n.id) ? '' : 'dim', marks.err.has(n.id) ? 'err' : '',
+    marks.on.has(n.id) ? 'now' : '', chosen === n.id ? 'picked' : '', hover === n.id ? 'hover' : '',
+    n.kind === 'end' && n.src.k === 'err' ? 'bad' : '', n.src?._conflict ? 'conflict' : '', n.src?._adds ? 'adds' : ''].filter(Boolean).join(' ');
+  const pick = (n) => (ev) => { ev.stopPropagation(); onNode('logic:' + n.id, ev); };
   const bands = lay.nodes.filter((n) => n.kind !== 'start' && n.kind !== 'frame' && (marks.on.has(n.id) || chosen === n.id || hover === n.id));
   return (
     <div className="scm-canvas-wrap">
@@ -1594,7 +2082,7 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
               const e = ix.elements.get(l.el);
               const parent = e?.parent ? ix.elements.get(e.parent) : null;
               return (
-                <g key={l.id || i} className={'scm-swim' + (i % 2 ? ' odd' : '')}>
+                <g key={l.id || i} className={'scm-swim' + (i % 2 ? ' odd' : '') + (l.d ? ' d-' + l.d : '')}>
                   <rect x={l.x} y={0} width={l.w} height={lay.h} />
                   <g className="scm-swim-head" onClick={(ev) => { ev.stopPropagation(); if (e) onElement(l.el, ev); }}>
                     <rect x={l.x} y={0} width={l.w} height={lay.head} />
@@ -1612,7 +2100,7 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
             {lay.code.map((c) => {
               const n = byId.get(c.node);
               return (
-                <g key={c.node} className={'scm-codeline' + (marks.path.has(n.id) ? '' : ' dim') + (marks.err.has(n.id) ? ' err' : '')
+                <g key={c.node} className={'scm-codeline' + (n.src?._d ? ' d-' + n.src._d : '') + (marks.path.has(n.id) ? '' : ' dim') + (marks.err.has(n.id) ? ' err' : '')
                   + (marks.on.has(n.id) ? ' now' : '') + (chosen === n.id ? ' picked' : '')}
                   onClick={pick(n)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}>
                   {c.fileHead && c.file && <text className="scm-codefile" x={14} y={c.y - n.h / 2 - 8}>{c.file}</text>}
@@ -1635,8 +2123,10 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
             {lay.edges.map((e, i) => {
               const on = marks.path.has(e.from) && marks.path.has(e.to);
               const err = marks.err.has(e.to);
+              const ends = [markOf(e.from), markOf(e.to)];
+              const d = ends.includes('removed') ? ' d-removed' : ends.includes('added') ? ' d-added' : '';
               return (
-                <g key={i} className={'scm-ledge' + (on ? '' : ' dim') + (err ? ' err' : '')}>
+                <g key={i} className={'scm-ledge' + (on ? '' : ' dim') + (err ? ' err' : '') + d}>
                   <path d={svgPath(e.pts, 6)} markerEnd={err ? 'url(#scm-lhead-err)' : 'url(#scm-lhead)'} />
                   {e.g && <text x={e.guard[0]} y={e.guard[1]} textAnchor={e.guard[2]}>[{e.g}]</text>}
                 </g>
@@ -1644,6 +2134,25 @@ function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onElement,
             })}
           </g>
           {lay.nodes.map((n) => <LogicNode key={n.id} n={n} cls={cls(n)} onPick={pick(n)} onHover={setHover} />)}
+          {lay.nodes.filter((n) => n.src?._d && n.src._d !== 'moved' && n.w > 0 && n.kind !== 'start').map((n) => (
+            <g key={'d' + n.id} className={'scm-dmark d-' + n.src._d} aria-hidden="true">
+              <circle cx={n.x - n.w / 2} cy={n.y} r={9} />
+              <text x={n.x - n.w / 2} y={n.y + 4} textAnchor="middle">{DIFF_SIGN[n.src._d]}</text>
+            </g>
+          ))}
+          {multi && lay.nodes.filter((n) => (n.src?._tasks || n.src?._adds) && n.w > 0).map((n) => {
+            const tags = [...new Set((n.src._tasks || []).map((x) => x.task))];
+            return (
+              <g key={'t' + n.id} className={'scm-ttag' + (n.src._conflict ? ' conflict' : '')} aria-hidden="true">
+                {tags.length > 0 && <text x={n.x + n.w / 2 + 6} y={n.y + 11}>{(n.src._conflict ? '⚠ ' : '') + tags.join(', ')}</text>}
+                {(n.src._adds || []).map((a, i) => (
+                  <text key={a.task} className="scm-tadd" x={n.x + n.w / 2 + 6} y={n.y + n.h + 2 + i * 12}>
+                    {tn('+{count} node from {task}', '+{count} nodes from {task}', a.count, { task: a.task })}
+                  </text>
+                ))}
+              </g>
+            );
+          })}
         </svg>
       </div>
     </div>
@@ -1705,17 +2214,71 @@ function LogicNode({ n, cls, onPick, onHover }) {
 }
 
 // A node of the logic in the panel: what it is, its lane, its line of code and the steps of the scenario it is part of.
-function LogicPanel({ ix, sc, lay, id, onStep, onElement }) {
+export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], baseSources = [], taskSources = null }) {
   const n = lay.nodes.find((x) => x.id === id);
   if (!n) return null;
   const src = n.src || {};
   const lane = lay.lanes[n.lane];
   const steps = n.s.map((i) => ({ i, st: (sc.steps || [])[i - 1] })).filter((x) => x.st);
   const outs = n.kind === 'if' ? (src.br || []) : [];
+  // The line on GitHub at the commit it was read at: a removed node's in the logic it was compared with.
+  const removed = src._d === 'removed';
+  const link = (from, file, line) => {
+    const s = sourceOf(from, file);
+    const url = lineURL(s, file, line);
+    return url ? (
+      <a className="scm-gh" href={url} target="_blank" rel="noreferrer" title={t('The line on GitHub')}>
+        {file}{line ? ':' + line : ''} · <code>{short(s.commit) || s.ref}</code> <ExternalLink size={12} aria-hidden="true" />
+      </a>
+    ) : null;
+  };
+  const was = removed ? null : src._was;
+  const oldFile = was ? was.file || n.file : n.file;
+  // several tasks laid over main: which of them change or remove this node and which add nodes after it
   return (
     <>
       <p className="scm-eyebrow">{LOGIC_KIND[n.kind]?.()}{n.v ? ' · ' + n.v : ''}</p>
-      <h3 className="scm-panel-title">{src.l || src.c || LOGIC_KIND[n.kind]?.()}</h3>
+      <h3 className={'scm-panel-title' + (removed ? ' scm-gone' : '')}>{src.l || src.c || LOGIC_KIND[n.kind]?.()}</h3>
+      {src._d && (
+        <section className={'scm-sec scm-dsec d-' + src._d}>
+          <h4><span className={'sys-chg d-' + src._d}>{DIFF_SIGN[src._d]} {DIFF_WORD[src._d]()}</span></h4>
+          {src._d === 'changed' && (
+            <dl className="sys-diff">
+              {(src._fields || []).map((f, i) => (
+                <React.Fragment key={f.field + i}>
+                  <dt>{FIELD_NAMES[f.field]?.() || f.field}</dt>
+                  <dd><del>{fieldText(f.before)}</del> <ins>{fieldText(f.after)}</ins></dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          )}
+          {was && (was.line !== src.line || (was.file || '') !== (src.file || '')) && (
+            <p className="scm-dline">{t('Line')} <del>{(was.file ? was.file + ':' : '') + (was.line ?? '—')}</del> → <ins>{(src.file ? src.file + ':' : '') + (src.line ?? '—')}</ins></p>
+          )}
+          {was && was.line != null && link(baseSources, oldFile, was.line) && (
+            <p className="scm-dline">{t('Before:')} {link(baseSources, oldFile, was.line)}</p>
+          )}
+        </section>
+      )}
+      {taskSources && (src._tasks?.length > 0 || src._adds) && (
+        <section className={'scm-sec scm-tsec' + (src._conflict ? ' conflict' : '')}>
+          <h4>{src._conflict ? '⚠ ' + t('Changed by several tasks') : t('Tasks')}</h4>
+          <ul className="scm-methods">
+            {(src._tasks || []).map((x, i) => (
+              <li key={x.task + i}>
+                <b>{x.task}</b> <span className={'sys-chg d-' + x.d}>{DIFF_SIGN[x.d]} {DIFF_WORD[x.d]()}</span>
+                {x.fields?.length > 0 && <span className="muted"> {x.fields.map((f) => FIELD_NAMES[f.field]?.() || f.field).join(', ')}</span>}
+              </li>
+            ))}
+            {(src._adds || []).map((a) => (
+              <li key={'a' + a.task}>
+                <b>{a.task}</b> {tn('adds {count} node after it', 'adds {count} nodes after it', a.count)}
+                {a.labels.length > 0 && <span className="muted">: {a.labels.join(', ')}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {lane?.el && (
         <p><button type="button" className="linklike" onClick={(ev) => onElement(lane.el, ev)}>{longName(ix, lane.el)}</button></p>
       )}
@@ -1731,7 +2294,8 @@ function LogicPanel({ ix, sc, lay, id, onStep, onElement }) {
       {(src.code || src.line) && (
         <section className="scm-sec">
           <h4>{t('Code')} <small className="muted">{(n.file || '') + (src.line ? ':' + src.line : '')}</small></h4>
-          {src.code && <pre className="scm-code">{src.code}</pre>}
+          {link(removed ? baseSources : sources, n.file, src.line)}
+          {src.code && <pre className={'scm-code' + (removed ? ' scm-gone' : '')}>{src.code}</pre>}
         </section>
       )}
       <section className="scm-sec">
@@ -1754,4 +2318,11 @@ function LogicPanel({ ix, sc, lay, id, onStep, onElement }) {
       </section>
     </>
   );
+}
+
+// The model the map draws is a draft's whenever a draft was opened in this tab (from the inbox, the bell or a link): a
+// small label says so on every level and view, with the draft's title and Close, so a draft never passes for the map
+// (TEN-100). The decision is on the draft's own page, not here (TEN-72).
+export function MapDraftBar({ pid, data, setDraft }) {
+  return <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} />;
 }

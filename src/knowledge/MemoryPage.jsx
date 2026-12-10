@@ -298,7 +298,7 @@ export default function MemoryPage({ params, projectId, onChanged, onOpenCode })
           </Chip>
         )}
         {forElement && (
-          <Chip tone="accent" icon={MapPin} title={t('Map element {name}', { name: elementLabel })} onRemove={() => withoutParam('for_element')}>
+          <Chip tone="accent" icon={MapPin} title={t('System element {name}', { name: elementLabel })} onRemove={() => withoutParam('for_element')}>
             {elementLabel}
           </Chip>
         )}

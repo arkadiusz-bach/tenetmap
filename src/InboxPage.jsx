@@ -1,19 +1,86 @@
-import React, { useRef, useState } from 'react';
-import { CircleHelp, FilePen, GitPullRequest, ListChecks, ListFilter, Send, X } from 'lucide-react';
-import { t } from './i18n.mjs';
-import { inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, CircleHelp, FilePen, GitPullRequest, History, ListChecks, ListFilter, Send, X } from 'lucide-react';
+import { t, tn } from './i18n.mjs';
+import { alsoCounts, draftKindText, draftOfTask, inboxKinds, inboxRowKey, inboxTime, timelineName, triageMove } from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
 import './inboxPage.css';
+import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
+import { api } from './request.mjs';
 
 const KINDS = {
-  draft: { icon: GitPullRequest, name: () => t('Draft of the map to decide') },
+  draft: { icon: GitPullRequest, name: () => t('Draft to decide') },
   result: { icon: ListChecks, name: () => t('Result to accept') },
   task_change: { icon: FilePen, name: () => t('Proposed change of a task') },
   question: { icon: CircleHelp, name: () => t('Question from an agent') },
   triage: { icon: ListFilter, name: () => t('New task in Triage') },
 };
+// What a draft changes, as its page names it (src/SystemPage.jsx).
+const DRAFT_KINDS = { logic: () => t('Logic from the code'), assumptions: () => t('Assumptions'), elements: () => t('Elements of the System') };
+
+// What a draft is beside its title: what it changes, the task it was made for, how many changes and its version.
+// The decision is taken on its own page, under its changes, so the row only leads there.
+export function DraftFacts({ item }) {
+  const kinds = item.draft_kinds || [];
+  if (item.assumption) return <AssumptionFromAnswer from={item.assumption} />;
+  if (!kinds.length && !item.task_id && !item.changes) return null;
+  return (
+    <span className="inbox-draft">
+      {kinds.map((k) => <span key={k} className="inbox-chip">{DRAFT_KINDS[k]?.() || k}</span>)}
+      {item.task_id && (
+        <span className="inbox-chip task" title={item.task_label || ''}>
+          {t('Task')} {item.task_id}{item.task_label ? ' · ' + item.task_label : ''}
+        </span>
+      )}
+      {item.changes > 0 && <span className="inbox-draft-n">{t('{count} changes', { count: item.changes })}</span>}
+      {item.version > 1 && <span className="inbox-draft-n">{t('Version {version}', { version: item.version })}</span>}
+    </span>
+  );
+}
+
+// The rest of what waits in the task of an entry, counted (TEN-72: one entry per task).
+const ALSO_NAMES = {
+  result: (n) => tn('{count} result', '{count} results', n),
+  triage: (n) => tn('{count} task in Triage', '{count} tasks in Triage', n),
+  task_change: (n) => tn('{count} proposed change', '{count} proposed changes', n),
+  question: (n) => tn('{count} question', '{count} questions', n),
+  draft: (n) => tn('{count} draft', '{count} drafts', n),
+};
+
+// What happened in the task of an entry, newest first: drafts, results, questions, decisions and comments, read when
+// the entry is opened.
+function TaskTimeline({ item }) {
+  const [read, setRead] = useState(null);
+  useEffect(() => {
+    let current = true;
+    const q = new URLSearchParams({ project: item.project_id, task: item.task_id });
+    api('/api/inbox/task?' + q).then(
+      (data) => current && setRead({ list: data.timeline || [] }),
+      (e) => current && setRead({ error: e.message }),
+    );
+    return () => { current = false; };
+  }, [item.project_id, item.task_id, item.at, (item.also || []).length]);
+  if (!read) return <p className="muted inbox-tl-note">{t('Loading…')}</p>;
+  if (read.error) return <p className="sys-err">{read.error}</p>;
+  if (!read.list.length) return <p className="muted inbox-tl-note">{t('Nothing happened in this task yet.')}</p>;
+  return (
+    <ol className="inbox-tl" aria-label={t('History of the task, newest first')}>
+      {read.list.map((e, i) => (
+        <li key={i} className={'inbox-tl-row ev-' + e.event + (e.status ? ' st-' + e.status : '')}>
+          <span className="inbox-tl-head">
+            <b>{timelineName(e)}</b>
+            {e.actor ? ' · ' + e.actor : ''}
+            {e.at ? ' · ' + inboxTime(e.at) : ''}
+            {e.event === 'draft' && e.id && <>{' · '}<code className="inbox-id">{String(e.id).slice(0, 8)}</code></>}
+          </span>
+          {e.text && <span className="inbox-tl-text">{e.text}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const FILTERS = ['all', 'draft', 'result', 'task_change', 'question', 'triage'];
 const FILTER_NAMES = {
   all: () => t('All'),
@@ -54,6 +121,8 @@ function InboxRow({ item, busy, request, onOpen }) {
   const declineButton = useRef(null);
   const rejectButton = useRef(null);
   const [confirmDialog, askToConfirm] = useConfirm();
+  const [history, setHistory] = useState(false);
+  const also = alsoCounts(item);
   const { openProject } = usePage();
   const kind = KINDS[item.kind] || KINDS.question;
   const Icon = kind.icon;
@@ -63,17 +132,39 @@ function InboxRow({ item, busy, request, onOpen }) {
   const triaged = (status, extra = {}) => send('/api/task', triageMove(item, status, extra));
   return (
     <li className={'inbox-row ' + item.kind}>
-      <span className="inbox-kind" title={kind.name()}>
+      <span className="inbox-kind" title={item.kind === 'draft' ? draftKindText(item) : kind.name()}>
         <Icon size={16} aria-hidden="true" />
       </span>
       <div className="inbox-main">
         <strong>{item.label || item.id}</strong>
         <small>
-          {kind.name()}
+          {item.kind === 'draft' ? draftKindText(item) : kind.name()}
           {item.actor ? ' · ' + item.actor : ''}
           {item.project_name ? ' · ' + item.project_name : ''}
           {item.at ? ' · ' + inboxTime(item.at) : ''}
+          {(item.kind === 'draft' || item.kind === 'task_change') && (
+            <>{' · '}<code className="inbox-id" title={t('The ID, as agents name it')}>{item.kind === 'draft' ? String(item.id).slice(0, 8) : item.id}</code></>
+          )}
         </small>
+        {item.kind === 'draft' && <DraftFacts item={item} />}
+        {item.kind !== 'draft' && item.kind !== 'triage' && item.task_id && (
+          <span className="inbox-draft">
+            <span className="inbox-chip task" title={item.task_label || ''}>{t('Task')} {item.task_id}</span>
+          </span>
+        )}
+        {also.length > 0 && (
+          <small className="inbox-also">
+            {t('Also waiting in this task:')} {also.map((a) => ALSO_NAMES[a.kind](a.count)).join(', ')}
+            {item.drafts?.length > 0 && item.drafts.map((d) => <React.Fragment key={d.id}>{' '}<code className="inbox-id">{String(d.id).slice(0, 8)}</code></React.Fragment>)}
+          </small>
+        )}
+        {item.task_id && item.kind !== 'triage' && (
+          <button type="button" className="linklike inbox-tl-toggle" aria-expanded={history} onClick={() => setHistory((v) => !v)}>
+            {history ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+            <History size={13} aria-hidden="true" /> {t('History of the task')}
+          </button>
+        )}
+        {history && <TaskTimeline item={item} />}
         {answer !== null && (
           <form className="inbox-answer" onSubmit={(e) => {
             e.preventDefault();
@@ -112,7 +203,8 @@ function InboxRow({ item, busy, request, onOpen }) {
       </div>
       <div className="inbox-actions">
         {item.kind === 'result' && (
-          <button type="button" className="btn small primary" disabled={busy}
+          <button type="button" className="btn small primary" disabled={busy || item.drafts?.length > 0}
+            title={item.drafts?.length ? t('A change of the diagrams of this task waits for a decision: open the task and decide it first.') : undefined}
             onClick={async () => {
               const yes = await askToConfirm({
                 title: t('Accept the result without reading it?'),
@@ -155,8 +247,9 @@ function InboxRow({ item, busy, request, onOpen }) {
             {t('Answer')}
           </button>
         )}
-        <button type="button" className="btn small" onClick={() => { setAnswer(null); onOpen(item); }}>
-          {t('Open the item')}
+        <button type="button" className={'btn small' + (item.kind === 'draft' ? ' primary' : '')}
+          onClick={() => { setAnswer(null); onOpen(item); }}>
+          {draftOfTask(item) ? t('Open the task and decide') : item.kind === 'draft' ? t('Open the draft and decide') : t('Open the item')}
         </button>
       </div>
       {confirmDialog}
@@ -167,7 +260,8 @@ function InboxRow({ item, busy, request, onOpen }) {
 // The owner's inbox as a page: everything that waits for a decision in this project or in all of them, with
 // the decision taken in place. The bell in the top bar stays as the shortcut to here.
 // request(path, body) resolves to true once the change is saved, and to nothing after an error, which the app shows.
-export default function InboxPage({ inbox, current, busy, request, onOpen }) {
+// kind, from the address (?kind=draft), is the filter it opens with: the Drafts the System's menu used to list.
+export default function InboxPage({ inbox, current, busy, request, onOpen, kind: firstKind = 'all' }) {
   const [scope, setScopeState] = useState(() => {
     try {
       return localStorage.getItem('inboxPage.scope') === 'all' ? 'all' : 'project';
@@ -183,11 +277,11 @@ export default function InboxPage({ inbox, current, busy, request, onOpen }) {
       // Without storage the choice lasts until the page reloads.
     }
   };
-  const [kind, setKind] = useState('all');
+  const [kind, setKind] = useState(FILTERS.includes(firstKind) ? firstKind : 'all');
   const inScope = (inbox?.items || []).filter((item) => scope === 'all' || item.project_id === current);
   const counts = { all: inScope.length };
-  for (const item of inScope) counts[item.kind] = (counts[item.kind] || 0) + 1;
-  const items = inScope.filter((item) => kind === 'all' || item.kind === kind);
+  for (const item of inScope) for (const k of inboxKinds(item)) counts[k] = (counts[k] || 0) + 1;
+  const items = inScope.filter((item) => kind === 'all' || inboxKinds(item).includes(kind));
   const total = scope === 'all' ? inbox?.total || 0 : inbox?.counts?.[current] || 0;
   return (
     <section className="inbox-page listboard">

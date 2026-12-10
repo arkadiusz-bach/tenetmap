@@ -490,6 +490,9 @@ type NewTask struct {
 
 	RequestID, Status, Estimate, Related any
 
+	// Code is the repository and branch of a task that changes code, or no_code (coderef.go).
+	Code CodeGiven
+
 	Internal bool
 }
 
@@ -654,7 +657,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			return conflict(ctx, "Another task has this ID.")
 		}
 		if Has(Index(List(data, "nodes")), key) || Has(Index(List(data, "edges")), key) {
-			return conflict(ctx, "This ID belongs to an element of the map.")
+			return conflict(ctx, "This ID belongs to a System element.")
 		}
 		if contains(depends, key) {
 			return invalid(ctx, "A task cannot depend on itself.")
@@ -696,8 +699,8 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			anchors = StrList(Item(tasks, parentKey).Value("anchors"))
 		}
 		if len(anchors) == 0 && !FreeTasks(data) {
-			return invalid(ctx, "Pin the task to at least one element of the map (anchors: the ID of a node or an "+
-				"arrow). A task without a place on the map cannot be created.")
+			return invalid(ctx, "Pin the task to at least one System element (anchors: the ID of a node or an "+
+				"arrow). A task without a System element cannot be created.")
 		}
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
 		var unknown []string
@@ -716,6 +719,9 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		task := py.NewDict("id", key, "label", label, "status", status, "owner", nil, "depends", py.Strings(depends),
 			"anchors", py.Strings(anchors), "created_by", author, "updated_at", Now(), "rank", NextRank(List(data, "tasks")))
 		merge(task, details)
+		if err := applyCode(ctx, tx, projectID, task, f.Code); err != nil {
+			return err
+		}
 		if parentKey != "" {
 			task.Set("parent", parentKey)
 		}
@@ -768,9 +774,10 @@ func Prerequisites(ctx context.Context, data, task py.Dict) error {
 	return nil
 }
 
-// ClaimTask makes the actor the assignee of a task to do and starts it.
+// ClaimTask makes the actor the assignee of a task to do and starts it. code may give the branch of the task's
+// change (or no_code); in a project with repositories a task is started only with a branch or no_code (needsBranch).
 // @logic fn ClaimTask partial
-func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dict, error) {
+func ClaimTask(ctx context.Context, projectID string, taskID, actor any, code ...CodeGiven) (py.Dict, error) {
 	if _, err := Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -808,6 +815,13 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 		if err := Prerequisites(ctx, data, task); err != nil {
 			return err
 		}
+		// @logic act "Gałąź zadania albo no_code"
+		if err := applyCode(ctx, tx, projectID, task, first(code)); err != nil {
+			return err
+		}
+		if err := needsBranch(ctx, tx, projectID, task); err != nil {
+			return err
+		}
 		// @logic if "właściciel ustawił limit WIP?" then=tak else=nie
 		if limit := BoardSettings(data).Value("wip_per_owner"); py.Truthy(limit) {
 			var busy []string
@@ -832,7 +846,7 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any) (py.Dic
 		// @logic loop "dla każdej kotwicy zadania"
 		for _, anchor := range StrList(task.Value("anchors")) {
 			target := AnchorElement(elements, anchor)
-			for _, element := range boundElements(data, elements, nodes, anchor) {
+			for _, element := range boundElements(List(data, "nodes"), elements, nodes, anchor) {
 				key := Str(element, "id")
 				if key != target && len(anyList(getOr(element, "assumptions", []any{}))) == 0 {
 					continue
@@ -895,9 +909,11 @@ func outOfAgentsHands(ctx context.Context, task py.Dict) error {
 	return nil
 }
 
-// UpdateTask changes the status or the note of the actor's task.
-func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, note any) (py.Dict, error) {
-	if status == nil && note == nil {
+// UpdateTask changes the status or the note of the actor's task, and with code the branch of the task's change
+// (or no_code).
+func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, note any, codes ...CodeGiven) (py.Dict, error) {
+	code := first(codes)
+	if status == nil && note == nil && !code.given() {
 		return nil, invalid(ctx, "Give a status or the text of the update.")
 	}
 	if status != nil {
@@ -934,6 +950,16 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 		if err := outOfAgentsHands(ctx, task); err != nil {
 			return err
 		}
+		codeBefore := Copy(task.Value("code_ref"))
+		noCodeBefore := task.Value("no_code")
+		if err := applyCode(ctx, tx, projectID, task, code); err != nil {
+			return err
+		}
+		codeChanged := !py.Equal(codeBefore, task.Value("code_ref")) || !py.Equal(noCodeBefore, task.Value("no_code"))
+		if codeChanged {
+			History(data, "task_code", actor, "task_id", taskID, "code_ref", task.Value("code_ref"),
+				"no_code", task.Value("no_code"))
+		}
 		newStatus := status
 		if !py.Truthy(newStatus) {
 			newStatus = task.Value("status")
@@ -945,6 +971,10 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 		}
 		if py.Equal(newStatus, task.Value("status")) && (note == nil || py.Equal(note, getOr(task, "note", ""))) {
 			result = task
+			if codeChanged {
+				task.Set("updated_at", Now())
+				return Save(tx, data)
+			}
 			return nil
 		}
 		previous := task.Value("status")
@@ -1247,7 +1277,17 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 				if i == 10 {
 					break
 				}
-				parts = append(parts, py.Str(d.Value("label"))+" ("+py.Str(d.Value("id"))+", r"+py.Str(d.Value("changed_revision"))+")")
+				part := py.Str(d.Value("label")) + " (" + py.Str(d.Value("id")) + ", r" + py.Str(d.Value("changed_revision")) + ")"
+				named := i18n.P{"label": d.Value("label"), "id": d.Value("id"), "revision": d.Value("changed_revision")}
+				switch {
+				case d.Value("removed") == true:
+					part = t(ctx, "{label} ({id}, removed in r{revision})", named)
+				case d.Value("binds") == false:
+					part = t(ctx, "{label} ({id}, no longer binds the task since r{revision})", named)
+				case d.Value("binds") == true:
+					part = t(ctx, "{label} ({id}, binds the task since r{revision})", named)
+				}
+				parts = append(parts, part)
 			}
 			listed := strings.Join(parts, "; ")
 			if len(drift) > 10 {
@@ -1257,6 +1297,11 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 			return conflict(ctx, "Assumptions changed after revision {baseline}: {rules}. Read them with get_rules and ids, check the "+
 				"result against them and submit it again with rules_revision={revision}.",
 				i18n.P{"baseline": baseline, "rules": listed, "revision": data.Value("revision")})
+		}
+		if codeValue != nil {
+			if err := commitsToCodeRef(ctx, tx, projectID, task, anyList(codeValue.Value("commits"))); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec("INSERT INTO results VALUES(?,?,?,?,?)", projectID, actor, request, taskID, result); err != nil {
 			return err

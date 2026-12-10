@@ -27,6 +27,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/logicrepo"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
@@ -519,6 +520,37 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		}
 		return answerOf(store.ProjectHistory(ctx, m[1], detail))
 	}
+	if m := unitsLogicPath.FindStringSubmatch(path); m != nil {
+		if r.Method != http.MethodGet {
+			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
+		}
+		if err := s.checkProjectAccess(ctx, m[1], false); err != nil {
+			return nil, err
+		}
+		req := logicrepo.ViewRequest{ProjectID: m[1], Source: "plan"}
+		req.Scenario, _ = q.get("scenario")
+		if v, ok := q.get("source"); ok {
+			req.Source = v
+		}
+		if v, ok := q.get("task"); ok && v != "" {
+			req.Task = v
+		}
+		if v, ok := q.get("draft"); ok && v != "" {
+			req.Draft = v
+		}
+		if v, ok := q.get("tasks"); ok && v != "" {
+			for _, id := range strings.Split(v, ",") {
+				if id = strings.TrimSpace(id); id != "" {
+					req.Tasks = append(req.Tasks, id)
+				}
+			}
+		}
+		if v, ok := q.get("version"); ok && v != "" {
+			n, _ := strconv.ParseInt(v, 10, 64) // not a number: version 0, which no draft has
+			req.Version = n
+		}
+		return answerOf(logicrepo.View(ctx, req))
+	}
 	if m := unitsDraftsPath.FindStringSubmatch(path); m != nil {
 		if r.Method != http.MethodGet {
 			return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET"}), nil
@@ -564,7 +596,7 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		// The loopback UI belongs to the local user. Browser writes must originate from that UI. MCP credentials
 		// authorize only /mcp.
 		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+			return nil, denied{i18n.T(ctx, "This operation is available from the local app.")}
 		}
 	}
 	return s.post(ctx, path, q, d)
@@ -572,6 +604,10 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 
 // unitsPath is the address of a project's model of services: GET reads it, PUT replaces it.
 var unitsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units$`)
+
+// unitsLogicPath is the logic of one scenario from a source (?scenario=&source=plan|main|task|draft&task=&draft=
+// &version=), with the logic it is compared with: the view Logic with its differences (TEN-72).
+var unitsLogicPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/logic$`)
 
 // unitsDraftsPath lists the open drafts of the map that change the System.
 var unitsDraftsPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/units/drafts$`)
@@ -590,10 +626,24 @@ func (s *Server) checkBrowserWrite(ctx context.Context, r *http.Request, project
 		if p.AuthType == "cookie" && !s.validOrigin(r) {
 			return denied{i18n.T(ctx, "Invalid request origin.")}
 		}
+		if p.IsAgent && !p.HasScope("api") {
+			return denied{i18n.T(ctx, "This API key does not include API write access.")}
+		}
 		return s.checkProjectAccess(ctx, project, true)
 	}
 	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-		return denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		return denied{i18n.T(ctx, "This operation is available from the local app.")}
+	}
+	return nil
+}
+
+// personOnly refuses a decision that belongs to a person when the request comes with an agent's credentials: an
+// agent's API key, a token of an agent connection or an agent's JWT (TEN-89). It matters only with logging in on;
+// without it the API takes writes only from the local browser and there is no principal. refusal is the translated
+// message of the 403.
+func personOnly(ctx context.Context, refusal string) error {
+	if p := auth.FromContext(ctx); p != nil && p.IsAgent {
+		return denied{refusal}
 	}
 	return nil
 }
@@ -623,6 +673,11 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 	if !py.Truthy(reason) {
 		reason = "System"
 	}
+	if py.Truthy(d.Value("approve")) {
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
+			return nil, err
+		}
+	}
 	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
 		py.Truthy(d.Value("approve"))))
 }
@@ -651,7 +706,8 @@ func (s *Server) changeUnits(ctx context.Context, r *http.Request, project strin
 	}
 	return answerOf(store.ProposeUnitChange(ctx, project, ownerName(ctx), store.UnitChange{
 		Operations: d.Value("operations"), Reason: d.Value("reason"), Expected: d.Value("expected_revision"),
-		ProposalID: d.Value("proposal_id"), ExpectedVersion: d.Value("expected_version"), UI: true}))
+		ProposalID: d.Value("proposal_id"), ExpectedVersion: d.Value("expected_version"), UI: true,
+		TaskID: d.Value("task_id"), NeedTask: true}))
 }
 
 // projectHistoryPath is the list of approved drafts of a project (?revision=<n> adds the differences of one).
@@ -662,7 +718,7 @@ var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/unit
 
 // units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
 // machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.
-// Agents use get_units and put_units over MCP. A new model is a draft of the map; approve accepts it at once.
+// Agents use get_units and put_units (a draft only) over MCP; here approve accepts the owner's new model at once.
 // ?draft=<id>&version=<n> reads the model as that draft would leave it.
 func (s *Server) units(ctx context.Context, r *http.Request, project string, q query) (*answer, error) {
 	switch r.Method {
@@ -695,8 +751,14 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		if py.Truthy(d.Value("check_only")) {
 			return answerOf(store.CheckUnits(ctx, project, d.Value("units")))
 		}
+		// An agent writes the System as a draft here; approving it at once is a person's decision, as over MCP (T-24).
+		if py.Truthy(d.Value("approve")) {
+			if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
+				return nil, err
+			}
+		}
 		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
-			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))
+			d.Value("expected_revision"), py.Truthy(d.Value("approve")), store.ProposeArgs{TaskID: d.Value("task_id"), NeedTask: true}))
 	}
 	return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET, PUT"}), nil
 }
@@ -961,6 +1023,18 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			}
 		}
 		return answerOf(waiting, err)
+	case "/api/inbox/task":
+		// What happened in a task, newest first, for its entry in the inbox (TEN-72): ?project=ID&task=ID.
+		if a := ownerOnly("Only the owner sees what waits for the owner."); a != nil {
+			return a, nil
+		}
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		task := q.must("task")
+		timeline, err := inbox.TaskTimeline(ctx, pid, task)
+		return answerOf(py.NewDict("project_id", pid, "task_id", task, "timeline", timeline), err)
 	case "/api/work":
 		// Tasks across every project, for the owner's own list: ?assignee=me|NAME, ?created_by=NAME, ?open=1.
 		if a := ownerOnly("Only the owner sees the work across projects."); a != nil {
@@ -1005,6 +1079,19 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		}
 		view, err := settings.View(ctx, pid)
 		return answerOrNotFound(view, err)
+	case "/api/logic/runs":
+		// The generations of the logic from the code (logic_generate): ?project=ID, optionally &task=ID.
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		task, _ := q.get("task")
+		var taskID any
+		if task != "" {
+			taskID = task
+		}
+		runs, err := logicrepo.Runs(ctx, pid, taskID, 20)
+		return answerOf(py.NewDict("project_id", pid, "runs", runs), err)
 	case "/api/github":
 		// How the project reads its repositories on GitHub: whether a token is set, and what each repository last
 		// answered. Never the token.
@@ -1303,7 +1390,7 @@ func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query
 		}
 	} else {
 		if r.Header.Get("Origin") != "http://"+r.Host || (!owner(r) && member == nil) {
-			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+			return nil, denied{i18n.T(ctx, "This operation is available from the local app.")}
 		}
 	}
 	client, _ := q.get("client")
@@ -1363,6 +1450,10 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	var err error
 	switch path {
 	case "/api/decision":
+		// Approving, asking for changes on or rejecting a draft is a person's decision, never an agent's (TEN-89).
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person decides on a draft.")); err != nil {
+			return nil, err
+		}
 		if s.authEnabled() {
 			if prop, pErr := store.Proposal(ctx, field(d, "id"), nil, false); pErr == nil && prop != nil {
 				if err := s.checkWriteAccess(ctx, py.Str(prop.Value("project_id"))); err != nil {
@@ -1391,7 +1482,8 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		}
 		result, err = store.Propose(ctx, field(d, "project_id"), field(d, "base_revision"), field(d, "operations"),
 			ownerName(ctx), field(d, "reason"), store.ProposeArgs{ProposalID: d.Value("proposal_id"),
-				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true})
+				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true,
+				TaskID: d.Value("task_id"), NeedTask: true})
 		if err == nil && isNewProject && s.Auth != nil {
 			tid := auth.DefaultTenantID
 			if p := auth.FromContext(ctx); p != nil && p.TenantID != "" {
@@ -1479,6 +1571,21 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			return nil, err
 		}
 		result, err = s.members(ctx, d)
+	case "/api/logic":
+		// The logic of the scenarios from the code on GitHub, as logic_generate and logic_check: action generate
+		// (a draft for the owner, or dry_run) or check, with task_id, or repo and ref.
+		if s.authEnabled() {
+			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+				return nil, err
+			}
+		}
+		action := getOr(d, "action", "generate")
+		if action != "generate" && action != "check" {
+			return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on the logic."))
+		}
+		result, err = logicrepo.Generate(ctx, logicrepo.Request{ProjectID: projectOf(ctx, d), TaskID: d.Value("task_id"),
+			Repo: d.Value("repo"), Ref: d.Value("ref"), Include: d.Value("include"), DryRun: d.Value("dry_run") == true,
+			Actor: ownerName(ctx)}, action == "check")
 	case "/api/question":
 		if s.authEnabled() {
 			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
@@ -1601,6 +1708,10 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		}
 		return task, err
 	case "accept_change", "reject_change":
+		// A proposed change of a task waits for a person, often because its author may not edit the task (TEN-89).
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person decides on a proposed change of a task.")); err != nil {
+			return nil, err
+		}
 		project := projectOf(ctx, d)
 		task, err := team.DecideTaskChange(ctx, project, field(d, "task_id"), field(d, "proposal_id"), me(),
 			action == "accept_change", getOr(d, "note", ""))
@@ -1619,6 +1730,13 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 	case "move":
 		return team.MoveTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("status"), d.Value("before"),
 			getOr(d, "feedback", ""), d.Value("duplicate_of"), d.Value("expected_updated_at"))
+	case "close":
+		// Closing with the owner's own result is a person's decision: never an agent's key, even with API access.
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person closes a task with a result.")); err != nil {
+			return nil, err
+		}
+		return team.CloseTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), getOr(d, "result", ""),
+			d.Value("expected_updated_at"))
 	case "delete":
 		return team.DeleteTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("expected_updated_at"))
 	}

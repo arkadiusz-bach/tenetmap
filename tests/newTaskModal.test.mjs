@@ -22,7 +22,7 @@ test('NewTaskModal shows required map element notice and free-tasks helper when 
     html({ project, members, me: 'Alex', status: 'todo', values: {}, request() {}, teamRequest() {}, onClose() {} }),
   );
   assert.match(markup, /Required/);
-  assert.match(markup, /Allow tasks without a map element/);
+  assert.match(markup, /Allow tasks without a System element/);
   assert.match(markup, /Create task/);
 });
 
@@ -32,7 +32,7 @@ test('NewTaskModal omits required map element notice when board.free_tasks is tr
   const markup = quiet(() =>
     html({ project, members, me: 'Alex', status: 'backlog', values: { owner: 'Codex' }, request() {}, teamRequest() {}, onClose() {} }),
   );
-  assert.doesNotMatch(markup, /Allow tasks without a map element/);
+  assert.doesNotMatch(markup, /Allow tasks without a System element/);
   assert.match(markup, /aria-label="Assignee: Codex"/);
   assert.match(markup, /aria-label="Status: Backlog"/);
 });

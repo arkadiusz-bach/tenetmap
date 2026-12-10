@@ -378,7 +378,7 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 | `list_projects`, `get_project_map` | Approved projects and revisions, nodes, edges, tasks. `max_depth` limits the nesting depth, and level 0 is the main nodes. |
 | `list_project_diagrams` | The catalog of the project's main map and subdiagrams: their IDs, types, parents and labels. |
 | `get_submap` | One level of the approved map. Give `project_id`. The optional `parent_id` names the node whose direct children you want. By default you get the main level. |
-| `get_rules` | The project's binding assumptions: a compact index, the full text for `ids` (assumptions or groups), search with `query`, changes and removals since `since_revision`. Proposals and superseded assumptions are listed separately in `not_binding`. `GET /api/rules?project=<id>&format=md` gives the same list as text. [docs/agents.md](docs/agents.md) describes the agents' hooks. |
+| `get_rules` | The project's binding assumptions: a compact index, the full text for `ids` (assumptions, groups or elements of the map, also removed ones), search with `query`, changes and removals since `since_revision`. Proposals and superseded assumptions are listed separately in `not_binding`. `GET /api/rules?project=<id>&format=md` gives the same list as text. [docs/agents.md](docs/agents.md) describes the agents' hooks. |
 | `check_change` | Binding assumptions that a described change may concern: words matching the description, assumption IDs written in it and the assumptions of the given elements. The result quotes fragments of their text. `GET /api/check?project=<id>&text=…&format=md` gives the same result as text. Over MCP, `paths`, or `base_branch` with `target_branch`, add `code_anchors_impact`: the rules, map elements and tasks anchored to the code the change touches, directly or through imports. |
 | `get_element_context` | The element, its neighbors, connections, the paths of parent nodes, assumptions with their version, pinned tasks and the questions at the element. `knowledge` adds the notes, wiki pages and artifacts about the element when there are any. |
 | `propose_map_change` | A versioned draft of operations, the values before and after the change, and a `review_url`. |
@@ -414,6 +414,7 @@ docker compose exec -T tenetmap mcp-client call list_projects
 docker compose exec -T tenetmap mcp-client call propose_map_change - <<'JSON'
 {
   "project_id": "orders",
+  "task_id": "t-retry",
   "base_revision": 1,
   "reason": "Clarify the reason for the refusal",
   "operations": [

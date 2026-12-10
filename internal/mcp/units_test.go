@@ -13,9 +13,8 @@ import (
 )
 
 // An agent proposes the System with put_units: the model, an object of any fields, passes the check of the arguments
-// and becomes a draft that waits for a person, with the map unchanged. While the owner allows it during the rebuild of
-// the System, approve: true accepts the model at once in the agent's name (T-24 turns that off).
-func TestAnAgentProposesTheSystem(t *testing.T) {
+// and becomes a draft that waits for a person, with the map unchanged; an agent cannot approve it (T-24).
+func TestAnAgentOnlyProposesTheSystem(t *testing.T) {
 	store.Close()
 	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
 	t.Cleanup(store.Close)
@@ -49,7 +48,7 @@ func TestAnAgentProposesTheSystem(t *testing.T) {
 	}
 	args := func() py.Dict {
 		return py.NewDict("project_id", id, "units", ojson.Clone(units), "expected_revision", data.Value("revision"),
-			"reason", "The model of the code")
+			"reason", "The model of the code", "task_id", "t-retry")
 	}
 
 	text, failed := put(args())
@@ -72,29 +71,17 @@ func TestAnAgentProposesTheSystem(t *testing.T) {
 		t.Fatal("the System went into the map before a person approved it")
 	}
 
-	// The exception of the rebuild: the same model with approve goes into the map, and the history names the agent.
+	// Only a person approves it, in the task: approve is no argument of the tool (z-czlowiek-zatwierdza, z-token, T-24).
 	asked := args()
 	asked.Set("approve", true)
-	if text, failed = put(asked); failed {
-		t.Fatal(text)
-	}
-	if answer, err = ojson.Loads([]byte(text)); err != nil {
-		t.Fatal(err)
-	}
-	proposal, _ = answer.(py.Dict).Value("proposal").(py.Dict)
-	if proposal == nil || proposal.Value("status") != "approved" {
-		t.Fatalf("approve did not accept the model at once: %s", text)
+	if text, failed = put(asked); !failed || !strings.Contains(text, "approve") {
+		t.Fatalf("an agent asked to approve its own draft: %v %s", failed, text)
 	}
 	if after, err = store.MapData(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	if store.Item(store.Index(store.List(after, "nodes")), store.SystemRoot) == nil {
-		t.Fatal("the approved model is not in the map")
-	}
-	history := store.Dicts(store.List(after, "history"))
-	last := history[len(history)-1]
-	if last.Value("event") != "approved" || last.Value("reviewer") != "Claude" || last.Value("author") != "Claude" {
-		t.Fatalf("the history names who proposed and approved: %v", store.JSON(last))
+	if store.Item(store.Index(store.List(after, "nodes")), store.SystemRoot) != nil {
+		t.Fatal("an agent's approve put the System into the map")
 	}
 }
 

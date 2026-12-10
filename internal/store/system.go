@@ -136,6 +136,9 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	if err := checkUnits(ctx, units); err != nil {
 		return nil, nil, err
 	}
+	if err := checkUnitLists(ctx, units); err != nil {
+		return nil, nil, err
+	}
 	if err := checkSteps(ctx, units, nil); err != nil {
 		return nil, nil, err
 	}
@@ -591,10 +594,16 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 // ProposeUnits sends a model by services as a draft of the map: the operations that turn the System of the
 // accepted map into the model. expected is the revision of the map the writer read; once the map holds a System it is
 // required, so an older copy of the model never overwrites newer changes, and the parts of the model the writer left
-// out stay as the map has them (kept in the answer). approve accepts the draft at once in the name of the actor; the
-// owner allowed this while the System replaces the map, and the draft, its version and the decision stay in the history.
+// out stay as the map has them (kept in the answer). approve accepts the draft at once in the name of the actor: only
+// the owner asks for that, from the app (PUT /api/projects/{id}/units), and the server for main's logic; put_units of
+// an agent never does (T-24). The draft, its version and the decision stay in the history.
 // @logic fn ProposeUnits partial
-func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool) (py.Dict, error) {
+func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool,
+	more ...ProposeArgs) (py.Dict, error) {
+	var opts ProposeArgs // a revision of a pending draft of the same author, and fields kept with it (logic_generate)
+	if len(more) > 0 {
+		opts = more[0]
+	}
 	body, ok := units.(py.Dict)
 	if !ok {
 		return nil, invalid(ctx, "The model of services must be a JSON object.")
@@ -621,7 +630,10 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 				"changed. Without it an older copy of the model would overwrite newer changes.")
 		}
 		// @logic call "Dołóż brakujące części" -> keepMissingParts s=14
-		body, kept = keepMissingParts(body, data)
+		body, kept, err = keepMissingParts(ctx, body, data)
+		if err != nil {
+			return nil, err
+		}
 		if err := checkSteps(ctx, body, current); err != nil {
 			return nil, err
 		}
@@ -656,7 +668,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		if err == nil {
 			out.Set("proposal", nil)
 			// @logic end ok "„The map already has this model”" s=30
-			out.Set("note", t(ctx, "The map already has this model; nothing to propose."))
+			out.Set("note", t(ctx, "The System already has this model; nothing to propose."))
 			keptNote(out)
 		}
 		return out, err
@@ -666,7 +678,9 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		base = expected
 	}
 	// @logic call "Szkic mapy" -> Propose s=17
-	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{})
+	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{ProposalID: opts.ProposalID,
+		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields, Refresh: opts.Refresh, TaskID: opts.TaskID,
+		NeedTask: opts.NeedTask && !approve}) // the owner's model approved at once waits for no decision in a task
 	if err != nil {
 		return nil, err
 	}

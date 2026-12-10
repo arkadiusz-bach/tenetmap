@@ -60,7 +60,7 @@ const NOTES = {
     'A proposed assumption of the project. Agents see it with this label, but it is not binding until you change its status to “Binding”.',
   ),
   superseded: t(
-    'A superseded assumption of the project. It stays on the map as the history of the decision, and agents do not get it in the list of binding assumptions.',
+    'A superseded assumption of the project. It stays in the project as the history of the decision, and agents do not get it in the list of binding assumptions.',
   ),
 };
 

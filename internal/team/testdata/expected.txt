@@ -250,7 +250,7 @@
 ### step 21
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 22
 {
@@ -1151,7 +1151,7 @@
 ### step 56
 {
  "error": "invalid",
- "message": "Pin the task to at least one element of the map."
+ "message": "Pin the task to at least one System element."
 }
 ### step 57
 {
@@ -1280,7 +1280,7 @@
 ### step 69
 {
  "error": "invalid",
- "message": "These elements are not on the map: gone."
+ "message": "These elements are not in the project: gone."
 }
 ### step 70
 {
@@ -1314,7 +1314,7 @@
 ### step 73
 {
  "error": "conflict",
- "message": "A person closes a task by accepting its result in To review."
+ "message": "A person closes a task by accepting its result in To review, or with a result of their own in the task window."
 }
 ### step 74
 {
@@ -3575,7 +3575,7 @@
 ### step 143
 {
  "error": "invalid",
- "message": "Pin the question to a map element (element_id) or a task (task_id)."
+ "message": "Pin the question to a System element (element_id) or a task (task_id)."
 }
 ### step 144
 {
@@ -3841,6 +3841,13 @@
   "feedback": "",
   "created_at": "TIME",
   "source": "ui",
+  "from_question": {
+   "question_id": "q-ID",
+   "question": "Should a declined card retry?",
+   "answer": "Once",
+   "assumption": "Retry once",
+   "group": "Refusal message"
+  },
   "status": "pending",
   "updated_at": "TIME"
  }

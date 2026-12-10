@@ -313,7 +313,7 @@ test('a task of another project opens on the same page there: a page of the work
 test('an element opened from another page or from the task window opens in the System, a new entry for Back', () => {
   // The place of the element comes from elementRoute; one the map does not hold leaves the message and nothing else,
   // the task window stays open.
-  assert.match(app, /function openElement\(elementId\) \{\n\s+if \(!elementId\) return;\n\s+const route = elementRoute\(publishedProject, elementId\);\n\s+if \(route === null\) \{\n\s+msg\(t\('This element is not on the current map\.'\)\);\n\s+return;\n\s+\}\n\s+setModal\(''\);\n\s+setMenu\(false\);\n\s+goToSystem\(route\);\n\s+\}/);
+  assert.match(app, /function openElement\(elementId\) \{\n\s+if \(!elementId\) return;\n\s+const route = elementRoute\(publishedProject, elementId\);\n\s+if \(route === null\) \{\n\s+msg\(t\('This element is not in the current System\.'\)\);\n\s+return;\n\s+\}\n\s+setModal\(''\);\n\s+setMenu\(false\);\n\s+goToSystem\(route\);\n\s+\}/);
   // The System's address and the place in its hash are one new entry (systemStep): the first Back returns to the page
   // left. pushState moves no listener of the hash, so the System's menu at the side is told as the browser tells it.
   assert.match(app, /function goToSystem\(route\) \{\n\s+const step = systemStep\(page, location\.hash, pid, route\);/);

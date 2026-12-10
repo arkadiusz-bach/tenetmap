@@ -130,7 +130,7 @@ func AskOwner(ctx context.Context, projectID string, actor, text, requestID any,
 		return nil, err
 	}
 	if q.ElementID == nil && q.TaskID == nil {
-		return nil, invalid(ctx, "Pin the question to a map element (element_id) or a task (task_id).")
+		return nil, invalid(ctx, "Pin the question to a System element (element_id) or a task (task_id).")
 	}
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
@@ -330,6 +330,16 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		kind = "edge"
 	}
 	var operations []any
+	// what the draft says in words, for the Inbox and its page: the assumption, where it goes and the question and
+	// answer it comes from (TEN-72)
+	group := t(ctx, "Assumptions of the project")
+	if kind == "node" {
+		group = store.Str(store.Item(nodes, k), "label")
+	} else if kind == "edge" {
+		group = store.Str(store.Item(edges, k), "label")
+	}
+	from := py.NewDict("question_id", item.Value("id"), "question", item.Value("question"), "answer", item.Value("answer"),
+		"assumption", rule, "group", group)
 	if kind == "" {
 		// A question without an element on the map (one pinned only to a task, or to nothing) gives an assumption of
 		// the project (decision of the owner, task T-22).
@@ -342,9 +352,15 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		assumptions := append(append([]any{}, anyList(getOr(element, "assumptions", []any{}))...), rule)
 		operations = []any{py.NewDict("op", "update", "kind", kind, "id", k, "values", py.NewDict("assumptions", assumptions))}
 	}
+	// the draft has no task (the owner's decision, TEN-72): the project grows from its assumptions, so the task's plan,
+	// its block on closing and its cancelling never touch it; the question's task is only named in from_question
+	if id := item.Value("task_id"); py.Truthy(id) {
+		from.Set("task_id", id)
+	}
 	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), operations, actor,
 		t(ctx, "Assumption from the answer to a question: {question}",
-			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true})
+			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true,
+			Fields: py.NewDict("from_question", from)})
 	if err != nil {
 		return nil, err
 	}

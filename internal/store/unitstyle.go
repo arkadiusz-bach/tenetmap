@@ -463,7 +463,12 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 		// @logic if "mapa ma System?"
 		if Item(Index(List(data, "nodes")), SystemRoot) != nil {
 			// @logic call "Dołóż brakujące części" -> keepMissingParts s=5
-			body, kept = keepMissingParts(body, data)
+			merged, left, err := keepMissingParts(ctx, body, data)
+			if err != nil {
+				errs = append(errs, py.NewDict("path", "", "message", err.Error()))
+			} else {
+				body, kept = merged, left
+			}
 		}
 	}
 	// @logic act "Kształt list" s=6

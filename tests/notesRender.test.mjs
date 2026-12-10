@@ -168,8 +168,8 @@ test('the note form starts from the values it is given, and cannot be sent empty
     project, compact: true, initial: { category: 'handoff', taskId: 'ORD-5' }, submitLabel: 'Add the note', onSubmit: nothing, onCancel: nothing,
   }));
   assert.match(html, /class="nt-form compact"/);
-  for (const text of ['Handoff', 'ORD-5 · Handle a payment retry', 'No map element', 'rows="3"', 'placeholder="Tags separated by commas"',
-    'aria-label="Category of the note: Handoff"', 'aria-label="Linked task: ORD-5"', 'aria-label="Linked map element: No map element"']) {
+  for (const text of ['Handoff', 'ORD-5 · Handle a payment retry', 'No System element', 'rows="3"', 'placeholder="Tags separated by commas"',
+    'aria-label="Category of the note: Handoff"', 'aria-label="Linked task: ORD-5"', 'aria-label="Linked System element: No System element"']) {
     assert.ok(html.includes(text), text);
   }
   assert.match(html, /<button type="submit" class="btn small primary" disabled="">Add the note<\/button>/);
@@ -177,7 +177,7 @@ test('the note form starts from the values it is given, and cannot be sent empty
   const unknown = renderToStaticMarkup(React.createElement(NoteForm, {
     project, initial: { category: 'runbook', title: 'T', content: 'C', elementId: 'e1' }, submitLabel: 'Save', onSubmit: nothing, onCancel: nothing,
   }));
-  assert.ok(unknown.includes('runbook') && unknown.includes('aria-label="Linked map element: Payment → Paid"'));
+  assert.ok(unknown.includes('runbook') && unknown.includes('aria-label="Linked System element: Payment → Paid"'));
   assert.match(unknown, /<button type="submit" class="btn small primary">Save<\/button>/);
 });
 
@@ -193,7 +193,7 @@ test('the memory page starts with the filter of its address as a chip that remov
     assert.ok(html.includes(text), text);
   }
   const element = render({ for_element: 'e1' });
-  assert.ok(element.includes('Payment → Paid') && element.includes('aria-label="Remove Map element Payment → Paid"'));
+  assert.ok(element.includes('Payment → Paid') && element.includes('aria-label="Remove System element Payment → Paid"'));
   assert.ok(!render({}).includes('pg-chip-remove'), 'no chip without a filter in the address');
 });
 

@@ -267,7 +267,7 @@ func importFile(a *args) (int, error) {
 		fmt.Println(tr("This is a copy under a new ID, so its drafts got new IDs, and the history and questions point to " +
 			"them."))
 	}
-	fmt.Println(tr("Map: {url}", P{"url": s.url + "/?project=" + quote(pyStr(info.Value("project_id")))}))
+	fmt.Println(tr("Project: {url}", P{"url": s.url + "/?project=" + quote(pyStr(info.Value("project_id")))}))
 	return 0, nil
 }
 

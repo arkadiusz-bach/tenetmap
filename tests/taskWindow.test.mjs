@@ -195,7 +195,7 @@ export { React, renderToStaticMarkup, TaskEditor };
     project: { id: 'orders', nodes: [{ id: 'pay', label: 'Payment' }], edges: [], tasks: [], board },
     members: [], me: 'Alex', busy: false, returnTo: { current: null }, onSave() {}, onCancel() {}, onDelete() {},
   })));
-  const rule = /A task needs at least one place on the map\./;
+  const rule = /A task needs at least one System element\./;
   assert.doesNotMatch(form({ free_tasks: true }), rule, 'no such rule in a project with free tasks');
   assert.match(form({}), rule);
 });

@@ -278,3 +278,57 @@ func TestWorkAcrossProjectsIsTheOwnersAlone(t *testing.T) {
 		t.Fatalf("the owner has no tasks in the demo: %s", ojson.DumpsCompact(mine))
 	}
 }
+
+func TestOnlyTheOwnersBrowserClosesATaskWithAResult(t *testing.T) {
+	s := newTestServer(t)
+	body := py.NewDict("project_id", "orders", "action", "close", "task_id", "t-retry", "result", "Done outside MCP.")
+	if status, answer := post(t, s, "/api/task", agentToken(t, s), body); status != http.StatusForbidden {
+		t.Fatalf("an agent's token closed a task: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	status, answer := post(t, s, "/api/task", "", py.NewDict("project_id", "orders", "action", "close",
+		"task_id", "t-retry", "result", " "))
+	if status != http.StatusBadRequest || answer.Value("error") != "Write the result the task closes with." {
+		t.Fatalf("an empty result: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	status, closed := post(t, s, "/api/task", "", body)
+	if status != http.StatusOK || closed.Value("status") != "done" || closed.Value("result") != "Done outside MCP." ||
+		closed.Value("closed_by_owner") != true {
+		t.Fatalf("close: %d %s", status, ojson.DumpsCompact(closed))
+	}
+	status, again := post(t, s, "/api/task", "", body)
+	if status != http.StatusConflict || again.Value("error") != "This task is already closed." {
+		t.Fatalf("closing twice: %d %s", status, ojson.DumpsCompact(again))
+	}
+}
+
+// Without logging in the local browser still decides on drafts and results as before TEN-89, and an agent's token
+// still decides nothing there.
+func TestTheLocalBrowserStillDecidesOnDraftsAndResults(t *testing.T) {
+	s := newTestServer(t)
+	token := agentToken(t, s)
+	accept := py.NewDict("project_id", "orders", "action", "review", "task_id", "t-copy", "decision", "accept")
+	if status, answer := post(t, s, "/api/task", token, accept); status != http.StatusForbidden {
+		t.Fatalf("an agent's token accepted a result: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	status, accepted := post(t, s, "/api/task", "", accept)
+	if status != http.StatusOK || accepted.Value("status") != "done" {
+		t.Fatalf("the local browser accepts a result: %d %s", status, ojson.DumpsCompact(accepted))
+	}
+	data, err := store.MapData(context.Background(), "orders")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, draft := post(t, s, "/api/propose", "", py.NewDict("project_id", "orders", "task_id", "t-retry",
+		"base_revision", data.Value("revision"), "reason", "Rename the first step", "operations",
+		[]any{py.NewDict("op", "update", "kind", "node", "id", "order", "values", py.NewDict("label", "A new order"))}))
+	if status != http.StatusOK {
+		t.Fatalf("the local browser writes a draft: %d %s", status, ojson.DumpsCompact(draft))
+	}
+	approve := py.NewDict("id", draft.Value("id"), "version", draft.Value("version"), "action", "approve")
+	if status, answer := post(t, s, "/api/decision", token, approve); status != http.StatusForbidden {
+		t.Fatalf("an agent's token approved a draft: %d %s", status, ojson.DumpsCompact(answer))
+	}
+	if status, answer := post(t, s, "/api/decision", "", approve); status != http.StatusOK {
+		t.Fatalf("the local browser approves a draft: %d %s", status, ojson.DumpsCompact(answer))
+	}
+}

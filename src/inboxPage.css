@@ -68,6 +68,10 @@
 .inbox-main small {
   color: var(--muted);
 }
+/* the short ID of a draft or a proposal, the one agents name it by */
+.inbox-id {
+  font-size: 11px;
+}
 .inbox-actions {
   flex: none;
   display: flex;
@@ -97,4 +101,79 @@
   .inbox-actions {
     justify-content: flex-end;
   }
+}
+/* What a draft changes, its task and its size, under its title (TEN-72). */
+.inbox-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.inbox-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+.inbox-chip.task {
+  flex: none;
+  width: fit-content;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-draft-n {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* one entry per task (TEN-72): what else waits in it, and its history, newest first */
+.inbox-also {
+  display: block;
+  color: var(--muted);
+}
+.inbox-tl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.inbox-tl {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow: auto;
+}
+.inbox-tl-row {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.inbox-tl-head {
+  color: var(--muted);
+}
+.inbox-tl-head b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.inbox-tl-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.inbox-tl-row.ev-draft.st-pending .inbox-tl-head b {
+  color: var(--accent);
+}
+.inbox-tl-note {
+  margin: 6px 0 0;
+  font-size: 12px;
 }

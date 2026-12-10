@@ -668,7 +668,9 @@
      "nothing"
     ],
     "pull_request": "https://github.com/anna/shop/pull/5"
-   }
+   },
+   "repo": "anna/shop",
+   "branch": "codex/auth"
   },
   "lang": "en"
  },

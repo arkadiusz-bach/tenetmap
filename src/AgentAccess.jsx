@@ -368,7 +368,7 @@ export default function AgentAccessPage() {
               : t('Checking the access…')}
           </h2>
           <p>
-            {t('These sign-ins serve the Assistant in the app: on your request it adds tasks and prepares map changes for your review. It uses the subscription first and the API key when there is none.')}
+            {t('These sign-ins serve the Assistant in the app: on your request it adds tasks and prepares changes of the System for your review. It uses the subscription first and the API key when there is none.')}
           </p>
           <p>
             {t('Agents that work on tasks do not use these sign-ins: they connect over MCP with their own login, see the Members page.')}

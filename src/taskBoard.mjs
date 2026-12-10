@@ -31,7 +31,7 @@ export const GROUPS = [
   ['', t('No rows')],
   ['owner', t('Assignee')],
   ['priority', t('Priority')],
-  ['area', t('Map area')],
+  ['area', t('System area')],
 ];
 // Colors of labels; a label keeps its color everywhere because it comes from the name.
 export const LABEL_COLORS = 8;
@@ -195,7 +195,7 @@ export function lanesOf(tasks, groupBy, { me, elements } = {}) {
     else if (groupBy === 'priority') add(task.priority || '', PRIORITY_NAMES[task.priority] || t('No priority'), task);
     else {
       const area = areaOf(task, elements || new Map());
-      add(area?.id || '', area?.label || t('Not on the map'), task);
+      add(area?.id || '', area?.label || t('Outside the System'), task);
     }
   }
   const rank = ([key, title]) => {

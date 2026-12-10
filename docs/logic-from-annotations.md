@@ -49,6 +49,9 @@ anchors in the code, the steps, variants and labels in a sidecar) were weighed a
 
 ## The format
 
+The full reference of the language, its grammar in EBNF, the comment openers of each language, the validation and
+the measurements on large code is [logic-annotation-spec.md](logic-annotation-spec.md).
+
 An annotation is a comment that starts with `@logic`. Any comment opener works: `//`, `#`, `--`, `/* … */`, `;`, `%`,
 `'`, `<!-- … -->`, ` * ` in a block comment.
 
@@ -190,14 +193,38 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
      `nodes[0].line: 32 → 25`; and each class, function or method of the model's code level that no line of the code
      declares any more. gen gives with `--model` the line declaring every one of them (`defs`), annotated or not, so the
      code level never keeps a line from an older build of the model.
-   It exits with 1 on an error, with `--strict` on a warning too.
-3. **Pre-commit and CI.** `tenetmap-logic check --root <code> --model <model> --strict` in the hook and in CI; a test of
+   It exits with 1 on an error, with `--strict` on a warning too. Each problem is `file:line:column: level: message
+   (hint)`, the hint giving the syntax of the kind or the word that was meant; `--json` gives the same for agents.
+   Given files (`check FILE …`) or `--staged`, it checks only those, each alone (grammar, nesting, branches): what an
+   agent runs after an edit and a pre-commit hook runs on a commit.
+3. **Pre-commit and CI.** `tenetmap-logic check --root . --staged` in the hook (`scripts/pre-commit-logic.sh` is an
+   example; nothing installs it) and `tenetmap-logic check --root <code> --model <model> --strict` in CI; a test of
    the repository does the same for the test shop (`TestShopModelStoresTheGeneratedLogic`), so a change of the code
    without a new `gen` fails.
-4. **MCP for agents.** Two tools beside `check_change`: `logic_check {project, scenario?}` (the report above, for the
-   files the agent changed) and `logic_generate {project, scenario}` (the logic as a draft of the scenario, which a
-   person approves like every change of the map, assumption z-czlowiek-zatwierdza). `get_task` of a task anchored at a
-   scenario can name the annotated functions it passes.
+4. **The server generates it from GitHub (TEN-71).** `logic_generate {project_id, task_id | repo + ref, include?,
+   dry_run?}` reads the code of the project's GitHub repositories at a branch or commit, read-only (assumption
+   zs-repo-tylko-odczyt): it asks GitHub for the archive of the commit, keeps the text files in memory and never
+   builds or runs them; the project's read-only token goes only to GitHub's API, never to the archive's own address.
+   With `task_id` each repository is read at the task's branch where the task has one (its `code_ref`, see
+   [agents.md](agents.md)) and at its main branch elsewhere. The logic is merged into the project's model in Go
+   (`internal/logicrepo`: each scenario the code opens takes the generated logic, each code item of its lanes the
+   lines counted from the code), checked (`logicgen.Check` and the rules of the System, `check_only`) and sent as a
+   draft of the map with the task: the next generation of the same task gives a new version of that draft. Errors in
+   the annotations, or a merged model that breaks the rules, give no draft. The answer names the sources (repository,
+   ref, commit), the problems with file, line, column and hint, and the diff against the map: per scenario the nodes
+   added and removed and how many moved. `logic_check` gives the same without a draft, with the whole report and the
+   generated logic. Each run is kept in the table `logic_runs` (made when first needed), with its sources and its
+   `include` (the folders read; the next run takes the last one). Limits: 300 MB of archive, 2 GB unpacked,
+   400 000 entries, 2 MiB a file, three minutes. The same is `POST /api/logic` (`action: generate|check`) for the
+   app, `GET /api/logic/runs?project=ID&task=ID`, and `tenetmap logic --task ID | --repo R --ref X [--include DIRS]
+   [--check] [--dry-run] [--json]` on the command line.
+   The view Logic reads the result with `GET /api/projects/ID/units/logic?scenario=S&source=plan|main|task|draft`
+   (`&task=ID`, `&draft=ID&version=N`): the logic of the scenario from that source, the logic it is compared with
+   (a task's branch with main, main and a draft with the map) and, for each repository, the ref, the commit and the
+   paths of its annotated files. The view lays both over the diagram: nodes added, removed, changed and moved to
+   another line, each with its line on GitHub at its commit; the address keeps the source as `src=main`,
+   `src=task:ID` or `src=draft:ID@N`. A task's panel opens it with "Logic of this branch", and the review of a draft
+   counts the nodes it changes and links there instead of showing the JSON.
 5. **Annotating old code.** The same convention works backwards: an agent gets a scenario and its entry (the handler,
    the command), follows the calls, writes the annotations, runs `logic_generate`, and the owner checks the diagram
    beside the code in the view Logic (each node shows its line). Procedure for the agent:

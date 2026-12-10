@@ -248,7 +248,7 @@ export default function PageReader(props) {
                     <span className="kb-linked-name">{element.name}</span>
                   </button>
                 ) : (
-                  <span className="kb-linked gone" title={t('This element is not on the current map.')}>
+                  <span className="kb-linked gone" title={t('This element is not in the current System.')}>
                     <Boxes size={13} aria-hidden="true" />
                     <span className="kb-linked-name">{element.name}</span>
                   </span>
