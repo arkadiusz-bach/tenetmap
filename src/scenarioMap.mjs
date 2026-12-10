@@ -1402,6 +1402,8 @@ export function readState(search) {
     el: q.get('el') || '',
     // the source of the view Logic (src/logicDiff.mjs readSource): plan, tasks:<ids>, draft:<id>[@<version>]; '' main
     src: q.get('src') || '',
+    // the task whose draft the map and the sequence lay over the System (TEN-72)
+    tk: q.get('tk') || '',
   };
 }
 
@@ -1416,6 +1418,7 @@ export function writeState(search, state) {
   put('level', state.level, null);
   put('surroundings', state.scenario && state.surroundings ? 1 : '', '');
   put('src', state.scenario ? state.src : '', '');
+  put('tk', state.tk, '');
   q.delete('el');
   return '?' + q.toString();
 }

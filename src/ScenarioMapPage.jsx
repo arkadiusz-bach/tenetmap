@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
-import { DraftPreviewLabel, ElementHistory, useSystemDraft, useUnits } from './SystemPage.jsx';
+import { DraftPreviewLabel, ElementHistory, shortId, unitsURL, useDrafts, useSystemDraft, useUnits } from './SystemPage.jsx';
+import { draftLinks, draftModel, draftsByTask, stepMarks } from './mapDraft.mjs';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
@@ -76,6 +77,20 @@ function wrap(text, width, size, max) {
   return lines;
 }
 
+// The model a task's draft leaves (GET …/units?draft=<id>&version=<n>), null while it is read or without a draft.
+function useDraftUnits(pid, d) {
+  const [read, setRead] = useState(null);
+  const key = d ? d.id + '@' + d.version : '';
+  useEffect(() => {
+    if (!pid || !d) return undefined;
+    let current = true;
+    const q = new URLSearchParams({ draft: d.id, version: String(d.version) });
+    api(unitsURL(pid) + '?' + q).then((out) => current && setRead({ key, units: out.units }), () => current && setRead({ key, units: null }));
+    return () => { current = false; };
+  }, [pid, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return read?.key === key ? read.units : null;
+}
+
 function useAddressState() {
   const [state, setState] = useState(() => readState(window.location.search));
   const update = (change) => setState((old) => {
@@ -90,14 +105,23 @@ function useAddressState() {
 export default function ScenarioMapPage({ pid, project, openTask, request, busy }) {
   const { data, loading, error } = useUnits(pid);
   const [draft, setDraft] = useSystemDraft();
-  const units = data?.units;
+  const [state, update] = useAddressState();
+  // A task chosen on the map or the sequence lays its draft over the System (TEN-72): the model the draft leaves, with
+  // what it removes put back as ghosts and every change marked (src/mapDraft.mjs). The view Code has its own tasks.
+  const previewing = Boolean(draft && draft.pid === pid);
+  const byTask = draftsByTask(useDrafts(pid));
+  const taskDraft = !previewing && state.view !== 'logic' ? byTask.find((x) => x.task_id === state.tk)?.draft || null : null;
+  const draftUnits = useDraftUnits(pid, taskDraft);
+  const baseUnits = data?.units;
+  const overlay = useMemo(() => (draftUnits && baseUnits ? draftModel(baseUnits, draftUnits) : null), [baseUnits, draftUnits]);
+  const units = overlay ? overlay.units : baseUnits;
   const ix = useMemo(() => c4Index(units || {}), [units]);
+  const baseIx = useMemo(() => (overlay ? c4Index(baseUnits || {}) : null), [overlay, baseUnits]);
   const scenarios = useMemo(() => (units?.scenarios || []).filter((s) => (s.steps || []).length), [units]);
   // What the panel needs for the work on an element: its assumptions, the tasks pinned to it with the form that pins
   // a new one, and its history (the same as the panel of the old System view).
   const work = { pid, revision: data?.revision, units, tasks: project?.tasks, openTask, busy,
     createTask: request ? async (body) => Boolean(await request({ action: 'create', ...body })) : null };
-  const [state, update] = useAddressState();
   const [manual, setManual] = useState(() => new Map()); // containers opened or closed by hand
   // an element chosen on the map, else the current step; an address with el opens with that element
   const [picked, setPicked] = useState(() => (state.el && ix.elements.has(state.el) ? state.el : null));
@@ -125,6 +149,12 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   // On the code level a step's ends are the classes and functions it names (af, bf); above it they lift as before.
   const steps = useMemo(() => (sc ? codeSteps(ix, variantSteps(sc, variant)) : []), [ix, sc, variant]);
   const frames = useMemo(() => (sc ? frameDepths(variantFrames(sc, variant, steps)) : []), [sc, variant, steps]);
+  // the steps of the scenario the task's draft adds or changes, and how many it removes
+  const changedSteps = useMemo(() => {
+    if (!overlay || !sc) return null;
+    const was = (baseUnits?.scenarios || []).find((x) => x.id === sc.id);
+    return stepMarks(was ? variantSteps(was, variant) : [], variantSteps(sc, variant));
+  }, [overlay, baseUnits, sc, variant]);
   const stepNo = Math.min(Math.max(state.step, 1), steps.length || 1);
   // Everything with frames shows only in the sequence: the map alone goes back to the main path, at the same step or
   // the nearest one before it.
@@ -386,8 +416,13 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
       </header>
       <div className="scm-body">
         <div className={'scm-main scm-view-' + view}>
+          {(view === 'map' || view === 'sequence') && !previewing && (byTask.length > 0 || state.tk) && (
+            <TaskDraftBar byTask={byTask} chosen={state.tk} overlay={overlay} steps={changedSteps} loading={Boolean(taskDraft && !draftUnits)}
+              onChoose={(tk) => update({ tk })} openTask={openTask} tasks={project?.tasks} />
+          )}
           {view === 'map' && (
             <MapCanvas key={level + ' ' + (sc?.id || '') + ' ' + variant + ' ' + Boolean(only)}
+              draft={overlay ? { marks: overlay.marks, baseIx, baseScenarios: (baseUnits?.scenarios || []).filter((x) => (x.steps || []).length) } : null}
               ix={ix} lay={lay} level={level} at={at} sc={sc} steps={steps} current={current} scenarios={scenarios}
               opened={opened} picked={picked} surroundings={state.surroundings}
               setSurroundings={(v) => update({ surroundings: v })}
@@ -423,7 +458,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           )}
           {sc && view === 'sequence' && (
             <SequenceCanvas ix={ix} steps={steps} frames={frames} at={at} current={stepNo} onStep={showStep}
-              onElement={selectElement} picked={picked} />
+              onElement={selectElement} picked={picked} marks={changedSteps?.marks} elementMarks={overlay?.marks} />
           )}
         </div>
         {prefs.panel && (
@@ -757,7 +792,7 @@ function Segmented({ label, items, value, onChange }) {
 // The C4 canvas. Without a scenario it draws the relations of all of them; with one, the steps of the variant as
 // numbered arrows, the current one stressed, and dims what the variant does not touch.
 function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, picked, surroundings, setSurroundings, onStep, onElement,
-  onToggle, onSystem, onClear, holdView, full, setFull }) {
+  onToggle, onSystem, onClear, holdView, full, setFull, draft = null }) {
   const margin = 40;
   const vb = { x: lay.x - margin, y: lay.y - margin, w: lay.w + margin * 2, h: lay.h + margin * 2 };
   const lit = useMemo(() => (sc ? touched(ix, steps, at) : null), [ix, sc, steps, lay]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -766,7 +801,9 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
   // every level (C4); a part's relations are its container's. The element under the pointer or chosen stresses its
   // own. The lines part to part are a chosen scenario's.
   const [hover, setHover] = useState(null);
-  const links = useMemo(() => (sc ? [] : levelLinks(ix, scenarios, at)), [sc, scenarios, lay]); // eslint-disable-line react-hooks/exhaustive-deps
+  // with a task's draft the relations it adds and removes are marked (the removed ones drawn as ghosts)
+  const links = useMemo(() => (sc ? [] : draft ? draftLinks(levelLinks(draft.baseIx, draft.baseScenarios, at), levelLinks(ix, scenarios, at))
+    : levelLinks(ix, scenarios, at)), [sc, scenarios, lay, draft]); // eslint-disable-line react-hooks/exhaustive-deps
   // A chosen relation stresses itself and its ends, unless the pointer is over an element.
   const linkOn = sc ? null : pickedLink(picked);
   const focusRaw = sc ? null : hover || (linkOn ? null : picked);
@@ -912,7 +949,8 @@ function MapCanvas({ ix, lay, level, at, sc, steps, current, scenarios, opened, 
             <Box key={b.id} ix={ix} box={b} lay={lay} dim={(lit && !lit.has(b.id)) || (near && !near.has(b.id))} picked={picked === b.id}
               onHover={sc ? undefined : setHover}
               open={opened.containers.has(b.id) || opened.parts.has(b.id)}
-              end={b.id === curA || b.id === curB} level={level} onElement={onElement} onToggle={onToggle} onSystem={onSystem} />
+              end={b.id === curA || b.id === curB} level={level} onElement={onElement} onToggle={onToggle} onSystem={onSystem}
+              mark={draft?.marks.get(b.id)} />
           ))}
           {links.map((l) => routes.has(keyOf(l)) && (
             <Link key={'l' + keyOf(l)} link={l} pts={routes.get(keyOf(l))} hops={hops.get(keyOf(l))}
@@ -1011,7 +1049,7 @@ function Badges({ steps, x, y, current, errors, onStep, onGroup, describe, picke
 function Link({ link, pts, hops, label, faint = false, strong = false, picked = false, onPick }) {
   const text = linkLabel(link);
   return (
-    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '') + (picked ? ' picked' : '')}
+    <g className={'scm-link' + (faint ? ' faint' : '') + (strong ? ' strong' : '') + (picked ? ' picked' : '') + (link.d ? ' d-' + link.d : '')}
       onClick={(ev) => { ev.stopPropagation(); onPick(ev); }}>
       <title>{text + ' · ' + tn('{count} scenario', '{count} scenarios', link.scenarios.length)}</title>
       <path d={svgPath(pts, 8, hops)} markerEnd={link.forward ? 'url(#scm-head)' : undefined}
@@ -1022,16 +1060,31 @@ function Link({ link, pts, hops, label, faint = false, strong = false, picked = 
   );
 }
 
-function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSystem, onHover }) {
+// The sign of a change a task's draft makes on an element of the map, beside its colour.
+const MARK_SIGN = { added: '+', removed: '−', changed: '~', inside: '•' };
+const MARK_TIP = {
+  added: () => t('Added by the task'), removed: () => t('Removed by the task'), changed: () => t('Changed by the task'),
+  inside: () => t('The task changes something inside'),
+};
+
+function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSystem, onHover, mark }) {
   const e = ix.elements.get(box.id);
   if (!e) return null;
   const cls = ['scm-box', 'scm-' + e.kind, e.store ? 'scm-store' : '', dim ? 'dim' : '', picked ? 'picked' : '', end ? 'end' : '',
-    open && e.kind !== 'system' ? 'open' : ''].filter(Boolean).join(' ');
+    open && e.kind !== 'system' ? 'open' : '', mark ? 'd-' + mark : ''].filter(Boolean).join(' ');
+  const sign = mark && (
+    <g className={'scm-dsign d-' + mark} transform={`translate(${box.x + box.w - 9} ${box.y - 9})`}>
+      <title>{MARK_TIP[mark]()}</title>
+      <circle r="9" />
+      <text y="4" textAnchor="middle">{MARK_SIGN[mark]}</text>
+    </g>
+  );
   if (e.kind === 'system' && box.open) {
     return (
-      <g className={'scm-boundary' + (dim ? ' dim' : '')}>
+      <g className={'scm-boundary' + (dim ? ' dim' : '') + (mark ? ' d-' + mark : '')}>
         <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="14" />
         <text x={box.x + 14} y={box.y + 21} className="scm-boundary-name">{e.n} <tspan>[{KIND.system()}]</tspan></text>
+        {sign}
       </g>
     );
   }
@@ -1072,6 +1125,7 @@ function Box({ ix, box, dim, picked, open, end, level, onElement, onToggle, onSy
           {tn('{count} part', '{count} parts', e.children.length)}
         </text>
       )}
+      {sign}
     </g>
   );
 }
@@ -1118,7 +1172,7 @@ const shortName = (ix, id) => ix.elements.get(id)?.n || id;
 const longName = (ix, id) => pathOf(ix, id).filter((p) => ix.elements.get(p)?.kind !== 'system').map((p) => ix.elements.get(p).n).join(' › ') || id;
 
 // The steps of a variant as a sequence: a lane for every element they touch on the current level.
-function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, picked }) {
+function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, picked, marks = null, elementMarks = null }) {
   const lanes = lanesOf(ix, steps, at);
   const LW = 150;
   const ROW = 40;
@@ -1183,7 +1237,8 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           {lanes.map((id) => {
             const e = ix.elements.get(id);
             return (
-              <g key={id} className={'scm-lane scm-' + e.kind + (picked === id ? ' picked' : '')} onClick={(ev) => onElement(id, ev)}>
+              <g key={id} className={'scm-lane scm-' + e.kind + (picked === id ? ' picked' : '') + (elementMarks?.get(id) ? ' d-' + elementMarks.get(id) : '')}
+                onClick={(ev) => onElement(id, ev)}>
                 <title>{longName(ix, id)}</title>
                 <rect x={x.get(id) - LW / 2 + 6} y={6} width={LW - 12} height={48} rx={e.kind === 'person' ? 16 : 8} />
                 <text x={x.get(id)} y={27} textAnchor="middle" className="scm-name">{wrap(e.n, LW - 24, 12.5, 1)[0]}</text>
@@ -1234,7 +1289,7 @@ function SequenceCanvas({ ix, steps, frames, at, current, onStep, onElement, pic
           const xb = x.get(b);
           const y = row(s.n);
           const on = s.n === current;
-          const cls = 'scm-msg scm-msg-' + (s.k || 'call') + (on ? ' on' : '') + (s.err ? ' err' : '');
+          const cls = 'scm-msg scm-msg-' + (s.k || 'call') + (on ? ' on' : '') + (s.err ? ' err' : '') + (marks?.get(s.n) ? ' d-' + marks.get(s.n) : '');
           const marker = s.k === 'call' || !s.k ? 'url(#scm-seq-fill)' : 'url(#scm-seq-open)';
           if (a === b || s.k === 'self') {
             return (
@@ -1640,6 +1695,39 @@ function SourceChip({ s }) {
         ? <a href={url} target="_blank" rel="noreferrer"><GitCommitHorizontal size={12} aria-hidden="true" /><code>{short(s.commit)}</code></a>
         : <code>{short(s.commit)}</code>)}
     </span>
+  );
+}
+
+// Above the map and the sequence: the tasks whose drafts change the System (TEN-72). The chosen one lays its draft over
+// the System, with the counts of what it adds, changes and removes; the decision is in the task's window.
+function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openTask, tasks }) {
+  const labelOf = (id) => (tasks || []).find((x) => String(x.id) === id)?.label || '';
+  const task = (tasks || []).find((x) => String(x.id) === chosen);
+  const c = overlay?.counts;
+  return (
+    <div className="scm-src" role="region" aria-label={t('Changes of a task')}>
+      <div className="scm-src-row">
+        <label className="scm-tdraft">
+          <span>{t('Changes of a task')}</span>
+          <select value={chosen} onChange={(ev) => onChoose(ev.target.value)}>
+            <option value="">{t('None: the System as it is')}</option>
+            {byTask.map((x) => (
+              <option key={x.task_id} value={x.task_id}>{x.task_id} · {labelOf(x.task_id) || x.draft.reason} ({shortId(x.draft.id)})</option>
+            ))}
+          </select>
+        </label>
+        {loading && <span className="muted">{t('Loading…')}</span>}
+        {c && ['added', 'removed', 'changed'].map((k) => (
+          <span key={k} className={'sys-chg d-' + k + (c[k] ? '' : ' zero')}>{DIFF_SIGN[k]} {DIFF_NAMES[k](c[k])}</span>
+        ))}
+        {steps && (steps.marks.size > 0 || steps.removed > 0) && (
+          <span className="muted">{t('Steps: {added} added or changed, {removed} removed', { added: steps.marks.size, removed: steps.removed })}</span>
+        )}
+        {task && openTask && (
+          <button type="button" className="linklike" onClick={() => openTask(task)}>{t('Open the task and decide')}</button>
+        )}
+      </div>
+    </div>
   );
 }
 

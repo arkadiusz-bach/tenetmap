@@ -268,14 +268,14 @@ test('elements tell the scenarios through them and the tasks pinned to their ser
 });
 
 test('the state of the page lives in its address next to the app\'s own keys', () => {
-  assert.deepEqual(readState('?project=p&page=system'), { scenario: '', variant: 'main', step: 1, view: 'map', level: null, surroundings: false, el: '', src: '' });
+  assert.deepEqual(readState('?project=p&page=system'), { scenario: '', variant: 'main', step: 1, view: 'map', level: null, surroundings: false, el: '', src: '', tk: '' });
   const search = writeState('?project=p&page=system&el=api', { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'sequence', level: 'context' });
   const q = new URLSearchParams(search);
   assert.equal(q.get('project'), 'p');
   assert.equal(q.get('page'), 'system');
   assert.equal(q.get('el'), null, 'the element an address opened with goes at the first change');
   assert.equal(readState('?el=api').el, 'api');
-  assert.deepEqual(readState(search), { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'sequence', level: 'context', surroundings: false, el: '', src: '' });
+  assert.deepEqual(readState(search), { scenario: 'koszyk', variant: 'err:Brak towaru', step: 3, view: 'sequence', level: 'context', surroundings: false, el: '', src: '', tk: '' });
   // the view with both is gone: an old address with it opens the sequence
   assert.equal(readState('?view=both&scenario=koszyk').view, 'sequence');
   assert.equal(readState('?view=other').view, 'map');

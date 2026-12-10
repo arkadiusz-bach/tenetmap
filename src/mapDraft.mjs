@@ -161,3 +161,48 @@ export function changeOrder(units, marks) {
   }
   return out;
 }
+
+const stepKey = (s) => [s.a, s.b, s.l, s.k || ''].join('\u0000');
+
+/**
+ * The steps of a variant as a draft changes them (TEN-72): marks maps the number of a step the draft leaves to
+ * added or changed (it stands for a step of before that it does not repeat: between the same ends, else at the same
+ * place), and removed counts the steps of before the draft has not kept.
+ */
+export function stepMarks(before = [], after = []) {
+  // the steps that stay as they were, matched by what they say; what is left on each side changed, came or went
+  const left = new Map();
+  for (const s of before) left.set(stepKey(s), [...(left.get(stepKey(s)) || []), s]);
+  const fresh = [];
+  for (const s of after) {
+    const same = left.get(stepKey(s));
+    if (same?.length) same.shift();
+    else fresh.push(s);
+  }
+  const gone = [...left.values()].flat();
+  const marks = new Map();
+  // a new step stands for a gone one between the same ends, else at the same place; one without a pair is new
+  for (const same of [(g, s) => g.a === s.a && g.b === s.b, (g, s) => g.i === s.i]) {
+    for (const s of fresh) {
+      if (marks.has(s.n)) continue;
+      const at = gone.findIndex((g) => same(g, s));
+      if (at >= 0) {
+        gone.splice(at, 1);
+        marks.set(s.n, 'changed');
+      }
+    }
+  }
+  for (const s of fresh) if (!marks.has(s.n)) marks.set(s.n, 'added');
+  return { marks: new Map([...marks].sort((x, y) => x[0] - y[0])), removed: gone.length };
+}
+
+/** The drafts the map and the sequence can lay over the System, by task: [{task_id, draft}] (TEN-72). */
+export function draftsByTask(drafts = []) {
+  const out = new Map();
+  for (const d of drafts) {
+    if (d.task_id == null || d.task_id === '' || d.logic_source) continue; // the logic of a branch is the view Code's
+    const id = String(d.task_id);
+    if (!out.has(id)) out.set(id, d);
+  }
+  return [...out].map(([task_id, draft]) => ({ task_id, draft }));
+}

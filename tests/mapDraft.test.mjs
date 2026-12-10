@@ -105,3 +105,17 @@ test('the inbox names drafts by their short ID and keeps one entry for a task wi
   assert.ok(page.includes('>545253e0<') && !page.includes('545253e0aaaa'), 'the short ID of a draft');
   assert.ok(page.includes('With 1 draft to decide in the task:') && page.includes('>1b9a7270<'), 'the result carries its draft');
 });
+
+test('the steps a draft adds, changes and removes, and its drafts by task for the map', async () => {
+  const { stepMarks, draftsByTask } = await import('../src/mapDraft.mjs');
+  const step = (i, n, a, b, l) => ({ i, n, a, b, l });
+  const before = [step(1, 1, 'web', 'api', 'Zamów'), step(2, 2, 'api', 'db', 'Zapisz'), step(3, 3, 'api', 'web', 'OK')];
+  const after = [step(1, 1, 'web', 'api', 'Zamów'), step(2, 2, 'api', 'rabat', 'Policz rabat'), step(3, 3, 'api', 'db', 'Zapisz z rabatem'),
+    step(4, 4, 'api', 'web', 'OK')];
+  const { marks, removed } = stepMarks(before, after);
+  assert.deepEqual([...marks], [[2, 'added'], [3, 'changed']]);
+  assert.equal(removed, 0);
+  assert.equal(stepMarks(before, before.slice(0, 2)).removed, 1);
+  const list = draftsByTask([{ id: 'l', task_id: 'T-1', logic_source: [] }, { id: 'p', task_id: 'T-1' }, { id: 'x' }, { id: 'q', task_id: 'T-2' }]);
+  assert.deepEqual(list.map((x) => [x.task_id, x.draft.id]), [['T-1', 'p'], ['T-2', 'q']], "the logic of a branch is the view Code's");
+});

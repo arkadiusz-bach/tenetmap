@@ -35,7 +35,7 @@ import { KEPT_ROUTES } from './systemSection.mjs';
 // ---------- the model, shared by the menu and the page
 const cache = new Map();
 const listeners = new Set();
-const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
+export const unitsURL = (pid) => '/api/projects/' + encodeURIComponent(pid) + '/units';
 const reads = new Map(); // key -> the number of its latest read, so an older answer never replaces a newer one
 async function loadUnits(key, url) {
   const n = (reads.get(key) || 0) + 1;

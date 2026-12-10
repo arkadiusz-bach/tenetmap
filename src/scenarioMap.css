@@ -1548,3 +1548,80 @@ details.scm-sec > summary {
   background: var(--accent);
   flex: none;
 }
+
+/* A task's draft over the map and the sequence (TEN-72): what it adds, changes and removes, by colour and by sign. */
+.scm-tdraft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.scm-tdraft select {
+  max-width: 420px;
+}
+.scm-box.d-added rect:first-of-type,
+.scm-lane.d-added rect {
+  fill: var(--sys-planbg);
+  stroke: var(--sys-plan);
+  stroke-width: 2.4;
+}
+.scm-box.d-changed rect:first-of-type,
+.scm-lane.d-changed rect {
+  fill: var(--sys-zalbg);
+  stroke: var(--sys-zal);
+  stroke-width: 2.4;
+}
+.scm-box.d-removed rect:first-of-type,
+.scm-lane.d-removed rect {
+  fill: var(--scm-redbg);
+  stroke: var(--sys-red);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 3;
+}
+.scm-box.d-removed .scm-name {
+  text-decoration: line-through;
+}
+.scm-box.d-inside rect:first-of-type {
+  stroke: var(--sys-zal);
+  stroke-dasharray: 2 3;
+}
+.scm-boundary.d-changed rect,
+.scm-boundary.d-inside rect {
+  stroke: var(--sys-zal);
+}
+.scm-dsign circle {
+  fill: var(--sys-card);
+  stroke-width: 1.6;
+}
+.scm-dsign text {
+  font-size: 13px;
+  font-weight: 700;
+}
+.scm-dsign.d-added circle { stroke: var(--sys-plan); }
+.scm-dsign.d-added text { fill: var(--sys-plan); }
+.scm-dsign.d-changed circle,
+.scm-dsign.d-inside circle { stroke: var(--sys-zal); }
+.scm-dsign.d-changed text,
+.scm-dsign.d-inside text { fill: var(--sys-zal); }
+.scm-dsign.d-removed circle { stroke: var(--sys-red); }
+.scm-dsign.d-removed text { fill: var(--sys-red); }
+.scm-link.d-added path:not(.scm-hit) {
+  stroke: var(--sys-plan);
+  stroke-width: 2.4;
+}
+.scm-link.d-removed path:not(.scm-hit) {
+  stroke: var(--sys-red);
+  stroke-dasharray: 5 3;
+}
+.scm-msg.d-added line,
+.scm-msg.d-added path {
+  stroke: var(--sys-plan);
+  stroke-width: 2.4;
+}
+.scm-msg.d-added .scm-msg-l { fill: var(--sys-plan); font-weight: 700; }
+.scm-msg.d-changed line,
+.scm-msg.d-changed path {
+  stroke: var(--sys-zal);
+  stroke-width: 2.4;
+}
+.scm-msg.d-changed .scm-msg-l { fill: var(--sys-zal); font-weight: 700; }
