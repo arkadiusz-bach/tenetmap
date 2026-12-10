@@ -6,6 +6,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -147,6 +148,16 @@ func draftSummary(p py.Dict, changes []any) py.Dict {
 	}
 	if src := p.Value("logic_source"); src != nil {
 		out.Set("logic_source", ojson.Clone(src)) // a draft of logic_generate: the repositories it read
+		// the scenarios whose logic it changes, for the signals on the task and the scenario (TEN-72)
+		scenarios := []any{}
+		for _, c := range Dicts(changes) {
+			id := Str(c, "address")
+			if Str(c, "type") == "diagram" && strings.HasPrefix(id, "w-") {
+				scenarios = append(scenarios, py.NewDict("id", strings.TrimPrefix(id, "w-"), "label", c.Value("label"),
+					"change", c.Value("change")))
+			}
+		}
+		out.Set("scenarios", scenarios)
 	}
 	return out
 }

@@ -26,6 +26,14 @@
   background: var(--accentbg);
   color: var(--accent);
 }
+.board-chip.logic {
+  background: var(--accentbg);
+  color: var(--accent);
+  text-decoration: none;
+}
+.board-chip.logic:hover {
+  text-decoration: underline;
+}
 .board-chip.check.full {
   background: var(--ok-bg);
   color: var(--ok-ink);

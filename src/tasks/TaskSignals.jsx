@@ -1,9 +1,10 @@
 import React from 'react';
-import { AtSign, FilePen, GitBranch, ListChecks, MessageCircleQuestion, ShieldCheck } from 'lucide-react';
+import { AtSign, FilePen, GitBranch, ListChecks, MessageCircleQuestion, ShieldCheck, Workflow } from 'lucide-react';
 import { t, tn } from '../i18n.mjs';
 import { pendingProposals } from '../taskBoard.mjs';
 import { VERDICTS, currentReview, waitsFor } from '../team.mjs';
 import { PullChip } from '../PullRequests.jsx';
+import { logicHref } from '../logicDiff.mjs';
 import { unfinishedPrerequisites } from './status.mjs';
 
 // The number of changes and comments by others on a task since this browser last opened it. seen is {since, tasks}:
@@ -33,7 +34,8 @@ const EMPTY = [];
 // changes, a result sent back for changes, assumptions to check again, an agent's review, the pull request,
 // unfinished prerequisites of a task in To do, the checklist, news since this browser last opened the task, agents
 // asked by name and open questions. Most tasks have none, so a row or a card stays quiet. ctx: {me, byId, pulls,
-// news (newsIndex), seen, mentioned (task_id -> names), asked (task_id -> open questions)}.
+// news (newsIndex), seen, mentioned (task_id -> names), asked (task_id -> open questions), logic (task_id -> the
+// scenarios whose logic the task's branch changes, src/logicSignals.mjs), project}.
 export default function TaskSignals({ task, ctx, checklist = false }) {
   const items = [];
   if (waitsFor(task, ctx.me)) items.push(<span key="you" className="board-chip you">{t('Waits for you')}</span>);
@@ -54,6 +56,17 @@ export default function TaskSignals({ task, ctx, checklist = false }) {
         title={t('Agent review by {name}: {summary}', { name: review.reviewer, summary: review.summary })}>
         <ShieldCheck size={11} aria-hidden="true" /> {VERDICTS[review.verdict]}
       </span>,
+    );
+  }
+  const logic = ctx.logic?.get(String(task.id));
+  if (logic?.length) {
+    const names = logic.map((s) => s.label).join(', ');
+    items.push(
+      <a key="logic" className="board-chip logic" href={logicHref(ctx.project?.id || '', logic[0].id, { kind: 'tasks', tasks: [String(task.id)] })}
+        title={t('The code of this task changes the logic of: {names}', { names })}
+        onClick={(ev) => ev.stopPropagation()}>
+        <Workflow size={11} aria-hidden="true" /> {tn('logic of {count} scenario', 'logic of {count} scenarios', logic.length)}
+      </a>,
     );
   }
   const pull = ctx.pulls?.[task.id];

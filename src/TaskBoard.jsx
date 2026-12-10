@@ -24,6 +24,7 @@ import { bulkOutcome, dropPlan, editBody, plannedEdits, undoMove, withVersion } 
 import TaskList, { rowColumns } from './tasks/TaskList.jsx';
 import { BulkBar, TaskMenu } from './tasks/TaskMenus.jsx';
 import { newsIndex } from './tasks/TaskSignals.jsx';
+import { useLogicChanges } from './logicSignals.mjs';
 import ViewBar from './tasks/ViewBar.jsx';
 import {
   MAX_VIEWS,
@@ -408,7 +409,9 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   }, [project?.questions]);
   const wip = project?.board?.wip || NO_LIMITS;
   const show = current.display.show;
+  const logic = useLogicChanges(pid).byTask;
   const ctx = useMemo(() => ({
+    logic,
     tasks,
     byId,
     members,
@@ -431,7 +434,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
     menuFor: (task, anchor) => latest.current.showMenu('actions', latest.current.targetIds(task), anchor),
     drop: (task, from, to) => latest.current.drop(task, from, to),
     notify: (text) => latest.current.notify(text),
-  }), [tasks, byId, members, me, project, elements, day, show, pulls, news, seen, mentioned, asked, wip, totals]);
+  }), [logic, tasks, byId, members, me, project, elements, day, show, pulls, news, seen, mentioned, asked, wip, totals]);
   const filterCtx = useMemo(() => ({ me, members, project, elements }), [me, members, project, elements]);
 
   // --- notices, focus and selection ------------------------------------------------------------------------------

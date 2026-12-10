@@ -1524,3 +1524,21 @@ details.scm-sec > summary {
 .scm-tsec.conflict h4 {
   color: var(--sys-red);
 }
+/* The code of tasks changes the logic of a scenario (TEN-72): a dot by its name, with the tasks in the picker. */
+.scm-changed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.scm-changed.words {
+  grid-column: 1 / -1;
+}
+.scm-changed-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}

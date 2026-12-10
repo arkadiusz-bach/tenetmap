@@ -16,6 +16,7 @@ import {
 import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
 import { commitURL, diffLogic, hasChanges, lineURL, overlayTasks, readSource, sourceOf, sourceQuery, writeSource } from './logicDiff.mjs';
 import { api } from './request.mjs';
+import { useLogicChanges } from './logicSignals.mjs';
 import './system.css';
 import './scenarioMap.css';
 
@@ -114,6 +115,8 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   const holdView = useRef(false); // the panel opened or hidden by a click: the map stays where it is, under the pointer
   const lastStep = useRef(null); // the step a click on its number showed in the panel
   const sc = scenarios.find((s) => s.id === state.scenario) || null;
+  // The scenarios whose logic the open drafts of tasks (and of main) change, for the dot in the picker.
+  const byScenario = useLogicChanges(pid).byScenario;
   // The code level is the logic of a scenario that describes it: without one it is not there, and an address that
   // asks for it opens the components. On it the only view is Logic; the levels above keep the view chosen last.
   const { level, view, codeOk } = pageMode(sc, state.level, state.view);
@@ -328,6 +331,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
             title={t('Choose a scenario') + ' (S)'}>
             <ListOrdered size={15} aria-hidden="true" />
             <span>{sc ? (scIndex + 1) + '. ' + sc.n : t('Whole system')}</span>
+            {sc && byScenario.has(sc.id) && <ChangedBy tasks={byScenario.get(sc.id)} />}
             <ChevronDown size={14} aria-hidden="true" />
           </button>
         </div>
@@ -444,7 +448,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           onPick={(n) => { go(n); setStepsOpen(false); }} onClose={() => setStepsOpen(false)} />
       )}
       {picking && (
-        <ScenarioPicker scenarios={scenarios} onClose={() => setPicking(false)}
+        <ScenarioPicker scenarios={scenarios} changed={byScenario} onClose={() => setPicking(false)}
           current={sc?.id || ''} variant={variant}
           onPick={(id, key) => { setPicking(false); chooseScenario(id, key); }} />
       )}
@@ -474,9 +478,21 @@ function usePrefs() {
   return [prefs, setPref];
 }
 
+// A dot that says the code of tasks (or of main, '') changes the logic of a scenario; with words, their ids too.
+export function ChangedBy({ tasks, words = false }) {
+  const names = tasks.map((id) => id || t('main'));
+  const title = t('The code changes the logic of this scenario: {names}', { names: names.join(', ') });
+  return (
+    <span className={'scm-changed' + (words ? ' words' : '')} title={title} aria-label={title}>
+      <span className="scm-changed-dot" aria-hidden="true" />
+      {words && <span>{t('changed by {names}', { names: names.join(', ') })}</span>}
+    </span>
+  );
+}
+
 // The window that chooses a scenario: a search with the focus, the scenarios by group with their steps and a short
 // description, and the whole system first. ↑ ↓ move, Enter chooses, Esc closes.
-function ScenarioPicker({ scenarios, current, variant, onPick, onClose }) {
+function ScenarioPicker({ scenarios, current, variant, changed = new Map(), onPick, onClose }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(() => new Set(current ? [current] : []));
   const label = (v) => (v.kind === 'main' ? t('Main path') : v.kind === 'all' ? t('Everything with frames') : v.name);
@@ -565,6 +581,7 @@ function ScenarioPicker({ scenarios, current, variant, onPick, onClose }) {
                             {tn('{count} step', '{count} steps', (it.sc.steps || []).filter((st) => !st.err).length)}
                             {errors > 0 ? ' · ' + tn('{count} error branch', '{count} error branches', errors) : ''}
                           </span>
+                          {changed.has(it.sc.id) && <ChangedBy tasks={changed.get(it.sc.id)} words />}
                           {it.sc.d && <span className="scm-picker-text">{it.sc.d}</span>}
                         </button>
                       </div>
