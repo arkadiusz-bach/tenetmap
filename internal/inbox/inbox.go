@@ -195,34 +195,149 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 			}
 		}
 	}
-	return foldDrafts(items, counts)
+	return foldTasks(items, counts)
 }
 
-// foldDrafts keeps one entry for a task (TEN-72): the drafts of a task whose result waits for review are decided in
-// the same window, so they go into the entry of the result as drafts [{id, draft_kinds}] instead of entries of their own.
-func foldDrafts(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
-	results := map[string]py.Dict{}
-	key := func(item py.Dict) string { return store.Str(item, "project_id") + "\x00" + py.Str(item.Value("task_id")) }
+// foldPriority is which entry of a task stands for it when several wait (TEN-72): the result to accept first, then a
+// new task in Triage, a proposed change of the task, a question, and a draft.
+var foldPriority = map[any]int{"result": 0, "triage": 1, "task_change": 2, "question": 3, "draft": 4}
+
+// foldTasks keeps one entry for a task (TEN-72): whatever of a task waits — its result, drafts decided in its window,
+// proposed changes, questions — goes into one entry, also while the task is in progress. The entry is the most
+// urgent of them, with the rest in also [{kind, id, label, actor, at, ...}] and the drafts in drafts [{id,
+// draft_kinds}], which keep its result from being accepted. at is the newest of them, and the task counts once.
+func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
+	key := func(item py.Dict) string {
+		task := item.Value("task_id")
+		if task == nil || py.Str(task) == "" {
+			return ""
+		}
+		if item.Value("kind") == "draft" && item.Value("in_task") != true {
+			return "" // a draft of a deleted task is decided on its own page
+		}
+		return store.Str(item, "project_id") + "\x00" + py.Str(task)
+	}
+	groups := map[string][]py.Dict{}
 	for _, it := range store.Dicts(items) {
-		if it.Value("kind") == "result" {
-			results[key(it)] = it
+		if k := key(it); k != "" {
+			groups[k] = append(groups[k], it)
 		}
 	}
 	out := []any{}
+	done := map[string]bool{}
 	for _, it := range store.Dicts(items) {
-		if it.Value("kind") == "draft" && it.Value("in_task") == true {
-			if r := results[key(it)]; r != nil {
-				r.Set("drafts", append(anyList(r.Value("drafts")), py.NewDict("id", it.Value("id"),
-					"draft_kinds", it.Value("draft_kinds"))))
-				pid := store.Str(it, "project_id")
-				n, _ := counts.Value(pid).(int64)
-				counts.Set(pid, n-1)
-				continue
+		k := key(it)
+		if k == "" {
+			out = append(out, it)
+			continue
+		}
+		if done[k] {
+			continue
+		}
+		done[k] = true
+		group := groups[k]
+		sort.SliceStable(group, func(i, j int) bool { return foldPriority[group[i].Value("kind")] < foldPriority[group[j].Value("kind")] })
+		head := group[0]
+		if len(group) == 1 {
+			out = append(out, head)
+			continue
+		}
+		also, drafts := []any{}, anyList(head.Value("drafts"))
+		newest := py.Str(or(head.Value("at"), ""))
+		for _, other := range group[1:] {
+			also = append(also, other)
+			if other.Value("kind") == "draft" {
+				drafts = append(drafts, py.NewDict("id", other.Value("id"), "draft_kinds", other.Value("draft_kinds")))
+			}
+			if at := py.Str(or(other.Value("at"), "")); at > newest {
+				newest = at
 			}
 		}
-		out = append(out, it)
+		head.Set("also", also)
+		if len(drafts) > 0 {
+			head.Set("drafts", drafts)
+		}
+		head.Set("at", newest)
+		if head.Value("task_label") == nil {
+			for _, other := range group {
+				if l := other.Value("task_label"); l != nil {
+					head.Set("task_label", l)
+					break
+				}
+			}
+		}
+		pid := store.Str(head, "project_id")
+		n, _ := counts.Value(pid).(int64)
+		counts.Set(pid, n-int64(len(group)-1))
+		out = append(out, head)
 	}
 	return out, counts
+}
+
+// TaskTimeline is what happened in a task, newest first, for its entry in the inbox (TEN-72): the history of the
+// task (results, decisions, questions and answers, comments of agents and people) and its drafts with their state.
+// Each entry is {at, event, actor, text} with id, status or kind where they say more.
+func TaskTimeline(ctx context.Context, projectID string, taskID any) ([]any, error) {
+	data, err := store.MapData(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := store.Task(ctx, data, taskID); err != nil {
+		return nil, err
+	}
+	out := []py.Dict{}
+	history := store.Dicts(store.List(data, "history"))
+	for i := len(history) - 1; i >= 0; i-- { // newest first also within the same moment
+		e := history[i]
+		if !py.Equal(e.Value("task_id"), taskID) {
+			continue
+		}
+		text := ""
+		for _, k := range []string{"comment", "feedback", "note", "answer", "result", "summary", "label"} {
+			if v := py.Str(or(e.Value(k), "")); v != "" {
+				text = v
+				break
+			}
+		}
+		entry := py.NewDict("at", e.Value("time"), "event", e.Value("event"), "actor", e.Value("actor"), "text", short(text, 600))
+		for _, k := range []string{"kind", "status", "question_id", "proposal_id", "comment_id"} {
+			if v := e.Value(k); v != nil {
+				entry.Set(k, v)
+			}
+		}
+		out = append(out, entry)
+	}
+	err = store.Transaction(ctx, false, func(tx *store.Tx) error {
+		rows, err := store.Rows(tx, `
+            SELECT p.id,p.status,p.updated,p.version,json_extract(v.body,'$.reason') AS reason,
+                   json_extract(v.body,'$.author') AS author,json_type(v.body,'$.logic_source') IS NOT NULL AS logic
+            FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
+            WHERE p.project_id=? AND CAST(json_extract(v.body,'$.task_id') AS TEXT)=?`, projectID, py.Str(taskID))
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			kind := "plan"
+			if py.Truthy(r.Value("logic")) {
+				kind = "logic"
+			}
+			out = append(out, py.NewDict("at", r.Value("updated"), "event", "draft",
+				"actor", r.Value("author"), "text", short(or(r.Value("reason"), ""), 600), "id", r.Value("id"),
+				"status", r.Value("status"), "kind", kind, "version", r.Value("version")))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return py.Str(or(out[i].Value("at"), "")) > py.Str(or(out[j].Value("at"), ""))
+	})
+	list := make([]any, 0, len(out))
+	for _, e := range out {
+		list = append(list, e)
+	}
+	return list, nil
 }
 
 func anyList(v any) []any {

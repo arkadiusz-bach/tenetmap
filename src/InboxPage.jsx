@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { CircleHelp, FilePen, GitPullRequest, ListChecks, ListFilter, Send, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, CircleHelp, FilePen, GitPullRequest, History, ListChecks, ListFilter, Send, X } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
-import { draftKindText, draftOfTask, inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
+import { alsoCounts, draftKindText, draftOfTask, inboxKinds, inboxRowKey, inboxTime, timelineName, triageMove } from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
@@ -35,6 +35,48 @@ export function DraftFacts({ item }) {
       {item.changes > 0 && <span className="inbox-draft-n">{t('{count} changes', { count: item.changes })}</span>}
       {item.version > 1 && <span className="inbox-draft-n">{t('Version {version}', { version: item.version })}</span>}
     </span>
+  );
+}
+
+// The rest of what waits in the task of an entry, counted (TEN-72: one entry per task).
+const ALSO_NAMES = {
+  result: (n) => tn('{count} result', '{count} results', n),
+  triage: (n) => tn('{count} task in Triage', '{count} tasks in Triage', n),
+  task_change: (n) => tn('{count} proposed change', '{count} proposed changes', n),
+  question: (n) => tn('{count} question', '{count} questions', n),
+  draft: (n) => tn('{count} draft', '{count} drafts', n),
+};
+
+// What happened in the task of an entry, newest first: drafts, results, questions, decisions and comments, read when
+// the entry is opened.
+function TaskTimeline({ item }) {
+  const [read, setRead] = useState(null);
+  useEffect(() => {
+    let current = true;
+    const q = new URLSearchParams({ project: item.project_id, task: item.task_id });
+    fetch('/api/inbox/task?' + q).then(async (res) => {
+      const data = await res.json();
+      if (current) setRead(res.ok ? { list: data.timeline || [] } : { error: data.error || t('Connection error.') });
+    }, (e) => current && setRead({ error: e.message }));
+    return () => { current = false; };
+  }, [item.project_id, item.task_id, item.at]);
+  if (!read) return <p className="muted inbox-tl-note">{t('Loading…')}</p>;
+  if (read.error) return <p className="sys-err">{read.error}</p>;
+  if (!read.list.length) return <p className="muted inbox-tl-note">{t('Nothing happened in this task yet.')}</p>;
+  return (
+    <ol className="inbox-tl" aria-label={t('History of the task, newest first')}>
+      {read.list.map((e, i) => (
+        <li key={i} className={'inbox-tl-row ev-' + e.event + (e.status ? ' st-' + e.status : '')}>
+          <span className="inbox-tl-head">
+            <b>{timelineName(e)}</b>
+            {e.actor ? ' · ' + e.actor : ''}
+            {e.at ? ' · ' + inboxTime(e.at) : ''}
+            {e.event === 'draft' && e.id && <>{' · '}<code className="inbox-id">{String(e.id).slice(0, 8)}</code></>}
+          </span>
+          {e.text && <span className="inbox-tl-text">{e.text}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -78,6 +120,8 @@ function InboxRow({ item, busy, request, onOpen }) {
   const declineButton = useRef(null);
   const rejectButton = useRef(null);
   const [confirmDialog, askToConfirm] = useConfirm();
+  const [history, setHistory] = useState(false);
+  const also = alsoCounts(item);
   const { openProject } = usePage();
   const kind = KINDS[item.kind] || KINDS.question;
   const Icon = kind.icon;
@@ -102,6 +146,23 @@ function InboxRow({ item, busy, request, onOpen }) {
           )}
         </small>
         {item.kind === 'draft' && <DraftFacts item={item} />}
+        {item.kind !== 'draft' && item.kind !== 'triage' && item.task_id && (
+          <span className="inbox-draft">
+            <span className="inbox-chip task" title={item.task_label || ''}>{t('Task')} {item.task_id}</span>
+          </span>
+        )}
+        {also.length > 0 && (
+          <small className="inbox-also">
+            {t('Also waiting in this task:')} {also.map((a) => ALSO_NAMES[a.kind](a.count)).join(', ')}
+          </small>
+        )}
+        {item.task_id && item.kind !== 'triage' && (
+          <button type="button" className="linklike inbox-tl-toggle" aria-expanded={history} onClick={() => setHistory((v) => !v)}>
+            {history ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+            <History size={13} aria-hidden="true" /> {t('History of the task')}
+          </button>
+        )}
+        {history && <TaskTimeline item={item} />}
         {item.kind === 'result' && item.drafts?.length > 0 && (
           <small className="inbox-drafts">
             {tn('With {count} draft to decide in the task:', 'With {count} drafts to decide in the task:', item.drafts.length)}
@@ -223,8 +284,8 @@ export default function InboxPage({ inbox, current, busy, request, onOpen, kind:
   const [kind, setKind] = useState(FILTERS.includes(firstKind) ? firstKind : 'all');
   const inScope = (inbox?.items || []).filter((item) => scope === 'all' || item.project_id === current);
   const counts = { all: inScope.length };
-  for (const item of inScope) counts[item.kind] = (counts[item.kind] || 0) + 1;
-  const items = inScope.filter((item) => kind === 'all' || item.kind === kind);
+  for (const item of inScope) for (const k of inboxKinds(item)) counts[k] = (counts[k] || 0) + 1;
+  const items = inScope.filter((item) => kind === 'all' || inboxKinds(item).includes(kind));
   const total = scope === 'all' ? inbox?.total || 0 : inbox?.counts?.[current] || 0;
   return (
     <section className="inbox-page listboard">

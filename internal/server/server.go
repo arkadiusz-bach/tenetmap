@@ -1023,6 +1023,18 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			}
 		}
 		return answerOf(waiting, err)
+	case "/api/inbox/task":
+		// What happened in a task, newest first, for its entry in the inbox (TEN-72): ?project=ID&task=ID.
+		if a := ownerOnly("Only the owner sees what waits for the owner."); a != nil {
+			return a, nil
+		}
+		pid := q.must("project")
+		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
+			return nil, err
+		}
+		task := q.must("task")
+		timeline, err := inbox.TaskTimeline(ctx, pid, task)
+		return answerOf(py.NewDict("project_id", pid, "task_id", task, "timeline", timeline), err)
 	case "/api/work":
 		// Tasks across every project, for the owner's own list: ?assignee=me|NAME, ?created_by=NAME, ?open=1.
 		if a := ownerOnly("Only the owner sees the work across projects."); a != nil {

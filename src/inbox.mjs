@@ -29,3 +29,39 @@ export function draftKindText(item) {
   return { logic: t('Logic draft to decide'), assumptions: t('Assumptions draft to decide'),
     elements: t('System elements draft to decide') }[kinds[0]] || t('Draft to decide');
 }
+
+// The kinds an entry stands for (TEN-72): one entry of a task holds the rest of what waits in it (also), so the
+// filters of the page find it under each of them.
+export function inboxKinds(item) {
+  return [...new Set([item.kind, ...(item.also || []).map((x) => x.kind)])];
+}
+
+// What else waits in the task of an entry, counted by kind: [{kind, count}], in the order of the filters.
+export function alsoCounts(item) {
+  const order = ['result', 'triage', 'task_change', 'question', 'draft'];
+  const n = {};
+  for (const x of item.also || []) n[x.kind] = (n[x.kind] || 0) + 1;
+  return order.filter((k) => n[k]).map((kind) => ({ kind, count: n[kind] }));
+}
+
+// What an entry of a task's timeline (GET /api/inbox/task) was, in words.
+export function timelineName(e) {
+  if (e.event === 'draft') {
+    const what = e.kind === 'logic' ? t('Logic from the code') : t('Draft of the plan');
+    const state = { pending: t('waits for a decision'), changes_requested: t('changes requested'), approved: t('approved'),
+      rejected: t('rejected') }[e.status] || e.status || '';
+    return state ? what + ' · ' + state : what;
+  }
+  if (e.event === 'task_comment') {
+    return { decision: t('Decision'), finding: t('Finding'), summary: t('Summary'), progress: t('Comment') }[e.kind] || t('Comment');
+  }
+  return {
+    task_created: t('Task filed'), task_edited: t('Task edited'), task_moved: t('Status changed'),
+    task_result: t('Result recorded'), task_accepted: t('Result accepted'), task_changes_requested: t('Changes requested'),
+    task_canceled: t('Task canceled'), task_change_proposed: t('Change of the task proposed'),
+    task_change_accepted: t('Change of the task accepted'), task_change_rejected: t('Change of the task rejected'),
+    question_asked: t('Question asked'), question_answered: t('Question answered'), question_dismissed: t('Question dismissed'),
+    task_agent_review: t('Reviewed by an agent'), task_updated: t('Task updated'), task_reopened: t('Task reopened'),
+    task_checked: t('Item of the checklist checked'), task_restored: t('Task restored'),
+  }[e.event] || String(e.event || '').replace(/_/g, ' ');
+}

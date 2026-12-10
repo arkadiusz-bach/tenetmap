@@ -273,6 +273,7 @@
   "Already have an account? Sign in": "Masz już konto? Zaloguj się",
   "Also task events": "Także zdarzenia zadań",
   "Also the elements the scenario does not pass, dimmed": "Także elementy, przez które scenariusz nie przechodzi, przygaszone",
+  "Also waiting in this task:": "W tym zadaniu czeka też:",
   "An ID needs 1–120 ASCII letters, digits or the characters . _ : -.": "ID powinno zawierać 1–120 liter ASCII, cyfr lub znaków . _ : -.",
   "An account with this email already exists.": "Konto z tym adresem e-mail już istnieje.",
   "An administrator already exists.": "Administrator już istnieje.",
@@ -455,6 +456,9 @@
   "Change log": "Log zmian",
   "Change of the Logic": "Zmiana Logiki",
   "Change of the Logic from the branch": "Zmiana Logiki z gałęzi",
+  "Change of the task accepted": "Zmiana zadania przyjęta",
+  "Change of the task proposed": "Zaproponowano zmianę zadania",
+  "Change of the task rejected": "Zmiana zadania odrzucona",
   "Change of “{name}”: {fields}": "Zmiana elementu „{name}”: {fields}",
   "Change password": "Zmień hasło",
   "Change priority…": "Zmień priorytet…",
@@ -789,6 +793,7 @@
   "Download the zip instead": "Pobierz zip zamiast tego",
   "Draft": "Szkic",
   "Draft approved": "Szkic zatwierdzony",
+  "Draft of the plan": "Szkic planu",
   "Draft of the task": "Szkic zadania",
   "Draft preview:": "Podgląd szkicu:",
   "Draft the removal": "Szkic usunięcia",
@@ -1077,6 +1082,8 @@
   "History of the assumption": "Historia założenia",
   "History of the element": "Historia elementu",
   "History of the project": "Historia projektu",
+  "History of the task": "Historia zadania",
+  "History of the task, newest first": "Historia zadania, od najnowszych",
   "History of {title}": "Historia strony „{title}”",
   "How a pull request finds its task": "Jak pull request trafia do swojego zadania",
   "How is the project going? What changed, what is at risk, what comes next?": "Jak idzie projekt? Co się zmieniło, co jest zagrożone, co dalej?",
@@ -1160,6 +1167,7 @@
   "Issue agent API key": "Wydaj klucz API agenta",
   "It shows the changes first, then adds the MCP server and the session hooks for Claude Code and Codex, each with its own connection. The agent then writes the model of services with put_units.": "Najpierw pokazuje zmiany, potem dodaje serwer MCP i haki sesji dla Claude Code i Codexa, każdy z własnym połączeniem. Agent zapisuje potem model usług narzędziem put_units.",
   "Italic (Ctrl+I)": "Kursywa (Ctrl+I)",
+  "Item of the checklist checked": "Odhaczony punkt listy",
   "Item {id} appears twice in the export file.": "Element {id} występuje w pliku eksportu dwa razy.",
   "Iteration": "Iteracja",
   "Iteration {id} not found.": "Nie znaleziono iteracji {id}.",
@@ -1512,6 +1520,7 @@
   "Note of the assignee": "Notatka wykonawcy",
   "Note of the rejection (optional)": "Uwaga do odrzucenia (opcjonalna)",
   "Notes": "Notatki",
+  "Nothing happened in this task yet.": "W tym zadaniu jeszcze nic się nie wydarzyło.",
   "Nothing is assigned to you": "Nic nie jest przypisane do Ciebie",
   "Nothing on this level of the map": "Nic na tym poziomie mapy",
   "Nothing waits for a decision": "Nic nie czeka na decyzję",
@@ -1752,6 +1761,7 @@
   "Question answered": "Odpowiedź na pytanie",
   "Question asked": "Zadane pytanie",
   "Question closed without an answer": "Pytanie zamknięte bez odpowiedzi",
+  "Question dismissed": "Pytanie odrzucone",
   "Question from an agent": "Pytanie od agenta",
   "Question from the agent": "Pytanie agenta",
   "Question {id} not found.": "Nie znaleziono pytania {id}.",
@@ -1858,6 +1868,7 @@
   "Restored version {version}": "Przywrócono wersję {version}",
   "Result": "Wynik",
   "Result accepted": "Przyjęto wynik",
+  "Result recorded": "Wynik zapisany",
   "Result reported": "Zgłoszono wynik",
   "Result to accept": "Wynik do odbioru",
   "Results": "Wyniki",
@@ -1869,6 +1880,7 @@
   "Review: changes requested": "Recenzja: prośba o poprawki",
   "Review: comments only": "Recenzja: tylko komentarze",
   "Review: waits for the reviewer": "Recenzja: czeka na recenzenta",
+  "Reviewed by an agent": "Sprawdzone przez agenta",
   "Revoke": "Unieważnij",
   "Role": "Rola",
   "Role updated.": "Zaktualizowano rolę.",
@@ -2066,6 +2078,7 @@
   "State changed": "Zmieniono stan",
   "State of the description": "Stan opisu",
   "Status": "Status",
+  "Status changed": "Zmiana statusu",
   "Status · Relations · Lines": "Status · Powiązania · Linie",
   "Status: {name}": "Status: {name}",
   "Status: {value}": "Status: {value}",
@@ -2143,9 +2156,11 @@
   "Task created": "Utworzono zadanie",
   "Task deleted": "Zadanie usunięte",
   "Task edited": "Zadanie edytowane",
+  "Task filed": "Zadanie zgłoszone",
   "Task in the column to the left or right": "Zadanie w kolumnie po lewej albo po prawej",
   "Task list": "Lista zadań",
   "Task reopened": "Zadanie otwarte ponownie",
+  "Task restored": "Zadanie przywrócone",
   "Task restored from the trash": "Zadanie przywrócone z kosza",
   "Task updated": "Zadanie zaktualizowane",
   "Task {id}": "Zadanie {id}",
@@ -2886,6 +2901,7 @@
   "changed by {names}": "zmienia: {names}",
   "changed {when}": "zmieniony {when}",
   "changed: {fields}": "zmienione: {fields}",
+  "changes requested": "poproszono o zmiany",
   "check the connection of a repository": "sprawdź połączenie repozytorium",
   "check the file and save nothing": "sprawdź plik i niczego nie zapisuj",
   "checked a moment ago": "sprawdzono przed chwilą",
@@ -3040,6 +3056,7 @@
   "record_result submits a result for review: it saves the result and checks for changed assumptions.": "Wynik do recenzji zgłasza record_result: zapisuje wynik i sprawdza zmiany założeń.",
   "refers to": "odwołuje się",
   "register an agent with an API key or registration token": "zarejestruj agenta kluczem API lub tokenem rejestracji",
+  "rejected": "odrzucony",
   "related tasks": "powiązane zadania",
   "relations from every scenario": "powiązania ze wszystkich scenariuszy",
   "relevant takes a number from 0 to 30.": "relevant przyjmuje liczbę od 0 do 30.",
@@ -3119,6 +3136,7 @@
   "verified {date}": "zweryfikowano {date}",
   "version {version}": "wersja {version}",
   "waiting": "czeka",
+  "waits for a decision": "czeka na decyzję",
   "waits for {count}": "czeka na {count}",
   "without --task: the repository read at --ref": "bez --task: repozytorium czytane na --ref",
   "write readable Markdown and project.json to a directory, e.g. docs/export (keep it out of git), instead of one JSON file": "zapisz czytelny Markdown i project.json w katalogu, np. docs/export (trzymaj go poza gitem), zamiast jednego pliku JSON",
@@ -3187,6 +3205,11 @@
     "few": "{count} definicje",
     "many": "{count} definicji",
     "one": "{count} definicja"
+  },
+  "{count} draft": {
+    "few": "{count} szkice",
+    "many": "{count} szkiców",
+    "one": "{count} szkic"
   },
   "{count} draft from this file already belongs to another project in this database. Import a copy under another project ID.": {
     "few": "{count} szkice z tego pliku należą już do innego projektu w tej bazie. Zaimportuj kopię pod innym ID projektu.",
@@ -3317,10 +3340,20 @@
     "many": "{count} propozycji",
     "one": "{count} propozycja"
   },
+  "{count} proposed change": {
+    "few": "{count} proponowane zmiany",
+    "many": "{count} proponowanych zmian",
+    "one": "{count} proponowana zmiana"
+  },
   "{count} pull request": {
     "few": "{count} pull requesty",
     "many": "{count} pull requestów",
     "one": "{count} pull request"
+  },
+  "{count} question": {
+    "few": "{count} pytania",
+    "many": "{count} pytań",
+    "one": "{count} pytanie"
   },
   "{count} reference": {
     "few": "{count} referencje",
@@ -3336,6 +3369,11 @@
     "few": "{count} usunięte",
     "many": "{count} usuniętych",
     "one": "{count} usunięty"
+  },
+  "{count} result": {
+    "few": "{count} wyniki",
+    "many": "{count} wyników",
+    "one": "{count} wynik"
   },
   "{count} scenario": {
     "few": "{count} scenariusze",
@@ -3372,6 +3410,11 @@
     "few": "Zmieniono {count} zadania.",
     "many": "Zmieniono {count} zadań.",
     "one": "Zmieniono {count} zadanie."
+  },
+  "{count} task in Triage": {
+    "few": "{count} zadania w Triage",
+    "many": "{count} zadań w Triage",
+    "one": "{count} zadanie w Triage"
   },
   "{count} task is in the trash.": {
     "few": "{count} zadania są w koszu.",

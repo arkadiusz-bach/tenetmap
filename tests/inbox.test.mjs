@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { inboxRowKey, inboxTime, triageMove } from '../src/inbox.mjs';
+import { alsoCounts, inboxKinds, inboxRowKey, inboxTime, timelineName, triageMove } from '../src/inbox.mjs';
 import { bundle, quiet } from './render.mjs';
 
 // The inbox page (src/InboxPage.jsx): the rows of several projects, the decisions on new tasks in Triage, the dates.
@@ -49,4 +49,15 @@ export { React, renderToStaticMarkup, InboxPage };
   assert.match(html, /Drafts, results, proposed changes of tasks, questions from agents and new tasks in Triage show up here\./);
   const pl = JSON.parse(readFileSync(new URL('../locales/pl.json', import.meta.url), 'utf8'));
   assert.match(pl['Drafts, results, proposed changes of tasks, questions from agents and new tasks in Triage show up here.'], /triażu/);
+});
+
+test('one entry of a task stands for all that waits in it, and its history is named in words (TEN-72)', () => {
+  const item = { kind: 'question', task_id: 'T-3', also: [{ kind: 'draft' }, { kind: 'draft' }, { kind: 'task_change' }] };
+  assert.deepEqual(inboxKinds(item), ['question', 'draft', 'task_change']);
+  assert.deepEqual(alsoCounts(item), [{ kind: 'task_change', count: 1 }, { kind: 'draft', count: 2 }]);
+  assert.deepEqual(alsoCounts({ kind: 'result' }), []);
+  assert.equal(timelineName({ event: 'draft', kind: 'logic', status: 'pending' }), 'Logic from the code · waits for a decision');
+  assert.equal(timelineName({ event: 'task_comment', kind: 'decision' }), 'Decision');
+  assert.equal(timelineName({ event: 'question_answered' }), 'Question answered');
+  assert.equal(timelineName({ event: 'something_new' }), 'something new');
 });

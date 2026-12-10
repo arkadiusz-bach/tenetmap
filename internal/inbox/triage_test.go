@@ -154,3 +154,25 @@ func TestAcceptingOrCancelingATriageTaskTakesItOut(t *testing.T) {
 		t.Fatalf("after the decisions: %s", ojson.DumpsCompact(after))
 	}
 }
+
+// The history of a task in its inbox entry is newest first and has its comments (TEN-72).
+func TestTheTimelineOfATaskIsNewestFirst(t *testing.T) {
+	ctx := openDemo(t)
+	task := must(store.CreateTask(ctx, "orders", nil, "Rabat", "Codex", store.NewTask{Anchors: []any{"payment"}, RequestID: "timeline-1"}))(t)
+	id := py.Str(task.Value("id"))
+	must(store.CommentTask(ctx, "orders", id, "Codex", "Zrobione: plan rabatu", store.Comment{Kind: "decision"}))(t)
+	list := must(TaskTimeline(ctx, "orders", id))(t)
+	if len(list) < 2 {
+		t.Fatalf("too short: %s", ojson.DumpsCompact(list))
+	}
+	first, lastOne := list[0].(py.Dict), list[len(list)-1].(py.Dict)
+	if first.Value("event") != "task_comment" || first.Value("kind") != "decision" || first.Value("text") != "Zrobione: plan rabatu" {
+		t.Errorf("the comment is not first: %s", ojson.DumpsCompact(first))
+	}
+	if lastOne.Value("event") != "task_created" {
+		t.Errorf("the filing is not last: %s", ojson.DumpsCompact(lastOne))
+	}
+	if _, err := TaskTimeline(ctx, "orders", "T-999"); err == nil {
+		t.Error("a task that is not there has a timeline")
+	}
+}
