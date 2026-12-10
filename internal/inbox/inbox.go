@@ -63,7 +63,8 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
                    json_type(v.body,'$.logic_source') IS NOT NULL AS logic,
                    json_type(v.body,'$.logic_ref') IS NOT NULL AS logic_ref,
                    coalesce(json_array_length(v.body,'$.changes'),0) AS changes,
-                   coalesce(json_array_length(v.body,'$.rule_changes'),0) AS rules,v.number AS version
+                   coalesce(json_array_length(v.body,'$.rule_changes'),0) AS rules,v.number AS version,
+                   json_extract(v.body,'$.from_question') AS from_question
             FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
             WHERE p.status='pending'`)
 	return projects, drafts, err
@@ -395,6 +396,13 @@ func draftFacts(row py.Dict, p project) []any {
 		kinds = append(kinds, "elements")
 	}
 	out := []any{"draft_kinds", kinds, "changes", changes + rules, "version", row.Value("version")}
+	if raw, ok := row.Value("from_question").(string); ok && raw != "" {
+		// an assumption from the answer to a question, said in words: the assumption, its group, the question and answer
+		if from, err := store.LoadDict(raw); err == nil {
+			out = append(out, "assumption", py.NewDict("text", from.Value("assumption"), "group", from.Value("group"),
+				"question", from.Value("question"), "answer", from.Value("answer")))
+		}
+	}
 	if task := row.Value("task_id"); task != nil {
 		out = append(out, "task_id", task)
 		for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {

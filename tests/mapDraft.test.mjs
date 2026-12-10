@@ -123,3 +123,13 @@ test('the steps a draft adds, changes and removes, and its drafts by task for th
   const list = draftsByTask([{ id: 'l', task_id: 'T-1', logic_source: [] }, { id: 'p', task_id: 'T-1' }, { id: 'x' }, { id: 'q', task_id: 'T-2' }]);
   assert.deepEqual(list.map((x) => [x.task_id, x.draft.id]), [['T-1', 'p'], ['T-2', 'q']], "the logic of a branch is the view Code's");
 });
+
+test('an assumption from the answer to a question reads in words in the Inbox, without JSON', async () => {
+  const { React, renderToStaticMarkup, DraftFacts } = await load();
+  const item = { kind: 'draft', id: 'a1', draft_kinds: ['elements'], changes: 1,
+    assumption: { text: 'Rabat liczymy przed VAT.', group: 'Założenia projektu', question: 'Czy rabat liczymy przed VAT?', answer: 'Tak, przed VAT.' } };
+  const html = renderToStaticMarkup(React.createElement(DraftFacts, { item }));
+  for (const text of ['Rabat liczymy przed VAT.', 'Założenia projektu', 'Czy rabat liczymy przed VAT?', 'Tak, przed VAT.', 'From the question'])
+    assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('{'), 'no JSON');
+});

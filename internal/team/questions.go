@@ -330,6 +330,16 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		kind = "edge"
 	}
 	var operations []any
+	// what the draft says in words, for the Inbox and its page: the assumption, where it goes and the question and
+	// answer it comes from (TEN-72)
+	group := t(ctx, "Assumptions of the project")
+	if kind == "node" {
+		group = store.Str(store.Item(nodes, k), "label")
+	} else if kind == "edge" {
+		group = store.Str(store.Item(edges, k), "label")
+	}
+	from := py.NewDict("question_id", item.Value("id"), "question", item.Value("question"), "answer", item.Value("answer"),
+		"assumption", rule, "group", group)
 	if kind == "" {
 		// A question without an element on the map (one pinned only to a task, or to nothing) gives an assumption of
 		// the project (decision of the owner, task T-22).
@@ -353,7 +363,7 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), operations, actor,
 		t(ctx, "Assumption from the answer to a question: {question}",
 			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true,
-			TaskID: taskID})
+			TaskID: taskID, Fields: py.NewDict("from_question", from)})
 	if err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import {
 import { language, t, tn } from './i18n.mjs';
 import { diffLogic, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
 import { stepsChange } from './mapDraft.mjs';
+import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
 import { refreshLogicChanges } from './logicSignals.mjs';
 import Markdown from './Markdown.jsx';
 import {
@@ -2371,7 +2372,10 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       ),
       body: (
         <>
-          <DraftChanges ix={ix} changes={changes} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />
+          <AssumptionFromAnswer from={p.from_question} />
+          {!(p.from_question && !changes.length) && (
+            <DraftChanges ix={ix} changes={changes} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />
+          )}
           <DraftDecision pid={pid} data={data} draft={draft} setDraft={setDraft} />
         </>
       ),

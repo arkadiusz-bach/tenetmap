@@ -3841,6 +3841,13 @@
   "feedback": "",
   "created_at": "TIME",
   "source": "ui",
+  "from_question": {
+   "question_id": "q-ID",
+   "question": "Should a declined card retry?",
+   "answer": "Once",
+   "assumption": "Retry once",
+   "group": "Refusal message"
+  },
   "status": "pending",
   "updated_at": "TIME"
  }

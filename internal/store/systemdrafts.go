@@ -147,6 +147,9 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 	if task := p.Value("task_id"); task != nil {
 		out.Set("task_id", task) // the task a change of single elements was sent for
 	}
+	if from, ok := p.Value("from_question").(py.Dict); ok {
+		out.Set("from_question", ojson.Clone(from)) // an assumption from the answer to a question, in words
+	}
 	if src := p.Value("logic_source"); src != nil {
 		out.Set("logic_source", ojson.Clone(src)) // a draft of logic_generate: the repositories it read
 		if ref := p.Value("logic_ref"); ref != nil {

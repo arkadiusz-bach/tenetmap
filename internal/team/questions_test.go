@@ -43,6 +43,12 @@ func TestAnAnswerWithoutAnElementBecomesAProjectAssumption(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// the draft says in words what it adds and where from (TEN-72)
+		from, _ := draft.Value("from_question").(py.Dict)
+		if from == nil || from.Value("assumption") != answer || from.Value("question") != "How often may a card be retried?" ||
+			from.Value("answer") != answer || store.Str(from, "group") == "" {
+			t.Fatalf("the draft does not say where its assumption comes from: %s", store.JSON(draft.Value("from_question")))
+		}
 		if _, err := store.Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
 			t.Fatal(err)
 		}

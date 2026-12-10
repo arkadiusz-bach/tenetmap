@@ -596,6 +596,7 @@
   "Assumptions draft to decide": "Szkic założeń do decyzji",
   "Assumptions must be a list of texts.": "Założenia powinny być listą tekstów.",
   "Assumptions of the element {element}:": "Założenia elementu {element}:",
+  "Assumptions of the project": "Założenia projektu",
   "Assumptions of the project “{name}” · Tenetmap, revision {revision}": "Założenia projektu „{name}” · Tenetmap, rewizja {revision}",
   "Assumptions of the project “{name}” · {count} of {total} · revision {revision}": "Założenia projektu „{name}” · {count} z {total} · rewizja {revision}",
   "Assumptions of {name}": "Założenia projektu {name}",
@@ -1218,6 +1219,7 @@
   "From": "Od",
   "From the cache": "Z pamięci podręcznej",
   "From the plan, the roadmap or decisions; to check against the code.": "Z planu, roadmapy albo ustaleń; do sprawdzenia z kodem.",
+  "From the question": "Z pytania",
   "Full screen": "Pełny ekran",
   "Function": "Funkcjonalność",
   "Function {id} is in no thread of a service.": "Funkcjonalność {id} nie należy do żadnego wątku usługi.",
@@ -1290,6 +1292,7 @@
   "Graph of relations": "Graf powiązań",
   "Gray": "Szary",
   "Green": "Zielony",
+  "Group": "Grupa",
   "Group and order are texts of at most {count} characters.": "Grupowanie i kolejność to teksty o długości najwyżej {count} znaków.",
   "Group of assumptions": "Grupa założeń",
   "Grouping": "Grupowanie",
@@ -2449,6 +2452,7 @@
   "The agent stopped working.": "Agent przerwał pracę.",
   "The agent uses the last approved version of the System.": "Agent korzysta z ostatniej zatwierdzonej wersji Systemu.",
   "The agent's answer has no valid set of operations.": "Agent zwrócił odpowiedź bez poprawnego zestawu operacji.",
+  "The answer": "Odpowiedź",
   "The approved changes of the project.": "Zatwierdzone zmiany projektu.",
   "The assignee changed the result in the meantime. Read it again before you decide.": "Wykonawca zmienił wynik w międzyczasie. Przeczytaj go ponownie przed decyzją.",
   "The assignee does not review their own task.": "Wykonawca nie recenzuje własnego zadania.",
@@ -10037,6 +10041,20 @@
     "has_token": false
    },
    {
+    "id": "robot",
+    "name": "Robot",
+    "kind": "agent",
+    "guardian": null,
+    "environment": null,
+    "project_id": "orders",
+    "created": "TIME",
+    "revoked": "TIME",
+    "last_seen": null,
+    "builtin": false,
+    "internal": false,
+    "has_token": true
+   },
+   {
     "id": "agent",
     "name": "Codex MCP",
     "kind": "agent",
@@ -10104,20 +10122,6 @@
     "last_seen": null,
     "builtin": true,
     "internal": true,
-    "has_token": true
-   },
-   {
-    "id": "robot",
-    "name": "Robot",
-    "kind": "agent",
-    "guardian": null,
-    "environment": null,
-    "project_id": "orders",
-    "created": "TIME",
-    "revoked": "TIME",
-    "last_seen": null,
-    "builtin": false,
-    "internal": false,
     "has_token": true
    }
   ],
@@ -10265,6 +10269,20 @@
     "has_token": false
    },
    {
+    "id": "robot",
+    "name": "Robot",
+    "kind": "agent",
+    "guardian": null,
+    "environment": null,
+    "project_id": "orders",
+    "created": "TIME",
+    "revoked": "TIME",
+    "last_seen": null,
+    "builtin": false,
+    "internal": false,
+    "has_token": true
+   },
+   {
     "id": "agent",
     "name": "Codex MCP",
     "kind": "agent",
@@ -10332,20 +10350,6 @@
     "last_seen": null,
     "builtin": true,
     "internal": true,
-    "has_token": true
-   },
-   {
-    "id": "robot",
-    "name": "Robot",
-    "kind": "agent",
-    "guardian": null,
-    "environment": null,
-    "project_id": "orders",
-    "created": "TIME",
-    "revoked": "TIME",
-    "last_seen": null,
-    "builtin": false,
-    "internal": false,
     "has_token": true
    }
   ],

@@ -6,6 +6,7 @@ import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
 import './inboxPage.css';
+import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
 
 const KINDS = {
   draft: { icon: GitPullRequest, name: () => t('Draft to decide') },
@@ -21,6 +22,7 @@ const DRAFT_KINDS = { logic: () => t('Logic from the code'), assumptions: () => 
 // The decision is taken on its own page, under its changes, so the row only leads there.
 export function DraftFacts({ item }) {
   const kinds = item.draft_kinds || [];
+  if (item.assumption) return <AssumptionFromAnswer from={item.assumption} />;
   if (!kinds.length && !item.task_id && !item.changes) return null;
   return (
     <span className="inbox-draft">
