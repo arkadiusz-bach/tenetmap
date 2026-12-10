@@ -54,31 +54,10 @@ func saveMain(ctx context.Context, projectID string, merged py.Dict, scenarios [
 	})
 }
 
-// MainLogic is the newest logic of main of a project: {logic: {scenario: logic}, sources, created_at}, nil before
-// the first generation of main under this model.
+// MainLogic is the newest logic of main of a project (store.MainLogic), nil before the first generation of main
+// under this model.
 func MainLogic(ctx context.Context, projectID string) (py.Dict, error) {
-	var out py.Dict
-	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
-		table, err := store.Row(tx, "SELECT name FROM sqlite_master WHERE type='table' AND name='logic_main'")
-		if err != nil || table == nil {
-			return err
-		}
-		row, err := store.Row(tx, "SELECT * FROM logic_main WHERE project_id=?", projectID)
-		if err != nil || row == nil {
-			return err
-		}
-		logic, err := store.Load(store.Str(row, "logic"))
-		if err != nil {
-			return err
-		}
-		sources, err := store.Load(store.Str(row, "sources"))
-		if err != nil {
-			return err
-		}
-		out = py.NewDict("logic", logic, "sources", sources, "created_at", row.Value("created_at"))
-		return nil
-	})
-	return out, err
+	return store.MainLogic(ctx, projectID)
 }
 
 // mainScenario is the logic of one scenario in main's code, and whether the code opens it.

@@ -137,8 +137,9 @@ func unionKeys(a, b py.Dict) []string {
 	return keys
 }
 
-// draftSummary is what a list of drafts shows of one.
-func draftSummary(p py.Dict, changes []any) py.Dict {
+// draftSummary is what a list of drafts shows of one. main is the logic of main's code (MainLogic, nil before it):
+// a task's logic is counted against it, as the view Code lays the task over it (TEN-72).
+func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 	out := py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
 		"author", p.Value("author"), "reason", p.Value("reason"), "created_at", p.Value("created_at"),
 		"updated_at", p.Value("updated_at"), "base_revision", p.Value("base_revision"),
@@ -167,7 +168,14 @@ func draftSummary(p py.Dict, changes []any) py.Dict {
 					}
 					return unit.Value("logic")
 				}
-				added, changed, removed := LogicCounts(logicOf("before"), logicOf("after"))
+				before := logicOf("before")
+				if main != nil {
+					before = nil // a scenario main's code does not open: everything of the task is new
+					if code, _ := main.Value("logic").(py.Dict); code != nil {
+						before = code.Value(strings.TrimPrefix(id, "w-"))
+					}
+				}
+				added, changed, removed := LogicCounts(before, logicOf("after"))
 				scenarios = append(scenarios, py.NewDict("id", strings.TrimPrefix(id, "w-"), "label", c.Value("label"),
 					"change", c.Value("change"), "added", added, "changed", changed, "removed", removed))
 			}
@@ -204,6 +212,10 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
+	main, err := MainLogic(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 	drafts := []any{}
 	for _, p := range Dicts(all) {
 		if !openStates[py.Str(p.Value("status"))] {
@@ -216,7 +228,7 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 		changes := Dicts(List(full, "changes"))
 		touched := systemChanges(data, withChanges(data, changes), changes)
 		if len(touched) > 0 {
-			drafts = append(drafts, draftSummary(full, touched))
+			drafts = append(drafts, draftSummary(full, touched, main))
 		}
 	}
 	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "drafts", drafts), nil
@@ -251,7 +263,11 @@ func UnitsDraft(ctx context.Context, projectID string, proposalID, version any) 
 	if units == nil {
 		units = ojson.NewObject()
 	}
-	summary := draftSummary(p, touched)
+	main, err := MainLogic(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	summary := draftSummary(p, touched, main)
 	summary.Set("latest", latest.Value("version"))
 	summary.Set("versions", versions)
 	summary.Set("rule_changes", ojson.Clone(getOr(p, "rule_changes", []any{})))
@@ -472,4 +488,31 @@ func systemLinks(node py.Dict) any {
 		}
 	}
 	return nil
+}
+
+// MainLogic is the newest logic of main's code of a project (table logic_main, written by the generation of main,
+// package logicrepo): {logic: {scenario: logic}, sources, created_at}, nil before the first one.
+func MainLogic(ctx context.Context, projectID string) (py.Dict, error) {
+	var out py.Dict
+	err := Transaction(ctx, false, func(tx *Tx) error {
+		table, err := Row(tx, "SELECT name FROM sqlite_master WHERE type='table' AND name='logic_main'")
+		if err != nil || table == nil {
+			return err
+		}
+		row, err := Row(tx, "SELECT * FROM logic_main WHERE project_id=?", projectID)
+		if err != nil || row == nil {
+			return err
+		}
+		logic, err := Load(Str(row, "logic"))
+		if err != nil {
+			return err
+		}
+		sources, err := Load(Str(row, "sources"))
+		if err != nil {
+			return err
+		}
+		out = py.NewDict("logic", logic, "sources", sources, "created_at", row.Value("created_at"))
+		return nil
+	})
+	return out, err
 }

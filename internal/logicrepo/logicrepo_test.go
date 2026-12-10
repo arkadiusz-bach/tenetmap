@@ -364,6 +364,22 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	if draft == nil || !py.Equal(draft.Value("task_id"), task.Value("id")) || draft.Value("logic_source") == nil {
 		t.Fatalf("draft %v", draft)
 	}
+	// the card counts the task against main's code, as the view Code lays it over main
+	listed, err := store.UnitsDrafts(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var counted py.Dict
+	for _, d := range store.Dicts(store.List(listed, "drafts")) {
+		for _, sc := range store.Dicts(store.List(d, "scenarios")) {
+			if store.Str(sc, "id") == "zamowienie" {
+				counted = sc
+			}
+		}
+	}
+	if counted == nil || !py.Equal(counted.Value("added"), int64(1)) || !py.Equal(counted.Value("removed"), int64(0)) {
+		t.Fatalf("counts against main: %s", store.JSON(counted))
+	}
 	f.add("anna/sklep", "claude/rabat", sha('c'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ccc", edit("Policz rabat 10%"))))
 	out, err = Generate(ctx, Request{ProjectID: id, TaskID: task.Value("id"), Actor: "Claude"}, false)
 	if err != nil {
