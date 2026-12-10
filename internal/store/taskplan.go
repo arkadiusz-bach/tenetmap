@@ -1,0 +1,177 @@
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+)
+
+// The plan of a task (TEN-72): a draft of the plan or the model sent for a task stays pinned to it once approved,
+// "Planned · task", until the task closes. Code for it on the task's branch shows as "In the code · branch" (the
+// task's logic, TaskLogic); the merge brings it into main, which writes itself; a canceled task takes its plan back.
+
+// TaskPlan is whether a draft is a task's plan: sent for a task, not generated from code.
+func TaskPlan(item py.Dict) bool {
+	return item.Value("logic_source") == nil && py.Truthy(item.Value("task_id"))
+}
+
+// taskOpen is whether a task of the map is still open: not done, canceled or deleted.
+func taskOpen(ctx context.Context, data py.Dict, id any) bool {
+	t, err := Task(ctx, data, id)
+	return err == nil && t != nil && !TaskClosed(t.Value("status")) && !py.Truthy(t.Value("deleted_at"))
+}
+
+// PinnedPlans are the approved plans of the open tasks among the drafts, newest first.
+func PinnedPlans(ctx context.Context, data py.Dict, all []any) []py.Dict {
+	var out []py.Dict
+	for _, p := range Dicts(all) {
+		if p.Value("status") == "approved" && TaskPlan(p) && taskOpen(ctx, data, p.Value("task_id")) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// PlanLogic is the logic a task's plan gives a scenario, when it changes it: the scenario's logic after the draft.
+func PlanLogic(p py.Dict, scenario string) (any, bool) {
+	for _, c := range Dicts(List(p, "changes")) {
+		if Str(c, "kind") != "node" || Str(c, "id") != "w-"+scenario {
+			continue
+		}
+		logicOf := func(key string) any {
+			node, _ := c.Value(key).(py.Dict)
+			if node == nil {
+				return nil
+			}
+			unit, _ := node.Value("unit").(py.Dict)
+			if unit == nil {
+				return nil
+			}
+			return unit.Value("logic")
+		}
+		after := logicOf("after")
+		if after == nil || sameJSON(logicOf("before"), after) {
+			return nil, false
+		}
+		return ojson.Clone(after), true
+	}
+	return nil, false
+}
+
+// PlanScenarios are the scenarios whose logic a task's plan changes.
+func PlanScenarios(p py.Dict) []string {
+	var out []string
+	for _, c := range Dicts(List(p, "changes")) {
+		id := Str(c, "id")
+		if Str(c, "kind") == "node" && strings.HasPrefix(id, "w-") {
+			if _, ok := PlanLogic(p, strings.TrimPrefix(id, "w-")); ok {
+				out = append(out, strings.TrimPrefix(id, "w-"))
+			}
+		}
+	}
+	return out
+}
+
+// revertChanges is the map as it was before a draft's changes, where they still stand: each element the draft
+// changed that is now as the draft left it goes back to how it was before. It returns the map so turned back and the
+// operations that turn it back; an element someone changed since keeps its newer state.
+func revertChanges(ctx context.Context, data py.Dict, changes []py.Dict) (py.Dict, []any) {
+	base := CopyDict(data)
+	var adds, updates, removes []any
+	tables := map[string]py.Dict{}
+	fields := map[string]string{"node": "nodes", "edge": "edges"}
+	for kind, field := range fields {
+		tables[kind] = Index(List(base, field))
+	}
+	for _, c := range changes {
+		kind := Str(c, "kind")
+		table := tables[kind]
+		if table == nil {
+			continue // a task's anchors are not part of the plan
+		}
+		id := Str(c, "id")
+		before, _ := c.Value("before").(py.Dict)
+		after, _ := c.Value("after").(py.Dict)
+		var now py.Dict
+		if Has(table, id) {
+			now = Item(table, id)
+		}
+		if !sameJSON(now, after) {
+			continue
+		}
+		values := func() py.Dict {
+			out := py.NewDict()
+			allowed := allowedFields(kind)
+			for _, k := range before.Keys() {
+				if k != "id" && allowed[k] {
+					out.Set(k, ojson.Clone(before.Value(k)))
+				}
+			}
+			if now != nil {
+				for _, k := range now.Keys() {
+					if k != "id" && allowed[k] && !Has(before, k) {
+						out.Set(k, nil)
+					}
+				}
+			}
+			return out
+		}
+		switch {
+		case before == nil:
+			table.Delete(id)
+			removes = append([]any{py.NewDict("op", "remove", "kind", kind, "id", id)}, removes...)
+		case now == nil:
+			table.Set(id, ojson.Clone(before))
+			adds = append(adds, py.NewDict("op", "add", "kind", kind, "id", id, "values", values()))
+		default:
+			updates = append(updates, py.NewDict("op", "update", "kind", kind, "id", id, "values", values()))
+			table.Set(id, ojson.Clone(before))
+		}
+	}
+	for kind, field := range fields {
+		list := []any{}
+		for _, k := range tables[kind].Keys() {
+			list = append(list, tables[kind].Value(k))
+		}
+		base.Set(field, list)
+	}
+	ops := append(append(adds, updates...), removes...)
+	return base, ops
+}
+
+// RevertTaskPlans takes back the approved plans of a canceled task, newest first, where they still stand: a draft
+// approved at once in the server's name, so the history keeps it. It names the drafts it took back.
+func RevertTaskPlans(ctx context.Context, projectID string, taskID any, actor string) ([]string, error) {
+	all, err := Proposals(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var done []string
+	for _, p := range Dicts(all) {
+		if p.Value("status") != "approved" || !TaskPlan(p) || !py.Equal(p.Value("task_id"), taskID) {
+			continue
+		}
+		data, err := MapData(ctx, projectID)
+		if err != nil {
+			return done, err
+		}
+		_, ops := revertChanges(ctx, data, Dicts(List(p, "changes")))
+		if len(ops) == 0 {
+			continue
+		}
+		reason := t(ctx, "The plan of the canceled task {task} taken back: {reason}", i18n.P{"task": taskID, "reason": p.Value("reason")})
+		draft, err := Propose(ctx, projectID, data.Value("revision"), ops, actor, reason, ProposeArgs{})
+		if err != nil {
+			return done, err
+		}
+		if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
+			t(ctx, "The task was canceled, so its plan is taken back."), true); err != nil {
+			return done, err
+		}
+		done = append(done, Str(p, "id"))
+	}
+	return done, nil
+}

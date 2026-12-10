@@ -2,6 +2,8 @@ package team
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -944,6 +946,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 			return nil, err
 		}
 	}
+	canceled := false
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
@@ -1007,6 +1010,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 					fields = append(fields, "reason", reason)
 				}
 				store.History(data, "task_canceled", actor, fields...)
+				canceled = true
 			default:
 				if target == "in_progress" {
 					if !py.Truthy(task.Value("owner")) {
@@ -1035,6 +1039,12 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 		result = task
 		return store.Save(tx, data)
 	})
+	if err == nil && canceled {
+		// a canceled task takes its plan back: what it planned will not be built (TEN-72)
+		if _, rerr := store.RevertTaskPlans(ctx, projectID, result.Value("id"), "Tenetmap"); rerr != nil {
+			fmt.Fprintf(os.Stderr, "taking back the plan of the canceled task %v: %v\n", result.Value("id"), rerr)
+		}
+	}
 	return result, err
 }
 

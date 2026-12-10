@@ -85,10 +85,12 @@ function useDraftUnits(pid, d) {
     if (!pid || !d) return undefined;
     let current = true;
     const q = new URLSearchParams({ draft: d.id, version: String(d.version) });
-    api(unitsURL(pid) + '?' + q).then((out) => current && setRead({ key, units: out.units }), () => current && setRead({ key, units: null }));
+    api(unitsURL(pid) + '?' + q).then((out) => current && setRead({ key, units: out.units, base: out.base_units || null }),
+      () => current && setRead({ key, units: null, base: null }));
     return () => { current = false; };
   }, [pid, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return read?.key === key ? read.units : null;
+  // a task's plan approved already stands in the map: it is laid over the map as it was before it (base)
+  return read?.key === key ? read : null;
 }
 
 function useAddressState() {
@@ -111,10 +113,11 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   const previewing = Boolean(draft && draft.pid === pid);
   const byTask = draftsByTask(useDrafts(pid));
   const taskDraft = !previewing && state.view !== 'logic' ? byTask.find((x) => x.task_id === state.tk)?.draft || null : null;
-  const draftUnits = useDraftUnits(pid, taskDraft);
-  const baseUnits = data?.units;
+  const draftRead = useDraftUnits(pid, taskDraft);
+  const draftUnits = draftRead?.units || null;
+  const baseUnits = draftRead?.base || data?.units;
   const overlay = useMemo(() => (draftUnits && baseUnits ? draftModel(baseUnits, draftUnits) : null), [baseUnits, draftUnits]);
-  const units = overlay ? overlay.units : baseUnits;
+  const units = overlay ? overlay.units : data?.units;
   const ix = useMemo(() => c4Index(units || {}), [units]);
   const baseIx = useMemo(() => (overlay ? c4Index(baseUnits || {}) : null), [overlay, baseUnits]);
   const scenarios = useMemo(() => (units?.scenarios || []).filter((s) => (s.steps || []).length), [units]);

@@ -2,6 +2,7 @@ package logicrepo
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,7 +20,12 @@ import (
 // logic_main keeps the newest logic of main of each project: the scenarios its code opens with their logic, and the
 // repositories, refs and commits it was read from. Like logic_runs it is made when it is first needed.
 const mainTable = `CREATE TABLE IF NOT EXISTS logic_main(
-    project_id TEXT PRIMARY KEY, logic TEXT NOT NULL, sources TEXT NOT NULL, created_at TEXT NOT NULL)`
+    project_id TEXT PRIMARY KEY, logic TEXT NOT NULL, sources TEXT NOT NULL, created_at TEXT NOT NULL,
+    pins TEXT NOT NULL DEFAULT '[]')`
+
+// pinsColumn adds to a logic_main made before it the tasks' plans main kept (pins), the drafts whose task closing
+// makes main write itself again.
+const pinsColumn = `ALTER TABLE logic_main ADD COLUMN pins TEXT NOT NULL DEFAULT '[]'`
 
 // mainBranch is whether a generation reads main: no task and no other ref.
 func mainBranch(r Request, task py.Dict) bool {
@@ -41,16 +47,27 @@ func codeScenarios(units py.Dict, res logicgen.Result) []string {
 	return out
 }
 
-// saveMain keeps the logic of main: each scenario the code opens with its logic as merged into the model.
-func saveMain(ctx context.Context, projectID string, merged py.Dict, scenarios []string, srcs []Source) error {
+// saveMain keeps the logic of main: each scenario the code opens with its logic as merged into the model, and the
+// tasks' plans it kept instead (pins).
+func saveMain(ctx context.Context, projectID string, merged py.Dict, scenarios []string, srcs []Source, pins []string) error {
 	logic := logicOf(merged, scenarios)
 	return store.Quiet(ctx, true, func(tx *store.Tx) error {
 		if _, err := tx.Exec(mainTable); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO logic_main(project_id,logic,sources,created_at) VALUES(?,?,?,?)
+		cols, err := store.Rows(tx, "SELECT name FROM pragma_table_info('logic_main') WHERE name='pins'")
+		if err != nil {
+			return err
+		}
+		if len(cols) == 0 {
+			if _, err := tx.Exec(pinsColumn); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(`INSERT INTO logic_main(project_id,logic,sources,created_at,pins) VALUES(?,?,?,?,?)
             ON CONFLICT(project_id) DO UPDATE SET logic=excluded.logic,sources=excluded.sources,
-            created_at=excluded.created_at`, projectID, store.JSON(logic), store.JSON(toAny(srcs)), store.Now())
+            created_at=excluded.created_at,pins=excluded.pins`, projectID, store.JSON(logic), store.JSON(toAny(srcs)),
+			store.Now(), store.JSON(toAny(pins)))
 		return err
 	})
 }
@@ -104,14 +121,22 @@ func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, src
 	return p != nil, nil
 }
 
-// keepPlanned puts back into the merged model the plan's logic of each scenario the code opens whose plan differs
-// from the logic main had before (a person approved a plan for it since) while main's code of it did not change
-// (no merge touched it yet), and names those scenarios. A merge that changes the scenario's code brings the code in:
-// the planned work came. Before the first logic of main nothing is kept: the plan was the code's then.
-func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, scenarios []string) ([]string, error) {
-	prev, err := store.MainLogic(ctx, projectID)
-	if err != nil || prev == nil {
-		return nil, err
+// keepPlanned puts back into the merged model the plan's logic of each scenario the code opens that an open task's
+// approved plan changes ("Planned · task"), and names those scenarios and the plans (pins). The plan waits for that
+// task's code: its merge closes the task, and main then writes itself without the pin; the merge of another task does
+// not take it away.
+func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, scenarios []string) ([]string, []string, error) {
+	all, err := store.Proposals(ctx, projectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	data, err := store.MapData(ctx, projectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pinned := store.PinnedPlans(ctx, data, all)
+	if len(pinned) == 0 {
+		return nil, nil, nil
 	}
 	planned := map[string]py.Dict{}
 	for _, s := range store.Dicts(store.List(plan, "scenarios")) {
@@ -121,19 +146,30 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 	for _, s := range store.Dicts(store.List(merged, "scenarios")) {
 		into[store.Str(s, "id")] = s
 	}
-	var kept []string
+	var kept, pins []string
+	seen := map[string]bool{}
 	for _, id := range scenarios {
-		was, ok := mainScenario(prev, id)
 		p, m := planned[id], into[id]
-		if !ok || p == nil || m == nil || p.Value("logic") == nil || py.Equal(p.Value("logic"), was) ||
-			!py.Equal(m.Value("logic"), was) {
+		if p == nil || m == nil || p.Value("logic") == nil {
 			continue
 		}
-		m.Set("logic", ojson.Clone(p.Value("logic")))
-		kept = append(kept, id)
+		for _, d := range pinned {
+			if _, ok := store.PlanLogic(d, id); !ok {
+				continue
+			}
+			if !py.Equal(p.Value("logic"), m.Value("logic")) && !seen[id] {
+				m.Set("logic", ojson.Clone(p.Value("logic")))
+				kept = append(kept, id)
+				seen[id] = true
+			}
+			if seen[id] {
+				pins = append(pins, store.Str(d, "id"))
+			}
+		}
 	}
 	sort.Strings(kept)
-	return kept, nil
+	sort.Strings(pins)
+	return kept, slices.Compact(pins), nil
 }
 
 // closeMainDrafts rejects the open drafts of main's logic made before main refreshed itself.

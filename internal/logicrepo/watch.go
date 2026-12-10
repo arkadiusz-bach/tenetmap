@@ -127,12 +127,19 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 			targets = append(targets, task)
 		}
 	}
+	released, err := releasedPins(ctx, projectID, data)
+	if err != nil {
+		return nil, err
+	}
 	for _, task := range targets {
 		var id any
 		if task != nil {
 			id = task.Value("id")
 		}
 		fresh, sig, err := upToDate(ctx, projectID, reader, heads, repos, task)
+		if task == nil && released && err == nil {
+			fresh, sig = false, "released" // a task whose plan main kept closed: main writes itself without it
+		}
 		if err != nil || fresh {
 			continue // a branch GitHub does not know (deleted after a merge) waits for the task to close
 		}
@@ -152,6 +159,25 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 		done = append(done, py.Str(or(id, "main")))
 	}
 	return done, nil
+}
+
+// releasedPins says whether a task's plan that main kept when it was last written (pins) belongs to a task that has
+// closed since: its code is merged (or it never will be), so main writes itself again without the plan.
+func releasedPins(ctx context.Context, projectID string, data py.Dict) (bool, error) {
+	main, err := MainLogic(ctx, projectID)
+	if err != nil || main == nil {
+		return false, err
+	}
+	for _, raw := range store.List(main, "pins") {
+		p, err := store.Proposal(ctx, raw, nil, false)
+		if err != nil {
+			continue // a draft gone with its project
+		}
+		if t, err := store.Task(ctx, data, p.Value("task_id")); err != nil || !open(t) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func or(v, def any) any {

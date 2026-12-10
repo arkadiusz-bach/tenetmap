@@ -222,7 +222,7 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 	drafts := []any{}
 	for _, p := range Dicts(all) {
 		// a task's logic approved for the merge stays with the task until it closes, as in the view Code
-		waiting := p.Value("status") == "approved" && TaskLogic(p) && p.Value("logic_ref") == nil
+		waiting := p.Value("status") == "approved" && (TaskLogic(p) && p.Value("logic_ref") == nil || TaskPlan(p))
 		if waiting {
 			if t, err := Task(ctx, data, p.Value("task_id")); err != nil || t == nil || TaskClosed(t.Value("status")) || py.Truthy(t.Value("deleted_at")) {
 				waiting = false
@@ -237,9 +237,19 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 		}
 		changes := Dicts(List(full, "changes"))
 		touched := systemChanges(data, withChanges(data, changes), changes)
+		pinned := full.Value("status") == "approved" && TaskPlan(full)
+		if pinned {
+			// a task's plan in the map already: its changes against the map before it
+			before, _ := revertChanges(ctx, data, changes)
+			touched = systemChanges(before, data, changes)
+		}
 		// a task's draft is decided in its window, so it is listed there even when it changes nothing of the System
 		if len(touched) > 0 || py.Truthy(full.Value("task_id")) {
-			drafts = append(drafts, draftSummary(full, touched, main))
+			summary := draftSummary(full, touched, main)
+			if pinned {
+				summary.Set("pinned", true) // "Planned · task" until the task closes
+			}
+			drafts = append(drafts, summary)
 		}
 	}
 	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "drafts", drafts), nil
@@ -262,6 +272,14 @@ func UnitsDraft(ctx context.Context, projectID string, proposalID, version any) 
 	changes := Dicts(List(p, "changes"))
 	proposed := withChanges(data, changes)
 	touched := systemChanges(data, proposed, changes)
+	// A task's plan approved already stands in the map: its changes are those against the map before it, which the
+	// map and the sequence lay it over (base_units), for as long as the task is open.
+	var before py.Dict
+	if p.Value("status") == "approved" && TaskPlan(p) {
+		before, _ = revertChanges(ctx, data, changes)
+		proposed = data
+		touched = systemChanges(before, data, changes)
+	}
 	latest, err := Proposal(ctx, proposalID, nil, false)
 	if err != nil {
 		return nil, err
@@ -283,8 +301,14 @@ func UnitsDraft(ctx context.Context, projectID string, proposalID, version any) 
 	summary.Set("versions", versions)
 	summary.Set("rule_changes", ojson.Clone(getOr(p, "rule_changes", []any{})))
 	summary.Set("other_changes", int64(len(changes)-len(touched)))
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "proposal", summary,
-		"changes", touched, "units", units), nil
+	out := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "proposal", summary,
+		"changes", touched, "units", units)
+	if before != nil {
+		if base := ElementsToUnits(List(before, "nodes"), List(before, "edges")); base != nil {
+			out.Set("base_units", base)
+		}
+	}
+	return out, nil
 }
 
 func cloneOrNil(d py.Dict) any {
@@ -522,7 +546,13 @@ func MainLogic(ctx context.Context, projectID string) (py.Dict, error) {
 		if err != nil {
 			return err
 		}
-		out = py.NewDict("logic", logic, "sources", sources, "created_at", row.Value("created_at"))
+		out = py.NewDict("logic", logic, "sources", sources, "created_at", row.Value("created_at"), "pins", []any{})
+		if raw := Str(row, "pins"); raw != "" {
+			// the tasks' plans main kept when it was written, which wait for their task to close
+			if pins, err := Load(raw); err == nil {
+				out.Set("pins", pins)
+			}
+		}
 		return nil
 	})
 	return out, err

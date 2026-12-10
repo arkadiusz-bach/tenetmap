@@ -18,6 +18,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
 const shopCode = "../../examples/sklep-testowy/kod"
@@ -419,38 +420,74 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	}
 }
 
-// A plan a person approved for a scenario main's code opens stays while main's code of it does not change, so
-// another push to main does not take the planned steps away; a merge that changes the scenario's code brings it in.
-func TestMainKeepsAPlanItsCodeDoesNotHaveYet(t *testing.T) {
+// A task's approved plan of a scenario main's code opens stays pinned to the task: a push to main, even the merge of
+// another task that changes the scenario's code, does not take it away; once the task closes, main writes itself
+// with the code. A canceled task takes its plan back.
+func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	ctx, id, f := setup(t)
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	units, _ := store.Units(ctx, id)
-	plan := store.CopyDict(units.Value("units").(py.Dict))
-	for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
-		if store.Str(sc, "id") == "zamowienie" {
-			logic := sc.Value("logic").(py.Dict)
-			nodes := append([]any{py.NewDict("t", "act", "in", store.Str(store.Dicts(store.List(logic, "nodes"))[0], "in"),
-				"l", "Planowany rabat")}, store.List(logic, "nodes")...)
-			logic.Set("nodes", nodes)
+	planFor := func(request, label string) py.Dict {
+		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
+			Anchors: []any{store.SystemRoot}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, _ := store.Units(ctx, id)
+		plan := store.CopyDict(units.Value("units").(py.Dict))
+		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+			if store.Str(sc, "id") == "zamowienie" {
+				logic := sc.Value("logic").(py.Dict)
+				nodes := append([]any{py.NewDict("t", "act", "in", store.Str(store.Dicts(store.List(logic, "nodes"))[0], "in"),
+					"l", label)}, store.List(logic, "nodes")...)
+				logic.Set("nodes", nodes)
+			}
+		}
+		answer, err := store.ProposeUnits(ctx, id, plan, "Claude", "Plan", units.Value("revision"), false,
+			store.ProposeArgs{TaskID: task.Value("id"), NeedTask: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := answer.Value("proposal").(py.Dict)
+		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	has := func(text string) bool {
+		u, _ := store.Units(ctx, id)
+		return strings.Contains(store.JSON(u.Value("units")), text)
+	}
+	task := planFor("r-plan", "Planowany rabat")
+	// the approved plan stays with its task, laid over the map as it was before it
+	listed, _ := store.UnitsDrafts(ctx, id)
+	var pinned py.Dict
+	for _, d := range store.Dicts(store.List(listed, "drafts")) {
+		if py.Equal(d.Value("task_id"), task.Value("id")) && d.Value("pinned") == true {
+			pinned = d
 		}
 	}
-	if _, err := store.ProposeUnits(ctx, id, plan, "Owner", "Plan", units.Value("revision"), true, store.ProposeArgs{}); err != nil {
-		t.Fatal(err)
+	if pinned == nil {
+		t.Fatalf("the approved plan left its task: %s", store.JSON(listed))
 	}
-	planned := func() bool {
-		u, _ := store.Units(ctx, id)
-		return strings.Contains(store.JSON(u.Value("units")), "Planowany rabat")
+	view, err := store.UnitsDraft(ctx, id, pinned.Value("id"), nil)
+	if err != nil || view.Value("base_units") == nil || strings.Contains(store.JSON(view.Value("base_units")), "Planowany rabat") ||
+		!strings.Contains(store.JSON(view.Value("units")), "Planowany rabat") || len(store.List(view, "changes")) == 0 {
+		t.Fatalf("the plan is not laid over the map before it: %v", err)
 	}
 	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", nil)))
 	out, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !planned() || store.JSON(out.Value("kept_plan")) != `["zamowienie"]` {
+	if !has("Planowany rabat") || store.JSON(out.Value("kept_plan")) != `["zamowienie"]` {
 		t.Fatalf("a push to main took the plan away: %s %v", store.JSON(out.Value("kept_plan")), out.Value("note"))
 	}
+	if main, _ := MainLogic(ctx, id); len(store.List(main, "pins")) != 1 {
+		t.Fatalf("main does not remember the plan it kept: %v", main)
+	}
+	// the merge of another task changes the scenario's code: the plan of the open task stays
 	edit := func(path, text string) string {
 		if path != "api/orders/service.go" {
 			return text
@@ -459,13 +496,32 @@ func TestMainKeepsAPlanItsCodeDoesNotHaveYet(t *testing.T) {
 		return text[:at] + "\t// @logic act \"Policz rabat\"\n\t_ = 0\n" + text[at:]
 	}
 	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
-	out, err = Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
-	if err != nil {
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	u, _ := store.Units(ctx, id)
-	if planned() || !strings.Contains(store.JSON(u.Value("units")), "Policz rabat") || out.Value("kept_plan") != nil {
-		t.Fatalf("the merge did not bring the code in: %s", store.JSON(out))
+	if !has("Planowany rabat") {
+		t.Fatal("the merge of another task took the plan away")
+	}
+	// the task closes: main writes itself with its code
+	if _, err := team.CloseTask(ctx, id, task.Value("id"), "Owner", "Scalone", nil); err != nil {
+		t.Fatal(err)
+	}
+	if out, err = Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if has("Planowany rabat") || !has("Policz rabat") || out.Value("kept_plan") != nil {
+		t.Fatalf("the closed task's plan stays: %s", store.JSON(out))
+	}
+	// a canceled task takes its plan back
+	other := planFor("r-other", "Rabat dla stałych klientów")
+	if !has("Rabat dla stałych klientów") {
+		t.Fatal("the approved plan is not in the plan")
+	}
+	if _, err := team.MoveTask(ctx, id, other.Value("id"), "Owner", "canceled", nil, "", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if has("Rabat dla stałych klientów") || !has("Policz rabat") {
+		t.Fatal("the canceled task's plan was not taken back")
 	}
 }
 
