@@ -1745,6 +1745,15 @@ dialog.sys-edit p.sys-err {
 .tld-note {
   margin: 6px 0 0;
 }
+/* the short ID of a draft or a proposal, the one agents name it by */
+.tld-id {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
 .tld .sys-changes {
   margin-top: 8px;
   font-size: 12px;

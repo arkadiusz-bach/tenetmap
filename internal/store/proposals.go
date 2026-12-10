@@ -379,10 +379,10 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 	return result, err
 }
 
-// TaskLogic is whether a draft is a task's logic generated from its branch (logic_generate with task_id), which is
-// approved for the merge and decided in the task's window.
+// TaskLogic is whether a draft is a task's logic generated from a branch (logic_generate with task_id), which is
+// approved for the merge and decided in the task's window: the plan takes logic only from main's code.
 func TaskLogic(item py.Dict) bool {
-	return item.Value("logic_source") != nil && item.Value("logic_ref") == nil && py.Truthy(item.Value("task_id"))
+	return item.Value("logic_source") != nil && py.Truthy(item.Value("task_id"))
 }
 
 // draftTask is the task a draft belongs to: the one given (TaskID, or task_id among the fields), else the task of

@@ -40,6 +40,7 @@ function Proposal({ proposal, task, cycles, busy, request }) {
     <div className={'tp' + (stale.length ? ' stale' : '')}>
       <div className="tp-head">
         <b>{t('{name} proposes a change', { name: proposal.author })}</b>
+        <code className="tld-id" title={t('The ID of the proposal, as agents name it')}>{proposal.id}</code>
         <small className="muted">{new Date(proposal.time).toLocaleString(language)}</small>
       </div>
       {proposal.reason && <p className="tp-reason">{proposal.reason}</p>}

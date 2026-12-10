@@ -184,7 +184,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 func liveTaskDrafts(ctx context.Context, data py.Dict, all []any) []py.Dict {
 	var out []py.Dict
 	for _, p := range store.Dicts(all) {
-		if !store.TaskLogic(p) {
+		if !store.TaskLogic(p) || p.Value("logic_ref") != nil {
 			continue
 		}
 		switch py.Str(p.Value("status")) {

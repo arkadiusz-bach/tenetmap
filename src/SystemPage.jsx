@@ -132,8 +132,16 @@ export function refreshDrafts(pid) {
 export function taskLogicDraft(list, taskId) {
   return (list || []).find((d) => d.logic_source && !d.logic_ref && d.task_id != null && String(d.task_id) === String(taskId)) || null;
 }
-/** Whether a draft is a task's logic, which is decided in the task's window and has no page of its own. */
-export const inTask = (p) => Boolean(p?.logic_source && !p.logic_ref && p.task_id != null);
+/** The open drafts of a task (TEN-72): its logic from the branch first, then those of the plan, the model and the assumptions. */
+export function taskDrafts(list, taskId) {
+  const own = (list || []).filter((d) => d.task_id != null && String(d.task_id) === String(taskId));
+  const logic = taskLogicDraft(own, taskId);
+  return logic ? [logic, ...own.filter((d) => d !== logic)] : own;
+}
+/** Whether a draft belongs to a task, which decides it in its window (assumption z-plan-z-zadania). */
+export const inTask = (p) => Boolean(p && p.task_id != null && p.task_id !== '');
+/** The short ID of a draft or a proposal, the one agents use too: its first eight characters. */
+export const shortId = (id) => String(id || '').slice(0, 8);
 const taskHref = (pid, taskId) => '/?' + new URLSearchParams({ project: pid, page: 'board', task: String(taskId) });
 export function useDrafts(pid) {
   const [, tick] = useState(0);
@@ -1836,12 +1844,19 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
 }
 
 /**
- * A task's draft of logic in the task's window (TEN-72): what the code of its branch changes in the System, with the
- * links to the view Code, and the decision once the task waits for review. Before that the draft is a preview that
- * the server refreshes after each push. Nothing without an open draft of the task.
+ * The drafts of a task in the task's window (TEN-72, assumption z-plan-z-zadania): each with its short ID, what it
+ * changes and the decision. The logic of the branch is a preview the server refreshes after each push until the task
+ * waits for review; approving it changes nothing before the merge. A draft of the plan, the model or the assumptions
+ * is decided at once. Nothing without an open draft of the task.
  */
-export function TaskLogicDraft({ pid, task }) {
-  const found = taskLogicDraft(useDrafts(pid), task.id);
+export function TaskDrafts({ pid, task }) {
+  const list = taskDrafts(useDrafts(pid), task.id);
+  if (!list.length) return null;
+  return <>{list.map((d) => <TaskDraft key={d.id} pid={pid} task={task} found={d} />)}</>;
+}
+
+/** One draft of a task: its logic from the branch, or a draft of the plan, the model or the assumptions. */
+export function TaskDraft({ pid, task, found }) {
   const [version, setVersion] = useState(null);
   const [read, setRead] = useState(null);
   const [again, setAgain] = useState(0);
@@ -1858,21 +1873,28 @@ export function TaskLogicDraft({ pid, task }) {
   }, [pid, id, version, found?.version, again]);
   if (!found) return null;
   const data = read?.data?.proposal?.id === id ? read.data : null;
-  const decidable = task.status === 'review' || task.status === 'done' || task.status === 'canceled';
+  const logic = Boolean(found.logic_source);
+  const decidable = !logic || task.status === 'review' || task.status === 'done' || task.status === 'canceled';
   // the nodes of the Logic it adds, changes and removes, as the task's card counts them
   const counts = { added: 0, changed: 0, removed: 0 };
   for (const sc of found.scenarios || []) for (const k of Object.keys(counts)) counts[k] += sc[k] || 0;
   return (
-    <section className="tld" aria-label={t('Change of the Logic')}>
+    <section className="tld" aria-label={logic ? t('Change of the Logic') : t('Draft of the task')}>
       <div className="tld-head">
-        <h4><GitPullRequest size={14} aria-hidden="true" /> {t('Change of the Logic from the branch')}</h4>
-        {counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
-        {counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
-        {counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}
-        <span className="sys-draft-meta">{t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
+        <h4>
+          <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : found.reason}
+          {' '}<code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(id)}</code>
+        </h4>
+        {logic && counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
+        {logic && counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
+        {logic && counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}
+        <span className="sys-draft-meta">{found.author} · {t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
       </div>
-      {!decidable && (
+      {logic && !decidable && (
         <p className="tld-note muted">{t('A preview: the server refreshes it after each push. You decide it once the task waits for review.')}</p>
+      )}
+      {logic && decidable && (
+        <p className="tld-note muted">{t('Approving it changes nothing now: the plan takes the logic from main after the merge.')}</p>
       )}
       {read?.error && <p className="sys-err">{read.error}</p>}
       {data && <DraftChanges ix={indexUnits(data.units || {})} changes={data.changes || []} pid={pid} proposal={data.proposal} />}
@@ -1981,10 +2003,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
   const ctx = { sel, select: setSel, open: go, tasks, width, work, lit, marks };
   const canEdit = Boolean(project?.id === pid && project.nodes && !data.proposal && data.source === 'map');
+  // A saved draft belongs to a task, which decides it: its window opens (assumption z-plan-z-zadania).
   const editDraft = (d) => {
     setEdit(null);
     forgetUnits(pid);
-    setDraft({ pid, id: d.id, version: null });
+    const owner = (tasks || []).find((x) => String(x.id) === String(d.task_id));
+    if (owner && onOpenTask) onOpenTask(owner);
+    else setDraft({ pid, id: d.id, version: null });
   };
   // Without a model yet the project starts with three cards (T-23); its drafts, history and assumptions stay reachable.
   if (!ix.services.length && route !== 'proposals' && route !== 'history' && route !== 'assumptions')
@@ -1995,7 +2020,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           onAddAssumption={canEdit ? () => setEdit({ kind: 'assumption', node: null }) : null}
           draftBar={data.proposal && route !== 'proposals' ? <DraftPreviewLabel pid={pid} data={data} setDraft={setDraft} /> : null} />
         {edit?.kind === 'assumption' && (
-          <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+          <AssumptionEditor project={project} tasks={tasks} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
         )}
       </>
     );
@@ -2269,7 +2294,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       title: t('Draft: {reason}', { reason: p.reason }),
       lead: (
         <span className="sys-draft-head">
-          {t('This draft is the logic of task {task}: it is decided in the window of the task.', { task: p.task_id })}
+          <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
+          {t('This draft belongs to task {task}: it is decided in the window of the task.', { task: p.task_id })}
           {onOpenTask && (
             <button type="button" className="btn small primary" onClick={() => { setDraft(null); onOpenTask(owner); }}>
               {t('Open the task')}
@@ -2287,6 +2313,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           <button type="button" className="btn small" onClick={() => (onNavigate ? onNavigate('inbox', { kind: 'draft' }) : setDraft(null))}>
             ← {t('Drafts in the Inbox')}
           </button>
+          <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
           {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
           {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
           {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
@@ -2327,7 +2354,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
                   if (owner && onOpenTask) onOpenTask(owner);
                   else setDraft({ pid, id: d.id, version: null });
                 }}>
-                  <td>{d.reason}<small className="sys-where">{t('Version {version}', { version: d.version })}</small></td>
+                  <td>{d.reason}<small className="sys-where"><code>{shortId(d.id)}</code> · {t('Version {version}', { version: d.version })}</small></td>
                   <td>{d.author}</td>
                   <td className="num">{d.changes}</td>
                   <td><span className={'sys-status s-' + d.status}>{STATUS_NAMES[d.status] || d.status}</span></td>
@@ -2507,13 +2534,13 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           onEditFields={canEdit ? (address) => setEdit({ kind: 'fields', address }) : null} />
       )}
       {edit?.kind === 'assumption' && (
-        <AssumptionEditor project={project} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
+        <AssumptionEditor project={project} tasks={tasks} node={edit.node} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       {edit?.kind === 'element' && (
-        <ElementAssumptionsEditor project={project} address={edit.address} title={edit.title} onDraft={editDraft} onClose={() => setEdit(null)} />
+        <ElementAssumptionsEditor project={project} tasks={tasks} address={edit.address} title={edit.title} onDraft={editDraft} onClose={() => setEdit(null)} />
       )}
       {edit?.kind === 'fields' && (
-        <ElementFieldsEditor pid={pid} ix={ix} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}
+        <ElementFieldsEditor pid={pid} ix={ix} tasks={tasks} revision={data.revision} address={edit.address} onDraft={editDraft} onClose={() => setEdit(null)}
           onReload={() => { setEdit(null); forgetUnits(pid); }} />
       )}
       <StepWindow title={pg.stepsTitle} steps={pg.steps} sel={sel} win={win} setWin={setWin}

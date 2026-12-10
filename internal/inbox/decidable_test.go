@@ -28,10 +28,11 @@ func TestDraftOfLogicWaitsForTheReviewOfItsTask(t *testing.T) {
 	}
 }
 
-// The logic of a task's branch is decided in the task's window: its item says so (in_task), so it opens the task; the
-// logic of another ref, or a draft without a task, keeps its own page (TEN-72).
-func TestDraftOfATasksLogicOpensTheTask(t *testing.T) {
-	p := project{id: "p", data: py.NewDict("tasks", []any{py.NewDict("id", "T-2", "label", "Rabat", "status", "review")})}
+// Every draft of a task is decided in the task's window: its item says so (in_task), so it opens the task; a draft
+// without a task, or of a task that is gone, keeps its own page (TEN-72, assumption z-plan-z-zadania).
+func TestDraftOfATaskOpensTheTask(t *testing.T) {
+	p := project{id: "p", data: py.NewDict("tasks", []any{py.NewDict("id", "T-2", "label", "Rabat", "status", "review"),
+		py.NewDict("id", "T-4", "label", "Usunięte", "status", "todo", "deleted_at", "2026-12-10")})}
 	in := func(row py.Dict) bool {
 		facts := draftFacts(row, p)
 		for i := 0; i+1 < len(facts); i += 2 {
@@ -44,13 +45,44 @@ func TestDraftOfATasksLogicOpensTheTask(t *testing.T) {
 	if !in(py.NewDict("logic", int64(1), "logic_ref", int64(0), "task_id", "T-2")) {
 		t.Error("the logic of a task's branch is decided in the task")
 	}
-	if in(py.NewDict("logic", int64(1), "logic_ref", int64(1), "task_id", "T-2")) {
-		t.Error("the logic of another ref has its own page")
+	if !in(py.NewDict("logic", int64(0), "task_id", "T-2")) {
+		t.Error("a draft of the plan of a task is decided in the task")
 	}
-	if in(py.NewDict("logic", int64(0), "task_id", "T-2")) || in(py.NewDict("logic", int64(1), "task_id", nil)) {
-		t.Error("an element change or main's logic has its own page")
+	if in(py.NewDict("logic", int64(1), "task_id", nil)) || in(py.NewDict("logic", int64(0), "task_id", nil)) {
+		t.Error("a draft without a task has its own page")
 	}
-	if in(py.NewDict("logic", int64(1), "logic_ref", int64(0), "task_id", "T-9")) {
-		t.Error("the logic of a task that is gone keeps its own page, to be decided there")
+	if in(py.NewDict("logic", int64(1), "task_id", "T-9")) || in(py.NewDict("logic", int64(0), "task_id", "T-4")) {
+		t.Error("the draft of a task that is gone keeps its own page, to be decided there")
+	}
+}
+
+// One entry for a task: its drafts go into the entry of its result when the result waits for review (TEN-72).
+func TestTheDraftsOfATaskInReviewJoinItsResult(t *testing.T) {
+	tasks := []any{py.NewDict("id", "T-2", "label", "Rabat", "status", "review"),
+		py.NewDict("id", "T-3", "label", "Kod", "status", "in_progress")}
+	p := project{id: "p", row: py.NewDict("name", "Sklep"), data: py.NewDict("tasks", tasks)}
+	drafts := []py.Dict{
+		py.NewDict("project_id", "p", "id", "d1", "reason", "Logika", "logic", int64(1), "task_id", "T-2", "changes", int64(1)),
+		py.NewDict("project_id", "p", "id", "d2", "reason", "Plan", "logic", int64(0), "task_id", "T-3", "changes", int64(1)),
+		py.NewDict("project_id", "p", "id", "d3", "reason", "Bez zadania", "logic", int64(0), "changes", int64(1)),
+	}
+	items, counts := waitingItems([]project{p}, drafts, "")
+	kinds := map[string]py.Dict{}
+	for _, it := range items {
+		d := it.(py.Dict)
+		kinds[py.Str(d.Value("kind"))+":"+py.Str(d.Value("id"))] = d
+	}
+	if _, ok := kinds["draft:d1"]; ok {
+		t.Error("the draft of a task in review is an entry of its own")
+	}
+	result := kinds["result:T-2"]
+	if result == nil || len(anyList(result.Value("drafts"))) != 1 {
+		t.Fatalf("the result does not carry its draft: %v", items)
+	}
+	if kinds["draft:d2"] == nil || kinds["draft:d3"] == nil {
+		t.Errorf("the other drafts are gone: %v", items)
+	}
+	if n, _ := counts.Value("p").(int64); n != int64(len(items)) {
+		t.Errorf("count %d for %d entries", n, len(items))
 	}
 }

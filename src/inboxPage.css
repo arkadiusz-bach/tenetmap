@@ -68,6 +68,10 @@
 .inbox-main small {
   color: var(--muted);
 }
+/* the short ID of a draft or a proposal, the one agents name it by */
+.inbox-id {
+  font-size: 11px;
+}
 .inbox-actions {
   flex: none;
   display: flex;

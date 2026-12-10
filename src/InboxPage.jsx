@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { CircleHelp, FilePen, GitPullRequest, ListChecks, ListFilter, Send, X } from 'lucide-react';
-import { t } from './i18n.mjs';
+import { t, tn } from './i18n.mjs';
 import { draftKindText, draftOfTask, inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
@@ -95,8 +95,17 @@ function InboxRow({ item, busy, request, onOpen }) {
           {item.actor ? ' · ' + item.actor : ''}
           {item.project_name ? ' · ' + item.project_name : ''}
           {item.at ? ' · ' + inboxTime(item.at) : ''}
+          {(item.kind === 'draft' || item.kind === 'task_change') && (
+            <>{' · '}<code className="inbox-id" title={t('The ID, as agents name it')}>{item.kind === 'draft' ? String(item.id).slice(0, 8) : item.id}</code></>
+          )}
         </small>
         {item.kind === 'draft' && <DraftFacts item={item} />}
+        {item.kind === 'result' && item.drafts?.length > 0 && (
+          <small className="inbox-drafts">
+            {tn('With {count} draft to decide in the task:', 'With {count} drafts to decide in the task:', item.drafts.length)}
+            {item.drafts.map((d) => <React.Fragment key={d.id}>{' '}<code className="inbox-id">{String(d.id).slice(0, 8)}</code></React.Fragment>)}
+          </small>
+        )}
         {answer !== null && (
           <form className="inbox-answer" onSubmit={(e) => {
             e.preventDefault();

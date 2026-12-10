@@ -194,7 +194,34 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 			}
 		}
 	}
-	return items, counts
+	return foldDrafts(items, counts)
+}
+
+// foldDrafts keeps one entry for a task (TEN-72): the drafts of a task whose result waits for review are decided in
+// the same window, so they go into the entry of the result as drafts [{id, draft_kinds}] instead of entries of their own.
+func foldDrafts(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
+	results := map[string]py.Dict{}
+	key := func(item py.Dict) string { return store.Str(item, "project_id") + "\x00" + py.Str(item.Value("task_id")) }
+	for _, it := range store.Dicts(items) {
+		if it.Value("kind") == "result" {
+			results[key(it)] = it
+		}
+	}
+	out := []any{}
+	for _, it := range store.Dicts(items) {
+		if it.Value("kind") == "draft" && it.Value("in_task") == true {
+			if r := results[key(it)]; r != nil {
+				r.Set("drafts", append(anyList(r.Value("drafts")), py.NewDict("id", it.Value("id"),
+					"draft_kinds", it.Value("draft_kinds"))))
+				pid := store.Str(it, "project_id")
+				n, _ := counts.Value(pid).(int64)
+				counts.Set(pid, n-1)
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out, counts
 }
 
 func anyList(v any) []any {
@@ -373,8 +400,8 @@ func draftFacts(row py.Dict, p project) []any {
 		for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
 			if py.Equal(t.Value("id"), task) {
 				out = append(out, "task_label", taskLabel(t))
-				if logic && !py.Truthy(row.Value("logic_ref")) && !py.Truthy(t.Value("deleted_at")) {
-					// the logic of the task's branch: decided in the task's window (TEN-72)
+				if !py.Truthy(t.Value("deleted_at")) {
+					// every draft of a task is decided in the task's window (TEN-72, assumption z-plan-z-zadania)
 					out = append(out, "in_task", true)
 				}
 				break
