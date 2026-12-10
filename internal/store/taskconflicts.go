@@ -154,7 +154,14 @@ func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map
 			}
 			var touches map[string]LogicTouch
 			if code {
-				touches = LogicTouches(before, after)
+				// the branch counted from the main it started from, named as on main now
+				base := before
+				if b, _ := p.Value("logic_base").(py.Dict); b != nil {
+					if v, ok := b.Get(scenario); ok && v != nil {
+						base = v
+					}
+				}
+				touches = TouchesOnto(before, base, after)
 			} else {
 				m, _ := mainLogic(scenario)
 				touches = TouchesOnto(m, before, after) // a plan made on other plans, named as on main's code

@@ -386,8 +386,17 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 		opts.Fields.Set("logic_ref", strings.Trim(py.Str(or(r.Repo, ""))+"@"+py.Str(or(r.Ref, "")), "@"))
 	} else if p, err := openLogicDraft(ctx, r.ProjectID, target); err != nil {
 		return nil, err
-	} else if p != nil {
-		opts.ProposalID, opts.ExpectedVersion = p.Value("id"), p.Value("version")
+	} else {
+		if p != nil {
+			opts.ProposalID, opts.ExpectedVersion = p.Value("id"), p.Value("version")
+		}
+		if task != nil {
+			base, err := branchBase(ctx, r.ProjectID, p, merged, changed)
+			if err != nil {
+				return nil, err
+			}
+			opts.Fields.Set("logic_base", base)
+		}
 	}
 	var refs []string
 	for _, s := range srcs {
@@ -405,6 +414,41 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 	}
 	p, _ := answer.Value("proposal").(py.Dict)
 	return p, nil
+}
+
+// branchBase is the logic of main a task's branch started from, by scenario, which the places the branch changes are
+// counted from (TEN-103): as a pull request is compared with its merge base, not with main as it is now, so that what
+// main got since is not taken for a change of the branch. It is main's logic at the branch's first draft, and main's
+// logic now once the branch has all main changed since (it was merged with main or rebased on it).
+func branchBase(ctx context.Context, projectID string, draft py.Dict, merged py.Dict, changed []string) (py.Dict, error) {
+	main, err := store.MainLogic(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var old py.Dict
+	if draft != nil {
+		old, _ = draft.Value("logic_base").(py.Dict)
+	}
+	branch := logicOf(merged, changed)
+	out := ojson.NewObject()
+	for _, id := range changed {
+		now, has := mainScenario(main, id)
+		if !has {
+			continue
+		}
+		base := now
+		if old != nil {
+			if was, ok := old.Get(id); ok && was != nil && !store.SameLogic(was, now) {
+				mine, _ := branch.Get(id)
+				// the branch keeps its first base until it holds what main changed since
+				if got, conflicts := store.MergeLogic(was, mine, now); len(conflicts) > 0 || !store.SameLogic(got, mine) {
+					base = ojson.Clone(was)
+				}
+			}
+		}
+		out.Set(id, base)
+	}
+	return out, nil
 }
 
 // openLogicDraft is the newest open (pending, or sent back for changes) draft of logic_generate for a task (nil: for main), nil without one.

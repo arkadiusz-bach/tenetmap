@@ -388,3 +388,62 @@ func TestStackedPlansMeetEachOtherNotMain(t *testing.T) {
 		t.Fatalf("plans that moved conflict with main: %s", store.JSON(work))
 	}
 }
+
+// A branch is counted from the main it started from: a merge of a third task to main is no change of two branches
+// that do not have it yet, so it makes no conflict between them; a branch that took main's change counts from it.
+func TestBranchesCountFromTheirBase(t *testing.T) {
+	ctx, id, f := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	before := func(at, line string) func(string, string) string {
+		return func(path, text string) string {
+			if path != "api/orders/service.go" {
+				return text
+			}
+			i := strings.Index(text, at)
+			return text[:i] + line + text[i:]
+		}
+	}
+	both := func(a, b func(string, string) string) func(string, string) string {
+		return func(path, text string) string { return b(path, a(path, text)) }
+	}
+	cart := before("\t// @logic call \"Wczytaj koszyk\"", "\t// @logic act \"Policz rabat\"\n\t_ = 0\n")
+	pay := before("\t// @logic call \"Rozpocznij płatność\"", "\t// @logic act \"Zapisz w logu\"\n\t_ = 0\n")
+	addr := before("\t// @logic loop \"dla każdej pozycji koszyka\"", "\t// @logic act \"Sprawdź adres\"\n\t_ = 0\n")
+	branch := func(request, ref string, c byte, edit func(string, string) string) py.Dict {
+		task, err := store.CreateTask(ctx, id, nil, ref, "Claude", store.NewTask{RequestID: request,
+			Anchors: []any{store.SystemRoot}, Code: store.CodeGiven{Branch: ref}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.add("anna/sklep", ref, sha(c), tarball(t, dirEntries(t, shopCode, "anna-sklep-"+string(c), edit)))
+		if _, err := Generate(ctx, Request{ProjectID: id, TaskID: task.Value("id"), Actor: "Claude"}, false); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	a := branch("r-a", "claude/a", 'b', cart)
+	branch("r-b", "claude/b", 'c', pay)
+	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", addr)))
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	work, _ := store.ProjectConflicts(ctx, id)
+	if strings.Contains(store.JSON(work), `"other":"`) {
+		t.Fatalf("main's change is taken for a change of both branches: %s", store.JSON(work))
+	}
+	// the branch merged with main: its next draft counts from main now, and still meets no one
+	f.add("anna/sklep", "claude/a", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", both(addr, cart))))
+	if _, err := Generate(ctx, Request{ProjectID: id, TaskID: a.Value("id"), Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	work, _ = store.ProjectConflicts(ctx, id)
+	if strings.Contains(store.JSON(work), `"other":"`) {
+		t.Fatalf("a branch merged with main conflicts: %s", store.JSON(work))
+	}
+	entry, _ := work.Value("tasks").(py.Dict).Value(py.Str(a.Value("id"))).(py.Dict)
+	if entry == nil || store.JSON(entry.Value("scenarios")) == "[]" {
+		t.Fatalf("the merged branch lost its change: %s", store.JSON(work))
+	}
+}
