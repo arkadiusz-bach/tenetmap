@@ -1992,27 +1992,27 @@
 }
 ### step 46
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — matches: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Assumptions of the element `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — matches: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Assumptions of the element `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
 }
 ### step 47
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nNo assumption matches the description. When the change concerns the rules of the product, look through the list with `get_rules`.\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nNo assumption matches the description. When the change concerns the rules of the product, look through the list with `get_rules`.\n"
 }
 ### step 48
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\n… (list shortened)\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\n… (list shortened)\n"
 }
 ### step 49
 {
- "ok": "# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — pasuje: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Założenia elementu `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — pasuje: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Założenia elementu `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
 }
 ### step 50
 {
- "ok": "# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nŻadne założenie nie pasuje do opisu. Gdy zmiana dotyczy zasad produktu, przejrzyj spis przez `get_rules`.\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nŻadne założenie nie pasuje do opisu. Gdy zmiana dotyczy zasad produktu, przejrzyj spis przez `get_rules`.\n"
 }
 ### step 51
 {
- "ok": "# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\n… (lista skrócona)\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\n… (lista skrócona)\n"
 }
 ### step 52
 {
@@ -3033,7 +3033,7 @@
 ### step 62
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 63
 {
@@ -16488,7 +16488,7 @@
 ### step 159
 {
  "error": "invalid",
- "message": "The successor of assumption a-free must be another assumption on the map, and “cart” is not one."
+ "message": "The successor of assumption a-free must be another assumption of the project, and “cart” is not one."
 }
 ### step 160
 {
@@ -17284,7 +17284,7 @@
 ### step 184
 {
  "error": "not_found",
- "message": "Map newq not found."
+ "message": "Project newq not found."
 }
 ### step 185
 {
@@ -20111,7 +20111,7 @@
 ### step 194
 {
  "error": "not_found",
- "message": "Map nope not found."
+ "message": "Project nope not found."
 }
 ### step 195
 {

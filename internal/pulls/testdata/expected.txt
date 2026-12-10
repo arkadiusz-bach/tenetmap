@@ -74,7 +74,7 @@
 ### step 5
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 6
 {
@@ -1679,7 +1679,7 @@
 ### step 44
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 45
 {

@@ -702,7 +702,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
                   </button>
                 ))
               ) : (
-                <span className="muted">{t('The task is not pinned to the map.')}</span>
+                <span className="muted">{t('The task is not pinned to the System.')}</span>
               )}
             </div>
           </div>
@@ -1219,7 +1219,7 @@ export function TaskEditor({ task, project, members, me, busy, returnTo, onSave,
           {t('System elements')}
           <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('System elements')}
             placeholder={t('Find a step or an arrow')} />
-          {!free && !form.anchors.length && <small className="muted">{t('A task needs at least one place on the map.')}</small>}
+          {!free && !form.anchors.length && <small className="muted">{t('A task needs at least one System element.')}</small>}
         </div>
         <div className="field">
           {t('Requires the tasks')}

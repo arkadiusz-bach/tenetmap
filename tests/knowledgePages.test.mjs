@@ -904,7 +904,7 @@ test('the reader opens a linked task or map element that exists, names an arrow 
   const gone = readerOf(loaded, { ...retries, taskId: 'T-99', elementId: 'n-gone' });
   assert.doesNotMatch(gone, /<button type="button" class="kb-linked"/, 'nothing gone opens');
   assert.match(gone, /<span class="kb-linked gone" title="This task no longer exists\."><svg[^>]*>.*?<\/svg><span class="kb-linked-id">T-99<\/span><\/span>/);
-  assert.match(gone, /<span class="kb-linked gone" title="This element is not on the current map\."><svg[^>]*>.*?<\/svg><span class="kb-linked-name">n-gone<\/span><\/span>/);
+  assert.match(gone, /<span class="kb-linked gone" title="This element is not in the current System\."><svg[^>]*>.*?<\/svg><span class="kb-linked-name">n-gone<\/span><\/span>/);
 });
 
 test('pinning a page is a key of the wiki of its own, apart from the Pin of the pull requests', () => {

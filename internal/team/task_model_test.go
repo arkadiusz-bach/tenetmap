@@ -403,7 +403,7 @@ func TestAFreeTaskGoesThroughTheWholeLifecycle(t *testing.T) {
 		t.Fatalf("a free task: %s", ojson.DumpsCompact(free))
 	}
 	_, err = AddTask(ctx, "orders", me, "Lost", []any{"nowhere"}, nil, nil)
-	wantError(t, err, apperr.Invalid, "These elements are not on the map: nowhere.")
+	wantError(t, err, apperr.Invalid, "These elements are not in the project: nowhere.")
 	must(EditTask(ctx, "orders", "t-retry", me, values("anchors", []any{}), nil))(t)
 
 	must(store.ClaimTask(ctx, "orders", id, "Codex"))(t)

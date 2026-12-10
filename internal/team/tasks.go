@@ -206,7 +206,7 @@ func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 		}
 	}
 	if len(unknown) > 0 {
-		return invalid(ctx, "These elements are not on the map: {ids}.", i18n.P{"ids": strings.Join(unknown, ", ")})
+		return invalid(ctx, "These elements are not in the project: {ids}.", i18n.P{"ids": strings.Join(unknown, ", ")})
 	}
 	return nil
 }

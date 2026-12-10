@@ -315,7 +315,7 @@
 ### step 1
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 2
 {
@@ -998,12 +998,12 @@
 ### step 25
 {
  "error": "invalid",
- "message": "The export file holds no project map."
+ "message": "The export file holds no project."
 }
 ### step 26
 {
  "error": "invalid",
- "message": "The export file holds no project map."
+ "message": "The export file holds no project."
 }
 ### step 27
 {

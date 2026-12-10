@@ -547,7 +547,7 @@ func CheckMarkdown(ctx context.Context, result py.Dict, url string, limit int) s
 		ids = append(ids, py.Str(rule.Value("id")))
 	}
 	lines := []string{
-		"# " + t(ctx, "Assumptions of the map this change may touch · revision {revision}", i18n.P{"revision": result.Value("revision")}),
+		"# " + t(ctx, "Assumptions this change may touch · revision {revision}", i18n.P{"revision": result.Value("revision")}),
 		"",
 		t(ctx, "This matches words; it does not judge compliance. Read the full text of these assumptions and check your "+
 			"plan against them: MCP `get_rules` with `ids` or `curl -s '{rules_url}'`. When the plan breaks an "+

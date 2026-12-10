@@ -3015,7 +3015,7 @@
 ### step 117
 {
  "error": "invalid",
- "message": "The map has changed. Refresh the view before you repeat the command."
+ "message": "The project has changed. Refresh the view before you repeat the command."
 }
 ### step 118
 {

@@ -927,7 +927,7 @@ function App() {
     if (!elementId) return;
     const route = elementRoute(publishedProject, elementId);
     if (route === null) {
-      msg(t('This element is not on the current map.'));
+      msg(t('This element is not in the current System.'));
       return;
     }
     setModal('');
@@ -1553,7 +1553,7 @@ function App() {
           )}
           {modal === 'delete-project' && (
             <>
-              <p>{t('This permanently deletes the map, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}</p>
+              <p>{t('This permanently deletes the System, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}</p>
               <form className="delete-project-form" onSubmit={(e) => { e.preventDefault(); if (deleteTyped === deleteTarget?.name) confirmDeleteProject(); }}>
                 <label className="field">
                   <span>{t('To confirm, type the name of the project:')} <b className="delete-confirm-name">{deleteTarget?.name}</b></span>
@@ -1634,7 +1634,7 @@ function App() {
                 <i />
                 Online
               </span>
-              <p>{t('Agents can read the shared map and send a draft for review.')}</p>
+              <p>{t('Agents can read the shared System and send a draft for review.')}</p>
               <label className="field">
                 Streamable HTTP
                 <input readOnly value={location.origin + '/mcp'} />

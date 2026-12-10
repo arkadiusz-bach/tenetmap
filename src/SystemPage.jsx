@@ -2240,7 +2240,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </div>
       ),
       steps: [],
-      page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the map.'), t('Page')),
+      page: listPage('assumptions', t('Assumptions'), t('The assumptions of the model on three levels. Binding assumptions of the project stay on the Assumptions page.'), t('Page')),
     };
   } else if (route === 'history') {
     pg = {

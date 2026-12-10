@@ -476,7 +476,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		return nil, keyError("base_revision")
 	}
 	if !py.Equal(project.Value("revision"), data.Value("base_revision")) {
-		return nil, apperr.Invalidf(i18n.T(ctx, "The map has changed. Refresh the view before you repeat the command."))
+		return nil, apperr.Invalidf(i18n.T(ctx, "The project has changed. Refresh the view before you repeat the command."))
 	}
 	var ops any
 	var err error

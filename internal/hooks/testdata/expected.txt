@@ -10,7 +10,7 @@
 ### step 2
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 3
 {
@@ -27,7 +27,7 @@
 ### step 4
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 5
 {
@@ -629,7 +629,7 @@
 }
 ### step 10
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji banku** (Założenia) — matches: autoryzację, płatności, kartą, banku\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Bank odpowiada w 30 sekund\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji banku** (Założenia) — matches: autoryzację, płatności, kartą, banku\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Bank odpowiada w 30 sekund\n"
 }
 ### step 11
 {
@@ -637,7 +637,7 @@
 }
 ### step 12
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-ship'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-ship` **Shipping waits for the payment** (Założenia) — matches: shipping, waits, payment, bank\n  > Fulfillment starts after the payment is accepted by the bank.\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-ship'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-ship` **Shipping waits for the payment** (Założenia) — matches: shipping, waits, payment, bank\n  > Fulfillment starts after the payment is accepted by the bank.\n"
 }
 ### step 13
 {
@@ -655,7 +655,7 @@
 }
 ### step 16
 {
- "ok": "Ta sesja nie dostała na starcie spisu wiążących założeń projektu z mapy, więc dostaje go teraz. Sprawdź z nimi dotychczasowy plan i zmiany, zanim przejdziesz dalej.\n\n# Założenia projektu „Order system” · Tenetmap, rewizja 2\n\nWiążących założeń: 2. Źródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nZanim zmienisz coś w obszarze grupy poniżej, przeczytaj pełną treść jej założeń: MCP `get_rules` z `ids` = [ID grupy lub założenia] albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Wyszukiwanie: `query` w MCP albo `&q=słowo`. Przed konkretną zmianą opisz ją w MCP `check_change` albo `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=OPIS ZMIANY'`: dostaniesz założenia, których może dotyczyć. Mapa: http://127.0.0.1:8765/?project=orders\n\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji banku\n- Shipping waits for the payment\n\n# Założenia mapy, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-ship'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-ship` **Shipping waits for the payment** (Założenia) — pasuje: shipping, bank, payment\n  > Fulfillment starts after the payment is accepted by the bank.\n"
+ "ok": "Ta sesja nie dostała na starcie spisu wiążących założeń projektu z mapy, więc dostaje go teraz. Sprawdź z nimi dotychczasowy plan i zmiany, zanim przejdziesz dalej.\n\n# Założenia projektu „Order system” · Tenetmap, rewizja 2\n\nWiążących założeń: 2. Źródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nZanim zmienisz coś w obszarze grupy poniżej, przeczytaj pełną treść jej założeń: MCP `get_rules` z `ids` = [ID grupy lub założenia] albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Wyszukiwanie: `query` w MCP albo `&q=słowo`. Przed konkretną zmianą opisz ją w MCP `check_change` albo `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=OPIS ZMIANY'`: dostaniesz założenia, których może dotyczyć. Mapa: http://127.0.0.1:8765/?project=orders\n\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji banku\n- Shipping waits for the payment\n\n# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-ship'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-ship` **Shipping waits for the payment** (Założenia) — pasuje: shipping, bank, payment\n  > Fulfillment starts after the payment is accepted by the bank.\n"
 }
 ### step 17
 {
@@ -663,7 +663,7 @@
 }
 ### step 18
 {
- "ok": "# Assumptions of the map this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-ship'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-ship` **Shipping waits for the payment** (Założenia) — matches: shipping, bank, payment\n  > Fulfillment starts after the payment is accepted by the bank.\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-ship'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-ship` **Shipping waits for the payment** (Założenia) — matches: shipping, bank, payment\n  > Fulfillment starts after the payment is accepted by the bank.\n"
 }
 ### step 19
 {

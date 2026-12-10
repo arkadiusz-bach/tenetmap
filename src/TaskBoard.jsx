@@ -254,7 +254,7 @@ function Decision({ decision, busy, onClose, onDone, onOpen }) {
         </h3>
         <p><code>{task.id}</code> {task.label}</p>
         {kind === 'accept' && <p className="muted">{t('Accepting closes the task as done. Read the result first if you have not.')}</p>}
-        {kind === 'delete' && <p className="muted">{t('The task leaves the board and the map. Its history stays in the project history.')}</p>}
+        {kind === 'delete' && <p className="muted">{t('The task leaves the board and the System. Its history stays in the project history.')}</p>}
         {kind === 'changes' && (
           <MarkdownEditor label={t('What to change')} rows={3} value={feedback} onChange={setFeedback} disabled={busy}
             placeholder={t('What to change? The assignee gets this comment.')} />
@@ -1160,7 +1160,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
       {adding?.where === 'top' && <div className="tv-add-top">{addForm}</div>}
       {body === 'none' && (
         <EmptyState icon={ListTodo} title={t('No tasks yet')}
-          text={t('A task is a piece of work on the map: agents take tasks from To do and bring the results back for review. Add the first one, or ask an agent to plan the work.')}
+          text={t('A task is a piece of work in the System: agents take tasks from To do and bring the results back for review. Add the first one, or ask an agent to plan the work.')}
           action={{ label: t('New task'), onClick: () => startAdd({ where: 'top', status: current.tab === 'backlog' ? 'backlog' : 'todo' }) }} />
       )}
       {body === 'nomatch' && (

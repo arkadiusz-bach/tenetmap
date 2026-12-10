@@ -295,8 +295,8 @@ export default function AgentPanel({
               <button
                 type="button"
                 className="iconbtn"
-                aria-label={t('A command for the whole map')}
-                title={t('A command for the whole map')}
+                aria-label={t('A command for the whole System')}
+                title={t('A command for the whole System')}
                 disabled={pending}
                 onClick={() => setScope('project')}
               >

@@ -82,7 +82,7 @@ function TaskOptions({ project, disabled }) {
             : t('A project key has 1 to 7 capital letters or digits and starts with a letter.')}
         </p>
         <Switch checked={!form.free_tasks} onChange={(on) => set('free_tasks', !on)}
-          label={t('Tasks need a place on the map')}
+          label={t('Tasks need a System element')}
           hint={t('When this is off, a task can be created without a System element.')} />
         <Switch checked={form.triage} onChange={(on) => set('triage', on)}
           label={t('New tasks from agents wait in Triage')}
@@ -263,7 +263,7 @@ export default function ProjectSettings({ project, api, busy: appBusy, onDelete,
         <section className="settings-section settings-danger" aria-labelledby="settings-delete">
           <h2 id="settings-delete">{t('Delete the project')}</h2>
           <p className="settings-intro">
-            {t('This permanently deletes the map, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}
+            {t('This permanently deletes the System, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.')}
           </p>
           <div className="settings-actions">
             <button type="button" className="btn danger" disabled={disabled} onClick={onDelete}>

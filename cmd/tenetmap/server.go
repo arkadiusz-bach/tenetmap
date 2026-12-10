@@ -178,7 +178,7 @@ func projectRules(s *Server, project string) (*ojson.Object, error) {
 	}
 	o, _ := data.(*ojson.Object)
 	if status != 200 || o == nil {
-		return nil, fail(tr("The server {server} has no project {project}. The project ID is in the map's address "+
+		return nil, fail(tr("The server {server} has no project {project}. The project ID is in the app's address "+
 			"after ?project=.", P{"server": s.url, "project": project}))
 	}
 	return o, nil

@@ -39,8 +39,8 @@ func TestOwnerArtifactsAndAnchorsNeedAProjectOfTheMap(t *testing.T) {
 		{"/api/atlas/memories", py.NewDict("ProjectId", "ghost", "scope", "long_term", "title", "T", "content", "C")},
 	} {
 		status, value := c.do("POST", tc.path, tc.body)
-		if status != 404 || !strings.Contains(ojson.Dumps(value, -1), "Map ghost not found.") {
-			t.Errorf("POST %s %s: expected 404 Map ghost not found., got %d %v", tc.path, ojson.DumpsCompact(tc.body),
+		if status != 404 || !strings.Contains(ojson.Dumps(value, -1), "Project ghost not found.") {
+			t.Errorf("POST %s %s: expected 404 Project ghost not found., got %d %v", tc.path, ojson.DumpsCompact(tc.body),
 				status, value)
 		}
 	}

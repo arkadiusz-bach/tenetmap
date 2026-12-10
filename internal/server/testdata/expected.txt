@@ -291,7 +291,7 @@
   "A color has the form #rrggbb.": "Kolor ma postać #rrggbb.",
   "A column of {part} has no name n.": "Kolumna w {part} nie ma nazwy n.",
   "A column over its limit turns red. An assignee at the limit cannot take one more task.": "Kolumna ponad limitem robi się czerwona. Wykonawca, który osiągnął limit, nie weźmie kolejnego zadania.",
-  "A command for the whole map": "Polecenie dla całej mapy",
+  "A command for the whole System": "Polecenie dla całego Systemu",
   "A completed iteration cannot be changed.": "Zakończonej iteracji nie można zmienić.",
   "A decision on draft {id} does not match its versions.": "Decyzja o szkicu {id} nie pasuje do jego wersji.",
   "A decision on draft {id} has an invalid date or revision.": "Decyzja o szkicu {id} ma niepoprawną datę albo rewizję.",
@@ -333,7 +333,7 @@
   "A pinned window stays when you go to other pages": "Przypięte okno zostaje przy przejściu na inne strony",
   "A preview: the server refreshes it after each push. You decide it once the task waits for review.": "Podgląd: serwer odświeża go po każdym pushu. Decydujesz, gdy zadanie czeka na przegląd.",
   "A project can list at most {limit} repositories.": "Projekt może mieć najwyżej {limit} repozytoriów.",
-  "A project holds a map of the system, the tasks of its work and their plan.": "Projekt zawiera mapę systemu, zadania jego pracy i ich plan.",
+  "A project holds its System, the tasks of its work and their plan.": "Projekt zawiera swój System, zadania jego pracy i ich plan.",
   "A project keeps at most {count} views.": "Projekt przechowuje najwyżej {count} widoków.",
   "A project key has 1 to 7 capital letters or digits and starts with a letter.": "Klucz projektu ma od 1 do 7 wielkich liter lub cyfr i zaczyna się od litery.",
   "A project status is backlog, planned, started, paused, completed or canceled.": "Status projektu to backlog, planned, started, paused, completed lub canceled.",
@@ -353,7 +353,7 @@
   "A subtask without its own System elements takes the parent’s.": "Podzadanie bez własnych elementów Systemu bierze elementy zadania nadrzędnego.",
   "A summary has at most {count} characters.": "Podsumowanie może mieć najwyżej {count} znaków.",
   "A summary in one line and a description: what the project is for and what it leaves out.": "Podsumowanie w jednym zdaniu i opis: czemu służy projekt i czego nie obejmuje.",
-  "A superseded assumption of the project. It stays on the map as the history of the decision, and agents do not get it in the list of binding assumptions.": "Nieaktualne założenie projektu. Zostaje na mapie jako historia decyzji, a agenci nie dostają go w spisie wiążących założeń.",
+  "A superseded assumption of the project. It stays in the project as the history of the decision, and agents do not get it in the list of binding assumptions.": "Nieaktualne założenie projektu. Zostaje w projekcie jako historia decyzji, a agenci nie dostają go w spisie wiążących założeń.",
   "A task cannot be a duplicate of itself.": "Zadanie nie może być duplikatem samego siebie.",
   "A task cannot be its own parent.": "Zadanie nie może być własnym zadaniem nadrzędnym.",
   "A task cannot be related to itself.": "Zadanie nie może być powiązane z samym sobą.",
@@ -361,10 +361,10 @@
   "A task has at most {count} labels.": "Zadanie ma najwyżej {count} etykiet.",
   "A task has at most {count} pull requests.": "Zadanie może mieć najwyżej {count} pull requestów.",
   "A task in progress needs an assignee. Move it back to To do first.": "Zadanie w toku musi mieć wykonawcę. Najpierw przenieś je z powrotem do Do zrobienia.",
-  "A task is a piece of work on the map: agents take tasks from To do and bring the results back for review. Add the first one, or ask an agent to plan the work.": "Zadanie to część pracy na mapie: agenci biorą zadania z Do zrobienia i oddają wyniki do recenzji. Dodaj pierwsze zadanie albo poproś agenta, żeby zaplanował pracę.",
+  "A task is a piece of work in the System: agents take tasks from To do and bring the results back for review. Add the first one, or ask an agent to plan the work.": "Zadanie to część pracy w Systemie: agenci biorą zadania z Do zrobienia i oddają wyniki do recenzji. Dodaj pierwsze zadanie albo poproś agenta, żeby zaplanował pracę.",
   "A task is one repository and one branch. Leave one here and make a subtask for each other repository.": "Zadanie to jedno repozytorium i jedna gałąź. Zostaw tu jedno, a dla każdego innego repozytorium utwórz podzadanie.",
   "A task needs a title, a goal, a scope and an acceptance criterion.": "Zadanie musi mieć tytuł, cel, zakres i kryterium odbioru.",
-  "A task needs at least one place on the map.": "Zadanie musi mieć co najmniej jedno miejsce na mapie.",
+  "A task needs at least one System element.": "Zadanie musi mieć co najmniej jeden element Systemu.",
   "A task relates to at most {count} other tasks.": "Zadanie może być powiązane z najwyżej {count} innymi zadaniami.",
   "A task result in the export file has empty fields.": "Wynik zadania w pliku eksportu ma puste pola.",
   "A task that is done cannot be canceled. Reopen it first.": "Zakończonego zadania nie można anulować. Najpierw otwórz je ponownie.",
@@ -483,7 +483,7 @@
   "Agent type": "Typ agenta",
   "Agents": "Agenci",
   "Agents and people leave notes here for whoever works next: what they learned, decided or hand over. An agent saves one with the memory tool:": "Agenci i ludzie zostawiają tu notatki dla tych, którzy przyjdą po nich: czego się dowiedzieli, co postanowili, co przekazują dalej. Agent zapisuje notatkę narzędziem memory:",
-  "Agents can read the shared map and send a draft for review.": "Agenci mogą odczytać wspólną mapę i przesłać szkic do recenzji.",
+  "Agents can read the shared System and send a draft for review.": "Agenci mogą odczytać wspólny System i przesłać szkic do recenzji.",
   "Agents cannot change this page; you can. They leave what they know as memories instead.": "Agenci nie mogą zmienić tej strony; Ty możesz. Zamiast tego zostawiają to, co wiedzą, jako notatki.",
   "Agents ready: {ready} of {total}": "Gotowi agenci: {ready} z {total}",
   "Agents save tasks over MCP, for example when you ask them in a terminal. Here you see who works on what, and results wait for your decision.": "Zadania zapisują agenci przez MCP, na przykład na Twoją prośbę w terminalu. Tu widać, kto nad czym pracuje, a wyniki czekają na Twoją decyzję.",
@@ -581,11 +581,11 @@
   "Assumptions draft to decide": "Szkic założeń do decyzji",
   "Assumptions must be a list of texts.": "Założenia powinny być listą tekstów.",
   "Assumptions of the element {element}:": "Założenia elementu {element}:",
-  "Assumptions of the map this change may touch · revision {revision}": "Założenia mapy, których może dotyczyć ta zmiana · rewizja {revision}",
   "Assumptions of the project “{name}” · Tenetmap, revision {revision}": "Założenia projektu „{name}” · Tenetmap, rewizja {revision}",
   "Assumptions of the project “{name}” · {count} of {total} · revision {revision}": "Założenia projektu „{name}” · {count} z {total} · rewizja {revision}",
   "Assumptions of {name}": "Założenia projektu {name}",
   "Assumptions on three levels": "Założenia na trzech poziomach",
+  "Assumptions this change may touch · revision {revision}": "Założenia, których może dotyczyć ta zmiana · rewizja {revision}",
   "Asynchronous message": "Komunikat asynchroniczny",
   "At least 8 characters": "Co najmniej 8 znaków",
   "At risk": "Zagrożony",
@@ -1037,7 +1037,7 @@
   "Drafts that change the System and wait for a decision. Open one to see its changes and decide.": "Szkice, które zmieniają System i czekają na decyzję. Otwórz szkic, żeby zobaczyć jego zmiany i zdecydować.",
   "Drafts that change the System.": "Szkice, które zmieniają System.",
   "Drafts to review": "Szkice do recenzji",
-  "Drafts, results, proposed changes of tasks, questions from agents and new tasks in Triage show up here.": "Tu pojawiają się szkice mapy, wyniki do odbioru, propozycje zmian zadań, pytania agentów i nowe zadania w triażu.",
+  "Drafts, results, proposed changes of tasks, questions from agents and new tasks in Triage show up here.": "Tu pojawiają się szkice, wyniki do odbioru, propozycje zmian zadań, pytania agentów i nowe zadania w triażu.",
   "Drag to change the width. A double click restores the default.": "Przeciągnij, aby zmienić szerokość. Dwuklik przywraca domyślną.",
   "Drift (the code changed)": "Drift (zmieniony kod)",
   "Drift: +{count} commit": {
@@ -1059,7 +1059,7 @@
   "Duplicated by": "Duplikaty",
   "E.g. {command}": "Np. {command}",
   "Each agent connects with its own token. You add a connection for Claude Code or Codex, with the command that sets it up, in the Members view. The test client uses the token from {file}.": "Każdy agent łączy się własnym tokenem. Połączenie dla Claude Code albo Codex, z poleceniem konfiguracji, dodasz w widoku Uczestnicy. Klient testowy używa tokenu z {file}.",
-  "Each connection has its own MCP token. The agent signs drafts, tasks and results with it. A connection limited to one project does not see other maps.": "Każde połączenie ma własny token MCP. Agent podpisuje nim szkice, zadania i wyniki. Połączenie ograniczone do projektu nie widzi innych map.",
+  "Each connection has its own MCP token. The agent signs drafts, tasks and results with it. A connection limited to one project does not see other projects.": "Każde połączenie ma własny token MCP. Agent podpisuje nim szkice, zadania i wyniki. Połączenie ograniczone do projektu nie widzi innych projektów.",
   "Each repository is an object with repo, purpose and branch.": "Każde repozytorium to obiekt z polami repo, purpose i branch.",
   "Each save of a page shows here, with who made it and why.": "Tu pojawia się każdy zapis strony: kto go zrobił i dlaczego.",
   "Edit": "Edytuj",
@@ -1244,7 +1244,7 @@
   "Give the new place of {id}: parent, after or position.": "Podaj nowe miejsce elementu {id}: parent, after albo position.",
   "Give the page a slug: the path it has in the tree.": "Nadaj stronie slug: ścieżkę, którą ma w drzewie.",
   "Give the page a title.": "Nadaj stronie tytuł.",
-  "Give the project and a task or an element of its map.": "Podaj projekt oraz zadanie albo element jego mapy.",
+  "Give the project and a task or an element of its System.": "Podaj projekt oraz zadanie albo element jego Systemu.",
   "Give the project and the slug of the page.": "Podaj projekt i slug strony.",
   "Give the project.": "Podaj projekt.",
   "Give the projectId and the id of the memory.": "Podaj projectId i id notatki.",
@@ -1498,10 +1498,7 @@
   "Manual approval": "Ręczne zatwierdzanie",
   "Many threads run in parallel; red diamonds are where they meet.": "Wiele torów działa równolegle; czerwone romby to punkty styku.",
   "Map": "Mapa",
-  "Map area": "Obszar mapy",
   "Map of relations": "Mapa powiązań",
-  "Map {project} not found.": "Nie znaleziono mapy {project}.",
-  "Map: {url}": "Mapa: {url}",
   "Mark as active": "Oznacz jako aktywną",
   "Mark as duplicate": "Oznacz jako duplikat",
   "Mark as resolved": "Oznacz jako rozwiązaną",
@@ -1721,7 +1718,6 @@
   "Not a duplicate": "To nie duplikat",
   "Not binding ({count})": "Nie obowiązują ({count})",
   "Not binding — {count}": "Nie obowiązują — {count}",
-  "Not on the map": "Nie mieszczą się na mapie",
   "Not read yet. Its state comes with the next look at GitHub.": "Jeszcze nie odczytany. Jego stan pojawi się przy następnym odczycie GitHuba.",
   "Not set: planned when it is not in the code, the state of an element above it that is not built, live otherwise.": "Nie ustawiono: planowane, gdy nie ma go w kodzie; stan niezbudowanego elementu nad nim; w pozostałych przypadkach działa.",
   "Note": "Uwaga",
@@ -1845,6 +1841,7 @@
   "Ordering": "Kolejność",
   "Organization & access": "Organizacja i dostęp",
   "Other": "Inne",
+  "Outside the System": "Poza Systemem",
   "Outside the system": "Poza systemem",
   "Overdue": "Po terminie",
   "Overview": "Przegląd",
@@ -1939,10 +1936,12 @@
   "Project tenant updated.": "Zaktualizowano tenanta projektu.",
   "Project workspace updated.": "Zaktualizowano przestrzeń roboczą projektu.",
   "Project {project} already exists. Import a copy under another project ID or delete the existing project first.": "Projekt {project} już istnieje. Zaimportuj kopię pod innym ID projektu albo najpierw usuń istniejący projekt.",
+  "Project {project} not found.": "Nie znaleziono projektu {project}.",
   "Project, service and step. Choose a place in the tree to see its assumptions with those of everything inside it; a tag narrows the list.": "Projekt, usługa i krok. Wybierz miejsce w drzewie, żeby zobaczyć jego założenia razem z założeniami wszystkiego, co w nim leży; etykieta zawęża listę.",
   "Project:": "Projekt:",
   "Project: {name}": "Projekt: {name}",
   "Project: {name}. Change the project": "Projekt: {name}. Zmień projekt",
+  "Project: {url}": "Projekt: {url}",
   "Projects": "Projekty",
   "Proposal": "Propozycja",
   "Proposal (not binding)": "Propozycja (nie obowiązuje)",
@@ -1986,12 +1985,12 @@
   "Reading waits until {time}: without a token GitHub allows an address few requests an hour. A read-only token in the project settings lifts this limit.": "Odczyt czeka do {time}: bez tokenu GitHub pozwala jednemu adresowi na niewiele zapytań na godzinę. Token tylko do odczytu w ustawieniach projektu znosi to ograniczenie.",
   "Reading what agents get…": "Sprawdzanie, co dostaną agenci…",
   "Reads a draft": "Czyta szkic",
-  "Reads a level of the map": "Czyta poziom mapy",
+  "Reads a level of the System": "Czyta poziom Systemu",
   "Reads a question": "Czyta pytanie",
   "Reads a task": "Czyta zadanie",
   "Reads an element": "Czyta element",
   "Reads the assumptions": "Czyta założenia",
-  "Reads the map": "Czyta mapę",
+  "Reads the project": "Czyta projekt",
   "Ready to claim": "Gotowe do podjęcia",
   "Reason (optional)": "Powód (opcjonalnie)",
   "Recent": "Ostatnie",
@@ -2329,6 +2328,7 @@
   "Symbol (optional)": "Symbol (opcjonalnie)",
   "Symbols ({count})": "Symbole ({count})",
   "System": "System",
+  "System area": "Obszar Systemu",
   "System element": "Element Systemu",
   "System element (required)": "Element Systemu (wymagany)",
   "System element {name}": "Element Systemu {name}",
@@ -2370,7 +2370,7 @@
   "Tasks in progress (human)": "Zadania w toku (człowiek)",
   "Tasks in triage": "Zadania w triażu",
   "Tasks move up and down by hand in the manual order only.": "Zadania można przesuwać w górę i w dół tylko w kolejności ręcznej.",
-  "Tasks need a place on the map": "Zadania wymagają miejsca na mapie",
+  "Tasks need a System element": "Zadania wymagają elementu Systemu",
   "Tasks show here while they are planned or under way: in To do, In progress, Blocked and To review.": "Tu widać zadania zaplanowane i w trakcie pracy: w Do zrobienia, W toku, Zablokowane i Do recenzji.",
   "Tasks that change the scenario": "Zadania, które zmieniają scenariusz",
   "Tasks {tasks} would lose their System element. First pin them to another System element or finish them.": "Zadania {tasks} straciłyby element Systemu. Najpierw przepnij je do innego elementu Systemu albo zakończ.",
@@ -2402,6 +2402,7 @@
   "The C4 role of {id} is {value}; it must be person, ext or cont.": "Rola C4 elementu {id} to {value}; musi być person, ext albo cont.",
   "The Content-Type must be application/json.": "Wymagany Content-Type application/json.",
   "The ID of the new map is already taken. Create the draft with another ID.": "ID nowej mapy jest już zajęte. Utwórz szkic z innym ID.",
+  "The System already has this model; nothing to propose.": "System ma już ten model; nie ma czego proponować.",
   "The System elements of this task are gone, so it cannot come back.": "Elementów Systemu tego zadania już nie ma, więc nie może wrócić.",
   "The System has changed since the draft. Refresh the comparison before you approve.": "System zmienił się od czasu szkicu. Odśwież porównanie przed zatwierdzeniem.",
   "The System itself is not removed.": "Samego Systemu nie da się usunąć.",
@@ -2422,7 +2423,7 @@
   "The assumption goes to the element the question is about. A draft is made, and the assumption binds once it is approved.": "Założenie trafi do elementu, którego dotyczy pytanie. Powstanie szkic, a założenie zacznie obowiązywać po zatwierdzeniu.",
   "The assumption “{label}” is removed from the project. Tasks pinned only to it must be pinned elsewhere first.": "Założenie „{label}” zostanie usunięte z projektu. Zadania przypięte tylko do niego trzeba najpierw przypiąć gdzie indziej.",
   "The assumptions of step {id} (as) are a list of texts.": "Założenia kroku {id} (as) to lista tekstów.",
-  "The assumptions of the model on three levels. Binding assumptions of the project stay on the map.": "Założenia modelu na trzech poziomach. Wiążące założenia projektu zostają na mapie.",
+  "The assumptions of the model on three levels. Binding assumptions of the project stay on the Assumptions page.": "Założenia modelu na trzech poziomach. Wiążące założenia projektu zostają na stronie Założenia.",
   "The assumptions of the project live on the map: change them with propose_map_change.": "Założenia projektu są na mapie: zmienia się je przez propose_map_change.",
   "The assumptions of the service: what holds for all of its threads and functions.": "Założenia usługi: to, co obowiązuje we wszystkich jej wątkach i funkcjonalnościach.",
   "The assumptions of the step: what this step relies on.": "Założenia kroku: to, na czym ten krok polega.",
@@ -2483,7 +2484,7 @@
   "The exchange {id} joins two services: give a and b, the ids of services.": "Wymiana {id} łączy dwie usługi: podaj a i b, czyli identyfikatory usług.",
   "The export file gives no valid format version.": "Plik eksportu nie podaje poprawnej wersji formatu.",
   "The export file has an invalid structure.": "Plik eksportu ma niepoprawną strukturę.",
-  "The export file holds no project map.": "Plik eksportu nie zawiera mapy projektu.",
+  "The export file holds no project.": "Plik eksportu nie zawiera projektu.",
   "The export file lacks the field {field}.": "W pliku eksportu brakuje pola {field}.",
   "The export file repeats draft IDs.": "Plik eksportu powtarza ID szkiców.",
   "The field project of the System is an object; give the fields of it that change.": "Pole project Systemu jest obiektem; podaj te jego pola, które się zmieniają.",
@@ -2538,8 +2539,6 @@
   "The logic of the code on main": "Logika kodu na main",
   "The logic of this project is being generated already. Try again in a minute.": "Logika tego projektu jest właśnie generowana. Spróbuj za minutę.",
   "The main branch": "Gałąź główna",
-  "The map already has this model; nothing to propose.": "Mapa ma już ten model; nie ma czego proponować.",
-  "The map has changed. Refresh the view before you repeat the command.": "Mapa zmieniła się. Odśwież widok przed ponowieniem polecenia.",
   "The map is already at revision {revision}. Get the current map and compare the changes.": "Mapa ma już rewizję {revision}. Pobierz aktualną mapę i porównaj zmiany.",
   "The map is at revision {revision}, not {requested}.": "Mapa ma rewizję {revision}, nie {requested}.",
   "The map is at revision {revision}; expected_revision {expected} is newer than that.": "Mapa ma rewizję {revision}; expected_revision {expected} jest od niej nowsze.",
@@ -2585,6 +2584,7 @@
   "The project changed after the preview of the export. Look at the changes again before saving.": "Projekt zmienił się po podglądzie eksportu. Przed zapisem obejrzyj zmiany jeszcze raz.",
   "The project changed after the preview, so nothing was written. This is the new preview: check it and save again.": "Projekt zmienił się po podglądzie, więc nic nie zapisano. To jest nowy podgląd: sprawdź go i zapisz jeszcze raz.",
   "The project changed after you confirmed. Refresh it before you delete it.": "Projekt zmienił się od chwili potwierdzenia. Odśwież go przed usunięciem.",
+  "The project has changed. Refresh the view before you repeat the command.": "Projekt zmienił się. Odśwież widok przed ponowieniem polecenia.",
   "The project has no model by services yet, so there are no scenarios to give logic to.": "Projekt nie ma jeszcze modelu usług, więc nie ma scenariuszy, którym można dać Logikę.",
   "The project has no model of services yet. Begin with its assumptions and tasks; a connected agent describes the code, and the System becomes the start of the project.": "Projekt nie ma jeszcze modelu usług. Zacznij od założeń i zadań; podłączony agent opisze kod, a wtedy startem projektu stanie się System.",
   "The project has several repositories; give repo too: {repos}.": "Projekt ma kilka repozytoriów; podaj też repo: {repos}.",
@@ -2631,7 +2631,7 @@
   "The server returned no API key.": "Serwer nie zwrócił klucza API.",
   "The server runs from the image without the agent programs. The Claude and Codex models need the {image} image: {command}": "Serwer działa z obrazu bez programów agentów. Modele Claude i Codex wymagają obrazu {image}: {command}",
   "The server sent an invalid file name: {name}": "Serwer przysłał niepoprawną nazwę pliku: {name}",
-  "The server {server} has no project {project}. The project ID is in the map's address after ?project=.": "Na serwerze {server} nie ma projektu {project}. ID projektu widać w adresie mapy po ?project=.",
+  "The server {server} has no project {project}. The project ID is in the app's address after ?project=.": "Na serwerze {server} nie ma projektu {project}. ID projektu widać w adresie aplikacji po ?project=.",
   "The sign-in data stays in the Codex and Claude Code programs on the server. Tenetmap only checks whether it is active and never shows or saves the tokens.": "Dane logowania zostają w programach Codex i Claude Code na serwerze. Tenetmap sprawdza tylko, czy są aktywne, i nigdy nie pokazuje ani nie zapisuje tokenów.",
   "The sign-in failed or the code expired. Try again.": "Logowanie nie powiodło się albo kod wygasł. Spróbuj ponownie.",
   "The sign-in state has expired. Try again.": "Stan logowania wygasł. Spróbuj ponownie.",
@@ -2646,7 +2646,7 @@
   "The steps of the new function {id} are a list of steps.": "Kroki nowej funkcjonalności {id} to lista kroków.",
   "The style of the System diagrams in Tenetmap, on the model of the test shop (Sklep testowy). Write a model the same way: put_units checks these rules and refuses a model that breaks them; check_only: true checks without writing.": "Styl diagramów Systemu w Tenetmap na modelu sklepu testowego (Sklep testowy). Pisz model tak samo: put_units sprawdza te zasady i odrzuca model, który je łamie; check_only: true sprawdza bez zapisu.",
   "The subdiagram of the new node was not found.": "Nie znaleziono poddiagramu nowego węzła.",
-  "The successor of assumption {id} must be another assumption on the map, and “{successor}” is not one.": "Następcą założenia {id} może być tylko inne założenie na mapie, a „{successor}” nim nie jest.",
+  "The successor of assumption {id} must be another assumption of the project, and “{successor}” is not one.": "Następcą założenia {id} może być tylko inne założenie projektu, a „{successor}” nim nie jest.",
   "The suggested answers must differ.": "Proponowane odpowiedzi się powtarzają.",
   "The summary changed.": "Zmieniło się podsumowanie.",
   "The summary has at most {count} characters.": "Podsumowanie ma najwyżej {count} znaków.",
@@ -2659,9 +2659,9 @@
   "The task changes nothing in a repository": "Zadanie niczego nie zmienia w repozytorium",
   "The task is done.": "Zadanie jest zakończone.",
   "The task is not available to claim.": "Zadanie nie jest dostępne do podjęcia.",
-  "The task is not pinned to the map.": "Zadanie nie jest przypięte do mapy.",
+  "The task is not pinned to the System.": "Zadanie nie jest przypięte do Systemu.",
   "The task it duplicates does not exist: {id}.": "Zadanie, którego to jest duplikat, nie istnieje: {id}.",
-  "The task leaves the board and the map. Its history stays in the project history.": "Zadanie zniknie z tablicy i z mapy. Jego historia zostanie w historii projektu.",
+  "The task leaves the board and the System. Its history stays in the project history.": "Zadanie zniknie z tablicy i z Systemu. Jego historia zostanie w historii projektu.",
   "The task shows up after the project refreshes.": "Zadanie pojawi się po odświeżeniu projektu.",
   "The task was canceled.": "Zadanie zostało anulowane.",
   "The task was closed: its code is in main now, whose logic is generated again, or it will not be.": "Zadanie zostało zamknięte: jego kod jest już w main, którego Logika generuje się na nowo, albo nie trafi tam wcale.",
@@ -2693,14 +2693,14 @@
   "Theme": "Motyw",
   "There is no active member named “{name}”. Names are in the Members view.": "Nie ma aktywnego uczestnika o nazwie „{name}”. Nazwy są w widoku Uczestnicy.",
   "There is no active person named “{name}”. Names are in the Members view.": "Nie ma aktywnej osoby o nazwie „{name}”. Nazwy są w widoku Uczestnicy.",
-  "These elements are not on the map: {ids}.": "Tych elementów nie ma na mapie: {ids}.",
+  "These elements are not in the project: {ids}.": "Tych elementów nie ma w projekcie: {ids}.",
   "These elements are not on the map: {ids}. Read the map with get_project_map and give existing IDs.": "Na mapie nie ma elementów: {ids}. Odczytaj mapę przez get_project_map i podaj istniejące ID.",
   "These parts were missing from the model, so they stay as the map has them: {parts}. To remove every element of a list, send it empty.": "Tych części zabrakło w modelu, więc zostają takie, jak na mapie: {parts}. Żeby usunąć wszystkie elementy listy, wyślij ją pustą.",
   "These prerequisites would make a cycle: the task would wait for itself.": "Te zależności tworzyłyby cykl: zadanie czekałoby na samo siebie.",
   "These related tasks do not exist: {tasks}.": "Te powiązane zadania nie istnieją: {tasks}.",
   "These required tasks do not exist: {tasks}.": "Te wymagane zadania nie istnieją: {tasks}.",
   "These required tasks do not exist: {tasks}. A task can depend only on existing tasks, so dependencies never make a cycle.": "Nie ma zadań poprzedzających: {tasks}. Zadanie może zależeć tylko od istniejących zadań, dlatego zależności nie tworzą cyklu.",
-  "These sign-ins serve the Assistant in the app: on your request it adds tasks and prepares map changes for your review. It uses the subscription first and the API key when there is none.": "Te logowania służą Asystentowi w aplikacji: na Twoją prośbę dodaje zadania i przygotowuje zmiany mapy do Twojej recenzji. Najpierw używa subskrypcji, a gdy jej nie ma, klucza API.",
+  "These sign-ins serve the Assistant in the app: on your request it adds tasks and prepares changes of the System for your review. It uses the subscription first and the API key when there is none.": "Te logowania służą Asystentowi w aplikacji: na Twoją prośbę dodaje zadania i przygotowuje zmiany Systemu do Twojej recenzji. Najpierw używa subskrypcji, a gdy jej nie ma, klucza API.",
   "These tasks are its subtasks: {tasks}. Delete them first.": "Te zadania są jego podzadaniami: {tasks}. Najpierw je usuń.",
   "These tasks require this one: {tasks}. Remove it from their prerequisites first.": "Te zadania wymagają tego zadania: {tasks}. Najpierw usuń je z ich zależności.",
   "These tasks would make a cycle: the subtask would sit under itself.": "Te zadania utworzyłyby cykl: podzadanie znalazłoby się pod sobą.",
@@ -2721,8 +2721,8 @@
   "This draft does not change the System.": "Ten szkic nie zmienia Systemu.",
   "This draft is the logic of task {task}: it is decided in the window of the task.": "Ten szkic to Logika zadania {task}: decyzja zapada w oknie zadania.",
   "This element changed after the page read it, so the change was not saved.": "Ten element zmienił się po tym, jak strona go wczytała, więc zmiana nie została zapisana.",
+  "This element is not in the current System.": "Tego elementu nie ma w aktualnym Systemie.",
   "This element is not in the model": "Tego elementu nie ma w modelu",
-  "This element is not on the current map.": "Tego elementu nie ma na aktualnej mapie.",
   "This invitation is no longer valid.": "To zaproszenie nie jest już ważne.",
   "This invitation was issued for a different email address.": "To zaproszenie zostało wystawione dla innego adresu e-mail.",
   "This is a classic token that can also write to GitHub. Tenetmap only reads, but a token that can only read is safer: replace it with a fine-grained token with the permissions below.": "To klasyczny token, który może też zapisywać na GitHubie. Tenetmap tylko czyta, ale bezpieczniejszy jest token wyłącznie do odczytu: wymień go na token fine-grained z uprawnieniami opisanymi poniżej.",
@@ -2734,7 +2734,7 @@
   "This matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s '{rules_url}'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.": "To dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s '{rules_url}'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.",
   "This member cannot be switched off.": "Tego uczestnika nie można wyłączyć.",
   "This node is deeper than the steps of the scenario.": "Ten węzeł jest głębiej niż kroki scenariusza.",
-  "This operation is available from the local map interface.": "Ta operacja jest dostępna z lokalnego interfejsu mapy.",
+  "This operation is available from the local app.": "Ta operacja jest dostępna z lokalnej aplikacji.",
   "This page has no version {version}.": "Ta strona nie ma wersji {version}.",
   "This page is archived: saving it again brings it back.": "Ta strona jest zarchiwizowana: ponowny zapis ją przywróci.",
   "This page is protected: agents cannot change it. You can, as its owner.": "Ta strona jest chroniona: agenci nie mogą jej zmienić. Ty możesz, jako jej właściciel.",
@@ -2742,7 +2742,7 @@
   "This page stopped working": "Ta strona przestała działać",
   "This part has no threads of its own.": "Ta część nie ma własnych wątków.",
   "This part of the app could not be loaded. Reload the page.": "Nie udało się wczytać tej części aplikacji. Odśwież stronę.",
-  "This permanently deletes the map, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.": "Trwale usuniesz mapę, zadania, szkice, historię oraz połączenia agentów przypisane wyłącznie do tego projektu. Tej operacji nie da się cofnąć.",
+  "This permanently deletes the System, tasks, drafts, history and the agent connections that belong only to this project. You cannot undo it.": "Trwale usuniesz System, zadania, szkice, historię oraz połączenia agentów przypisane wyłącznie do tego projektu. Tej operacji nie da się cofnąć.",
   "This project": "Ten projekt",
   "This project has no System elements yet, and tasks require one. Allow tasks without a System element to create this task.": "Ten projekt nie ma jeszcze elementów Systemu, a zadania wymagają jednego. Zezwól na zadania bez elementu Systemu, aby utworzyć to zadanie.",
   "This project has no System in its map yet: send the whole model with put_units first.": "Ten projekt nie ma jeszcze Systemu na mapie: najpierw wyślij cały model przez put_units.",
@@ -2971,7 +2971,7 @@
   "Write in Markdown. Link other pages with [[slug]].": "Pisz w Markdownie. Inne strony linkuj przez [[slug]].",
   "Write or administrator access is required to create API keys.": "Do tworzenia kluczy API wymagane są uprawnienia zapisu lub administratora.",
   "Write the answer": "Napisz odpowiedź",
-  "Write the assumptions, the map and the tasks to docs/export of the project repository, or download them as a zip": "Zapisz założenia, mapę i zadania w docs/export repozytorium projektu albo pobierz je jako zip",
+  "Write the assumptions, the System and the tasks to docs/export of the project repository, or download them as a zip": "Zapisz założenia, System i zadania w docs/export repozytorium projektu albo pobierz je jako zip",
   "Write the content of a sequence diagram in its field sequence. Move its nodes to a flow diagram.": "Treść diagramu sekwencji zapisz w polu sequence. Przenieś jego węzły do diagramu przepływu.",
   "Write the result the task closes with.": "Wpisz wynik, z którym zamykasz zadanie.",
   "Write the text of the page.": "Napisz tekst strony.",
@@ -3190,7 +3190,7 @@
   "only check the annotations; no draft": "tylko sprawdź adnotacje; bez szkicu",
   "only planned": "tylko w planie",
   "only the lines moved: code above them was added or removed": "przesunęły się tylko numery linii: nad nimi dopisano albo usunięto kod",
-  "only what changed after this revision of the map": "tylko to, co zmieniło się po tej rewizji mapy",
+  "only what changed after this revision of the project": "tylko to, co zmieniło się po tej rewizji projektu",
   "only you change it": "zmieniasz ją tylko Ty",
   "open": "otwórz",
   "or": "lub",
@@ -3266,10 +3266,10 @@
   "the form of a new fine-grained token": "formularz nowego tokenu fine-grained",
   "the hooks in {file} are for another project or server address": "hooki w {file} dotyczą innego projektu albo adresu serwera",
   "the hooks in {file} ask the server for the rules of the project {project}": "hooki w {file} pytają serwer o założenia projektu {project}",
-  "the map is at revision {revision} now; the agent gets the rule changes with its next prompt": "mapa ma już rewizję {revision}; zmiany założeń agent dostanie przy kolejnym poleceniu",
   "the output file (default: ID-rREVISION.json; '-' prints it)": "plik wynikowy (domyślnie ID-rREWIZJA.json; '-' wypisuje na ekran)",
+  "the project is at revision {revision} now; the agent gets the rule changes with its next prompt": "projekt ma już rewizję {revision}; zmiany założeń agent dostanie przy kolejnym poleceniu",
   "the project is unknown: give --project or run this in a repository connected with tenetmap connect": "projekt jest nieznany: podaj --project albo uruchom to w repozytorium podłączonym przez tenetmap connect",
-  "the project's ID on the map (map address: ?project=ID)": "ID projektu na mapie (adres mapy: ?project=ID)",
+  "the project's ID (in the app's address: ?project=ID)": "ID projektu (w adresie aplikacji: ?project=ID)",
   "the repository": "repozytorium",
   "the repository directory (default: the current one)": "katalog repozytorium (domyślnie bieżący)",
   "the same steps as the activity; each step is one part": "ten sam ciąg kroków co aktywność; każdy krok to jeden fragment",
@@ -3678,9 +3678,9 @@
   "{path} is not valid JSON ({error}). Fix it, then run the command again.": "{path} nie jest poprawnym JSON ({error}). Popraw go, a potem uruchom polecenie ponownie.",
   "{path} should hold a JSON object.": "{path} powinien zawierać obiekt JSON.",
   "{plan} subscription": "Subskrypcja {plan}",
-  "{program} has not connected to the map's MCP yet": "{program} jeszcze nie łączył się z MCP mapy",
+  "{program} has not connected to Tenetmap's MCP yet": "{program} jeszcze nie łączył się z MCP Tenetmap",
   "{program} in {root}": "{program} w {root}",
-  "{program} worked in the repository but did not connect to the map's MCP": "{program} pracował w repozytorium, ale nie połączył się z MCP mapy",
+  "{program} worked in the repository but did not connect to Tenetmap's MCP": "{program} pracował w repozytorium, ale nie połączył się z MCP Tenetmap",
   "{provider} did not finish within 90 seconds.": "{provider} przekroczył limit 90 sekund.",
   "{provider} exited with code {code}.": "{provider} zakończył pracę kodem {code}.",
   "{provider} exited with code {code}. Check the CLI's sign-in and the connection to the provider.": "{provider} zakończył pracę kodem {code}. Sprawdź logowanie CLI i połączenie z dostawcą.",
@@ -4762,7 +4762,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 45
@@ -4814,7 +4814,7 @@
   "X-Frame-Options": "DENY",
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
- "body": "# Assumptions of the map this change may touch · revision 1\n\n… (list shortened)\n"
+ "body": "# Assumptions this change may touch · revision 1\n\n… (list shortened)\n"
 }
 ### step 48
 {
@@ -5699,7 +5699,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 78
@@ -5729,7 +5729,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 80
@@ -5744,7 +5744,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 81
@@ -5759,7 +5759,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 82
@@ -5958,7 +5958,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "This operation is available from the local map interface."
+  "error": "This operation is available from the local app."
  }
 }
 ### step 95
@@ -5973,7 +5973,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "This operation is available from the local map interface."
+  "error": "This operation is available from the local app."
  }
 }
 ### step 96
@@ -5988,7 +5988,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "This operation is available from the local map interface."
+  "error": "This operation is available from the local app."
  }
 }
 ### step 97
@@ -8106,7 +8106,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 143
@@ -8391,7 +8391,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "The map has changed. Refresh the view before you repeat the command."
+  "error": "The project has changed. Refresh the view before you repeat the command."
  }
 }
 ### step 157
@@ -8501,7 +8501,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "This operation is available from the local map interface."
+  "error": "This operation is available from the local app."
  }
 }
 ### step 160
@@ -8516,7 +8516,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "This operation is available from the local map interface."
+  "error": "This operation is available from the local app."
  }
 }
 ### step 161
@@ -9394,7 +9394,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map nothing not found."
+  "error": "Project nothing not found."
  }
 }
 ### step 173
@@ -10101,7 +10101,7 @@
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
  },
  "body": {
-  "error": "Map copy not found."
+  "error": "Project copy not found."
  }
 }
 ### step 177

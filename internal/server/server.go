@@ -596,7 +596,7 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		// The loopback UI belongs to the local user. Browser writes must originate from that UI. MCP credentials
 		// authorize only /mcp.
 		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+			return nil, denied{i18n.T(ctx, "This operation is available from the local app.")}
 		}
 	}
 	return s.post(ctx, path, q, d)
@@ -632,7 +632,7 @@ func (s *Server) checkBrowserWrite(ctx context.Context, r *http.Request, project
 		return s.checkProjectAccess(ctx, project, true)
 	}
 	if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-		return denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+		return denied{i18n.T(ctx, "This operation is available from the local app.")}
 	}
 	return nil
 }
@@ -1378,7 +1378,7 @@ func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query
 		}
 	} else {
 		if r.Header.Get("Origin") != "http://"+r.Host || (!owner(r) && member == nil) {
-			return nil, denied{i18n.T(ctx, "This operation is available from the local map interface.")}
+			return nil, denied{i18n.T(ctx, "This operation is available from the local app.")}
 		}
 	}
 	client, _ := q.get("client")

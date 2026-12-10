@@ -250,7 +250,7 @@
 ### step 21
 {
  "error": "not_found",
- "message": "Map missing not found."
+ "message": "Project missing not found."
 }
 ### step 22
 {
@@ -1280,7 +1280,7 @@
 ### step 69
 {
  "error": "invalid",
- "message": "These elements are not on the map: gone."
+ "message": "These elements are not in the project: gone."
 }
 ### step 70
 {

@@ -34,7 +34,7 @@ function saveLastAnchor(pid, anchor) {
 
 // Modal form for creating a new task from anywhere in the app (sidebar New task button, C shortcut, command menu,
 // or any + button on the Tasks page). Supports quick tokens (#label, @person, !high) in the title as well as full
-// fields, and explains / lets the user resolve the project's "Tasks need a place on the map" requirement inline.
+// fields, and explains / lets the user resolve the project's "Tasks need a System element" requirement inline.
 export default function NewTaskModal({
   project,
   members = EMPTY,

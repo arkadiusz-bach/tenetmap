@@ -91,7 +91,7 @@ export default function ProjectsPage({ snapshot, members, openProject, newProjec
       )}
       {items && !items.length && (
         <EmptyState icon={FolderKanban} title={t('No projects yet')}
-          text={t('A project holds a map of the system, the tasks of its work and their plan.')}
+          text={t('A project holds its System, the tasks of its work and their plan.')}
           action={{ label: t('New project'), onClick: newProject }} />
       )}
       {items?.length > 0 && (

@@ -358,7 +358,7 @@ func indexed(ctx context.Context, items any, label string) (*ojson.Object, error
 func checkProject(ctx context.Context, value any) (py.Dict, error) {
 	project, ok := value.(py.Dict)
 	if !ok || project == nil {
-		return nil, invalid(ctx, "The export file holds no project map.")
+		return nil, invalid(ctx, "The export file holds no project.")
 	}
 	if _, err := store.ID(ctx, field(project, "id")); err != nil {
 		return nil, err

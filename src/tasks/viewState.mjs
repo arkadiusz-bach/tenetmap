@@ -57,7 +57,7 @@ export const GROUP_NAMES = {
   priority: t('Priority'),
   cycle: t('Iteration'),
   milestone: t('Milestone'),
-  area: t('Map area'),
+  area: t('System area'),
   label: t('Label'),
   none: t('No grouping'),
 };
@@ -426,7 +426,7 @@ function grouping(name, all, ctx) {
       const elements = ctx.elements || new Map();
       const titles = new Map();
       const title = (key) => {
-        if (!key) return t('Not on the map');
+        if (!key) return t('Outside the System');
         return titles.get(key) ?? (elements.get(key)?.label || key);
       };
       return {
@@ -652,7 +652,7 @@ export function valueName(key, value, ctx = {}) {
       return milestone?.name || text;
     }
     case 'element': {
-      if (!text) return t('Not on the map');
+      if (!text) return t('Outside the System');
       const elements = ctx.elements || new Map();
       const element = elements.get(anchorAddress(text));
       return element ? elementName(element, (id) => elements.get(id)?.label || id) : text;

@@ -406,7 +406,7 @@ func (s *Server) atlasGet(ctx context.Context, path string, q query) (*answer, e
 		taskID, _ := q.get("task")
 		element, _ := q.get("element")
 		if project == "" || (taskID == "" && element == "") {
-			return nil, apperr.Invalidf(i18n.T(ctx, "Give the project and a task or an element of its map."))
+			return nil, apperr.Invalidf(i18n.T(ctx, "Give the project and a task or an element of its System."))
 		}
 		var k *atlas.Knowledge
 		if taskID != "" {

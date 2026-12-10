@@ -200,7 +200,7 @@ func validateDecision(ctx context.Context, node py.Dict, nodes *ojson.Object) er
 			return err
 		}
 		if id == node.Value("id") || Get(Item(nodes, id), "type") != "assumption" {
-			return invalid(ctx, "The successor of assumption {id} must be another assumption on the map, and "+
+			return invalid(ctx, "The successor of assumption {id} must be another assumption of the project, and "+
 				"“{successor}” is not one.", i18n.P{"id": node.Value("id"), "successor": successor})
 		}
 	}

@@ -667,7 +667,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		if err == nil {
 			out.Set("proposal", nil)
 			// @logic end ok "„The map already has this model”" s=30
-			out.Set("note", t(ctx, "The map already has this model; nothing to propose."))
+			out.Set("note", t(ctx, "The System already has this model; nothing to propose."))
 			keptNote(out)
 		}
 		return out, err

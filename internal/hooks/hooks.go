@@ -105,7 +105,7 @@ func revision(ctx context.Context, projectID string) (any, error) {
 		return nil, err
 	}
 	if row == nil {
-		return nil, apperr.NotFoundf(i18n.T(ctx, "Map {project} not found.", i18n.P{"project": projectID}))
+		return nil, apperr.NotFoundf(i18n.T(ctx, "Project {project} not found.", i18n.P{"project": projectID}))
 	}
 	return row.Value("revision"), nil
 }

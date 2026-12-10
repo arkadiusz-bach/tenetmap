@@ -41,7 +41,7 @@ func main() {
 func run(argv []string) int {
 	language = shellLanguage()
 	loadCatalog(language)
-	projectHelp := tr("the project's ID on the map (map address: ?project=ID)")
+	projectHelp := tr("the project's ID (in the app's address: ?project=ID)")
 	serverHelp := tr("the Tenetmap address (default: %(default)s)")
 	server := func() *option {
 		return &option{name: "--server", dest: "server", def: defaultServer(), help: serverHelp}
@@ -66,7 +66,7 @@ func run(argv []string) int {
 			{name: "--dir", dest: "dir", def: ".", help: tr("the repository directory (default: the current one)")},
 			{name: "--ids", dest: "ids", metavar: "ID,ID", help: tr("the whole text of these assumptions or groups")},
 			{name: "--query", short: "-q", dest: "q", help: tr("search in the names and texts of the assumptions")},
-			{name: "--since", dest: "since", metavar: "REVISION", help: tr("only what changed after this revision of the map")},
+			{name: "--since", dest: "since", metavar: "REVISION", help: tr("only what changed after this revision of the project")},
 			{name: "--full", dest: "full", flag: true, help: tr("the whole text of everything chosen")},
 		}, positional: &option{dest: "ID", many: true, help: tr("the whole text of these assumptions or groups (as --ids)")}},
 		{name: "export", help: tr("save a project with its drafts and history to a JSON file"), options: []*option{
