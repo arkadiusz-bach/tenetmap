@@ -132,6 +132,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 			}
 			one.Set("task_id", task.Value("id"))
 			one.Set("label", store.Str(task, "label"))
+			withParent(ctx, data, one, task)
 			each = append(each, one)
 		}
 	case "draft":
@@ -171,12 +172,12 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 			continue
 		}
 		seen[py.Str(id)] = true
-		label := ""
+		choice := py.NewDict("task_id", id, "label", "", "proposal_id", p.Value("id"), "version", p.Value("version"))
 		if task, err := store.Task(ctx, data, id); err == nil {
-			label = store.Str(task, "label")
+			choice.Set("label", store.Str(task, "label"))
+			withParent(ctx, data, choice, task)
 		}
-		tasks = append(tasks, py.NewDict("task_id", id, "label", label, "proposal_id", p.Value("id"),
-			"version", p.Value("version")))
+		tasks = append(tasks, choice)
 	}
 	if !hasMain {
 		run, err := lastRun(ctx, r.ProjectID, nil)
@@ -187,6 +188,19 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	}
 	out.Set("choices", py.NewDict("main", hasMain, "tasks", tasks))
 	return out, nil
+}
+
+// withParent names the parent of a task on its entry: a change across several repositories is a parent task with a
+// subtask for each repository (assumption z-zadanie-jedno-repo), and choosing the parent in the view chooses them all.
+func withParent(ctx context.Context, data py.Dict, entry, task py.Dict) {
+	parent := task.Value("parent")
+	if parent == nil || parent == "" {
+		return
+	}
+	entry.Set("parent", parent)
+	if p, err := store.Task(ctx, data, parent); err == nil {
+		entry.Set("parent_label", store.Str(p, "label"))
+	}
 }
 
 // lastRun is the newest run of main (task nil) or of a task's branch, a generation before a check or a dry run,

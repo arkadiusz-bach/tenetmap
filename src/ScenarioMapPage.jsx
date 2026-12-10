@@ -14,7 +14,7 @@ import {
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
 import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
-import { commitURL, diffLogic, hasChanges, lineURL, overlayTasks, readSource, sourceOf, sourceQuery, writeSource } from './logicDiff.mjs';
+import { commitURL, diffLogic, hasChanges, lineURL, overlayTasks, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource } from './logicDiff.mjs';
 import { api } from './request.mjs';
 import { useLogicChanges } from './logicSignals.mjs';
 import './system.css';
@@ -1756,11 +1756,25 @@ function TaskPicker({ tasks, counts, chosen, loading, onChange }) {
       </button>
       {open && (
         <div className="scm-tpick-list" role="group" aria-label={t('Tasks that change the scenario')}>
-          {tasks.map((x) => {
+          {pickerRows(tasks).map((row) => {
+            if (row.parent) {
+              const p = row.parent;
+              const all = p.tasks.every((id) => chosen.includes(id));
+              const some = !all && p.tasks.some((id) => chosen.includes(id));
+              return (
+                <label key={'p:' + p.id} className="scm-tpick-row scm-tpick-parent" title={t('Chooses all its subtasks')}>
+                  <input type="checkbox" checked={all} aria-checked={some ? 'mixed' : all}
+                    ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => onChange(toggleParent(chosen, p))} />
+                  <span className="scm-tpick-name"><b>{p.id}</b> {p.label}</span>
+                  <span className="muted">{tn('{count} subtask', '{count} subtasks', p.tasks.length)}</span>
+                </label>
+              );
+            }
+            const x = row.task;
             const id = String(x.task_id);
             const c = counts.get(id);
             return (
-              <label key={id} className="scm-tpick-row">
+              <label key={id} className={'scm-tpick-row' + (row.sub ? ' scm-tpick-sub' : '')}>
                 <input type="checkbox" checked={chosen.includes(id)} onChange={() => toggle(id)} />
                 <span className="scm-tpick-name"><b>{id}</b> {x.label}</span>
                 {c && ['added', 'removed', 'changed'].filter((k) => c[k]).map((k) => (

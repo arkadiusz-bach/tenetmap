@@ -12,8 +12,9 @@ import (
 // The code of a task (assumption zs-zadanie-repo-galaz): a task that changes anything in a repository (the code, its
 // tests, the documentation in the repository, comments, annotations) names the repository of the project and the
 // branch the change is made on, and the result fills in its newest commit. The task keeps it as code_ref, a list
-// of {repo, branch, commit}: one entry per repository, because one task can change several. Where a task has no
-// branch in a repository of the project, its code there is the repository's main branch.
+// of {repo, branch, commit} with one entry: one task with code is one repository, one branch and one pull request
+// (assumption z-zadanie-jedno-repo); a change across several repositories is a parent task without code with a
+// subtask for each. In the other repositories of the project the task's code is their main branch.
 //
 // A task that changes nothing in a repository (a decision, a review) says so with no_code; then it needs no branch.
 
@@ -69,8 +70,15 @@ func ProjectRepos(tx *Tx, projectID string) ([]py.Dict, error) {
 	return Rows(tx, "SELECT repo,branch FROM project_repos WHERE project_id=? ORDER BY position", projectID)
 }
 
+// oneRepo refuses a second repository on a task.
+func oneRepo(ctx context.Context) error {
+	return invalid(ctx, "A task's code is one repository and one branch. A change across several repositories is "+
+		"a parent task without code, with one subtask for each repository.")
+}
+
 // TaskCodeRef checks a task's list of code references as given (each {repo, branch, commit?}), without asking
-// which repositories the project has (checkCodeRepos does). A repository named twice keeps its last entry.
+// which repositories the project has (checkCodeRepos does). A repository named twice keeps its last entry; a second
+// repository is refused (oneRepo).
 func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 	list, ok := value.([]any)
 	if !ok || len(list) > MaxCodeRefs {
@@ -117,6 +125,9 @@ func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 			at[key] = len(out)
 			out = append(out, entry)
 		}
+	}
+	if len(out) > 1 {
+		return nil, oneRepo(ctx)
 	}
 	return out, nil
 }
@@ -166,9 +177,9 @@ func first(c []CodeGiven) CodeGiven {
 
 func (c CodeGiven) given() bool { return c.Repo != nil || c.Branch != nil || c.NoCode != nil }
 
-// applyCode sets what a call gave on a task: a branch adds or replaces the entry of its repository in code_ref
-// (the repository may be left out when the project has exactly one), and no_code true marks the task as one that
-// changes nothing in a repository (it cannot have a branch at the same time).
+// applyCode sets what a call gave on a task: a branch replaces the entry of its repository in code_ref (the
+// repository may be left out when the project has exactly one; another repository is refused, oneRepo), and no_code
+// true marks the task as one that changes nothing in a repository (it cannot have a branch at the same time).
 func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c CodeGiven) error {
 	if !c.given() {
 		return nil
@@ -236,7 +247,7 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 			refs = append(refs, entry)
 			replaced = true
 		} else {
-			refs = append(refs, ref)
+			return oneRepo(ctx)
 		}
 	}
 	if !replaced {

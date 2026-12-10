@@ -67,22 +67,27 @@ func TestATaskThatChangesCodeHasABranch(t *testing.T) {
 	if JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/x"}]` || task.Value("status") != "in_progress" {
 		t.Fatalf("task %s", JSON(task))
 	}
-	// a second repository joins the first; the same repository again replaces its branch
-	task, err = UpdateTask(ctx, id, "t-1", "agent", nil, nil, CodeGiven{Repo: "anna/web", Branch: "claude/x-web"})
+	// a second repository is refused: one task is one repository (z-zadanie-jedno-repo); the same repository again
+	// replaces its branch
+	_, err = UpdateTask(ctx, id, "t-1", "agent", nil, nil, CodeGiven{Repo: "anna/web", Branch: "claude/x-web"})
+	refused(t, err, "one repository and one branch")
+	if _, err := TaskCodeRef(ctx, []any{py.NewDict("repo", "anna/sklep", "branch", "a"), py.NewDict("repo", "anna/web", "branch", "b")}); err == nil {
+		t.Fatal("two repositories in code_ref")
+	}
+	task, err = UpdateTask(ctx, id, "t-1", "agent", nil, nil, CodeGiven{Repo: "anna/sklep", Branch: "claude/y"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/x"},{"repo":"anna/web","branch":"claude/x-web"}]` {
+	if JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/y"}]` {
 		t.Fatalf("code_ref %s", JSON(task.Value("code_ref")))
 	}
-	// the result fills in the commit of each repository
+	// the result fills in the commit of its repository
 	task, err = RecordResult(ctx, id, "t-1", "agent", "Done", "r-1", nil, py.NewDict("commits",
 		[]any{"anna/web@abc1234 Web part", "anna/sklep@def5678 Api part"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/x","commit":"def5678"},`+
-		`{"repo":"anna/web","branch":"claude/x-web","commit":"abc1234"}]` {
+	if JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/y","commit":"def5678"}]` {
 		t.Fatalf("code_ref %s", JSON(task.Value("code_ref")))
 	}
 

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { c4Index } from '../src/scenarioMap.mjs';
 import { logicLayout } from '../src/scenarioLogic.mjs';
 import {
-  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, readSource, sourceOf, sourceQuery, writeSource,
+  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource,
 } from '../src/logicDiff.mjs';
 import { bundle } from './render.mjs';
 
@@ -271,4 +271,21 @@ test('the panel of a changed node compares its fields and links its line on GitH
   const gone = lay.nodes.find((n) => n.src.l === 'SELECT items FROM carts');
   const removed = renderToStaticMarkup(React.createElement(LogicPanel, { ix, sc, lay, id: gone.id, onStep() {}, onElement() {}, sources, baseSources: base }));
   assert.ok(removed.includes('scm-gone') && removed.includes('/blob/' + '1'.repeat(40) + '/'), 'a removed node links to the commit it was in');
+});
+
+test('the subtasks of a parent stand under its row, which chooses them all (one task, one repository)', () => {
+  const tasks = [
+    { task_id: 'SKL-1', label: 'Rabat' },
+    { task_id: 'SKL-3', label: 'API', parent: 'SKL-2', parent_label: 'Płatność odroczona' },
+    { task_id: 'SKL-5', label: 'Z kodem', parent: 'SKL-1' },
+    { task_id: 'SKL-4', label: 'Strona', parent: 'SKL-2', parent_label: 'Płatność odroczona' },
+  ];
+  const rows = pickerRows(tasks);
+  assert.deepEqual(rows.map((r) => (r.parent ? 'P:' + r.parent.id : (r.sub ? '  ' : '') + r.task.task_id)),
+    ['SKL-1', 'P:SKL-2', '  SKL-3', '  SKL-4', 'SKL-5'], 'a parent with logic of its own is a task like any other');
+  const parent = rows[1].parent;
+  assert.deepEqual(parent.tasks, ['SKL-3', 'SKL-4']);
+  assert.deepEqual(toggleParent(['SKL-1'], parent), ['SKL-1', 'SKL-3', 'SKL-4']);
+  assert.deepEqual(toggleParent(['SKL-4'], parent), ['SKL-4', 'SKL-3'], 'some chosen: the rest joins');
+  assert.deepEqual(toggleParent(['SKL-3', 'SKL-1', 'SKL-4'], parent), ['SKL-1'], 'all chosen: none of them');
 });

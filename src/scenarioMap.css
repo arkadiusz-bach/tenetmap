@@ -1476,6 +1476,12 @@ details.scm-sec > summary {
 .scm-tpick-row:hover {
   background: var(--soft);
 }
+.scm-tpick-sub {
+  padding-left: 24px;
+}
+.scm-tpick-parent .scm-tpick-name {
+  font-weight: 600;
+}
 .scm-tpick-name {
   flex: 1;
   min-width: 0;

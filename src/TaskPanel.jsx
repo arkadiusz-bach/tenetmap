@@ -709,7 +709,8 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
 
           <div className="cu-prop cu-prop-wide">
             <span className="cu-prop-label"><GitBranch size={13} aria-hidden="true" /> {t('Code')}</span>
-            <TaskCode task={task} projectId={project.id} busy={busy} onSave={request ? (values) => quickEdit(values) : null} />
+            <TaskCode task={task} projectId={project.id} busy={busy} onSave={request ? (values) => quickEdit(values) : null}
+              subtasks={(project.tasks || []).filter((x) => x.parent === task.id && !x.deleted_at).map((x) => String(x.id))} />
           </div>
 
           {(time.activeMinutes > 0 || time.reportedMinutes > 0 || time.running || task.created_by || task.claimed_revision || task.rules_revision || task.accepted_by) && (

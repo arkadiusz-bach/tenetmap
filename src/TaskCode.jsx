@@ -51,10 +51,32 @@ export function BranchLogic({ task, projectId }) {
   );
 }
 
-// The code of a task in its panel: "repo · branch · commit" for each repository the task changes, linked to GitHub,
-// or that the task changes nothing in a repository. The owner changes it here (onSave: the values of an edit,
-// code_ref and no_code); the repositories offered are those of the project's settings.
-export default function TaskCode({ task, projectId, busy, onSave }) {
+// The logic of a parent task without code: the changes of its subtasks, each in its own repository, laid over the
+// code together in the view Code (TEN-72). Nothing while no subtask has an open draft of logic.
+export function SubtasksLogic({ subtasks, projectId }) {
+  const byTask = useLogicChanges(projectId).byTask;
+  const withLogic = subtasks.filter((id) => byTask.has(id));
+  if (!withLogic.length) return null;
+  const scenarios = [];
+  for (const id of withLogic) for (const sc of byTask.get(id)) if (!scenarios.some((x) => x.id === sc.id)) scenarios.push(sc);
+  const all = withLogic.flatMap((id) => byTask.get(id));
+  return (
+    <span className="taskcode-logic">
+      <a className="btn small" href={logicHref(projectId, scenarios[0].id, { kind: 'tasks', tasks: withLogic })}
+        title={t('The changes of the subtasks {tasks} together', { tasks: withLogic.join(', ') })}>
+        <Workflow size={13} aria-hidden="true" /> {t('Logic of the subtasks')}
+        <span className="board-chip logic"><LogicCounts counts={logicTotals(all)} /></span>
+      </a>
+    </span>
+  );
+}
+
+// The code of a task in its panel: "repo · branch · commit", linked to GitHub, or that the task changes nothing in a
+// repository. One task with code is one repository and one branch (assumption z-zadanie-jedno-repo): a change across
+// several repositories is a parent task without code with a subtask for each. The owner changes it here (onSave: the
+// values of an edit, code_ref and no_code); the repositories offered are those of the project's settings. A task
+// that names several repositories from before keeps them until the owner leaves one.
+export default function TaskCode({ task, projectId, busy, onSave, subtasks = [] }) {
   const refs = Array.isArray(task.code_ref) ? task.code_ref : [];
   const [editing, setEditing] = useState(false);
   const [rows, setRows] = useState([]);
@@ -107,10 +129,15 @@ export default function TaskCode({ task, projectId, busy, onSave }) {
           </div>
         ))}
         <datalist id={listId}>{(repos || []).map((r) => <option key={r} value={r} />)}</datalist>
+        {!noCode && rows.length > 1 && (
+          <p className="taskcode-many" role="status">
+            {t('A task is one repository and one branch. Leave one here and make a subtask for each other repository.')}
+          </p>
+        )}
         <div className="taskcode-actions">
-          {!noCode && (
+          {!noCode && rows.length === 0 && (
             <button type="button" className="cu-ghostbtn" disabled={busy}
-              onClick={() => setRows((list) => [...list, { repo: '', branch: '' }])}>
+              onClick={() => setRows([{ repo: '', branch: '' }])}>
               <Plus size={13} aria-hidden="true" /> {t('Repository')}
             </button>
           )}
@@ -148,6 +175,7 @@ export default function TaskCode({ task, projectId, busy, onSave }) {
     <div className="cu-prop-val taskcode">
       {body}
       {refs.length > 0 && <BranchLogic task={task} projectId={projectId} />}
+      {refs.length === 0 && subtasks.length > 0 && <SubtasksLogic subtasks={subtasks} projectId={projectId} />}
       {onSave && (
         <button type="button" className="cu-ghostbtn taskcode-change" disabled={busy} onClick={open}>
           {t('Edit')}

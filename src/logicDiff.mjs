@@ -263,6 +263,42 @@ export function sourceQuery(scenario, src) {
 }
 
 /** The address of the view Logic of a scenario from a source, for a link from a task or a draft. */
+/**
+ * The tasks of the picker of the view Code in rows (TEN-72): a change across several repositories is a parent task
+ * without code with a subtask for each repository (assumption z-zadanie-jedno-repo), so the subtasks of one parent
+ * stand under a row of the parent, which chooses them all. [{parent: {id, label, tasks: [ids]}} | {task, sub}]
+ */
+export function pickerRows(tasks = []) {
+  const ids = new Set(tasks.map((x) => String(x.task_id)));
+  const byParent = new Map();
+  for (const x of tasks) {
+    const parent = x.parent == null || x.parent === '' ? null : String(x.parent);
+    if (!parent || ids.has(parent)) continue; // a parent with code of its own is a task like any other
+    if (!byParent.has(parent)) byParent.set(parent, { id: parent, label: x.parent_label || '', tasks: [] });
+    byParent.get(parent).tasks.push(String(x.task_id));
+  }
+  const rows = [];
+  const done = new Set();
+  for (const x of tasks) {
+    const parent = x.parent == null ? null : byParent.get(String(x.parent));
+    if (parent) {
+      if (done.has(parent.id)) continue;
+      done.add(parent.id);
+      rows.push({ parent });
+      for (const y of tasks) if (parent.tasks.includes(String(y.task_id))) rows.push({ task: y, sub: true });
+    } else {
+      rows.push({ task: x, sub: false });
+    }
+  }
+  return rows;
+}
+
+/** The chosen tasks after a click on a parent's row: all its subtasks, or none of them when all were chosen. */
+export function toggleParent(chosen, parent) {
+  const all = parent.tasks.every((id) => chosen.includes(id));
+  return all ? chosen.filter((id) => !parent.tasks.includes(id)) : [...chosen, ...parent.tasks.filter((id) => !chosen.includes(id))];
+}
+
 export function logicHref(pid, scenario, src) {
   const q = new URLSearchParams({ project: pid, page: 'system', scenario, level: 'code', view: 'logic' });
   const value = writeSource(src);

@@ -1748,3 +1748,11 @@ dialog.wide .taskeditor {
 .taskcode-spacer {
   flex: 1;
 }
+.taskcode-many {
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--warnline);
+  border-radius: 6px;
+  background: var(--warnbg);
+  font-size: 12.5px;
+}
