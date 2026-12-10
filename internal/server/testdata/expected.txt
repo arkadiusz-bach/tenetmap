@@ -3021,11 +3021,6 @@
   "Wiki page": "Strona wiki",
   "With a drift": "Z driftem",
   "With a drift ({count})": "Z driftem ({count})",
-  "With {count} draft to decide in the task:": {
-   "few": "Razem z {count} szkicami do decyzji w zadaniu:",
-   "many": "Razem z {count} szkicami do decyzji w zadaniu:",
-   "one": "Razem z {count} szkicem do decyzji w zadaniu:"
-  },
   "Without dates:": "Bez dat:",
   "Words like #label, @person and !high set the labels, the assignee and the priority.": "Słowa typu #etykieta, @osoba i !high ustawiają etykiety, wykonawcę i priorytet.",
   "Work": "Praca",

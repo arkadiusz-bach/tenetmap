@@ -118,6 +118,8 @@
   font-size: 12px;
 }
 .inbox-chip.task {
+  flex: none;
+  width: fit-content;
   max-width: 340px;
   overflow: hidden;
   text-overflow: ellipsis;

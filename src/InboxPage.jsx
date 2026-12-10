@@ -154,6 +154,7 @@ function InboxRow({ item, busy, request, onOpen }) {
         {also.length > 0 && (
           <small className="inbox-also">
             {t('Also waiting in this task:')} {also.map((a) => ALSO_NAMES[a.kind](a.count)).join(', ')}
+            {item.drafts?.length > 0 && item.drafts.map((d) => <React.Fragment key={d.id}>{' '}<code className="inbox-id">{String(d.id).slice(0, 8)}</code></React.Fragment>)}
           </small>
         )}
         {item.task_id && item.kind !== 'triage' && (
@@ -163,12 +164,6 @@ function InboxRow({ item, busy, request, onOpen }) {
           </button>
         )}
         {history && <TaskTimeline item={item} />}
-        {item.kind === 'result' && item.drafts?.length > 0 && (
-          <small className="inbox-drafts">
-            {tn('With {count} draft to decide in the task:', 'With {count} drafts to decide in the task:', item.drafts.length)}
-            {item.drafts.map((d) => <React.Fragment key={d.id}>{' '}<code className="inbox-id">{String(d.id).slice(0, 8)}</code></React.Fragment>)}
-          </small>
-        )}
         {answer !== null && (
           <form className="inbox-answer" onSubmit={(e) => {
             e.preventDefault();
