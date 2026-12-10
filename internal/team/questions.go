@@ -342,10 +342,18 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 		assumptions := append(append([]any{}, anyList(getOr(element, "assumptions", []any{}))...), rule)
 		operations = []any{py.NewDict("op", "update", "kind", kind, "id", k, "values", py.NewDict("assumptions", assumptions))}
 	}
+	// the draft belongs to the question's task while that task is open; a closed one leaves it without a task
+	var taskID any
+	if id := item.Value("task_id"); py.Truthy(id) {
+		if task, err := store.Task(ctx, data, id); err == nil && task != nil && !store.TaskClosed(task.Value("status")) &&
+			!py.Truthy(task.Value("deleted_at")) {
+			taskID = id
+		}
+	}
 	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), operations, actor,
 		t(ctx, "Assumption from the answer to a question: {question}",
 			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true,
-			TaskID: item.Value("task_id")})
+			TaskID: taskID})
 	if err != nil {
 		return nil, err
 	}

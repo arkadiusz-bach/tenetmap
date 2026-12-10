@@ -218,7 +218,14 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 	}
 	drafts := []any{}
 	for _, p := range Dicts(all) {
-		if !openStates[py.Str(p.Value("status"))] {
+		// a task's logic approved for the merge stays with the task until it closes, as in the view Code
+		waiting := p.Value("status") == "approved" && TaskLogic(p) && p.Value("logic_ref") == nil
+		if waiting {
+			if t, err := Task(ctx, data, p.Value("task_id")); err != nil || t == nil || TaskClosed(t.Value("status")) || py.Truthy(t.Value("deleted_at")) {
+				waiting = false
+			}
+		}
+		if !openStates[py.Str(p.Value("status"))] && !waiting {
 			continue
 		}
 		full, err := Proposal(ctx, p.Value("id"), nil, false)
@@ -227,7 +234,8 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 		}
 		changes := Dicts(List(full, "changes"))
 		touched := systemChanges(data, withChanges(data, changes), changes)
-		if len(touched) > 0 {
+		// a task's draft is decided in its window, so it is listed there even when it changes nothing of the System
+		if len(touched) > 0 || py.Truthy(full.Value("task_id")) {
 			drafts = append(drafts, draftSummary(full, touched, main))
 		}
 	}

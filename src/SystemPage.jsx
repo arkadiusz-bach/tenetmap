@@ -1963,7 +1963,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   const [edit, setEdit] = useState(null);
   const { ix, data, error, loading } = useUnits(pid);
   const [draft, setDraft] = useSystemDraft();
-  const openDrafts = useDrafts(pid);
+  // a task's logic approved for the merge is listed with its task, not as waiting
+  const openDrafts = useDrafts(pid).filter((d) => d.status !== 'approved');
   const marks = useMemo(() => (data?.proposal ? draftMarks(ix, data.changes) : null), [ix, data]);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens, setLens] = useSystemLens();

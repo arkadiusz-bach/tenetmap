@@ -412,6 +412,61 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	if err != nil || !strings.Contains(store.JSON(view.Value("logic")), "Policz rabat 10%") {
 		t.Fatalf("the approved branch is gone from the view: %v %v", view, err)
 	}
+	// and the task, its card and window keep it with its counts until the task closes
+	listed, _ = store.UnitsDrafts(ctx, id)
+	if !strings.Contains(store.JSON(store.List(listed, "drafts")), store.Str(second, "id")) {
+		t.Fatalf("the approved logic of an open task left its drafts: %s", store.JSON(listed))
+	}
+}
+
+// A plan a person approved for a scenario main's code opens stays while main's code of it does not change, so
+// another push to main does not take the planned steps away; a merge that changes the scenario's code brings it in.
+func TestMainKeepsAPlanItsCodeDoesNotHaveYet(t *testing.T) {
+	ctx, id, f := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	units, _ := store.Units(ctx, id)
+	plan := store.CopyDict(units.Value("units").(py.Dict))
+	for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+		if store.Str(sc, "id") == "zamowienie" {
+			logic := sc.Value("logic").(py.Dict)
+			nodes := append([]any{py.NewDict("t", "act", "in", store.Str(store.Dicts(store.List(logic, "nodes"))[0], "in"),
+				"l", "Planowany rabat")}, store.List(logic, "nodes")...)
+			logic.Set("nodes", nodes)
+		}
+	}
+	if _, err := store.ProposeUnits(ctx, id, plan, "Owner", "Plan", units.Value("revision"), true, store.ProposeArgs{}); err != nil {
+		t.Fatal(err)
+	}
+	planned := func() bool {
+		u, _ := store.Units(ctx, id)
+		return strings.Contains(store.JSON(u.Value("units")), "Planowany rabat")
+	}
+	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", nil)))
+	out, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !planned() || store.JSON(out.Value("kept_plan")) != `["zamowienie"]` {
+		t.Fatalf("a push to main took the plan away: %s %v", store.JSON(out.Value("kept_plan")), out.Value("note"))
+	}
+	edit := func(path, text string) string {
+		if path != "api/orders/service.go" {
+			return text
+		}
+		at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+		return text[:at] + "\t// @logic act \"Policz rabat\"\n\t_ = 0\n" + text[at:]
+	}
+	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
+	out, err = Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := store.Units(ctx, id)
+	if planned() || !strings.Contains(store.JSON(u.Value("units")), "Policz rabat") || out.Value("kept_plan") != nil {
+		t.Fatalf("the merge did not bring the code in: %s", store.JSON(out))
+	}
 }
 
 // An annotation with a mistake gives no draft, and logic_check names the file, line and hint; dry_run saves

@@ -2608,6 +2608,7 @@
   "The password must have at least 8 characters.": "Hasło musi mieć co najmniej 8 znaków.",
   "The path of the page in the tree; it does not change later.": "Ścieżka strony w drzewie; później się nie zmienia.",
   "The plan differs from the code: {counts}.": "Plan różni się od kodu: {counts}.",
+  "The plan of {scenarios} stays: it plans what the code of main does not have yet.": "Plan {scenarios} zostaje: planuje to, czego kod main jeszcze nie ma.",
   "The plan over the code": "Plan na tle kodu",
   "The position is a place from 1 to {max} under {id}.": "Pozycja to miejsce od 1 do {max} pod {id}.",
   "The priority of a task is one of: {values}.": "Priorytet zadania to jeden z: {values}.",

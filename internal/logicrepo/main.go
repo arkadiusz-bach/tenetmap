@@ -2,6 +2,7 @@ package logicrepo
 
 import (
 	"context"
+	"sort"
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -77,9 +78,6 @@ func mainScenario(main py.Dict, scenario string) (any, bool) {
 // of a scenario, or the lines of the code items): a draft approved at once, so the history keeps it. An open draft of
 // main from before this model is closed. It says whether the plan changed.
 func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, srcs []Source, changed []string) (bool, error) {
-	if err := closeMainDrafts(ctx, r.ProjectID); err != nil {
-		return false, err
-	}
 	var refs []string
 	for _, s := range srcs {
 		c := s.Commit
@@ -99,8 +97,43 @@ func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, src
 	if err != nil {
 		return false, err
 	}
+	if err := closeMainDrafts(ctx, r.ProjectID); err != nil {
+		return false, err
+	}
 	p, _ := answer.Value("proposal").(py.Dict)
 	return p != nil, nil
+}
+
+// keepPlanned puts back into the merged model the plan's logic of each scenario the code opens whose plan differs
+// from the logic main had before (a person approved a plan for it since) while main's code of it did not change
+// (no merge touched it yet), and names those scenarios. A merge that changes the scenario's code brings the code in:
+// the planned work came. Before the first logic of main nothing is kept: the plan was the code's then.
+func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, scenarios []string) ([]string, error) {
+	prev, err := store.MainLogic(ctx, projectID)
+	if err != nil || prev == nil {
+		return nil, err
+	}
+	planned := map[string]py.Dict{}
+	for _, s := range store.Dicts(store.List(plan, "scenarios")) {
+		planned[store.Str(s, "id")] = s
+	}
+	into := map[string]py.Dict{}
+	for _, s := range store.Dicts(store.List(merged, "scenarios")) {
+		into[store.Str(s, "id")] = s
+	}
+	var kept []string
+	for _, id := range scenarios {
+		was, ok := mainScenario(prev, id)
+		p, m := planned[id], into[id]
+		if !ok || p == nil || m == nil || p.Value("logic") == nil || py.Equal(p.Value("logic"), was) ||
+			!py.Equal(m.Value("logic"), was) {
+			continue
+		}
+		m.Set("logic", ojson.Clone(p.Value("logic")))
+		kept = append(kept, id)
+	}
+	sort.Strings(kept)
+	return kept, nil
 }
 
 // closeMainDrafts rejects the open drafts of main's logic made before main refreshed itself.

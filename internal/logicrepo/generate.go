@@ -300,17 +300,31 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 	case mainBranch(r, task):
 		// The code of main is merged already: its logic is kept as main's and written into the plan without a
 		// decision (assumption z-plan-z-zadania). The plan stays only for what the code does not open yet.
-		if err := saveMain(ctx, r.ProjectID, merged, codeScenarios(units, report.Result), srcs); err != nil {
+		// A scenario whose plan a person changed since the last logic of main keeps its plan: the planned steps
+		// wait for their code, and the view Code shows how the plan differs from it.
+		opened := codeScenarios(units, report.Result)
+		code := store.CopyDict(merged)
+		kept, err := keepPlanned(ctx, r.ProjectID, units, merged, opened)
+		if err != nil {
 			return nil, err
 		}
 		applied, err := applyMain(ctx, r, merged, unitsAnswer.Value("revision"), srcs, changed)
 		if err != nil {
 			return nil, err
 		}
+		// main's logic is kept once the plan took it, so a failed write leaves the previous one to compare with
+		if err := saveMain(ctx, r.ProjectID, code, opened, srcs); err != nil {
+			return nil, err
+		}
 		status, note = "unchanged", i18n.T(ctx, "The logic in the code of main is the same as the plan.")
 		if applied {
 			status, note = "applied", i18n.T(ctx, "The logic of main was written into the plan: the code is merged, so no "+
 				"one decides it.")
+		}
+		if len(kept) > 0 {
+			out.Set("kept_plan", toAny(kept))
+			note += " " + i18n.T(ctx, "The plan of {scenarios} stays: it plans what the code of main does not have yet.",
+				i18n.P{"scenarios": strings.Join(kept, ", ")})
 		}
 	case len(changed) == 0:
 		status, note = "unchanged", i18n.T(ctx, "The logic in the code is the same as the plan: no draft.")
