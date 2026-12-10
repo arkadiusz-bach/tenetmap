@@ -1815,3 +1815,9 @@ dialog.sys-edit p.sys-err {
   color: var(--accent, var(--sys-srv));
   position: relative;
 }
+.tld-note.tld-wait {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+}

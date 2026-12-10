@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { language, t, tn } from './i18n.mjs';
 import { StageChip } from './StageChip.jsx';
+import { statusName } from './tasks/status.mjs';
 import { diffLogic, draftStage, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
 import { stepsChange } from './mapDraft.mjs';
 import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
@@ -1939,7 +1940,9 @@ export function TaskDraft({ pid, task, found }) {
         <span className="sys-draft-meta">{found.author} · {t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
       </div>
       {logic && !decidable && (
-        <p className="tld-note muted">{t('A preview: the server refreshes it after each push. You decide it once the task waits for review.')}</p>
+        <p className="tld-note tld-wait">
+          {t('No Approve here yet: this is a preview of the code on the branch, refreshed after each push. You decide it once the task is in {review} (now: {status}).', { review: statusName('review'), status: statusName(task.status) })}
+        </p>
       )}
       {logic && decidable && (
         <p className="tld-note muted">{t('Approving it changes nothing now: the plan takes the logic from main after the merge.')}</p>
