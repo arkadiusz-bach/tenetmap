@@ -11,7 +11,7 @@ export function logicChanges(drafts = []) {
   const byTask = new Map();
   const byScenario = new Map();
   for (const d of drafts) {
-    if (!d?.logic_source || !(d.status === 'pending' || d.status === 'changes_requested')) continue;
+    if (!d?.logic_source || d.logic_ref || !(d.status === 'pending' || d.status === 'changes_requested')) continue;
     const task = d.task_id == null ? '' : String(d.task_id);
     for (const s of d.scenarios || []) {
       if (!s?.id) continue;

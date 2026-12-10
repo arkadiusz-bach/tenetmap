@@ -342,7 +342,11 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 		label = py.Str(target)
 	}
 	// One open draft of logic per branch (a task's, or main): a new generation revises it, whoever made it (TEN-72).
-	if p, err := openLogicDraft(ctx, r.ProjectID, target); err != nil {
+	// A generation of another ref (repo and ref given) is a draft of its own, never main's or a task's.
+	if py.Truthy(r.Repo) || py.Truthy(r.Ref) {
+		opts.Refresh = false
+		opts.Fields.Set("logic_ref", strings.Trim(py.Str(or(r.Repo, ""))+"@"+py.Str(or(r.Ref, "")), "@"))
+	} else if p, err := openLogicDraft(ctx, r.ProjectID, target); err != nil {
 		return nil, err
 	} else if p != nil {
 		opts.ProposalID, opts.ExpectedVersion = p.Value("id"), p.Value("version")
@@ -365,14 +369,15 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 	return p, nil
 }
 
-// openLogicDraft is the newest pending draft of logic_generate for a task (nil: for main), nil without one.
+// openLogicDraft is the newest open (pending, or sent back for changes) draft of logic_generate for a task (nil: for main), nil without one.
 func openLogicDraft(ctx context.Context, projectID string, task any) (py.Dict, error) {
 	all, err := store.Proposals(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	for _, p := range store.Dicts(all) {
-		if p.Value("status") == "pending" && p.Value("logic_source") != nil &&
+		status := p.Value("status")
+		if (status == "pending" || status == "changes_requested") && p.Value("logic_source") != nil && p.Value("logic_ref") == nil &&
 			((task == nil && p.Value("task_id") == nil) || (task != nil && py.Equal(p.Value("task_id"), task))) {
 			return p, nil
 		}

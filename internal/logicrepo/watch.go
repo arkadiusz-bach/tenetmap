@@ -59,14 +59,24 @@ func StartWatch() {
 	})
 }
 
+// AnonymousEvery is how many rounds a project without a GitHub token waits between looks: GitHub answers 60
+// requests an hour without one, which the pull requests use too.
+const AnonymousEvery = 5
+
+var rounds int
+
 // WatchAll is one round over every project.
 func WatchAll(ctx context.Context) error {
 	projects, err := store.Projects(ctx)
 	if err != nil {
 		return err
 	}
+	rounds++
 	for _, p := range projects {
 		id := py.Str(p.Value("id"))
+		if tok, err := token(ctx, id); err == nil && tok == "" && rounds%AnonymousEvery != 0 {
+			continue
+		}
 		if _, err := Watch(ctx, id); err != nil {
 			fmt.Fprintf(os.Stderr, "logic watch %s: %v\n", id, err)
 		}
@@ -122,17 +132,23 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 		if task != nil {
 			id = task.Value("id")
 		}
-		fresh, err := upToDate(ctx, projectID, reader, heads, repos, task)
+		fresh, sig, err := upToDate(ctx, projectID, reader, heads, repos, task)
 		if err != nil || fresh {
 			continue // a branch GitHub does not know (deleted after a merge) waits for the task to close
+		}
+		key := projectID + "\x00" + py.Str(or(id, ""))
+		if failing.wait(key, sig) {
+			continue
 		}
 		if _, err := Generate(ctx, Request{ProjectID: projectID, TaskID: id, Actor: WatchActor}, false); err != nil {
 			if apperr.Is(err, apperr.Conflict) {
 				continue // a generation runs already: the next round looks again
 			}
+			failing.failed(key, sig)
 			fmt.Fprintf(os.Stderr, "logic watch %s %v: %v\n", projectID, or(id, "main"), err)
 			continue
 		}
+		failing.done(key)
 		done = append(done, py.Str(or(id, "main")))
 	}
 	return done, nil
@@ -145,11 +161,12 @@ func or(v, def any) any {
 	return v
 }
 
-// upToDate says whether the last generation of a branch (task nil: main) read the commits its refs have now.
-func upToDate(ctx context.Context, projectID string, reader Reader, heads committer, repos []py.Dict, task py.Dict) (bool, error) {
+// upToDate says whether the last generation of a branch (task nil: main) read the commits its refs have now, and
+// names those commits. A branch never generated is left to its agent: the first generation is theirs.
+func upToDate(ctx context.Context, projectID string, reader Reader, heads committer, repos []py.Dict, task py.Dict) (bool, string, error) {
 	srcs, err := sources(ctx, Request{ProjectID: projectID}, repos, task)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	if task != nil {
 		branch := false
@@ -157,40 +174,87 @@ func upToDate(ctx context.Context, projectID string, reader Reader, heads commit
 			branch = branch || s.Task
 		}
 		if !branch {
-			return true, nil // the task has no branch in a repository of the project
+			return true, "", nil // the task has no branch in a repository of the project
 		}
 	}
 	var id any
 	if task != nil {
 		id = task.Value("id")
 	}
-	last, err := lastGenerate(ctx, projectID, id)
-	if err != nil {
-		return false, err
+	if ran, err := Runs(ctx, projectID, id, 1); err != nil || len(ran) == 0 {
+		return true, "", err
 	}
-	read := map[string]string{}
-	if last != nil {
-		for _, s := range store.Dicts(store.List(last, "sources")) {
-			read[py.Casefold(store.Str(s, "repo"))+"@"+store.Str(s, "ref")] = store.Str(s, "commit")
-		}
-	}
-	fresh := last != nil
+	refs := map[string]string{} // repository → the ref read now, and its commit
+	commits := map[string]string{}
+	sig := ""
 	for _, s := range srcs {
 		ref := s.Ref
 		if ref == "" {
 			if ref, err = reader.DefaultBranch(ctx, s.Repo); err != nil {
-				return false, err
+				return false, "", err
 			}
 		}
 		commit, err := heads.Commit(ctx, s.Repo, ref)
 		if err != nil {
-			return false, err
+			return false, "", err
 		}
-		if read[py.Casefold(s.Repo)+"@"+ref] != commit {
-			fresh = false
+		key := py.Casefold(s.Repo)
+		refs[key], commits[key] = ref, commit
+		sig += s.Repo + "@" + commit + " "
+	}
+	last, err := lastGenerate(ctx, projectID, id, refs)
+	if err != nil || last == nil {
+		return true, "", err // only generations of other refs: this branch was never generated
+	}
+	for _, s := range store.Dicts(store.List(last, "sources")) {
+		if store.Str(s, "commit") != commits[py.Casefold(store.Str(s, "repo"))] {
+			return false, sig, nil
 		}
 	}
-	return fresh, nil
+	return true, sig, nil
+}
+
+// backoff remembers the generations that failed (a fetch, a broken model, a refused draft), which keep no run: the
+// same commits are tried again later and later, new commits at once.
+type backoff struct {
+	mu sync.Mutex
+	m  map[string]failure
+}
+
+type failure struct {
+	sig   string
+	count int
+	until time.Time
+}
+
+var failing = &backoff{m: map[string]failure{}}
+
+// MaxBackoff is the longest wait before the same commits are generated again after failures.
+const MaxBackoff = 6 * time.Hour
+
+func (b *backoff) wait(key, sig string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	f, ok := b.m[key]
+	return ok && f.sig == sig && time.Now().Before(f.until)
+}
+
+func (b *backoff) failed(key, sig string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	f := b.m[key]
+	if f.sig != sig {
+		f = failure{sig: sig}
+	}
+	f.count++
+	f.until = time.Now().Add(min(WatchEvery*time.Duration(1<<min(f.count, 8)), MaxBackoff))
+	b.m[key] = f
+}
+
+func (b *backoff) done(key string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.m, key)
 }
 
 // anyRun says whether the project ever generated logic.
@@ -208,13 +272,27 @@ func anyRun(ctx context.Context, projectID string) (bool, error) {
 	return found, err
 }
 
-// lastGenerate is the newest generation of main (task nil) or of a task's branch, nil without one.
-func lastGenerate(ctx context.Context, projectID string, task any) (py.Dict, error) {
-	run, err := lastRun(ctx, projectID, task)
-	if err != nil || run == nil || run.Value("kind") != "generate" {
+// lastGenerate is the newest generation of main (task nil) or of a task's branch that read the same refs (repository
+// → ref), nil without one: a generation of another ref (logic_generate with ref) is not one of this branch.
+func lastGenerate(ctx context.Context, projectID string, task any, refs map[string]string) (py.Dict, error) {
+	runs, err := Runs(ctx, projectID, task, 50)
+	if err != nil {
 		return nil, err
 	}
-	return run, nil
+	for _, r := range store.Dicts(runs) {
+		if r.Value("kind") != "generate" || !py.Equal(r.Value("task_id"), task) {
+			continue
+		}
+		srcs := store.Dicts(store.List(r, "sources"))
+		same := len(srcs) == len(refs)
+		for _, s := range srcs {
+			same = same && refs[py.Casefold(store.Str(s, "repo"))] == store.Str(s, "ref")
+		}
+		if same {
+			return r, nil
+		}
+	}
+	return nil, nil
 }
 
 // closeDrafts closes the open drafts of logic of tasks that were closed or deleted.
@@ -235,7 +313,8 @@ func closeDrafts(ctx context.Context, projectID string, data py.Dict) ([]string,
 		}
 		note := i18n.T(ctx, "The task was closed: its code is in main now, whose logic is generated again, or it will not be.")
 		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "reject", WatchActor, note, false); err != nil {
-			return done, err
+			fmt.Fprintf(os.Stderr, "logic watch %s: closing the draft of %v: %v\n", projectID, task, err)
+			continue // the next round tries again; the branches are looked at all the same
 		}
 		done = append(done, "closed "+py.Str(task))
 	}

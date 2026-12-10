@@ -148,7 +148,11 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     if (source.kind === 'tasks') {
       const chosen = (tasksData.data?.tasks || []).filter((x) => source.tasks.includes(String(x.task_id)))
         .map((x) => ({ id: String(x.task_id), logic: x.logic }));
-      return underTasks && chosen.length ? overlayTasks(underTasks, chosen) : null;
+      if (!chosen.length) return null;
+      // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; with
+      // several, the first is drawn, as added nodes of several tasks have no node of main to stand by
+      if (!underTasks) return overlayTasks({ lanes: [], nodes: [] }, chosen.slice(0, 1));
+      return overlayTasks(underTasks, chosen);
     }
     if (source.kind === 'draft' && fetched.data?.logic) return diffLogic(fetched.data.base?.logic ?? null, fetched.data.logic);
     return null;

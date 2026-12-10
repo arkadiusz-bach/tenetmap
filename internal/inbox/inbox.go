@@ -389,8 +389,9 @@ func decidable(row py.Dict, p project) bool {
 	}
 	for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
 		if py.Equal(t.Value("id"), task) {
-			return t.Value("status") == "review"
+			// a closed or deleted task leaves its draft to the owner too, when no watcher closed it
+			return t.Value("status") == "review" || store.TaskClosed(t.Value("status")) || py.Truthy(t.Value("deleted_at"))
 		}
 	}
-	return false
+	return true
 }

@@ -50,6 +50,19 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if done, _ := Watch(ctx, id); len(done) != 0 {
 		t.Fatalf("no push, yet: %v", done)
 	}
+	// the owner asks for changes: the next push still revises that draft, not a second one
+	if _, err := store.Decide(ctx, draft.Value("id"), draft.Value("version"), "request_changes", "Owner", "Popraw", false); err != nil {
+		t.Fatal(err)
+	}
+	// a generation of another ref is a draft of its own, never the draft of main or of the task
+	f.add("anna/sklep", "eksperyment", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit("Próba"))))
+	other, err := Generate(ctx, Request{ProjectID: id, Ref: "eksperyment", Actor: "Codex"}, false)
+	if err != nil || other.Value("status") != "proposed" {
+		t.Fatalf("other ref: %v %v", other, err)
+	}
+	if p, _ := openLogicDraft(ctx, id, nil); p != nil {
+		t.Fatalf("the draft of another ref is taken for main: %s", store.JSON(p))
+	}
 	f.add("anna/sklep", "claude/rabat", sha('c'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ccc", edit("Policz rabat 10%"))))
 	if done, err := Watch(ctx, id); err != nil || !slices.Equal(done, []string{taskID}) {
 		t.Fatalf("after a push: %v %v", done, err)

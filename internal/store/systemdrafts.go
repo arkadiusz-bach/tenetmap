@@ -148,6 +148,9 @@ func draftSummary(p py.Dict, changes []any) py.Dict {
 	}
 	if src := p.Value("logic_source"); src != nil {
 		out.Set("logic_source", ojson.Clone(src)) // a draft of logic_generate: the repositories it read
+		if ref := p.Value("logic_ref"); ref != nil {
+			out.Set("logic_ref", ref) // generated from another ref than main or the task's branch
+		}
 		// the scenarios whose logic it changes, for the signals on the task and the scenario (TEN-72)
 		scenarios := []any{}
 		for _, c := range Dicts(changes) {

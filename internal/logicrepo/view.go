@@ -56,7 +56,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	var open []py.Dict
 	for _, p := range store.Dicts(all) {
 		status := py.Str(p.Value("status"))
-		if (status == "pending" || status == "changes_requested") && p.Value("logic_source") != nil {
+		if (status == "pending" || status == "changes_requested") && p.Value("logic_source") != nil && p.Value("logic_ref") == nil {
 			open = append(open, p)
 		}
 	}
@@ -120,6 +120,9 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 		each = []any{}
 		for _, id := range ids {
 			task, err := store.Task(ctx, data, id)
+			if apperr.Is(err, apperr.NotFound) {
+				continue // a task deleted, or a typo in the address: the others still show
+			}
 			if err != nil {
 				return nil, err
 			}
