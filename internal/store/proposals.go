@@ -277,6 +277,9 @@ type ProposeArgs struct {
 	Build func(data py.Dict) (operations []any, fields py.Dict, err error)
 	// Fields are kept with the version beside the operations, as those Build returns (e.g. task_id, logic_source).
 	Fields py.Dict
+	// Refresh revises a draft whoever wrote it: the logic of the same code read again (logic_generate, and the
+	// server after a push), which belongs to its branch rather than to the one who generated it first.
+	Refresh bool
 }
 
 // Propose stores a draft for review.
@@ -306,7 +309,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			if err := checkVersion(ctx, old, opts.ExpectedVersion); err != nil {
 				return err
 			}
-			own := py.Equal(old.Value("author"), author) || (opts.UI && fromUI(old))
+			own := py.Equal(old.Value("author"), author) || (opts.UI && fromUI(old)) || opts.Refresh
 			if !own || !py.Equal(old.Value("project_id"), projectID) {
 				return forbidden(ctx, "Only its author can revise a draft, in the same project.")
 			}

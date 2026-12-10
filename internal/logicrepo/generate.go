@@ -333,22 +333,19 @@ func fetchFailed(ctx context.Context, err error) error {
 // the same task and author, so the branch keeps one draft whose versions follow its pushes.
 func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revision any, srcs []Source,
 	changed []string) (py.Dict, error) {
-	opts := store.ProposeArgs{Fields: py.NewDict("logic_source", toAny(srcs))}
+	opts := store.ProposeArgs{Fields: py.NewDict("logic_source", toAny(srcs)), Refresh: true}
 	label := "main"
+	var target any
 	if task != nil {
-		opts.Fields.Set("task_id", task.Value("id"))
-		label = py.Str(task.Value("id"))
-		all, err := store.Proposals(ctx, r.ProjectID)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range store.Dicts(all) {
-			if p.Value("status") == "pending" && py.Equal(p.Value("task_id"), task.Value("id")) &&
-				py.Equal(p.Value("author"), r.Actor) && p.Value("logic_source") != nil {
-				opts.ProposalID, opts.ExpectedVersion = p.Value("id"), p.Value("version")
-				break
-			}
-		}
+		target = task.Value("id")
+		opts.Fields.Set("task_id", target)
+		label = py.Str(target)
+	}
+	// One open draft of logic per branch (a task's, or main): a new generation revises it, whoever made it (TEN-72).
+	if p, err := openLogicDraft(ctx, r.ProjectID, target); err != nil {
+		return nil, err
+	} else if p != nil {
+		opts.ProposalID, opts.ExpectedVersion = p.Value("id"), p.Value("version")
 	}
 	var refs []string
 	for _, s := range srcs {
@@ -366,6 +363,21 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 	}
 	p, _ := answer.Value("proposal").(py.Dict)
 	return p, nil
+}
+
+// openLogicDraft is the newest pending draft of logic_generate for a task (nil: for main), nil without one.
+func openLogicDraft(ctx context.Context, projectID string, task any) (py.Dict, error) {
+	all, err := store.Proposals(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range store.Dicts(all) {
+		if p.Value("status") == "pending" && p.Value("logic_source") != nil &&
+			((task == nil && p.Value("task_id") == nil) || (task != nil && py.Equal(p.Value("task_id"), task))) {
+			return p, nil
+		}
+	}
+	return nil, nil
 }
 
 func logicOf(units py.Dict, ids []string) py.Dict {

@@ -2404,6 +2404,7 @@
   "The task leaves the board and the map. Its history stays in the project history.": "Zadanie zniknie z tablicy i z mapy. Jego historia zostanie w historii projektu.",
   "The task shows up after the project refreshes.": "Zadanie pojawi się po odświeżeniu projektu.",
   "The task was canceled.": "Zadanie zostało anulowane.",
+  "The task was closed: its code is in main now, whose logic is generated again, or it will not be.": "Zadanie zostało zamknięte: jego kod jest już w main, którego Logika generuje się na nowo, albo nie trafi tam wcale.",
   "The task {id} is not in the project {name}. It may have been deleted, or the link names another project.": "Zadania {id} nie ma w projekcie {name}. Mogło zostać usunięte albo link wskazuje inny projekt.",
   "The tasks assigned to you in any project show up here.": "Tutaj pojawiają się zadania przypisane do Ciebie w dowolnym projekcie.",
   "The tasks you create in any project show up here.": "Tutaj pojawiają się zadania, które tworzysz w dowolnym projekcie.",

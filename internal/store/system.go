@@ -678,7 +678,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	}
 	// @logic call "Szkic mapy" -> Propose s=17
 	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{ProposalID: opts.ProposalID,
-		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields})
+		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields, Refresh: opts.Refresh})
 	if err != nil {
 		return nil, err
 	}

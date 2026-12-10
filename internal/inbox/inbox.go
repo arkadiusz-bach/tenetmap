@@ -148,6 +148,9 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 	for _, row := range drafts {
 		pid := store.Str(row, "project_id")
 		if _, ok := names[pid]; ok {
+			if !decidable(row, byID[pid]) {
+				continue
+			}
 			add(pid, append([]any{"kind", "draft", "id", row.Value("id"), "label", or(row.Value("reason"), row.Value("id")),
 				"actor", row.Value("author"), "at", row.Value("updated")}, draftFacts(row, byID[pid])...)...)
 		}
@@ -374,4 +377,20 @@ func draftFacts(row py.Dict, p project) []any {
 		}
 	}
 	return out
+}
+
+// decidable says whether a draft waits for the owner now. The logic a task's branch gives (logic_generate with the
+// task) is a preview while the work goes on, refreshed after each push: it waits for a decision once the task waits
+// for review (TEN-72). Other drafts wait from the time they are sent.
+func decidable(row py.Dict, p project) bool {
+	task := row.Value("task_id")
+	if task == nil || !py.Truthy(row.Value("logic")) {
+		return true
+	}
+	for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
+		if py.Equal(t.Value("id"), task) {
+			return t.Value("status") == "review"
+		}
+	}
+	return false
 }

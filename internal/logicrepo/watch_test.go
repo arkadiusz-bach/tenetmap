@@ -1,0 +1,84 @@
+package logicrepo
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+	"github.com/arkadiusz-bach/tenetmap/internal/team"
+)
+
+// The server keeps the logic fresh by itself (TEN-72): a push to a task's branch revises the draft of that branch,
+// whoever generated it first; a round without a push does nothing; a merge into main generates main again; the
+// draft of a closed task is closed. A project that never generated logic is left alone.
+func TestWatchFollowsThePushes(t *testing.T) {
+	ctx, id, f := setup(t)
+	if done, err := Watch(ctx, id); err != nil || len(done) != 0 {
+		t.Fatalf("a project without logic: %v %v", done, err)
+	}
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	task, err := store.CreateTask(ctx, id, nil, "Rabat", "Claude", store.NewTask{RequestID: "r1",
+		Anchors: []any{store.SystemRoot}, Code: store.CodeGiven{Branch: "claude/rabat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID := py.Str(task.Value("id"))
+	// main read already, the branch not pushed yet: nothing to do
+	if done, err := Watch(ctx, id); err != nil || len(done) != 0 {
+		t.Fatalf("before a push: %v %v", done, err)
+	}
+	edit := func(c string) func(string, string) string {
+		return func(path, text string) string {
+			if path != "api/orders/service.go" {
+				return text
+			}
+			at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+			return text[:at] + "\t// @logic act \"" + c + "\"\n\t_ = 0\n" + text[at:]
+		}
+	}
+	// the agent generates its branch, then pushes again: the server revises the same draft
+	f.add("anna/sklep", "claude/rabat", sha('b'), tarball(t, dirEntries(t, shopCode, "anna-sklep-bbb", edit("Policz rabat"))))
+	out, err := Generate(ctx, Request{ProjectID: id, TaskID: task.Value("id"), Actor: "Claude"}, false)
+	if err != nil || out.Value("status") != "proposed" {
+		t.Fatalf("branch: %v %v", out, err)
+	}
+	draft := out.Value("proposal").(py.Dict)
+	if done, _ := Watch(ctx, id); len(done) != 0 {
+		t.Fatalf("no push, yet: %v", done)
+	}
+	f.add("anna/sklep", "claude/rabat", sha('c'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ccc", edit("Policz rabat 10%"))))
+	if done, err := Watch(ctx, id); err != nil || !slices.Equal(done, []string{taskID}) {
+		t.Fatalf("after a push: %v %v", done, err)
+	}
+	p, err := store.Proposal(ctx, draft.Value("id"), nil, false)
+	if err != nil || !py.Equal(p.Value("version"), int64(2)) || p.Value("status") != "pending" {
+		t.Fatalf("not the same draft revised: %v %v", p, err)
+	}
+	if !strings.Contains(store.JSON(p.Value("logic_source")), sha('c')) {
+		t.Fatalf("sources %s", store.JSON(p.Value("logic_source")))
+	}
+
+	// the branch is merged: main moves, the task is done
+	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", edit("Policz rabat 10%"))))
+	if _, err := team.CloseTask(ctx, id, task.Value("id"), "Owner", "Scalone", nil); err != nil {
+		t.Fatal(err)
+	}
+	done, err := Watch(ctx, id)
+	if err != nil || !slices.Equal(done, []string{"closed " + taskID, "main"}) {
+		t.Fatalf("after the merge: %v %v", done, err)
+	}
+	if p, _ := store.Proposal(ctx, draft.Value("id"), nil, false); p.Value("status") != "rejected" {
+		t.Fatalf("the draft of the closed task is %v", p.Value("status"))
+	}
+	main, err := openLogicDraft(ctx, id, nil)
+	if err != nil || main == nil || !strings.Contains(store.JSON(main.Value("logic_source")), sha('d')) {
+		t.Fatalf("main was not generated again: %v %v", main, err)
+	}
+	if done, _ := Watch(ctx, id); len(done) != 0 {
+		t.Fatalf("a quiet round did %v", done)
+	}
+}
