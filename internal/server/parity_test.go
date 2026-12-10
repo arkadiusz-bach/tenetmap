@@ -185,6 +185,7 @@ func run(t *testing.T, s side, script []any) []string {
 		text := ojson.Dumps(record, 1)
 		text = strings.ReplaceAll(text, fmt.Sprint(s.port), "PORT")
 		text = strings.ReplaceAll(text, s.state, "STATE")
+		text = paritytest.Container(text)
 		for _, v := range paritytest.Volatile {
 			text = v.Re.ReplaceAllString(text, v.With)
 		}

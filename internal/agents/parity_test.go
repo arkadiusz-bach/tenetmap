@@ -315,6 +315,7 @@ func TestAgentsParity(t *testing.T) {
 				"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}
 		},
 		Normalize: func(s string) string {
+			s = paritytest.Container(s)
 			for _, d := range testDirs {
 				s = strings.ReplaceAll(s, d, "TMP")
 			}
