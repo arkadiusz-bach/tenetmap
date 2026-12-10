@@ -2343,7 +2343,8 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           )}
         </span>
       ),
-      body: null,
+      // its changes to read; the decision is the task's
+      body: <DraftChanges ix={ix} changes={changes} onPick={(address, page) => selectAt(address, page)} pid={pid} proposal={p} />,
       steps: [],
       page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
     } : p ? {
