@@ -1071,7 +1071,7 @@ function App() {
         authMe.principal.global_role || authMe.principal.tenant_role,
         authConfig.multitenant ? authMe.principal.tenant_name : '',
       ].filter(Boolean).join(' · ')
-    : (isLocalReviewer(me) ? t('Give your name') : t('Owner of the map'));
+    : (isLocalReviewer(me) ? t('Give your name') : t('Owner of the project'));
   return (
     <PageProvider value={pageProps}>
     <div className={'app ' + (compact ? 'rail-compact ' : '') + (agentOpen ? 'agent-open ' : '')}>

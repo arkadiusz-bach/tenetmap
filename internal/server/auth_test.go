@@ -407,7 +407,7 @@ func TestAnAgentKeyNeverDecidesOnADraftOrAResult(t *testing.T) {
 		code, answer, _ := authCall(s, http.MethodPost, "/api/decision", agent, map[string]any{
 			"id": draft["id"], "version": draft["version"], "action": action, "feedback": "Fine.", "confirm_rules": true,
 		})
-		refused("/api/decision "+action, code, answer, "Only a person decides on a draft of the map.")
+		refused("/api/decision "+action, code, answer, "Only a person decides on a draft.")
 	}
 	if prop, err := store.Proposal(context.Background(), draft["id"], nil, false); err != nil ||
 		prop.Value("status") != "pending" {
@@ -455,11 +455,11 @@ func TestAnAgentKeyNeverDecidesOnADraftOrAResult(t *testing.T) {
 	code, answer, _ = authCall(s, http.MethodPut, "/api/projects/orders/units", agent, map[string]any{
 		"units": map[string]any{}, "approve": true,
 	})
-	refused("PUT units with approve", code, answer, "Only a person approves a draft of the map.")
+	refused("PUT units with approve", code, answer, "Only a person approves a draft.")
 	code, answer, _ = authCall(s, http.MethodPost, "/api/projects/orders/units/migrate", agent, map[string]any{
 		"approve": true,
 	})
-	refused("units/migrate with approve", code, answer, "Only a person approves a draft of the map.")
+	refused("units/migrate with approve", code, answer, "Only a person approves a draft.")
 
 	// A key without API write access writes nothing through the routes of the System view either.
 	code, created, _ = authCall(s, http.MethodPost, "/api/auth/api-keys", owner, map[string]any{

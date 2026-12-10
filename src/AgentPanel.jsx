@@ -304,7 +304,7 @@ export default function AgentPanel({
               </button>
             )}
           </div>
-          {hasManualDraft && <small className="agentrail-help">{t('The agent uses the last approved version of the map.')}</small>}
+          {hasManualDraft && <small className="agentrail-help">{t('The agent uses the last approved version of the System.')}</small>}
 
           {review && (
             <section className="agentrail-review">
@@ -356,7 +356,7 @@ export default function AgentPanel({
               }}
               placeholder={
                 chatMode
-                  ? t('Ask about the project, ask for tasks or a change of the map…')
+                  ? t('Ask about the project, ask for tasks or a change of the System…')
                   : t('E.g. {command}', { command: project.nodes.length ? ADD_STEP : CREATE_FLOW })
               }
             />

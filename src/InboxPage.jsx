@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { CircleHelp, FilePen, GitPullRequest, ListChecks, ListFilter, Send, X } from 'lucide-react';
 import { t } from './i18n.mjs';
-import { inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
+import { draftKindText, inboxRowKey, inboxTime, triageMove } from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
@@ -85,13 +85,13 @@ function InboxRow({ item, busy, request, onOpen }) {
   const triaged = (status, extra = {}) => send('/api/task', triageMove(item, status, extra));
   return (
     <li className={'inbox-row ' + item.kind}>
-      <span className="inbox-kind" title={kind.name()}>
+      <span className="inbox-kind" title={item.kind === 'draft' ? draftKindText(item) : kind.name()}>
         <Icon size={16} aria-hidden="true" />
       </span>
       <div className="inbox-main">
         <strong>{item.label || item.id}</strong>
         <small>
-          {kind.name()}
+          {item.kind === 'draft' ? draftKindText(item) : kind.name()}
           {item.actor ? ' · ' + item.actor : ''}
           {item.project_name ? ' · ' + item.project_name : ''}
           {item.at ? ' · ' + inboxTime(item.at) : ''}

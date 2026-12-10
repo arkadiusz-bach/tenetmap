@@ -674,7 +674,7 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 		reason = "System"
 	}
 	if py.Truthy(d.Value("approve")) {
-		if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft of the map.")); err != nil {
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
 			return nil, err
 		}
 	}
@@ -753,7 +753,7 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		// An agent writes the System as a draft here; approving it at once is a person's decision. The exception of
 		// put_units over MCP stays (T-24).
 		if py.Truthy(d.Value("approve")) {
-			if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft of the map.")); err != nil {
+			if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
 				return nil, err
 			}
 		}
@@ -1439,7 +1439,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 	switch path {
 	case "/api/decision":
 		// Approving, asking for changes on or rejecting a draft is a person's decision, never an agent's (TEN-89).
-		if err := personOnly(ctx, i18n.T(ctx, "Only a person decides on a draft of the map.")); err != nil {
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person decides on a draft.")); err != nil {
 			return nil, err
 		}
 		if s.authEnabled() {

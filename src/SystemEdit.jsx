@@ -184,7 +184,7 @@ export function AssumptionEditor({ project, node, onDraft, onClose }) {
             {removing ? t('Draft the removal') : t('Save as a draft')}
           </button>
         </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision. A binding assumption changes only after approval.')}</p>
+        <p className="sys-flink-note">{t('Saving makes a draft, which opens here for a decision. A binding assumption changes only after approval.')}</p>
       </form>
     </Dialog>
   );
@@ -260,7 +260,7 @@ export function ElementAssumptionsEditor({ project, address, title, onDraft, onC
           <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
           <button type="submit" className="btn small primary" disabled={busy}>{t('Save as a draft')}</button>
         </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+        <p className="sys-flink-note">{t('Saving makes a draft, which opens here for a decision.')}</p>
       </form>
     </Dialog>
   );
@@ -337,7 +337,7 @@ export function ElementFieldsEditor({ pid, ix, revision, address, onDraft, onRel
           <button type="button" className="btn small" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
           <button type="submit" className="btn small primary" disabled={busy || stale}>{t('Save as a draft')}</button>
         </footer>
-        <p className="sys-flink-note">{t('Saving makes a draft of the map, which opens here for a decision.')}</p>
+        <p className="sys-flink-note">{t('Saving makes a draft, which opens here for a decision.')}</p>
       </form>
     </Dialog>
   );

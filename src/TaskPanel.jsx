@@ -222,7 +222,7 @@ export function WorkBoard({ tasks, total, members, me, drafts = 0, inbox = null,
       {filter === 'waiting' && drafts > 0 && (
         <div className="workdrafts">
           <span>
-            {tn('Map draft waiting for your review:', 'Map drafts waiting for your review:', drafts)} <b>{drafts}</b>
+            {tn('Draft waiting for your review:', 'Drafts waiting for your review:', drafts)} <b>{drafts}</b>
           </span>
           <button type="button" className="btn small" onClick={onDrafts}>
             {t('Open the proposals')}

@@ -13003,7 +13003,7 @@
 ### step 135
 {
  "error": "conflict",
- "message": "The map has changed. Refresh the comparison before you approve."
+ "message": "The System has changed since the draft. Refresh the comparison before you approve."
 }
 ### step 136
 {

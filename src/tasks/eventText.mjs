@@ -34,7 +34,7 @@ export const FIELD_NAMES = {
 };
 
 // The events of the project that are not about a task or a question.
-const OTHER_EVENTS = { approved: t('Draft of the map approved') };
+const OTHER_EVENTS = { approved: t('Draft approved') };
 
 // The status an event leads to when it does not say so itself (after): the server writes these events for these moves.
 const IMPLIED = {

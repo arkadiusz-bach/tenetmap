@@ -1658,7 +1658,7 @@ export function DraftDecision({ pid, data, draft, setDraft }) {
       {open && (
         <div className="sys-draftbar-row">
           {!pending ? null : outdated ? (
-            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current map')}</button>
+            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current System')}</button>
           ) : (
             <>
               {rules > 0 && (
@@ -2176,7 +2176,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
   } else if (route === 'history') {
     pg = {
       title: t('History of the project'),
-      lead: t('Every approved change of the map, the newest first: who proposed it, who approved it, why and which elements it changed. Open a revision to see the differences; an element leads to its place in the System.'),
+      lead: t('Every approved change, the newest first: who proposed it, who approved it, why and which elements it changed. Open a revision to see the differences; an element leads to its place in the System.'),
       body: (
         <SystemHistory pid={pid} ix={ix} revision={data.revision} events={project?.id === pid ? project.history : []}
           onPick={(to) => (to.address ? selectAt(to.address, to.page) : go(to.page))} query={hashQuery} setQuery={setHashQuery} />
@@ -2203,7 +2203,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
           {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
           <span className="sys-draft-meta">{p.author} · {t('Version {version}', { version: p.version })} · {when(p.updated_at)}</span>
-          {p.other_changes ? <span className="sys-draft-meta">{t('The draft also changes {count} elements of the map outside the System.', { count: p.other_changes })}</span> : null}
+          {p.other_changes ? <span className="sys-draft-meta">{t('The draft also changes {count} elements outside the System.', { count: p.other_changes })}</span> : null}
         </span>
       ),
       body: (
@@ -2213,12 +2213,12 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </>
       ),
       steps: [],
-      page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
+      page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
     } : {
       title: t('Proposals'),
       lead: (
         <span className="sys-draft-head">
-          {t('Drafts of the map that change the System and wait for a decision. Open one to see its changes and decide.')}
+          {t('Drafts that change the System and wait for a decision. Open one to see its changes and decide.')}
           {onNavigate && (
             <button type="button" className="btn small" onClick={() => onNavigate('inbox', { kind: 'draft' })}>
               {t('Drafts in the Inbox')}
@@ -2247,7 +2247,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
         </>
       ),
       steps: [],
-      page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
+      page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
     };
   } else if (route === 'verification') {
     // What should be in the code, the least certain first; below it what is not expected there, which nobody has to

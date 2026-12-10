@@ -168,7 +168,7 @@ export default function ProjectSettings({ project, api, busy: appBusy, onDelete,
         <dl className="settings-facts">
           <div><dt>{t('Name')}</dt><dd>{project.name}</dd></div>
           <div><dt>{t('Identifier')}</dt><dd><code>{project.id}</code></dd></div>
-          <div><dt>{t('Version of the map')}</dt><dd>{project.revision}</dd></div>
+          <div><dt>{t('Version of the System')}</dt><dd>{project.revision}</dd></div>
           <div>
             <dt>{t('Contents')}</dt>
             <dd>

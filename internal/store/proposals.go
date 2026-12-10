@@ -479,7 +479,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			// @logic if "mapa zmieniła się od base_revision?" v="Mapa zmieniona"
 			if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
 				// @logic end err "conflict: mapa się zmieniła, odśwież porównanie" s=29,30
-				return conflict(ctx, "The map has changed. Refresh the comparison before you approve.")
+				return conflict(ctx, "The System has changed since the draft. Refresh the comparison before you approve.")
 			}
 			// @logic act "Zastosuj operacje" s=18
 			changes, err := Apply(ctx, data, item.Value("operations"))

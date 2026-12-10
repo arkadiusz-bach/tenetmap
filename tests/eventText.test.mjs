@@ -193,6 +193,6 @@ test('a task event this version does not know keeps its task in the History line
 test('the events of the map keep their own line', () => {
   assert.equal(historyLine({ event: 'approved', reason: 'Add the payment step', proposal_id: 'p1' }, ctx),
     'Add the payment step');
-  assert.equal(historyLine({ event: 'approved', proposal_id: 'p1' }, ctx), 'Draft of the map approved');
+  assert.equal(historyLine({ event: 'approved', proposal_id: 'p1' }, ctx), 'Draft approved');
   assert.equal(historyLine({ event: 'something_new' }, ctx), 'something_new');
 });

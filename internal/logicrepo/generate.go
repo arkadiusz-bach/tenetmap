@@ -296,7 +296,7 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 	case !checkOK:
 		status, note = "failed", i18n.T(ctx, "The merged model breaks the rules of the System (model_check): no draft.")
 	case len(changed) == 0:
-		status, note = "unchanged", i18n.T(ctx, "The logic in the code is the same as in the map: no draft.")
+		status, note = "unchanged", i18n.T(ctx, "The logic in the code is the same as the plan: no draft.")
 	case r.DryRun:
 		status, note = "dry_run", i18n.T(ctx, "dry_run: nothing was saved.")
 	default:
