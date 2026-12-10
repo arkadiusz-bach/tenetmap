@@ -873,7 +873,6 @@ const systemHref = (pid, route) => '/?' + new URLSearchParams({ project: pid, pa
 // ---------- the menu of the System section, in the sidebar of the project
 export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }) {
   const { ix, data } = useUnits(pid);
-  const openDrafts = useDrafts(pid);
   const { work, lenses } = useSystemWork({ ix, tasks, questions, members, me });
   const [lens] = useSystemLens();
   const lit = lens && lenses[lens] ? lenses[lens].ids : null;
@@ -981,7 +980,6 @@ export function SystemNav({ pid, tasks, questions, members, me, active, onOpen }
       <small className="sys-navsub">{t('Knowledge and changes').toLocaleUpperCase()}</small>
       {item('assumptions', Diamond, t('Assumptions'), c.assumptions)}
       {item('verification', ListChecks, t('Verification with the code'), c.unverified)}
-      {item('proposals', GitPullRequest, t('Proposals'), openDrafts.length)}
       {item('history', History, t('History'))}
     </section>
   );
@@ -2197,7 +2195,9 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       title: t('Draft: {reason}', { reason: p.reason }),
       lead: (
         <span className="sys-draft-head">
-          <button type="button" className="btn small" onClick={() => setDraft(null)}>← {t('All drafts')}</button>
+          <button type="button" className="btn small" onClick={() => (onNavigate ? onNavigate('inbox', { kind: 'draft' }) : setDraft(null))}>
+            ← {t('Drafts in the Inbox')}
+          </button>
           {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
           {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
           {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
@@ -2216,7 +2216,16 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       page: listPage('proposals', t('Proposals'), t('Drafts of the map that change the System.'), t('Page')),
     } : {
       title: t('Proposals'),
-      lead: t('Drafts of the map that change the System and wait for a decision. Open one to see its changes and decide.'),
+      lead: (
+        <span className="sys-draft-head">
+          {t('Drafts of the map that change the System and wait for a decision. Open one to see its changes and decide.')}
+          {onNavigate && (
+            <button type="button" className="btn small" onClick={() => onNavigate('inbox', { kind: 'draft' })}>
+              {t('Drafts in the Inbox')}
+            </button>
+          )}
+        </span>
+      ),
       body: (
         <>
           <div className="sys-sec"><h2>{t('Waiting for a decision')}</h2><span>{t('{count} drafts', { count: openDrafts.length })}</span></div>

@@ -14,6 +14,28 @@ const KINDS = {
   question: { icon: CircleHelp, name: () => t('Question from an agent') },
   triage: { icon: ListFilter, name: () => t('New task in Triage') },
 };
+// What a draft changes, as its page names it (src/SystemPage.jsx).
+const DRAFT_KINDS = { logic: () => t('Logic from the code'), assumptions: () => t('Assumptions'), elements: () => t('Elements of the System') };
+
+// What a draft is beside its title: what it changes, the task it was made for, how many changes and its version.
+// The decision is taken on its own page, under its changes, so the row only leads there.
+export function DraftFacts({ item }) {
+  const kinds = item.draft_kinds || [];
+  if (!kinds.length && !item.task_id && !item.changes) return null;
+  return (
+    <span className="inbox-draft">
+      {kinds.map((k) => <span key={k} className="inbox-chip">{DRAFT_KINDS[k]?.() || k}</span>)}
+      {item.task_id && (
+        <span className="inbox-chip task" title={item.task_label || ''}>
+          {t('Task')} {item.task_id}{item.task_label ? ' · ' + item.task_label : ''}
+        </span>
+      )}
+      {item.changes > 0 && <span className="inbox-draft-n">{t('{count} changes', { count: item.changes })}</span>}
+      {item.version > 1 && <span className="inbox-draft-n">{t('Version {version}', { version: item.version })}</span>}
+    </span>
+  );
+}
+
 const FILTERS = ['all', 'draft', 'result', 'task_change', 'question', 'triage'];
 const FILTER_NAMES = {
   all: () => t('All'),
@@ -74,6 +96,7 @@ function InboxRow({ item, busy, request, onOpen }) {
           {item.project_name ? ' · ' + item.project_name : ''}
           {item.at ? ' · ' + inboxTime(item.at) : ''}
         </small>
+        {item.kind === 'draft' && <DraftFacts item={item} />}
         {answer !== null && (
           <form className="inbox-answer" onSubmit={(e) => {
             e.preventDefault();
@@ -155,8 +178,9 @@ function InboxRow({ item, busy, request, onOpen }) {
             {t('Answer')}
           </button>
         )}
-        <button type="button" className="btn small" onClick={() => { setAnswer(null); onOpen(item); }}>
-          {t('Open the item')}
+        <button type="button" className={'btn small' + (item.kind === 'draft' ? ' primary' : '')}
+          onClick={() => { setAnswer(null); onOpen(item); }}>
+          {item.kind === 'draft' ? t('Open the draft and decide') : t('Open the item')}
         </button>
       </div>
       {confirmDialog}
@@ -167,7 +191,8 @@ function InboxRow({ item, busy, request, onOpen }) {
 // The owner's inbox as a page: everything that waits for a decision in this project or in all of them, with
 // the decision taken in place. The bell in the top bar stays as the shortcut to here.
 // request(path, body) resolves to true once the change is saved, and to nothing after an error, which the app shows.
-export default function InboxPage({ inbox, current, busy, request, onOpen }) {
+// kind, from the address (?kind=draft), is the filter it opens with: the Drafts the System's menu used to list.
+export default function InboxPage({ inbox, current, busy, request, onOpen, kind: firstKind = 'all' }) {
   const [scope, setScopeState] = useState(() => {
     try {
       return localStorage.getItem('inboxPage.scope') === 'all' ? 'all' : 'project';
@@ -183,7 +208,7 @@ export default function InboxPage({ inbox, current, busy, request, onOpen }) {
       // Without storage the choice lasts until the page reloads.
     }
   };
-  const [kind, setKind] = useState('all');
+  const [kind, setKind] = useState(FILTERS.includes(firstKind) ? firstKind : 'all');
   const inScope = (inbox?.items || []).filter((item) => scope === 'all' || item.project_id === current);
   const counts = { all: inScope.length };
   for (const item of inScope) counts[item.kind] = (counts[item.kind] || 0) + 1;

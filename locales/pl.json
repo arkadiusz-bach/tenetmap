@@ -28,9 +28,9 @@
     "one": "+{count} węzeł"
   },
   "+{count} node from {task}": {
-    "one": "+{count} węzeł z {task}",
     "few": "+{count} węzły z {task}",
-    "many": "+{count} węzłów z {task}"
+    "many": "+{count} węzłów z {task}",
+    "one": "+{count} węzeł z {task}"
   },
   ", last checked for changes {time}": ", ostatnio sprawdzała zmiany {time}",
   "--dry-run: nothing was saved.": "Tryb --dry-run: niczego nie zapisano.",
@@ -240,7 +240,6 @@
   "All": "Wszystkie",
   "All assumptions": "Wszystkie założenia",
   "All categories": "Wszystkie kategorie",
-  "All drafts": "Wszystkie szkice",
   "All events": "Wszystkie zdarzenia",
   "All notes for this element": "Wszystkie notatki o tym elemencie",
   "All notes for this task": "Wszystkie notatki tego zadania",
@@ -774,6 +773,7 @@
   "Draft: {reason}": "Szkic: {reason}",
   "Drafts": "Szkice",
   "Drafts and tasks": "Szkice i zadania",
+  "Drafts in the Inbox": "Szkice w Skrzynce",
   "Drafts of the map that change the System and wait for a decision. Open one to see its changes and decide.": "Szkice mapy, które zmieniają System i czekają na decyzję. Otwórz szkic, żeby zobaczyć jego zmiany i zdecydować.",
   "Drafts of the map that change the System.": "Szkice mapy, które zmieniają System.",
   "Drafts to review": "Szkice do recenzji",
@@ -1560,6 +1560,7 @@
   "Open the command menu": "Otwórz menu poleceń",
   "Open the diagram": "Otwórz diagram",
   "Open the document in the repository docs": "Otwórz dokument w dokumentacji",
+  "Open the draft and decide": "Otwórz szkic i zdecyduj",
   "Open the focused task": "Otwórz aktywne zadanie",
   "Open the full call graph": "Otwórz pełny graf wywołań",
   "Open the item": "Otwórz",
@@ -2768,9 +2769,9 @@
   "add note": "dodaj notatkę",
   "add step": "dodaj krok",
   "adds {count} node after it": {
-    "one": "dodaje za nim {count} węzeł",
     "few": "dodaje za nim {count} węzły",
-    "many": "dodaje za nim {count} węzłów"
+    "many": "dodaje za nim {count} węzłów",
+    "one": "dodaje za nim {count} węzeł"
   },
   "agent": "agent",
   "agent registration token issued by an administrator": "token rejestracji agenta wydany przez administratora",
@@ -3175,9 +3176,9 @@
     "one": "{count} węzeł"
   },
   "{count} node changed by several tasks": {
-    "one": "{count} węzeł zmieniany przez kilka zadań",
     "few": "{count} węzły zmieniane przez kilka zadań",
-    "many": "{count} węzłów zmienianych przez kilka zadań"
+    "many": "{count} węzłów zmienianych przez kilka zadań",
+    "one": "{count} węzeł zmieniany przez kilka zadań"
   },
   "{count} note": {
     "few": "{count} notatki",

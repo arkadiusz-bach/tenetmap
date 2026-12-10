@@ -1269,7 +1269,8 @@ function App() {
                     Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body })) }} />
               )}
               {page === 'inbox' && (
-                <InboxPage inbox={inbox} current={pid} busy={busy} request={inboxRequest} onOpen={openInboxItem} />
+                <InboxPage key={pageParams.kind || ''} kind={pageParams.kind} inbox={inbox} current={pid} busy={busy}
+                  request={inboxRequest} onOpen={openInboxItem} />
               )}
               {/* Pages with a module of their own: each gets pageProps. */}
               {page === 'my' && <MyTasksPage {...pageProps} />}

@@ -98,3 +98,28 @@
     justify-content: flex-end;
   }
 }
+/* What a draft changes, its task and its size, under its title (TEN-72). */
+.inbox-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.inbox-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+.inbox-chip.task {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-draft-n {
+  color: var(--muted);
+  font-size: 12px;
+}

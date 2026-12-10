@@ -59,7 +59,10 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
 	}
 	drafts, err = store.Rows(tx, `
             SELECT p.id,p.project_id,p.updated,json_extract(v.body,'$.reason') AS reason,
-                   json_extract(v.body,'$.author') AS author
+                   json_extract(v.body,'$.author') AS author,json_extract(v.body,'$.task_id') AS task_id,
+                   json_type(v.body,'$.logic_source') IS NOT NULL AS logic,
+                   coalesce(json_array_length(v.body,'$.changes'),0) AS changes,
+                   coalesce(json_array_length(v.body,'$.rule_changes'),0) AS rules,v.number AS version
             FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
             WHERE p.status='pending'`)
 	return projects, drafts, err
@@ -138,11 +141,15 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 		item := py.NewDict(append([]any{"project_id", projectID, "project_name", name}, fields...)...)
 		items = append(items, item)
 	}
+	byID := map[string]project{}
+	for _, p := range projects {
+		byID[p.id] = p
+	}
 	for _, row := range drafts {
 		pid := store.Str(row, "project_id")
 		if _, ok := names[pid]; ok {
-			add(pid, "kind", "draft", "id", row.Value("id"), "label", or(row.Value("reason"), row.Value("id")),
-				"actor", row.Value("author"), "at", row.Value("updated"))
+			add(pid, append([]any{"kind", "draft", "id", row.Value("id"), "label", or(row.Value("reason"), row.Value("id")),
+				"actor", row.Value("author"), "at", row.Value("updated")}, draftFacts(row, byID[pid])...)...)
 		}
 	}
 	for _, p := range projects {
@@ -338,4 +345,33 @@ func AgentMarkdown(items []any, name, intro string) string {
 		"the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue "+
 		"has the steps.")
 	return py.Slice(strings.Join(lines, "\n"), 0, Chars)
+}
+
+// draftFacts is what the inbox says of a draft beside its title (TEN-72): what it changes (logic of the code,
+// assumptions, elements of the map), how many changes it has, its version and the task it was made for.
+func draftFacts(row py.Dict, p project) []any {
+	kinds := []any{}
+	logic := py.Truthy(row.Value("logic"))
+	changes := py.IntOr(row.Value("changes"), 0)
+	rules := py.IntOr(row.Value("rules"), 0)
+	if logic {
+		kinds = append(kinds, "logic")
+	}
+	if rules > 0 {
+		kinds = append(kinds, "assumptions")
+	}
+	if !logic && changes > 0 {
+		kinds = append(kinds, "elements")
+	}
+	out := []any{"draft_kinds", kinds, "changes", changes + rules, "version", row.Value("version")}
+	if task := row.Value("task_id"); task != nil {
+		out = append(out, "task_id", task)
+		for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
+			if py.Equal(t.Value("id"), task) {
+				out = append(out, "task_label", taskLabel(t))
+				break
+			}
+		}
+	}
+	return out
 }

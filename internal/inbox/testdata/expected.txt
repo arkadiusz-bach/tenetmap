@@ -654,7 +654,12 @@
     "id": "UUID",
     "label": "Rename",
     "actor": "Codex",
-    "at": "TIME"
+    "at": "TIME",
+    "draft_kinds": [
+     "elements"
+    ],
+    "changes": 1,
+    "version": 1
    }
   ],
   "counts": {
@@ -695,7 +700,12 @@
     "id": "UUID",
     "label": "Rename",
     "actor": "Codex",
-    "at": "TIME"
+    "at": "TIME",
+    "draft_kinds": [
+     "elements"
+    ],
+    "changes": 1,
+    "version": 1
    }
   ],
   "counts": {
@@ -1070,7 +1080,12 @@
     "id": "UUID",
     "label": "Rename",
     "actor": "Codex",
-    "at": "TIME"
+    "at": "TIME",
+    "draft_kinds": [
+     "elements"
+    ],
+    "changes": 1,
+    "version": 1
    }
   ],
   "counts": {

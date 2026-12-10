@@ -10,7 +10,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MapDraftBar } from './src/ScenarioMapPage.jsx';
 import { DraftDecision, DraftPreviewLabel, draftCounts, draftKinds } from './src/SystemPage.jsx';
-export { React, renderToStaticMarkup, MapDraftBar, DraftDecision, DraftPreviewLabel, draftCounts, draftKinds };
+import InboxPage, { DraftFacts } from './src/InboxPage.jsx';
+export { React, renderToStaticMarkup, MapDraftBar, DraftDecision, DraftPreviewLabel, draftCounts, draftKinds, InboxPage, DraftFacts };
 `));
 
 const proposal = (over = {}) => ({
@@ -54,4 +55,19 @@ test('a draft names its kind and counts its changes', async () => {
   assert.deepEqual(draftKinds({}, [{ address: 'u-api', type: 'service', change: 'added' }]), ['elements']);
   assert.deepEqual(draftKinds({}, [{ address: 'z-a', type: 'assumption', change: 'added' }]), ['assumptions']);
   assert.deepEqual(draftCounts([...logic, { change: 'added' }, { change: 'removed' }]), { added: 1, changed: 2, removed: 1 });
+});
+
+test('the inbox names what a draft changes, its task and size, and leads to its page to decide', async () => {
+  const { React, renderToStaticMarkup, InboxPage, DraftFacts } = await load();
+  const item = { kind: 'draft', id: 'p1', project_id: 'tenetmap', label: 'Logika z gałęzi', draft_kinds: ['logic'],
+    changes: 3, version: 2, task_id: 'TEN-89', task_label: 'Decyzje agenta' };
+  const facts = renderToStaticMarkup(React.createElement(DraftFacts, { item }));
+  assert.ok(facts.includes('Logic from the code') && facts.includes('TEN-89') && facts.includes('Decyzje agenta'));
+  assert.ok(facts.includes('Version 2'));
+  const inbox = { items: [item, { kind: 'triage', id: 'TEN-1', task_id: 'TEN-1', project_id: 'tenetmap', label: 'Nowe' }],
+    counts: { tenetmap: 2 }, total: 2 };
+  const page = renderToStaticMarkup(React.createElement(InboxPage, { inbox, current: 'tenetmap', kind: 'draft',
+    busy: false, request() {}, onOpen() {} }));
+  assert.ok(page.includes('Open the draft and decide') && !page.includes('Nowe'), 'opened on Drafts, without the task in Triage');
+  assert.ok(!page.includes('Approve'), 'no decision in the row');
 });
