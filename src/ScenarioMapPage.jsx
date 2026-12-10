@@ -1560,7 +1560,7 @@ const short = (sha) => (sha ? String(sha).slice(0, 7) : '');
 function SourceChip({ s }) {
   const url = commitURL(s);
   return (
-    <span className={'scm-src-chip' + (s.task_branch ? ' task' : '')} title={s.task_branch ? t('The branch of the task') : t('The main branch')}>
+    <span className={'scm-src-chip' + (s.task_branch ? ' scm-src-branch' : '')} title={s.task_branch ? t('The branch of the task') : t('The main branch')}>
       <GitBranch size={12} aria-hidden="true" />
       <span>{s.repo}</span>
       <b>{s.ref}</b>

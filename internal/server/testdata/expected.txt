@@ -3107,6 +3107,7 @@
   "left without an iteration when Iteration {number} was completed automatically": "pozostawione automatycznie bez iteracji po zakończeniu iteracji {number}",
   "limit takes values from 1 to 30.": "limit przyjmuje wartości od 1 do 30.",
   "line {n}": "wiersz {n}",
+  "lines of its methods": "linie metod",
   "link to assumptions": "połącz z założeniami",
   "links to": "linkuje",
   "list shortened": "lista skrócona",

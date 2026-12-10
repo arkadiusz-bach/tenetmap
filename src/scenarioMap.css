@@ -1282,7 +1282,7 @@ details.scm-sec > summary {
   background: var(--bg);
   white-space: nowrap;
 }
-.scm-src-chip.task {
+.scm-src-chip.scm-src-branch {
   border-color: var(--sys-zal);
   background: var(--sys-zalbg);
 }

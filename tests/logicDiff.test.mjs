@@ -193,7 +193,7 @@ test('the bar names each repository with its ref and commit, what it compares wi
     fetched: { data, loading: false, error: '' }, diff: d, lay, onSource() {}, onPick() {}, picked: null }));
   assert.ok(html.includes('anna/sklep-api') && html.includes('<b>claude/rabat</b>') && html.includes('3333333'));
   assert.ok(html.includes('anna/sklep-web') && html.includes('<b>main</b>') && html.includes('2222222'));
-  assert.ok(html.includes('class="scm-src-chip task"'), 'the task\'s branch stands out');
+  assert.ok(html.includes('class="scm-src-chip scm-src-branch"'), 'the task\'s branch stands out');
   assert.ok(html.includes('1111111'), 'main is read at its own commit');
   assert.ok(html.includes('TEN-7 · Rabat'));
   assert.ok(html.includes('href="/?project=sklep&amp;proposal=p1"'));

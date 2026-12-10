@@ -1711,7 +1711,8 @@ function PartsChange({ before, after }) {
         <span key={r.id + r.kind} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
           <code>{r.id}</code>{' '}
           {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
-          {r.before != null && r.after != null && r.before !== r.after ? <><del>{r.before}</del>→<ins>{r.after}</ins></> : null}
+          {r.before != null && r.after != null && r.before !== r.after ? <><del>{r.before}</del>→<ins>{r.after}</ins></>
+            : r.kind === 'line' ? <span className="muted">{t('lines of its methods')}</span> : null}
           {r.kind === 'changed' ? ' ~' : ''}
         </span>
       ))}
