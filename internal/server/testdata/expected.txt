@@ -780,6 +780,7 @@
   "Code block": "Blok kodu",
   "Code branch": "Gałąź kodu",
   "Code drift ({count})": "Drift kodu ({count})",
+  "Code from": "Kod z",
   "Code function": "Funkcja",
   "Code graphs": "Grafy kodu",
   "Code module": "Moduł kodu",

@@ -1608,9 +1608,6 @@ export function LogicSourceBar({ pid, source, fetched, diff, lay, onSource, onPi
             {tasks.map((x) => <option key={x.task_id} value={x.task_id}>{x.task_id}{x.label ? ' · ' + x.label : ''}</option>)}
           </select>
         )}
-        {(data?.sources || []).length > 0 && source.kind !== 'plan' && (
-          <span className="scm-src-chips">{data.sources.map((s) => <SourceChip key={s.repo} s={s} />)}</span>
-        )}
         {p && (
           <a className="scm-src-draft" href={'/?' + new URLSearchParams({ project: pid, proposal: p.id })}>
             {t('Draft, version {version}', { version: p.version })} <ExternalLink size={12} aria-hidden="true" />
@@ -1618,6 +1615,12 @@ export function LogicSourceBar({ pid, source, fetched, diff, lay, onSource, onPi
         )}
         {fetched.loading && <span className="muted">{t('Loading…')}</span>}
       </div>
+      {(data?.sources || []).length > 0 && source.kind !== 'plan' && (
+        <div className="scm-src-row">
+          <span className="scm-src-label">{t('Code from')}</span>
+          {data.sources.map((s) => <SourceChip key={s.repo} s={s} />)}
+        </div>
+      )}
       {diff && (
         <div className="scm-src-row scm-src-diff">
           <span className="scm-src-label">
