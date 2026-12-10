@@ -241,7 +241,7 @@ Plan zadania żyje przy zadaniu, dopóki jego kod nie zostanie scalony:
 
 1. **Zaplanowane.** Agent proponuje zmianę diagramów w zadaniu, zanim napisze kod. Po zatwierdzeniu plan jest przypięty do zadania: widok Kod pokazuje go jako *Zaplanowane* wśród zadań, które zmieniają scenariusz, a generowanie main go zachowuje.
 2. **W kodzie · gałąź.** Gdy na gałęzi zadania jest kod tej zmiany, `logic_generate` z `task_id` daje Logikę gałęzi. Zadanie, które ma jedno i drugie, pokazuje *Plan*, *Kod* i *Różnicę*.
-3. **Scalone.** Po scaleniu main zapisuje się z kodu; tam, gdzie kod nadal różni się od planu, plan zostaje do zakończenia zadania, a wtedy main zapisuje się od nowa bez przypięcia. Scalenie innego zadania planu nie zabiera; anulowanie zadania cofa jego plan tam, gdzie nikt go od tej pory nie zmienił.
+3. **Scalone.** Po scaleniu main zapisuje się z kodu; tam, gdzie kod nadal różni się od planu, plan zostaje do zakończenia zadania, a wtedy main zapisuje się od nowa bez przypięcia. Scalenie innego zadania planu nie zabiera; anulowanie zadania albo przeniesienie go do kosza cofa jego plan tam, gdzie nikt go od tej pory nie zmienił, a zadanie mówi, co cofnięto.
 
 Zadania nie da się zamknąć ani przyjąć jego wyniku, dopóki zmiana jego diagramów czeka na decyzję (okno zadania, Skrzynka, API i MCP). Zatwierdzenie albo odrzucenie szkicu to odblokowuje; anulowanie zadania pozostaje możliwe. Skrzynka ma jeden wpis na zadanie, także w toku, z historią zadania od najnowszych.
 

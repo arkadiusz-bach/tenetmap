@@ -551,6 +551,28 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	if !noted {
 		t.Error("the task does not say its plan was taken back")
 	}
+	// a task moved to the trash takes its plan back too (the owner's decision)
+	gone := planFor("r-gone", "Rabat dla nowych klientów")
+	if !has("Rabat dla nowych klientów") {
+		t.Fatal("the approved plan is not in the plan")
+	}
+	if _, err := team.DeleteTask(ctx, id, gone.Value("id"), "Owner", nil); err != nil {
+		t.Fatal(err)
+	}
+	if has("Rabat dla nowych klientów") {
+		t.Fatal("the deleted task's plan was not taken back")
+	}
+	data, _ = store.MapData(ctx, id)
+	noted = false
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), gone.Value("id")) &&
+			strings.Contains(py.Str(e.Value("comment")), "taken back") {
+			noted = true
+		}
+	}
+	if !noted {
+		t.Error("the history of the deleted task does not say its plan was taken back")
+	}
 }
 
 // An annotation with a mistake gives no draft, and logic_check names the file, line and hint; dry_run saves

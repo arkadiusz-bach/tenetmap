@@ -239,7 +239,7 @@ A task's plan lives with the task until its code is merged:
 
 1. **Planned.** The agent proposes the change of the diagrams in the task before writing code. Once approved, the plan is pinned to the task: the Code view shows it as *Planned* among the tasks that change the scenario, and main's own generations keep it.
 2. **In the code · branch.** When the task's branch has code for the change, `logic_generate` with `task_id` gives the logic of the branch. A task with both shows *Plan*, *Code* and *Difference*.
-3. **Merged.** After the merge main writes itself from the code; where the code still differs from the plan, the plan stays until the task is done, and then main writes itself again without the pin. Another task's merge does not take the plan away; cancelling the task reverts its plan where nothing changed it since.
+3. **Merged.** After the merge main writes itself from the code; where the code still differs from the plan, the plan stays until the task is done, and then main writes itself again without the pin. Another task's merge does not take the plan away; cancelling the task or moving it to the trash reverts its plan where nothing changed it since, and the task says what was taken back.
 
 A task cannot be closed, and its result cannot be accepted, while a change of its diagrams waits for a decision (the task window, the Inbox, the API and MCP). Approving or rejecting the draft unblocks it; cancelling the task stays possible. The Inbox has one entry per task, also while it is in progress, with the task's history, newest first.
 
