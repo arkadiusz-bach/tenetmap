@@ -7,6 +7,7 @@ import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
 import './inboxPage.css';
 import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
+import { api } from './request.mjs';
 
 const KINDS = {
   draft: { icon: GitPullRequest, name: () => t('Draft to decide') },
@@ -54,12 +55,12 @@ function TaskTimeline({ item }) {
   useEffect(() => {
     let current = true;
     const q = new URLSearchParams({ project: item.project_id, task: item.task_id });
-    fetch('/api/inbox/task?' + q).then(async (res) => {
-      const data = await res.json();
-      if (current) setRead(res.ok ? { list: data.timeline || [] } : { error: data.error || t('Connection error.') });
-    }, (e) => current && setRead({ error: e.message }));
+    api('/api/inbox/task?' + q).then(
+      (data) => current && setRead({ list: data.timeline || [] }),
+      (e) => current && setRead({ error: e.message }),
+    );
     return () => { current = false; };
-  }, [item.project_id, item.task_id, item.at]);
+  }, [item.project_id, item.task_id, item.at, (item.also || []).length]);
   if (!read) return <p className="muted inbox-tl-note">{t('Loading…')}</p>;
   if (read.error) return <p className="sys-err">{read.error}</p>;
   if (!read.list.length) return <p className="muted inbox-tl-note">{t('Nothing happened in this task yet.')}</p>;

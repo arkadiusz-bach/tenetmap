@@ -540,6 +540,17 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	if has("Rabat dla stałych klientów") || !has("Policz rabat") {
 		t.Fatal("the canceled task's plan was not taken back")
 	}
+	data, _ := store.MapData(ctx, id)
+	noted := false
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), other.Value("id")) &&
+			strings.Contains(py.Str(e.Value("comment")), "taken back") {
+			noted = true
+		}
+	}
+	if !noted {
+		t.Error("the task does not say its plan was taken back")
+	}
 }
 
 // An annotation with a mistake gives no draft, and logic_check names the file, line and hint; dry_run saves

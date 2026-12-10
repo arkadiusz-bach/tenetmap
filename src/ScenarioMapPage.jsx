@@ -179,7 +179,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   // a task only planned counts against the logic its plan was made on, so it shows its own change, not another
   // task's plan approved before it
   const taskCounts = useMemo(() => new Map((tasksData.data?.tasks || []).filter((x) => x.logic)
-    .map((x) => [String(x.task_id), diffLogic(x.kind === 'plan' && x.plan_before ? x.plan_before : underTasks, x.logic).counts])),
+    .map((x) => [String(x.task_id), diffLogic(x.kind === 'plan' && 'plan_before' in x ? x.plan_before ?? null : underTasks, x.logic).counts])),
   [tasksData.data, underTasks]);
   const diff = useMemo(() => {
     if (source.kind === 'tasks') {
@@ -190,8 +190,9 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
       const one = chosen.length === 1 ? all.find((x) => String(x.task_id) === chosen[0].id) : null;
       if (one && state.tv === 'diff' && taskStage(one).both) return diffLogic(one.plan_logic, one.logic);
       // one task's plan (only planned, or Plan of one with code): against the logic it was made on
-      if (one?.plan_before && (one.kind === 'plan' || (state.tv === 'plan' && taskStage(one).both))) {
-        return diffLogic(one.plan_before, one.plan_logic);
+      // (a plan that gives the scenario its first logic is all added: plan_before is null)
+      if (one && 'plan_before' in one && (one.kind === 'plan' || (state.tv === 'plan' && taskStage(one).both))) {
+        return diffLogic(one.plan_before ?? null, one.plan_logic);
       }
       // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; with
       // several, the first is drawn, as added nodes of several tasks have no node of main to stand by

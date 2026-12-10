@@ -1041,8 +1041,34 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 	})
 	if err == nil && canceled {
 		// a canceled task takes its plan back: what it planned will not be built (TEN-72)
-		if _, rerr := store.RevertTaskPlans(ctx, projectID, result.Value("id"), "Tenetmap"); rerr != nil {
+		// what happened goes on the task as a comment, so the owner sees it, also a failure
+		done, kept, rerr := store.RevertTaskPlans(ctx, projectID, result.Value("id"), "Tenetmap")
+		short := func(ids []string) string {
+			out := make([]string, len(ids))
+			for i, id := range ids {
+				out[i] = id
+				if len(id) > 8 {
+					out[i] = id[:8]
+				}
+			}
+			return strings.Join(out, ", ")
+		}
+		var notes []string
+		if len(done) > 0 {
+			notes = append(notes, t(ctx, "The plan of the task was taken back from the System: {drafts}.", i18n.P{"drafts": short(done)}))
+		}
+		if len(kept) > 0 {
+			notes = append(notes, t(ctx, "Not taken back, as everything it changed was changed again since: {drafts}.", i18n.P{"drafts": short(kept)}))
+		}
+		if rerr != nil {
 			fmt.Fprintf(os.Stderr, "taking back the plan of the canceled task %v: %v\n", result.Value("id"), rerr)
+			notes = append(notes, t(ctx, "Taking back the plan of the task failed: {error}. Check the System and undo it by hand.", i18n.P{"error": rerr.Error()}))
+		}
+		if len(notes) > 0 {
+			if _, cerr := store.CommentTask(ctx, projectID, result.Value("id"), "Tenetmap", strings.Join(notes, " "),
+				store.Comment{Kind: "decision"}); cerr != nil {
+				fmt.Fprintf(os.Stderr, "noting the plan of the canceled task %v: %v\n", result.Value("id"), cerr)
+			}
 		}
 	}
 	return result, err

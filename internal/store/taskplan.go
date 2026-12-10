@@ -165,35 +165,36 @@ func revertChanges(ctx context.Context, data py.Dict, changes []py.Dict) (py.Dic
 }
 
 // RevertTaskPlans takes back the approved plans of a canceled task, newest first, where they still stand: a draft
-// approved at once in the server's name, so the history keeps it. It names the drafts it took back.
-func RevertTaskPlans(ctx context.Context, projectID string, taskID any, actor string) ([]string, error) {
+// approved at once in the server's name, so the history keeps it. It names the drafts it took back, and those it
+// left because everything they changed was changed again since (kept).
+func RevertTaskPlans(ctx context.Context, projectID string, taskID any, actor string) (done, kept []string, err error) {
 	all, err := Proposals(ctx, projectID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var done []string
 	for _, p := range Dicts(all) {
 		if p.Value("status") != "approved" || !TaskPlan(p) || !py.Equal(p.Value("task_id"), taskID) {
 			continue
 		}
 		data, err := MapData(ctx, projectID)
 		if err != nil {
-			return done, err
+			return done, kept, err
 		}
 		_, ops := revertChanges(ctx, data, Dicts(List(p, "changes")))
 		if len(ops) == 0 {
+			kept = append(kept, Str(p, "id"))
 			continue
 		}
 		reason := t(ctx, "The plan of the canceled task {task} taken back: {reason}", i18n.P{"task": taskID, "reason": p.Value("reason")})
 		draft, err := Propose(ctx, projectID, data.Value("revision"), ops, actor, reason, ProposeArgs{})
 		if err != nil {
-			return done, err
+			return done, kept, err
 		}
 		if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
 			t(ctx, "The task was canceled, so its plan is taken back."), true); err != nil {
-			return done, err
+			return done, kept, err
 		}
 		done = append(done, Str(p, "id"))
 	}
-	return done, nil
+	return done, kept, nil
 }
