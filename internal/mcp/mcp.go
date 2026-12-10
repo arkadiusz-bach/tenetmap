@@ -383,8 +383,9 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 			return store.CheckUnits(ctx, project, arg("units"))
 		}
 		// @logic call "Zapisz jako szkic" -> ProposeUnits s=12 only=model
-		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
-			py.Truthy(arg("approve")), store.ProposeArgs{TaskID: arg("task_id"), NeedTask: true})
+		// An agent only proposes: a person approves the draft in the task (z-czlowiek-zatwierdza, z-token, T-24).
+		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"), false,
+			store.ProposeArgs{TaskID: arg("task_id"), NeedTask: true})
 	case "logic_generate", "logic_check":
 		out, err := logicrepo.Generate(ctx, logicrepo.Request{ProjectID: project, TaskID: arg("task_id"),
 			Repo: arg("repo"), Ref: arg("ref"), Include: arg("include"), DryRun: py.Truthy(arg("dry_run")), Actor: actor},

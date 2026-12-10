@@ -718,7 +718,7 @@ var unitsHistoryPath = regexp.MustCompile(`^/api/projects/([A-Za-z0-9_.-]+)/unit
 
 // units reads or replaces the model of services of a project (see store/units.go). Reading is open to this
 // machine like /api/rules; replacing it, like every other write of the API, only to the local map interface.
-// Agents use get_units and put_units over MCP. A new model is a draft of the map; approve accepts it at once.
+// Agents use get_units and put_units (a draft only) over MCP; here approve accepts the owner's new model at once.
 // ?draft=<id>&version=<n> reads the model as that draft would leave it.
 func (s *Server) units(ctx context.Context, r *http.Request, project string, q query) (*answer, error) {
 	switch r.Method {
@@ -751,8 +751,7 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		if py.Truthy(d.Value("check_only")) {
 			return answerOf(store.CheckUnits(ctx, project, d.Value("units")))
 		}
-		// An agent writes the System as a draft here; approving it at once is a person's decision. The exception of
-		// put_units over MCP stays (T-24).
+		// An agent writes the System as a draft here; approving it at once is a person's decision, as over MCP (T-24).
 		if py.Truthy(d.Value("approve")) {
 			if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
 				return nil, err
