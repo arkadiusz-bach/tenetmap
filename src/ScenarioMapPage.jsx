@@ -132,10 +132,10 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     if (sc && variant === 'all' && view !== 'sequence') update({ variant: 'main', step: mainStepOf(sc, stepNo) });
   }, [sc, variant, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = steps[stepNo - 1] || null;
-  // The view Logic shows the logic of the map (the plan), of main, of a task's branch or of a draft, the last three
-  // laid over the logic they are compared with (TEN-72): the marks of the diff ride on the nodes (src/logicDiff.mjs).
-  // By default nothing of a task is laid over it: the plan or what is in the code (main); the tasks that change the
-  // scenario are listed beside, and the chosen ones (one or several, src=tasks:…) are laid over main.
+  // The view Code shows the logic in the code of main (TEN-72): no tabs, nothing of a task until one is chosen. The
+  // tasks that change the scenario are listed beside, and the chosen ones (one or several, src=tasks:…) are laid over
+  // main; the plan differs from main only where a task plans what the code does not have yet, which one line says
+  // and src=plan lays over the code. The marks of a diff ride on the nodes (src/logicDiff.mjs).
   const source = useMemo(() => readSource(state.src), [state.src]);
   const logicOn = sc && view === 'logic' ? sc.id : null;
   const fetched = useLogicSource(pid, logicOn, source.kind === 'tasks' ? TASKS_SOURCE : source);
@@ -155,12 +155,18 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
       return overlayTasks(underTasks, chosen);
     }
     if (source.kind === 'draft' && fetched.data?.logic) return diffLogic(fetched.data.base?.logic ?? null, fetched.data.logic);
+    if (source.kind === 'plan' && fetched.data?.base?.logic) return diffLogic(fetched.data.logic ?? null, fetched.data.base.logic);
     return null;
   }, [source, fetched.data, tasksData.data, underTasks]);
-  // main against the plan, said in words only: what is in the code is not a change of a task
-  const mainCounts = useMemo(() => (source.kind === 'main' && fetched.data?.logic && fetched.data.base?.logic
-    ? diffLogic(fetched.data.base.logic, fetched.data.logic).counts : null), [source.kind, fetched.data]);
-  const shownLogic = source.kind === 'plan' ? sc?.logic : source.kind === 'main' ? fetched.data?.logic : diff?.logic;
+  // The plan against the code, for the one line above main: what the plan has that the code has not (yet).
+  const planLine = useMemo(() => {
+    if ((source.kind !== 'main' && source.kind !== 'plan') || !fetched.data) return null;
+    const code = fetched.data.logic ?? null;
+    const plan = fetched.data.base?.logic ?? null;
+    return { inCode: fetched.data.in_code ?? Boolean(code), planned: Boolean(plan),
+      counts: plan ? diffLogic(code, plan).counts : null };
+  }, [source.kind, fetched.data]);
+  const shownLogic = source.kind === 'main' ? fetched.data?.logic : diff?.logic;
   const logicLay = useMemo(() => (shownLogic && hasLogic({ logic: shownLogic }) ? logicLayout(ix, shownLogic) : null), [ix, shownLogic]);
   const needed = useMemo(() => (sc ? containersOf(ix, steps) : null), [ix, sc, steps]);
   const opened = useMemo(() => openState(ix, level, manual, needed), [ix, level, manual, needed]);
@@ -391,25 +397,25 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           )}
           {sc && view === 'logic' && (
             <LogicSourceBar pid={pid} source={source} fetched={fetched} tasksData={tasksData} taskCounts={taskCounts}
-              mainCounts={mainCounts} diff={diff} lay={logicLay}
+              planLine={planLine} diff={diff} lay={logicLay}
               onSource={(next) => { update({ src: writeSource(next) }); setPicked(null); }}
               onPick={(id) => { hidden.current = null; setPicked('logic:' + id); setTab('details'); setPanel(true); }}
               picked={pickedLogic(picked)} />
           )}
-          {sc && view === 'logic' && source.kind !== 'plan' && !logicLay ? (
-            <div className="scm-canvas-wrap scm-nologic">
-              {fetched.error ? <p className="error">{fetched.error}</p>
-                : fetched.loading || !fetched.data ? <p className="muted">{t('Loading the logic…')}</p>
-                : <EmptyState icon={Route} title={t('No logic from this source')} text={fetched.data.note || ''} />}
-            </div>
-          ) : sc && view === 'logic' && (logicLay ? (
+          {sc && view === 'logic' && (logicLay ? (
             <LogicCanvas key={sc.id + ' ' + state.src} ix={ix} lay={logicLay} sc={sc} variant={variant} current={current} picked={picked}
               multi={source.kind === 'tasks' && source.tasks.length > 1}
               onNode={selectElement} onElement={selectElement} onClear={clearPick} holdView={holdView} full={full} setFull={setFull} />
           ) : (
             <div className="scm-canvas-wrap scm-nologic">
-              <EmptyState icon={Route} title={t('No logic for this scenario')}
-                text={t('The model does not describe this scenario in the code yet. An agent adds it with put_units: logic on the scenario, with lanes for the classes and functions and nodes for the actions, calls, decisions, loops and ends, each with its line of code and its steps.')} />
+              {fetched.error ? <p className="error">{fetched.error}</p>
+                : fetched.loading || !fetched.data ? <p className="muted">{t('Loading the logic…')}</p>
+                : source.kind === 'main' && planLine?.planned
+                  ? <EmptyState icon={Route} title={t('Not in the code yet')} text={t('This scenario is only planned. The line above shows the plan.')} />
+                : source.kind === 'main' || source.kind === 'plan'
+                  ? <EmptyState icon={Route} title={t('No logic for this scenario')}
+                    text={t('The model does not describe this scenario in the code yet. An agent adds it with put_units: logic on the scenario, with lanes for the classes and functions and nodes for the actions, calls, decisions, loops and ends, each with its line of code and its steps.')} />
+                : <EmptyState icon={Route} title={t('No logic from this source')} text={fetched.data.note || ''} />}
             </div>
           ))}
           {sc && (view === 'map' || view === 'logic') && (
@@ -1589,7 +1595,7 @@ const TASKS_SOURCE = { kind: 'tasks', tasks: [] };
 // The repositories and commits the panel links a node's line to: the source's own and those it is compared with. The
 // changes of one task are its branch's lines; of several, main's tree with each task's lines in that task's sources.
 function panelSources(source, data, tasks) {
-  if (source.kind === 'plan') return { sources: [], baseSources: [] };
+  if (source.kind === 'plan') return { sources: data?.sources, baseSources: data?.sources }; // the plan over main
   if (source.kind !== 'tasks') return { sources: data?.sources, baseSources: data?.base?.sources };
   const bySource = new Map((tasks?.tasks || []).map((x) => [String(x.task_id), x.sources || []]));
   const one = source.tasks.length === 1 ? bySource.get(source.tasks[0]) : null;
@@ -1637,21 +1643,15 @@ function SourceChip({ s }) {
   );
 }
 
-// Above the logic: what is planned (the map) or what is in the code (main), and beside it the tasks that change the
-// scenario, by their titles with their counts; the chosen ones are laid over the code (TEN-72). The repositories,
-// branches and commits are in the details, not in the way.
-export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), mainCounts = null, diff, lay, onSource, onPick, picked }) {
+// Above the logic of main's code: the tasks that change the scenario, by their titles with their counts, the chosen
+// ones laid over the code (TEN-72), and one line on the plan, which differs from the code only where a task plans
+// what the code does not have yet, with a button that lays it over the code. The repositories, branches and commits
+// are in the details, not in the way.
+export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked }) {
   const data = fetched.data;
   const all = tasksData?.data?.tasks || [];
   const chosen = source.kind === 'tasks' ? source.tasks : [];
-  const mainOk = Boolean(data?.choices?.main || tasksData?.data?.choices?.main);
-  const items = [
-    { id: 'plan', label: t('Planned'), title: t('The planned logic, as approved') },
-    { id: 'main', label: t('In the code'), ...(mainOk || source.kind === 'main' ? { title: t('The logic of the code on main') }
-      : { disabled: true, title: t('No logic was generated from main yet') }) },
-  ];
-  const view = source.kind === 'plan' ? 'plan' : 'main';
-  const setTasks = (next) => onSource(next.length ? { kind: 'tasks', tasks: next } : { kind: view === 'plan' ? 'plan' : 'main' });
+  const setTasks = (next) => onSource(next.length ? { kind: 'tasks', tasks: next } : { kind: 'main' });
   // The changes in the order of the diagram, for ‹ and ›; lines that only moved are not walked.
   const changes = lay && diff ? lay.nodes.filter((n) => (n.src?._d && n.src._d !== 'moved') || n.src?._adds) : [];
   const at = changes.findIndex((n) => n.id === picked);
@@ -1666,8 +1666,6 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
   return (
     <div className="scm-src" role="region" aria-label={t('Source of the logic')}>
       <div className="scm-src-row">
-        <Segmented label={t('Source of the logic')} items={items} value={view}
-          onChange={(id) => onSource(id === 'plan' ? { kind: 'plan' } : chosen.length ? source : { kind: 'main' })} />
         <TaskPicker tasks={all} counts={taskCounts} chosen={chosen} loading={tasksData?.loading} onChange={setTasks} />
         {source.kind === 'draft' && p && (
           <a className="scm-src-draft" href={'/?' + new URLSearchParams({ project: pid, proposal: p.id })}>
@@ -1676,17 +1674,12 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
         )}
         {fetched.loading && <span className="muted">{t('Loading…')}</span>}
       </div>
-      {source.kind === 'main' && mainCounts && (
-        <div className="scm-src-row muted">
-          {hasChanges(mainCounts)
-            ? t('The code differs from the plan: {counts}.', { counts: ['added', 'removed', 'changed'].filter((k) => mainCounts[k]).map((k) => DIFF_NAMES[k](mainCounts[k])).join(', ') })
-            : t('The code matches the plan.')}
-        </div>
-      )}
+      {planLine && <PlanLine line={planLine} shown={source.kind === 'plan'} onSource={onSource} />}
       {diff && (
         <div className="scm-src-row scm-src-diff">
           <span className="scm-src-label">
-            {source.kind === 'tasks' ? t('Changes of {tasks} over the code', { tasks: chosen.join(', ') }) : t('Compared with the plan')}
+            {source.kind === 'tasks' ? t('Changes of {tasks} over the code', { tasks: chosen.join(', ') })
+              : source.kind === 'plan' ? t('The plan over the code') : t('Compared with the plan')}
           </span>
           {['added', 'removed', 'changed'].map((k) => (
             <span key={k} className={'sys-chg d-' + k + (diff.counts[k] ? '' : ' zero')}>
@@ -1711,7 +1704,7 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
           ) : <span className="muted">{t('No node added, removed or changed.')}</span>}
         </div>
       )}
-      {source.kind !== 'plan' && (shownSources.length > 0 || chosenTasks.length > 0) && (
+      {(shownSources.length > 0 || chosenTasks.length > 0) && (
         <details className="scm-src-details">
           <summary>{t('Code: repositories and commits')}</summary>
           <div className="scm-src-row">
@@ -1726,7 +1719,27 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
           ))}
         </details>
       )}
-      {data?.note && !data.logic && source.kind === 'main' && <div className="scm-src-row muted">{data.note}</div>}
+    </div>
+  );
+}
+
+// The one line on the plan above main's code: the scenario is only planned, the plan differs from the code (with its
+// counts), or the code matches it; the button lays the plan over the code and takes it away.
+function PlanLine({ line, shown, onSource }) {
+  const counts = line.counts;
+  const differs = counts && hasChanges(counts);
+  const toggle = (
+    <button type="button" className="linklike" onClick={() => onSource({ kind: shown ? 'main' : 'plan' })}>
+      {shown ? t('Hide the plan') : t('Show the plan')}
+    </button>
+  );
+  if (!line.planned) return null;
+  return (
+    <div className="scm-src-row muted scm-src-plan">
+      {!line.inCode ? <span>{t('Not in the code yet: this scenario is only planned.')}</span>
+        : differs ? <span>{t('The plan differs from the code: {counts}.', { counts: ['added', 'removed', 'changed'].filter((k) => counts[k]).map((k) => DIFF_NAMES[k](counts[k])).join(', ') })}</span>
+        : <span>{t('The code matches the plan.')}</span>}
+      {(differs || !line.inCode || shown) && toggle}
     </div>
   );
 }

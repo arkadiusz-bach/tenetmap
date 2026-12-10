@@ -223,12 +223,13 @@ export function commitURL(source) {
 // ---- the source of the logic in the address of the page: src=main, src=tasks:TEN-7,TEN-9, src=draft:<id>[@<version>]
 
 /**
- * The source an address names: {kind: 'plan'|'main'|'tasks'|'draft', tasks, draft, version}. plan is what the map
- * plans, main what is in the code, tasks the changes of the chosen tasks laid over main (an old src=task:X is one).
+ * The source an address names: {kind: 'main'|'plan'|'tasks'|'draft', tasks, draft, version}. main is what is in the
+ * code of main, the view's own (no src); plan lays the plan's differences over it, where a task plans what the code
+ * does not have yet; tasks the changes of the chosen tasks laid over main (an old src=task:X is one); draft one draft.
  */
 export function readSource(value) {
   const v = String(value || '');
-  if (v === 'main') return { kind: 'main' };
+  if (v === 'plan') return { kind: 'plan' };
   let m = /^tasks?:(.+)$/.exec(v);
   if (m) {
     const tasks = [...new Set(m[1].split(',').map((x) => x.trim()).filter(Boolean))];
@@ -236,14 +237,14 @@ export function readSource(value) {
   }
   m = /^draft:([\w-]+)(?:@(\d+))?$/.exec(v);
   if (m) return { kind: 'draft', draft: m[1], version: m[2] ? Number(m[2]) : null };
-  return { kind: 'plan' };
+  return { kind: 'main' };
 }
 
-/** The value of src for a source; '' for the plan, which the address leaves out. */
+/** The value of src for a source; '' for what is in the code, which the address leaves out. */
 export function writeSource(src) {
-  if (!src || src.kind === 'plan') return '';
-  if (src.kind === 'main') return 'main';
-  if (src.kind === 'tasks') return src.tasks?.length ? 'tasks:' + src.tasks.join(',') : 'main';
+  if (!src || src.kind === 'main') return '';
+  if (src.kind === 'plan') return 'plan';
+  if (src.kind === 'tasks') return src.tasks?.length ? 'tasks:' + src.tasks.join(',') : '';
   if (src.kind === 'draft') return src.draft ? 'draft:' + src.draft + (src.version ? '@' + src.version : '') : '';
   return '';
 }
@@ -254,7 +255,7 @@ export function writeSource(src) {
  * over main.
  */
 export function sourceQuery(scenario, src) {
-  const q = new URLSearchParams({ scenario, source: src.kind });
+  const q = new URLSearchParams({ scenario, source: src.kind === 'plan' ? 'main' : src.kind });
   if (src.kind === 'draft') {
     q.set('draft', src.draft);
     if (src.version) q.set('version', String(src.version));

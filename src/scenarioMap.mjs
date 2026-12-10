@@ -1400,7 +1400,7 @@ export function readState(search) {
     level,
     surroundings: q.get('surroundings') === '1',
     el: q.get('el') || '',
-    // the source of the view Logic (src/logicDiff.mjs readSource): main, task:<id>, draft:<id>[@<version>]; '' the plan
+    // the source of the view Logic (src/logicDiff.mjs readSource): plan, tasks:<ids>, draft:<id>[@<version>]; '' main
     src: q.get('src') || '',
   };
 }

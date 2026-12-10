@@ -142,15 +142,18 @@ test('a line links to GitHub in the repository and at the commit its file was re
 });
 
 test('the source lives in the address as src, never as the app\'s own key task', () => {
-  for (const src of [{ kind: 'main' }, { kind: 'tasks', tasks: ['TEN-72'] }, { kind: 'tasks', tasks: ['TEN-7', 'TEN-9'] },
+  for (const src of [{ kind: 'main' }, { kind: 'plan' }, { kind: 'tasks', tasks: ['TEN-72'] }, { kind: 'tasks', tasks: ['TEN-7', 'TEN-9'] },
     { kind: 'draft', draft: 'abc123', version: 2 }, { kind: 'draft', draft: 'abc', version: null }]) {
     assert.deepEqual(readSource(writeSource(src)), src);
   }
-  assert.deepEqual(readSource(''), { kind: 'plan' });
-  assert.deepEqual(readSource('nonsense'), { kind: 'plan' });
+  assert.deepEqual(readSource(''), { kind: 'main' }, 'the view opens on what is in the code');
+  assert.deepEqual(readSource('nonsense'), { kind: 'main' });
+  assert.deepEqual(readSource('main'), { kind: 'main' }, 'an old link to main');
   assert.deepEqual(readSource('task:TEN-7'), { kind: 'tasks', tasks: ['TEN-7'] }, 'an old link to one task\'s branch still opens it');
-  assert.equal(writeSource({ kind: 'plan' }), '');
-  assert.equal(writeSource({ kind: 'tasks', tasks: [] }), 'main', 'no task chosen: what is in the code');
+  assert.equal(writeSource({ kind: 'main' }), '');
+  assert.equal(writeSource({ kind: 'plan' }), 'plan');
+  assert.equal(writeSource({ kind: 'tasks', tasks: [] }), '', 'no task chosen: what is in the code');
+  assert.equal(sourceQuery('z', { kind: 'plan' }), 'scenario=z&source=main', 'the plan is read beside main');
   assert.equal(sourceQuery('zamowienie', { kind: 'tasks', tasks: ['TEN-7'] }), 'scenario=zamowienie&source=tasks', 'every task at once');
   assert.equal(sourceQuery('z', { kind: 'draft', draft: 'd1', version: 3 }), 'scenario=z&source=draft&draft=d1&version=3');
   const href = new URLSearchParams(logicHref('tenetmap', 'podjecie', { kind: 'tasks', tasks: ['TEN-72'] }).slice(2));
@@ -234,7 +237,7 @@ test('the diagram marks the added, removed and changed nodes, their lines of cod
   assert.ok(/class="scm-ledge[^"]* d-added"/.test(html) && /class="scm-ledge[^"]* d-removed"/.test(html));
 });
 
-test('the bar shows what is planned or in the code, the tasks by title with counts, and their repositories in the details', async () => {
+test('the bar has no tabs: the tasks by title with counts, one line on the plan, and the repositories in the details', async () => {
   const { React, renderToStaticMarkup, LogicSourceBar } = await load();
   const d = overlayTasks(order, [{ id: 'TEN-7', logic: branch() }]);
   const lay = logicLayout(ix, d.logic);
@@ -242,10 +245,10 @@ test('the bar shows what is planned or in the code, the tasks by title with coun
   const tasksData = { data: { logic: order, sources: mainSources, choices: { main: true, tasks: [] },
     tasks: [{ task_id: 'TEN-7', label: 'Rabat', logic: branch(), sources }] }, loading: false, error: '' };
   const counts = new Map([['TEN-7', diffLogic(order, branch()).counts]]);
-  const render = (source, diff) => renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source,
-    fetched: tasksData, tasksData, taskCounts: counts, diff, lay, onSource() {}, onPick() {}, picked: null }));
+  const render = (source, diff, planLine = null) => renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source,
+    fetched: tasksData, tasksData, taskCounts: counts, diff, lay, planLine, onSource() {}, onPick() {}, picked: null }));
   const html = render({ kind: 'tasks', tasks: ['TEN-7'] }, d);
-  assert.ok(html.includes('Planned') && html.includes('In the code'));
+  assert.ok(!html.includes('Planned') && !html.includes('scm-segmented'), 'no tabs of the plan and the code');
   assert.ok(html.includes('Changed by tasks (1)') && html.includes('TEN-7'), 'the tasks that change it, counted');
   assert.ok(!html.includes('Task branch') && !html.includes('>Draft<'), 'no tab of a branch or a draft');
   assert.ok(html.includes('<details class="scm-src-details">') && html.includes('<b>claude/rabat</b>') && html.includes('1111111'),
@@ -255,6 +258,13 @@ test('the bar shows what is planned or in the code, the tasks by title with coun
   assert.match(html, /<span>–\/5<\/span>/, 'five changes to walk, none chosen');
   const plain = render({ kind: 'main' }, null);
   assert.ok(!plain.includes('d-added'), 'what is in the code shows no change of a task');
+  const same = render({ kind: 'main' }, null, { inCode: true, planned: true, counts: { added: 0, removed: 0, changed: 0, moved: 0 } });
+  assert.ok(same.includes('The code matches the plan.') && !same.includes('Show the plan'), 'one line, nothing to show');
+  const differs = render({ kind: 'main' }, null, { inCode: true, planned: true, counts: { added: 2, removed: 0, changed: 1, moved: 0 } });
+  assert.ok(differs.includes('The plan differs from the code: 2 added, 1 changed.') && differs.includes('Show the plan'));
+  const planned = render({ kind: 'main' }, null, { inCode: false, planned: true, counts: { added: 5, removed: 0, changed: 0, moved: 0 } });
+  assert.ok(planned.includes('Not in the code yet') && planned.includes('Show the plan'));
+  assert.ok(render({ kind: 'plan' }, null, { inCode: false, planned: true, counts: null }).includes('Hide the plan'));
 });
 
 test('the panel of a changed node compares its fields and links its line on GitHub, before and after', async () => {
