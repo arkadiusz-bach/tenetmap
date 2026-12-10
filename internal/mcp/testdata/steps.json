@@ -2496,6 +2496,7 @@
      "name": "propose_map_change",
      "arguments": {
       "project_id": "orders",
+      "task_id": "t-retry",
       "base_revision": {
        "$ref": [
         117,

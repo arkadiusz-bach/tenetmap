@@ -678,7 +678,8 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	}
 	// @logic call "Szkic mapy" -> Propose s=17
 	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{ProposalID: opts.ProposalID,
-		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields, Refresh: opts.Refresh})
+		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields, Refresh: opts.Refresh, TaskID: opts.TaskID,
+		NeedTask: opts.NeedTask && !approve}) // approved at once, it waits for no decision in a task (T-24)
 	if err != nil {
 		return nil, err
 	}

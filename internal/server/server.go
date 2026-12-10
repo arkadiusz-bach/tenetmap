@@ -706,7 +706,8 @@ func (s *Server) changeUnits(ctx context.Context, r *http.Request, project strin
 	}
 	return answerOf(store.ProposeUnitChange(ctx, project, ownerName(ctx), store.UnitChange{
 		Operations: d.Value("operations"), Reason: d.Value("reason"), Expected: d.Value("expected_revision"),
-		ProposalID: d.Value("proposal_id"), ExpectedVersion: d.Value("expected_version"), UI: true}))
+		ProposalID: d.Value("proposal_id"), ExpectedVersion: d.Value("expected_version"), UI: true,
+		TaskID: d.Value("task_id"), NeedTask: true}))
 }
 
 // projectHistoryPath is the list of approved drafts of a project (?revision=<n> adds the differences of one).
@@ -758,7 +759,7 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 			}
 		}
 		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
-			d.Value("expected_revision"), py.Truthy(d.Value("approve"))))
+			d.Value("expected_revision"), py.Truthy(d.Value("approve")), store.ProposeArgs{TaskID: d.Value("task_id"), NeedTask: true}))
 	}
 	return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET, PUT"}), nil
 }
@@ -1470,7 +1471,8 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		}
 		result, err = store.Propose(ctx, field(d, "project_id"), field(d, "base_revision"), field(d, "operations"),
 			ownerName(ctx), field(d, "reason"), store.ProposeArgs{ProposalID: d.Value("proposal_id"),
-				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true})
+				ExpectedVersion: d.Value("expected_version"), ProjectName: d.Value("project_name"), UI: true,
+				TaskID: d.Value("task_id"), NeedTask: true})
 		if err == nil && isNewProject && s.Auth != nil {
 			tid := auth.DefaultTenantID
 			if p := auth.FromContext(ctx); p != nil && p.TenantID != "" {

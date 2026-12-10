@@ -371,7 +371,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 	case "propose_unit_change":
 		out, err := store.ProposeUnitChange(ctx, project, actor, store.UnitChange{Operations: arg("operations"),
 			Reason: arg("reason"), Expected: arg("expected_revision"), TaskID: arg("task_id"),
-			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version")})
+			ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"), NeedTask: true})
 		if err != nil {
 			return nil, err
 		}
@@ -384,7 +384,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		// @logic call "Zapisz jako szkic" -> ProposeUnits s=12 only=model
 		return store.ProposeUnits(ctx, project, arg("units"), actor, arg("reason"), arg("expected_revision"),
-			py.Truthy(arg("approve")))
+			py.Truthy(arg("approve")), store.ProposeArgs{TaskID: arg("task_id"), NeedTask: true})
 	case "logic_generate", "logic_check":
 		out, err := logicrepo.Generate(ctx, logicrepo.Request{ProjectID: project, TaskID: arg("task_id"),
 			Repo: arg("repo"), Ref: arg("ref"), Include: arg("include"), DryRun: py.Truthy(arg("dry_run")), Actor: actor},
@@ -539,7 +539,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		// @logic call "propose_map_change" -> Propose s=4 only=szkic
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
-				ProjectName: arg("project_name")})
+				ProjectName: arg("project_name"), TaskID: arg("task_id"), NeedTask: true})
 		if err != nil {
 			return nil, err
 		}

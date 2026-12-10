@@ -13,10 +13,10 @@ import (
 // ViewRequest asks for the logic of one scenario from one source, as the view Logic shows it (TEN-72):
 //
 //	plan   the logic in the accepted map
-//	main   the logic of the code on the main branches: the open draft logic_generate made without a task
-//	task   the logic of a task's branch (Task): the open draft logic_generate made for the task
+//	main   the logic of the code on the main branches (logic_main), which the plan takes without a decision
+//	task   the logic of a task's branch (Task): its draft, open or approved while the task waits for the merge
 //	draft  the logic as one draft (Draft, Version: nil for its newest) would leave it, from a link of its review
-//	tasks  the logic of main and, in tasks, that of each task's branch (Tasks; empty: every task with an open draft
+//	tasks  the logic of main and, in tasks, that of each task's branch (Tasks; empty: every task with a live draft
 //	       of logic), for the view to lay the changes of one or several tasks over main
 type ViewRequest struct {
 	ProjectID, Scenario, Source string
@@ -28,9 +28,9 @@ type ViewRequest struct {
 var viewSources = map[string]bool{"plan": true, "main": true, "task": true, "draft": true, "tasks": true}
 
 // View is the logic of a scenario from a source and the logic it is compared with (base): a task's branch with
-// main (the draft of main, or the map without one), main and a draft with the map. Each side names the repository,
+// main (its code, nothing where it does not open the scenario), main and a draft with the plan. Each side names the repository,
 // ref and commit it was read at (sources, with the paths of the annotated files of each repository) and its draft.
-// choices are what the view can switch to: main when it was generated, and the tasks with an open draft of logic.
+// choices are what the view can switch to: main when it was generated, and the tasks with a live draft of logic.
 func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	if !viewSources[r.Source] {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Unknown source of the logic: give plan, main, task, tasks or draft."))
@@ -52,18 +52,19 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The open drafts of logic_generate, newest first.
-	var open []py.Dict
-	for _, p := range store.Dicts(all) {
-		status := py.Str(p.Value("status"))
-		if (status == "pending" || status == "changes_requested") && p.Value("logic_source") != nil && p.Value("logic_ref") == nil {
-			open = append(open, p)
-		}
+	// The live drafts of the tasks' logic, newest first: open, or approved while the task waits for its merge.
+	open := liveTaskDrafts(ctx, data, all)
+	main, err := MainLogic(ctx, r.ProjectID)
+	if err != nil {
+		return nil, err
 	}
 	plan := py.NewDict("source", "plan", "logic", planLogic, "sources", []any{})
 	side := func(source string, task any) (py.Dict, error) {
+		if task == nil {
+			return mainSide(ctx, r, main, planLogic)
+		}
 		for _, p := range open {
-			if (task == nil && p.Value("task_id") == nil) || (task != nil && py.Equal(p.Value("task_id"), task)) {
+			if py.Equal(p.Value("task_id"), task) {
 				return draftSide(ctx, r, source, p, nil)
 			}
 		}
@@ -90,21 +91,13 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 		if shown, err = side("task", task.Value("id")); err != nil {
 			return nil, err
 		}
-		main, err := side("main", nil)
-		if err != nil {
+		if base, err = side("main", nil); err != nil {
 			return nil, err
-		}
-		base = plan
-		if main.Value("logic") != nil {
-			base = main
 		}
 	case "tasks":
-		// main is what the changes of the tasks are laid over: its logic, else the map's
+		// the changes of the tasks are laid over main's code (nothing where its code does not open the scenario)
 		if shown, err = side("main", nil); err != nil {
 			return nil, err
-		}
-		if shown.Value("logic") == nil {
-			shown = plan
 		}
 		base = plan
 		ids := r.Tasks
@@ -147,7 +140,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	}
 	out := py.NewDict("project_id", r.ProjectID, "scenario", r.Scenario, "source", r.Source, "revision",
 		unitsAnswer.Value("revision"))
-	for _, key := range []string{"logic", "sources", "proposal", "task_id", "run", "note"} {
+	for _, key := range []string{"logic", "sources", "proposal", "task_id", "run", "note", "in_code"} {
 		if v, ok := shown.Get(key); ok {
 			out.Set(key, v)
 		}
@@ -161,13 +154,9 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	// What the view can switch to.
 	tasks := []any{}
 	seen := map[string]bool{}
-	hasMain := false
+	hasMain := main != nil
 	for _, p := range open {
 		id := p.Value("task_id")
-		if id == nil {
-			hasMain = true
-			continue
-		}
 		if seen[py.Str(id)] {
 			continue
 		}
@@ -187,6 +176,43 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 		hasMain = run != nil
 	}
 	out.Set("choices", py.NewDict("main", hasMain, "tasks", tasks))
+	return out, nil
+}
+
+// liveTaskDrafts are the drafts of the tasks' logic the view lays over main, newest first: open (pending, or sent
+// back for changes), or approved while the task is still open, waiting for the merge that brings it into main.
+func liveTaskDrafts(ctx context.Context, data py.Dict, all []any) []py.Dict {
+	var out []py.Dict
+	for _, p := range store.Dicts(all) {
+		if !store.TaskLogic(p) {
+			continue
+		}
+		switch py.Str(p.Value("status")) {
+		case "pending", "changes_requested":
+		case "approved":
+			if t, err := store.Task(ctx, data, p.Value("task_id")); err != nil || !open(t) {
+				continue
+			}
+		default:
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// mainSide is the logic of a scenario in main's code (logic_main), with the commits it was read at. A project whose
+// main was generated before main kept its own logic falls back to its last run, whose logic is the plan's.
+func mainSide(ctx context.Context, r ViewRequest, main py.Dict, planLogic any) (py.Dict, error) {
+	if main == nil {
+		return runSide(ctx, r, "main", nil, planLogic)
+	}
+	logic, ok := mainScenario(main, r.Scenario)
+	out := py.NewDict("source", "main", "logic", logic, "sources", ojson.Clone(main.Value("sources")), "in_code", ok,
+		"run", py.NewDict("status", "applied", "created_at", main.Value("created_at")))
+	if !ok {
+		out.Set("note", i18n.T(ctx, "The code of main does not open this scenario yet: it is only planned."))
+	}
 	return out, nil
 }
 
@@ -291,7 +317,7 @@ func runSide(ctx context.Context, r ViewRequest, source string, task, planLogic 
 	out.Set("run", py.NewDict("id", last.Value("id"), "status", last.Value("status"), "kind", last.Value("kind"),
 		"created_at", last.Value("created_at"), "proposal_id", last.Value("proposal_id")))
 	switch last.Value("status") {
-	case "unchanged":
+	case "unchanged", "applied":
 		out.Set("logic", planLogic)
 		out.Set("note", i18n.T(ctx, "The code gives the planned logic."))
 	case "proposed":

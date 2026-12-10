@@ -380,6 +380,22 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	if store.Str(store.Dicts(runs[0].(py.Dict).Value("sources").([]any))[0], "commit") != sha('c') {
 		t.Fatalf("run %s", store.JSON(runs[0]))
 	}
+
+	// Approving the task's logic changes nothing before the merge: the plan stays, the view still lays the approved
+	// branch over main while the task is open.
+	before, _ := store.Units(ctx, id)
+	approved, err := store.Decide(ctx, second.Value("id"), second.Value("version"), "approve", "Owner", "", false)
+	if err != nil || approved.Value("status") != "approved" {
+		t.Fatalf("approve: %v %v", approved, err)
+	}
+	after, _ := store.Units(ctx, id)
+	if !py.Equal(before.Value("revision"), after.Value("revision")) || strings.Contains(store.JSON(after.Value("units")), "Policz rabat") {
+		t.Fatalf("the approval wrote the branch into the plan: revision %v → %v", before.Value("revision"), after.Value("revision"))
+	}
+	view, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "task", Task: task.Value("id")})
+	if err != nil || !strings.Contains(store.JSON(view.Value("logic")), "Policz rabat 10%") {
+		t.Fatalf("the approved branch is gone from the view: %v %v", view, err)
+	}
 }
 
 // An annotation with a mistake gives no draft, and logic_check names the file, line and hint; dry_run saves

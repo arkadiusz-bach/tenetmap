@@ -318,7 +318,7 @@ func TestTheLocalBrowserStillDecidesOnDraftsAndResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, draft := post(t, s, "/api/propose", "", py.NewDict("project_id", "orders",
+	status, draft := post(t, s, "/api/propose", "", py.NewDict("project_id", "orders", "task_id", "t-retry",
 		"base_revision", data.Value("revision"), "reason", "Rename the first step", "operations",
 		[]any{py.NewDict("op", "update", "kind", "node", "id", "order", "values", py.NewDict("label", "A new order"))}))
 	if status != http.StatusOK {

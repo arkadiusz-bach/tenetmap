@@ -344,7 +344,8 @@ func DraftRule(ctx context.Context, projectID string, questionID, actor, text an
 	}
 	proposal, err := store.Propose(ctx, projectID, data.Value("revision"), operations, actor,
 		t(ctx, "Assumption from the answer to a question: {question}",
-			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true})
+			i18n.P{"question": excerpt(py.Str(item.Value("question")), 120)}), store.ProposeArgs{UI: true,
+			TaskID: item.Value("task_id")})
 	if err != nil {
 		return nil, err
 	}

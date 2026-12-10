@@ -49,7 +49,7 @@ func TestAnAgentProposesTheSystem(t *testing.T) {
 	}
 	args := func() py.Dict {
 		return py.NewDict("project_id", id, "units", ojson.Clone(units), "expected_revision", data.Value("revision"),
-			"reason", "The model of the code")
+			"reason", "The model of the code", "task_id", "t-retry")
 	}
 
 	text, failed := put(args())

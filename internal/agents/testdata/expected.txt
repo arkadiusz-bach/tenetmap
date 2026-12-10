@@ -3086,6 +3086,7 @@
   "rule_changes": [],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3256,6 +3257,7 @@
   ],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3428,6 +3430,7 @@
   "rule_changes": [],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"
@@ -3510,6 +3513,7 @@
   "rule_changes": [],
   "feedback": "",
   "created_at": "TIME",
+  "task_id": "t-retry",
   "status": "pending",
   "updated_at": "TIME",
   "review_url": "http://test/?project=orders&proposal=UUID"

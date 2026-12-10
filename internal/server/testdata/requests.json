@@ -865,6 +865,7 @@
   },
   "body": {
    "project_id": "orders",
+   "task_id": "t-retry",
    "base_revision": 1,
    "reason": "Nowy krok",
    "operations": [
@@ -909,6 +910,7 @@
   },
   "body": {
    "project_id": "orders",
+   "task_id": "t-retry",
    "base_revision": 1,
    "operations": []
   },
@@ -1641,6 +1643,7 @@
   "body": {
    "provider": "Local demo",
    "project_id": "orders",
+   "task_id": "t-retry",
    "base_revision": 2,
    "selected": "cart",
    "prompt": "Add step Pakowanie"

@@ -396,7 +396,7 @@ func TestAnAgentKeyNeverDecidesOnADraftOrAResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, draft, _ := authCall(s, http.MethodPost, "/api/propose", agent, map[string]any{
-		"project_id": "orders", "base_revision": data.Value("revision"), "reason": "Rename the first step",
+		"project_id": "orders", "task_id": "t-retry", "base_revision": data.Value("revision"), "reason": "Rename the first step",
 		"operations": []any{map[string]any{"op": "update", "kind": "node", "id": "order",
 			"values": map[string]any{"label": "A new order"}}},
 	})

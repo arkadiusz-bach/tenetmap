@@ -882,6 +882,8 @@ function App() {
         prompt,
         selected: null,
         parent_id: null,
+        // a draft belongs to a task: the one open in its window
+        ...(modal === 'task' && taskDetail?.id ? { task_id: taskDetail.id } : {}),
       });
       setPrompt('');
       await reload(pid);

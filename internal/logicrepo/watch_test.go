@@ -11,8 +11,9 @@ import (
 )
 
 // The server keeps the logic fresh by itself (TEN-72): a push to a task's branch revises the draft of that branch,
-// whoever generated it first; a round without a push does nothing; a merge into main generates main again; the
-// draft of a closed task is closed. A project that never generated logic is left alone.
+// whoever generated it first; a round without a push does nothing; a merge into main generates main again and
+// writes it into the plan without a draft; the draft of a closed task is closed. A project that never generated
+// logic is left alone.
 func TestWatchFollowsThePushes(t *testing.T) {
 	ctx, id, f := setup(t)
 	if done, err := Watch(ctx, id); err != nil || len(done) != 0 {
@@ -54,14 +55,14 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if _, err := store.Decide(ctx, draft.Value("id"), draft.Value("version"), "request_changes", "Owner", "Popraw", false); err != nil {
 		t.Fatal(err)
 	}
-	// a generation of another ref is a draft of its own, never the draft of main or of the task
+	// a generation of another ref without a task only checks it: every draft belongs to a task
 	f.add("anna/sklep", "eksperyment", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit("Próba"))))
 	other, err := Generate(ctx, Request{ProjectID: id, Ref: "eksperyment", Actor: "Codex"}, false)
-	if err != nil || other.Value("status") != "proposed" {
+	if err != nil || other.Value("status") != "checked" || other.Value("proposal") != nil {
 		t.Fatalf("other ref: %v %v", other, err)
 	}
 	if p, _ := openLogicDraft(ctx, id, nil); p != nil {
-		t.Fatalf("the draft of another ref is taken for main: %s", store.JSON(p))
+		t.Fatalf("a draft without a task: %s", store.JSON(p))
 	}
 	f.add("anna/sklep", "claude/rabat", sha('c'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ccc", edit("Policz rabat 10%"))))
 	if done, err := Watch(ctx, id); err != nil || !slices.Equal(done, []string{taskID}) {
@@ -87,9 +88,17 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if p, _ := store.Proposal(ctx, draft.Value("id"), nil, false); p.Value("status") != "rejected" {
 		t.Fatalf("the draft of the closed task is %v", p.Value("status"))
 	}
-	main, err := openLogicDraft(ctx, id, nil)
-	if err != nil || main == nil || !strings.Contains(store.JSON(main.Value("logic_source")), sha('d')) {
+	if p, _ := openLogicDraft(ctx, id, nil); p != nil {
+		t.Fatalf("main left a draft to decide: %s", store.JSON(p))
+	}
+	main, err := MainLogic(ctx, id)
+	if err != nil || main == nil || !strings.Contains(store.JSON(main.Value("sources")), sha('d')) ||
+		!strings.Contains(store.JSON(main.Value("logic")), "Policz rabat 10%") {
 		t.Fatalf("main was not generated again: %v %v", main, err)
+	}
+	units, err := store.Units(ctx, id)
+	if err != nil || !strings.Contains(store.JSON(units.Value("units")), "Policz rabat 10%") {
+		t.Fatalf("the plan did not take main's logic: %v", err)
 	}
 	if done, _ := Watch(ctx, id); len(done) != 0 {
 		t.Fatalf("a quiet round did %v", done)

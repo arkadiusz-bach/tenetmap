@@ -295,10 +295,28 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 			"generate again.")
 	case !checkOK:
 		status, note = "failed", i18n.T(ctx, "The merged model breaks the rules of the System (model_check): no draft.")
-	case len(changed) == 0:
-		status, note = "unchanged", i18n.T(ctx, "The logic in the code is the same as the plan: no draft.")
 	case r.DryRun:
 		status, note = "dry_run", i18n.T(ctx, "dry_run: nothing was saved.")
+	case mainBranch(r, task):
+		// The code of main is merged already: its logic is kept as main's and written into the plan without a
+		// decision (assumption z-plan-z-zadania). The plan stays only for what the code does not open yet.
+		if err := saveMain(ctx, r.ProjectID, merged, codeScenarios(units, report.Result), srcs); err != nil {
+			return nil, err
+		}
+		applied, err := applyMain(ctx, r, merged, unitsAnswer.Value("revision"), srcs, changed)
+		if err != nil {
+			return nil, err
+		}
+		status, note = "unchanged", i18n.T(ctx, "The logic in the code of main is the same as the plan.")
+		if applied {
+			status, note = "applied", i18n.T(ctx, "The logic of main was written into the plan: the code is merged, so no "+
+				"one decides it.")
+		}
+	case len(changed) == 0:
+		status, note = "unchanged", i18n.T(ctx, "The logic in the code is the same as the plan: no draft.")
+	case task == nil:
+		status, note = "checked", i18n.T(ctx, "A generation of another branch without a task makes no draft: every draft "+
+			"belongs to a task. Give task_id.")
 	default:
 		proposal, err = propose(ctx, r, task, merged, unitsAnswer.Value("revision"), srcs, changed)
 		if err != nil {

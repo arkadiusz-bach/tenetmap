@@ -564,3 +564,51 @@ func TestABrokenOperationIsRefusedWithItsNumber(t *testing.T) {
 		}
 	}
 }
+
+// Every draft an agent or a person files belongs to an open task (assumption z-plan-z-zadania): without one, or with
+// a closed one, it is refused; the task is kept on the draft, and a new version keeps it.
+func TestADraftBelongsToAnOpenTask(t *testing.T) {
+	ctx, id := systemProject(t)
+	_, revision := currentModel(t, ctx, id)
+	ops := []any{op("update", "k-srv-http-claim-2", "values", values("d", "Opis z zadania."))}
+	if _, err := ProposeUnitChange(ctx, id, "agent-a", UnitChange{Operations: ops, Reason: "r", Expected: revision,
+		NeedTask: true}); err == nil || !strings.Contains(err.Error(), "task_id") {
+		t.Fatalf("a draft without a task: %v", err)
+	}
+	if _, err := CreateTask(ctx, id, "t-open", "Open", "agent-a", NewTask{Anchors: []any{SystemRoot}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateTask(ctx, id, "t-done", "Done", "agent-a", NewTask{Anchors: []any{SystemRoot}}); err != nil {
+		t.Fatal(err)
+	}
+	err := Transaction(ctx, true, func(tx *Tx) error { // closed by the owner
+		data, err := base(tx, id, nil)
+		if err != nil {
+			return err
+		}
+		Item(Index(List(data, "tasks")), "t-done").Set("status", "canceled")
+		return Save(tx, data)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProposeUnitChange(ctx, id, "agent-a", UnitChange{Operations: ops, Reason: "r", Expected: revision,
+		TaskID: "t-done", NeedTask: true}); err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Fatalf("a draft of a closed task: %v", err)
+	}
+	out, err := ProposeUnitChange(ctx, id, "agent-a", UnitChange{Operations: ops, Reason: "r", Expected: revision,
+		TaskID: "t-open", NeedTask: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := out.Value("proposal").(py.Dict)
+	again, err := ProposeUnitChange(ctx, id, "agent-a", UnitChange{Operations: ops, Reason: "r2", Expected: revision,
+		ProposalID: first.Value("id"), ExpectedVersion: first.Value("version"), NeedTask: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Proposal(ctx, again.Value("proposal").(py.Dict).Value("id"), nil, false)
+	if err != nil || p.Value("task_id") != "t-open" || !py.Equal(p.Value("version"), int64(2)) {
+		t.Fatalf("the new version lost its task: %v %v", p, err)
+	}
+}

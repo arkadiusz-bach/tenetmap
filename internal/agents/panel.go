@@ -494,7 +494,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		return nil, err
 	}
 	args := py.NewDict("project_id", pid, "base_revision", project.Value("revision"), "operations", ops, "reason", prompt)
-	for _, k := range []string{"proposal_id", "expected_version", "project_name"} {
+	for _, k := range []string{"proposal_id", "expected_version", "project_name", "task_id"} {
 		if v := data.Value(k); v != nil {
 			args.Set(k, v)
 		}
