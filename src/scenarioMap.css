@@ -1625,3 +1625,7 @@ details.scm-sec > summary {
   stroke-width: 2.4;
 }
 .scm-msg.d-changed .scm-msg-l { fill: var(--sys-zal); font-weight: 700; }
+.scm-src-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+}

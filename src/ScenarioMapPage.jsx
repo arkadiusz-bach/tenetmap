@@ -1826,13 +1826,18 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
       {(shownSources.length > 0 || chosenTasks.length > 0) && (
         <details className="scm-src-details">
           <summary>{t('Code: repositories and commits')}</summary>
+          {shownSources.length > 1 && (
+            <p className="muted scm-src-note">
+              {tn('The scenario runs through the code of {count} repository.', 'The scenario runs through the code of {count} repositories.', shownSources.length)}
+            </p>
+          )}
           <div className="scm-src-row">
-            <span className="scm-src-label">{source.kind === 'draft' ? t('Draft') : t('In the code')}</span>
+            <span className="scm-src-label">{source.kind === 'draft' ? t('Draft') : t('Code from:')}</span>
             {shownSources.map((s) => <SourceChip key={s.repo} s={s} />)}
           </div>
           {chosenTasks.map((x) => (
             <div key={x.task_id} className="scm-src-row">
-              <span className="scm-src-label">{x.task_id}</span>
+              <span className="scm-src-label">{t('Code from ({task}):', { task: x.task_id })}</span>
               {(x.sources || []).map((s) => <SourceChip key={s.repo} s={s} />)}
             </div>
           ))}

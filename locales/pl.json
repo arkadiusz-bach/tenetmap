@@ -573,6 +573,8 @@
   "Code block": "Blok kodu",
   "Code branch": "Gałąź kodu",
   "Code drift ({count})": "Drift kodu ({count})",
+  "Code from ({task}):": "Kod z ({task}):",
+  "Code from:": "Kod z:",
   "Code function": "Funkcja",
   "Code graphs": "Grafy kodu",
   "Code module": "Moduł kodu",
@@ -2439,6 +2441,11 @@
   "The same steps": "Te same kroki",
   "The scenario map draws scenarios whose steps name the containers and components they pass. An agent writes them into the model with put_units: services with c4, sys and parts, scenarios with steps and frames.": "Mapa scenariuszy rysuje scenariusze, których kroki wskazują kontenery i komponenty, przez które przechodzą. Agent zapisuje je w modelu przez put_units: usługi z polami c4, sys i parts, scenariusze z polami steps i frames.",
   "The scenario map lays the elements out by itself, so {field} is ignored; leave it out, or set layout: manual at the root to keep stored places.": "Mapa scenariuszy sama rozmieszcza elementy, więc {field} jest pomijane; nie wysyłaj go albo ustaw layout: manual w korzeniu modelu, aby zachować zapisane miejsca.",
+  "The scenario runs through the code of {count} repository.": {
+    "few": "Scenariusz przechodzi przez kod {count} repozytoriów.",
+    "many": "Scenariusz przechodzi przez kod {count} repozytoriów.",
+    "one": "Scenariusz przechodzi przez kod {count} repozytorium."
+  },
   "The scope of a memory is long_term or short_term.": "Zakres notatki to long_term lub short_term.",
   "The sender and the recipient of a message must be participants of the sequence.": "Nadawca i odbiorca komunikatu muszą należeć do uczestników sekwencji.",
   "The server accepts only local requests.": "Serwer przyjmuje wyłącznie żądania lokalne.",

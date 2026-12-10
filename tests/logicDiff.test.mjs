@@ -253,6 +253,8 @@ test('the bar has no tabs: the tasks by title with counts, one line on the plan,
   assert.ok(!html.includes('Task branch') && !html.includes('>Draft<'), 'no tab of a branch or a draft');
   assert.ok(html.includes('<details class="scm-src-details">') && html.includes('<b>claude/rabat</b>') && html.includes('1111111'),
     'the branches and commits are in the details');
+  assert.ok(html.includes('Code from:') && html.includes('Code from (TEN-7):') && html.includes('the code of 2 repositories'),
+    'the details say where the code comes from');
   assert.match(html, /d-added">.*?2 added/);
   assert.match(html, /d-removed">.*?1 removed/);
   assert.match(html, /<span>–\/5<\/span>/, 'five changes to walk, none chosen');
