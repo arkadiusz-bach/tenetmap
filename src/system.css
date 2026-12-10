@@ -1837,10 +1837,19 @@ dialog.sys-edit p.sys-err {
 .tld-note.tld-elsewhere small {
   color: var(--muted);
 }
-.taskwork {
-  display: flex;
+.cu-prop.taskwork-row {
+  align-items: start;
+}
+.cu-prop.taskwork-row > .cu-prop-label {
+  padding-top: 5px;
+}
+.cu-prop-val.taskwork {
   flex-direction: column;
+  align-items: stretch;
   gap: 6px;
+}
+.cu-prop-val.taskwork:hover {
+  background: none;
 }
 .taskwork-scenarios {
   display: flex;

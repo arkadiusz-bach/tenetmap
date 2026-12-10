@@ -17,7 +17,7 @@ export default function TaskWork({ task, projectId }) {
   if (!work || (!work.scenarios.length && !work.conflicts.length)) return null;
   const src = { kind: 'tasks', tasks: [String(task.id)] };
   return (
-    <div className="cu-prop cu-prop-wide">
+    <div className="cu-prop cu-prop-wide taskwork-row">
       <span className="cu-prop-label"><Workflow size={13} aria-hidden="true" /> {t('Scenarios')}</span>
       <div className="cu-prop-val taskwork">
         {work.scenarios.length > 0 && (
