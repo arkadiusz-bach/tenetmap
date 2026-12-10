@@ -673,3 +673,24 @@ func ancestors(nodes *ojson.Object, key string) []string {
 	}
 	return path
 }
+
+// WaitingTaskDrafts are the drafts of a task that still wait for a decision (pending or with changes asked), read in
+// the transaction that is about to close the task: a task with a change of its diagrams waiting is not closed nor its
+// result accepted until that change is approved or rejected (TEN-72).
+func WaitingTaskDrafts(tx *Tx, projectID string, taskID any) ([]py.Dict, error) {
+	rows, err := Rows(tx, "SELECT id FROM proposals WHERE project_id=? AND status IN ('pending','changes_requested')", projectID)
+	if err != nil {
+		return nil, err
+	}
+	var out []py.Dict
+	for _, row := range rows {
+		item, err := proposalTx(tx, row.Value("id"), nil)
+		if err != nil {
+			return nil, err
+		}
+		if py.Truthy(taskID) && py.Equal(item.Value("task_id"), taskID) {
+			out = append(out, item)
+		}
+	}
+	return out, nil
+}

@@ -32,7 +32,7 @@ import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
-import { TaskDrafts } from './SystemPage.jsx';
+import { TaskDrafts, useWaitingDrafts } from './SystemPage.jsx';
 import PullRequests from './PullRequests.jsx';
 import TaskCode from './TaskCode.jsx';
 import { resultPullShown } from './pulls.mjs';
@@ -336,6 +336,10 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
   const [criteriaDraft, setCriteriaDraft] = useState('');
   const [canceling, setCanceling] = useState(false);
   const [closing, setClosing] = useState(false);
+  // a change of the task's diagrams that waits for a decision keeps the task open (TEN-72)
+  const waiting = useWaitingDrafts(project.id, task.id);
+  const waitingText = tn('A change of the diagrams waits for your decision below: approve or reject it before the task is closed.',
+    '{count} changes of the diagrams wait for your decision below: approve or reject them before the task is closed.', waiting.length);
   const closeButton = useRef(null);
   const feedRef = useRef(null);
   const commentRef = useRef(null);
@@ -562,9 +566,9 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
             </button>
           )}
           {request && !isClosed(task.status) && (
-            <button ref={closeButton} type="button" className="cu-ghostbtn taskclose-btn" aria-disabled={busy || undefined}
-              aria-expanded={closing} title={t('Closes the task as done with a result you write, whatever its state.')}
-              onClick={() => !busy && setClosing((open) => !open)}>
+            <button ref={closeButton} type="button" className="cu-ghostbtn taskclose-btn" aria-disabled={busy || waiting.length > 0 || undefined}
+              aria-expanded={closing} title={waiting.length ? waitingText : t('Closes the task as done with a result you write, whatever its state.')}
+              onClick={() => !busy && !waiting.length && setClosing((open) => !open)}>
               <CheckCheck size={13} aria-hidden="true" /> {t('Close with a result')}
             </button>
           )}
@@ -772,6 +776,9 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
           </div>
         )}
         <TaskProposals task={task} busy={busy} request={request} />
+        {waiting.length > 0 && !isClosed(task.status) && (
+          <p className="task-waiting" role="status">{waitingText}</p>
+        )}
         <TaskDrafts pid={project.id} task={task} />
 
         <section className="cu-section">
@@ -980,7 +987,8 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
               <button
                 type="button"
                 className="btn primary"
-                disabled={busy}
+                disabled={busy || waiting.length > 0}
+                title={waiting.length ? waitingText : undefined}
                 onClick={() => onReview('accept', feedback.trim())}
               >
                 <Check size={16} /> {t('Accept the result')}

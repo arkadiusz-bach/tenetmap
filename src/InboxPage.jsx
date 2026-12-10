@@ -144,7 +144,8 @@ function InboxRow({ item, busy, request, onOpen }) {
       </div>
       <div className="inbox-actions">
         {item.kind === 'result' && (
-          <button type="button" className="btn small primary" disabled={busy}
+          <button type="button" className="btn small primary" disabled={busy || item.drafts?.length > 0}
+            title={item.drafts?.length ? t('A change of the diagrams of this task waits for a decision: open the task and decide it first.') : undefined}
             onClick={async () => {
               const yes = await askToConfirm({
                 title: t('Accept the result without reading it?'),

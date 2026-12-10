@@ -78,14 +78,22 @@ func TestWatchFollowsThePushes(t *testing.T) {
 
 	// the branch is merged: main moves, the task is done
 	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", edit("Policz rabat 10%"))))
+	// the task is not closed while its draft waits for a decision: the owner approves it first
+	if _, err := team.CloseTask(ctx, id, task.Value("id"), "Owner", "Scalone", nil); err == nil ||
+		!strings.Contains(err.Error(), "waits for a decision") {
+		t.Fatalf("closed with its draft waiting: %v", err)
+	}
+	if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", false); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := team.CloseTask(ctx, id, task.Value("id"), "Owner", "Scalone", nil); err != nil {
 		t.Fatal(err)
 	}
 	done, err := Watch(ctx, id)
-	if err != nil || !slices.Equal(done, []string{"closed " + taskID, "main"}) {
+	if err != nil || !slices.Equal(done, []string{"main"}) {
 		t.Fatalf("after the merge: %v %v", done, err)
 	}
-	if p, _ := store.Proposal(ctx, draft.Value("id"), nil, false); p.Value("status") != "rejected" {
+	if p, _ := store.Proposal(ctx, draft.Value("id"), nil, false); p.Value("status") != "approved" {
 		t.Fatalf("the draft of the closed task is %v", p.Value("status"))
 	}
 	if p, _ := openLogicDraft(ctx, id, nil); p != nil {

@@ -139,6 +139,11 @@ export function taskDrafts(list, taskId) {
   const logic = taskLogicDraft(own, taskId);
   return logic ? [logic, ...own.filter((d) => d !== logic)] : own;
 }
+/** The drafts of a task that wait for a decision: the task is not closed nor its result accepted until they are decided. */
+export const waitingDrafts = (list, taskId) => taskDrafts(list, taskId).filter((d) => d.status === 'pending' || d.status === 'changes_requested');
+export function useWaitingDrafts(pid, taskId) {
+  return waitingDrafts(useDrafts(pid), taskId);
+}
 /** Whether a draft belongs to a task, which decides it in its window (assumption z-plan-z-zadania). */
 export const inTask = (p) => Boolean(p && p.task_id != null && p.task_id !== '');
 /** The short ID of a draft or a proposal, the one agents use too: its first eight characters. */

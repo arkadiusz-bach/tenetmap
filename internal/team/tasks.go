@@ -19,7 +19,7 @@ import (
 // review is a person's decision on a result: accept it or ask for changes. With logging in on, an agent's API key may
 // write through the API, but never decides on a result, neither with action review nor by a move on the board
 // (TEN-89). Without logging in there is no principal: writes come only from the local browser.
-func review(ctx context.Context, data, task py.Dict, actor any, decision string, feedback string) error {
+func review(ctx context.Context, tx *store.Tx, data, task py.Dict, actor any, decision string, feedback string) error {
 	if p := auth.FromContext(ctx); p != nil && p.IsAgent {
 		return apperr.Forbiddenf(i18n.T(ctx, "Only a person accepts a result or asks for changes."))
 	}
@@ -32,6 +32,11 @@ func review(ctx context.Context, data, task py.Dict, actor any, decision string,
 	}
 	if task.Value("status") != "review" {
 		return conflict(ctx, "This task does not wait for review. Refresh the view.")
+	}
+	if decision == "accept" {
+		if err := noWaitingDrafts(ctx, tx, data, task); err != nil {
+			return err
+		}
 	}
 	now := store.Now()
 	var note []any
@@ -53,6 +58,25 @@ func review(ctx context.Context, data, task py.Dict, actor any, decision string,
 		store.History(data, "task_changes_requested", actor, fields...)
 	}
 	return nil
+}
+
+// noWaitingDrafts refuses to close a task, or accept its result, while a draft of it (a change of the plan, the model
+// or its Logic) waits for a decision: the task window shows it, and it is approved or rejected first (TEN-72).
+func noWaitingDrafts(ctx context.Context, tx *store.Tx, data, task py.Dict) error {
+	waiting, err := store.WaitingTaskDrafts(tx, store.Str(data, "id"), task.Value("id"))
+	if err != nil || len(waiting) == 0 {
+		return err
+	}
+	ids := make([]string, 0, len(waiting))
+	for _, d := range waiting {
+		id := store.Str(d, "id")
+		if len(id) > 8 {
+			id = id[:8]
+		}
+		ids = append(ids, id)
+	}
+	return conflict(ctx, "A change of the diagrams of this task waits for a decision ({drafts}): approve or reject it in the "+
+		"task window before the task is closed.", i18n.P{"drafts": strings.Join(ids, ", ")})
 }
 
 func expected(task py.Dict, expectedUpdatedAt any, err error) error {
@@ -98,7 +122,7 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 			}
 		}
 		d, _ := decision.(string)
-		if err := review(ctx, data, task, actor, d, text); err != nil {
+		if err := review(ctx, tx, data, task, actor, d, text); err != nil {
 			return err
 		}
 		result = task
@@ -958,7 +982,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 				if target == "done" {
 					decision = "accept"
 				}
-				if err := review(ctx, data, task, actor, decision, text); err != nil {
+				if err := review(ctx, tx, data, task, actor, decision, text); err != nil {
 					return err
 				}
 			case target == "review":
@@ -1045,6 +1069,9 @@ func CloseTask(ctx context.Context, projectID string, taskID, actor, result, exp
 		previous := task.Value("status")
 		if store.TaskClosed(previous) {
 			return conflict(ctx, "This task is already closed.")
+		}
+		if err := noWaitingDrafts(ctx, tx, data, task); err != nil {
+			return err
 		}
 		now := store.Now()
 		task.Set("status", "done")

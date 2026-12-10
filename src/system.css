@@ -1761,3 +1761,13 @@ dialog.sys-edit p.sys-err {
 .tld .sys-draft-decide {
   margin-top: 10px;
 }
+
+/* A change of the task's diagrams that waits for a decision keeps the task open (TEN-72). */
+.task-waiting {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--warnbg);
+  color: var(--warnink);
+  font-size: 13px;
+}

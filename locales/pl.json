@@ -42,6 +42,13 @@
   ".codex/config.toml would not be valid TOML after the change ({error}), so it stays as it is.": ".codex/config.toml po zmianie nie byłby poprawnym TOML ({error}), więc go nie zmieniam.",
   "/path/to/your/repository": "/ścieżka/do/repozytorium",
   "A binding assumption of the project. Agents get it at the start of a session, and changing it needs a confirmation when you approve the draft.": "Wiążące założenie projektu. Agenci dostają je na starcie sesji, a jego zmiana wymaga potwierdzenia przy zatwierdzaniu szkicu.",
+  "A change of the diagrams of this task waits for a decision ({drafts}): approve or reject it in the task window before the task is closed.": "Zmiana diagramów tego zadania czeka na decyzję ({drafts}): zatwierdź ją albo odrzuć w oknie zadania, zanim zamkniesz zadanie.",
+  "A change of the diagrams of this task waits for a decision: open the task and decide it first.": "Zmiana diagramów tego zadania czeka na decyzję: najpierw otwórz zadanie i zdecyduj.",
+  "A change of the diagrams waits for your decision below: approve or reject it before the task is closed.": {
+    "few": "{count} zmiany diagramów czekają poniżej na Twoją decyzję: zatwierdź je albo odrzuć, zanim zamkniesz zadanie.",
+    "many": "{count} zmian diagramów czeka poniżej na Twoją decyzję: zatwierdź je albo odrzuć, zanim zamkniesz zadanie.",
+    "one": "Zmiana diagramów czeka poniżej na Twoją decyzję: zatwierdź ją albo odrzuć, zanim zamkniesz zadanie."
+  },
   "A checklist has at most {count} items.": "Checklista ma najwyżej {count} pozycji.",
   "A checklist item has 1 to {count} characters.": "Pozycja checklisty ma od 1 do {count} znaków.",
   "A checklist item is a text, or an object with id, text and done.": "Pozycja checklisty to tekst albo obiekt z polami id, text i done.",
