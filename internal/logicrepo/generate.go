@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -304,7 +306,7 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 		// code, and the view Code shows how the plan differs from main.
 		opened := codeScenarios(units, report.Result)
 		code := store.CopyDict(merged)
-		kept, pins, err := keepPlanned(ctx, r.ProjectID, units, merged, opened)
+		kept, pins, moves, holds, err := keepPlanned(ctx, r.ProjectID, units, merged, opened)
 		if err != nil {
 			return nil, err
 		}
@@ -315,6 +317,10 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 		// main's logic is kept once the plan took it, so a failed write leaves the previous one to compare with
 		if err := saveMain(ctx, r.ProjectID, code, opened, srcs, pins); err != nil {
 			return nil, err
+		}
+		notePlans(ctx, r.ProjectID, srcs, moves, holds)
+		if err := moveWaitingPlans(ctx, r.ProjectID, srcs); err != nil {
+			fmt.Fprintf(os.Stderr, "moving the waiting plans of %s: %v\n", r.ProjectID, err)
 		}
 		status, note = "unchanged", i18n.T(ctx, "The logic in the code of main is the same as the plan.")
 		if applied {

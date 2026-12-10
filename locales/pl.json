@@ -633,6 +633,7 @@
   "Confirm: the old token stops working": "Potwierdź: stary token przestanie działać",
   "Confirmed in the code, with its own file and symbol.": "Potwierdzone w kodzie, z własnym plikiem i symbolem.",
   "Confirmed in the code, with the file and symbol.": "Potwierdzone w kodzie, z plikiem i symbolem.",
+  "Conflict with main: {steps}. Main changed the same steps since the plan of task {task} was made. The task builds its plan again on the logic of main and sends it as a new draft; then it can be approved.": "Konflikt z main: {steps}. Main zmienił te same kroki, odkąd powstał plan zadania {task}. Zadanie buduje plan od nowa na Logice main i wysyła go jako nowy szkic; wtedy da się go zatwierdzić.",
   "Connect a local git repository to “{project}”": "Podepnij lokalne repozytorium git dla „{project}”",
   "Connect an agent": "Podłącz agenta",
   "Connect an agent over MCP": "Połącz agenta przez MCP",
@@ -2300,6 +2301,7 @@
   "The draft belongs to this task and is decided in its window.": "Szkic należy do tego zadania i decydujesz o nim w jego oknie.",
   "The draft of the last generation was approved: it is the planned logic now.": "Szkic z ostatniego generowania został zatwierdzony: to teraz zaplanowana Logika.",
   "The draft of the last generation was rejected or withdrawn. Generate the logic again.": "Szkic z ostatniego generowania został odrzucony albo wycofany. Wygeneruj Logikę ponownie.",
+  "The draft of the plan {draft} was written again on the System after main's new code by itself: main changed no step it changes.": "Szkic planu {draft} zapisał się sam od nowa na Systemie po nowym kodzie main: main nie zmienił żadnego kroku, który on zmienia.",
   "The draft waits for a person to approve it in the app; the System stays as it is until then.": "Szkic czeka, aż człowiek zatwierdzi go w aplikacji; do tego czasu System zostaje bez zmian.",
   "The draft {id} is in no project. It may belong to a deleted project, or the link is cut short.": "Szkicu {id} nie ma w żadnym projekcie. Mógł należeć do usuniętego projektu albo link jest ucięty.",
   "The elements of the model to confirm in the code.": "Elementy modelu do potwierdzenia w kodzie.",
@@ -2331,6 +2333,7 @@
   "The file {path} already exists. Give another file in --output or add --force.": "Plik {path} już istnieje. Podaj inny plik w --output albo dodaj --force.",
   "The files hold no tokens or agent connections. Import them elsewhere with tenetmap import {path}.": "Pliki nie zawierają tokenów ani połączeń agentów. Zaimportujesz je gdzie indziej poleceniem tenetmap import {path}.",
   "The filter {name} is one of {options}.": "Filtr {name} przyjmuje jedną z wartości: {options}.",
+  "The first push to the branch {branch} ({repo} @ {commit}) started the work.": "Pierwszy push na gałąź {branch} ({repo} @ {commit}) rozpoczął pracę.",
   "The first version: every line is new.": "Pierwsza wersja: każdy wiersz jest nowy.",
   "The full list exceeds {limit} characters. A summary follows; get the rest with `ids` or `query`.": "Pełna lista przekracza {limit} znaków. Poniżej skrót; resztę pobierz przez `ids` lub `query`.",
   "The history of the project does not say what changed between revision {expected} and revision {revision}. Read the elements again and send the change with expected_revision {revision}.": "Historia projektu nie mówi, co zmieniło się między rewizją {expected} a rewizją {revision}. Przeczytaj elementy ponownie i wyślij zmianę z expected_revision {revision}.",
@@ -2361,6 +2364,7 @@
   "The logic in the code of main is the same as the plan.": "Logika w kodzie main jest taka sama jak plan.",
   "The logic of main refreshes itself now: the code is merged, so no one decides it.": "Logika main odświeża się teraz sama: kod jest scalony, więc nikt o niej nie decyduje.",
   "The logic of main was written into the plan: the code is merged, so no one decides it.": "Logika main trafiła do planu: kod jest scalony, więc nikt o niej nie decyduje.",
+  "The logic of scenario {id} changed in the same steps since revision {expected}: {steps}. Read the scenario again (get_unit) and build the change on its logic now.": "Logika scenariusza {id} zmieniła się w tych samych krokach od rewizji {expected}: {steps}. Odczytaj scenariusz jeszcze raz (get_unit) i zbuduj zmianę na jego obecnej Logice.",
   "The logic of scenario {scenario} calls {to}, but no component has the code {code}.": "Logika scenariusza {scenario} wywołuje {to}, ale żaden komponent nie ma kodu {code}.",
   "The logic of scenario {scenario} calls {to}, but the code {code} has no method {method}.": "Logika scenariusza {scenario} wywołuje {to}, ale kod {code} nie ma metody {method}.",
   "The logic of scenario {scenario} has no nodes.": "Logika scenariusza {scenario} nie ma węzłów.",
@@ -2407,6 +2411,7 @@
   "The path of the page in the tree; it does not change later.": "Ścieżka strony w drzewie; później się nie zmienia.",
   "The plan of the System": "Plan Systemu",
   "The plan of the canceled task {task} taken back: {reason}": "Plan anulowanego zadania {task} cofnięty: {reason}",
+  "The plan of the scenario {scenario} moved onto the new code of main ({source}) by itself: main changed no step it changes.": "Plan scenariusza {scenario} przeszedł sam na nowy kod main ({source}): main nie zmienił żadnego kroku, który plan zmienia.",
   "The plan of the task was taken back from the System: {drafts}.": "Plan zadania został cofnięty z Systemu: {drafts}.",
   "The plan of {scenarios} stays: it waits for the code of its task.": "Plan {scenarios} zostaje: czeka na kod swojego zadania.",
   "The plan over the code": "Plan na tle kodu",
@@ -3616,5 +3621,7 @@
     "many": "−{count} kroków",
     "one": "−{count} krok"
   },
+  "⚠ Conflict with main after a merge ({source}): {steps}. Main changed the same steps as the plan of this task, so the scenario takes main's code for now and the drafts of this task wait. Build the plan again on the logic of main and send it as a new draft for this task.": "⚠ Konflikt z main po scaleniu ({source}): {steps}. Main zmienił te same kroki co plan tego zadania, więc scenariusz bierze na razie kod main, a szkice tego zadania czekają. Zbuduj plan od nowa na Logice main i wyślij go jako nowy szkic tego zadania.",
+  "⚠ The draft of the plan {draft} conflicts with the System after main's new code: {error} Its approval waits until the task sends the plan again, built on the logic now.": "⚠ Szkic planu {draft} jest w konflikcie z Systemem po nowym kodzie main: {error} Zatwierdzenie czeka, aż zadanie wyśle plan od nowa, zbudowany na obecnej Logice.",
   "⫴ a thread with many parallel goroutines. Red diamonds are the meeting points of threads.": "⫴ tor z wieloma równoległymi gorutynami. Czerwone romby to punkty styku torów."
 }

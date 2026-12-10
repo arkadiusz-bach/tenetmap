@@ -448,6 +448,11 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 	if _, err := Text(ctx, feedback, "feedback", false); err != nil {
 		return nil, err
 	}
+	if action == "approve" {
+		if err := heldByConflict(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	var result py.Dict
 	// @logic tx "transakcja zapisu"
 	err := Transaction(ctx, true, func(tx *Tx) error {
@@ -482,6 +487,17 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 					return err
 				}
 				item.Set("operations", ops)
+			} else if !py.Equal(item.Value("base_revision"), data.Value("revision")) {
+				// a draft of the whole model: an element changed since its base keeps its newer state and is named as
+				// a conflict, never overwritten by the refresh (TEN-103)
+				ops, conflicts := withoutNewer(data, anyList(item.Value("operations")), py.IntOr(item.Value("base_revision"), 0))
+				if ops == nil {
+					ops = []any{}
+				}
+				item.Set("operations", ops)
+				if len(conflicts) > 0 {
+					item.Set("conflicts", append(modelConflicts(item), conflicts...))
+				}
 			}
 			changes, ruleChanges, err := applyWithImpact(ctx, data, item.Value("operations"))
 			if err != nil {
@@ -693,4 +709,39 @@ func WaitingTaskDrafts(tx *Tx, projectID string, taskID any) ([]py.Dict, error) 
 		}
 	}
 	return out, nil
+}
+
+// heldByConflict refuses to approve a task's draft while the task's plan conflicts with main: a plan whose step main
+// changed since it was made, or the code of a task whose approved plan is held so (TEN-103). The task builds its plan
+// again on main first.
+func heldByConflict(ctx context.Context, id any) error {
+	item, err := Proposal(ctx, id, nil, false)
+	if err != nil || !(TaskPlan(item) || TaskLogic(item)) {
+		return nil // an unknown draft is refused by the decision itself
+	}
+	projectID := Str(item, "project_id")
+	data, err := MapData(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	all, err := Proposals(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	main, err := MainLogic(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	var held []TaskConflict
+	for _, c := range MainConflicts(ctx, data, all, main, item.Value("task_id")) {
+		if TaskLogic(item) || c.Proposal == Str(item, "id") {
+			held = append(held, c)
+		}
+	}
+	if len(held) == 0 {
+		return nil
+	}
+	return conflict(ctx, "Conflict with main: {steps}. Main changed the same steps since the plan of task {task} was "+
+		"made. The task builds its plan again on the logic of main and sends it as a new draft; then it can be approved.",
+		i18n.P{"steps": ConflictSteps(held), "task": item.Value("task_id")})
 }

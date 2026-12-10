@@ -2,10 +2,13 @@ package logicrepo
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicgen"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -121,55 +124,152 @@ func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, src
 	return p != nil, nil
 }
 
-// keepPlanned puts back into the merged model the plan's logic of each scenario the code opens that an open task's
-// approved plan changes ("Planned · task"), and names those scenarios and the plans (pins). The plan waits for that
-// task's code: its merge closes the task, and main then writes itself without the pin; the merge of another task does
-// not take it away.
-func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, scenarios []string) ([]string, []string, error) {
+// planMove is a task's plan of a scenario moved onto main's new code by itself: no step of it changed in main since
+// the plan was made (TEN-103). planHold is one whose step main changed too: it waits for its task to build it again.
+type planMove struct {
+	proposal      py.Dict
+	scenario      string
+	before, after any
+}
+
+type planHold struct {
+	proposal py.Dict
+	scenario string
+	steps    []store.TaskConflict
+}
+
+// keepPlanned lays the approved plans of the open tasks ("Planned · task") over the logic of main's code, for each
+// scenario the code opens, and names the scenarios that differ from the code and the plans (pins). The plan waits for
+// its task's code: that merge closes the task, and main then writes itself without the pin. The merge of another
+// task does not take it away: like git, a plan whose steps main did not change moves onto the new code by itself
+// (moves), one that changes a step main changed too is held (holds) and the scenario takes main's code until the
+// task builds its plan again on it (TEN-103). Only the newest plan of a task for a scenario counts.
+func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, scenarios []string) ([]string, []string,
+	[]planMove, []planHold, error) {
 	all, err := store.Proposals(ctx, projectID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	pinned := store.PinnedPlans(ctx, data, all)
 	if len(pinned) == 0 {
-		return nil, nil, nil
-	}
-	planned := map[string]py.Dict{}
-	for _, s := range store.Dicts(store.List(plan, "scenarios")) {
-		planned[store.Str(s, "id")] = s
+		return nil, nil, nil, nil, nil
 	}
 	into := map[string]py.Dict{}
 	for _, s := range store.Dicts(store.List(merged, "scenarios")) {
 		into[store.Str(s, "id")] = s
 	}
 	var kept, pins []string
-	seen := map[string]bool{}
+	var moves []planMove
+	var holds []planHold
 	for _, id := range scenarios {
-		p, m := planned[id], into[id]
-		if p == nil || m == nil || p.Value("logic") == nil {
+		m := into[id]
+		if m == nil {
 			continue
 		}
+		// the newest plan of each task for this scenario, oldest first
+		var plans []py.Dict
+		seen := map[string]bool{}
 		for _, d := range pinned {
-			if _, ok := store.PlanLogic(d, id); !ok {
+			if _, ok := store.PlanLogic(d, id); !ok || seen[py.Str(d.Value("task_id"))] {
 				continue
 			}
-			if !py.Equal(p.Value("logic"), m.Value("logic")) && !seen[id] {
-				m.Set("logic", ojson.Clone(p.Value("logic")))
-				kept = append(kept, id)
-				seen[id] = true
+			seen[py.Str(d.Value("task_id"))] = true
+			plans = append([]py.Dict{d}, plans...)
+		}
+		if len(plans) == 0 {
+			continue
+		}
+		code := ojson.Clone(m.Value("logic"))
+		cur := ojson.Clone(code)
+		for _, d := range plans {
+			before, after := store.PlanBefore(d, id), planAfter(d, id)
+			next, conflicts := store.MergeLogic(before, after, cur)
+			if len(conflicts) > 0 {
+				holds = append(holds, planHold{proposal: d, scenario: id, steps: []store.TaskConflict{{
+					Task: py.Str(d.Value("task_id")), Scenario: id, ScenarioLabel: scenarioName(plan, id), Steps: conflicts, Main: true}}})
+				continue
 			}
-			if seen[id] {
-				pins = append(pins, store.Str(d, "id"))
+			if !store.SameLogic(before, cur) {
+				moves = append(moves, planMove{proposal: d, scenario: id, before: ojson.Clone(cur), after: ojson.Clone(next)})
 			}
+			cur = next
+			pins = append(pins, store.Str(d, "id"))
+		}
+		if !py.Equal(cur, code) {
+			m.Set("logic", cur)
+			kept = append(kept, id)
 		}
 	}
 	sort.Strings(kept)
 	sort.Strings(pins)
-	return kept, slices.Compact(pins), nil
+	return kept, slices.Compact(pins), moves, holds, nil
+}
+
+// scenarioName is the name of a scenario of a model, its id without one.
+func scenarioName(units py.Dict, id string) string {
+	for _, s := range store.Dicts(store.List(units, "scenarios")) {
+		if store.Str(s, "id") == id {
+			if n := store.Str(s, "n"); n != "" {
+				return n
+			}
+		}
+	}
+	return id
+}
+
+// notePlans keeps with each moved plan the logic it stands on now and tells its task, and asks the task of each held
+// plan, once for each code of main, to build it again: until then its drafts wait (TEN-103).
+func notePlans(ctx context.Context, projectID string, srcs []Source, moves []planMove, holds []planHold) {
+	var refs []string
+	for _, s := range srcs {
+		c := s.Commit
+		if len(c) > 7 {
+			c = c[:7]
+		}
+		refs = append(refs, s.Repo+"@"+s.Ref+" ("+c+")")
+	}
+	sig := strings.Join(refs, ", ")
+	for _, mv := range moves {
+		if err := store.MarkPlan(ctx, mv.proposal.Value("id"), "rebased", mv.scenario, py.NewDict("before", mv.before,
+			"after", mv.after, "at", sig)); err != nil {
+			fmt.Fprintf(os.Stderr, "keeping the moved plan %v: %v\n", mv.proposal.Value("id"), err)
+			continue
+		}
+		text := i18n.T(ctx, "The plan of the scenario {scenario} moved onto the new code of main ({source}) by itself: main "+
+			"changed no step it changes.", i18n.P{"scenario": mv.scenario, "source": sig})
+		if _, err := store.CommentTask(ctx, projectID, mv.proposal.Value("task_id"), WatchActor, text,
+			store.Comment{Kind: "decision"}); err != nil {
+			fmt.Fprintf(os.Stderr, "telling task %v of its moved plan: %v\n", mv.proposal.Value("task_id"), err)
+		}
+	}
+	for _, h := range holds {
+		if store.ConflictNoted(h.proposal, h.scenario) == sig {
+			continue
+		}
+		var mentions []string
+		data, err := store.MapData(ctx, projectID)
+		if err == nil {
+			if t, err := store.Task(ctx, data, h.proposal.Value("task_id")); err == nil && t != nil && store.Str(t, "owner") != "" {
+				mentions = []string{store.Str(t, "owner")}
+			}
+		}
+		text := i18n.T(ctx, "⚠ Conflict with main after a merge ({source}): {steps}. Main changed the same steps as the "+
+			"plan of this task, so the scenario takes main's code for now and the drafts of this task wait. Build the plan "+
+			"again on the logic of main and send it as a new draft for this task.", i18n.P{"source": sig,
+			"steps": store.ConflictSteps(h.steps)})
+		if _, err := store.CommentTask(ctx, projectID, h.proposal.Value("task_id"), WatchActor, text,
+			store.Comment{Kind: "finding", Mentions: mentions}); err != nil {
+			fmt.Fprintf(os.Stderr, "telling task %v of its conflict: %v\n", h.proposal.Value("task_id"), err)
+			continue
+		}
+		if err := store.MarkPlan(ctx, h.proposal.Value("id"), "conflict_noted", h.scenario, sig); err != nil {
+			fmt.Fprintf(os.Stderr, "keeping the conflict of %v: %v\n", h.proposal.Value("id"), err)
+		}
+	}
 }
 
 // closeMainDrafts rejects the open drafts of main's logic made before main refreshed itself.
@@ -184,4 +284,71 @@ func closeMainDrafts(ctx context.Context, projectID string) error {
 			return err
 		}
 	}
+}
+
+// planAfter is the logic a task's plan gives a scenario, nil when it gives none.
+func planAfter(d py.Dict, id string) any {
+	v, _ := store.PlanLogic(d, id)
+	return v
+}
+
+// moveWaitingPlans writes each task's plan that waits for a decision again on the System as it is now, after main
+// wrote itself: a draft of single elements is refreshed from its operations, and the logic of a scenario main changed
+// since merges with it when they touch different steps (TEN-103). A plan that touches a step main changed too stays
+// as it was: its conflict shows on the task and its approval waits (store.PlanConflicts), and its task is told once.
+func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) error {
+	all, err := store.Proposals(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	data, err := store.MapData(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	revision := data.Value("revision")
+	for _, p := range store.Dicts(all) {
+		if p.Value("status") != "pending" || !store.TaskPlan(p) || p.Value("unit_operations") == nil {
+			continue
+		}
+		if t, err := store.Task(ctx, data, p.Value("task_id")); err != nil || !open(t) {
+			continue
+		}
+		if py.Equal(p.Value("base_revision"), revision) || len(store.PlanScenarios(p)) == 0 {
+			continue
+		}
+		_, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "rebase", WatchActor, "", false)
+		short := store.Str(p, "id")
+		if len(short) > 8 {
+			short = short[:8]
+		}
+		if err == nil {
+			text := i18n.T(ctx, "The draft of the plan {draft} was written again on the System after main's new code by "+
+				"itself: main changed no step it changes.", i18n.P{"draft": short})
+			if _, err := store.CommentTask(ctx, projectID, p.Value("task_id"), WatchActor, text,
+				store.Comment{Kind: "decision"}); err != nil {
+				fmt.Fprintf(os.Stderr, "telling task %v of its moved draft: %v\n", p.Value("task_id"), err)
+			}
+			continue
+		}
+		if !apperr.Is(err, apperr.Conflict) {
+			fmt.Fprintf(os.Stderr, "moving the draft %v: %v\n", p.Value("id"), err)
+			continue
+		}
+		sig := py.Str(revision)
+		if store.ConflictNoted(p, "*") == sig {
+			continue
+		}
+		var mentions []string
+		if t, err := store.Task(ctx, data, p.Value("task_id")); err == nil && store.Str(t, "owner") != "" {
+			mentions = []string{store.Str(t, "owner")}
+		}
+		text := i18n.T(ctx, "⚠ The draft of the plan {draft} conflicts with the System after main's new code: {error} "+
+			"Its approval waits until the task sends the plan again, built on the logic now.", i18n.P{"draft": short,
+			"error": err.Error()})
+		if _, err := store.CommentTask(ctx, projectID, p.Value("task_id"), WatchActor, text,
+			store.Comment{Kind: "finding", Mentions: mentions}); err == nil {
+			_ = store.MarkPlan(ctx, p.Value("id"), "conflict_noted", "*", sig)
+		}
+	}
+	return nil
 }

@@ -36,8 +36,23 @@ func PinnedPlans(ctx context.Context, data py.Dict, all []any) []py.Dict {
 	return out
 }
 
-// PlanLogic is the logic a task's plan gives a scenario, when it changes it: the scenario's logic after the draft.
+// rebasedOf is the plan of a scenario moved onto a newer main by the server (MoveTaskPlans, TEN-103): the logic it was
+// moved onto (before) and the plan on it (after), kept with the approved draft.
+func rebasedOf(p py.Dict, scenario string) py.Dict {
+	all, _ := p.Value("rebased").(py.Dict)
+	if all == nil {
+		return nil
+	}
+	one, _ := all.Value(scenario).(py.Dict)
+	return one
+}
+
+// PlanLogic is the logic a task's plan gives a scenario, when it changes it: the scenario's logic after the draft, or
+// after the plan moved onto a newer main.
 func PlanLogic(p py.Dict, scenario string) (any, bool) {
+	if r := rebasedOf(p, scenario); r != nil {
+		return ojson.Clone(r.Value("after")), true
+	}
 	for _, c := range Dicts(List(p, "changes")) {
 		if Str(c, "kind") != "node" || Str(c, "id") != "w-"+scenario {
 			continue
@@ -66,6 +81,9 @@ func PlanLogic(p py.Dict, scenario string) (any, bool) {
 // the plan gives logic first. The view Code counts and marks a plan against it, so a task shows its own change and
 // not another task's plan approved before it (TEN-72).
 func PlanBefore(p py.Dict, scenario string) any {
+	if r := rebasedOf(p, scenario); r != nil {
+		return ojson.Clone(r.Value("before"))
+	}
 	for _, c := range Dicts(List(p, "changes")) {
 		if Str(c, "kind") != "node" || Str(c, "id") != "w-"+scenario {
 			continue
@@ -197,4 +215,42 @@ func RevertTaskPlans(ctx context.Context, projectID string, taskID any, actor st
 		done = append(done, Str(p, "id"))
 	}
 	return done, kept, nil
+}
+
+// MarkPlan keeps a value by scenario with the newest version of a task's plan, under key: "rebased" (the plan moved
+// onto a newer main, {before, after, at}) or "conflict_noted" (the main the task was told it conflicts with). The
+// version keeps it beside what was decided; nothing in the System changes.
+func MarkPlan(ctx context.Context, proposalID any, key, scenario string, value any) error {
+	return Quiet(ctx, true, func(tx *Tx) error {
+		row, err := Row(tx, "SELECT version FROM proposals WHERE id=?", py.Str(proposalID))
+		if err != nil || row == nil {
+			return err
+		}
+		body, err := Row(tx, "SELECT body FROM versions WHERE proposal_id=? AND number=?", py.Str(proposalID), sqlArg(row.Value("version")))
+		if err != nil || body == nil {
+			return err
+		}
+		item, err := LoadDict(Str(body, "body"))
+		if err != nil {
+			return err
+		}
+		all, _ := item.Value(key).(py.Dict)
+		if all == nil {
+			all = py.NewDict()
+		}
+		all.Set(scenario, value)
+		item.Set(key, all)
+		_, err = tx.Exec("UPDATE versions SET body=? WHERE proposal_id=? AND number=?", JSON(item), py.Str(proposalID),
+			sqlArg(row.Value("version")))
+		return err
+	})
+}
+
+// ConflictNoted is the main a task's plan of a scenario was last told it conflicts with ("" when never).
+func ConflictNoted(p py.Dict, scenario string) string {
+	all, _ := p.Value("conflict_noted").(py.Dict)
+	if all == nil {
+		return ""
+	}
+	return py.Str(all.Value(scenario))
 }
