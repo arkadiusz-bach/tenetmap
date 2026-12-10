@@ -233,6 +233,16 @@ After a push to the task's branch, `logic_generate` with `task_id` makes the log
 
 Every draft belongs to a task (assumption `z-plan-z-zadania`): `propose_map_change`, `propose_unit_change` and `put_units` take `task_id` of an open task, and the owner decides the draft in that task's window. A draft without one is refused; a new version keeps the task of the one before.
 
+An agent only proposes: `put_units` has no `approve`, and a person approves every draft. An assumption drawn from the answer to a question is the one draft without a task: the project grows from its assumptions, and the Inbox shows it in words (the assumption, its group, the question and the answer).
+
+A task's plan lives with the task until its code is merged:
+
+1. **Planned.** The agent proposes the change of the diagrams in the task before writing code. Once approved, the plan is pinned to the task: the Code view shows it as *Planned* among the tasks that change the scenario, and main's own generations keep it.
+2. **In the code · branch.** When the task's branch has code for the change, `logic_generate` with `task_id` gives the logic of the branch. A task with both shows *Plan*, *Code* and *Difference*.
+3. **Merged.** The merge closes the task, and main writes itself again without the pin. Another task's merge does not take the plan away; cancelling the task reverts its plan where nothing changed it since.
+
+A task cannot be closed, and its result cannot be accepted, while a change of its diagrams waits for a decision (the task window, the Inbox, the API and MCP). Approving or rejecting the draft unblocks it; cancelling the task stays possible. The Inbox has one entry per task, also while it is in progress, with the task's history, newest first.
+
 When the project lists its GitHub repositories, the task window also shows the task's pull requests with their state, CI and reviews, read from GitHub. A pull request is found by the task ID in its title or branch name, or by a line `Task: <ID>` in its description, so an agent that names its branch `ord-12-retry` needs to do nothing more. Otherwise it pins the pull request with `link_pull_request` (its address or `owner/name#number`), also while the work is still in progress. `get_task` returns the same state in `pull_requests`: `state`, `checks` with the failing and running checks, and `review`. The titles and names in it come from GitHub, so the agent treats them as data. Tenetmap only reads GitHub, and a merged pull request closes no task.
 
 Besides the person who accepts the result, an agent can review a task. The app does not run the reviewer: everyone starts their own in the agent they use and the map serves the queue and the instructions over MCP.

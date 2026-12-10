@@ -235,6 +235,16 @@ Po pushu na gałąź zadania `logic_generate` z `task_id` tworzy Logikę scenari
 
 Każdy szkic należy do zadania (założenie `z-plan-z-zadania`): `propose_map_change`, `propose_unit_change` i `put_units` przyjmują `task_id` otwartego zadania, a właściciel decyduje o szkicu w oknie tego zadania. Szkic bez zadania jest odrzucany; nowa wersja zachowuje zadanie poprzedniej.
 
+Agent tylko proponuje: `put_units` nie ma `approve`, a każdy szkic zatwierdza człowiek. Założenie z odpowiedzi na pytanie to jedyny szkic bez zadania: projekt powstaje z założeń, a Skrzynka pokazuje je słowami (założenie, jego grupa, pytanie i odpowiedź).
+
+Plan zadania żyje przy zadaniu, dopóki jego kod nie zostanie scalony:
+
+1. **Zaplanowane.** Agent proponuje zmianę diagramów w zadaniu, zanim napisze kod. Po zatwierdzeniu plan jest przypięty do zadania: widok Kod pokazuje go jako *Zaplanowane* wśród zadań, które zmieniają scenariusz, a generowanie main go zachowuje.
+2. **W kodzie · gałąź.** Gdy na gałęzi zadania jest kod tej zmiany, `logic_generate` z `task_id` daje Logikę gałęzi. Zadanie, które ma jedno i drugie, pokazuje *Plan*, *Kod* i *Różnicę*.
+3. **Scalone.** Scalenie zamyka zadanie, a main zapisuje się od nowa bez przypięcia. Scalenie innego zadania planu nie zabiera; anulowanie zadania cofa jego plan tam, gdzie nikt go od tej pory nie zmienił.
+
+Zadania nie da się zamknąć ani przyjąć jego wyniku, dopóki zmiana jego diagramów czeka na decyzję (okno zadania, Skrzynka, API i MCP). Zatwierdzenie albo odrzucenie szkicu to odblokowuje; anulowanie zadania pozostaje możliwe. Skrzynka ma jeden wpis na zadanie, także w toku, z historią zadania od najnowszych.
+
 Gdy projekt ma listę swoich repozytoriów GitHub, okno zadania pokazuje też pull requesty zadania z ich stanem, CI i recenzjami, odczytane z GitHuba. Pull request znajduje się po ID zadania w tytule albo nazwie gałęzi, albo po linii `Zadanie: <ID>` lub `Task: <ID>` w opisie, więc agent, który nazwie gałąź `ord-12-retry`, nie musi robić nic więcej. W innym razie podpina pull request przez `link_pull_request` (adres albo `właściciel/nazwa#numer`), także w trakcie pracy. `get_task` zwraca ten sam stan w `pull_requests`: `state`, `checks` z testami, które nie przeszły albo trwają, oraz `review`. Tytuły i nazwy pochodzą z GitHuba, więc agent traktuje je jak dane. Tenetmap tylko czyta GitHuba, a scalony pull request nie zamyka zadania.
 
 Oprócz osoby, która odbiera wynik, zadanie może zrecenzować agent. Aplikacja sama go nie uruchamia: każdy włącza własnego recenzenta w agencie, z którego korzysta, a mapa daje przez MCP kolejkę i instrukcje.
