@@ -4,7 +4,7 @@ import { t, tn } from './i18n.mjs';
 import './inboxMenu.css';
 
 const KINDS = {
-  draft: { icon: GitPullRequest, text: () => t('Draft of the map to decide') },
+  draft: { icon: GitPullRequest, text: () => t('Draft to decide') },
   result: { icon: ListChecks, text: () => t('Result to accept') },
   task_change: { icon: FilePen, text: () => t('Proposed change of a task') },
   question: { icon: CircleHelp, text: () => t('Question from an agent') },

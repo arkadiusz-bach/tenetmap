@@ -8,7 +8,7 @@ import InlineEditor from './tasks/InlineEditor.jsx';
 import './inboxPage.css';
 
 const KINDS = {
-  draft: { icon: GitPullRequest, name: () => t('Draft of the map to decide') },
+  draft: { icon: GitPullRequest, name: () => t('Draft to decide') },
   result: { icon: ListChecks, name: () => t('Result to accept') },
   task_change: { icon: FilePen, name: () => t('Proposed change of a task') },
   question: { icon: CircleHelp, name: () => t('Question from an agent') },

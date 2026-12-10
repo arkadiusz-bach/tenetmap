@@ -1646,7 +1646,7 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
   const chosen = source.kind === 'tasks' ? source.tasks : [];
   const mainOk = Boolean(data?.choices?.main || tasksData?.data?.choices?.main);
   const items = [
-    { id: 'plan', label: t('Planned'), title: t('The logic in the accepted map') },
+    { id: 'plan', label: t('Planned'), title: t('The planned logic, as approved') },
     { id: 'main', label: t('In the code'), ...(mainOk || source.kind === 'main' ? { title: t('The logic of the code on main') }
       : { disabled: true, title: t('No logic was generated from main yet') }) },
   ];
@@ -1679,14 +1679,14 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
       {source.kind === 'main' && mainCounts && (
         <div className="scm-src-row muted">
           {hasChanges(mainCounts)
-            ? t('The code differs from the map: {counts}.', { counts: ['added', 'removed', 'changed'].filter((k) => mainCounts[k]).map((k) => DIFF_NAMES[k](mainCounts[k])).join(', ') })
-            : t('The code has the logic of the map.')}
+            ? t('The code differs from the plan: {counts}.', { counts: ['added', 'removed', 'changed'].filter((k) => mainCounts[k]).map((k) => DIFF_NAMES[k](mainCounts[k])).join(', ') })
+            : t('The code matches the plan.')}
         </div>
       )}
       {diff && (
         <div className="scm-src-row scm-src-diff">
           <span className="scm-src-label">
-            {source.kind === 'tasks' ? t('Changes of {tasks} over the code', { tasks: chosen.join(', ') }) : t('Compared with the plan (map)')}
+            {source.kind === 'tasks' ? t('Changes of {tasks} over the code', { tasks: chosen.join(', ') }) : t('Compared with the plan')}
           </span>
           {['added', 'removed', 'changed'].map((k) => (
             <span key={k} className={'sys-chg d-' + k + (diff.counts[k] ? '' : ' zero')}>

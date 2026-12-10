@@ -279,12 +279,12 @@ func runSide(ctx context.Context, r ViewRequest, source string, task, planLogic 
 	switch last.Value("status") {
 	case "unchanged":
 		out.Set("logic", planLogic)
-		out.Set("note", i18n.T(ctx, "The code gave the logic the map has."))
+		out.Set("note", i18n.T(ctx, "The code gives the planned logic."))
 	case "proposed":
 		// its draft is no longer open: approved, it is the map's logic now
 		if p, err := store.Proposal(ctx, last.Value("proposal_id"), nil, false); err == nil && p.Value("status") == "approved" {
 			out.Set("logic", planLogic)
-			out.Set("note", i18n.T(ctx, "The draft of the last generation was approved: the map has its logic."))
+			out.Set("note", i18n.T(ctx, "The draft of the last generation was approved: it is the planned logic now."))
 		} else {
 			out.Set("note", i18n.T(ctx, "The draft of the last generation was rejected or withdrawn. Generate the logic again."))
 		}
