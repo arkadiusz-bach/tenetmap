@@ -465,3 +465,43 @@ export function overlayTasks(main, tasks) {
   const nodes = (main?.nodes || []).filter(valid).map(copy);
   return { logic: { ...(main || {}), nodes }, counts, changes, conflicts };
 }
+
+// ---- where a task's change is: planned, or in the code of its branch (TEN-72)
+
+/**
+ * Whether a task's change of a scenario is only planned or in the code of its branch: {kind: 'plan'|'code', branch,
+ * both}. both: the task has a plan and code, which the view switches between (Plan / Code / Difference).
+ */
+export function taskStage(x) {
+  if (!x) return null;
+  const branch = (x.sources || []).find((s) => s && s.task_branch)?.ref || '';
+  return { kind: x.kind === 'plan' ? 'plan' : 'code', branch, both: x.kind !== 'plan' && Boolean(x.plan_logic) };
+}
+
+/** The views of a task that has a plan and code. */
+export const TASK_VIEWS = ['code', 'plan', 'diff'];
+
+/**
+ * The logic the view lays over main for the chosen tasks, after the switch of a single task with a plan and code:
+ * 'plan' shows its plan, 'diff' (handled by the caller) the plan against its code, else its code.
+ */
+export function chosenLogic(tasks, chosen, view) {
+  const list = (tasks || []).filter((x) => chosen.includes(String(x.task_id)));
+  return list.map((x) => ({
+    id: String(x.task_id),
+    logic: list.length === 1 && view === 'plan' && taskStage(x).both ? x.plan_logic : x.logic,
+  }));
+}
+
+/**
+ * Where a task's draft stands (TEN-72): the logic of its branch is in the code ({kind:'code', branch}); a draft of the
+ * plan is planned, approved (pinned to its task until the task closes) or waiting for a decision.
+ */
+export function draftStage(d) {
+  if (!d) return null;
+  if (d.logic_source) {
+    const srcs = Array.isArray(d.logic_source) ? d.logic_source : [d.logic_source];
+    return { kind: 'code', branch: srcs.find((s) => s && s.task_branch)?.ref || srcs[0]?.ref || '' };
+  }
+  return { kind: 'plan', approved: Boolean(d.pinned) || d.status === 'approved' };
+}

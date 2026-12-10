@@ -15,7 +15,8 @@ import {
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
 import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
-import { commitURL, diffLogic, hasChanges, lineURL, overlayTasks, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource } from './logicDiff.mjs';
+import { StageChip } from './StageChip.jsx';
+import { chosenLogic, commitURL, diffLogic, draftStage, hasChanges, lineURL, taskStage, overlayTasks, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource } from './logicDiff.mjs';
 import { api } from './request.mjs';
 import { useLogicChanges } from './logicSignals.mjs';
 import './system.css';
@@ -179,9 +180,12 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     .map((x) => [String(x.task_id), diffLogic(underTasks, x.logic).counts])), [tasksData.data, underTasks]);
   const diff = useMemo(() => {
     if (source.kind === 'tasks') {
-      const chosen = (tasksData.data?.tasks || []).filter((x) => source.tasks.includes(String(x.task_id)))
-        .map((x) => ({ id: String(x.task_id), logic: x.logic }));
+      const all = tasksData.data?.tasks || [];
+      const chosen = chosenLogic(all, source.tasks, state.tv);
       if (!chosen.length) return null;
+      // one task with a plan and code: Difference lays its code over its plan (what the code does other than planned)
+      const one = chosen.length === 1 ? all.find((x) => String(x.task_id) === chosen[0].id) : null;
+      if (one && state.tv === 'diff' && taskStage(one).both) return diffLogic(one.plan_logic, one.logic);
       // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; with
       // several, the first is drawn, as added nodes of several tasks have no node of main to stand by
       if (!underTasks) return overlayTasks({ lanes: [], nodes: [] }, chosen.slice(0, 1));
@@ -190,7 +194,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     if (source.kind === 'draft' && fetched.data?.logic) return diffLogic(fetched.data.base?.logic ?? null, fetched.data.logic);
     if (source.kind === 'plan' && fetched.data?.base?.logic) return diffLogic(fetched.data.logic ?? null, fetched.data.base.logic);
     return null;
-  }, [source, fetched.data, tasksData.data, underTasks]);
+  }, [source, fetched.data, tasksData.data, underTasks, state.tv]);
   // The plan against the code, for the one line above main: what the plan has that the code has not (yet).
   const planLine = useMemo(() => {
     if ((source.kind !== 'main' && source.kind !== 'plan') || !fetched.data) return null;
@@ -435,8 +439,9 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           )}
           {sc && view === 'logic' && (
             <LogicSourceBar pid={pid} source={source} fetched={fetched} tasksData={tasksData} taskCounts={taskCounts}
-              planLine={planLine} diff={diff} lay={logicLay}
-              onSource={(next) => { update({ src: writeSource(next) }); setPicked(null); }}
+              planLine={planLine} diff={diff} lay={logicLay} taskView={state.tv}
+              onTaskView={(tv) => { update({ tv }); setPicked(null); }}
+              onSource={(next) => { update({ src: writeSource(next), tv: '' }); setPicked(null); }}
               onPick={(id) => { hidden.current = null; setPicked('logic:' + id); setTab('details'); setPanel(true); }}
               picked={pickedLogic(picked)} />
           )}
@@ -1707,6 +1712,7 @@ function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openT
   const labelOf = (id) => (tasks || []).find((x) => String(x.id) === id)?.label || '';
   const task = (tasks || []).find((x) => String(x.id) === chosen);
   const c = overlay?.counts;
+  const chosenDraft = byTask.find((x) => x.task_id === chosen)?.draft || null;
   return (
     <div className="scm-src" role="region" aria-label={t('Changes of a task')}>
       <div className="scm-src-row">
@@ -1715,10 +1721,11 @@ function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openT
           <select value={chosen} onChange={(ev) => onChoose(ev.target.value)}>
             <option value="">{t('None: the System as it is')}</option>
             {byTask.map((x) => (
-              <option key={x.task_id} value={x.task_id}>{x.task_id} · {labelOf(x.task_id) || x.draft.reason} ({shortId(x.draft.id)})</option>
+              <option key={x.task_id} value={x.task_id}>{x.task_id} · {labelOf(x.task_id) || x.draft.reason} ({shortId(x.draft.id)}){draftStage(x.draft).approved ? ' · ' + t('Planned') : ' · ' + t('Planned · to decide')}</option>
             ))}
           </select>
         </label>
+        {chosenDraft && <StageChip stage={draftStage(chosenDraft)} />}
         {loading && <span className="muted">{t('Loading…')}</span>}
         {c && ['added', 'removed', 'changed'].map((k) => (
           <span key={k} className={'sys-chg d-' + k + (c[k] ? '' : ' zero')}>{DIFF_SIGN[k]} {DIFF_NAMES[k](c[k])}</span>
@@ -1738,7 +1745,7 @@ function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openT
 // ones laid over the code (TEN-72), and one line on the plan, which differs from the code only where a task plans
 // what the code does not have yet, with a button that lays it over the code. The repositories, branches and commits
 // are in the details, not in the way.
-export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked }) {
+export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked, taskView = '', onTaskView = () => {} }) {
   const data = fetched.data;
   const all = tasksData?.data?.tasks || [];
   const chosen = source.kind === 'tasks' ? source.tasks : [];
@@ -1754,6 +1761,7 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
   const p = data?.proposal;
   const shownSources = source.kind === 'tasks' ? tasksData?.data?.sources || [] : data?.sources || [];
   const chosenTasks = all.filter((x) => chosen.includes(String(x.task_id)));
+  const both = chosenTasks.length === 1 && taskStage(chosenTasks[0]).both ? chosenTasks[0] : null;
   return (
     <div className="scm-src" role="region" aria-label={t('Source of the logic')}>
       <div className="scm-src-row">
@@ -1763,13 +1771,24 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
             {t('Draft, version {version}', { version: p.version })} <ExternalLink size={12} aria-hidden="true" />
           </a>
         )}
+        {chosenTasks.map((x) => <StageChip key={x.task_id} task={x} />)}
+        {both && (
+          <span className="seg scm-tview" role="group" aria-label={t('What of {task} to show', { task: both.task_id })}>
+            {[['plan', t('Plan')], ['', t('Code')], ['diff', t('Difference')]].map(([v, label]) => (
+              <button key={v || 'code'} type="button" className={'btn small' + (taskView === v ? ' on' : '')}
+                aria-pressed={taskView === v} onClick={() => onTaskView(v)}>{label}</button>
+            ))}
+          </span>
+        )}
         {fetched.loading && <span className="muted">{t('Loading…')}</span>}
       </div>
       {planLine && <PlanLine line={planLine} shown={source.kind === 'plan'} onSource={onSource} />}
       {diff && (
         <div className="scm-src-row scm-src-diff">
           <span className="scm-src-label">
-            {source.kind === 'tasks' ? t('Changes of {tasks} over the code', { tasks: chosen.join(', ') })
+            {source.kind === 'tasks' ? (both && taskView === 'diff' ? t('The code of {task} against its plan', { task: both.task_id })
+              : both && taskView === 'plan' ? t('The plan of {task} over the code', { task: both.task_id })
+              : t('Changes of {tasks} over the code', { tasks: chosen.join(', ') }))
               : source.kind === 'plan' ? t('The plan over the code') : t('Compared with the plan')}
           </span>
           {['added', 'removed', 'changed'].map((k) => (
@@ -1885,6 +1904,7 @@ function TaskPicker({ tasks, counts, chosen, loading, onChange }) {
                   <span key={k} className={'sys-chg d-' + k}>{DIFF_SIGN[k]}{c[k]}</span>
                 ))}
                 {!x.logic && <span className="muted">{t('no logic yet')}</span>}
+                {x.logic && <StageChip task={x} />}
               </label>
             );
           })}

@@ -4,7 +4,8 @@ import {
   Bot, Check, Download, GitPullRequest, History, Info, Minus, PanelRightOpen, Pencil, Pin, PinOff, Plus, Search, SquareFunction, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { language, t, tn } from './i18n.mjs';
-import { diffLogic, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
+import { StageChip } from './StageChip.jsx';
+import { diffLogic, draftStage, hasChanges, logicHref, partsLines, partsOwn } from './logicDiff.mjs';
 import { stepsChange } from './mapDraft.mjs';
 import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
 import { refreshLogicChanges } from './logicSignals.mjs';
@@ -1931,6 +1932,7 @@ export function TaskDraft({ pid, task, found }) {
           <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : found.reason}
           {' '}<code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(id)}</code>
         </h4>
+        <StageChip stage={draftStage(found)} />
         {logic && counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
         {logic && counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
         {logic && counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}

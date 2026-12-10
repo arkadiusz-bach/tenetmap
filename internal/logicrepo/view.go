@@ -54,6 +54,24 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	}
 	// The live drafts of the tasks' logic, newest first: open, or approved while the task waits for its merge.
 	open := liveTaskDrafts(ctx, data, all)
+	// The tasks' plans of this scenario's logic, newest first: open, or approved while the task is open ("Planned").
+	plans := planTaskDrafts(ctx, data, all, r.Scenario)
+	planOf := func(task any) py.Dict {
+		for _, p := range plans {
+			if py.Equal(p.Value("task_id"), task) {
+				return p
+			}
+		}
+		return nil
+	}
+	hasCode := func(task any) bool {
+		for _, p := range open {
+			if py.Equal(p.Value("task_id"), task) {
+				return true
+			}
+		}
+		return false
+	}
 	main, err := MainLogic(ctx, r.ProjectID)
 	if err != nil {
 		return nil, err
@@ -103,7 +121,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 		ids := r.Tasks
 		if len(ids) == 0 {
 			seen := map[string]bool{}
-			for _, p := range open {
+			for _, p := range append(append([]py.Dict{}, open...), plans...) {
 				if id := p.Value("task_id"); id != nil && !seen[py.Str(id)] {
 					seen[py.Str(id)] = true
 					ids = append(ids, py.Str(id))
@@ -119,9 +137,24 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 			if err != nil {
 				return nil, err
 			}
-			one, err := side("task", task.Value("id"))
-			if err != nil {
+			plan := planOf(task.Value("id"))
+			var one py.Dict
+			if plan != nil && !hasCode(task.Value("id")) {
+				// only planned: the plan's logic, no code yet
+				one = py.NewDict("source", "plan", "sources", []any{})
+			} else if one, err = side("task", task.Value("id")); err != nil {
 				return nil, err
+			}
+			one.Set("kind", "code")
+			if plan != nil {
+				logic, _ := store.PlanLogic(plan, r.Scenario)
+				one.Set("plan_logic", logic)
+				one.Set("plan_proposal", py.NewDict("id", plan.Value("id"), "version", plan.Value("version"),
+					"status", plan.Value("status")))
+				if !hasCode(task.Value("id")) {
+					one.Set("kind", "plan")
+					one.Set("logic", ojson.Clone(logic))
+				}
 			}
 			one.Set("task_id", task.Value("id"))
 			one.Set("label", store.Str(task, "label"))
@@ -155,13 +188,18 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	tasks := []any{}
 	seen := map[string]bool{}
 	hasMain := main != nil
-	for _, p := range open {
+	for _, p := range append(append([]py.Dict{}, open...), plans...) {
 		id := p.Value("task_id")
 		if seen[py.Str(id)] {
 			continue
 		}
 		seen[py.Str(id)] = true
-		choice := py.NewDict("task_id", id, "label", "", "proposal_id", p.Value("id"), "version", p.Value("version"))
+		kind := "code"
+		if !hasCode(id) {
+			kind = "plan"
+		}
+		choice := py.NewDict("task_id", id, "label", "", "proposal_id", p.Value("id"), "version", p.Value("version"),
+			"kind", kind, "planned", planOf(id) != nil)
 		if task, err := store.Task(ctx, data, id); err == nil {
 			choice.Set("label", store.Str(task, "label"))
 			withParent(ctx, data, choice, task)
@@ -177,6 +215,29 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 	}
 	out.Set("choices", py.NewDict("main", hasMain, "tasks", tasks))
 	return out, nil
+}
+
+// planTaskDrafts are the tasks' plans that change a scenario's logic, newest first: open (pending, or sent back for
+// changes), or approved while their task is open.
+func planTaskDrafts(ctx context.Context, data py.Dict, all []any, scenario string) []py.Dict {
+	var out []py.Dict
+	for _, p := range store.Dicts(all) {
+		if !store.TaskPlan(p) {
+			continue
+		}
+		switch py.Str(p.Value("status")) {
+		case "pending", "changes_requested", "approved":
+		default:
+			continue
+		}
+		if t, err := store.Task(ctx, data, p.Value("task_id")); err != nil || !open(t) {
+			continue
+		}
+		if _, ok := store.PlanLogic(p, scenario); ok {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // liveTaskDrafts are the drafts of the tasks' logic the view lays over main, newest first: open (pending, or sent

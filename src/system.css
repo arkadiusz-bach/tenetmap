@@ -1771,3 +1771,47 @@ dialog.sys-edit p.sys-err {
   color: var(--warnink);
   font-size: 13px;
 }
+
+/* where a task's change is (TEN-72): only planned in the task, or in the code of its branch */
+.stage-chip {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.stage-chip.stage-plan {
+  color: var(--sys-plan);
+  border-style: dashed;
+}
+.stage-chip.stage-code {
+  color: var(--sys-srv);
+}
+.scm-tview {
+  display: inline-flex;
+}
+.scm-tview .btn {
+  border-radius: 0;
+  margin: 0;
+}
+.scm-tview .btn + .btn {
+  margin-left: -1px;
+}
+.scm-tview .btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.scm-tview .btn:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.scm-tview .btn.on {
+  background: var(--accent-soft, rgba(47, 111, 219, 0.12));
+  border-color: var(--accent, var(--sys-srv));
+  color: var(--accent, var(--sys-srv));
+  position: relative;
+}

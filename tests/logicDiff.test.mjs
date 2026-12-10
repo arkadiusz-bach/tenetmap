@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { c4Index } from '../src/scenarioMap.mjs';
 import { logicLayout } from '../src/scenarioLogic.mjs';
 import {
-  commitURL, countsText, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, partsOwn, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource,
+  chosenLogic, commitURL, countsText, draftStage, diffLogic, hasChanges, lineURL, logicHref, overlayTasks, partsLines, partsOwn, pickerRows, readSource, sourceOf, sourceQuery, taskStage, toggleParent, writeSource,
 } from '../src/logicDiff.mjs';
 import { bundle } from './render.mjs';
 
@@ -311,4 +311,28 @@ test('a part without code items that came, went or changed is named in the revie
   const after = [{ id: 'repo', n: 'Repository', k: 'comp', code: [{ id: 'Save', line: 9 }] }, { id: 'rabat', n: 'DiscountService' }];
   assert.deepEqual(partsOwn(before, after), [{ id: 'rabat', n: 'DiscountService', kind: 'added' }, { id: 'old', n: 'Old', kind: 'removed' }]);
   assert.deepEqual(partsOwn(after, [{ ...after[0], d: 'Saves.' }, after[1]]), [{ id: 'repo', n: 'Repository', kind: 'changed' }]);
+});
+
+test('a task\'s change is planned or in the code of its branch, and one with both switches Plan / Code / Difference', async () => {
+  assert.deepEqual(taskStage({ kind: 'plan', logic: order }), { kind: 'plan', branch: '', both: false });
+  assert.deepEqual(taskStage({ kind: 'code', logic: branch(), sources, plan_logic: order }), { kind: 'code', branch: 'claude/rabat', both: true });
+  assert.equal(taskStage({ logic: branch(), sources }).both, false, 'code without a plan has nothing to switch');
+  assert.deepEqual(draftStage({ logic_source: sources }), { kind: 'code', branch: 'claude/rabat' });
+  assert.deepEqual(draftStage({ status: 'pending' }), { kind: 'plan', approved: false });
+  assert.deepEqual(draftStage({ status: 'approved', pinned: true }), { kind: 'plan', approved: true });
+  const both = { task_id: 'TEN-7', kind: 'code', logic: branch(), plan_logic: order, sources };
+  assert.equal(chosenLogic([both], ['TEN-7'], 'plan')[0].logic, order, 'Plan shows the plan');
+  assert.equal(chosenLogic([both], ['TEN-7'], '')[0].logic, both.logic, 'Code shows the code');
+  const other = { task_id: 'TEN-8', kind: 'plan', logic: order };
+  assert.equal(chosenLogic([both, other], ['TEN-7', 'TEN-8'], 'plan')[0].logic, both.logic, 'with several tasks each shows its code');
+
+  const { React, renderToStaticMarkup, LogicSourceBar } = await load();
+  const tasksData = { data: { logic: order, sources: [], tasks: [both, { ...other, label: 'Plan only' }] }, loading: false, error: '' };
+  const render = (tasks, taskView = '') => renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source: { kind: 'tasks', tasks },
+    fetched: tasksData, tasksData, diff: null, lay: null, taskView, onSource() {}, onPick() {}, picked: null }));
+  const html = render(['TEN-7'], 'diff');
+  assert.ok(html.includes('In the code · claude/rabat'), 'the label of the code with its branch');
+  assert.ok(html.includes('scm-tview') && /aria-pressed="true"[^>]*>Difference/.test(html), 'the switch, on Difference');
+  const plan = render(['TEN-8']);
+  assert.ok(/stage-plan"[^>]*>Planned</.test(plan) && !plan.includes('scm-tview'), 'a plan only: its label, no switch');
 });

@@ -476,6 +476,20 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 		!strings.Contains(store.JSON(view.Value("units")), "Planowany rabat") || len(store.List(view, "changes")) == 0 {
 		t.Fatalf("the plan is not laid over the map before it: %v", err)
 	}
+	// the view Code lists the task with its planned logic before any code
+	code, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "tasks"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry py.Dict
+	for _, e := range store.Dicts(store.List(code, "tasks")) {
+		if py.Equal(e.Value("task_id"), task.Value("id")) {
+			entry = e
+		}
+	}
+	if entry == nil || entry.Value("kind") != "plan" || !strings.Contains(store.JSON(entry.Value("logic")), "Planowany rabat") {
+		t.Fatalf("the task's plan is not in the view Code: %s", store.JSON(code.Value("tasks")))
+	}
 	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", nil)))
 	out, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
 	if err != nil {

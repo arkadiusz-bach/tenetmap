@@ -1404,6 +1404,8 @@ export function readState(search) {
     src: q.get('src') || '',
     // the task whose draft the map and the sequence lay over the System (TEN-72)
     tk: q.get('tk') || '',
+    // of a single task with a plan and code in the view Code: plan, diff (the plan against its code); '' its code
+    tv: ['plan', 'diff'].includes(q.get('tv')) ? q.get('tv') : '',
   };
 }
 
@@ -1419,6 +1421,7 @@ export function writeState(search, state) {
   put('surroundings', state.scenario && state.surroundings ? 1 : '', '');
   put('src', state.scenario ? state.src : '', '');
   put('tk', state.tk, '');
+  put('tv', state.scenario && state.src ? state.tv : '', '');
   q.delete('el');
   return '?' + q.toString();
 }
