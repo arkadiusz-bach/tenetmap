@@ -170,34 +170,22 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 		if m == nil {
 			continue
 		}
-		// the newest plan of each task for this scenario, oldest first
-		var plans []py.Dict
-		seen := map[string]bool{}
-		for _, d := range pinned {
-			if _, ok := store.PlanLogic(d, id); !ok || seen[py.Str(d.Value("task_id"))] {
-				continue
-			}
-			seen[py.Str(d.Value("task_id"))] = true
-			plans = append([]py.Dict{d}, plans...)
-		}
-		if len(plans) == 0 {
+		// the newest plan of each task for this scenario, oldest first, each on the plans made before it
+		code := ojson.Clone(m.Value("logic"))
+		cur, folds := store.FoldPlans(code, pinned, id)
+		if len(folds) == 0 {
 			continue
 		}
-		code := ojson.Clone(m.Value("logic"))
-		cur := ojson.Clone(code)
-		for _, d := range plans {
-			before, after := store.PlanBefore(d, id), planAfter(d, id)
-			next, conflicts := store.MergeLogic(before, after, cur)
-			if len(conflicts) > 0 {
-				holds = append(holds, planHold{proposal: d, scenario: id, steps: []store.TaskConflict{{
-					Task: py.Str(d.Value("task_id")), Scenario: id, ScenarioLabel: scenarioName(plan, id), Steps: conflicts, Main: true}}})
+		for _, f := range folds {
+			if len(f.Conflicts) > 0 {
+				holds = append(holds, planHold{proposal: f.Proposal, scenario: id, steps: []store.TaskConflict{{
+					Task: py.Str(f.Proposal.Value("task_id")), Scenario: id, ScenarioLabel: scenarioName(plan, id), Steps: f.Conflicts, Main: true}}})
 				continue
 			}
-			if !store.SameLogic(before, cur) {
-				moves = append(moves, planMove{proposal: d, scenario: id, before: ojson.Clone(cur), after: ojson.Clone(next)})
+			if f.Moved {
+				moves = append(moves, planMove{proposal: f.Proposal, scenario: id, before: f.On, after: ojson.Clone(f.Next)})
 			}
-			cur = next
-			pins = append(pins, store.Str(d, "id"))
+			pins = append(pins, store.Str(f.Proposal, "id"))
 		}
 		if !py.Equal(cur, code) {
 			m.Set("logic", cur)

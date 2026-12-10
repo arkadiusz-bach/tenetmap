@@ -290,3 +290,101 @@ func TestAWaitingPlanMovesOntoMainByItself(t *testing.T) {
 		t.Fatalf("the moved plan cannot be approved: %v", err)
 	}
 }
+
+// renameNode gives the first node labelled from the label to, in whatever list of the logic it stands.
+func renameNode(nodes []any, from, to string) bool {
+	for _, raw := range nodes {
+		node, _ := raw.(py.Dict)
+		if node == nil {
+			continue
+		}
+		if store.Str(node, "l") == from {
+			node.Set("l", to)
+			return true
+		}
+		if do, ok := node.Value("do").([]any); ok && renameNode(do, from, to) {
+			return true
+		}
+		for _, b := range store.Dicts(store.List(node, "br")) {
+			if do, ok := b.Value("do").([]any); ok && renameNode(do, from, to) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// The plan of a task approved second is made on the System with the first plan in it. It is no conflict with main,
+// it meets the first plan on the step both rename, and after a merge elsewhere both plans move onto main (TEN-103).
+func TestStackedPlansMeetEachOtherNotMain(t *testing.T) {
+	ctx, id, f := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	approved := func(request, label, from, to string) py.Dict {
+		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
+			Anchors: []any{store.SystemRoot}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, _ := store.Units(ctx, id)
+		plan := store.CopyDict(units.Value("units").(py.Dict))
+		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+			if store.Str(sc, "id") == "zamowienie" {
+				logic := sc.Value("logic").(py.Dict)
+				nodes, ok := insertBefore(store.List(logic, "nodes"), from, py.NewDict("t", "act", "l", label))
+				if !ok || !renameNode(nodes, from, to) {
+					t.Fatalf("no node %q", from)
+				}
+				logic.Set("nodes", nodes)
+			}
+		}
+		answer, err := store.ProposeUnits(ctx, id, plan, "Claude", "Plan", units.Value("revision"), false,
+			store.ProposeArgs{TaskID: task.Value("id"), NeedTask: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := answer.Value("proposal").(py.Dict)
+		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	a := approved("r-a", "Policz rabat", "Rozpocznij płatność", "Rozpocznij płatność z rabatem")
+	b := approved("r-b", "Zapisz w logu", "Rozpocznij płatność z rabatem", "Rozpocznij płatność odroczoną")
+	work, err := store.ProjectConflicts(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := store.JSON(work)
+	if strings.Contains(text, `"main":true`) {
+		t.Fatalf("a plan made on another plan conflicts with main: %s", text)
+	}
+	entry, _ := work.Value("tasks").(py.Dict).Value(py.Str(b.Value("id"))).(py.Dict)
+	if entry == nil || !strings.Contains(store.JSON(entry), `"other":"`+py.Str(a.Value("id"))+`"`) ||
+		!strings.Contains(store.JSON(entry), "Rozpocznij płatność") {
+		t.Fatalf("the second plan does not meet the first on the renamed step: %s", text)
+	}
+	// a merge elsewhere: both plans stay in the System, on main's new code
+	edit := func(path, text string) string {
+		if path != "api/orders/service.go" {
+			return text
+		}
+		at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+		return text[:at] + "\t// @logic act \"Sprawdź adres\"\n\t_ = 0\n" + text[at:]
+	}
+	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	units, _ := store.Units(ctx, id)
+	got := store.JSON(units.Value("units"))
+	for _, want := range []string{"Sprawdź adres", "Policz rabat", "Zapisz w logu", "Rozpocznij płatność odroczoną"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("after the merge the System lacks %q", want)
+		}
+	}
+	if work, _ := store.ProjectConflicts(ctx, id); strings.Contains(store.JSON(work), `"main":true`) {
+		t.Fatalf("plans that moved conflict with main: %s", store.JSON(work))
+	}
+}

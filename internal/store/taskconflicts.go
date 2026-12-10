@@ -152,7 +152,13 @@ func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map
 					before = m
 				}
 			}
-			touches := LogicTouches(before, after)
+			var touches map[string]LogicTouch
+			if code {
+				touches = LogicTouches(before, after)
+			} else {
+				m, _ := mainLogic(scenario)
+				touches = TouchesOnto(m, before, after) // a plan made on other plans, named as on main's code
+			}
 			if len(touches) == 0 {
 				continue
 			}
@@ -200,10 +206,45 @@ func related(ctx context.Context, data py.Dict, a, b string) bool {
 func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) []TaskConflict {
 	names := scenarioNames(data)
 	plans := scenarioLogics(data)
+	label := func(scenario string) string {
+		if l := names[scenario]; l != "" {
+			return l
+		}
+		return scenario
+	}
 	var out []TaskConflict
+	// the approved plans, laid on main's code as the System is built after it: each on the plans made before it
+	var code py.Dict
+	if main != nil {
+		code, _ = main.Value("logic").(py.Dict)
+	}
+	pinned := PinnedPlans(ctx, data, all)
+	if code != nil && len(pinned) > 0 {
+		done := map[string]bool{}
+		for _, p := range pinned {
+			for _, scenario := range PlanScenarios(p) {
+				if done[scenario] {
+					continue
+				}
+				done[scenario] = true
+				now, has := code.Get(scenario)
+				if !has || now == nil {
+					continue
+				}
+				_, folds := FoldPlans(now, pinned, scenario)
+				for _, f := range folds {
+					if len(f.Conflicts) > 0 {
+						out = append(out, TaskConflict{Task: py.Str(f.Proposal.Value("task_id")), Scenario: scenario,
+							ScenarioLabel: label(scenario), Steps: f.Conflicts, Main: true, Proposal: Str(f.Proposal, "id")})
+					}
+				}
+			}
+		}
+	}
+	// a plan waiting for a decision, against the plan of the System now
 	seen := map[string]bool{}
 	for _, p := range Dicts(all) {
-		if !livePlan(ctx, data, p) {
+		if !livePlan(ctx, data, p) || Str(p, "status") == "approved" {
 			continue
 		}
 		task := py.Str(p.Value("task_id"))
@@ -213,26 +254,12 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 			}
 			seen[task+"\x00"+scenario] = true
 			before, after, _ := draftChange(p, scenario)
-			var now any
-			has := false
-			if Str(p, "status") == "approved" {
-				if main != nil {
-					if code, _ := main.Value("logic").(py.Dict); code != nil {
-						now, has = code.Get(scenario)
-					}
-				}
-			} else {
-				now, has = plans[scenario]
-			}
+			now, has := plans[scenario]
 			if !has || now == nil || before == nil || SameLogic(before, now) || SameLogic(after, now) {
 				continue
 			}
 			if _, conflicts := MergeLogic(before, after, now); len(conflicts) > 0 {
-				label := names[scenario]
-				if label == "" {
-					label = scenario
-				}
-				out = append(out, TaskConflict{Task: task, Scenario: scenario, ScenarioLabel: label, Steps: conflicts,
+				out = append(out, TaskConflict{Task: task, Scenario: scenario, ScenarioLabel: label(scenario), Steps: conflicts,
 					Main: true, Proposal: Str(p, "id")})
 			}
 		}
