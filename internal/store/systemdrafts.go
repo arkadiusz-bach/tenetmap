@@ -153,8 +153,20 @@ func draftSummary(p py.Dict, changes []any) py.Dict {
 		for _, c := range Dicts(changes) {
 			id := Str(c, "address")
 			if Str(c, "type") == "diagram" && strings.HasPrefix(id, "w-") {
+				logicOf := func(key string) any {
+					node, _ := c.Value(key).(py.Dict)
+					if node == nil {
+						return nil
+					}
+					unit, _ := node.Value("unit").(py.Dict)
+					if unit == nil {
+						return nil
+					}
+					return unit.Value("logic")
+				}
+				added, changed, removed := LogicCounts(logicOf("before"), logicOf("after"))
 				scenarios = append(scenarios, py.NewDict("id", strings.TrimPrefix(id, "w-"), "label", c.Value("label"),
-					"change", c.Value("change")))
+					"change", c.Value("change"), "added", added, "changed", changed, "removed", removed))
 			}
 		}
 		out.Set("scenarios", scenarios)

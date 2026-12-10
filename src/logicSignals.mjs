@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 
 /**
  * The open drafts of logic (those with logic_source) by task and by scenario. byTask maps a task id to the scenarios
- * its branch changes ([{id, label}]); byScenario maps a scenario id to the tasks that change it, with '' for main.
+ * its branch changes ([{id, label, added, changed, removed}], the nodes of each); byScenario maps a scenario id to the
+ * tasks that change it, with '' for main.
  */
 export function logicChanges(drafts = []) {
   const byTask = new Map();
@@ -16,7 +17,9 @@ export function logicChanges(drafts = []) {
       if (!s?.id) continue;
       if (task) {
         const list = byTask.get(task) || [];
-        if (!list.some((x) => x.id === s.id)) list.push({ id: s.id, label: s.label || s.id });
+        if (!list.some((x) => x.id === s.id)) {
+          list.push({ id: s.id, label: s.label || s.id, added: s.added || 0, changed: s.changed || 0, removed: s.removed || 0 });
+        }
         byTask.set(task, list);
       }
       const tasks = byScenario.get(s.id) || [];
@@ -25,6 +28,13 @@ export function logicChanges(drafts = []) {
     }
   }
   return { byTask, byScenario };
+}
+
+/** The nodes all the scenarios of a task add, change and remove: {added, changed, removed}. */
+export function logicTotals(scenarios = []) {
+  const out = { added: 0, changed: 0, removed: 0 };
+  for (const s of scenarios) for (const k of Object.keys(out)) out[k] += s[k] || 0;
+  return out;
 }
 
 const EMPTY = { byTask: new Map(), byScenario: new Map() };

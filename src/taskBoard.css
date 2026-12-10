@@ -31,6 +31,15 @@
   color: var(--accent);
   text-decoration: none;
 }
+.board-chip .lc-n.added {
+  color: var(--ok-ink);
+}
+.board-chip .lc-n.changed {
+  color: var(--warnink);
+}
+.board-chip .lc-n.removed {
+  color: var(--danger-ink);
+}
 .board-chip.logic:hover {
   text-decoration: underline;
 }

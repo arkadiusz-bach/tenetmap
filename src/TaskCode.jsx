@@ -4,11 +4,15 @@ import { t } from './i18n.mjs';
 import { api } from './request.mjs';
 import { codeLinks, codeRefValues } from './taskCode.mjs';
 import { logicHref } from './logicDiff.mjs';
+import { logicTotals, useLogicChanges } from './logicSignals.mjs';
+import { LogicCounts } from './tasks/TaskSignals.jsx';
 
 // "Logic of this branch": the view Logic of the scenarios that the last generation from the task's branch changed
 // (logic_generate with task_id), compared with main (TEN-72). Without a generation it says how to make one.
 export function BranchLogic({ task, projectId }) {
   const [scenarios, setScenarios] = useState(null);
+  // the open draft of the branch: the nodes it adds, changes and removes in each scenario
+  const open = useLogicChanges(projectId).byTask.get(String(task.id)) || [];
   useEffect(() => {
     let current = true;
     api('/api/logic/runs?' + new URLSearchParams({ project: projectId, task: task.id })).then(
@@ -33,10 +37,16 @@ export function BranchLogic({ task, projectId }) {
     <span className="taskcode-logic">
       <a className="btn small" href={logicHref(projectId, scenarios[0], src)}>
         <Workflow size={13} aria-hidden="true" /> {t('Logic of this branch')}
+        {open.length > 0 && <span className="board-chip logic"><LogicCounts counts={logicTotals(open)} /></span>}
       </a>
-      {scenarios.length > 1 && scenarios.map((id) => (
-        <a key={id} className="taskcode-logic-sc" href={logicHref(projectId, id, src)}>{id}</a>
-      ))}
+      {scenarios.length > 1 && scenarios.map((id) => {
+        const one = open.find((s) => s.id === id);
+        return (
+          <a key={id} className="taskcode-logic-sc" href={logicHref(projectId, id, src)}>
+            {one?.label || id}{one && <span className="board-chip logic"><LogicCounts counts={one} /></span>}
+          </a>
+        );
+      })}
     </span>
   );
 }

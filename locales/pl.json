@@ -2889,11 +2889,6 @@
   "links to": "linkuje",
   "list shortened": "lista skrócona",
   "live": "działa",
-  "logic of {count} scenario": {
-    "few": "logika {count} scenariuszy",
-    "many": "logika {count} scenariuszy",
-    "one": "logika {count} scenariusza"
-  },
   "low": "niska",
   "main": "main",
   "map elements": "elementy mapy",
