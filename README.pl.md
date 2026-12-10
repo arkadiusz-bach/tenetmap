@@ -414,6 +414,7 @@ docker compose exec -T tenetmap mcp-client call list_projects
 docker compose exec -T tenetmap mcp-client call propose_map_change - <<'JSON'
 {
   "project_id": "orders",
+  "task_id": "t-retry",
   "base_revision": 1,
   "reason": "Doprecyzowanie przyczyny odmowy",
   "operations": [
