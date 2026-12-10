@@ -1,0 +1,292 @@
+package logicrepo
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/store"
+)
+
+// insertBefore puts a new node before the first node labelled at, in whatever list of the logic it stands.
+func insertBefore(nodes []any, at string, n py.Dict) ([]any, bool) {
+	for i, raw := range nodes {
+		node, _ := raw.(py.Dict)
+		if node == nil {
+			continue
+		}
+		if store.Str(node, "l") == at {
+			n.Set("in", node.Value("in"))
+			out := append(append(append([]any{}, nodes[:i]...), n), nodes[i:]...)
+			return out, true
+		}
+		if do, ok := node.Value("do").([]any); ok {
+			if out, ok := insertBefore(do, at, n); ok {
+				node.Set("do", out)
+				return nodes, true
+			}
+		}
+		for _, b := range store.Dicts(store.List(node, "br")) {
+			if do, ok := b.Value("do").([]any); ok {
+				if out, ok := insertBefore(do, at, n); ok {
+					b.Set("do", out)
+					return nodes, true
+				}
+			}
+		}
+	}
+	return nodes, false
+}
+
+// After the merge of another task, a plan whose steps main did not change moves onto main's new code by itself and
+// its task is told; a plan that puts a step where main put one too is held: the scenario takes main's code, the task
+// is asked to build its plan again, the conflict shows, and the drafts of the task wait (TEN-103).
+func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
+	ctx, id, f := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	planFor := func(request, label, before string, branch string) py.Dict {
+		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
+			Anchors: []any{store.SystemRoot}, Code: store.CodeGiven{Branch: branch}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, _ := store.Units(ctx, id)
+		plan := store.CopyDict(units.Value("units").(py.Dict))
+		done := false
+		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+			if store.Str(sc, "id") == "zamowienie" {
+				logic := sc.Value("logic").(py.Dict)
+				var nodes []any
+				nodes, done = insertBefore(store.List(logic, "nodes"), before, py.NewDict("t", "act", "l", label))
+				logic.Set("nodes", nodes)
+			}
+		}
+		if !done {
+			t.Fatalf("no node %q in the logic", before)
+		}
+		answer, err := store.ProposeUnits(ctx, id, plan, "Claude", "Plan", units.Value("revision"), false,
+			store.ProposeArgs{TaskID: task.Value("id"), NeedTask: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := answer.Value("proposal").(py.Dict)
+		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	has := func(text string) bool {
+		u, _ := store.Units(ctx, id)
+		return strings.Contains(store.JSON(u.Value("units")), text)
+	}
+	comments := func(task py.Dict, text string) bool {
+		data, _ := store.MapData(ctx, id)
+		for _, e := range store.Dicts(store.List(data, "history")) {
+			if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), task.Value("id")) &&
+				strings.Contains(py.Str(e.Value("comment")), text) {
+				return true
+			}
+		}
+		return false
+	}
+	far := planFor("r-far", "Zaplanowana płatność", "Rozpocznij płatność", "claude/far")
+	near := planFor("r-near", "Zaplanowany limit", "Wczytaj koszyk", "claude/near")
+	// both open tasks change zamowienie in different steps: no conflict between them
+	work, err := store.ProjectConflicts(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(store.JSON(work), `"other":"`+py.Str(far.Value("id"))) {
+		t.Fatalf("plans in different steps conflict: %s", store.JSON(work))
+	}
+	if !strings.Contains(store.JSON(work), `"zamowienie"`) {
+		t.Fatalf("the scenarios a task changes are not listed: %s", store.JSON(work))
+	}
+	// another task's merge puts a node before "Wczytaj koszyk" too
+	edit := func(path, text string) string {
+		if path != "api/orders/service.go" {
+			return text
+		}
+		at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+		return text[:at] + "\t// @logic act \"Policz rabat\"\n\t_ = 0\n" + text[at:]
+	}
+	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if !has("Policz rabat") || !has("Zaplanowana płatność") {
+		t.Fatal("the plan in other steps did not move onto main's new code")
+	}
+	if has("Zaplanowany limit") {
+		t.Fatal("a plan that meets main's change still stands in the plan")
+	}
+	if !comments(far, "moved onto the new code of main") {
+		t.Error("the task whose plan moved is not told")
+	}
+	if !comments(near, "Conflict with main") {
+		t.Error("the task whose plan meets main is not asked to build it again")
+	}
+	// the moved plan stands on main now: the view counts it against main's code
+	all, _ := store.Proposals(ctx, id)
+	for _, p := range store.Dicts(all) {
+		if py.Equal(p.Value("task_id"), far.Value("id")) && store.TaskPlan(p) {
+			if before := store.JSON(store.PlanBefore(p, "zamowienie")); !strings.Contains(before, "Policz rabat") {
+				t.Fatalf("the moved plan does not stand on main: %s", before)
+			}
+		}
+	}
+	work, _ = store.ProjectConflicts(ctx, id)
+	tasks := work.Value("tasks").(py.Dict)
+	entry, _ := tasks.Value(py.Str(near.Value("id"))).(py.Dict)
+	if entry == nil || !strings.Contains(store.JSON(entry.Value("conflicts")), `"main":true`) {
+		t.Fatalf("the held plan shows no conflict with main: %s", store.JSON(work))
+	}
+	if far, _ := tasks.Value(py.Str(far.Value("id"))).(py.Dict); far != nil && len(store.List(far, "conflicts")) > 0 {
+		t.Fatalf("the moved plan shows a conflict: %s", store.JSON(far))
+	}
+	// the code of the held task waits: its draft cannot be approved until the plan is built again
+	f.add("anna/sklep", "claude/near", sha('f'), tarball(t, dirEntries(t, shopCode, "anna-sklep-fff", edit)))
+	out, err := Generate(ctx, Request{ProjectID: id, TaskID: near.Value("id"), Actor: "Claude"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := out.Value("proposal").(py.Dict); p != nil {
+		_, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true)
+		if !apperr.Is(err, apperr.Conflict) || !strings.Contains(err.Error(), "Conflict with main") {
+			t.Fatalf("the code of a held task was approved: %v", err)
+		}
+	}
+	// the next generation of the same main tells the task nothing new
+	before := 0
+	data, _ := store.MapData(ctx, id)
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_comment" && strings.Contains(py.Str(e.Value("comment")), "Conflict with main") {
+			before++
+		}
+	}
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = store.MapData(ctx, id)
+	after := 0
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_comment" && strings.Contains(py.Str(e.Value("comment")), "Conflict with main") {
+			after++
+		}
+	}
+	if after != before {
+		t.Fatalf("the same conflict was told again: %d → %d", before, after)
+	}
+}
+
+// Two open tasks whose plans put a step in the same place conflict with each other before anything is merged.
+func TestTwoTasksChangingTheSameStepConflict(t *testing.T) {
+	ctx, id, _ := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	pending := func(request, label string) py.Dict {
+		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
+			Anchors: []any{store.SystemRoot}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, _ := store.Units(ctx, id)
+		plan := store.CopyDict(units.Value("units").(py.Dict))
+		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+			if store.Str(sc, "id") == "zamowienie" {
+				logic := sc.Value("logic").(py.Dict)
+				nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", py.NewDict("t", "act", "l", label))
+				logic.Set("nodes", nodes)
+			}
+		}
+		if _, err := store.ProposeUnits(ctx, id, plan, "Claude", "Plan", units.Value("revision"), false,
+			store.ProposeArgs{TaskID: task.Value("id"), NeedTask: true}); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	a := pending("r-a", "Sprawdź kupon")
+	b := pending("r-b", "Sprawdź limit")
+	work, err := store.ProjectConflicts(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks := work.Value("tasks").(py.Dict)
+	for _, pair := range [][2]py.Dict{{a, b}, {b, a}} {
+		entry, _ := tasks.Value(py.Str(pair[0].Value("id"))).(py.Dict)
+		text := store.JSON(entry)
+		if entry == nil || !strings.Contains(text, `"other":"`+py.Str(pair[1].Value("id"))+`"`) || !strings.Contains(text, "Wczytaj koszyk") &&
+			!strings.Contains(text, "Sprawdź") {
+			t.Fatalf("task %v does not show its conflict with %v: %s", pair[0].Value("id"), pair[1].Value("id"), text)
+		}
+	}
+	// the drafts list carries the same, for the cards
+	listed, _ := store.UnitsDrafts(ctx, id)
+	if !strings.Contains(store.JSON(listed.Value("tasks")), py.Str(b.Value("id"))) {
+		t.Fatalf("the drafts list does not carry the conflicts: %s", store.JSON(listed.Value("tasks")))
+	}
+}
+
+// A task's plan waiting for a decision is written again on the System after main wrote itself, merged with main's
+// change in other steps, and its task is told (TEN-103).
+func TestAWaitingPlanMovesOntoMainByItself(t *testing.T) {
+	ctx, id, f := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	task, err := store.CreateTask(ctx, id, nil, "Płatność", "Claude", store.NewTask{RequestID: "r-w",
+		Anchors: []any{store.SystemRoot}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	units, _ := store.Units(ctx, id)
+	var logic py.Dict
+	for _, sc := range store.Dicts(store.List(units.Value("units").(py.Dict), "scenarios")) {
+		if store.Str(sc, "id") == "zamowienie" {
+			logic = store.CopyDict(sc.Value("logic").(py.Dict))
+		}
+	}
+	nodes, ok := insertBefore(store.List(logic, "nodes"), "Rozpocznij płatność", py.NewDict("t", "act", "l", "Sprawdź bramkę"))
+	if !ok {
+		t.Fatal("no step Rozpocznij płatność")
+	}
+	logic.Set("nodes", nodes)
+	answer, err := store.ProposeUnitChange(ctx, id, "Claude", store.UnitChange{Reason: "Plan", Expected: units.Value("revision"),
+		TaskID: task.Value("id"), NeedTask: true, Operations: []any{py.NewDict("op", "update", "address", "w-zamowienie",
+			"values", py.NewDict("logic", logic))}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := answer.Value("proposal").(py.Dict)
+	edit := func(path, text string) string {
+		if path != "api/orders/service.go" {
+			return text
+		}
+		at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+		return text[:at] + "\t// @logic act \"Policz rabat\"\n\t_ = 0\n" + text[at:]
+	}
+	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	moved, err := store.Proposal(ctx, draft.Value("id"), nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := store.MapData(ctx, id)
+	if py.IntOr(moved.Value("version"), 0) < 2 || !py.Equal(moved.Value("base_revision"), data.Value("revision")) {
+		t.Fatalf("the waiting plan was not written again: version %v base %v now %v", moved.Value("version"),
+			moved.Value("base_revision"), data.Value("revision"))
+	}
+	after, _ := store.PlanLogic(moved, "zamowienie")
+	if text := store.JSON(after); !strings.Contains(text, "Sprawdź bramkę") || !strings.Contains(text, "Policz rabat") {
+		t.Fatalf("the moved plan lost one of the changes: %s", text)
+	}
+	if _, err := store.Decide(ctx, moved.Value("id"), moved.Value("version"), "approve", "Owner", "", true); err != nil {
+		t.Fatalf("the moved plan cannot be approved: %v", err)
+	}
+}
