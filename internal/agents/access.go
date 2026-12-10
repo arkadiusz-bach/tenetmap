@@ -264,18 +264,12 @@ func codexLogin(binary string) (py.Dict, any) {
 	return nil, nil
 }
 
-func inContainer() bool {
-	_, err := os.Stat("/.dockerenv")
-	return err == nil
-}
-
-// ClaudeCommands are the commands the owner runs in a terminal to sign Claude Code in or out on this server.
+// ClaudeCommands are the commands the owner runs in a terminal to sign Claude Code in or out on this server. The
+// server runs only in a container (assumption z-docker), whose host name is the container's ID, so the commands go
+// through docker exec.
 func ClaudeCommands() py.Dict {
-	prefix := ""
-	if inContainer() {
-		host, _ := os.Hostname()
-		prefix = "docker exec -it " + host + " "
-	}
+	host, _ := os.Hostname()
+	prefix := "docker exec -it " + host + " "
 	return py.NewDict("login", prefix+"claude auth login", "logout", prefix+"claude auth logout")
 }
 
