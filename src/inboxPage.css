@@ -177,3 +177,8 @@
   margin: 6px 0 0;
   font-size: 12px;
 }
+
+/* Where the task of an entry meets main or another open task on the same step (TEN-103). */
+.inbox-conflicts { display: flex; flex-direction: column; gap: 2px; }
+.inbox-conflict { color: var(--warnink); display: inline-flex; align-items: center; gap: 4px; }
+.inbox-conflict.main { color: var(--danger-ink); }

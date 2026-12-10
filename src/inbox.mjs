@@ -38,7 +38,7 @@ export function inboxKinds(item) {
 
 // What else waits in the task of an entry, counted by kind: [{kind, count}], in the order of the filters.
 export function alsoCounts(item) {
-  const order = ['result', 'triage', 'task_change', 'question', 'draft'];
+  const order = ['result', 'conflict', 'triage', 'task_change', 'question', 'draft'];
   const n = {};
   for (const x of item.also || []) n[x.kind] = (n[x.kind] || 0) + 1;
   return order.filter((k) => n[k]).map((kind) => ({ kind, count: n[kind] }));
