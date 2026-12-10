@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
-import { ElementHistory, useUnits } from './SystemPage.jsx';
+import { DraftBar, ElementHistory, useSystemDraft, useUnits } from './SystemPage.jsx';
 import {
   LEVELS, anchorOf, c4Index, containersOf, frameDepths, hasScenarioMap, lanesOf, layout, mapArrows,
   focusLinks, levelLinks, linkKinds, openState, pathOf, placeLabels, readState, resolve, routeLinks, scenariosAt, svgPath, crossingsOf,
@@ -88,6 +88,7 @@ function useAddressState() {
 
 export default function ScenarioMapPage({ pid, project, openTask, request, busy }) {
   const { data, loading, error } = useUnits(pid);
+  const [draft, setDraft] = useSystemDraft();
   const units = data?.units;
   const ix = useMemo(() => c4Index(units || {}), [units]);
   const scenarios = useMemo(() => (units?.scenarios || []).filter((s) => (s.steps || []).length), [units]);
@@ -169,11 +170,21 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (error) return <section className="scm-page"><p className="error">{String(error)}</p></section>;
+  if (error) {
+    return (
+      <section className="scm-page">
+        <p className="error">{String(error)}</p>
+        {draft && draft.pid === pid && (
+          <p><button type="button" className="btn small" onClick={() => setDraft(null)}>{t('Close the preview')}</button></p>
+        )}
+      </section>
+    );
+  }
   if (loading || !data) return <section className="scm-page"><p className="muted">{t('Loading the model…')}</p></section>;
   if (!hasScenarioMap(units)) {
     return (
       <section className="scm-page">
+        <MapDraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />
         <EmptyState icon={Route} title={t('No scenario map yet')}
           text={t('The scenario map draws scenarios whose steps name the containers and components they pass. An agent writes them into the model with put_units: services with c4, sys and parts, scenarios with steps and frames.')} />
       </section>
@@ -292,6 +303,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
 
   return (
     <section className={'scm-page' + (full ? ' scm-full' : '') + (prefs.panel ? '' : ' scm-no-panel')}>
+      <MapDraftBar pid={pid} data={data} draft={draft} setDraft={setDraft} />
       <header className="scm-bar">
         <div className="scm-pick">
           <button type="button" className="scm-pick-open" onClick={() => setPicking(true)} aria-haspopup="dialog"
@@ -1961,5 +1973,16 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
         ) : <p className="muted">{t('This node is deeper than the steps of the scenario.')}</p>}
       </section>
     </>
+  );
+}
+
+// The model the map draws is a draft's whenever a draft was opened in this tab (from Proposals, the inbox or a link):
+// the bar of the draft says so on every level and view, with its version, the decision and Close the preview, so a
+// draft never passes for the map (TEN-100).
+export function MapDraftBar({ pid, data, draft, setDraft }) {
+  if (!data?.proposal) return null;
+  return (
+    <DraftBar pid={pid} data={data} draft={draft} setDraft={setDraft}
+      note={t('The map shows the System as this draft would leave it. Close the preview to see the approved map.')} />
   );
 }

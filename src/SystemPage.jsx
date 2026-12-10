@@ -85,7 +85,7 @@ export function showSystemDraft(pid, id) {
 export function dropSystemDraft(id) {
   if (draftValue?.id === id) setSystemDraft(null);
 }
-function useSystemDraft() {
+export function useSystemDraft() {
   const [value, setValue] = useState(draftValue);
   useEffect(() => {
     draftListeners.add(setValue);
@@ -1571,7 +1571,7 @@ async function decideDraft(body) {
   return data;
 }
 
-function DraftBar({ pid, data, draft, setDraft }) {
+export function DraftBar({ pid, data, draft, setDraft, note = null }) {
   const p = data.proposal;
   const [feedback, setFeedback] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -1663,6 +1663,7 @@ function DraftBar({ pid, data, draft, setDraft }) {
         </div>
       )}
       {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
+      {note && <div className="sys-draftbar-row sys-draft-meta sys-draft-note">{note}</div>}
       {error && <div className="sys-draftbar-row sys-err">{error}</div>}
     </div>
   );
@@ -1705,21 +1706,40 @@ function PartsChange({ before, after }) {
   const rows = partsLines(before, after);
   if (!rows.length) return <span className="muted">—</span>;
   const shown = rows.slice(0, 6);
+  const lines = (a, b) => (a != null && b != null && a !== b ? <><del>{a}</del>→<ins>{b}</ins></> : a ?? b);
   return (
     <span className="sys-parts-change">
-      {shown.map((r) => (
-        <span key={r.key} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
-          <code>{r.id}</code>{' '}
-          {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
-          {r.before != null && r.after != null && r.before !== r.after ? <><del>{r.before}</del>→<ins>{r.after}</ins></>
-            : r.kind === 'line' ? <span className="muted">{t('lines of its methods')}</span> : null}
-          {r.kind === 'changed' ? ' ~' : ''}
-        </span>
-      ))}
+      {shown.map((r) => {
+        const methods = (r.methods || []).slice(0, 4);
+        return (
+          <span key={r.key} className={'sys-parts-row d-' + (r.kind === 'line' ? 'moved' : r.kind)}>
+            <code>{r.id}</code>{' '}
+            {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
+            {r.before != null && r.after != null && r.before !== r.after && <> {t('line')} {lines(r.before, r.after)}</>}
+            {r.kind === 'changed' && r.fields?.length > 0 && (
+              <span className="muted"> {t('changed: {fields}', { fields: r.fields.map((f) => PART_FIELDS[f] || f).join(', ') })}</span>
+            )}
+            {methods.length > 0 && (
+              <span className="sys-parts-methods">
+                {methods.map((m) => (
+                  <span key={m.n} className={m.before == null ? 'd-added' : m.after == null ? 'd-removed' : ''}>
+                    {m.before == null ? '+' : m.after == null ? '−' : ''}<code>{m.n}</code> {lines(m.before, m.after)}
+                  </span>
+                ))}
+                {r.methods.length > methods.length && <span className="muted">{t('and {n} more', { n: r.methods.length - methods.length })}</span>}
+              </span>
+            )}
+            {r.kind === 'line' && <span className="muted sys-parts-why">{t('only the lines moved: code above them was added or removed')}</span>}
+          </span>
+        );
+      })}
       {rows.length > shown.length && <span className="muted">{t('and {n} more', { n: rows.length - shown.length })}</span>}
     </span>
   );
 }
+
+// The fields of a code item in words, for the review of a draft.
+const PART_FIELDS = { d: t('description'), n: t('name'), k: t('kind'), file: t('file'), sig: t('signature'), m: t('methods') };
 
 // The changes of a draft to the System, by element, with before and after.
 function DraftChanges({ ix, changes, onPick, pid, proposal }) {

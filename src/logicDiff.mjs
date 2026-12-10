@@ -263,9 +263,11 @@ export function logicHref(pid, scenario, src) {
 // ---- the lines of the code items of a service, for the review of a draft (parts of a unit)
 
 /**
- * The code items of a service's parts that a draft changes: [{key, id, kind, before, after}] (key: part#id), kind 'line' when only the
- * lines of the item or its methods moved, 'changed' for any other field, 'added' or 'removed'; before and after are
- * the item's lines.
+ * The code items of a service's parts that a draft changes: [{key, id, kind, before, after, fields, methods}]
+ * (key: part#id), kind 'line' when only the lines of the item or its methods moved, 'changed' for any other field,
+ * 'added' or 'removed'; before and after are the item's lines. A changed item names its fields that changed (fields)
+ * and each method whose line moved or that came or went (methods: {n, before, after}, null where it is not), so the
+ * review says what changed and not only that something did.
  */
 export function partsLines(before, after) {
   const items = (parts) => {
@@ -280,8 +282,28 @@ export function partsLines(before, after) {
   for (const [key, c] of b) {
     const old = a.get(key);
     if (!old) out.push({ key, id: c.id, kind: 'added', before: null, after: c.line ?? null });
-    else if (!same(old, c)) out.push({ key, id: c.id, kind: same(noLines(old), noLines(c)) ? 'line' : 'changed', before: old.line ?? null, after: c.line ?? null });
+    else if (!same(old, c)) {
+      const kind = same(noLines(old), noLines(c)) ? 'line' : 'changed';
+      const fields = kind === 'line' ? [] : [...new Set([...Object.keys(old), ...Object.keys(c)])]
+        .filter((f) => f !== 'line' && f !== 'm' && !same(old[f], c[f]));
+      if (kind === 'changed' && !same(noLines({ m: old.m }), noLines({ m: c.m }))) fields.push('m');
+      out.push({ key, id: c.id, kind, before: old.line ?? null, after: c.line ?? null, fields, methods: methodLines(old.m, c.m) });
+    }
   }
   for (const [key, c] of a) if (!b.has(key)) out.push({ key, id: c.id, kind: 'removed', before: c.line ?? null, after: null });
+  return out;
+}
+
+// The methods of a code item whose line moved, that came or that went: [{n, before, after}], in the order of after.
+function methodLines(before, after) {
+  const key = (m) => m?.sig || m?.n;
+  const a = new Map((before || []).filter(key).map((m) => [key(m), m]));
+  const b = new Map((after || []).filter(key).map((m) => [key(m), m]));
+  const out = [];
+  for (const [k, m] of b) {
+    const old = a.get(k);
+    if (!old || (old.line ?? null) !== (m.line ?? null)) out.push({ n: m.n || k, before: old ? old.line ?? null : null, after: m.line ?? null });
+  }
+  for (const [k, m] of a) if (!b.has(k)) out.push({ n: m.n || k, before: m.line ?? null, after: null });
   return out;
 }

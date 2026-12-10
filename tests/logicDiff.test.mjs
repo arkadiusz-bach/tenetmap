@@ -158,11 +158,16 @@ test('the code items of a service a draft changes: lines that moved, fields that
   const before = [{ id: 'api', code: [{ id: 'A', line: 3, m: [{ n: 'Run', line: 5 }] }, { id: 'B', line: 9 }, { id: 'C', line: 1 }] }];
   const after = [{ id: 'api', code: [{ id: 'A', line: 4, m: [{ n: 'Run', line: 6 }] }, { id: 'B', line: 9, file: 'b.go' }, { id: 'D', line: 2 }] }];
   assert.deepEqual(partsLines(before, after), [
-    { key: 'api#A', id: 'A', kind: 'line', before: 3, after: 4 },
-    { key: 'api#B', id: 'B', kind: 'changed', before: 9, after: 9 },
+    { key: 'api#A', id: 'A', kind: 'line', before: 3, after: 4, fields: [], methods: [{ n: 'Run', before: 5, after: 6 }] },
+    { key: 'api#B', id: 'B', kind: 'changed', before: 9, after: 9, fields: ['file'], methods: [] },
     { key: 'api#D', id: 'D', kind: 'added', before: null, after: 2 },
     { key: 'api#C', id: 'C', kind: 'removed', before: 1, after: null },
   ]);
+  // A new method and one gone are named with the item's changed field m.
+  const grown = partsLines([{ id: 'api', code: [{ id: 'R', line: 1, m: [{ n: 'Load', line: 2 }, { n: 'Old', line: 8 }] }] }],
+    [{ id: 'api', code: [{ id: 'R', line: 1, m: [{ n: 'Load', line: 2 }, { n: 'Discount', line: 12 }] }] }]);
+  assert.deepEqual(grown, [{ key: 'api#R', id: 'R', kind: 'changed', before: 1, after: 1, fields: ['m'],
+    methods: [{ n: 'Discount', before: null, after: 12 }, { n: 'Old', before: 8, after: null }] }]);
 });
 
 // ---- the view, rendered
