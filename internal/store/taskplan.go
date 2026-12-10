@@ -61,6 +61,27 @@ func PlanLogic(p py.Dict, scenario string) (any, bool) {
 	return nil, false
 }
 
+// PlanBefore is the logic of a scenario a task's plan was made on (the "before" of its change), nil for a scenario
+// the plan gives logic first. The view Code counts and marks a plan against it, so a task shows its own change and
+// not another task's plan approved before it (TEN-72).
+func PlanBefore(p py.Dict, scenario string) any {
+	for _, c := range Dicts(List(p, "changes")) {
+		if Str(c, "kind") != "node" || Str(c, "id") != "w-"+scenario {
+			continue
+		}
+		node, _ := c.Value("before").(py.Dict)
+		if node == nil {
+			return nil
+		}
+		unit, _ := node.Value("unit").(py.Dict)
+		if unit == nil {
+			return nil
+		}
+		return ojson.Clone(unit.Value("logic"))
+	}
+	return nil
+}
+
 // PlanScenarios are the scenarios whose logic a task's plan changes.
 func PlanScenarios(p py.Dict) []string {
 	var out []string

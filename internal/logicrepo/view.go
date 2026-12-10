@@ -149,6 +149,7 @@ func View(ctx context.Context, r ViewRequest) (py.Dict, error) {
 			if plan != nil {
 				logic, _ := store.PlanLogic(plan, r.Scenario)
 				one.Set("plan_logic", logic)
+				one.Set("plan_before", store.PlanBefore(plan, r.Scenario))
 				one.Set("plan_proposal", py.NewDict("id", plan.Value("id"), "version", plan.Value("version"),
 					"status", plan.Value("status")))
 				if !hasCode(task.Value("id")) {

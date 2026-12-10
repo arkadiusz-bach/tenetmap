@@ -176,8 +176,11 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   const ofTasks = useLogicSource(pid, logicOn && source.kind !== 'tasks' ? logicOn : null, TASKS_SOURCE);
   const tasksData = source.kind === 'tasks' ? fetched : ofTasks;
   const underTasks = tasksData.data?.logic ?? null; // main's logic (the plan's when main has none yet)
+  // a task only planned counts against the logic its plan was made on, so it shows its own change, not another
+  // task's plan approved before it
   const taskCounts = useMemo(() => new Map((tasksData.data?.tasks || []).filter((x) => x.logic)
-    .map((x) => [String(x.task_id), diffLogic(underTasks, x.logic).counts])), [tasksData.data, underTasks]);
+    .map((x) => [String(x.task_id), diffLogic(x.kind === 'plan' && x.plan_before ? x.plan_before : underTasks, x.logic).counts])),
+  [tasksData.data, underTasks]);
   const diff = useMemo(() => {
     if (source.kind === 'tasks') {
       const all = tasksData.data?.tasks || [];
@@ -186,6 +189,10 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
       // one task with a plan and code: Difference lays its code over its plan (what the code does other than planned)
       const one = chosen.length === 1 ? all.find((x) => String(x.task_id) === chosen[0].id) : null;
       if (one && state.tv === 'diff' && taskStage(one).both) return diffLogic(one.plan_logic, one.logic);
+      // one task's plan (only planned, or Plan of one with code): against the logic it was made on
+      if (one?.plan_before && (one.kind === 'plan' || (state.tv === 'plan' && taskStage(one).both))) {
+        return diffLogic(one.plan_before, one.plan_logic);
+      }
       // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; with
       // several, the first is drawn, as added nodes of several tasks have no node of main to stand by
       if (!underTasks) return overlayTasks({ lanes: [], nodes: [] }, chosen.slice(0, 1));
@@ -1787,7 +1794,8 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
         <div className="scm-src-row scm-src-diff">
           <span className="scm-src-label">
             {source.kind === 'tasks' ? (both && taskView === 'diff' ? t('The code of {task} against its plan', { task: both.task_id })
-              : both && taskView === 'plan' ? t('The plan of {task} over the code', { task: both.task_id })
+              : both && taskView === 'plan' ? t('What the plan of {task} changes', { task: both.task_id })
+              : chosenTasks.length === 1 && chosenTasks[0].kind === 'plan' ? t('What the plan of {task} changes', { task: chosenTasks[0].task_id })
               : t('Changes of {tasks} over the code', { tasks: chosen.join(', ') }))
               : source.kind === 'plan' ? t('The plan over the code') : t('Compared with the plan')}
           </span>

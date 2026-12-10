@@ -490,6 +490,9 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	if entry == nil || entry.Value("kind") != "plan" || !strings.Contains(store.JSON(entry.Value("logic")), "Planowany rabat") {
 		t.Fatalf("the task's plan is not in the view Code: %s", store.JSON(code.Value("tasks")))
 	}
+	if before := store.JSON(entry.Value("plan_before")); before == "null" || strings.Contains(before, "Planowany rabat") {
+		t.Fatalf("the plan does not carry the logic it was made on: %s", before)
+	}
 	f.add("anna/sklep", "main", sha('d'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ddd", nil)))
 	out, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
 	if err != nil {
