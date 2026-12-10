@@ -395,7 +395,9 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 			if err != nil {
 				return nil, err
 			}
-			opts.Fields.Set("logic_base", base)
+			if base != nil {
+				opts.Fields.Set("logic_base", base)
+			}
 		}
 	}
 	var refs []string
@@ -422,8 +424,8 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 // logic now once the branch has all main changed since (it was merged with main or rebased on it).
 func branchBase(ctx context.Context, projectID string, draft py.Dict, merged py.Dict, changed []string) (py.Dict, error) {
 	main, err := store.MainLogic(ctx, projectID)
-	if err != nil {
-		return nil, err
+	if err != nil || main == nil {
+		return nil, err // no main yet: the branch is counted from the System
 	}
 	var old py.Dict
 	if draft != nil {
