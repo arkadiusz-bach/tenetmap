@@ -261,6 +261,16 @@ Jak uruchomić recenzenta:
 - **Claude Code** pokazuje prompty MCP serwera jako polecenia: `/mcp__tenetmap__review_queue` przechodzi przez kolejkę, a `/mcp__tenetmap__review_task` recenzuje jedno zadanie. W repozytorium z kodem recenzent może też przeczytać diff i uruchomić testy.
 - **Codex, Claude Desktop** i inni agenci podłączeni do mapy: poproś „zrecenzuj zadania czekające w Tenetmap”. Instrukcje serwera kierują agenta do `list_reviews`, a `get_review_brief` podaje mu instrukcje.
 
+### Gdy zadania zmieniają ten sam krok
+
+Jak pull request, który mówi o konflikcie, zanim ktoś go scali, Tenetmap porównuje otwarte zadania krok po kroku: plany i logikę ich gałęzi ze sobą nawzajem, a zatwierdzone plany z logiką kodu main (TEN-103). Plan zrobiony na Systemie, w którym jest już plan innego zadania, porównuje się tak, jakby oba stały na kodzie main, więc oba spotykają się na kroku, który zmieniają, i żaden nie jest w konflikcie z main.
+
+- **Gdzie to widać.** Okno zadania wymienia scenariusze, które zadanie zmienia (planem, kodem gałęzi albo jednym i drugim), każdy prowadzi do widoku Kod z tym zadaniem. Konflikt widać jako ⚠ na karcie zadania, w oknie zadania z linkiem do drugiego zadania i w Skrzynce, z krokami po numerze i nazwie. Szkic planu ostrzega, gdy kroki, które zmienia, działają też w innych scenariuszach.
+- **Dwa otwarte zadania.** Wspólny krok tylko ostrzega: to, które zostanie scalone jako drugie, buduje się od nowa na main.
+- **Po scaleniu.** Serwer generuje main od nowa i kładzie zatwierdzone plany na nowym kodzie w kolejności, w jakiej powstały. Plan, którego kroków main nie zmienił, przesuwa się sam, a zadanie dostaje o tym komentarz. Plan, który spotyka main na kroku, zostaje wstrzymany: scenariusz bierze kod main, zadanie dostaje uwagę ze wzmianką o wykonawcy, a jego szkiców (planu i logiki gałęzi) nie da się zatwierdzić, dopóki agent nie wyśle planu od nowa, zbudowanego na logice main. Plan czekający na decyzję zapisuje się na Systemie od nowa w ten sam sposób.
+- **Szkic całego modelu** zostawia elementy zmienione w Systemie, odkąd powstał, zamiast je nadpisać, i wymienia je w szkicu.
+- **Pierwszy push.** Gdy gałąź zadania w Do zrobienia dostaje pierwszy commit różny od main, obserwator przenosi zadanie do W toku, z pushem w historii.
+
 ## Co czeka na agenta
 
 `tenetmap connect` daje każdemu repozytorium własne połączenie agenta, a hooki sesji wysyłają jego token. Hooki wkładają wtedy do sesji skrzynkę agenta (`get_inbox`: poprawki zlecone przy jego wynikach, wzmianki, zadania przypisane mu w Do zrobienia): wszystko na starcie, przed każdym promptem to, co przyszło od ostatniego razu, a przez hook Stop to, co przyszło w trakcie tury, raz na nowość. Agent zawsze sam przychodzi do mapy, przez MCP i hooki; mapa nigdy nie łączy się z agentem ani go nie uruchamia. Stan pracy jest przy zadaniu, więc zamknięty laptop niczego nie gubi: następna sesja go podejmie. Wszystko zostaje w aplikacji (opis, kryteria, dziennik pracy, wynik, gałęzie i commity), więc nawet świeży agent bez pamięci poprzedniej sesji może ruszyć dalej: zanim przerwie albo skończy turę, agent zostawia wpis, gdzie skończył i co dalej. Pracę zaczyna jeden prompt w terminalu z prośbą, żeby agent sprawdził swoje zadania; w Claude Code to `/mcp__tenetmap__work_queue`, a prompt MCP `work_queue` ma kolejne kroki.
