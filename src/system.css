@@ -1821,3 +1821,49 @@ dialog.sys-edit p.sys-err {
   background: var(--soft);
   color: var(--ink);
 }
+/* TEN-103: a draft held by a conflict with main, the other scenarios it reaches, what a refresh kept newer */
+.tld-note.tld-conflict {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.tld-note.tld-elsewhere {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.tld-note.tld-elsewhere small {
+  color: var(--muted);
+}
+.taskwork {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.taskwork-scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.taskwork-sc small {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.taskwork-conflict {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.taskwork-conflict.main {
+  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
+  color: var(--danger-ink);
+}
+.taskwork-conflict a {
+  color: inherit;
+  font-weight: 600;
+}
