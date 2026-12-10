@@ -1629,3 +1629,15 @@ details.scm-sec > summary {
   margin: 4px 0 0;
   font-size: 12px;
 }
+button.scm-tpick-name {
+  text-align: left;
+  color: inherit;
+}
+button.scm-tpick-name:hover {
+  text-decoration: underline;
+}
+.scm-open-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Expand, ExternalLink, GitBranch, GitCommitHorizontal, ListOrdered, Maximize2,
-  Minimize2, Minus, PanelRightClose, PanelRightOpen, Plus, Route, Search,
+  Minimize2, Minus, PanelRightClose, SquareArrowOutUpRight, PanelRightOpen, Plus, Route, Search,
 } from 'lucide-react';
 import { t, tn } from './i18n.mjs';
 import { EmptyState, Tabs } from './shell/Page.jsx';
@@ -447,7 +447,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
           )}
           {sc && view === 'logic' && (
             <LogicSourceBar pid={pid} source={source} fetched={fetched} tasksData={tasksData} taskCounts={taskCounts}
-              planLine={planLine} diff={diff} lay={logicLay} taskView={state.tv}
+              planLine={planLine} diff={diff} lay={logicLay} taskView={state.tv} openTask={openTask}
               onTaskView={(tv) => { update({ tv }); setPicked(null); }}
               onSource={(next, tv = '') => { update({ src: writeSource(next), tv }); setPicked(null); }}
               onPick={(id) => { hidden.current = null; setPicked('logic:' + id); setTab('details'); setPanel(true); }}
@@ -1742,7 +1742,7 @@ function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openT
           <span className="muted">{t('Steps: {added} added or changed, {removed} removed', { added: steps.marks.size, removed: steps.removed })}</span>
         )}
         {task && openTask && (
-          <button type="button" className="linklike" onClick={() => openTask(task)}>{t('Open the task and decide')}</button>
+          <button type="button" className="linklike" onClick={() => openTask(task.id)}>{t('Open the task and decide')}</button>
         )}
       </div>
     </div>
@@ -1756,7 +1756,7 @@ function TaskDraftBar({ byTask, chosen, overlay, steps, loading, onChoose, openT
 // The ref of main the view Code reads (the first source of main's logic), 'main' when it says none.
 const mainRefOf = (tasksData) => (tasksData?.data?.sources || []).map((s) => s.ref).find(Boolean) || 'main';
 
-export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked, taskView = '', onTaskView = () => {} }) {
+export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = new Map(), planLine = null, diff, lay, onSource, onPick, picked, taskView = '', onTaskView = () => {}, openTask = null }) {
   const data = fetched.data;
   const all = tasksData?.data?.tasks || [];
   const chosen = source.kind === 'tasks' ? source.tasks : [];
@@ -1776,13 +1776,18 @@ export function LogicSourceBar({ pid, source, fetched, tasksData, taskCounts = n
   return (
     <div className="scm-src" role="region" aria-label={t('Source of the logic')}>
       <div className="scm-src-row">
-        <TaskPicker tasks={all} counts={taskCounts} chosen={chosen} loading={tasksData?.loading} onChange={setTasks} />
+        <TaskPicker tasks={all} counts={taskCounts} chosen={chosen} loading={tasksData?.loading} onChange={setTasks} openTask={openTask} />
         {source.kind === 'draft' && p && (
           <a className="scm-src-draft" href={'/?' + new URLSearchParams({ project: pid, proposal: p.id })}>
             {t('Draft, version {version}', { version: p.version })} <ExternalLink size={12} aria-hidden="true" />
           </a>
         )}
-        {chosenTasks.map((x) => <StageChip key={x.task_id} task={x} />)}
+        {chosenTasks.map((x) => (
+          <React.Fragment key={x.task_id}>
+            <StageChip task={x} />
+            {openTask && <OpenTask id={String(x.task_id)} openTask={openTask} named={chosenTasks.length > 1} />}
+          </React.Fragment>
+        ))}
         {both && (
           <span className="seg scm-tview" role="group" aria-label={t('What of {task} to show', { task: both.task_id })}>
             {[['plan', t('Plan')], ['', t('Code')], ['diff', t('Difference')]].map(([v, label]) => (
@@ -1889,7 +1894,18 @@ function PlanLine({ line, shown, onSource, pinned = [], mainRef = 'main' }) {
 
 // The tasks that change the scenario, by their titles with their counts against the code: one or several are chosen
 // and laid over it. Nothing is chosen at first.
-function TaskPicker({ tasks, counts, chosen, loading, onChange }) {
+// Opens the window of a task from the view Code (TEN-72): the picker and the line above the diagram lead to it.
+function OpenTask({ id, openTask, named = true }) {
+  return (
+    <button type="button" className="btn small scm-open-task" title={t('Open the task {task}', { task: id })}
+      aria-label={t('Open the task {task}', { task: id })}
+      onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); openTask(id); }}>
+      <SquareArrowOutUpRight size={13} aria-hidden="true" />{named ? ' ' + id : ' ' + t('Open the task')}
+    </button>
+  );
+}
+
+function TaskPicker({ tasks, counts, chosen, loading, onChange, openTask = null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -1932,12 +1948,22 @@ function TaskPicker({ tasks, counts, chosen, loading, onChange }) {
             return (
               <label key={id} className={'scm-tpick-row' + (row.sub ? ' scm-tpick-sub' : '')}>
                 <input type="checkbox" checked={chosen.includes(id)} onChange={() => toggle(id)} />
-                <span className="scm-tpick-name"><b>{id}</b> {x.label}</span>
+                {openTask ? (
+                  <button type="button" className="linklike scm-tpick-name" title={t('Open the task {task}', { task: id })}
+                    onClick={(ev) => { ev.preventDefault(); setOpen(false); openTask(id); }}><b>{id}</b> {x.label}</button>
+                ) : <span className="scm-tpick-name"><b>{id}</b> {x.label}</span>}
                 {c && ['added', 'removed', 'changed'].filter((k) => c[k]).map((k) => (
                   <span key={k} className={'sys-chg d-' + k}>{DIFF_SIGN[k]}{c[k]}</span>
                 ))}
                 {!x.logic && <span className="muted">{t('no logic yet')}</span>}
                 {x.logic && <StageChip task={x} />}
+                {openTask && (
+                  <button type="button" className="btn small icon scm-open-task" title={t('Open the task {task}', { task: id })}
+                    aria-label={t('Open the task {task}', { task: id })}
+                    onClick={(ev) => { ev.preventDefault(); setOpen(false); openTask(id); }}>
+                    <SquareArrowOutUpRight size={13} aria-hidden="true" />
+                  </button>
+                )}
               </label>
             );
           })}

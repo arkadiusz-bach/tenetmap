@@ -342,6 +342,9 @@ test('a task\'s change is planned or in the code of its branch, and one with bot
   const render = (tasks, taskView = '') => renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source: { kind: 'tasks', tasks },
     fetched: tasksData, tasksData, diff: null, lay: null, taskView, onSource() {}, onPick() {}, picked: null }));
   const html = render(['TEN-7'], 'diff');
+  const opened = renderToStaticMarkup(React.createElement(LogicSourceBar, { pid: 'sklep', source: { kind: 'tasks', tasks: ['TEN-7'] },
+    fetched: tasksData, tasksData, diff: null, lay: null, openTask() {}, onSource() {}, onPick() {}, picked: null }));
+  assert.ok(opened.includes('aria-label="Open the task TEN-7"'), 'the chosen task opens from above the diagram');
   assert.ok(html.includes('In the code · claude/rabat'), 'the label of the code with its branch');
   assert.ok(html.includes('scm-tview') && /aria-pressed="true"[^>]*>Difference/.test(html), 'the switch, on Difference');
   const plan = render(['TEN-8']);
