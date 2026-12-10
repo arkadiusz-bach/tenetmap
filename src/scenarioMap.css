@@ -1455,7 +1455,8 @@ details.scm-sec > summary {
   display: grid;
   gap: 2px;
   min-width: 320px;
-  max-width: min(560px, 90vw);
+  width: max-content;
+  max-width: min(760px, calc(100vw - 32px));
   max-height: 60vh;
   overflow: auto;
   padding: 6px;
@@ -1640,4 +1641,9 @@ button.scm-tpick-name:hover {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+.scm-tpick-row > .sys-chg,
+.scm-tpick-row > .stage-chip,
+.scm-tpick-row > .scm-open-task {
+  flex: none;
 }
