@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diffLines, diffStats, foldDiff, splitLines } from '../src/knowledge/diff.mjs';
+import { assertWithinReference } from './timing.mjs';
 
 // The lines of a diff as short strings: '  same', '- removed', '+ added', with their line numbers.
 const shown = (ops) => ops.map((op) => `${op.before ?? '.'}:${op.after ?? '.'} ${{ same: ' ', removed: '-', added: '+' }[op.kind]} ${op.text}`);
@@ -94,7 +95,19 @@ test('the diff of random texts gives back both texts and keeps as many lines as 
   }
 });
 
-test('2,000-line texts are compared in well under 100 ms, whatever changed', () => {
+// Each case takes 1–20 ms, measured against the reference work at the same moment (tests/timing.mjs), so a busy
+// machine does not fail it. The budgets are about 1.6 times the ratios measured on a quiet machine (in brackets), below
+// twice them, so a diff made twice as slow, or one that grows with the square of the lines, fails. The reverse order
+// varies the most from run to run and has the widest margin; the two cases before it catch a diff twice as slow.
+const DIFF_BUDGET = {
+  'a line changed every 40 lines': 6, // 3.6–3.8
+  'lines added and removed throughout': 6, // 3.8
+  'everything rewritten': 1, // 0.35
+  'the same lines in reverse order': 8.5, // 3.9–5.4
+  'repeated lines': 12, // 6.8–7.8
+};
+
+test('2,000-line texts are compared about as fast as the reference work, whatever changed', () => {
   const base = lines(2000);
   const cases = {
     'a line changed every 40 lines': base.map((line, index) => (index % 40 === 7 ? line + ' changed' : line)),
@@ -102,11 +115,10 @@ test('2,000-line texts are compared in well under 100 ms, whatever changed', () 
     'everything rewritten': lines(2000, 'other'),
     'the same lines in reverse order': [...base].reverse(),
   };
-  // Warm the code once, as the page has by the time a reader opens the history.
-  diffLines(base.join('\n'), cases['a line changed every 40 lines'].join('\n'));
+  const baseText = base.join('\n');
   for (const [name, after] of Object.entries(cases)) {
-    const [ops, elapsed] = timed(() => diffLines(base.join('\n'), after.join('\n')));
-    assert.ok(elapsed < 100, `${name}: ${elapsed.toFixed(1)} ms`);
+    const afterText = after.join('\n');
+    const { result: ops } = assertWithinReference(assert, () => diffLines(baseText, afterText), DIFF_BUDGET[name], name);
     assert.deepEqual(sideOf(ops, 'before'), base, name);
     assert.deepEqual(sideOf(ops, 'after'), after, name);
   }
@@ -115,8 +127,8 @@ test('2,000-line texts are compared in well under 100 ms, whatever changed', () 
   const pick = () => ['', '- item', '## Heading', 'text', '```'][Math.floor(next() * 5)];
   const before = Array.from({ length: 2000 }, pick);
   const after = Array.from({ length: 2000 }, pick);
-  const [ops, elapsed] = timed(() => diffLines(before.join('\n'), after.join('\n')));
-  assert.ok(elapsed < 100, `repeated lines: ${elapsed.toFixed(1)} ms`);
+  const [beforeText, afterText] = [before.join('\n'), after.join('\n')];
+  const { result: ops } = assertWithinReference(assert, () => diffLines(beforeText, afterText), DIFF_BUDGET['repeated lines'], 'repeated lines');
   assert.equal(ops.filter((op) => op.kind === 'same').length, lcsLength(before, after), 'still a longest common subsequence');
 });
 
