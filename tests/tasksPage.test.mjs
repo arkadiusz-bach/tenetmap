@@ -187,7 +187,7 @@ test('a long iteration, milestone or map element of a card ends with an ellipsis
   }, { 'tasks.view.p1': { layout: 'board', display: { show: ['id', 'cycle', 'milestone', 'element'] } } });
   assert.match(html, /<span class="tk-chip" title="Iteration 2 · Payments hardening">.*?<span class="tv-chip-text">Iteration 2 · Payments hardening<\/span>/);
   assert.match(html, /<span class="tk-chip" title="Launch of the new checkout">.*?<span class="tv-chip-text">Launch of the new checkout<\/span>/);
-  assert.match(html, /title="Pinned to the map element: Payment gateway of the shop">.*?<span class="tv-chip-text">Payment gateway of the shop<\/span>/);
+  assert.match(html, /title="Pinned to the System element: Payment gateway of the shop">.*?<span class="tv-chip-text">Payment gateway of the shop<\/span>/);
 });
 
 test('a task in To do waits for its unfinished prerequisites only: a canceled one is finished, a gone one is not', async () => {

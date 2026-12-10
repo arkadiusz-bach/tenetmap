@@ -691,7 +691,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
           </div>
 
           <div className="cu-prop cu-prop-wide">
-            <span className="cu-prop-label"><MapPin size={13} aria-hidden="true" /> {t('Map elements')}</span>
+            <span className="cu-prop-label"><MapPin size={13} aria-hidden="true" /> {t('System elements')}</span>
             <div className="cu-prop-val cu-anchors-wrap">
               {task.anchors?.length ? (
                 task.anchors.map((a) => (
@@ -1213,8 +1213,8 @@ export function TaskEditor({ task, project, members, me, busy, returnTo, onSave,
           <ChecklistEditor value={form.checklist} onChange={set('checklist')} />
         </div>
         <div className="field">
-          {t('Map elements')}
-          <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('Map elements')}
+          {t('System elements')}
+          <SearchPicker options={elements} value={form.anchors} onChange={set('anchors')} label={t('System elements')}
             placeholder={t('Find a step or an arrow')} />
           {!free && !form.anchors.length && <small className="muted">{t('A task needs at least one place on the map.')}</small>}
         </div>
@@ -1227,7 +1227,7 @@ export function TaskEditor({ task, project, members, me, busy, returnTo, onSave,
           {t('Subtask of')}
           <SearchPicker options={others} value={form.parent} single onChange={set('parent')} label={t('Subtask of')}
             placeholder={t('Find a task')} />
-          <small className="muted">{t('A subtask without its own map elements takes the parent’s place on the map.')}</small>
+          <small className="muted">{t('A subtask without its own System elements takes the parent’s.')}</small>
         </div>
         <div className="form-actions taskeditor-actions">
           <button type="submit" className="btn primary" disabled={busy || !valid || !Object.keys(changed).length}>

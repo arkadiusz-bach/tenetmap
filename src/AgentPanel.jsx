@@ -281,7 +281,7 @@ export default function AgentPanel({
                 </>
               ) : item && scope === 'selected' ? (
                 <>
-                  <span className="agentrail-ctx-kind">{t('Map element')}</span>
+                  <span className="agentrail-ctx-kind">{t('System element')}</span>
                   <strong>{item.label || item.id}</strong>
                 </>
               ) : (

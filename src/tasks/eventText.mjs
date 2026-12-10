@@ -16,7 +16,7 @@ export const FIELD_NAMES = {
   criteria: t('acceptance criterion'),
   owner: t('assignee'),
   reviewer: t('reviewer'),
-  anchors: t('map elements'),
+  anchors: t('System elements'),
   depends: t('prerequisites'),
   priority: t('priority'),
   labels: t('labels'),

@@ -52,7 +52,7 @@ function TextChip({ icon: Icon, text, title = text }) {
 // The map element a task is pinned to.
 function ElementChip({ anchor, ctx }) {
   const name = elementName(anchor, (id) => ctx.elements.get(id)?.label || id);
-  return <TextChip icon={MapPin} text={name} title={t('Pinned to the map element') + ': ' + name} />;
+  return <TextChip icon={MapPin} text={name} title={t('Pinned to the System element') + ': ' + name} />;
 }
 
 // A card: the priority, the ID and the assignee, the title, then what the display shows and the signals. The card

@@ -389,12 +389,12 @@ func TestGetTaskShowsRelationsOnlyWhenThereAreSome(t *testing.T) {
 func TestAFreeTaskGoesThroughTheWholeLifecycle(t *testing.T) {
 	ctx := openDemo(t)
 	_, err := AddTask(ctx, "orders", me, "Free", []any{}, nil, nil)
-	wantError(t, err, apperr.Invalid, "Pin the task to at least one element of the map.")
-	if err.Error() != "Pin the task to at least one element of the map." {
+	wantError(t, err, apperr.Invalid, "Pin the task to at least one System element.")
+	if err.Error() != "Pin the task to at least one System element." {
 		t.Fatalf("the old error changed: %v", err)
 	}
 	_, err = EditTask(ctx, "orders", "t-retry", me, values("anchors", []any{}), nil)
-	wantError(t, err, apperr.Invalid, "Pin the task to at least one element of the map.")
+	wantError(t, err, apperr.Invalid, "Pin the task to at least one System element.")
 
 	must(SetProjectOptions(ctx, "orders", me, values("free_tasks", true)))(t)
 	free := must(AddTask(ctx, "orders", me, "Free", nil, nil, nil))(t)

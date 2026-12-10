@@ -185,7 +185,7 @@ function TriageDetail({ task, project, members, busy, request, openTask, openEle
       )}
       {task.anchors?.length > 0 && (
         <div className="tr-block">
-          <h4 className="tr-block-head">{t('Map elements')}</h4>
+          <h4 className="tr-block-head">{t('System elements')}</h4>
           <div className="tr-links">
             {task.anchors.map((id) => (
               // An element the map no longer has stays as its ID and opens nothing; an element of the System

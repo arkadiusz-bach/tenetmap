@@ -3184,7 +3184,7 @@
     "content": [
      {
       "type": "text",
-      "text": "Pin the task to at least one element of the map (anchors: the ID of a node or an arrow). A task without a place on the map cannot be created."
+      "text": "Pin the task to at least one System element (anchors: the ID of a node or an arrow). A task without a System element cannot be created."
      }
     ],
     "isError": true
@@ -3733,7 +3733,7 @@
     "content": [
      {
       "type": "text",
-      "text": "Pin the question to a map element (element_id) or a task (task_id)."
+      "text": "Pin the question to a System element (element_id) or a task (task_id)."
      }
     ],
     "isError": true

@@ -657,7 +657,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			return conflict(ctx, "Another task has this ID.")
 		}
 		if Has(Index(List(data, "nodes")), key) || Has(Index(List(data, "edges")), key) {
-			return conflict(ctx, "This ID belongs to an element of the map.")
+			return conflict(ctx, "This ID belongs to a System element.")
 		}
 		if contains(depends, key) {
 			return invalid(ctx, "A task cannot depend on itself.")
@@ -699,8 +699,8 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			anchors = StrList(Item(tasks, parentKey).Value("anchors"))
 		}
 		if len(anchors) == 0 && !FreeTasks(data) {
-			return invalid(ctx, "Pin the task to at least one element of the map (anchors: the ID of a node or an "+
-				"arrow). A task without a place on the map cannot be created.")
+			return invalid(ctx, "Pin the task to at least one System element (anchors: the ID of a node or an "+
+				"arrow). A task without a System element cannot be created.")
 		}
 		elements := Index(append(append([]any{}, List(data, "nodes")...), List(data, "edges")...))
 		var unknown []string

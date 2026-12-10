@@ -278,7 +278,7 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 		node = byID[key(get(edges[key(selected)], "target"))]
 	}
 	if node == nil {
-		return nil, apperr.Invalidf(i18n.T(ctx, "Select the map element to add the step to."))
+		return nil, apperr.Invalidf(i18n.T(ctx, "Select the System element to add the step to."))
 	}
 	step, _ := command(prompt, stepCommand)
 	if step == "" {

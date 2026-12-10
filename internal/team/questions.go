@@ -130,7 +130,7 @@ func AskOwner(ctx context.Context, projectID string, actor, text, requestID any,
 		return nil, err
 	}
 	if q.ElementID == nil && q.TaskID == nil {
-		return nil, invalid(ctx, "Pin the question to a map element (element_id) or a task (task_id).")
+		return nil, invalid(ctx, "Pin the question to a System element (element_id) or a task (task_id).")
 	}
 	var result py.Dict
 	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {

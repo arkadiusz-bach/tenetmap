@@ -79,7 +79,7 @@ export const PROPERTY_NAMES = {
   estimate: t('Estimate'),
   cycle: t('Iteration'),
   milestone: t('Milestone'),
-  element: t('Map element'),
+  element: t('System element'),
   updated: t('Last updated'),
 };
 export const FILTER_NAMES = {
@@ -90,7 +90,7 @@ export const FILTER_NAMES = {
   cycle: t('Iteration'),
   milestone: t('Milestone'),
   creator: t('Created by'),
-  element: t('Map element'),
+  element: t('System element'),
   due: t('Due date'),
   quick: t('Quick filters'),
 };

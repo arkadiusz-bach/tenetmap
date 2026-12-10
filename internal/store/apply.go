@@ -523,8 +523,8 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		}
 	}
 	if len(orphaned) > 0 {
-		return nil, invalid(ctx, "Tasks {tasks} would lose their place on the map. First pin them to another element of the "+
-			"map or finish them.", i18n.P{"tasks": strings.Join(orphaned, ", ")})
+		return nil, invalid(ctx, "Tasks {tasks} would lose their System element. First pin them to another System element "+
+			"or finish them.", i18n.P{"tasks": strings.Join(orphaned, ", ")})
 	}
 	if err := ValidateElements(ctx, nodes, edges, tasks); err != nil {
 		return nil, err

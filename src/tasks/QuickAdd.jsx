@@ -73,7 +73,7 @@ export default function QuickAdd({ status = 'todo', values = {}, ctx, request, o
     choose = (item) => setState(item.id);
   } else if (menu?.kind === 'element') {
     items = [
-      ...(free || anchor ? [{ id: NONE, label: t('No map element'), checked: !anchor }] : []),
+      ...(free || anchor ? [{ id: NONE, label: t('No System element'), checked: !anchor }] : []),
       ...elements.map((item) => ({ ...item, checked: item.id === anchor })),
     ];
     choose = (item) => setAnchor(item.id === NONE ? '' : item.id);
@@ -114,10 +114,10 @@ export default function QuickAdd({ status = 'todo', values = {}, ctx, request, o
           <span>{statusName(state)}</span>
         </button>
         <button ref={elementButton} type="button" className={'tv-tool' + (anchor || free ? '' : ' wanted')} aria-haspopup="menu"
-          title={free ? t('Map element') : t('Choose the map element the task belongs to')}
+          title={free ? t('System element') : t('Choose the System element the task belongs to')}
           onClick={open('element')}>
           <MapPin size={14} aria-hidden="true" />
-          <span>{element ? element.label : free ? t('No map element') : t('Map element (required)')}</span>
+          <span>{element ? element.label : free ? t('No System element') : t('System element (required)')}</span>
         </button>
         <button type="button" className="tv-tool" aria-haspopup="menu" aria-label={t('Assignee: {name}', { name: owner || t('Unassigned') })}
           onClick={open('assignee')}>

@@ -196,7 +196,7 @@ func elementsOf(data py.Dict) *ojson.Object {
 // tasks.
 func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 	if len(anchors) == 0 && !store.FreeTasks(data) {
-		return invalid(ctx, "Pin the task to at least one element of the map.")
+		return invalid(ctx, "Pin the task to at least one System element.")
 	}
 	elements := elementsOf(data)
 	var unknown []string
@@ -1184,7 +1184,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		for _, field := range []string{"tasks", "nodes", "edges"} {
 			for _, item := range store.Dicts(store.List(data, field)) {
 				if py.Equal(item.Value("id"), taskID) {
-					return conflict(ctx, "Another task or map element has this ID now.")
+					return conflict(ctx, "Another task or System element has this ID now.")
 				}
 			}
 		}
@@ -1198,7 +1198,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		}
 		task.Set("anchors", anchors)
 		if len(anchors) == 0 && !store.FreeTasks(data) {
-			return conflict(ctx, "The map elements of this task are gone, so it cannot come back.")
+			return conflict(ctx, "The System elements of this task are gone, so it cannot come back.")
 		}
 		depends := []any{}
 		for _, k := range store.StrList(getOr(task, "depends", []any{})) {

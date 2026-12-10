@@ -350,8 +350,8 @@ func TestCreateTaskChecksEstimateAndRelated(t *testing.T) {
 func TestFreeTasksLetAnAgentCreateATaskWithoutAnchors(t *testing.T) {
 	ctx := openDemo(t)
 	_, err := CreateTask(ctx, "orders", "t-free", "Free", "Codex", NewTask{})
-	wantError(t, err, apperr.Invalid, "Pin the task to at least one element of the map (anchors: the ID of a node or an "+
-		"arrow). A task without a place on the map cannot be created.")
+	wantError(t, err, apperr.Invalid, "Pin the task to at least one System element (anchors: the ID of a node or an "+
+		"arrow). A task without a System element cannot be created.")
 
 	setOptions(t, ctx, "free_tasks", true)
 	task := must(CreateTask(ctx, "orders", "t-free", "Free", "Codex", NewTask{}))(t)
@@ -515,7 +515,7 @@ func TestMapChangesLeaveClosedAndFreeTasksWithoutAnchors(t *testing.T) {
 	}
 	remove := []any{py.NewDict("kind", "node", "id", "a", "op", "remove")}
 	_, err := Apply(ctx, document("todo", false), remove)
-	wantError(t, err, apperr.Invalid, "Tasks t1 would lose their place on the map.")
+	wantError(t, err, apperr.Invalid, "Tasks t1 would lose their System element.")
 	for _, data := range []py.Dict{document("canceled", false), document("done", false), document("todo", true)} {
 		if _, err := Apply(ctx, data, remove); err != nil {
 			t.Fatalf("status %v: %v", Item(Index(List(data, "tasks")), "t1").Value("status"), err)

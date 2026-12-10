@@ -83,7 +83,7 @@ function TaskOptions({ project, disabled }) {
         </p>
         <Switch checked={!form.free_tasks} onChange={(on) => set('free_tasks', !on)}
           label={t('Tasks need a place on the map')}
-          hint={t('When this is off, a task can be created without an element of the map.')} />
+          hint={t('When this is off, a task can be created without a System element.')} />
         <Switch checked={form.triage} onChange={(on) => set('triage', on)}
           label={t('New tasks from agents wait in Triage')}
           hint={t('You accept or decline each one before it joins the plan.')} />
