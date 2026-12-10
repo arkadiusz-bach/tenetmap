@@ -314,7 +314,8 @@ test('a part without code items that came, went or changed is named in the revie
 });
 
 test('a task\'s change is planned or in the code of its branch, and one with both switches Plan / Code / Difference', async () => {
-  assert.deepEqual(taskStage({ kind: 'plan', logic: order }), { kind: 'plan', branch: '', both: false });
+  assert.deepEqual(taskStage({ kind: 'plan', logic: order }), { kind: 'plan', branch: '', both: false, approved: true });
+  assert.equal(taskStage({ kind: 'plan', logic: order, plan_proposal: { status: 'pending' } }).approved, false, 'a plan to decide');
   assert.deepEqual(taskStage({ kind: 'code', logic: branch(), sources, plan_logic: order }), { kind: 'code', branch: 'claude/rabat', both: true });
   assert.equal(taskStage({ logic: branch(), sources }).both, false, 'code without a plan has nothing to switch');
   assert.deepEqual(draftStage({ logic_source: sources }), { kind: 'code', branch: 'claude/rabat' });

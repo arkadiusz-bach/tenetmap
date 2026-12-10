@@ -475,7 +475,9 @@ export function overlayTasks(main, tasks) {
 export function taskStage(x) {
   if (!x) return null;
   const branch = (x.sources || []).find((s) => s && s.task_branch)?.ref || '';
-  return { kind: x.kind === 'plan' ? 'plan' : 'code', branch, both: x.kind !== 'plan' && Boolean(x.plan_logic) };
+  const st = { kind: x.kind === 'plan' ? 'plan' : 'code', branch, both: x.kind !== 'plan' && Boolean(x.plan_logic) };
+  if (st.kind === 'plan') st.approved = (x.plan_proposal?.status || 'approved') === 'approved';
+  return st;
 }
 
 /** The views of a task that has a plan and code. */
