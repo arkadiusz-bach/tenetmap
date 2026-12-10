@@ -205,11 +205,20 @@ export function stepsChange(before, after) {
   return out;
 }
 
-/** The drafts the map and the sequence can lay over the System, by task: [{task_id, draft}] (TEN-72). */
-export function draftsByTask(drafts = []) {
+/**
+ * The drafts the map and the sequence can lay over the System, by task: [{task_id, draft}] (TEN-72). With a scenario,
+ * only those that change it or an element of the System other than a scenario: a draft that changes only another
+ * scenario has nothing to show here.
+ */
+export function draftsByTask(drafts = [], scenario = '') {
   const out = new Map();
+  const here = (d) => {
+    if (!scenario || !Array.isArray(d.addresses)) return true;
+    return d.addresses.some((a) => a === 'w-' + scenario || !String(a).startsWith('w-'));
+  };
   for (const d of drafts) {
     if (d.task_id == null || d.task_id === '' || d.logic_source) continue; // the logic of a branch is the view Code's
+    if (!here(d)) continue;
     const id = String(d.task_id);
     if (!out.has(id)) out.set(id, d);
   }

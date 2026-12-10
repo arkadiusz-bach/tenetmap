@@ -134,3 +134,15 @@ test('an assumption from the answer to a question reads in words in the Inbox, w
     assert.ok(html.includes(text), text);
   assert.ok(!html.includes('{'), 'no JSON');
 });
+
+test('the map and the sequence list the draft of a task only in a scenario it changes (TEN-72)', async () => {
+  const { draftsByTask } = await import('../src/mapDraft.mjs');
+  const drafts = [
+    { id: 'a', task_id: 'SKL-1', addresses: ['w-zamowienie'] },
+    { id: 'b', task_id: 'SKL-3', addresses: ['u-api', 'w-koszyk', 'w-zamowienie'] },
+    { id: 'c', task_id: 'SKL-5', addresses: ['u-web'] },
+  ];
+  assert.deepEqual(draftsByTask(drafts, 'koszyk').map((x) => x.task_id), ['SKL-3', 'SKL-5']);
+  assert.deepEqual(draftsByTask(drafts, 'zamowienie').map((x) => x.task_id), ['SKL-1', 'SKL-3', 'SKL-5']);
+  assert.equal(draftsByTask(drafts).length, 3, 'without a scenario every task');
+});

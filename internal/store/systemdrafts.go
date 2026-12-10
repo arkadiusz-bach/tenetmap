@@ -146,6 +146,15 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 		"feedback", p.Value("feedback"), "review", p.Value("review"), "changes", int64(len(changes)))
 	if task := p.Value("task_id"); task != nil {
 		out.Set("task_id", task) // the task a change of single elements was sent for
+		// the addresses it changes (w-<scenario> for a scenario), so the map and the sequence list a task's draft
+		// only where it changes something (TEN-72)
+		addresses := []any{}
+		for _, c := range Dicts(changes) {
+			if a := Str(c, "address"); a != "" {
+				addresses = append(addresses, a)
+			}
+		}
+		out.Set("addresses", addresses)
 	}
 	if from, ok := p.Value("from_question").(py.Dict); ok {
 		out.Set("from_question", ojson.Clone(from)) // an assumption from the answer to a question, in words

@@ -112,7 +112,7 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
   // A task chosen on the map or the sequence lays its draft over the System (TEN-72): the model the draft leaves, with
   // what it removes put back as ghosts and every change marked (src/mapDraft.mjs). The view Code has its own tasks.
   const previewing = Boolean(draft && draft.pid === pid);
-  const byTask = draftsByTask(useDrafts(pid));
+  const byTask = draftsByTask(useDrafts(pid), state.scenario);
   const taskDraft = !previewing && state.view !== 'logic' ? byTask.find((x) => x.task_id === state.tk)?.draft || null : null;
   const draftRead = useDraftUnits(pid, taskDraft);
   const draftUnits = draftRead?.units || null;
