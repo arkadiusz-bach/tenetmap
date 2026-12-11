@@ -336,7 +336,7 @@ func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) erro
 				touched = true
 			}
 		}
-		_, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "rebase", WatchActor, "", false)
+		_, err := store.RefreshHeld(ctx, p.Value("id"), p.Value("version"), WatchActor)
 		short := store.Str(p, "id")
 		if len(short) > 8 {
 			short = short[:8]

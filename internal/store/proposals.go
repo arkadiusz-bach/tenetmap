@@ -471,8 +471,19 @@ func History(data jsonval.Dict, event string, actor any, fields ...any) {
 //
 // confirmRules: the reviewer explicitly accepted that this version changes binding assumptions. The browser API
 // passes the reviewer's checkbox; approving such a version without it is refused.
-// @logic fn Decide partial
 func Decide(ctx context.Context, id, version, action, reviewer, feedback any, confirmRules bool) (jsonval.Dict, error) {
+	return decideAs(ctx, id, version, action, reviewer, feedback, confirmRules, false)
+}
+
+// RefreshHeld writes a waiting draft again on the System as it is now, like rebase, for the watcher of main's code: a
+// draft that meets a newer change is held as it is and the conflict is returned, instead of going back to its author,
+// so its task hears of it and its plan is written again from the task's branch (TEN-103).
+func RefreshHeld(ctx context.Context, id, version, actor any) (jsonval.Dict, error) {
+	return decideAs(ctx, id, version, "rebase", actor, "", false, true)
+}
+
+// @logic fn Decide partial
+func decideAs(ctx context.Context, id, version, action, reviewer, feedback any, confirmRules, hold bool) (jsonval.Dict, error) {
 	if _, err := Text(ctx, reviewer, "reviewer", true); err != nil {
 		return nil, err
 	}
@@ -514,24 +525,30 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			// under it since its base is refused, and its author sends a new version.
 			if unitOps, has := item.Get("unit_operations"); has && unitOps != nil {
 				ops, _, _, err := unitChangeOperations(ctx, data, unitOps, jsonval.IntOr(item.Value("base_revision"), 0))
+				if apperr.Is(err, apperr.Conflict) && !hold {
+					// a change meets a newer one: the draft goes back to its author (z-jeden-szkic, TEN-139)
+					result, err = sendBack(ctx, tx, item, number, reviewer, feedback, err.Error())
+					return err
+				}
 				if err != nil {
 					return err
 				}
 				item.Set("operations", ops)
 			} else if !jsonval.Equal(item.Value("base_revision"), data.Value("revision")) {
-				// a draft of the whole model: an element changed since its base keeps its newer state and is named as
-				// a conflict, never overwritten by the refresh (TEN-103)
+				// a draft of the whole model: an element changed since its base is never overwritten by the refresh
+				// (TEN-103), and no change of the draft is left out in silence either: with any conflict the draft goes
+				// back to its author, who sends a new version on the current System (z-jeden-szkic, TEN-139)
 				ops, conflicts := withoutNewer(data, anyList(item.Value("operations")), jsonval.IntOr(item.Value("base_revision"), 0))
-				if len(ops) == 0 {
-					// every change of the draft meets a newer change: nothing is left to propose, so the refresh is
-					// refused with the elements, and the draft keeps its version for its author to send again (TEN-139)
-					return conflict(ctx, "Every change of this draft meets a newer change of the System: {elements}. "+
-						"Ask its author for a new version or reject it.", i18n.P{"elements": conflictNames(conflicts)})
+				if len(conflicts) > 0 {
+					why := t(ctx, "Changes of this draft meet newer changes of the System: {elements}. Send a new "+
+						"version on the current System.", i18n.P{"elements": conflictNames(conflicts)})
+					if hold {
+						return apperr.Conflictf(why)
+					}
+					result, err = sendBack(ctx, tx, item, number, reviewer, feedback, why)
+					return err
 				}
 				item.Set("operations", ops)
-				if len(conflicts) > 0 {
-					item.Set("conflicts", append(modelConflicts(item), conflicts...))
-				}
 			}
 			changes, ruleChanges, err := applyWithImpact(ctx, data, item.Value("operations"))
 			if err != nil {
@@ -785,4 +802,23 @@ func heldByConflict(ctx context.Context, id any) error {
 	return conflict(ctx, "Conflict with main: {steps}. Main changed the same steps since the plan of task {task} was "+
 		"made. The task builds its plan again on the logic of main and sends it as a new draft; then it can be approved.",
 		i18n.P{"steps": ConflictSteps(held), "task": item.Value("task_id")})
+}
+
+// sendBack returns a draft whose refresh meets a newer change to its author: no new version, the status
+// changes_requested and the conflict as the feedback, after the reviewer's own words (z-jeden-szkic, TEN-139).
+func sendBack(ctx context.Context, tx *Tx, item jsonval.Dict, number int64, reviewer, feedback any, why string) (jsonval.Dict, error) {
+	text := why
+	if own, _ := feedback.(string); strings.TrimSpace(own) != "" {
+		text = strings.TrimSpace(own) + "\n\n" + why
+	}
+	key, at := Str(item, "id"), Now()
+	if _, err := tx.Exec("INSERT INTO decisions VALUES(?,?,?,?,?,?,?)", key, number, "request_changes", reviewer, text, at,
+		nil); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("UPDATE proposals SET status=?,feedback=?,updated=? WHERE id=?", "changes_requested", text, at,
+		key); err != nil {
+		return nil, err
+	}
+	return proposalTx(tx, key, nil)
 }

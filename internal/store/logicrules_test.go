@@ -242,7 +242,7 @@ func TestAMergeKeepsNewLanesAndTwoFirstLogicsConflict(t *testing.T) {
 // The refresh of a whole-model draft whose logic change stands in another step than main's change since merges both;
 // a change of the same step stays a conflict and keeps main's.
 func TestTheRefreshOfAModelDraftMergesLogicInOtherSteps(t *testing.T) {
-	run := func(t *testing.T, mine, owners [2]string) (jsonval.Dict, context.Context, string) {
+	run := func(t *testing.T, mine, owners [2]string) (jsonval.Dict, any, context.Context, string) {
 		ctx, id := shopProject(t, nil)
 		m, revision := currentModel(t, ctx, id)
 		relabel(t, m, "zamowienie", mine[0], mine[1])
@@ -261,10 +261,10 @@ func TestTheRefreshOfAModelDraftMergesLogicInOtherSteps(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return refreshed, ctx, id
+		return refreshed, draft.Value("version"), ctx, id
 	}
 	t.Run("other steps merge", func(t *testing.T) {
-		refreshed, ctx, id := run(t, [2]string{"Adres i dostawa", "Adres, dostawa i NIP"},
+		refreshed, _, ctx, id := run(t, [2]string{"Adres i dostawa", "Adres, dostawa i NIP"},
 			[2]string{"Zapisz płatność", "Zapisz płatność w bazie"})
 		if c := modelConflicts(refreshed); len(c) != 0 {
 			t.Fatalf("changes of other steps conflict: %s", JSON(c))
@@ -279,22 +279,17 @@ func TestTheRefreshOfAModelDraftMergesLogicInOtherSteps(t *testing.T) {
 		}
 	})
 	t.Run("the same step conflicts", func(t *testing.T) {
-		refreshed, ctx, id := run(t, [2]string{"Wczytaj koszyk", "Wczytaj koszyk z pamięci"},
+		refreshed, version, ctx, id := run(t, [2]string{"Wczytaj koszyk", "Wczytaj koszyk z pamięci"},
 			[2]string{"Wczytaj koszyk", "Wczytaj koszyk z bazy"})
-		c := modelConflicts(refreshed)
-		if len(c) != 1 || Str(c[0].(jsonval.Dict), "id") != "w-zamowienie" {
-			t.Fatalf("a change of the same step is not a conflict of the scenario: %s", JSON(c))
-		}
-		if _, err := Decide(ctx, refreshed.Value("id"), refreshed.Value("version"), "approve", "Owner", "", true); err != nil {
-			t.Fatal(err)
-		}
+		// a change of the same step is a conflict of the scenario: the draft goes back to its author (TEN-139)
+		wantSentBack(t, refreshed, nil, version, elementLabel(Item(Index(List(mustMap(t, ctx, id), "nodes")), "w-zamowienie")))
 		now, _ := currentModel(t, ctx, id)
 		if text := JSON(scenarioLogic(t, now, "zamowienie")); !strings.Contains(text, "Wczytaj koszyk z bazy") ||
 			strings.Contains(text, "z pamięci") {
 			t.Fatalf("the conflicting change overwrote main's: %s", text)
 		}
-		if d := Str(byID(List(now, "scenarios"), "koszyk"), "d"); d != "A text the draft also changes" {
-			t.Fatalf("the rest of the draft is lost: %q", d)
+		if d := Str(byID(List(now, "scenarios"), "koszyk"), "d"); d == "A text the draft also changes" {
+			t.Fatalf("a part of a draft sent back reached the System: %q", d)
 		}
 	})
 }
@@ -402,4 +397,14 @@ func TestTakingBackAPlanKeepsWhatChangedSince(t *testing.T) {
 	if now, _ := currentModel(t, ctx, id); desc(now, "anulowanie") != "Owner's cancel" {
 		t.Fatalf("the owner's change was taken back: %q", desc(now, "anulowanie"))
 	}
+}
+
+// mustMap is the stored document of a project.
+func mustMap(t *testing.T, ctx context.Context, id string) jsonval.Dict {
+	t.Helper()
+	data, err := MapData(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
