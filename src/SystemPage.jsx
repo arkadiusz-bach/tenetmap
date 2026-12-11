@@ -27,6 +27,7 @@ import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor } from 
 import SystemHistory from './SystemHistory.jsx';
 import { FieldDiff, WholeValue } from './TextDiff.jsx';
 import { isWideField } from './textDiff.mjs';
+import { draftHeading, reasonBeyondHeading, staleBase } from './inbox.mjs';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
@@ -1614,6 +1615,29 @@ export function draftKinds(proposal, changes = []) {
 }
 const KIND_WORDS = { logic: t('Logic from the code'), assumptions: t('Assumptions'), elements: t('Elements of the System') };
 
+// The counts of a draft's changes as chips: +added, ~changed, −removed.
+function DraftCountChips({ counts }) {
+  return (
+    <>
+      {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
+      {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
+      {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+    </>
+  );
+}
+
+// A draft read on an older revision of the map than the one it would change (TEN-125): approving it may meet a conflict.
+function StaleBase({ draft, revision }) {
+  // only a draft that still waits for a decision: an approved one is the revision after its base
+  const waits = !draft?.status || draft.status === 'pending' || draft.status === 'changes_requested';
+  if (!draft || draft.logic_source || !waits || !staleBase(draft, revision)) return null;
+  return (
+    <span className="sys-draft-stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
+      {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision })}
+    </span>
+  );
+}
+
 /** The counts of a draft's changes: added, changed and removed elements. */
 export function draftCounts(changes = []) {
   const out = { added: 0, changed: 0, removed: 0 };
@@ -1677,9 +1701,12 @@ export function DraftDecision({ pid, data, draft, setDraft, held = false }) {
       setBusy(false);
     }
   };
+  // A compact card under the changes: the state and the version, the feedback, then the actions in one row with the
+  // main one first and rejecting set apart.
   return (
     <section className="sys-draft-decide" aria-label={t('Decision on the draft')}>
-      <div className="sys-sec"><h2>{t('Decision')}</h2>
+      <div className="sys-decide-head">
+        <h3>{t('Decision')}</h3>
         <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
         {p.versions?.length > 1 && (
           <select aria-label={t('Version')} value={p.version}
@@ -1688,48 +1715,50 @@ export function DraftDecision({ pid, data, draft, setDraft, held = false }) {
           </select>
         )}
       </div>
+      {open && pending && !outdated && rules > 0 && (
+        <label className="sys-draft-confirm" title={t('Agents will get the new version of the assumptions.')}>
+          <input type="checkbox" checked={confirm} onChange={(ev) => setConfirm(ev.target.checked)} />
+          <span>
+            {tn('I understand: it changes {count} binding assumption', 'I understand: it changes {count} binding assumptions', rules)}
+            <small>{t('Agents will get the new version of the assumptions.')}</small>
+          </span>
+        </label>
+      )}
+      {open && pending && (
+        <textarea className="sys-draft-feedback" rows={2} value={feedback} placeholder={t('Feedback for the author…')}
+          aria-label={t('Feedback for the author')} onChange={(ev) => setFeedback(ev.target.value)} />
+      )}
       {open && (
-        <div className="sys-draftbar-row">
+        <div className="sys-decide-actions">
           {!pending ? null : outdated ? (
-            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current System')}</button>
+            <button type="button" className="btn small primary" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current System')}</button>
           ) : (
-            <>
-              {rules > 0 && (
-                <label className="sys-draft-confirm">
-                  <input type="checkbox" checked={confirm} onChange={(ev) => setConfirm(ev.target.checked)} />
-                  {t('I understand that approval changes the binding assumptions ({count}). Agents will get the new version.', { count: rules })}
-                </label>
-              )}
-              <button type="button" className="btn small primary" disabled={busy || held || (rules > 0 && !confirm)}
-                title={held ? t('Approve waits until the task builds its plan again: the conflict is described above.') : undefined}
-                onClick={() => decide('approve')}>
-                <Check size={14} /> {t('Approve version {version}', { version: p.version })}
-              </button>
-            </>
+            <button type="button" className="btn small primary" disabled={busy || held || (rules > 0 && !confirm)}
+              title={held ? t('Approve waits until the task builds its plan again: the conflict is described above.') : undefined}
+              onClick={() => decide('approve')}>
+              <Check size={14} /> {t('Approve version {version}', { version: p.version })}
+            </button>
           )}
           {pending && (
-            <>
-              <input className="sys-draft-feedback" value={feedback} placeholder={t('Feedback for the author…')}
-                aria-label={t('Feedback for the author')} onChange={(ev) => setFeedback(ev.target.value)} />
-              <button type="button" className="btn small" disabled={busy || !feedback.trim()} onClick={() => decide('request_changes')}>
-                {t('Request changes')}
-              </button>
-            </>
+            <button type="button" className="btn small" disabled={busy || !feedback.trim()}
+              title={feedback.trim() ? undefined : t('Write the feedback for the author first.')} onClick={() => decide('request_changes')}>
+              {t('Request changes')}
+            </button>
           )}
-          <button type="button" className="btn small danger" disabled={busy} onClick={() => decide('reject')}>{t('Reject the draft')}</button>
+          <button type="button" className="sys-decide-reject" disabled={busy} onClick={() => decide('reject')}>{t('Reject the draft')}</button>
         </div>
       )}
-      {!latest && <div className="sys-draftbar-row sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
+      {!latest && <div className="sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
       {latest && !open && p.review?.at && (
-        <div className="sys-draftbar-row sys-draft-meta" role="status">
+        <div className="sys-draft-meta" role="status">
           {t('Decided: {status} by {reviewer} on {time}{revision}. Read only.', {
             status: (STATUS_NAMES[p.status] || p.status).toLocaleLowerCase(), reviewer: p.review.reviewer || '—',
             time: new Date(p.review.at).toLocaleString(), revision: p.review.revision ? ' · ' + t('revision {revision}', { revision: p.review.revision }) : '',
           })}
         </div>
       )}
-      {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
-      {error && <div className="sys-draftbar-row sys-err">{error}</div>}
+      {p.feedback && <div className="sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
+      {error && <div className="sys-err">{error}</div>}
     </section>
   );
 }
@@ -1866,12 +1895,23 @@ const OWN_VIEWS = new Set(['logic', 'parts', 'steps', 'parent']);
 function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
   const nameOf = draftNames(ix, changes);
+  const linesOf = (c) => (c.change === 'changed' ? changeLines(c) : []);
+  // A field of many lines gets the whole width of the table in a row of its own under the element (TEN-86), so the
+  // old and the new text side by side are not squeezed next to the element's name.
+  const wideOf = (lines) => lines.some((l) => !OWN_VIEWS.has(l.field) && isWideField(l.before, l.after));
+  // when every change shows its diff in such a row, the columns Before and After would stay empty: the table drops them
+  const columns = changes.every((c) => wideOf(linesOf(c))) ? 3 : 5;
   return (
     <table className="sys-table sys-changes">
-      <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th><th>{t('Before')}</th><th>{t('After')}</th></tr></thead>
+      <thead>
+        <tr>
+          <th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th>
+          {columns === 5 && <><th>{t('Before')}</th><th>{t('After')}</th></>}
+        </tr>
+      </thead>
       <tbody>
         {changes.map((c) => {
-          const lines = c.change === 'changed' ? changeLines(c) : [];
+          const lines = linesOf(c);
           // An assumption of the project opens in its own panel on the Assumptions page.
           const rule = c.type === 'assumption' && c.change !== 'removed';
           const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
@@ -1891,23 +1931,22 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
               ))}
             </dl>
           );
-          // A field of many lines gets the whole width of the table in a row of its own under the element (TEN-86), so the
-          // old and the new text side by side are not squeezed next to the element's name.
-          const wide = lines.some((l) => !OWN_VIEWS.has(l.field) && isWideField(l.before, l.after));
+          const wide = wideOf(lines);
           return (
             <React.Fragment key={c.kind + c.address}>
               <tr className={'d-row d-' + c.change + (pick ? ' clk' : '') + (wide ? ' d-has-wide' : '')} onClick={() => pick && pick()}>
                 <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
                 <td>{changeKind(c)}</td>
                 <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
+                {wide ? columns === 5 && <td colSpan={2} /> : (
                 <td colSpan={lines.length ? 2 : 1}>
-                  {wide ? <span className="sys-where">{lines.map((l) => l.field).join(', ')}</span>
-                    : lines.length ? diff
+                  {lines.length ? diff
                     : c.change === 'removed' ? <WholeValue side="removed" title={c.before?.label} place={draftPlace(ix, c, nameOf)} text={c.before?.description} /> : '—'}
                 </td>
+                )}
                 {!lines.length && <td>{c.change === 'added' ? <WholeValue side="added" title={c.after?.label} place={draftPlace(ix, c, nameOf)} text={c.after?.description} /> : '—'}</td>}
               </tr>
-              {wide && <tr className={'d-row-wide d-' + c.change}><td colSpan={5}>{diff}</td></tr>}
+              {wide && <tr className={'d-row-wide d-' + c.change}><td colSpan={columns}>{diff}</td></tr>}
             </React.Fragment>
           );
         })}
@@ -1960,15 +1999,20 @@ export function TaskDraft({ pid, task, found }) {
     <section className="tld" aria-label={logic ? t('Change of the Logic') : t('Draft of the task')}>
       <div className="tld-head">
         <h4>
-          <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : found.reason}
+          <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : draftHeading(found)}
           {' '}<code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(id)}</code>
         </h4>
         <StageChip stage={draftStage(found)} />
+        {/* the same facts as the page Proposals shows of a draft (TEN-125): what it changes and how much */}
+        {!logic && data && draftKinds(data.proposal, data.changes || []).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
+        {!logic && data && <DraftCountChips counts={draftCounts(data.changes || [])} />}
+        {!logic && data && <StaleBase draft={data.proposal} revision={data.revision} />}
         {logic && counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
         {logic && counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
         {logic && counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}
         <span className="sys-draft-meta">{found.author} · {t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
       </div>
+      {!logic && reasonBeyondHeading(found) && <p className="tld-reason">{found.reason}</p>}
       {logic && !decidable && (
         <p className="tld-note tld-wait">
           {t('No Approve here yet: this is a preview of the code on the branch, refreshed after each push. You decide it once the task is in {review} (now: {status}).', { review: statusName('review'), status: statusName(task.status) })}
@@ -2407,16 +2451,20 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     // a task's logic is decided in its window; a draft whose task is gone keeps its own page to be decided
     const owner = inTask(p) ? (tasks || []).find((task) => String(task.id) === String(p.task_id) && !task.deleted_at) : null;
     pg = p && owner ? {
-      title: t('Draft: {reason}', { reason: p.reason }),
+      title: t('Draft: {reason}', { reason: draftHeading(p) }),
       lead: (
         <span className="sys-draft-head">
           <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
+          {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
+          <DraftCountChips counts={counts} />
+          <StaleBase draft={p} revision={data.revision} />
           {t('This draft belongs to task {task}: it is decided in the window of the task.', { task: p.task_id })}
           {onOpenTask && (
             <button type="button" className="btn small primary" onClick={() => { setDraft(null); onOpenTask(owner); }}>
               {t('Open the task')}
             </button>
           )}
+          {reasonBeyondHeading(p) && <span className="sys-draft-reason">{p.reason}</span>}
         </span>
       ),
       // its changes to read; the decision is the task's
@@ -2424,7 +2472,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       steps: [],
       page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
     } : p ? {
-      title: t('Draft: {reason}', { reason: p.reason }),
+      title: t('Draft: {reason}', { reason: draftHeading(p) }),
       lead: (
         <span className="sys-draft-head">
           <button type="button" className="btn small" onClick={() => (onNavigate ? onNavigate('inbox', { kind: 'draft' }) : setDraft(null))}>
@@ -2432,11 +2480,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           </button>
           <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
           {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
-          {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
-          {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
-          {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+          <DraftCountChips counts={counts} />
+          <StaleBase draft={p} revision={data.revision} />
           <span className="sys-draft-meta">{p.author} · {t('Version {version}', { version: p.version })} · {when(p.updated_at)}</span>
           {p.other_changes ? <span className="sys-draft-meta">{t('The draft also changes {count} elements outside the System.', { count: p.other_changes })}</span> : null}
+          {reasonBeyondHeading(p) && <span className="sys-draft-reason">{p.reason}</span>}
         </span>
       ),
       body: (
@@ -2474,7 +2522,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
                   if (owner && onOpenTask) onOpenTask(owner);
                   else setDraft({ pid, id: d.id, version: null });
                 }}>
-                  <td>{d.reason}<small className="sys-where"><code>{shortId(d.id)}</code> · {t('Version {version}', { version: d.version })}</small></td>
+                  <td title={d.reason}>{draftHeading(d)}<small className="sys-where"><code>{shortId(d.id)}</code> · {t('Version {version}', { version: d.version })}{d.task_id ? ' · ' + t('Task') + ' ' + d.task_id : ''}</small></td>
                   <td>{d.author}</td>
                   <td className="num">{d.changes}</td>
                   <td><span className={'sys-status s-' + d.status}>{STATUS_NAMES[d.status] || d.status}</span></td>

@@ -34,6 +34,7 @@ type UnitChange struct {
 	ExpectedVersion any
 	UI              bool // from the owner's browser
 	NeedTask        bool // refuse it without a task (ProposeArgs.NeedTask)
+	Title           any  // the draft's short title (ProposeArgs.Title)
 }
 
 // newAddress is the form of the address of a new element: the letter of its kind, a dash and its id.
@@ -1011,7 +1012,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	var count int
 	// @logic call "Propose(Build: operacje z bieżącej mapy)" -> Propose into=none s=24,25
 	draft, err := Propose(ctx, projectID, since, nil, actor, c.Reason, ProposeArgs{ProposalID: c.ProposalID,
-		ExpectedVersion: c.ExpectedVersion, UI: c.UI, TaskID: c.TaskID, NeedTask: c.NeedTask,
+		ExpectedVersion: c.ExpectedVersion, UI: c.UI, TaskID: c.TaskID, NeedTask: c.NeedTask, Title: c.Title,
 		Build: func(data py.Dict) ([]any, py.Dict, error) {
 			fields := py.NewDict()
 			if c.TaskID != nil {
@@ -1070,6 +1071,9 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 		"proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 			"status", draft.Value("status"), "operations", int64(count)),
 		"changed", changed)
+	if title := draft.Value("title"); title != nil {
+		out.Value("proposal").(py.Dict).Set("title", title)
+	}
 	if len(assigned) > 0 {
 		out.Set("assigned", assigned)
 	}

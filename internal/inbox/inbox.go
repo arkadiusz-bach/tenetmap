@@ -75,7 +75,13 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
                    json_type(v.body,'$.logic_ref') IS NOT NULL AS logic_ref,
                    coalesce(json_array_length(v.body,'$.changes'),0) AS changes,
                    coalesce(json_array_length(v.body,'$.rule_changes'),0) AS rules,v.number AS version,
-                   json_extract(v.body,'$.from_question') AS from_question
+                   json_extract(v.body,'$.from_question') AS from_question,
+                   json_extract(v.body,'$.title') AS title,json_extract(v.body,'$.base_revision') AS base_revision,
+                   (SELECT json_group_array(coalesce(json_extract(value,'$.label'),json_extract(value,'$.id')))
+                      FROM (SELECT value FROM json_each(v.body,'$.rule_changes') LIMIT 4)) AS rule_labels,
+                   (SELECT json_group_array(coalesce(json_extract(value,'$.label'),json_extract(value,'$.after.label'),
+                           json_extract(value,'$.before.label'),json_extract(value,'$.address'),json_extract(value,'$.id')))
+                      FROM (SELECT value FROM json_each(v.body,'$.changes') LIMIT 4)) AS change_labels
             FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
             WHERE p.status='pending'`)
 	return projects, drafts, err
@@ -271,7 +277,14 @@ func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
 		for _, other := range group[1:] {
 			also = append(also, other)
 			if other.Value("kind") == "draft" {
-				drafts = append(drafts, py.NewDict("id", other.Value("id"), "draft_kinds", other.Value("draft_kinds")))
+				d := py.NewDict("id", other.Value("id"), "draft_kinds", other.Value("draft_kinds"), "reason", other.Value("label"))
+				// what tells it apart from the other drafts of the task (TEN-125)
+				for _, k := range []string{"title", "subjects", "base_revision", "revision"} {
+					if v := other.Value(k); v != nil {
+						d.Set(k, v)
+					}
+				}
+				drafts = append(drafts, d)
 			}
 			if at := py.Str(or(other.Value("at"), "")); at > newest {
 				newest = at
@@ -540,6 +553,20 @@ func draftFacts(row py.Dict, p project) []any {
 		kinds = append(kinds, "elements")
 	}
 	out := []any{"draft_kinds", kinds, "changes", changes + rules, "version", row.Value("version")}
+	// what tells drafts of one task apart without opening them (TEN-125): the short title the author gave, and the
+	// names of the first elements or assumptions it changes
+	if title := py.Str(or(row.Value("title"), "")); title != "" {
+		out = append(out, "title", title)
+	}
+	if subjects := draftSubjects(row, rules); len(subjects) > 0 {
+		out = append(out, "subjects", subjects)
+	}
+	// a draft read on an older revision of the map: its approval may meet a conflict (TEN-125)
+	if base, ok := row.Value("base_revision").(int64); ok {
+		if now, ok := p.row.Value("revision").(int64); ok && base < now && !logic {
+			out = append(out, "base_revision", base, "revision", now)
+		}
+	}
 	if raw, ok := row.Value("from_question").(string); ok && raw != "" {
 		// an assumption from the answer to a question, said in words: the assumption, its group, the question and answer
 		if from, err := store.LoadDict(raw); err == nil {
@@ -555,10 +582,47 @@ func draftFacts(row py.Dict, p project) []any {
 				if !py.Truthy(t.Value("deleted_at")) {
 					// every draft of a task is decided in the task's window (TEN-72, assumption z-plan-z-zadania)
 					out = append(out, "in_task", true)
+				} else {
+					out = append(out, "task_deleted", true) // its task is in the trash (TEN-125)
 				}
+				return out
+			}
+		}
+		// a deleted task waits in the trash of the project (team.DeleteTask): its draft says so (TEN-125)
+		for _, t := range store.Dicts(anyList(getOr(p.data, "trash", []any{}))) {
+			if py.Equal(t.Value("id"), task) {
+				out = append(out, "task_label", taskLabel(t), "task_deleted", true)
 				break
 			}
 		}
+	}
+	return out
+}
+
+// draftSubjects are the names of the first elements a draft changes, its assumptions when it changes some: at most
+// three, and "+N" for the rest (changes counts them all).
+func draftSubjects(row py.Dict, rules int64) []any {
+	key, total := "change_labels", py.IntOr(row.Value("changes"), 0)
+	if rules > 0 {
+		key, total = "rule_labels", rules
+	}
+	raw, _ := row.Value(key).(string)
+	if raw == "" {
+		return nil
+	}
+	parsed, err := store.Load(raw)
+	list, ok := parsed.([]any)
+	if err != nil || !ok {
+		return nil
+	}
+	out := []any{}
+	for _, v := range list {
+		if s := py.Str(or(v, "")); s != "" && len(out) < 3 {
+			out = append(out, s)
+		}
+	}
+	if more := total - int64(len(out)); more > 0 && len(out) > 0 {
+		out = append(out, "+"+py.Str(more))
 	}
 	return out
 }

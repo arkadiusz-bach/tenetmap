@@ -144,6 +144,9 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 		"author", p.Value("author"), "reason", p.Value("reason"), "created_at", p.Value("created_at"),
 		"updated_at", p.Value("updated_at"), "base_revision", p.Value("base_revision"),
 		"feedback", p.Value("feedback"), "review", p.Value("review"), "changes", int64(len(changes)))
+	if title := p.Value("title"); title != nil {
+		out.Set("title", title) // the short title of the draft (TEN-125)
+	}
 	if task := p.Value("task_id"); task != nil {
 		out.Set("task_id", task) // the task a change of single elements was sent for
 		// the addresses it changes (w-<scenario> for a scenario), so the map and the sequence list a task's draft

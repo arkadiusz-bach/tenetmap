@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -282,10 +283,30 @@ type ProposeArgs struct {
 	Refresh bool
 	// TaskID is the task the draft belongs to, an open one; a new version keeps the task of the one before.
 	TaskID any
+	// Title is the draft's short title for the inbox and the head of its page (TEN-125): one line of at most
+	// TitleMax characters, optional. A new version without one keeps the title of the one before.
+	Title any
 	// NeedTask refuses a draft of an existing project without a task: every draft an agent or a person files belongs
 	// to an open task and is decided in it (assumption z-plan-z-zadania). The callers that file them set it (MCP,
 	// the API of the app); the server's own drafts approved at once need none.
 	NeedTask bool
+}
+
+// TitleMax is the most characters a draft's title may have.
+const TitleMax = 100
+
+// draftTitle checks the title of a draft: nil or "" for none, else one line of at most TitleMax characters, its
+// spaces at the ends trimmed.
+func draftTitle(ctx context.Context, value any) (string, error) {
+	if value == nil {
+		return "", nil
+	}
+	s, ok := value.(string)
+	s = strings.TrimSpace(s)
+	if !ok || strings.ContainsAny(s, "\r\n") || py.Len(s) > TitleMax {
+		return "", invalid(ctx, "The title of a draft is one line of at most {limit} characters.", i18n.P{"limit": TitleMax})
+	}
+	return s, nil
 }
 
 // Propose stores a draft for review.
@@ -300,6 +321,10 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		return nil, err
 	}
 	if _, err := Text(ctx, reason, "reason", true); err != nil {
+		return nil, err
+	}
+	title, err := draftTitle(ctx, opts.Title)
+	if err != nil {
 		return nil, err
 	}
 	var result py.Dict
@@ -360,6 +385,12 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			"created_at", Now())
 		if opts.UI {
 			item.Set("source", "ui")
+		}
+		if title == "" && previous != nil {
+			title = Str(previous, "title")
+		}
+		if title != "" {
+			item.Set("title", title)
 		}
 		for _, more := range []py.Dict{opts.Fields, fields} {
 			if more != nil {

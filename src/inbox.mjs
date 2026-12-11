@@ -65,3 +65,41 @@ export function timelineName(e) {
     task_checked: t('Item of the checklist checked'), task_restored: t('Task restored'),
   }[e.event] || String(e.event || '').replace(/_/g, ' ');
 }
+
+// How long a heading made from the reason of a draft without a title may be.
+const HEADING_MAX = 90;
+
+// The heading of a draft (TEN-125): its short title, or for a draft without one the first sentence of its reason, cut
+// to HEADING_MAX characters, so the whole reason is not the title of the row or of the page.
+export function draftHeading(draft) {
+  const title = String(draft?.title || '').trim();
+  if (title) return title;
+  const reason = String(draft?.reason ?? draft?.label ?? '').replace(/\s+/g, ' ').trim();
+  const sentence = /^(.+?[.!?])(\s|$)/.exec(reason)?.[1] || reason;
+  return sentence.length > HEADING_MAX ? sentence.slice(0, HEADING_MAX - 1).trimEnd() + '…' : sentence;
+}
+
+// Whether the reason of a draft says more than its heading, so it is shown whole under it.
+export function reasonBeyondHeading(draft) {
+  const reason = String(draft?.reason ?? draft?.label ?? '').replace(/\s+/g, ' ').trim();
+  return Boolean(reason) && reason !== draftHeading(draft);
+}
+
+// The names of what a draft changes, from the inbox (subjects: up to three names and "+N"), as one line.
+export function subjectsText(subjects) {
+  return (subjects || []).join(', ');
+}
+
+// Whether a draft was read on an older revision of the map than the one it would change now.
+export const staleBase = (draft, revision = draft?.revision) =>
+  Number.isInteger(draft?.base_revision) && Number.isInteger(revision) && draft.base_revision < revision;
+
+// The address of one entry of the inbox (TEN-125): the inbox page with the entry to show.
+export function inboxItemHref(item, search = '') {
+  const q = new URLSearchParams(search);
+  for (const k of [...q.keys()]) if (k !== 'project') q.delete(k);
+  q.set('project', item.project_id);
+  q.set('page', 'inbox');
+  q.set('item', inboxRowKey(item));
+  return '?' + q.toString();
+}

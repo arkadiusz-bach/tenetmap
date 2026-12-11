@@ -61,3 +61,18 @@ test('one entry of a task stands for all that waits in it, and its history is na
   assert.equal(timelineName({ event: 'question_answered' }), 'Question answered');
   assert.equal(timelineName({ event: 'something_new' }), 'something new');
 });
+
+test('a draft is headed by its short title, or by the first sentence of its reason (TEN-125)', async () => {
+  const { draftHeading, reasonBeyondHeading, staleBase, inboxItemHref, subjectsText } = await import('../src/inbox.mjs');
+  assert.equal(draftHeading({ title: 'Grupa Agenci', reason: 'TEN-81, decyzja. Długie uzasadnienie.' }), 'Grupa Agenci');
+  assert.equal(draftHeading({ reason: 'z-token: serwer blokuje decyzje agentów. Jedno zdanie zastąpione.' }), 'z-token: serwer blokuje decyzje agentów.');
+  assert.equal(draftHeading({ label: 'x'.repeat(200) }).length, 90);
+  assert.ok(reasonBeyondHeading({ reason: 'Jedno. Drugie.' }));
+  assert.ok(!reasonBeyondHeading({ reason: 'Jedno zdanie.' }));
+  assert.ok(staleBase({ base_revision: 27, revision: 48 }));
+  assert.ok(!staleBase({ base_revision: 48, revision: 48 }));
+  assert.ok(!staleBase({ base_revision: 27 }));
+  assert.equal(subjectsText(['A', 'B', '+3']), 'A, B, +3');
+  assert.equal(inboxItemHref({ project_id: 'tenetmap', kind: 'draft', id: 'abc' }, '?project=x&page=board&task=T-1'),
+    '?project=tenetmap&page=inbox&item=tenetmap%3Adraft%3Aabc');
+});

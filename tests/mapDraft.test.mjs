@@ -102,7 +102,9 @@ test('the inbox names drafts by their short ID and keeps one entry for a task wi
     drafts: [{ id: '1b9a7270ffffeeee', draft_kinds: ['logic'] }], also: [{ kind: 'draft', id: '1b9a7270ffffeeee' }] };
   const page = renderToStaticMarkup(React.createElement(InboxPage, { inbox: { items: [draft, result], counts: { shop: 2 }, total: 2 },
     current: 'shop', kind: 'all', busy: false, request() {}, onOpen() {} }));
-  assert.ok(page.includes('>545253e0<') && !page.includes('545253e0aaaa'), 'the short ID of a draft');
+  // the whole ID is only in the address of the entry (its id and its link, TEN-125), never in the text
+  const text = page.replace(/ (id|href)="[^"]*"/g, '');
+  assert.ok(text.includes('>545253e0<') && !text.includes('545253e0aaaa'), 'the short ID of a draft');
   assert.ok(page.includes('Also waiting in this task:') && page.includes('1 draft') && page.includes('>1b9a7270<'), 'the result carries its draft');
   assert.ok(page.includes('History of the task'), 'the history of the task opens from its entry');
 });

@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, CircleHelp, FilePen, GitPullRequest, History, ListChecks, ListFilter, Send, TriangleAlert, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleHelp, FilePen, GitPullRequest, History, Link2, ListChecks, ListFilter, Send, Trash2, TriangleAlert, X } from 'lucide-react';
 import { conflictSteps } from './logicSignals.mjs';
 import { t, tn } from './i18n.mjs';
-import { alsoCounts, draftKindText, draftOfTask, inboxKinds, inboxRowKey, inboxTime, timelineName, triageMove } from './inbox.mjs';
+import {
+  alsoCounts, draftHeading, draftKindText, draftOfTask, inboxItemHref, inboxKinds, inboxRowKey, inboxTime, reasonBeyondHeading,
+  staleBase, subjectsText, timelineName, triageMove,
+} from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import { usePage } from './shell/PageContext.jsx';
 import InlineEditor from './tasks/InlineEditor.jsx';
@@ -37,7 +40,63 @@ export function DraftFacts({ item }) {
       )}
       {item.changes > 0 && <span className="inbox-draft-n">{t('{count} changes', { count: item.changes })}</span>}
       {item.version > 1 && <span className="inbox-draft-n">{t('Version {version}', { version: item.version })}</span>}
+      {item.subjects?.length > 0 && <span className="inbox-draft-n inbox-subjects">{t('Changes: {names}', { names: subjectsText(item.subjects) })}</span>}
+      <DraftMarks draft={item} />
     </span>
+  );
+}
+
+// What a draft cannot be decided as it is (TEN-125): it was read on an older revision of the map, so approving it may
+// meet a conflict, or its task is in the trash.
+export function DraftMarks({ draft }) {
+  return (
+    <>
+      {staleBase(draft) && (
+        <span className="inbox-chip stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
+          <TriangleAlert size={12} aria-hidden="true" /> {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision: draft.revision })}
+        </span>
+      )}
+      {draft.task_deleted && (
+        <span className="inbox-chip trashed" title={t('The task of this draft is in the trash: restore the task, or reject the draft.')}>
+          <Trash2 size={12} aria-hidden="true" /> {t('Task in the trash')}
+        </span>
+      )}
+    </>
+  );
+}
+
+// The drafts that wait in the task of an entry besides it, each by its ID and heading, so drafts of one task are
+// told apart without opening them (TEN-125).
+function OtherDrafts({ drafts }) {
+  return (
+    <ul className="inbox-drafts">
+      {drafts.map((d) => (
+        <li key={d.id} title={d.reason || ''}>
+          <code className="inbox-id">{String(d.id).slice(0, 8)}</code> {draftHeading(d)}
+          {d.subjects?.length > 0 && <small className="inbox-subjects"> · {subjectsText(d.subjects)}</small>}
+          <DraftMarks draft={d} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// The link of an entry (TEN-125): it opens the inbox with this entry in view; a click copies it.
+function ItemLink({ item }) {
+  const [copied, setCopied] = useState(false);
+  const href = inboxItemHref(item, globalThis.location?.search || '');
+  return (
+    <a className="inbox-link" href={href} title={copied ? t('Link copied') : t('Link to this entry')} aria-label={t('Link to this entry')}
+      onClick={(e) => {
+        e.preventDefault();
+        const url = new URL(href, globalThis.location.href).toString();
+        navigator.clipboard?.writeText(url).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }, () => {});
+      }}>
+      <Link2 size={13} aria-hidden="true" />{copied && <small> {t('Link copied')}</small>}
+    </a>
   );
 }
 
@@ -133,7 +192,7 @@ function RefusalForm({ value, onChange, busy, onSubmit, onClose, returnTo, place
 // One thing that waits for the owner, with the decision taken right here: a result is accepted, a proposed
 // change is accepted or rejected, a question is answered without opening the task, and a new task in Triage is
 // accepted into To do or declined (canceled, with an optional reason).
-function InboxRow({ item, busy, request, onOpen }) {
+function InboxRow({ item, busy, request, onOpen, focused }) {
   const [answer, setAnswer] = useState(null);
   const [reason, setReason] = useState(null);
   const [rejection, setRejection] = useState(null);
@@ -150,12 +209,13 @@ function InboxRow({ item, busy, request, onOpen }) {
   const onDone = (pending) => pending.then((saved) => saved && setAnswer(null));
   const triaged = (status, extra = {}) => send('/api/task', triageMove(item, status, extra));
   return (
-    <li className={'inbox-row ' + item.kind}>
+    <li className={'inbox-row ' + item.kind + (focused ? ' focused' : '')} id={'inbox-' + inboxRowKey(item)}>
       <span className="inbox-kind" title={item.kind === 'draft' ? draftKindText(item) : kind.name()}>
         <Icon size={16} aria-hidden="true" />
       </span>
       <div className="inbox-main">
-        <strong>{item.label || item.id}</strong>
+        <strong>{item.kind === 'draft' ? draftHeading(item) : item.label || item.id} <ItemLink item={item} /></strong>
+        {item.kind === 'draft' && reasonBeyondHeading(item) && <small className="inbox-reason" title={item.label}>{item.label}</small>}
         <small>
           {item.kind === 'draft' ? draftKindText(item) : kind.name()}
           {item.actor ? ' · ' + item.actor : ''}
@@ -175,9 +235,9 @@ function InboxRow({ item, busy, request, onOpen }) {
         {also.length > 0 && (
           <small className="inbox-also">
             {t('Also waiting in this task:')} {also.map((a) => ALSO_NAMES[a.kind](a.count)).join(', ')}
-            {item.drafts?.length > 0 && item.drafts.map((d) => <React.Fragment key={d.id}>{' '}<code className="inbox-id">{String(d.id).slice(0, 8)}</code></React.Fragment>)}
           </small>
         )}
+        {item.drafts?.length > 0 && <OtherDrafts drafts={item.drafts} />}
         {item.task_id && item.kind !== 'triage' && (
           <button type="button" className="linklike inbox-tl-toggle" aria-expanded={history} onClick={() => setHistory((v) => !v)}>
             {history ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
@@ -281,7 +341,7 @@ function InboxRow({ item, busy, request, onOpen }) {
 // the decision taken in place. The bell in the top bar stays as the shortcut to here.
 // request(path, body) resolves to true once the change is saved, and to nothing after an error, which the app shows.
 // kind, from the address (?kind=draft), is the filter it opens with: the Drafts the System's menu used to list.
-export default function InboxPage({ inbox, current, busy, request, onOpen, kind: firstKind = 'all' }) {
+export default function InboxPage({ inbox, current, busy, request, onOpen, kind: firstKind = 'all', focus = '' }) {
   const [scope, setScopeState] = useState(() => {
     try {
       return localStorage.getItem('inboxPage.scope') === 'all' ? 'all' : 'project';
@@ -298,10 +358,21 @@ export default function InboxPage({ inbox, current, busy, request, onOpen, kind:
     }
   };
   const [kind, setKind] = useState(FILTERS.includes(firstKind) ? firstKind : 'all');
-  const inScope = (inbox?.items || []).filter((item) => scope === 'all' || item.project_id === current);
+  // an entry the address names (?item=, TEN-125) shows whatever the filters, and comes into view once
+  const focused = (item) => Boolean(focus) && inboxRowKey(item) === focus;
+  const inScope = (inbox?.items || []).filter((item) => scope === 'all' || item.project_id === current || focused(item));
+  const shown = useRef('');
+  useEffect(() => {
+    if (!focus || shown.current === focus) return;
+    const row = document.getElementById('inbox-' + focus);
+    if (row) {
+      shown.current = focus;
+      row.scrollIntoView({ block: 'center' });
+    }
+  });
   const counts = { all: inScope.length };
   for (const item of inScope) for (const k of inboxKinds(item)) counts[k] = (counts[k] || 0) + 1;
-  const items = inScope.filter((item) => kind === 'all' || inboxKinds(item).includes(kind));
+  const items = inScope.filter((item) => kind === 'all' || inboxKinds(item).includes(kind) || focused(item));
   const total = scope === 'all' ? inbox?.total || 0 : inbox?.counts?.[current] || 0;
   return (
     <section className="inbox-page listboard">
@@ -328,7 +399,7 @@ export default function InboxPage({ inbox, current, busy, request, onOpen, kind:
       {items.length ? (
         <ul className="inbox-rows">
           {items.map((item) => (
-            <InboxRow key={inboxRowKey(item)} item={item} busy={busy} request={request} onOpen={onOpen} />
+            <InboxRow key={inboxRowKey(item)} item={item} busy={busy} request={request} onOpen={onOpen} focused={focused(item)} />
           ))}
         </ul>
       ) : (
