@@ -3,6 +3,10 @@
 # branch, with a fresh copy of the data of the app on 8765, and a static server on 127.0.0.1:8791 for the page that
 # compares the two (~/tenetmap-views/podglad/). The app on 8765 is not touched; its data are only read, through the
 # same consistent copy that the backup makes.
+# The preview never reads GitHub (TEN-153): GitHub gives one address 60 requests an hour without a token, and every copy
+# of the app reading it takes them from the app on 8765, which then stops refreshing pull requests. It runs with
+# TENETMAP_GITHUB=off, so pull requests stay as they were in the copy of the data, or, with TENETMAP_GITHUB_API set, it
+# reads that stand-in for GitHub's API instead of api.github.com.
 # usage: sh scripts/podglad.sh [branch or commit]   (default: the current branch)
 #        sh scripts/podglad.sh --stop               stops the preview and its page
 set -eu
@@ -34,8 +38,13 @@ docker exec "$LIVE" tenetmap-server backup |
     'find /data -mindepth 1 -delete && tar -xzf - -C /data'
 
 # 3. The preview itself. Host and Origin must name its own port, so it listens on 8790 inside too.
+if [ -n "${TENETMAP_GITHUB_API:-}" ]; then
+  GITHUB="TENETMAP_GITHUB_API=$TENETMAP_GITHUB_API"
+else
+  GITHUB=TENETMAP_GITHUB=off
+fi
 docker run -d --name "$NAME" --restart unless-stopped --read-only --tmpfs /tmp --init \
-  --security-opt no-new-privileges:true -p 127.0.0.1:$PORT:$PORT -v "$VOLUME":/data \
+  --security-opt no-new-privileges:true -p 127.0.0.1:$PORT:$PORT -v "$VOLUME":/data -e "$GITHUB" \
   --label tenetmap.podglad.ref="$REF" --label tenetmap.podglad.commit="$COMMIT" \
   "$NAME:latest" tenetmap-server --host 0.0.0.0 --port $PORT --root /app >/dev/null
 
