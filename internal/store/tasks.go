@@ -143,9 +143,24 @@ func TaskDate(ctx context.Context, value any, field string) (string, error) {
 
 // ProjectOptions are the owner's settings of a project kept in body.board next to the work-in-progress limits, each
 // only while it is set: key (the prefix of the IDs the app gives new tasks), free_tasks (a task needs no place on
-// the map), triage (a task an agent creates waits for the owner's decision) and keep_iterations_open (the server
-// does not complete an ended iteration by itself).
-var ProjectOptions = []string{"key", "free_tasks", "triage", "keep_iterations_open"}
+// the map), triage (a task an agent creates waits for the owner's decision), keep_iterations_open (the server
+// does not complete an ended iteration by itself) and stale_hours (how many hours a task in progress may go without
+// an entry in its history before the board marks it as without movement; DefaultStaleHours while it is not set).
+var ProjectOptions = []string{"key", "free_tasks", "triage", "keep_iterations_open", "stale_hours"}
+
+// DefaultStaleHours is the threshold of a task in progress without movement when the project has no stale_hours, and
+// MaxStaleHours the largest one an owner may set (a year). The app reads the same numbers (src/taskBoard.mjs).
+const (
+	DefaultStaleHours = 24
+	MaxStaleHours     = 8760
+)
+
+// ValidStaleHours tells whether v is a threshold the option stale_hours may hold: a whole number of hours from 1 to
+// MaxStaleHours.
+func ValidStaleHours(v any) bool {
+	n, whole := py.Int(v)
+	return whole && n >= 1 && n <= MaxStaleHours
+}
 
 // ProjectKey is the form of a project key, such as ORD.
 var ProjectKey = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,6}$`)

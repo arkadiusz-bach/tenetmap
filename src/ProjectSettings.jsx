@@ -4,7 +4,7 @@ import GitHubAccess from './GitHubAccess.jsx';
 import { t, tn } from './i18n.mjs';
 import { usePage } from './shell/PageContext.jsx';
 import Switch from './tasks/Switch.jsx';
-import { boardOptions, nextTaskId, optionValues, taskKey, validKey } from './tasks/projectOptions.mjs';
+import { DEFAULT_STALE_HOURS, MAX_STALE_HOURS, boardOptions, nextTaskId, optionValues, taskKey, validKey, validStaleHours } from './tasks/projectOptions.mjs';
 import './projectSettings.css';
 
 const blank = () => ({ repo: '', purpose: '', branch: '' });
@@ -15,7 +15,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // The Tasks section: the key of the task IDs with the ID the next new task gets, whether a task needs a place on the
 // map, whether new tasks from agents wait in Triage, and whether an ended iteration closes by itself (the option
-// keep_iterations_open, shown the other way round). Saved together (POST /api/project/meta, action options)
+// keep_iterations_open, shown the other way round), and after how many hours without an entry in its history a task
+// in progress is marked on the board as without movement (stale_hours; empty for the default). Saved together (POST /api/project/meta, action options)
 // through the app's teamRequest, so the app reloads the project after it and shows a refusal of the server, while
 // the form keeps what was typed. A form nobody is editing follows the project.
 function TaskOptions({ project, disabled }) {
@@ -28,6 +29,7 @@ function TaskOptions({ project, disabled }) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const hintId = useId();
+  const staleId = useId();
   useEffect(() => {
     setForm((typed) => (same(typed, base) ? fromProject : typed));
     setBase(fromProject);
@@ -40,6 +42,7 @@ function TaskOptions({ project, disabled }) {
     () => (keyOk ? nextTaskId(project, key || fallbackKey) : ''),
     [project, key, keyOk, fallbackKey],
   );
+  const hoursOk = validStaleHours(form.stale_hours);
   const dirty = !same(form, base);
   const set = (field, value) => {
     setNote('');
@@ -51,6 +54,10 @@ function TaskOptions({ project, disabled }) {
     if (saving || disabled || !dirty) return;
     if (!keyOk) {
       setError(t('A project key has 1 to 7 capital letters or digits and starts with a letter.'));
+      return;
+    }
+    if (!hoursOk) {
+      setError(t('Hours without movement are a whole number from 1 to {max}.', { max: MAX_STALE_HOURS }));
       return;
     }
     setSaving(true);
@@ -90,6 +97,17 @@ function TaskOptions({ project, disabled }) {
         <Switch checked={!form.keep_iterations_open} onChange={(on) => set('keep_iterations_open', !on)}
           label={t('Close ended iterations automatically')}
           hint={t('An ended iteration is completed when the next one begins; its unfinished tasks move into it.')} />
+        <label className="field settings-stale">
+          <span>{t('Hours without movement before a task in progress is marked')}</span>
+          <input type="number" inputMode="numeric" min={1} max={MAX_STALE_HOURS} step={1} value={form.stale_hours}
+            onChange={(event) => set('stale_hours', event.target.value)} placeholder={String(DEFAULT_STALE_HOURS)}
+            aria-invalid={!hoursOk} aria-describedby={staleId} />
+        </label>
+        <p id={staleId} className={'settings-hint' + (hoursOk ? '' : ' problem')}>
+          {hoursOk
+            ? t('A task in progress with no comment, change or result for longer gets the mark “No movement” on the board. Empty: {count} hours.', { count: DEFAULT_STALE_HOURS })
+            : t('Hours without movement are a whole number from 1 to {max}.', { max: MAX_STALE_HOURS })}
+        </p>
         {error && <p className="alert" role="alert">{error}</p>}
         {note && !error && !dirty && <p className="settings-saved" role="status">{note}</p>}
         <div className="settings-actions">

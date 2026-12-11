@@ -136,14 +136,19 @@
   gap: 14px;
   margin-top: 10px;
 }
-.settings-tasks .settings-key {
+.settings-tasks .settings-key,
+.settings-tasks .settings-stale {
   margin-bottom: 0;
 }
 .settings-key input {
   width: 140px;
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
 }
-.settings-key input[aria-invalid='true'] {
+.settings-stale input {
+  width: 100px;
+}
+.settings-key input[aria-invalid='true'],
+.settings-stale input[aria-invalid='true'] {
   border-color: var(--danger-border);
 }
 .settings-hint {

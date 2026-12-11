@@ -88,6 +88,14 @@ func TestSetProjectOptionsKeepsOnlyWhatIsSet(t *testing.T) {
 	if got := ojson.DumpsCompact(document(t, ctx).Value("board")); got != `{"wip":{"todo":4},"wip_per_owner":2,"free_tasks":true}` {
 		t.Fatalf("stored board: %s", got)
 	}
+	settings = must(SetProjectOptions(ctx, "orders", me, values("stale_hours", int64(48))))(t)
+	if got := ojson.DumpsCompact(settings); got != `{"wip":{"todo":4},"wip_per_owner":2,"free_tasks":true,"stale_hours":48}` {
+		t.Fatalf("stale_hours is kept as a number of hours: %s", got)
+	}
+	settings = must(SetProjectOptions(ctx, "orders", me, values("stale_hours", nil)))(t)
+	if got := ojson.DumpsCompact(settings); got != `{"wip":{"todo":4},"wip_per_owner":2,"free_tasks":true}` {
+		t.Fatalf("null removes stale_hours, so the default applies again: %s", got)
+	}
 	for _, bad := range []struct {
 		values  py.Dict
 		message string
@@ -97,8 +105,12 @@ func TestSetProjectOptionsKeepsOnlyWhatIsSet(t *testing.T) {
 		{values("key", "1AB"), "A project key has 1 to 7 capital letters or digits and starts with a letter."},
 		{values("free_tasks", "yes"), "The option free_tasks is true or false."},
 		{values("triage", int64(1)), "The option triage is true or false."},
-		{values("wip", int64(3)), "The project options are key, free_tasks, triage and keep_iterations_open."},
-		{nil, "The project options are key, free_tasks, triage and keep_iterations_open."},
+		{values("stale_hours", int64(0)), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{values("stale_hours", int64(8761)), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{values("stale_hours", "24"), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{values("stale_hours", true), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{values("wip", int64(3)), "The project options are key, free_tasks, triage, keep_iterations_open and stale_hours."},
+		{nil, "The project options are key, free_tasks, triage, keep_iterations_open and stale_hours."},
 	} {
 		_, err := SetProjectOptions(ctx, "orders", me, bad.values)
 		wantError(t, err, apperr.Invalid, bad.message)

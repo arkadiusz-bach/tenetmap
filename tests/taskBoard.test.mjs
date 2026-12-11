@@ -21,6 +21,10 @@ import {
   checklistStats,
   subtaskStats,
   trashFocus,
+  DEFAULT_STALE_HOURS,
+  matchesQuick,
+  staleFor,
+  staleHours,
 } from '../src/taskBoard.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -302,4 +306,35 @@ test('checklist progress counts the ticked items', () => {
   assert.deepEqual(checklistStats({ checklist: [{ done: true }, { done: false }, { done: true }] }), [2, 3]);
   assert.deepEqual(checklistStats({}), [0, 0]);
   assert.deepEqual(checklistStats({ checklist: [] }), [0, 0]);
+});
+
+test('a task in progress without an entry in its history for longer than the threshold is without movement', () => {
+  const now = Date.parse('2026-12-11T12:00:00Z');
+  const hour = 3600000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const working = (hours, extra = {}) => ({ id: 'T-1', status: 'in_progress', updated_at: at(hours), ...extra });
+  assert.equal(DEFAULT_STALE_HOURS, 24);
+  assert.equal(staleFor(working(25), { now }), 25 * hour, 'the default threshold is 24 hours');
+  assert.equal(staleFor(working(23), { now }), 0);
+  assert.equal(staleFor(working(24), { now }), 0, 'exactly the threshold is not yet longer than it');
+  assert.equal(staleFor(working(5), { now, hours: 4 }), 5 * hour, 'the project\'s own threshold');
+  assert.equal(staleFor(working(47), { now, hours: 48 }), 0);
+  for (const status of ['todo', 'blocked', 'review', 'done', 'backlog']) {
+    assert.equal(staleFor(working(100, { status }), { now }), 0, status + ' is never marked');
+  }
+  assert.equal(staleFor({ status: 'in_progress' }, { now }), 0, 'no time it can read');
+  assert.equal(staleFor({ status: 'in_progress', updated_at: 'yesterday' }, { now }), 0);
+  // A new entry (a comment, a change, a result) sets updated_at, and the mark is gone.
+  assert.equal(staleFor(working(0.1), { now }), 0);
+  // The quick filter No movement is the same rule.
+  assert.equal(matchesQuick(working(30), 'stale', { now, hours: 24 }), true);
+  assert.equal(matchesQuick(working(30), 'stale', { now, hours: 48 }), false);
+  assert.equal(matchesQuick(working(30, { status: 'review' }), 'stale', { now, hours: 24 }), false);
+});
+
+test('the threshold of work without movement comes from the project, else 24 hours', () => {
+  assert.equal(staleHours({ board: { stale_hours: 72 } }), 72);
+  assert.equal(staleHours({ board: {} }), 24);
+  assert.equal(staleHours(null), 24);
+  for (const bad of [0, -5, 8761, 2.5, '72', true]) assert.equal(staleHours({ board: { stale_hours: bad } }), 24, String(bad));
 });

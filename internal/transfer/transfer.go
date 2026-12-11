@@ -411,8 +411,8 @@ func checkProject(ctx context.Context, value any) (py.Dict, error) {
 }
 
 // checkBoard checks the project options and counters on the board as the app writes them, so an import never shows
-// an option the server does not apply: key matches store.ProjectKey, the other store.ProjectOptions are true or
-// false, and each of store.BoardCounters is a whole number of at least 0. A document without a board, or without one
+// an option the server does not apply: key matches store.ProjectKey, stale_hours is a whole number of hours from 1
+// to store.MaxStaleHours, the other store.ProjectOptions are true or false, and each of store.BoardCounters is a whole number of at least 0. A document without a board, or without one
 // of them, passes.
 func checkBoard(ctx context.Context, project py.Dict) error {
 	value, ok := project.Get("board")
@@ -431,6 +431,12 @@ func checkBoard(ctx context.Context, project py.Dict) error {
 	for _, option := range store.ProjectOptions {
 		if option == "key" {
 			continue // a text, checked above
+		}
+		if option == "stale_hours" {
+			if v, ok := board.Get(option); ok && !store.ValidStaleHours(v) {
+				return invalid(ctx, "The option stale_hours is a whole number of hours from 1 to {max}.", i18n.P{"max": store.MaxStaleHours})
+			}
+			continue
 		}
 		if v, ok := board.Get(option); ok {
 			if _, isBool := v.(bool); !isBool {

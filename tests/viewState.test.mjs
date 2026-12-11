@@ -231,7 +231,8 @@ test('the values a filter offers, and their names', () => {
   assert.deepEqual(values('creator'), ['Alex', 'Bea', 'Codex']);
   assert.deepEqual(values('element'), ['', 'ops', 'pay', 'shop']);
   assert.deepEqual(values('due'), ['overdue', 'week', 'none']);
-  assert.deepEqual(values('quick'), ['waiting', 'mine', 'agents', 'unassigned']);
+  assert.deepEqual(values('quick'), ['waiting', 'mine', 'agents', 'unassigned', 'stale']);
+  assert.equal(valueName('quick', 'stale', { ...ctx, tasks }), 'No movement');
   assert.equal(valueName('cycle', 'cy-2', { ...ctx, tasks }), 'Iteration 2 · Payments');
   assert.equal(valueName('assignee', '', { ...ctx, tasks }), 'No assignee');
   assert.equal(valueName('status', 'review', { ...ctx, tasks }), 'To review');
@@ -516,4 +517,21 @@ test('a filter of the address whose chip was removed leaves the address, so a re
   assert.equal(addressWithout('?project=p1&page=board', {}), null);
   // A filter the address did not give is no business of the address.
   assert.equal(addressWithout('?project=p1', { label: ['ui'] }), null);
+});
+
+test('the quick filter No movement leaves the work in progress past the project\'s threshold', () => {
+  const now = Date.parse('2026-12-11T12:00:00Z');
+  const at = (hours) => new Date(now - hours * 3600000).toISOString();
+  const list = [
+    { id: 'A', status: 'in_progress', owner: 'Codex', updated_at: at(30) },
+    { id: 'B', status: 'in_progress', owner: 'Codex', updated_at: at(2) },
+    { id: 'C', status: 'in_progress', owner: 'Bea', updated_at: at(80) },
+    { id: 'D', status: 'review', owner: 'Codex', updated_at: at(200) },
+    { id: 'E', status: 'todo', updated_at: at(200) },
+  ];
+  const found = (project) => filterTasks(list, state({ tab: 'all', filters: { quick: ['stale'] } }), { now, project }).map((task) => task.id);
+  assert.deepEqual(found({ id: 'orders' }), ['A', 'C'], 'the default threshold of 24 hours');
+  assert.deepEqual(found({ id: 'orders', board: { stale_hours: 48 } }), ['C']);
+  assert.deepEqual(found({ id: 'orders', board: { stale_hours: 1 } }), ['A', 'B', 'C']);
+  assert.deepEqual(readState({ filters: { quick: ['stale', 'bogus'] } }).filters, { quick: ['stale'] }, 'a view keeps the filter');
 });
