@@ -5,12 +5,14 @@ import { Markdown as MarkdownExtension } from '@tiptap/markdown';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
+import Image from '@tiptap/extension-image';
 import {
-  Bold, Code, FileCode, Heading2, Italic, Link, List, ListChecks, ListOrdered, Quote, Redo2, SquareCode,
+  Bold, Code, FileCode, Heading2, Italic, Link, List, ListChecks, ListOrdered, Paperclip, Quote, Redo2, SquareCode,
   Strikethrough, Table, Undo2,
 } from 'lucide-react';
-import { t } from './i18n.mjs';
+import { t, tn } from './i18n.mjs';
 import { LINK_START, isLinkChord, linkAddress, wrapLink } from './textEdits.mjs';
+import { attachFiles, filesOf, fileName } from './attachments.mjs';
 import './markdownEditor.css';
 
 // A WYSIWYG editor as in Jira or Azure DevOps (Tiptap/ProseMirror). The text is saved as Markdown,
@@ -25,6 +27,8 @@ const extensions = (placeholder) => [
   TaskItem.configure({ nested: true }),
   TableKit.configure({ table: { resizable: false } }),
   Placeholder.configure({ placeholder }),
+  // Pictures of the text: a pasted screenshot is an attachment of the task (TEN-132), saved as ![name](address).
+  Image.configure({ inline: true, allowBase64: false }),
   MarkdownExtension,
 ];
 
@@ -39,7 +43,7 @@ function Tool({ icon: Icon, label, active, disabled, onClick }) {
 }
 
 // onLink opens the form of the link's address under the toolbar (LinkForm).
-function Toolbar({ editor, disabled, onLink }) {
+function Toolbar({ editor, disabled, onLink, onAttach }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -65,6 +69,7 @@ function Toolbar({ editor, disabled, onLink }) {
     [SquareCode, t('Code block'), state.block, () => chain().toggleCodeBlock().run()],
     [Quote, t('Quote'), state.quote, () => chain().toggleBlockquote().run()],
     [Link, LINK_LABEL, state.link, onLink],
+    ...(onAttach ? [[Paperclip, t('Attach a file or a screenshot (you can also paste or drop one)'), false, onAttach]] : []),
     [Table, state.table ? t('Remove the table') : t('Insert a table'), state.table,
       () => (state.table ? chain().deleteTable().run() : chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())],
     null,
@@ -134,8 +139,18 @@ function LinkForm({ address, linked, onApply, onClose }) {
   );
 }
 
-export default function MarkdownEditor({ value, onChange, onSubmit, placeholder, disabled, label }) {
+// onAttach(file) sends a file and answers the attachment (src/attachments.mjs): with it, a screenshot pasted (Ctrl+V)
+// or a file dropped into the text, or picked with the paper clip, is attached to the task and shows in the text, a
+// picture in place and another file as a link (TEN-132).
+export default function MarkdownEditor({ value, onChange, onSubmit, placeholder, disabled, label, onAttach }) {
   const [source, setSource] = useState(false);
+  // Files being sent and the refusal of the last one, under the editor.
+  const [sending, setSending] = useState(0);
+  const [refusal, setRefusal] = useState('');
+  const attach = useRef(null);
+  const picker = useRef(null);
+  const latest = useRef(value);
+  latest.current = value;
   // The link whose address is asked (LinkForm): its address, whether there is a link already, and a number that
   // opens the form anew when it is asked for again.
   const [linking, setLinking] = useState(null);
@@ -153,6 +168,21 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
     editable: !disabled,
     editorProps: {
       attributes: { 'aria-label': label || t('Text editor'), role: 'textbox', 'aria-multiline': 'true' },
+      // A pasted or dropped file goes to the task; pasted text stays the editor's own.
+      handlePaste: (view, event) => {
+        const files = filesOf(event.clipboardData);
+        if (!files.length || !attach.current) return false;
+        event.preventDefault();
+        attach.current(files, null);
+        return true;
+      },
+      handleDrop: (view, event, slice, moved) => {
+        const files = moved ? [] : filesOf(event.dataTransfer);
+        if (!files.length || !attach.current) return false;
+        event.preventDefault();
+        attach.current(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null);
+        return true;
+      },
       handleKeyDown: (view, event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submit.current) {
           event.preventDefault();
@@ -178,6 +208,46 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
     const href = editor.getAttributes('link').href;
     setLinking((open) => ({ address: href || LINK_START, linked: Boolean(href), asked: (open?.asked || 0) + 1 }));
   };
+  // Sends files and puts them into the text: at pos (a drop) or at the selection. In the source, as a place holder at
+  // once and the Markdown when the file is in (attachFiles).
+  attach.current = onAttach && !disabled ? (files, pos) => {
+    setRefusal('');
+    setSending((n) => n + files.length);
+    const done = () => setSending((n) => n - 1);
+    if (source || !editor) {
+      const area = sourceArea.current;
+      attachFiles(files, {
+        upload: (file) => onAttach(file).finally(done),
+        update: (change) => {
+          latest.current = change(latest.current || '');
+          onChange(latest.current);
+        },
+        selection: () => (area ? { start: area.selectionStart, end: area.selectionEnd } : {}),
+        onCaret: (caret) => {
+          sourceSelection.current = null;
+          requestAnimationFrame(() => area?.setSelectionRange(caret, caret));
+        },
+        onError: (err, file) => setRefusal(t('{name} was not attached: {reason}', { name: fileName(file), reason: err.message })),
+      });
+      return;
+    }
+    let at = pos ?? editor.state.selection.to;
+    for (const file of files) {
+      const name = fileName(file);
+      onAttach(file).then((attachment) => {
+        const size = editor.state.doc.content.size;
+        const where = Math.max(0, Math.min(at, size));
+        const node = String(attachment.mime || '').startsWith('image/')
+          ? { type: 'image', attrs: { src: attachment.url, alt: attachment.name } }
+          : { type: 'text', text: attachment.name, marks: [{ type: 'link', attrs: { href: attachment.url } }] };
+        editor.chain().focus().insertContentAt(where, [node, { type: 'text', text: ' ' }]).run();
+        at = Math.min(where + 2, editor.state.doc.content.size);
+      }, (err) => setRefusal(t('{name} was not attached: {reason}', { name, reason: err.message }))).finally(done);
+    }
+  } : null;
+  function pickFiles() {
+    picker.current?.click();
+  }
   // A change from outside (e.g. clearing after sending, or an edit of the source) reaches the editor.
   useEffect(() => {
     if (!editor || value === emitted.current) return;
@@ -233,7 +303,7 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
     <div className={'md-editor' + (disabled ? ' disabled' : '')}>
       <div className="md-editor-bar">
         {source ? <span className="md-editor-mode">{t('Markdown source')}</span>
-          : <Toolbar editor={editor} disabled={disabled} onLink={() => openLink.current?.()} />}
+          : <Toolbar editor={editor} disabled={disabled} onLink={() => openLink.current?.()} onAttach={onAttach ? pickFiles : null} />}
         <button type="button" className={'md-source-toggle' + (source ? ' on' : '')} aria-pressed={source}
           title={source ? t('Back to the editor') : t('Edit the Markdown source')}
           onClick={() => {
@@ -248,6 +318,18 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
       )}
       {source ? (
         <textarea ref={sourceArea} data-own-keys="mod+k" className="md-editor-source" value={value}
+          onPaste={(e) => {
+            const files = filesOf(e.clipboardData);
+            if (!files.length || !attach.current) return;
+            e.preventDefault();
+            attach.current(files, null);
+          }}
+          onDrop={(e) => {
+            const files = filesOf(e.dataTransfer);
+            if (!files.length || !attach.current) return;
+            e.preventDefault();
+            attach.current(files, null);
+          }}
           aria-label={(label || t('Text editor')) + ' (Markdown)'} disabled={disabled} onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && onSubmit) {
@@ -261,6 +343,17 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
       ) : (
         <EditorContent editor={editor} className="md-editor-content md" data-own-keys="mod+k" />
       )}
+      {onAttach && (
+        <input ref={picker} type="file" multiple hidden tabIndex={-1} aria-hidden="true"
+          accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.md,.log,.json,.csv,.yaml,.yml,.diff,.patch"
+          onChange={(e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = '';
+            if (files.length) attach.current?.(files, null);
+          }} />
+      )}
+      {sending > 0 && <div className="md-editor-attach" role="status">{tn('Uploading {count} file…', 'Uploading {count} files…', sending)}</div>}
+      {refusal && <div className="md-editor-attach md-editor-refusal" role="alert">{refusal}</div>}
       {onSubmit && <div className="md-editor-foot">{t('Ctrl+Enter sends. You can also write Markdown, e.g. **text**, - [ ] task.')}</div>}
     </div>
   );

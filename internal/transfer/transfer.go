@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/attachments"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -93,6 +94,10 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 	if err != nil {
 		return nil, err
 	}
+	attached, err := files(ctx, document)
+	if err != nil {
+		return nil, err
+	}
 	source := jsonval.Str(project.Value("id"))
 	target := source
 	if projectID != nil {
@@ -117,6 +122,17 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 		for i, d := range drafts {
 			drafts[i] = replace(d, renames).(jsonval.Dict)
 		}
+		// Attachment ids are global too: a copy gets new ones, and the texts that link the files link the new ids.
+		moved := map[string]string{}
+		for i := range attached {
+			id := attachments.NewID()
+			moved[attached[i].id] = id
+			attached[i].id = id
+		}
+		project = relink(project, moved).(jsonval.Dict)
+		for i, d := range drafts {
+			drafts[i] = relink(d, moved).(jsonval.Dict)
+		}
 		project.Set("id", target)
 		for _, d := range drafts {
 			for _, v := range d.Value("versions").([]any) {
@@ -124,6 +140,7 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 			}
 		}
 	}
+	var added []string
 	err = store.Transaction(ctx, !dryRun, func(tx *store.Tx) error {
 		row, err := store.Row(tx, "SELECT 1 AS found FROM projects WHERE id=?", target)
 		if err != nil {
@@ -147,6 +164,14 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 			return apperr.Conflictf(i18n.Nf(ctx, "{count} draft from this file already belongs to another project in this "+
 				"database. Import a copy under another project ID.",
 				"{count} drafts from this file already belong to another project in this "+
+					"database. Import a copy under another project ID.", taken))
+		}
+		if taken, err := takenFiles(tx, attached); err != nil {
+			return err
+		} else if taken > 0 {
+			return apperr.Conflictf(i18n.Nf(ctx, "{count} attachment from this file already belongs to another project in "+
+				"this database. Import a copy under another project ID.",
+				"{count} attachments from this file already belong to another project in this "+
 					"database. Import a copy under another project ID.", taken))
 		}
 		if dryRun {
@@ -182,12 +207,15 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 				return err
 			}
 		}
-		return nil
+		added, err = addFiles(ctx, tx, target, attached)
+		return err
 	})
 	if err != nil {
+		attachments.Discard(ctx, added)
 		return nil, err
 	}
-	return Summary(project, drafts, results).Set("imported", !dryRun).Set("new_draft_ids", target != source), nil
+	return Summary(project, drafts, results).Set("attachments", int64(len(attached))).Set("imported", !dryRun).
+		Set("new_draft_ids", target != source), nil
 }
 
 // Summary are the counts that tell the owner what a document holds.

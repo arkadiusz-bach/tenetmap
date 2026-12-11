@@ -167,3 +167,19 @@
 .md-editor.disabled {
   opacity: 0.7;
 }
+/* Files on their way into the text, and why one did not come in (TEN-132). */
+.md-editor-attach {
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.md-editor-refusal { color: var(--danger-ink); }
+.md-editor-content img {
+  max-width: 100%;
+  max-height: 220px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  vertical-align: top;
+}
+.md-editor-content img.ProseMirror-selectednode { outline: 2px solid var(--accent); }

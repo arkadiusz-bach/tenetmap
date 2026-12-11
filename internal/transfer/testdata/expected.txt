@@ -4,7 +4,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 6,
+  "schema": 7,
   "project": {
    "id": "orders",
    "name": "Order system",
@@ -345,6 +345,7 @@
   "drafts": 0,
   "pending": 0,
   "results": 0,
+  "attachments": 0,
   "imported": true,
   "new_draft_ids": true
  }
@@ -360,7 +361,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 6,
+  "schema": 7,
   "project": {
    "id": "orders-copy",
    "name": "Copy",
@@ -681,6 +682,7 @@
   "drafts": 1,
   "pending": 0,
   "results": 1,
+  "attachments": 0,
   "imported": true,
   "new_draft_ids": false
  }
@@ -703,6 +705,7 @@
   "drafts": 1,
   "pending": 0,
   "results": 1,
+  "attachments": 0,
   "imported": false,
   "new_draft_ids": true
  }
@@ -720,6 +723,7 @@
   "drafts": 1,
   "pending": 0,
   "results": 1,
+  "attachments": 0,
   "imported": true,
   "new_draft_ids": true
  }
@@ -730,7 +734,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 6,
+  "schema": 7,
   "project": {
    "id": "small",
    "name": "Small",
@@ -838,7 +842,7 @@
   "format": "tenetmap-project",
   "format_version": 1,
   "exported_at": "TIME",
-  "schema": 6,
+  "schema": 7,
   "project": {
    "id": "small-3",
    "name": "Third",

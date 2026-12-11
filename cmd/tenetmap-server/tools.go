@@ -72,6 +72,11 @@ func writeBackup(dir string, out io.Writer) error {
 			return err
 		}
 	}
+	if extra := outsideAttachments(dir); extra != "" {
+		if err := add(tw, extra, "./attachments"); err != nil {
+			return err
+		}
+	}
 	if err := tw.Close(); err != nil {
 		return err
 	}
@@ -158,4 +163,29 @@ func header(name string, info os.FileInfo, kind byte, size int64) *tar.Header {
 		}
 	}
 	return h
+}
+
+// outsideAttachments is the folder of the attachments (MAP_ATTACHMENTS_DIR) when it lies outside the state folder,
+// so the backup takes it too, as the folder attachments of the state; "" when it is inside or not set. Restored, the
+// state then holds the attachments where the server looks for them by default.
+func outsideAttachments(stateDir string) string {
+	folder := os.Getenv("MAP_ATTACHMENTS_DIR")
+	if folder == "" {
+		return ""
+	}
+	state, err1 := filepath.Abs(stateDir)
+	abs, err2 := filepath.Abs(folder)
+	if err1 != nil || err2 != nil {
+		return ""
+	}
+	if rel, err := filepath.Rel(state, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(state, "attachments")); err == nil {
+		return "" // the state has a folder of that name already; it is in the backup as it is
+	}
+	return abs
 }

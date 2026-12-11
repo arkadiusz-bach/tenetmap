@@ -47,3 +47,10 @@ test('markdown keeps lists, code and a mermaid block as code', () => {
   assert.match(html, /<ul>[\s\S]*<code>internal\/store\/tasks.go:421<\/code>/);
   assert.match(html, /<pre><code class="language-mermaid">graph LR; a--&gt;b/);
 });
+
+test('a picture of the text is a thumbnail that opens in full size (TEN-132)', () => {
+  const html = render('Bug:\n\n![Zrzut ekranu.png](/api/attachments/0193a4b5-0000-7000-8000-000000000001)');
+  assert.match(html, /<button type="button" class="md-img"[^>]*aria-label="Open the picture Zrzut ekranu.png"/);
+  assert.match(html, /<img src="\/api\/attachments\/0193a4b5-0000-7000-8000-000000000001" alt="Zrzut ekranu.png" loading="lazy"\/>/);
+  assert.doesNotMatch(render('![x](javascript:alert(1))'), /javascript:/i);
+});
