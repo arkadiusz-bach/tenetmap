@@ -136,8 +136,12 @@
 }
 .td-del-word {
   background: var(--td-del-word);
-  text-decoration: line-through;
-  text-decoration-color: rgba(143, 29, 29, 0.45);
+}
+/* Removed text is red on red, never struck through: a line through the middle only makes it harder to read. */
+.td .td-del,
+.td-inline .td-del,
+.td-del-word {
+  text-decoration: none;
 }
 .td-ins-word {
   background: var(--td-ins-word);
