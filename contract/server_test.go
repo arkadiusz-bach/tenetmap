@@ -126,12 +126,20 @@ func TestDraftApprovalAndRuleHooks(t *testing.T) {
 	before := mustOK(t, get(t, "/api/rules?project=orders"))
 	revision := int(before["revision"].(float64))
 
-	draft := c.must("propose_map_change", map[string]any{
+	change := map[string]any{
 		"project_id": "orders", "base_revision": revision, "reason": "Contract: a binding rule about retries.",
 		"operations": []any{map[string]any{"op": "add", "kind": "node", "id": "contract-rule",
 			"values": map[string]any{"label": "Retries are idempotent", "type": "assumption", "x": 900, "y": 40,
 				"description": "A retried payment never charges twice."}}},
-	})
+	}
+	// A draft of an existing project belongs to an open task: without task_id it is refused.
+	if text := c.mustFail("propose_map_change", change); !strings.Contains(text, "task_id") {
+		t.Errorf("a draft without task_id was not refused for it: %q", text)
+	}
+	c.must("create_task", map[string]any{"project_id": "orders", "task_id": "contract-rules",
+		"label": "Contract: retries", "anchors": []any{"payment"}, "description": "Goal.", "criteria": "Accepted when done."})
+	change["task_id"] = "contract-rules"
+	draft := c.must("propose_map_change", change)
 	id, _ := draft["id"].(string)
 	if id == "" || draft["version"] == nil {
 		t.Fatalf("draft: %v", draft)
@@ -211,7 +219,7 @@ func TestTaskLifecycle(t *testing.T) {
 	// A rule that changed after the claim stops the result until the agent has read it.
 	rules := mustOK(t, get(t, "/api/rules?project=orders"))
 	draft := a.must("propose_map_change", map[string]any{"project_id": "orders", "base_revision": rules["revision"],
-		"reason": "Contract: a rule during work.", "operations": []any{map[string]any{"op": "add", "kind": "node",
+		"task_id": "contract-t1", "reason": "Contract: a rule during work.", "operations": []any{map[string]any{"op": "add", "kind": "node",
 			"id": "contract-rule-2", "values": map[string]any{"label": "Refunds need a reason", "type": "assumption",
 				"x": 900, "y": 160}}}})
 	mustOK(t, ui(t, "/api/decision", map[string]any{"id": draft["id"], "version": draft["version"], "action": "approve",
