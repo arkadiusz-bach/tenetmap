@@ -2813,6 +2813,7 @@
   "What holds for the whole project: the goal, the limits, the decisions taken. Agents read them before every change.": "To, co obowiązuje cały projekt: cel, ograniczenia, podjęte decyzje. Agenci czytają je przed każdą zmianą.",
   "What is this project for, in one line?": "Czemu służy ten projekt? W jednym zdaniu.",
   "What it carries": "Co przenosi",
+  "What it changes: {fields}": "Co zmienia: {fields}",
   "What it holds": "Co zawiera",
   "What it means in practice, in Markdown": "Co to znaczy w praktyce, w Markdownie",
   "What it means to reach it (optional)": "Co oznacza jego osiągnięcie (opcjonalnie)",
