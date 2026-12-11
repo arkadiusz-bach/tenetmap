@@ -121,3 +121,24 @@ func TestTheSameChangeOnBothSidesAgrees(t *testing.T) {
 		t.Fatalf("a different addition at the same place does not conflict alone: %v", conflicts)
 	}
 }
+
+// A node one side removes or gives other branches, while the other side adds inside it, conflicts: neither change is
+// lost without a word (TEN-103 review).
+func TestAChangeInsideARemovedNodeConflicts(t *testing.T) {
+	base := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A"},{"t":"if","in":"A","c":"pusty?","br":[{"g":"tak","do":[{"t":"end","in":"A","l":"400"}]},{"g":"nie","do":[]}]},{"t":"act","in":"A","l":"Z"}]}`)
+	removed := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A"},{"t":"act","in":"A","l":"Z"}]}`)
+	inside := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A"},{"t":"if","in":"A","c":"pusty?","br":[{"g":"tak","do":[{"t":"end","in":"A","l":"400"}]},{"g":"nie","do":[{"t":"act","in":"A","l":"Loguj"}]}]},{"t":"act","in":"A","l":"Z"}]}`)
+	third := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A"},{"t":"if","in":"A","c":"pusty?","br":[{"g":"tak","do":[{"t":"end","in":"A","l":"400"}]},{"g":"nie","do":[]},{"g":"może","do":[]}]},{"t":"act","in":"A","l":"Z"}]}`)
+	if _, c := MergeLogic(base, removed, inside); len(c) == 0 {
+		t.Fatal("main's addition inside a node the plan removes is lost without a conflict")
+	}
+	if _, c := MergeLogic(base, inside, removed); len(c) == 0 {
+		t.Fatal("the plan's addition inside a node main removes is lost without a conflict")
+	}
+	if _, c := MergeLogic(base, third, inside); len(c) == 0 {
+		t.Fatal("main's addition inside a node the plan gives a new branch is lost without a conflict")
+	}
+	if len(LogicOverlap(LogicTouches(base, removed), LogicTouches(base, inside))) == 0 {
+		t.Fatal("two tasks, one removing a step and one adding into it, do not meet")
+	}
+}

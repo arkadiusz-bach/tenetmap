@@ -188,14 +188,21 @@ func touchAll(path string, n py.Dict, what string, out map[string]LogicTouch, gi
 	if len(gives) > 0 {
 		g = gives[0]
 	}
-	out[path] = LogicTouch{Key: path, Label: nodeLabel(n), Steps: nodeSteps(n), What: what, node: n, gives: g}
-	under := validNodes(n.Value("do"))
-	for i, p := range logicPath(path+"/do", under) {
-		touchAll(p, under[i], what, out, g)
-	}
+	touch := LogicTouch{Key: path, Label: nodeLabel(n), Steps: nodeSteps(n), What: what, node: n, gives: g}
+	out[path] = touch
+	// the places inside the node too: an addition the other side makes in it meets this change
+	lists := map[string][]py.Dict{path + "/do": validNodes(n.Value("do"))}
 	for bi, br := range Dicts(asList(n.Value("br"))) {
-		list := validNodes(br.Value("do"))
-		for i, p := range logicPath(path+"/br"+strconv.Itoa(bi), list) {
+		lists[path+"/br"+strconv.Itoa(bi)] = validNodes(br.Value("do"))
+	}
+	for parent, list := range lists {
+		inside := touch
+		inside.Key = parent + "/^"
+		out[inside.Key] = inside
+		for i, p := range logicPath(parent, list) {
+			after := touch
+			after.Key = p + "/+"
+			out[after.Key] = after
 			touchAll(p, list[i], what, out, g)
 		}
 	}
