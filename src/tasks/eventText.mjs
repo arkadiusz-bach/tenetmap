@@ -2,7 +2,10 @@
 // an event leads to, the detail of an event and the one line of the project's History page. One module for the
 // activity of the task window (src/TaskTimeline.jsx) and the History page (src/app.jsx), so the two never disagree.
 // Tested in tests/eventText.test.mjs.
-import { t, tn } from '../i18n.mjs';
+import { language, t, tn, translator } from '../i18n.mjs';
+
+// Texts the server sends as templates: its catalog holds them, so they are translated as they come (no literal here).
+const { t: translateSent } = translator(language);
 import { PRIORITY_NAMES } from '../taskBoard.mjs';
 import { anchorAddress } from '../system.mjs';
 import { REVIEW_STAGES, TASK_EVENTS, VERDICTS, elementName } from '../team.mjs';
@@ -176,7 +179,7 @@ function excerpt(text, max = 80) {
 // the activity show plain text).
 /** A text the server wrote on its own (TEN-103), in the reader's language: its English template and parameters. */
 export function serverText(e) {
-  return t(e.i18n.text, e.i18n.params || {});
+  return translateSent(e.i18n.text, e.i18n.params || {});
 }
 
 export function eventDetail(e, ctx, { plain = false } = {}) {
