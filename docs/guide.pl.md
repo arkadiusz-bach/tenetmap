@@ -243,7 +243,7 @@ Lokalne API interfejsu udostępnia pełne uprawnienia osobom korzystającym z te
 
 ### Klient testowy w dwóch terminalach
 
-W pierwszym terminalu odczytaj listę narzędzi i kontekst istniejącej strzałki. `demo` przygotuje szkic nowego diagramu, poprawi go do wersji 2 i prześle oddzielny szkic zmiany na mapie zamówień. Wypisane linki prowadzą do recenzji każdej propozycji. Klient domyślnie używa MCP 2026-07-28, a z opcją `--protocol 2025-11-25` zaczyna od `initialize`.
+W pierwszym terminalu odczytaj listę narzędzi i kontekst istniejącej strzałki. `demo` przygotuje szkic nowego diagramu, poprawi go do wersji 2 i prześle oddzielny szkic zmiany na mapie zamówień w zadaniu, które dla niego zakłada, bo każdy szkic istniejącej mapy należy do otwartego zadania. Wypisane linki prowadzą do recenzji każdej propozycji. Klient domyślnie używa MCP 2026-07-28, a z opcją `--protocol 2025-11-25` zaczyna od `initialize`.
 
 ```sh
 docker compose exec -T tenetmap mcp-client list

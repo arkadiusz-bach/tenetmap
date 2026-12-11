@@ -243,7 +243,7 @@ The interface's local API gives full rights to the people using this machine. Fo
 
 ### The test client in two terminals
 
-In the first terminal, list the tools and read the context of an existing arrow. `demo` prepares a draft of a new diagram, revises it to version 2 and submits a separate draft change of the orders map. The printed links lead to the review of each proposal. The client uses MCP 2026-07-28 by default, and with `--protocol 2025-11-25` it starts with `initialize`.
+In the first terminal, list the tools and read the context of an existing arrow. `demo` prepares a draft of a new diagram, revises it to version 2 and submits a separate draft change of the orders map in a task it creates for it, because every draft of an existing map belongs to an open task. The printed links lead to the review of each proposal. The client uses MCP 2026-07-28 by default, and with `--protocol 2025-11-25` it starts with `initialize`.
 
 ```sh
 docker compose exec -T tenetmap mcp-client list
