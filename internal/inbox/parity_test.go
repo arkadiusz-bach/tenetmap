@@ -6,7 +6,9 @@ package inbox
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
@@ -86,6 +88,21 @@ func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 }
 
 func TestInboxAndSettingsParity(t *testing.T) {
+	stepClock(t)
 	defer store.Close()
 	paritytest.Run(t, "testdata/steps.json", call)
+}
+
+// stepClock gives each write a time one millisecond after the one before, so the recorded order of the entries of
+// the same moment does not hang on the speed of the machine (TEN-150).
+func stepClock(t *testing.T) {
+	at := time.Now().UTC()
+	var mu sync.Mutex
+	store.Clock = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		at = at.Add(time.Millisecond)
+		return at
+	}
+	t.Cleanup(func() { store.Clock = time.Now })
 }
