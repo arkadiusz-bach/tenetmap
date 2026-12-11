@@ -117,21 +117,32 @@ func toolBlocks(t *testing.T, ctx context.Context, name string, pairs ...any) ([
 	return out, jsonval.Truthy(result.Value("isError"))
 }
 
-// Agents are told to show a problem of the interface with a screenshot (TEN-156): the tools they write with, and the
-// instructions of the repository in both languages, name add_attachment.
+// TEN-156: a screenshot of the problem of a new task goes into its description at once (create_task), and screenshots
+// of progress and results go into comments at any time (comment_task, record_result, AGENTS.md).
 func TestAgentsAreToldToAttachScreenshots(t *testing.T) {
-	for _, name := range []string{"comment_task", "record_result"} {
-		if !strings.Contains(jsonval.Str(byName[name].Value("description")), "add_attachment") {
-			t.Errorf("the description of %s does not point to add_attachment for screenshots", name)
+	for name, want := range map[string][]string{
+		"create_task":   {"add_attachment", "description"},
+		"comment_task":  {"add_attachment", "progress and results"},
+		"record_result": {"add_attachment"},
+	} {
+		for _, w := range want {
+			if !strings.Contains(jsonval.Str(byName[name].Value("description")), w) {
+				t.Errorf("the description of %s does not say %q about screenshots", name, w)
+			}
 		}
 	}
-	for _, file := range []string{"AGENTS.md", "AGENTS.pl.md"} {
+	for file, want := range map[string][]string{
+		"AGENTS.md":    {"add_attachment", "belongs to its description", "progress and results go into comments"},
+		"AGENTS.pl.md": {"add_attachment", "należy do jego opisu", "postępu i wyników dodawaj w komentarzach"},
+	} {
 		text, err := os.ReadFile(filepath.Join("..", "..", file))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(text), "add_attachment") {
-			t.Errorf("%s does not tell agents to attach a screenshot with add_attachment", file)
+		for _, w := range want {
+			if !strings.Contains(string(text), w) {
+				t.Errorf("%s does not say %q about screenshots", file, w)
+			}
 		}
 	}
 }
