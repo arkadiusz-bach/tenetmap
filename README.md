@@ -225,7 +225,7 @@ Under any node you can also build a full map with its own nodes and transitions.
 
 The **Actors** field names the participants of a step. For example, “Pays for the order” is the name of the action, and “Customer” is a tag with a person icon. The map filter lets you choose both actors and topics, e.g. “logic”. Over MCP, use `values.actors` for participants and `values.tags` for topics.
 
-**Where an agent reads the project.** An agent takes the assumptions and tasks from Tenetmap: over MCP, and without MCP with the command `tenetmap rules` (the index of assumptions, `tenetmap rules ID…` or `--ids` for the whole text, `--query`, `--since`) or over the HTTP API (`GET /api/rules`, `GET /api/state`). When it cannot reach Tenetmap and the repository has a local export in `docs/export` (handed over as a zip, kept out of git), it reads that as a read-only copy, which may be out of date: its README gives the map revision and the time of the last change. The agent then writes its progress and proposed changes in the commit message or the pull request, so they reach Tenetmap later. [docs/agents.md](docs/agents.md#without-access-to-tenetmap) has the details.
+**Where an agent reads the project.** An agent takes the assumptions and tasks from Tenetmap: over MCP, and without MCP with the command `tenetmap rules` (the index of assumptions, `tenetmap rules ID…` or `--ids` for the whole text, `--query`, `--since`) with `tenetmap task` for the tasks (`list`, `show`, `create`, `comment`, `update`), or over the HTTP API (`GET /api/rules`, `GET /api/state`). When it cannot reach Tenetmap and the repository has a local export in `docs/export` (handed over as a zip, kept out of git), it reads that as a read-only copy, which may be out of date: its README gives the map revision and the time of the last change. The agent then writes its progress and proposed changes in the commit message or the pull request, so they reach Tenetmap later. [docs/agents.md](docs/agents.md#without-access-to-tenetmap) has the details.
 
 **Local demo** works offline. It understands the payment retry example and, with an element selected, “add step …”. On a new map, separate the steps with `→`. These are deterministic examples for trying the review.
 
@@ -326,6 +326,22 @@ curl -fsS http://127.0.0.1:8765/install.sh | sh   # tenetmap and mcp-headers in 
 tenetmap connect --project orders
 tenetmap doctor
 ```
+
+#### Tasks without MCP: `tenetmap task`
+
+An agent that has no MCP, for example in a new worktree, in another directory or in a session started before `tenetmap connect`, works with tasks from the command line. The commands use the token of the repository's agent connection (`~/.config/tenetmap/headers/`, `--client claude|codex`, or `TENETMAP_API_KEY`) and call the same MCP tools, so they answer exactly as MCP (`--json` prints that answer) and have the agent's rights only.
+
+```sh
+tenetmap task list [--status todo] [--mine]          # list_work
+tenetmap task show T-12                              # get_task: description, branch, comments
+tenetmap task create --label "Log declined cards" --anchors unit:f-pay --description -   # create_task, text from stdin
+tenetmap task comment T-12 "Tests pass." [--kind decision]                               # comment_task
+tenetmap task update T-12 --claim --repo acme/shop --branch t-12                         # claim_task
+tenetmap task update T-12 --status blocked --note "Waiting for the API key"              # update_task
+tenetmap task update T-12 --result "Done." --commits "abc1234 Retry" --pull-request URL  # record_result
+```
+
+The project comes from `--project` or from the repository's hooks. Accepting a result, closing, canceling and deleting a task stay a person's: the CLI has no command for them, and the server refuses them to an agent's token.
 
 #### What waits for the agent reaches it by itself
 

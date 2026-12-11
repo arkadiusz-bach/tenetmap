@@ -225,7 +225,7 @@ Pod dowolnym węzłem możesz też zbudować pełną mapę z własnymi węzłami
 
 Pole **Aktorzy** wskazuje uczestników kroku. Przykładowo „Płaci za zamówienie” to nazwa czynności, a „Klient” to etykieta z ikoną sylwetki. Filtr mapy pozwala wybrać zarówno aktorów, jak i tematy, np. „logika”. W MCP użyj `values.actors` dla uczestników i `values.tags` dla tematów.
 
-**Skąd agent czyta projekt.** Agent bierze założenia i zadania z Tenetmap: przez MCP, a bez MCP poleceniem `tenetmap rules` (spis założeń, `tenetmap rules ID…` albo `--ids` z pełną treścią, `--query`, `--since`) albo przez API HTTP (`GET /api/rules`, `GET /api/state`). Gdy nie ma dostępu do Tenetmap, a repozytorium ma lokalny eksport w `docs/export` (przekazany jako zip, trzymany poza gitem), czyta go jako kopię tylko do odczytu, która może być nieaktualna: jej README podaje rewizję mapy i czas ostatniej zmiany. Postęp i proponowane zmiany agent zapisuje wtedy w opisie commita albo pull requestu, żeby trafiły do Tenetmap później. Szczegóły w [docs/agents.pl.md](docs/agents.pl.md#bez-dostępu-do-tenetmap).
+**Skąd agent czyta projekt.** Agent bierze założenia i zadania z Tenetmap: przez MCP, a bez MCP poleceniem `tenetmap rules` (spis założeń, `tenetmap rules ID…` albo `--ids` z pełną treścią, `--query`, `--since`) poleceniem `tenetmap task` dla zadań (`list`, `show`, `create`, `comment`, `update`) albo przez API HTTP (`GET /api/rules`, `GET /api/state`). Gdy nie ma dostępu do Tenetmap, a repozytorium ma lokalny eksport w `docs/export` (przekazany jako zip, trzymany poza gitem), czyta go jako kopię tylko do odczytu, która może być nieaktualna: jej README podaje rewizję mapy i czas ostatniej zmiany. Postęp i proponowane zmiany agent zapisuje wtedy w opisie commita albo pull requestu, żeby trafiły do Tenetmap później. Szczegóły w [docs/agents.pl.md](docs/agents.pl.md#bez-dostępu-do-tenetmap).
 
 **Demo lokalne** działa offline. Rozpoznaje przykład ponowienia płatności oraz „Dodaj krok …” przy zaznaczonym elemencie. Na nowej mapie rozdziel kolejne kroki znakiem `→`. To deterministyczne przykłady do sprawdzenia recenzji.
 
@@ -326,6 +326,22 @@ curl -fsS http://127.0.0.1:8765/install.sh | sh   # tenetmap i mcp-headers w ~/.
 tenetmap connect --project orders
 tenetmap doctor
 ```
+
+#### Zadania bez MCP: `tenetmap task`
+
+Agent bez MCP, na przykład w nowym worktree, w innym katalogu albo w sesji uruchomionej przed `tenetmap connect`, pracuje z zadaniami z wiersza poleceń. Polecenia używają tokenu połączenia agenta tego repozytorium (`~/.config/tenetmap/headers/`, `--client claude|codex` albo `TENETMAP_API_KEY`) i wywołują te same narzędzia MCP, więc odpowiadają dokładnie tak jak MCP (`--json` wypisuje tę odpowiedź) i mają tylko uprawnienia agenta.
+
+```sh
+tenetmap task list [--status todo] [--mine]          # list_work
+tenetmap task show T-12                              # get_task: opis, gałąź, komentarze
+tenetmap task create --label "Loguj odrzucone karty" --anchors unit:f-pay --description -   # create_task, tekst z wejścia
+tenetmap task comment T-12 "Testy przechodzą." [--kind decision]                            # comment_task
+tenetmap task update T-12 --claim --repo acme/shop --branch t-12                            # claim_task
+tenetmap task update T-12 --status blocked --note "Czekam na klucz API"                     # update_task
+tenetmap task update T-12 --result "Gotowe." --commits "abc1234 Retry" --pull-request URL   # record_result
+```
+
+Projekt bierze się z `--project` albo z hooków repozytorium. Odbiór wyniku, zamknięcie, anulowanie i usunięcie zadania zostają dla człowieka: CLI nie ma na nie poleceń, a serwer odrzuca je dla tokenu agenta.
 
 #### Co czeka na agenta, dociera do niego samo
 

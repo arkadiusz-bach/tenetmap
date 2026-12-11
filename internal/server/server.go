@@ -1728,6 +1728,12 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		}
 		return task, err
 	case "move":
+		// Canceling closes work that will not be done: a person's decision, as closing and deleting (t-cli-zadania).
+		if d.Value("status") == "canceled" {
+			if err := personOnly(ctx, i18n.T(ctx, "Only a person cancels a task.")); err != nil {
+				return nil, err
+			}
+		}
 		return team.MoveTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("status"), d.Value("before"),
 			getOr(d, "feedback", ""), d.Value("duplicate_of"), d.Value("expected_updated_at"))
 	case "close":
@@ -1738,6 +1744,9 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		return team.CloseTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), getOr(d, "result", ""),
 			d.Value("expected_updated_at"))
 	case "delete":
+		if err := personOnly(ctx, i18n.T(ctx, "Only a person deletes a task.")); err != nil {
+			return nil, err
+		}
 		return team.DeleteTask(ctx, projectOf(ctx, d), field(d, "task_id"), me(), d.Value("expected_updated_at"))
 	}
 	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on a task."))
