@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { c4Index, readState, variantSteps } from '../src/scenarioMap.mjs';
-import { hasLogic, logicLayout, logicMarks, logicProblems, stepAt } from '../src/scenarioLogic.mjs';
+import { hasLogic, logicLayout, logicMarks, logicProblems, stepAt, tagSpot } from '../src/scenarioLogic.mjs';
+import { overlayTasks } from '../src/logicDiff.mjs';
 
 const units = JSON.parse(fs.readFileSync(new URL('../internal/store/pattern/units-sklep-testowy.json', import.meta.url)));
 const ix = c4Index(units);
@@ -131,4 +132,28 @@ test('a step a node names opens in its own variant; the address keeps the view L
   assert.equal(repeated.variant, 'err:Powtórzony webhook');
   assert.equal(variantSteps(sc, repeated.variant)[repeated.n - 1].i, 16);
   assert.equal(readState('?scenario=platnosc&view=logic&level=code').view, 'logic');
+});
+
+// Two tasks laid over main: what a task adds right after the transaction is counted on the transaction, drawn as its
+// frame, so its tag stands beside the frame and is not lost (TEN-103: "Zapisz w logu" of SKL-2 vanished).
+test('an addition after a transaction is tagged beside its frame when several tasks are chosen', () => {
+  const main = scenario('zamowienie').logic;
+  const at = main.nodes.findIndex((n) => n.t === 'tx');
+  assert.ok(at >= 0);
+  const withLog = structuredClone(main);
+  withLog.nodes.splice(at + 1, 0, { t: 'act', in: main.nodes[at].in, l: 'Zapisz w logu' });
+  const discount = structuredClone(main);
+  discount.nodes.splice(1, 0, { t: 'act', in: main.nodes[1].in, l: 'Policz rabat' });
+  const o = overlayTasks(main, [{ id: 'SKL-1', logic: discount }, { id: 'SKL-2', logic: withLog }]);
+  const lay = logicLayout(ix, o.logic);
+  const head = lay.nodes.find((n) => n.src?._adds?.some((a) => a.task === 'SKL-2'));
+  assert.equal(head?.kind, 'frame', 'the log line is counted on the transaction');
+  const spot = tagSpot(lay, head);
+  const frame = lay.frames.find((f) => f.head === head.id);
+  assert.ok(spot, 'the tag of a frame has a place');
+  assert.equal(spot.x, frame.x + frame.w + 6);
+  assert.ok(spot.under >= frame.y + frame.h);
+  const plain = lay.nodes.find((n) => n.src?._adds?.some((a) => a.task === 'SKL-1'));
+  assert.ok(plain.w > 0 && tagSpot(lay, plain).x === plain.x + plain.w / 2 + 6);
+  assert.equal(tagSpot(lay, null), null);
 });

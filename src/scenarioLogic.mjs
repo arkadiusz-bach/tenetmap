@@ -319,6 +319,22 @@ function tidy(pts) {
 // The marks of a variant and a step: the path (the nodes that lead to the variant's ends: the results for the main
 // path, the ends of its own branch for an error branch; everything when it has none), the branch of the error variant
 // (err) and the nodes of the current step (now: the step's number in the whole scenario).
+/**
+ * Where the tags of the tasks of a node go when several tasks are laid over main (TEN-103): {x, top, under}, beside
+ * the node; for a loop or a transaction, whose head is drawn as its frame, beside the frame, and the nodes a task adds
+ * after it under the frame's bottom, so that a task's addition after a frame is not left out. null for a node drawn
+ * neither way.
+ */
+export function tagSpot(lay, n) {
+  if (!n) return null;
+  if (n.kind === 'frame') {
+    const f = (lay?.frames || []).find((x) => x.head === n.id);
+    return f ? { x: f.x + f.w + 6, top: f.y + 11, under: f.y + f.h + 2 } : null;
+  }
+  if (!(n.w > 0)) return null;
+  return { x: n.x + n.w / 2 + 6, top: n.y + 11, under: n.y + n.h + 2 };
+}
+
 export function logicMarks(lay, variant = 'main', now = null) {
   const name = typeof variant === 'string' && variant.startsWith('err:') ? variant.slice(4) : null;
   const ends = lay.nodes.filter((n) => n.kind === 'end' && (name ? n.v === name : !n.v && n.src.k !== 'err'));
