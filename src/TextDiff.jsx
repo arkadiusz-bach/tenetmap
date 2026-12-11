@@ -81,7 +81,7 @@ function SplitTable({ rows, onOpen }) {
 
 const SIGNS = { same: ' ', removed: '−', added: '+' };
 
-function UnifiedTable({ rows, onOpen }) {
+export function UnifiedTable({ rows, onOpen }) {
   return (
     <table className="td-table td-unified">
       <colgroup>
