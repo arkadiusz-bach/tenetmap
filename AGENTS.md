@@ -12,7 +12,7 @@ Tenetmap is planned and built in Tenetmap: the project `tenetmap` holds its Syst
 ## Rules of the repository
 
 - A task has a goal, a scope and an acceptance criterion; write your progress, decisions and results (commits, tests) as comments on it.
-- When a picture shows it better than text (a bug in the interface, the look of a change, the result of a view), attach a screenshot: `add_attachment` over MCP answers the Markdown to put into `comment_task` or the result, and people paste one with Ctrl+V. A screenshot says more than a hundred lines of description.
+- When a picture shows it better than text (a bug in the interface, the look of a change, the result of a view), attach a screenshot: `add_attachment` over MCP answers the Markdown to put into `comment_task` or the result, and people paste one with Ctrl+V. A screenshot that shows the problem of a new task belongs to its description: attach it as soon as the task is created and propose the description with it while the task still waits for the owner, since a later change of the description needs the owner's approval. Screenshots of progress and results go into comments whenever they help; nothing holds them back. A screenshot says more than a hundred lines of description.
 - Assumptions change only through a draft that a person approves. Do not edit `examples/tenetmap/` by hand; refresh it with `examples/update-tenetmap.sh`.
 - Go: `go test ./...`. Frontend: `node --test tests/*.test.mjs` and a build with esbuild (see `Dockerfile`). Texts of the interface are English in the code with Polish in `locales/pl.json`, sorted by key.
 - Documentation is in English, with Polish versions beside it (`*.pl.md`).
