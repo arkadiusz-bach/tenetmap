@@ -769,7 +769,7 @@
  "invalid command": {
   "code": 2,
   "stdout": "",
-  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register} ...\ntenetmap: error: argument command: invalid choice: 'bogus' (choose from connect, doctor, rules, export, import, logic, register)\n",
+  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register,task} ...\ntenetmap: error: argument command: invalid choice: 'bogus' (choose from connect, doctor, rules, export, import, logic, register, task)\n",
   "requests": [],
   "files": [
    "shop/ 755"
@@ -778,7 +778,7 @@
  "missing command": {
   "code": 2,
   "stdout": "",
-  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register} ...\ntenetmap: error: the following arguments are required: command\n",
+  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register,task} ...\ntenetmap: error: the following arguments are required: command\n",
   "requests": [],
   "files": [
    "shop/ 755"
@@ -805,7 +805,7 @@
  "unrecognized argument": {
   "code": 2,
   "stdout": "",
-  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register} ...\ntenetmap: error: unrecognized arguments: --nope\n",
+  "stderr": "usage: tenetmap [-h] {connect,doctor,rules,export,import,logic,register,task} ...\ntenetmap: error: unrecognized arguments: --nope\n",
   "requests": [],
   "files": [
    "shop/ 755"

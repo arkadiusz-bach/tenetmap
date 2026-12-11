@@ -138,6 +138,8 @@ tenetmap connect --project orders
 
 `tenetmap doctor` checks the connection: the server, the project, the hooks, the MCP server and the token, and also whether the agent connected to MCP and whether its last session got the list of assumptions. For each problem it gives a fix and ends with code 1. It reads the project's ID from the repository's hooks. Checking the token does not change the connection's time of last use, so `tenetmap doctor` does not mistake its own request for the agent's work.
 
+`tenetmap task list`, `show`, `create`, `comment` and `update` give an agent without MCP its work with tasks: they send the token of the repository's connection (or `TENETMAP_API_KEY`) to the same MCP tools (`list_work`, `get_task`, `create_task`, `comment_task`, `claim_task`, `update_task`, `record_result`), so their answers are those of MCP (`--json`) and their rights the agent's. Accepting a result, closing, canceling and deleting a task have no command, and the server refuses them to an agent's token: over MCP, and on the app's routes, which take no token without logging in and refuse an agent's key with logging in on.
+
 ## Protection against silent changes of assumptions
 
 - **Draft review.** Each version of a draft has a list `rule_changes`: added, changed and removed project assumptions and changed assumption lists of steps. The review panel shows it above the differences. The approve button works only after the confirmation is checked. The API `/api/decision` rejects `approve` without `confirm_rules: true`.
@@ -298,7 +300,7 @@ In the assumption form, the same fields are **Assumption status**, **Decision da
 
 ## Without access to Tenetmap
 
-Tenetmap is the first source: an agent reads the assumptions and tasks over MCP, and without MCP with the command `tenetmap rules` (assumptions; tasks over `GET /api/state`) or over the HTTP API. An export of the project (`tenetmap export --md docs/export` or **Export** in the project menu) is handed over outside git, as a zip that unpacks into `docs/export`, which stays in `.gitignore`. When that directory is there and the agent cannot reach Tenetmap, for example on a colleague's machine without the database, the agent:
+Tenetmap is the first source: an agent reads the assumptions and tasks over MCP, and without MCP with the commands `tenetmap rules` (assumptions) and `tenetmap task` (tasks: `list`, `show`, `create`, `comment`, `update`, with the token of the agent's connection and the agent's rights only) or over the HTTP API. An export of the project (`tenetmap export --md docs/export` or **Export** in the project menu) is handed over outside git, as a zip that unpacks into `docs/export`, which stays in `.gitignore`. When that directory is there and the agent cannot reach Tenetmap, for example on a colleague's machine without the database, the agent:
 
 1. Reads the export as a read-only copy: `docs/export/README.md`, then `assumptions.md` (assumptions with the status *accepted* bind the work), `tasks.md` and the file of the task it works on in `tasks/`.
 2. Keeps in mind that the copy can be out of date. Its README gives the map revision and the time of the last recorded change. With an old copy it asks the owner before relying on it.
