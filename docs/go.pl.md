@@ -38,5 +38,5 @@ PostgreSQL to osobny, późniejszy krok.
 go test ./...                       # testy zgodności, kontraktowe i jednostkowe
 go build -o tenetmap ./cmd/tenetmap  # wiersz poleceń, np. ./tenetmap doctor
 go build -o tenetmap-server ./cmd/tenetmap-server
-./tenetmap-server --port 8765 --root .  # web/ i dist/ z --root, stan w MAP_STATE_DIR
+./tenetmap-server --port 8765 --root .  # web/ i dist/ z --root, stan w MAP_STATE_DIR, załączniki w MAP_STATE_DIR/attachments (albo MAP_ATTACHMENTS_DIR)
 ```
