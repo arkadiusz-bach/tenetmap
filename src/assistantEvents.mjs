@@ -5,7 +5,9 @@ import { t } from './i18n.mjs';
 export const TOOL_LABELS = {
   list_projects: t('Looks through the projects'),
   list_project_diagrams: t('Looks through the diagrams'),
+  get_project: t('Reads the project'),
   get_project_map: t('Reads the project'),
+  get_project_level: t('Reads a level of the System'),
   get_submap: t('Reads a level of the System'),
   get_rules: t('Reads the assumptions'),
   check_change: t('Checks the change against the assumptions'),
@@ -20,6 +22,7 @@ export const TOOL_LABELS = {
   ask_owner: t('Asks you a question'),
   get_question: t('Reads a question'),
   list_questions: t('Looks through the questions'),
+  propose_change: t('Prepares a draft change'),
   propose_map_change: t('Prepares a draft change'),
   get_change_proposal: t('Reads a draft'),
   list_change_proposals: t('Looks through the drafts'),

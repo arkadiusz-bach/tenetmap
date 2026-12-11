@@ -1610,6 +1610,7 @@ var readOnlyMCPTools = map[string]bool{
 	"list_projects":         true,
 	"list_project_diagrams": true,
 	"get_submap":            true,
+	"get_project_level":     true,
 	"get_rules":             true,
 	"check_change":          true,
 	"get_element_context":   true,

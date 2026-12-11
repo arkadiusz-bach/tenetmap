@@ -387,7 +387,7 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 	fetch := baseURL(url)
 	binding := t(ctx, "The project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work "+
 		"around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person "+
-		"or propose a change with MCP `propose_map_change`.")
+		"or propose a change with MCP `propose_change`.")
 	var head []string
 	switch {
 	case hasSince && since != nil:

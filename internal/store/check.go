@@ -551,7 +551,7 @@ func CheckMarkdown(ctx context.Context, result py.Dict, url string, limit int) s
 		"",
 		t(ctx, "This matches words; it does not judge compliance. Read the full text of these assumptions and check your "+
 			"plan against them: MCP `get_rules` with `ids` or `curl -s '{rules_url}'`. When the plan breaks an "+
-			"assumption, stop: ask a person or propose a change with MCP `propose_map_change`.",
+			"assumption, stop: ask a person or propose a change with MCP `propose_change`.",
 			i18n.P{"rules_url": fetch + "/api/rules?project=" + project + "&format=md&ids=" + strings.Join(ids, ",")}),
 		"",
 	}

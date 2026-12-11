@@ -333,13 +333,13 @@ Zamiast zmiennej `.mcp.json` może odczytać token poleceniem `headersHelper`: `
 
 | Narzędzie | Co zwraca lub zapisuje |
 |---|---|
-| `list_projects`, `get_project_map` | Zatwierdzone projekty i rewizje, węzły, krawędzie, zadania. Parametr `max_depth` ogranicza głębokość zagnieżdżenia. Poziom 0 oznacza węzły główne. |
+| `list_projects`, `get_project` | Zatwierdzone projekty i rewizje, węzły, krawędzie, zadania. Parametr `max_depth` ogranicza głębokość zagnieżdżenia. Poziom 0 oznacza węzły główne. |
 | `list_project_diagrams` | Katalog mapy głównej i poddiagramów projektu, ich identyfikatory, typy, rodzice i etykiety. |
-| `get_submap` | Jeden poziom zatwierdzonej mapy. Podaj `project_id`. Opcjonalny `parent_id` wskazuje węzeł, którego bezpośrednie dzieci chcesz odczytać. Domyślnie zwracany jest poziom główny. |
+| `get_project_level` | Jeden poziom zatwierdzonego projektu. Podaj `project_id`. Opcjonalny `parent_id` wskazuje węzeł, którego bezpośrednie dzieci chcesz odczytać. Domyślnie zwracany jest poziom główny. |
 | `get_rules` | Wiążące założenia projektu: zwięzły indeks, pełna treść dla `ids` (założenia, grupy albo elementy projektu, także usunięte), wyszukiwanie `query`, zmiany i usunięcia od `since_revision`. Propozycje i założenia nieaktualne są osobno w `not_binding`. Ten sam spis jako tekst daje `GET /api/rules?project=<id>&format=md`. Hooki agentów opisuje [docs/agents.pl.md](agents.pl.md). |
 | `check_change` | Wiążące założenia, których może dotyczyć opisana zmiana: dopasowanie słów z opisu, ID założeń wpisane w opis i założenia wskazanych elementów. Wynik zawiera fragmenty treści. Ten sam wynik jako tekst daje `GET /api/check?project=<id>&text=…&format=md`. Przez MCP `paths` albo `base_branch` z `target_branch` dodają `code_anchors_impact`: zasady, elementy mapy i zadania zakotwiczone w kodzie, którego dotyka zmiana, wprost albo przez importy. |
 | `get_element_context` | Element, sąsiedzi, połączenia, ścieżki węzłów nadrzędnych, założenia z wersją, przypięte zadania i pytania przy elemencie. `knowledge` dodaje notatki, strony wiki i artefakty o elemencie, jeśli jakieś są. |
-| `propose_map_change` | Wersjonowany szkic operacji, wartości przed i po zmianie oraz `review_url`. |
+| `propose_change` | Wersjonowany szkic operacji, wartości przed i po zmianie oraz `review_url`. |
 | `list_change_proposals`, `get_change_proposal` | Szkice, uwagi recenzenta i aktualne decyzje. |
 | `list_work` | Zadania projektu w kolejności ustalonej przez właściciela, bez anulowanych, chyba że prosi o nie `status`. Filtruje według `status` (jeden z ośmiu statusów), `owner`, `mine` (zadania tego agenta), `cycle` (ID iteracji albo `current` dla iteracji, która obejmuje dzisiejszy dzień i nie jest zakończona) i `milestone`. |
 | `get_task` | Jedno zadanie z przypięciami, historią i `rules_drift`, czyli założeniami zmienionymi po podjęciu pracy. `relations` wymienia zadania, które na nie czekają, powiązane i jego duplikaty, `plan` jego iterację i kamień milowy, `pull_requests` jego pull requesty na GitHubie ze stanem, wynikiem CI i recenzją, a `knowledge` notatki, strony wiki i artefakty o zadaniu, jego zadaniu nadrzędnym i jego elementach. |
@@ -369,7 +369,7 @@ Przykład zmiany istniejącej strzałki. Najpierw pobierz aktualną rewizję prz
 
 ```sh
 docker compose exec -T tenetmap mcp-client call list_projects
-docker compose exec -T tenetmap mcp-client call propose_map_change - <<'JSON'
+docker compose exec -T tenetmap mcp-client call propose_change - <<'JSON'
 {
   "project_id": "orders",
   "task_id": "t-retry",
@@ -389,12 +389,12 @@ Poprawkę składa pierwotny autor, przekazując `proposal_id`, `expected_version
 ### Odczyt poziomu i zmiana sekwencji przez MCP
 
 ```sh
-docker compose exec -T tenetmap mcp-client call get_submap '{"project_id":"orders","parent_id":"authorize"}'
+docker compose exec -T tenetmap mcp-client call get_project_level '{"project_id":"orders","parent_id":"authorize"}'
 ```
 
-W odpowiedzi `nodes` zawiera bezpośrednie dzieci, a `child_counts` podaje, ile dzieci ma każde z nich. Pole `breadcrumbs` wskazuje ścieżkę od głównego poziomu. W `edges` są przejścia między węzłami tego poziomu, a w `boundary_edges` połączenia prowadzące na inne poziomy. Aby zagnieździć mapę przez `propose_map_change`, dodaj węzły z `values.parent` ustawionym na ID rodzica. Współrzędne `x` i `y` odnoszą się do tego rodzica.
+W odpowiedzi `nodes` zawiera bezpośrednie dzieci, a `child_counts` podaje, ile dzieci ma każde z nich. Pole `breadcrumbs` wskazuje ścieżkę od głównego poziomu. W `edges` są przejścia między węzłami tego poziomu, a w `boundary_edges` połączenia prowadzące na inne poziomy. Aby zagnieździć mapę przez `propose_change`, dodaj węzły z `values.parent` ustawionym na ID rodzica. Współrzędne `x` i `y` odnoszą się do tego rodzica.
 
-Poniższa operacja do `propose_map_change` osadza sekwencję we wskazanym węźle. Lista `participants` wyznacza kolejność torów. Kolejność `messages` odpowiada kolejności komunikatów. Wartości `from` i `to` wskazują dokładne nazwy uczestników, także gdy uczestnik wysyła komunikat do siebie.
+Poniższa operacja do `propose_change` osadza sekwencję we wskazanym węźle. Lista `participants` wyznacza kolejność torów. Kolejność `messages` odpowiada kolejności komunikatów. Wartości `from` i `to` wskazują dokładne nazwy uczestników, także gdy uczestnik wysyła komunikat do siebie.
 
 ```json
 {

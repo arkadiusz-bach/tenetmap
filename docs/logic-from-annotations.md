@@ -273,7 +273,7 @@ the step is an act or a call in the lane of its element, without a line.
 
 A scenario that goes on later from another entry starts in several functions: `start=ID:2` draws the second part
 after the first, in the same lanes. The draft of an assumption (`szkic`) is so: `Server.mcp start=szkic` with
-`from agent "POST /mcp propose_map_change"` gives the agent's draft (Propose, storeVersion), and
+`from agent "POST /mcp propose_change"` gives the agent's draft (Propose, storeVersion), and
 `Server.post start=szkic:2` with `from owner "Zatwierdź; potwierdź zmianę założeń"` the owner's decision (Decide);
 the polling of the page between them is no code of the server and stays in the sequence only.
 

@@ -1,4 +1,4 @@
-// The review of a draft (TEN-125, TEN-134): the mark of a draft read on an older revision of the map, the row of a
+// The review of a draft (TEN-125, TEN-134): the mark of a draft read on an older revision of the project, the row of a
 // draft in the inbox with its link, the decision card on the draft's page, and the heading of a draft. Each rule has
 // its own test, rendered on the server as the app renders it.
 import { test } from 'node:test';
@@ -31,7 +31,7 @@ test('a draft read on an older revision is marked stale only while it waits for 
   const stale = (draft, revision = 9) => render('StaleBase', { draft, revision });
   for (const status of ['pending', 'changes_requested']) {
     const html = await stale(proposal({ status }));
-    assert.ok(html.includes('sys-draft-stale') && html.includes('Old base: revision 7, map at 9'), status + ' is marked');
+    assert.ok(html.includes('sys-draft-stale') && html.includes('Old base: revision 7, project at 9'), status + ' is marked');
   }
   for (const status of ['approved', 'rejected']) assert.equal(await stale(proposal({ status })), '', status + ' is not marked');
   assert.equal(await stale(proposal({ logic_source: [{ repo: 'a/b' }] })), '', 'a logic draft is not marked');
@@ -49,7 +49,7 @@ test('the row of a draft shows the stale chip and the trash chip from the facts 
   const plain = await render('DraftFacts', { item: draftItem({ base_revision: 7, revision: 7 }) });
   assert.ok(!plain.includes('inbox-chip stale') && !plain.includes('inbox-chip trashed'), 'nothing to mark');
   const stale = await render('DraftFacts', { item: draftItem({ base_revision: 7, revision: 9 }) });
-  assert.ok(stale.includes('inbox-chip stale') && stale.includes('Old base: revision 7, map at 9'));
+  assert.ok(stale.includes('inbox-chip stale') && stale.includes('Old base: revision 7, project at 9'));
   assert.ok(!stale.includes('inbox-chip trashed'));
   const trashed = await render('DraftFacts', { item: draftItem({ task_deleted: true }) });
   assert.ok(trashed.includes('inbox-chip trashed') && trashed.includes('Task in the trash'));

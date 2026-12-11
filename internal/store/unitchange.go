@@ -370,7 +370,7 @@ func (e *unitEdit) setProject(value any) error {
 	}
 	for _, key := range fields.Keys() {
 		if key == "assumptions" {
-			return opInvalid(e, "The assumptions of the project change only through a draft: use propose_map_change.")
+			return opInvalid(e, "The assumptions of the project change only through a draft: use propose_change.")
 		}
 		if v := fields.Value(key); v == nil {
 			project.Delete(key)
