@@ -516,6 +516,7 @@
   "Changes of a task": "Zmiany zadania",
   "Changes of the System": "Zmiany w System",
   "Changes of the symbols ({count})": "Zmiany symboli ({count})",
+  "Changes of this draft meet newer changes of the System: {elements}. Send a new version on the current System.": "Zmiany tego szkicu kolidują z nowszymi zmianami Systemu: {elements}. Wyślij nową wersję na obecnym Systemie.",
   "Changes of {tasks} over the code of {ref}": "Zmiany {tasks} wobec kodu {ref}",
   "Changes requested": "Poproszono o poprawki",
   "Changes the logic of:": "Zmienia logikę:",

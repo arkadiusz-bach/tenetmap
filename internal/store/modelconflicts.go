@@ -1,6 +1,9 @@
 package store
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 )
@@ -94,4 +97,13 @@ func mergedScenario(op, atBase, now jsonval.Dict) jsonval.Dict {
 	unit := ojson.Clone(cur).(jsonval.Dict)
 	unit.Set("logic", logic)
 	return jsonval.NewDict("op", "update", "kind", Str(op, "kind"), "id", Str(op, "id"), "values", jsonval.NewDict("unit", unit))
+}
+
+// conflictNames are the conflicts of withoutNewer for a message: each element's name with the revision that changed it.
+func conflictNames(conflicts []any) string {
+	names := make([]string, 0, len(conflicts))
+	for _, c := range Dicts(conflicts) {
+		names = append(names, fmt.Sprintf("%s (r%d)", Str(c, "label"), jsonval.IntOr(c.Value("revision"), 0)))
+	}
+	return strings.Join(names, ", ")
 }

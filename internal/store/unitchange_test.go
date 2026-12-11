@@ -358,9 +358,8 @@ func TestADraftTheMapMovedUnderIsWrittenAgainFromItsOperations(t *testing.T) {
 		t.Fatalf("two drafts of one step: %v", JSON(fast.Value("overlaps")))
 	}
 	mustApprove(t, ctx, fast)
-	if _, err := decide(ctx, slow, "rebase"); !apperr.Is(err, apperr.Conflict) || !strings.Contains(err.Error(), "k-srv-http-wiki-1") {
-		t.Fatalf("a draft of a step changed under it: %v", err)
-	}
+	back, err := decide(ctx, slow, "rebase")
+	wantSentBack(t, back, err, slow.Value("proposal").(jsonval.Dict).Value("version"), "k-srv-http-wiki-1")
 	// The author sends a new version for the step as it is now.
 	_, now := currentModel(t, ctx, id)
 	draft := slow.Value("proposal").(jsonval.Dict)
