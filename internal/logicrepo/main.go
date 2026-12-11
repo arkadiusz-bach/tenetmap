@@ -280,6 +280,16 @@ func closeMainDrafts(ctx context.Context, projectID string) error {
 	}
 }
 
+// scenarioLogics are the logic of each scenario in the plan of a project, by id.
+func scenarioLogics(data py.Dict) map[string]any {
+	out := map[string]any{}
+	units := store.ElementsToUnits(store.List(data, "nodes"), store.List(data, "edges"))
+	for _, s := range store.Dicts(store.List(units, "scenarios")) {
+		out[store.Str(s, "id")] = s.Value("logic")
+	}
+	return out
+}
+
 // planAfter is the logic a task's plan gives a scenario, nil when it gives none.
 func planAfter(d py.Dict, id string) any {
 	v, _ := store.PlanLogic(d, id)
@@ -310,10 +320,21 @@ func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) erro
 		if py.Equal(p.Value("base_revision"), revision) || len(store.PlanScenarios(p)) == 0 {
 			continue
 		}
+		// whether main's code changed a scenario of the plan: only then the task hears of it
+		touched := false
+		now := scenarioLogics(data)
+		for _, sc := range store.PlanScenarios(p) {
+			if !store.SameLogic(store.PlanBefore(p, sc), now[sc]) {
+				touched = true
+			}
+		}
 		_, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "rebase", WatchActor, "", false)
 		short := store.Str(p, "id")
 		if len(short) > 8 {
 			short = short[:8]
+		}
+		if err == nil && !touched {
+			continue
 		}
 		if err == nil {
 			text := i18n.T(ctx, "The draft of the plan {draft} was written again on the System after main's new code by "+
