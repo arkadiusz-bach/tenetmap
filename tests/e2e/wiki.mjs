@@ -16,7 +16,7 @@ try {
   const entry = page.getByRole('button', { name: /README\.md/ });
   await entry.click();
   await page.getByRole('article').getByText('Welcome to the wiki.').waitFor();
-  await page.locator('.at-subbar').getByRole('button', { name: 'Wiki', exact: true }).click();
+  await page.locator('.at-subbar').getByRole('button', { name: 'Repository docs', exact: true }).click();
   await entry.waitFor();
 } finally {
   await browser.close();
