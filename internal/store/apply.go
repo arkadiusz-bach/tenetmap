@@ -404,7 +404,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 			return nil, invalid(ctx, "Fields not allowed for {kind}.", i18n.P{"kind": kind})
 		}
 		if kind == "task" && action != "update" {
-			return nil, invalid(ctx, "On the map you can only change the anchors of an existing task.")
+			return nil, invalid(ctx, "A draft can only change the anchors of an existing task.")
 		}
 		if action == "add" {
 			if Has(table, key) {

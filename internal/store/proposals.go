@@ -349,7 +349,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			projectName = old.Value("project_name")
 			number = py.IntOr(old.Value("version"), 0) + 1
 		}
-		// @logic act "Wczytaj mapę" s=5 only=szkic
+		// @logic act "Wczytaj projekt" s=5 only=szkic
 		data, err := base(tx, projectID, projectName)
 		if err != nil {
 			return err
@@ -361,9 +361,9 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 				return err
 			}
 			operations, fields, baseRevision = built, more, data.Value("revision")
-		} else if !py.Equal(data.Value("revision"), baseNumber) { // @logic if "mapa nowsza niż base_revision?" v="Mapa nowsza" only=szkic
-			// @logic end err "conflict: mapa jest już na nowszej rewizji" s=25,26
-			return conflict(ctx, "The map is already at revision {revision}. Get the current map and compare the changes.",
+		} else if !py.Equal(data.Value("revision"), baseNumber) { // @logic if "projekt nowszy niż base_revision?" v="Mapa nowsza" only=szkic
+			// @logic end err "conflict: projekt jest już na nowszej rewizji" s=25,26
+			return conflict(ctx, "The project is already at revision {revision}. Read the current project and compare the changes.",
 				i18n.P{"revision": data.Value("revision")})
 		}
 		task, err := draftTask(ctx, data, py.IntOr(data.Value("revision"), 0), opts, previous)
@@ -504,7 +504,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 				return err
 			}
 			if py.Equal(item.Value("base_revision"), int64(0)) && !py.Equal(data.Value("revision"), int64(0)) {
-				return conflict(ctx, "The ID of the new map is already taken. Create the draft with another ID.")
+				return conflict(ctx, "The ID of the new project is already taken. Create the draft with another ID.")
 			}
 			if item.Value("status") != "pending" {
 				return conflict(ctx, "The author has to send a revised draft first.")
@@ -569,14 +569,14 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			// A task's logic from its branch is approved for the merge: the plan takes it from main's code after the
 			// merge, so approving it changes nothing now (assumption z-plan-z-zadania).
 			if !TaskLogic(item) {
-				// @logic act "Wczytaj mapę"
+				// @logic act "Wczytaj projekt"
 				data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
 				if err != nil {
 					return err
 				}
-				// @logic if "mapa zmieniła się od base_revision?" v="Mapa zmieniona"
+				// @logic if "projekt zmienił się od base_revision?" v="Mapa zmieniona"
 				if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
-					// @logic end err "conflict: mapa się zmieniła, odśwież porównanie" s=29,30
+					// @logic end err "conflict: projekt się zmienił, odśwież porównanie" s=29,30
 					return conflict(ctx, "The System has changed since the draft. Refresh the comparison before you approve.")
 				}
 				// @logic act "Zastosuj operacje" s=18
@@ -598,7 +598,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 				// @logic act "Historia: approved"
 				History(data, "approved", reviewer, "proposal_id", key, "version", version, "author", item.Value("author"),
 					"reviewer", reviewer, "reason", item.Value("reason"), "changes", changes, "rule_changes", summary)
-				// @logic act "Zapisz mapę" s=19
+				// @logic act "Zapisz projekt" s=19
 				if err := Save(tx, data); err != nil {
 					return err
 				}

@@ -102,7 +102,7 @@ func IsAssumptionCollection(node py.Dict) bool {
 }
 
 func diagramDirectory(ctx context.Context, project py.Dict) py.Dict {
-	diagrams := []any{py.NewDict("id", nil, "label", t(ctx, "Main map"), "kind", "flow", "parent_id", nil,
+	diagrams := []any{py.NewDict("id", nil, "label", t(ctx, "Main diagram"), "kind", "flow", "parent_id", nil,
 		"tags", []any{}, "actors", []any{})}
 	parents := map[any]bool{}
 	for _, node := range Dicts(List(project, "nodes")) {

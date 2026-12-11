@@ -54,8 +54,8 @@ export function DraftMarks({ draft }) {
   return (
     <>
       {staleBase(draft) && (
-        <span className="inbox-chip stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
-          <TriangleAlert size={12} aria-hidden="true" /> {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision: draft.revision })}
+        <span className="inbox-chip stale" title={t('The project changed since the draft was written: approving it may meet a conflict.')}>
+          <TriangleAlert size={12} aria-hidden="true" /> {t('Old base: revision {base}, project at {revision}', { base: draft.base_revision, revision: draft.revision })}
         </span>
       )}
       {draft.task_deleted && (

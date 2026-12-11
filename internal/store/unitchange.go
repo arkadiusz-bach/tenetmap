@@ -370,7 +370,7 @@ func (e *unitEdit) setProject(value any) error {
 	}
 	for _, key := range fields.Keys() {
 		if key == "assumptions" {
-			return opInvalid(e, "The assumptions of the project live on the map: change them with propose_map_change.")
+			return opInvalid(e, "The assumptions of the project change only through a draft: use propose_map_change.")
 		}
 		if v := fields.Value(key); v == nil {
 			project.Delete(key)
@@ -933,11 +933,11 @@ func unitChangeOperations(ctx context.Context, data py.Dict, operations any, sin
 	}
 	model := ElementsToUnits(List(data, "nodes"), List(data, "edges"))
 	if model == nil {
-		return nil, nil, nil, invalid(ctx, "This project has no System in its map yet: send the whole model with put_units first.")
+		return nil, nil, nil, invalid(ctx, "This project has no System yet: send the whole model with put_units first.")
 	}
 	current := py.IntOr(data.Value("revision"), 0)
 	if since > current {
-		return nil, nil, nil, invalid(ctx, "The map is at revision {revision}; expected_revision {expected} is newer than that.",
+		return nil, nil, nil, invalid(ctx, "The project is at revision {revision}; expected_revision {expected} is newer than that.",
 			i18n.P{"revision": current, "expected": since})
 	}
 	recent := changesAfter(data, since)
@@ -1010,7 +1010,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	}
 	var assigned, kept []any
 	var count int
-	// @logic call "Propose(Build: operacje z bieżącej mapy)" -> Propose into=none s=24,25
+	// @logic call "Propose(Build: operacje z bieżącego projektu)" -> Propose into=none s=24,25
 	draft, err := Propose(ctx, projectID, since, nil, actor, c.Reason, ProposeArgs{ProposalID: c.ProposalID,
 		ExpectedVersion: c.ExpectedVersion, UI: c.UI, TaskID: c.TaskID, NeedTask: c.NeedTask, Title: c.Title,
 		Build: func(data py.Dict) ([]any, py.Dict, error) {

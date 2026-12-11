@@ -335,7 +335,7 @@ func printTask(out *ojson.Object) {
 		fmt.Println(tr("Pull requests: {count}", P{"count": n}))
 	}
 	if n := len(list(out.Value("drafts"))); n > 0 {
-		fmt.Println(tr("Drafts of the map: {count}", P{"count": n}))
+		fmt.Println(tr("Drafts of the project: {count}", P{"count": n}))
 	}
 }
 

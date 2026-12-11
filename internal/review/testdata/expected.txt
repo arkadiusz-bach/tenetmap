@@ -1719,7 +1719,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
