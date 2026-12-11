@@ -173,11 +173,16 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 		}
 		// the newest plan of each task for this scenario, oldest first, each on the plans made before it
 		code := ojson.Clone(m.Value("logic"))
-		cur, folds := store.FoldPlans(code, pinned, id)
+		cur, folds := store.FoldPlans(code, pinned, id, func(task string) bool {
+			return store.CodeLanded(ctx, data, all, task, id, code)
+		})
 		if len(folds) == 0 {
 			continue
 		}
 		for _, f := range folds {
+			if f.Landed {
+				continue
+			}
 			if len(f.Conflicts) > 0 {
 				holds = append(holds, planHold{proposal: f.Proposal, scenario: id, steps: []store.TaskConflict{{
 					Task: py.Str(f.Proposal.Value("task_id")), Scenario: id, ScenarioLabel: scenarioName(plan, id), Steps: f.Conflicts, Main: true}}})

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"regexp"
 	"strconv"
 	"strings"
@@ -24,12 +25,14 @@ type PlanFold struct {
 	After     any
 	Conflicts []LogicTouch
 	Moved     bool
+	Landed    bool
 	Next      any
 }
 
 // FoldPlans lays the plans of a scenario on its code, the newest plan of each task, oldest first. pinned is newest
-// first, as Proposals lists them. The answer is the logic with every plan that fits, and each plan's fold.
-func FoldPlans(code any, pinned []py.Dict, scenario string) (any, []PlanFold) {
+// first, as Proposals lists them. The answer is the logic with every plan that fits, and each plan's fold. A plan of
+// a task whose code is main's code now (landed: its branch is merged) is neither laid nor held: main has it.
+func FoldPlans(code any, pinned []py.Dict, scenario string, landed func(task string) bool) (any, []PlanFold) {
 	var plans []py.Dict
 	seen := map[string]bool{}
 	for _, d := range pinned {
@@ -43,6 +46,10 @@ func FoldPlans(code any, pinned []py.Dict, scenario string) (any, []PlanFold) {
 	cur := ojson.Clone(code)
 	var out []PlanFold
 	for _, d := range plans {
+		if landed != nil && landed(py.Str(d.Value("task_id"))) {
+			out = append(out, PlanFold{Proposal: d, Landed: true})
+			continue
+		}
 		before := PlanBefore(d, scenario)
 		after, _ := PlanLogic(d, scenario)
 		next, conflicts := MergeLogic(before, after, cur)
@@ -166,4 +173,20 @@ func TouchesOnto(onto, before, after any) map[string]LogicTouch {
 		out[key] = t
 	}
 	return out
+}
+
+// CodeLanded is whether the newest logic of a task's branch for a scenario is the logic of main's code now: the
+// branch is merged, and main's change in its steps is the task's own.
+func CodeLanded(ctx context.Context, data py.Dict, all []any, task, scenario string, code any) bool {
+	if code == nil {
+		return false
+	}
+	for _, p := range Dicts(all) {
+		if !liveCode(ctx, data, p) || py.Str(p.Value("task_id")) != task {
+			continue
+		}
+		after, ok := PlanLogic(p, scenario)
+		return ok && SameLogic(after, code)
+	}
+	return false
 }

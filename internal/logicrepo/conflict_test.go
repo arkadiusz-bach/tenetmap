@@ -148,7 +148,15 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 		t.Fatalf("the moved plan shows a conflict: %s", store.JSON(far))
 	}
 	// the code of the held task waits: its draft cannot be approved until the plan is built again
-	f.add("anna/sklep", "claude/near", sha('f'), tarball(t, dirEntries(t, shopCode, "anna-sklep-fff", edit)))
+	own := func(path, text string) string {
+		text = edit(path, text)
+		if path != "api/orders/service.go" {
+			return text
+		}
+		at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+		return text[:at] + "\t// @logic act \"Zaplanowany limit\"\n\t_ = 1\n" + text[at:]
+	}
+	f.add("anna/sklep", "claude/near", sha('f'), tarball(t, dirEntries(t, shopCode, "anna-sklep-fff", own)))
 	out, err := Generate(ctx, Request{ProjectID: id, TaskID: near.Value("id"), Actor: "Claude"}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -445,5 +453,66 @@ func TestBranchesCountFromTheirBase(t *testing.T) {
 	entry, _ := work.Value("tasks").(py.Dict).Value(py.Str(a.Value("id"))).(py.Dict)
 	if entry == nil || store.JSON(entry.Value("scenarios")) == "[]" {
 		t.Fatalf("the merged branch lost its change: %s", store.JSON(work))
+	}
+}
+
+// The merge of a task's own branch is no conflict with its plan, even where the code says a step otherwise than the
+// plan drew it: main's change is the task's own, so the plan is not held and the task's drafts do not wait (TEN-103).
+func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
+	ctx, id, f := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	task, err := store.CreateTask(ctx, id, nil, "Rabat", "Claude", store.NewTask{RequestID: "r-own",
+		Anchors: []any{store.SystemRoot}, Code: store.CodeGiven{Branch: "claude/own"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	units, _ := store.Units(ctx, id)
+	plan := store.CopyDict(units.Value("units").(py.Dict))
+	for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+		if store.Str(sc, "id") == "zamowienie" {
+			logic := sc.Value("logic").(py.Dict)
+			nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", py.NewDict("t", "act", "l", "Policz rabat"))
+			logic.Set("nodes", nodes)
+		}
+	}
+	answer, err := store.ProposeUnits(ctx, id, plan, "Claude", "Plan", units.Value("revision"), false,
+		store.ProposeArgs{TaskID: task.Value("id"), NeedTask: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := answer.Value("proposal").(py.Dict)
+	if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
+		t.Fatal(err)
+	}
+	// the code names the step otherwise than the plan
+	edit := func(path, text string) string {
+		if path != "api/orders/service.go" {
+			return text
+		}
+		at := strings.Index(text, "\t// @logic call \"Wczytaj koszyk\"")
+		return text[:at] + "\t// @logic act \"Policz rabat z kuponu\"\n\t_ = 0\n" + text[at:]
+	}
+	f.add("anna/sklep", "claude/own", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
+	out, err := Generate(ctx, Request{ProjectID: id, TaskID: task.Value("id"), Actor: "Claude"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _ := out.Value("proposal").(py.Dict)
+	// the branch is merged: main is the branch's code
+	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	work, _ := store.ProjectConflicts(ctx, id)
+	if strings.Contains(store.JSON(work), `"main":true`) {
+		t.Fatalf("a merged task conflicts with its own code: %s", store.JSON(work))
+	}
+	if code != nil {
+		if _, err := store.Decide(ctx, code.Value("id"), code.Value("version"), "approve", "Owner", "", true); err != nil &&
+			strings.Contains(err.Error(), "Conflict with main") {
+			t.Fatalf("the merged task's code waits: %v", err)
+		}
 	}
 }

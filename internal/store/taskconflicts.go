@@ -238,7 +238,9 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 				if !has || now == nil {
 					continue
 				}
-				_, folds := FoldPlans(now, pinned, scenario)
+				_, folds := FoldPlans(now, pinned, scenario, func(task string) bool {
+					return CodeLanded(ctx, data, all, task, scenario, now)
+				})
 				for _, f := range folds {
 					if len(f.Conflicts) > 0 {
 						out = append(out, TaskConflict{Task: py.Str(f.Proposal.Value("task_id")), Scenario: scenario,
