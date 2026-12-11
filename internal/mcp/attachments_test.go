@@ -6,6 +6,7 @@ package mcp
 import (
 	"context"
 	"encoding/base64"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,4 +115,23 @@ func toolBlocks(t *testing.T, ctx context.Context, name string, pairs ...any) ([
 		out = append(out, jsonval.Str(b.(jsonval.Dict).Value("text")))
 	}
 	return out, jsonval.Truthy(result.Value("isError"))
+}
+
+// Agents are told to show a problem of the interface with a screenshot (TEN-156): the tools they write with, and the
+// instructions of the repository in both languages, name add_attachment.
+func TestAgentsAreToldToAttachScreenshots(t *testing.T) {
+	for _, name := range []string{"comment_task", "record_result"} {
+		if !strings.Contains(jsonval.Str(byName[name].Value("description")), "add_attachment") {
+			t.Errorf("the description of %s does not point to add_attachment for screenshots", name)
+		}
+	}
+	for _, file := range []string{"AGENTS.md", "AGENTS.pl.md"} {
+		text, err := os.ReadFile(filepath.Join("..", "..", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(text), "add_attachment") {
+			t.Errorf("%s does not tell agents to attach a screenshot with add_attachment", file)
+		}
+	}
 }
