@@ -240,8 +240,10 @@ export default function MarkdownEditor({ value, onChange, onSubmit, placeholder,
         const node = String(attachment.mime || '').startsWith('image/')
           ? { type: 'image', attrs: { src: attachment.url, alt: attachment.name } }
           : { type: 'text', text: attachment.name, marks: [{ type: 'link', attrs: { href: attachment.url } }] };
-        editor.chain().focus().insertContentAt(where, [node, { type: 'text', text: ' ' }]).run();
-        at = Math.min(where + 2, editor.state.doc.content.size);
+        // A space on each side keeps the file apart from the words around it.
+        const lead = /\S/.test(editor.state.doc.textBetween(Math.max(0, where - 1), where)) ? [{ type: 'text', text: ' ' }] : [];
+        editor.chain().focus().insertContentAt(where, [...lead, node, { type: 'text', text: ' ' }]).run();
+        at = Math.min(where + lead.length + 2, editor.state.doc.content.size);
       }, (err) => setRefusal(t('{name} was not attached: {reason}', { name, reason: err.message }))).finally(done);
     }
   } : null;

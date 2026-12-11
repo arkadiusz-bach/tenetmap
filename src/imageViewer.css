@@ -44,3 +44,10 @@
   background: var(--surface);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
+.img-viewer-bar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  text-decoration: none;
+}
