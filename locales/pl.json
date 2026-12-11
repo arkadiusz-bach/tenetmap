@@ -259,6 +259,7 @@
   "Agents ready: {ready} of {total}": "Gotowi agenci: {ready} z {total}",
   "Agents save tasks over MCP, for example when you ask them in a terminal. Here you see who works on what, and results wait for your decision.": "Zadania zapisują agenci przez MCP, na przykład na Twoją prośbę w terminalu. Tu widać, kto nad czym pracuje, a wyniki czekają na Twoją decyzję.",
   "Agents that work on tasks do not use these sign-ins: they connect over MCP with their own login, see the Members page.": "Agenci pracujący nad zadaniami nie korzystają z tych logowań: łączą się przez MCP z własnym logowaniem, zobacz stronę Uczestnicy.",
+  "Agents will get the new version of the assumptions.": "Agenci dostaną nową wersję założeń.",
   "All": "Wszystkie",
   "All assumptions": "Wszystkie założenia",
   "All categories": "Wszystkie kategorie",
@@ -1125,7 +1126,11 @@
   "How to create a token that can only read": "Jak utworzyć token tylko do odczytu",
   "Hypotheses": "Hipotezy",
   "Hypothesis": "Hipoteza",
-  "I understand that approval changes the binding assumptions ({count}). Agents will get the new version.": "Rozumiem, że zatwierdzenie zmienia obowiązujące założenia ({count}). Agenci dostaną nową wersję.",
+  "I understand: it changes {count} binding assumption": {
+    "few": "Rozumiem: zmienia {count} obowiązujące założenia",
+    "many": "Rozumiem: zmienia {count} obowiązujących założeń",
+    "one": "Rozumiem: zmienia {count} obowiązujące założenie"
+  },
   "ID": "ID",
   "ID of the rule / element / task": "ID reguły / elementu / zadania",
   "ID {id} already belongs to another member.": "ID {id} należy już do innego uczestnika.",
@@ -2879,6 +2884,7 @@
   "Write the answer": "Napisz odpowiedź",
   "Write the assumptions, the System and the tasks to docs/export of the project repository, or download them as a zip": "Zapisz założenia, System i zadania w docs/export repozytorium projektu albo pobierz je jako zip",
   "Write the content of a sequence diagram in its field sequence. Move its nodes to a flow diagram.": "Treść diagramu sekwencji zapisz w polu sequence. Przenieś jego węzły do diagramu przepływu.",
+  "Write the feedback for the author first.": "Najpierw wpisz uwagi dla autora.",
   "Write the result the task closes with.": "Wpisz wynik, z którym zamykasz zadanie.",
   "Write the text of the page.": "Napisz tekst strony.",
   "Write what needs to change.": "Napisz, co trzeba poprawić.",

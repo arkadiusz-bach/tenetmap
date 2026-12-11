@@ -1701,9 +1701,12 @@ export function DraftDecision({ pid, data, draft, setDraft, held = false }) {
       setBusy(false);
     }
   };
+  // A compact card under the changes: the state and the version, the feedback, then the actions in one row with the
+  // main one first and rejecting set apart.
   return (
     <section className="sys-draft-decide" aria-label={t('Decision on the draft')}>
-      <div className="sys-sec"><h2>{t('Decision')}</h2>
+      <div className="sys-decide-head">
+        <h3>{t('Decision')}</h3>
         <span className={'sys-status s-' + p.status}>{STATUS_NAMES[p.status] || p.status}</span>
         {p.versions?.length > 1 && (
           <select aria-label={t('Version')} value={p.version}
@@ -1712,48 +1715,50 @@ export function DraftDecision({ pid, data, draft, setDraft, held = false }) {
           </select>
         )}
       </div>
+      {open && pending && !outdated && rules > 0 && (
+        <label className="sys-draft-confirm" title={t('Agents will get the new version of the assumptions.')}>
+          <input type="checkbox" checked={confirm} onChange={(ev) => setConfirm(ev.target.checked)} />
+          <span>
+            {tn('I understand: it changes {count} binding assumption', 'I understand: it changes {count} binding assumptions', rules)}
+            <small>{t('Agents will get the new version of the assumptions.')}</small>
+          </span>
+        </label>
+      )}
+      {open && pending && (
+        <textarea className="sys-draft-feedback" rows={2} value={feedback} placeholder={t('Feedback for the author…')}
+          aria-label={t('Feedback for the author')} onChange={(ev) => setFeedback(ev.target.value)} />
+      )}
       {open && (
-        <div className="sys-draftbar-row">
+        <div className="sys-decide-actions">
           {!pending ? null : outdated ? (
-            <button type="button" className="btn small" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current System')}</button>
+            <button type="button" className="btn small primary" disabled={busy} onClick={() => decide('rebase')}>{t('Compare with the current System')}</button>
           ) : (
-            <>
-              {rules > 0 && (
-                <label className="sys-draft-confirm">
-                  <input type="checkbox" checked={confirm} onChange={(ev) => setConfirm(ev.target.checked)} />
-                  {t('I understand that approval changes the binding assumptions ({count}). Agents will get the new version.', { count: rules })}
-                </label>
-              )}
-              <button type="button" className="btn small primary" disabled={busy || held || (rules > 0 && !confirm)}
-                title={held ? t('Approve waits until the task builds its plan again: the conflict is described above.') : undefined}
-                onClick={() => decide('approve')}>
-                <Check size={14} /> {t('Approve version {version}', { version: p.version })}
-              </button>
-            </>
+            <button type="button" className="btn small primary" disabled={busy || held || (rules > 0 && !confirm)}
+              title={held ? t('Approve waits until the task builds its plan again: the conflict is described above.') : undefined}
+              onClick={() => decide('approve')}>
+              <Check size={14} /> {t('Approve version {version}', { version: p.version })}
+            </button>
           )}
           {pending && (
-            <>
-              <input className="sys-draft-feedback" value={feedback} placeholder={t('Feedback for the author…')}
-                aria-label={t('Feedback for the author')} onChange={(ev) => setFeedback(ev.target.value)} />
-              <button type="button" className="btn small" disabled={busy || !feedback.trim()} onClick={() => decide('request_changes')}>
-                {t('Request changes')}
-              </button>
-            </>
+            <button type="button" className="btn small" disabled={busy || !feedback.trim()}
+              title={feedback.trim() ? undefined : t('Write the feedback for the author first.')} onClick={() => decide('request_changes')}>
+              {t('Request changes')}
+            </button>
           )}
-          <button type="button" className="btn small danger" disabled={busy} onClick={() => decide('reject')}>{t('Reject the draft')}</button>
+          <button type="button" className="sys-decide-reject" disabled={busy} onClick={() => decide('reject')}>{t('Reject the draft')}</button>
         </div>
       )}
-      {!latest && <div className="sys-draftbar-row sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
+      {!latest && <div className="sys-draft-meta">{t('An older version: only the newest can be decided.')}</div>}
       {latest && !open && p.review?.at && (
-        <div className="sys-draftbar-row sys-draft-meta" role="status">
+        <div className="sys-draft-meta" role="status">
           {t('Decided: {status} by {reviewer} on {time}{revision}. Read only.', {
             status: (STATUS_NAMES[p.status] || p.status).toLocaleLowerCase(), reviewer: p.review.reviewer || '—',
             time: new Date(p.review.at).toLocaleString(), revision: p.review.revision ? ' · ' + t('revision {revision}', { revision: p.review.revision }) : '',
           })}
         </div>
       )}
-      {p.feedback && <div className="sys-draftbar-row sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
-      {error && <div className="sys-draftbar-row sys-err">{error}</div>}
+      {p.feedback && <div className="sys-draft-meta">{t('Feedback: {text}', { text: p.feedback })}</div>}
+      {error && <div className="sys-err">{error}</div>}
     </section>
   );
 }
@@ -1890,12 +1895,23 @@ const OWN_VIEWS = new Set(['logic', 'parts', 'steps', 'parent']);
 function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
   const nameOf = draftNames(ix, changes);
+  const linesOf = (c) => (c.change === 'changed' ? changeLines(c) : []);
+  // A field of many lines gets the whole width of the table in a row of its own under the element (TEN-86), so the
+  // old and the new text side by side are not squeezed next to the element's name.
+  const wideOf = (lines) => lines.some((l) => !OWN_VIEWS.has(l.field) && isWideField(l.before, l.after));
+  // when every change shows its diff in such a row, the columns Before and After would stay empty: the table drops them
+  const columns = changes.every((c) => wideOf(linesOf(c))) ? 3 : 5;
   return (
     <table className="sys-table sys-changes">
-      <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th><th>{t('Before')}</th><th>{t('After')}</th></tr></thead>
+      <thead>
+        <tr>
+          <th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th>
+          {columns === 5 && <><th>{t('Before')}</th><th>{t('After')}</th></>}
+        </tr>
+      </thead>
       <tbody>
         {changes.map((c) => {
-          const lines = c.change === 'changed' ? changeLines(c) : [];
+          const lines = linesOf(c);
           // An assumption of the project opens in its own panel on the Assumptions page.
           const rule = c.type === 'assumption' && c.change !== 'removed';
           const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
@@ -1915,23 +1931,22 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
               ))}
             </dl>
           );
-          // A field of many lines gets the whole width of the table in a row of its own under the element (TEN-86), so the
-          // old and the new text side by side are not squeezed next to the element's name.
-          const wide = lines.some((l) => !OWN_VIEWS.has(l.field) && isWideField(l.before, l.after));
+          const wide = wideOf(lines);
           return (
             <React.Fragment key={c.kind + c.address}>
               <tr className={'d-row d-' + c.change + (pick ? ' clk' : '') + (wide ? ' d-has-wide' : '')} onClick={() => pick && pick()}>
                 <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
                 <td>{changeKind(c)}</td>
                 <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
+                {wide ? columns === 5 && <td colSpan={2} /> : (
                 <td colSpan={lines.length ? 2 : 1}>
-                  {wide ? <span className="sys-where">{lines.map((l) => l.field).join(', ')}</span>
-                    : lines.length ? diff
+                  {lines.length ? diff
                     : c.change === 'removed' ? <WholeValue side="removed" title={c.before?.label} place={draftPlace(ix, c, nameOf)} text={c.before?.description} /> : '—'}
                 </td>
+                )}
                 {!lines.length && <td>{c.change === 'added' ? <WholeValue side="added" title={c.after?.label} place={draftPlace(ix, c, nameOf)} text={c.after?.description} /> : '—'}</td>}
               </tr>
-              {wide && <tr className={'d-row-wide d-' + c.change}><td colSpan={5}>{diff}</td></tr>}
+              {wide && <tr className={'d-row-wide d-' + c.change}><td colSpan={columns}>{diff}</td></tr>}
             </React.Fragment>
           );
         })}
