@@ -6,7 +6,7 @@ Tenetmap is planned and built in Tenetmap: the project `tenetmap` holds its Syst
 
 ## Where the context is
 
-1. **Your Tenetmap, over MCP.** Load the example once (`examples/README.md`), then `tenetmap connect --project tenetmap` in this checkout. Use `get_rules` for the binding assumptions, `get_units` with `outline: true`, `list_units` and `get_unit` for the System, `list_work` and `get_task` for the tasks, and `check_change` before a change. Propose changes of the map as drafts (`propose_unit_change` for elements of the System); a person approves them.
+1. **Your Tenetmap, over MCP.** Load the example once (`examples/README.md`), then `tenetmap connect --project tenetmap` in this checkout. Use `get_rules` for the binding assumptions, `get_units` with `outline: true`, `list_units` and `get_unit` for the System, `list_work` and `get_task` for the tasks, and `check_change` before a change. Propose changes of the project as drafts (`propose_unit_change` for elements of the System); a person approves them.
 2. **Without Tenetmap, the files.** `examples/tenetmap/` is a read-only copy: `assumptions.md` first (status *accepted* binds the work), then `tasks.md` and the file of a task, and `system.md` with `system/` (diagrams of the services, exchanges and functions), `map.md` or `project.json` for the System. The first line of its `README.md` gives the revision; the copy can be older than the code.
 
 ## Rules of the repository
@@ -17,4 +17,4 @@ Tenetmap is planned and built in Tenetmap: the project `tenetmap` holds its Syst
 - Documentation is in English, with Polish versions beside it (`*.pl.md`).
 - A change of the interface goes to the preview first: `sh scripts/podglad.sh <branch>` runs it on http://127.0.0.1:8790 with a fresh copy of the data, and `sh scripts/podglad_porownanie.sh CONFIG.json` makes the page that compares it with the running app (http://127.0.0.1:8791). It is deployed on 8765 only after the owner accepts it. Changes without a visible effect (backend, tests) need no preview.
 
-[docs/agents.md](docs/agents.md) explains how agents get the assumptions from the map, and [docs/decisions.md](docs/decisions.md) the decisions about scope and interface.
+[docs/agents.md](docs/agents.md) explains how agents get the assumptions from the project, and [docs/decisions.md](docs/decisions.md) the decisions about scope and interface.

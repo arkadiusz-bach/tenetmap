@@ -36,10 +36,10 @@ const (
 	serverName = "tenetmap"   // the MCP server's name in client configs
 	configName = "tenetmap"   // ~/.config/tenetmap/headers/ holds the token files
 	tomlMark   = "# Tenetmap: the MCP server of the project map (tenetmap connect)"
-	// The hook prints this when the map does not answer. It goes inside single quotes in a shell command.
-	unavailable = "The Tenetmap project map ({server}) is unavailable, so the binding rules of the project were not loaded. " +
-		"Before changing code, ask the human to start Tenetmap or to confirm that you may work without the map."
-	hooksDescription = "Tenetmap: the binding rules of the project from the map at session start and their " +
+	// The hook prints this when Tenetmap does not answer. It goes inside single quotes in a shell command.
+	unavailable = "Tenetmap ({server}) is unavailable, so the binding rules of the project were not loaded. " +
+		"Before changing code, ask the human to start Tenetmap or to confirm that you may work without it."
+	hooksDescription = "Tenetmap: the binding rules of the project at session start and their " +
 		"changes before each prompt."
 )
 

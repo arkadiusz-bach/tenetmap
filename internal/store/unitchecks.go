@@ -226,7 +226,7 @@ func notAList(ctx context.Context, element, key string, value any) error {
 		shown = jsonval.Slice(shown, 0, 80) + "…"
 	}
 	return invalid(ctx, "The list {key} of {element} is {value}; send a list. A key you leave out keeps the list the "+
-		"map has, and an empty list removes what it holds.", i18n.P{"key": key, "element": element, "value": shown})
+		"project has, and an empty list removes what it holds.", i18n.P{"key": key, "element": element, "value": shown})
 }
 
 // checkUnitLists: the lists of an element that the server reads itself are lists, and the elements below an element

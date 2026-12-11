@@ -230,7 +230,7 @@ func scenarioMessages(units jsonval.Dict, scenario jsonval.Dict) []message {
 // systemOverview is system.md: the services, the exchanges between them and every exchange step by step.
 func systemOverview(project jsonval.Dict, units jsonval.Dict) string {
 	lines := []string{"# System of " + jsonval.Str(project.Value("name")), "",
-		"The model of the project by services, at map revision " + jsonval.Str(project.Value("revision")) + ": the services " +
+		"The model of the project by services, at project revision " + jsonval.Str(project.Value("revision")) + ": the services " +
 			"of the code and what flows between them, then each exchange step by step. A program links to the page of " +
 			"its functions. GitHub draws the diagrams; the tables say the same.", "",
 		"## Architecture", ""}

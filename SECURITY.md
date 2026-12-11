@@ -9,9 +9,9 @@ Tenetmap in versions 0.x is a local app for one person. This document describes 
 | Who | How they connect | What they can do |
 |---|---|---|
 | The owner | A browser on the same computer, without sign-in | Everything: approves drafts, accepts the results of tasks, manages agent connections, exports and imports projects |
-| An agent over MCP | `POST /mcp` with a token in the `Authorization: Bearer` header | Reads maps and assumptions, proposes drafts, creates and claims tasks, reports results and asks questions. It does not approve drafts or results. A connection limited to one project sees only that project |
-| The session hooks of Claude Code and Codex | `curl` from the repository to `/api/hook/…` | Get the summary of the project's assumptions and record which revision of the map the session saw |
-| The assistant in the app's panel | Claude Code or Codex started by the server, with the panel's token | The same as an agent over MCP. It works without a shell, and its changes of the map wait for the owner's approval |
+| An agent over MCP | `POST /mcp` with a token in the `Authorization: Bearer` header | Reads projects and assumptions, proposes drafts, creates and claims tasks, reports results and asks questions. It does not approve drafts or results. A connection limited to one project sees only that project |
+| The session hooks of Claude Code and Codex | `curl` from the repository to `/api/hook/…` | Get the summary of the project's assumptions and record which revision of the project the session saw |
+| The assistant in the app's panel | Claude Code or Codex started by the server, with the panel's token | The same as an agent over MCP. It works without a shell, and its changes of the project wait for the owner's approval |
 
 ## Safeguards
 
@@ -30,8 +30,8 @@ Tenetmap in versions 0.x is a local app for one person. This document describes 
 - **Access to the port gives the owner's rights.** The interface has no sign-in. Do not expose the port on a network, through a tunnel or behind a reverse proxy. A team mode with sign-in and TLS is in the [roadmap](docs/roadmap.md).
 - **An agent with a shell on the same computer can pose as the owner.** The `Host` and `Origin` headers protect against pages in the browser, but a local process can set them freely, e.g. with `curl`. An agent that deliberately goes around MCP could therefore approve its own draft. Approval by a person protects against agents' mistakes, not against an agent that acts against its instructions. A sandbox in which the agent's shell commands have no network access limits the risk. Codex in `workspace-write` mode turns the network off for commands by default, and Claude Code has a sandbox mode with a list of allowed addresses. The hooks and the MCP connection are run by the client itself, not by the agent's commands. After turning on a sandbox, check with `tenetmap doctor` that they still reach the map.
 - **Processes of the same user** can read the token files, the database and copies of exports.
-- **The content of the map reaches the models.** Agents get the assumptions and the elements of the map as context, so they reach the provider of the model the agent uses. Do not write passwords or keys on the map.
-- **An export file** contains the whole content of the project with its history and drafts. Keep it as safe as the map itself.
+- **The content of the project reaches the models.** Agents get the assumptions and the elements of the project as context, so they reach the provider of the model the agent uses. Do not write passwords or keys in the project.
+- **An export file** contains the whole content of the project with its history and drafts. Keep it as safe as the project itself.
 - **The GitHub token is kept as it is.** The app needs the token itself to ask GitHub, so the database holds it in plain text, unlike the agent tokens. Processes of the same user and copies of the database can read it. Give the app a token that can only read: a fine-grained token limited to the repositories of the project, with the read-only permissions Pull requests, Commit statuses and Actions. Replacing or removing the token in the settings, or deleting the project, overwrites it in the database file. Copies of the database made before that still hold it, so revoke the token on GitHub as well when it must stop working.
 
 ## Artifacts, the repository and the knowledge of agents

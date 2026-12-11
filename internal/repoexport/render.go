@@ -386,8 +386,8 @@ func readme(data jsonval.Dict, tasks []jsonval.Dict) string {
 	lines := []string{
 		"# " + name + ": project export",
 		"",
-		"An export of the Tenetmap project `" + id + "` at map revision " + revision + changed + ". " +
-			"The map in Tenetmap is the source of truth: change the project there and export it again " +
+		"An export of the Tenetmap project `" + id + "` at revision " + revision + changed + ". " +
+			"The project in Tenetmap is the source of truth: change it there and export it again " +
 			"with `tenetmap export --project " + id + " --md " + Directory + "` or **Export** in the project menu. " +
 			"Do not edit these files by hand. The export is handed over as a zip or a directory outside git: " +
 			"keep `" + Directory + "/` in `.gitignore`, so the project's data does not enter the repository's history.",
@@ -396,7 +396,7 @@ func readme(data jsonval.Dict, tasks []jsonval.Dict) string {
 		"|---|---|",
 		fmt.Sprintf("| [assumptions.md](assumptions.md) | %d assumptions with their status, rationale and changes |", assumptionCount),
 		"| [assumptions/](assumptions/) | each assumption of the project and of its services as its own file with front matter (id, title, status, level, element, place, date; a service's also state and source) |",
-		fmt.Sprintf("| [map.md](map.md) | %d elements of the map and %d arrows, as a tree |", len(nodes), len(list(project.Value("edges")))),
+		fmt.Sprintf("| [map.md](map.md) | %d elements of the project and %d arrows, as a tree |", len(nodes), len(list(project.Value("edges")))),
 	}
 	if units := systemModel(project); units != nil {
 		lines = append(lines,
@@ -433,7 +433,7 @@ func readme(data jsonval.Dict, tasks []jsonval.Dict) string {
 			"read-only copy: [assumptions.md](assumptions.md) first (assumptions with the status *accepted* bind the "+
 			"work), then [tasks.md](tasks.md) for what is in progress and what waits, and the file of a task for its "+
 			"context and log.",
-		"- **The copy can be out of date.** The first line of this file gives the map revision and the time of the "+
+		"- **The copy can be out of date.** The first line of this file gives the revision of the project and the time of the "+
 			"last recorded change. Check with the owner before relying on an old copy.",
 		"- **Changes go back to Tenetmap.** The agent does not edit these files. It writes its progress, decisions and "+
 			"proposed changes of assumptions or tasks in the commit message or the pull request, so a person or an agent "+
@@ -632,7 +632,7 @@ func mapFile(project jsonval.Dict) string {
 		}
 	}
 	lines := []string{"# Map of " + jsonval.Str(project.Value("name")), "",
-		"Revision " + jsonval.Str(project.Value("revision")) + ". Elements nest as on the map; arrows are listed at the element they " +
+		"Revision " + jsonval.Str(project.Value("revision")) + ". Elements nest as in the project; arrows are listed at the element they " +
 			"start from. Assumptions are described in [assumptions.md](assumptions.md).", ""}
 	seen := map[string]bool{}
 	var element func(n jsonval.Dict, depth int)
@@ -1117,7 +1117,7 @@ func history(data jsonval.Dict) string {
 			}
 		}
 	}
-	lines = append(lines, "", "## Drafts", "", "Proposed changes of the map, with every version and the review decisions.", "")
+	lines = append(lines, "", "## Drafts", "", "Proposed changes of the project, with every version and the review decisions.", "")
 	for _, d := range list(data.Value("drafts")) {
 		draft := dict(d)
 		versions := list(draft.Value("versions"))

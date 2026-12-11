@@ -614,7 +614,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if reason == nil || reason == "" {
 		reason = "Model of services"
 	}
-	// @logic act "Wczytaj mapę" s=13
+	// @logic act "Wczytaj projekt" s=13
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -645,7 +645,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		// @logic end err "styleRefusal: problemy ze ścieżkami" s=28,29
 		return nil, styleRefusal(ctx, styleErrs)
 	}
-	// @logic act "Węzły i krawędzie mapy"
+	// @logic act "Węzły i krawędzie projektu"
 	nodes, edges, err := UnitsToElements(ctx, body)
 	if err != nil {
 		return nil, err
@@ -656,18 +656,18 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		}
 		if len(kept) > 0 {
 			out.Set("kept", kept)
-			out.Set("kept_note", t(ctx, "These parts were missing from the model, so they stay as the map has them: "+
+			out.Set("kept_note", t(ctx, "These parts were missing from the model, so they stay as the project has them: "+
 				"{parts}. To remove every element of a list, send it empty.", i18n.P{"parts": strings.Join(StrList(kept), ", ")}))
 		}
 	}
-	// @logic act "Operacje na Systemie mapy" s=16
+	// @logic act "Operacje na Systemie" s=16
 	ops := systemOperations(data, nodes, edges)
 	// @logic if "brak operacji?" v="Bez zmian"
 	if len(ops) == 0 {
 		out, err := Units(ctx, projectID)
 		if err == nil {
 			out.Set("proposal", nil)
-			// @logic end ok "„The map already has this model”" s=30
+			// @logic end ok "„The System already has this model”" s=30
 			out.Set("note", t(ctx, "The System already has this model; nothing to propose."))
 			keptNote(out)
 		}
@@ -677,7 +677,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if inMap {
 		base = expected
 	}
-	// @logic call "Szkic mapy" -> Propose s=17
+	// @logic call "Szkic projektu" -> Propose s=17
 	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{ProposalID: opts.ProposalID,
 		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields, Refresh: opts.Refresh, TaskID: opts.TaskID,
 		Title: opts.Title, NeedTask: opts.NeedTask && !approve}) // the owner's model approved at once waits for no decision in a task
@@ -688,7 +688,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if approve {
 		// @logic call "Zatwierdź od razu" -> Decide into=none
 		draft, err = Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
-			t(ctx, "Approved at once while the System replaces the map."), true)
+			t(ctx, "Approved at once: a change by the owner in the app or the logic of main."), true)
 		if err != nil {
 			return nil, err
 		}
@@ -756,7 +756,7 @@ func ProposeSystem(ctx context.Context, projectID string, units jsonval.Dict, li
 	}
 	if approve {
 		draft, err = Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", actor,
-			t(ctx, "Approved at once while the System replaces the map."), true)
+			t(ctx, "Approved at once: a change by the owner in the app or the logic of main."), true)
 		if err != nil {
 			return nil, err
 		}

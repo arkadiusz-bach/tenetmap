@@ -258,7 +258,7 @@ func DemoOps(ctx context.Context, project jsonval.Dict, selected any, prompt str
 	_, declined := edges["e-declined"]
 	if containsAny(lowered, retryWords) && containsAny(lowered, paymentWords) && declined && byID["method"] != nil {
 		if byID["retry"] != nil {
-			return nil, apperr.Invalidf(i18n.T(ctx, "This map already has a payment retry."))
+			return nil, apperr.Invalidf(i18n.T(ctx, "This diagram already has a payment retry."))
 		}
 		t := func(s string) string { return i18n.T(ctx, s) }
 		return []any{
@@ -466,7 +466,7 @@ func Plan(ctx context.Context, data jsonval.Dict, url, token string) (any, error
 	if jsonval.Truthy(data.Value("project_name")) {
 		project = jsonval.NewDict("id", pid, "revision", int64(0), "nodes", []any{}, "edges", []any{})
 	} else {
-		value, err := call("get_project_map", jsonval.NewDict("project_id", pid))
+		value, err := call("get_project", jsonval.NewDict("project_id", pid))
 		if err != nil {
 			return nil, err
 		}
@@ -499,5 +499,5 @@ func Plan(ctx context.Context, data jsonval.Dict, url, token string) (any, error
 			args.Set(k, v)
 		}
 	}
-	return call("propose_map_change", args)
+	return call("propose_change", args)
 }

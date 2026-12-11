@@ -211,7 +211,9 @@ func waitingItems(projects []project, drafts []jsonval.Dict, owner string) ([]an
 			for _, proposal := range store.Dicts(anyList(task.Value("proposals"))) {
 				if proposal.Value("state") == "pending" {
 					add(p.id, "kind", "task_change", "id", proposal.Value("id"), "task_id", task.Value("id"),
-						"label", taskLabel(task), "actor", proposal.Value("author"), "at", or(proposal.Value("time"), ""))
+						"label", taskLabel(task), "actor", proposal.Value("author"), "at", or(proposal.Value("time"), ""),
+						// what it changes, old and new value of each field, and why: the entry shows the diff (TEN-133)
+						"changes", or(proposal.Value("changes"), jsonval.NewDict()), "reason", or(proposal.Value("reason"), ""))
 				}
 			}
 		}

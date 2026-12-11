@@ -38,6 +38,7 @@
 }
 .inbox-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
   padding: 10px 12px;
@@ -56,7 +57,7 @@
   color: var(--accent);
 }
 .inbox-main {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -100,6 +101,15 @@
   }
   .inbox-actions {
     justify-content: flex-end;
+  }
+  .inbox-main {
+    flex: none;
+    width: 100%;
+  }
+  .inbox-change {
+    flex: none;
+    width: 100%;
+    padding-left: 0;
   }
 }
 /* What a draft changes, its task and its size, under its title (TEN-72). */
@@ -236,4 +246,14 @@
 .inbox-row.focused {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+/* The diff of a proposed change of a task, under its entry (TEN-133). */
+.inbox-change {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-left: 42px;
+  box-sizing: border-box;
+}
+.inbox-change .tp-fields {
+  margin: 0;
 }

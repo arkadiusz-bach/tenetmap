@@ -108,7 +108,7 @@ The attributes:
 | `then=`, `else=` | a word | the guards of the branches (default `tak`, `nie`) |
 | `v=`, `ev=` | a text | the error variant of the scenario the `then` (`else`) branch is |
 | `up=21,22` | numbers | the steps of the handlers a `raise` passes, in order |
-| `lane=`, `el=` | a name, an element | the lane of a function, its element of the map when the model does not find it |
+| `lane=`, `el=` | a name, an element | the lane of a function, its element of the System when the model does not find it |
 | `partial` | `true` (or the word alone) | only some branches of the function belong to scenarios: no warning for the rest |
 
 ### Examples

@@ -58,6 +58,22 @@ var Tools, Prompts []any
 
 var byName = map[string]jsonval.Dict{}
 
+// Aliases are the former names of tools, from when the project was called the map (assumption z-mcp): tools/call
+// takes them and runs the tool of the current name, and tools/list shows only the current names.
+var Aliases = map[string]string{
+	"propose_map_change": "propose_change",
+	"get_project_map":    "get_project",
+	"get_submap":         "get_project_level",
+}
+
+// Canonical is the current name of a tool given by its current or its former name.
+func Canonical(name string) string {
+	if current, ok := Aliases[name]; ok {
+		return current
+	}
+	return name
+}
+
 func init() {
 	v, err := ojson.LoadsPy(specJSON)
 	if err != nil {
@@ -72,14 +88,14 @@ func init() {
 }
 
 // Instructions are what a client gets from initialize and server/discover.
-const Instructions = "The project map is the source of truth for project assumptions. Before planning or changing code, " +
+const Instructions = "The project in Tenetmap is the source of truth for project assumptions. Before planning or changing code, " +
 	"call get_rules for the project and follow those rules; before a specific change, call check_change " +
 	"with a short description to see which rules it may touch. Never change or work around rules silently. " +
-	"Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through " +
-	"propose_map_change and human review in the browser. A project moved into the System also has a model by " +
+	"Discover projects with list_projects and diagrams with list_project_diagrams. Changes of the project go through " +
+	"propose_change and human review in the browser. A project moved into the System also has a model by " +
 	"services: read it before work on a service. The whole model (get_units) is large, so start from its outline " +
 	"(get_units with outline: true), read single elements with get_unit and list_units, and change them with " +
-	"propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units " +
+	"propose_unit_change, which sends only the change as a draft of the project for a person to approve; put_units " +
 	"replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor " +
 	"unit:<address>, which get_rules, check_change and get_element_context take like an element id. " +
 	"Choose tools according to the user's request. " +
@@ -90,9 +106,9 @@ const Instructions = "The project map is the source of truth for project assumpt
 	"start, between steps and before you stop, and answer each mention in its thread (comment_task with " +
 	"reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary " +
 	"of the diff and tests). When asked to review tasks, follow the review_queue prompt or call " +
-	"list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map " +
-	"elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the " +
-	"parent's place on the map."
+	"list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to " +
+	"elements of the project (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the " +
+	"parent's anchors."
 
 // --- arguments ---------------------------------------------------------------------------------------------------
 
@@ -342,9 +358,9 @@ func callTool(ctx context.Context, name string, a jsonval.Dict, actor, baseURL, 
 		return out, nil
 	case "list_project_diagrams":
 		return store.ListProjectDiagrams(ctx, project)
-	case "get_project_map":
+	case "get_project":
 		return ShallowMap(ctx, project, arg("max_depth"))
-	case "get_submap":
+	case "get_project_level":
 		return store.Submap(ctx, project, arg("parent_id"))
 	case "get_rules":
 		return store.ProjectRules(ctx, project, store.RulesQuery{IDs: arg("ids"), SinceRevision: arg("since_revision"),
@@ -536,8 +552,8 @@ func callTool(ctx context.Context, name string, a jsonval.Dict, actor, baseURL, 
 			askedBy = actor
 		}
 		return team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
-	case "propose_map_change":
-		// @logic call "propose_map_change" -> Propose s=4 only=szkic
+	case "propose_change":
+		// @logic call "propose_change" -> Propose s=4 only=szkic
 		item, err := store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), actor, arg("reason"),
 			store.ProposeArgs{ProposalID: arg("proposal_id"), ExpectedVersion: arg("expected_version"),
 				ProjectName: arg("project_name"), TaskID: arg("task_id"), NeedTask: true, Title: arg("title")})
@@ -706,6 +722,7 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 		result = prompt
 	case "tools/call":
 		name, ok := params.Value("name").(string)
+		name = Canonical(name)
 		tool := byName[name]
 		if !ok || tool == nil {
 			status, body := rpcError(id, -32602, "Unknown tool name", 200)

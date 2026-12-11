@@ -122,7 +122,6 @@
 }
 .dialogbody .tasktext {
   color: var(--ink);
-  white-space: pre-wrap;
   margin: 4px 0 10px;
 }
 .dialogbody .taskresult {

@@ -12,6 +12,8 @@ import InlineEditor from './tasks/InlineEditor.jsx';
 import './inboxPage.css';
 import AssumptionFromAnswer from './AssumptionFromAnswer.jsx';
 import { api } from './request.mjs';
+import { TaskChangeFields } from './TaskProposals.jsx';
+import { FIELD_NAMES } from './tasks/eventText.mjs';
 
 const KINDS = {
   draft: { icon: GitPullRequest, name: () => t('Draft to decide') },
@@ -52,8 +54,8 @@ export function DraftMarks({ draft }) {
   return (
     <>
       {staleBase(draft) && (
-        <span className="inbox-chip stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
-          <TriangleAlert size={12} aria-hidden="true" /> {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision: draft.revision })}
+        <span className="inbox-chip stale" title={t('The project changed since the draft was written: approving it may meet a conflict.')}>
+          <TriangleAlert size={12} aria-hidden="true" /> {t('Old base: revision {base}, project at {revision}', { base: draft.base_revision, revision: draft.revision })}
         </span>
       )}
       {draft.task_deleted && (
@@ -200,6 +202,7 @@ function InboxRow({ item, busy, request, onOpen, focused }) {
   const rejectButton = useRef(null);
   const [confirmDialog, askToConfirm] = useConfirm();
   const [history, setHistory] = useState(false);
+  const [showChange, setShowChange] = useState(false);
   const also = alsoCounts(item);
   const { openProject } = usePage();
   const kind = KINDS[item.kind] || KINDS.question;
@@ -238,6 +241,15 @@ function InboxRow({ item, busy, request, onOpen, focused }) {
           </small>
         )}
         {item.drafts?.length > 0 && <OtherDrafts drafts={item.drafts} />}
+        {item.kind === 'task_change' && item.reason && <small className="inbox-reason">{item.reason}</small>}
+        {item.kind === 'task_change' && item.changes && Object.keys(item.changes).length > 0 && (
+          <>
+            <button type="button" className="linklike inbox-tl-toggle" aria-expanded={showChange} onClick={() => setShowChange((v) => !v)}>
+              {showChange ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+              <FilePen size={13} aria-hidden="true" /> {t('What it changes: {fields}', { fields: Object.keys(item.changes).map((f) => FIELD_NAMES[f] || f).join(', ') })}
+            </button>
+          </>
+        )}
         {item.task_id && item.kind !== 'triage' && (
           <button type="button" className="linklike inbox-tl-toggle" aria-expanded={history} onClick={() => setHistory((v) => !v)}>
             {history ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
@@ -333,6 +345,8 @@ function InboxRow({ item, busy, request, onOpen, focused }) {
         </button>
       </div>
       {confirmDialog}
+      {/* the diff of a proposed change takes the whole width of the entry, under its actions (TEN-133) */}
+      {showChange && <div className="inbox-change"><TaskChangeFields changes={item.changes} /></div>}
     </li>
   );
 }

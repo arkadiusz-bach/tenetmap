@@ -1627,13 +1627,13 @@ function DraftCountChips({ counts }) {
 }
 
 // A draft read on an older revision of the map than the one it would change (TEN-125): approving it may meet a conflict.
-function StaleBase({ draft, revision }) {
+export function StaleBase({ draft, revision }) {
   // only a draft that still waits for a decision: an approved one is the revision after its base
   const waits = !draft?.status || draft.status === 'pending' || draft.status === 'changes_requested';
   if (!draft || draft.logic_source || !waits || !staleBase(draft, revision)) return null;
   return (
-    <span className="sys-draft-stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
-      {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision })}
+    <span className="sys-draft-stale" title={t('The project changed since the draft was written: approving it may meet a conflict.')}>
+      {t('Old base: revision {base}, project at {revision}', { base: draft.base_revision, revision })}
     </span>
   );
 }
@@ -1892,7 +1892,7 @@ const PART_FIELDS = { d: t('description'), n: t('name'), k: t('kind'), file: t('
 // The fields of a draft that have a view of their own instead of the diff of their values.
 const OWN_VIEWS = new Set(['logic', 'parts', 'steps', 'parent']);
 
-function DraftChanges({ ix, changes, onPick, pid, proposal }) {
+export function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
   const nameOf = draftNames(ix, changes);
   const linesOf = (c) => (c.change === 'changed' ? changeLines(c) : []);

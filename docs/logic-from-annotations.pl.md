@@ -99,6 +99,8 @@ Przykłady w Go (sklep testowy), Pythonie (próbka w testach `internal/logicgen`
 [wersji angielskiej](logic-from-annotations.md#example-go-the-test-shop); kod sklepu leży w
 `examples/sklep-testowy/kod`, skrypt w `scripts/podglad_porownanie.mjs`.
 
+Adnotacje sklepu testowego są po polsku; ten sam kod z adnotacjami po angielsku leży w `examples/test-shop/code`.
+
 ## Model danych
 
 Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z wyliczonymi wierszami:
@@ -137,10 +139,10 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
    repozytorium jest czytane na gałęzi zadania, gdy zadanie ją tam ma (`code_ref`, zob. [agents.pl.md](agents.pl.md)),
    a w pozostałych na głównej gałęzi. Logika jest scalana z modelem projektu w Go (`internal/logicrepo`: każdy
    scenariusz otwierany w kodzie dostaje wygenerowaną logikę, każdy element kodu jego torów wiersze policzone z kodu),
-   sprawdzana (`logicgen.Check` i reguły Systemu, `check_only`) i wysyłana jako szkic mapy z zadaniem: kolejne
+   sprawdzana (`logicgen.Check` i reguły Systemu, `check_only`) i wysyłana jako szkic projektu z zadaniem: kolejne
    generowanie tego samego zadania daje nową wersję tego szkicu. Błędy w adnotacjach albo scalony model łamiący reguły
    nie dają szkicu. Odpowiedź podaje źródła (repozytorium, ref, commit), problemy z plikiem, wierszem, kolumną i
-   podpowiedzią oraz różnicę względem mapy: dla każdego scenariusza węzły dodane i usunięte oraz liczbę przesuniętych.
+   podpowiedzią oraz różnicę względem projektu: dla każdego scenariusza węzły dodane i usunięte oraz liczbę przesuniętych.
    `logic_check` daje to samo bez szkicu, z całym raportem i wygenerowaną logiką. Każde uruchomienie zostaje w tabeli
    `logic_runs` (tworzonej przy pierwszym użyciu) ze źródłami i `include` (czytane katalogi; następne uruchomienie
    bierze ostatnie). Limity: 300 MB archiwum, 2 GB po rozpakowaniu, 400 000 pozycji, 2 MiB na plik, trzy minuty. To samo
@@ -148,7 +150,7 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
    poleceń `tenetmap logic --task ID | --repo R --ref X [--include KATALOGI] [--check] [--dry-run] [--json]`.
    Widok Logika czyta wynik przez `GET /api/projects/ID/units/logic?scenario=S&source=plan|main|task|draft`
    (`&task=ID`, `&draft=ID&version=N`): Logikę scenariusza z tego źródła, Logikę, z którą się ją porównuje (gałąź
-   zadania z main, main i szkic z mapą), a dla każdego repozytorium ref, commit i ścieżki plików z adnotacjami. Widok
+   zadania z main, main i szkic z projektem), a dla każdego repozytorium ref, commit i ścieżki plików z adnotacjami. Widok
    nakłada obie na diagram: węzły dodane, usunięte, zmienione i przesunięte na inną linię, każdy z linią na GitHubie
    przy swoim commicie; adres trzyma źródło jako `src=main`, `src=task:ID` albo `src=draft:ID@N`. Panel zadania
    otwiera go przyciskiem „Logika tej gałęzi”, a przegląd szkicu liczy zmienione węzły i prowadzi tam zamiast
@@ -166,7 +168,7 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
 
 ## Skąd zaczyna się logika
 
-Scenariusz zaczyna się od osoby albo innego systemu, nie w środku kodu: na mapie agent wysyła `POST /mcp put_units`,
+Scenariusz zaczyna się od osoby albo innego systemu, nie w środku kodu: na mapie scenariuszy agent wysyła `POST /mcp put_units`,
 zanim ruszy jakakolwiek funkcja. `@logic from <element> "tekst"` w funkcji, która przyjmuje żądanie, rysuje ten pierwszy
 krok: tor elementu modelu (tu `agent`) i jego wywołanie funkcji, z numerami kroków scenariusza. Logika `model` zaczyna się
 teraz agent → srv/http#Server → srv/mcp#callTool (kroki 1–2 i 10–11), a `podjecie` agent → Server → Authenticate → callTool
@@ -184,7 +186,7 @@ swojego elementu, bez wiersza.
 
 Scenariusz, który toczy się dalej później z innego wejścia, zaczyna się w kilku funkcjach: `start=ID:2` rysuje drugą
 część po pierwszej, w tych samych torach. Tak jest ze szkicem założenia (`szkic`): `Server.mcp start=szkic` z
-`from agent "POST /mcp propose_map_change"` daje szkic agenta (Propose, storeVersion), a `Server.post start=szkic:2`
+`from agent "POST /mcp propose_change"` daje szkic agenta (Propose, storeVersion), a `Server.post start=szkic:2`
 z `from owner "Zatwierdź; potwierdź zmianę założeń"` decyzję właściciela (Decide); odpytywanie strony pomiędzy nimi nie
 jest kodem serwera i zostaje tylko w sekwencji.
 

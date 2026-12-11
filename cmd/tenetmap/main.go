@@ -29,7 +29,7 @@ import (
 	"strings"
 )
 
-const description = "Tenetmap command line: connect a repository to a project map, check it, export and import projects."
+const description = "Tenetmap command line: connect a repository to a project, check the connection, export and import projects."
 
 func defaultServer() string {
 	if v := os.Getenv("TENETMAP_URL"); v != "" {
@@ -183,10 +183,10 @@ func taskCommands(projectHelp string, server func() *option) []*command {
 			{name: "--mine", dest: "mine", flag: true, help: tr("only the tasks of this agent")},
 		})},
 		{name: "task show", hidden: true, help: tr("show a task with its description and comments"), options: common(nil), positional: taskID},
-		{name: "task create", hidden: true, help: tr("create a task (pinned to elements of the map)"), options: common(append([]*option{
+		{name: "task create", hidden: true, help: tr("create a task (pinned to elements of the project)"), options: common(append([]*option{
 			{name: "--label", dest: "label", required: true, help: tr("the task's name")},
-			{name: "--anchors", dest: "anchors", metavar: "ID,ID", help: tr("the elements of the map it is pinned to, e.g. unit:f-cli-connect")},
-			{name: "--parent", dest: "parent", metavar: "ID", help: tr("the parent task (a subtask takes its place on the map)")},
+			{name: "--anchors", dest: "anchors", metavar: "ID,ID", help: tr("the elements of the project it is pinned to, e.g. unit:f-cli-connect")},
+			{name: "--parent", dest: "parent", metavar: "ID", help: tr("the parent task (a subtask without anchors takes its anchors)")},
 			{name: "--description", dest: "description", help: tr("Goal, Scope and Acceptance criterion; ") + textHelp},
 			{name: "--criteria", dest: "criteria", help: tr("the acceptance criterion; ") + textHelp},
 			{name: "--priority", dest: "priority", help: tr("urgent, high, medium or low")},

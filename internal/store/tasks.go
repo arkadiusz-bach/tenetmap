@@ -725,7 +725,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			}
 		}
 		if len(unknown) > 0 {
-			return invalid(ctx, "These elements are not on the map: {ids}. Read the map with get_project_map and give "+
+			return invalid(ctx, "These elements are not in the project: {ids}. Read the project with get_project and give "+
 				"existing IDs.", i18n.P{"ids": strings.Join(unknown, ", ")})
 		}
 		if boardOption(data, "triage") && !f.Internal && !ownOpenWork(Item(tasks, parentKey), author) {
@@ -1295,7 +1295,7 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 		}
 		revision := jsonval.IntOr(data.Value("revision"), 0)
 		if rulesRevision != nil && requested > revision {
-			return invalid(ctx, "The map is at revision {revision}, not {requested}.",
+			return invalid(ctx, "The project is at revision {revision}, not {requested}.",
 				i18n.P{"revision": data.Value("revision"), "requested": rulesRevision})
 		}
 		claimed := revision

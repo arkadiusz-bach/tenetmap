@@ -150,7 +150,7 @@ func rules(ctx context.Context, data jsonval.Dict, q RulesQuery) (jsonval.Dict, 
 				continue
 			}
 			return nil, notFound(ctx, "“{id}” is neither an assumption of the project, nor a group of assumptions, nor an "+
-				"element the map has or had.", i18n.P{"id": given})
+				"element the project has or had.", i18n.P{"id": given})
 		}
 	}
 	needle := ""
@@ -385,9 +385,9 @@ func RulesMarkdown(ctx context.Context, rules jsonval.Dict, url string, limit in
 	project := jsonval.Str(rules.Value("project_id"))
 	since, hasSince := rules.Get("since_revision")
 	fetch := baseURL(url)
-	binding := t(ctx, "The project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work "+
+	binding := t(ctx, "The project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work "+
 		"around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person "+
-		"or propose a change of the map with MCP `propose_map_change`.")
+		"or propose a change with MCP `propose_change`.")
 	var head []string
 	switch {
 	case hasSince && since != nil:
@@ -418,7 +418,7 @@ func RulesMarkdown(ctx context.Context, rules jsonval.Dict, url string, limit in
 				"`get_rules` with `ids` = [ID of the group or the assumption] or `curl -s '{rules_url}'`. Search: "+
 				"`query` in MCP or `&q=word`. Before a specific change, describe it in MCP `check_change` or "+
 				"`curl -sG {check_url} -d project={project} -d format=md --data-urlencode 'text=DESCRIPTION OF THE "+
-				"CHANGE'`: you get the assumptions it may touch. Map: {map_url}",
+				"CHANGE'`: you get the assumptions it may touch. In the app: {map_url}",
 				i18n.P{"rules_url": fetch + "/api/rules?project=" + project + "&format=md&ids=ID",
 					"check_url": fetch + "/api/check", "project": project, "map_url": fetch + "/?project=" + project}),
 			"",
@@ -462,7 +462,7 @@ func RulesMarkdown(ctx context.Context, rules jsonval.Dict, url string, limit in
 	}
 	heading := func(g *group) string {
 		if g.key == nil {
-			return "## " + t(ctx, "On the main map")
+			return "## " + t(ctx, "Without a group")
 		}
 		path := anyList(g.items[0].Value("path"))
 		var parts []string

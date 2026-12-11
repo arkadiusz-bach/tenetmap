@@ -102,7 +102,7 @@ func IsAssumptionCollection(node jsonval.Dict) bool {
 }
 
 func diagramDirectory(ctx context.Context, project jsonval.Dict) jsonval.Dict {
-	diagrams := []any{jsonval.NewDict("id", nil, "label", t(ctx, "Main map"), "kind", "flow", "parent_id", nil,
+	diagrams := []any{jsonval.NewDict("id", nil, "label", t(ctx, "Main diagram"), "kind", "flow", "parent_id", nil,
 		"tags", []any{}, "actors", []any{})}
 	parents := map[any]bool{}
 	for _, node := range Dicts(List(project, "nodes")) {

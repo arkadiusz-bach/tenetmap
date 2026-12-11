@@ -1,7 +1,7 @@
 package agents
 
 // The panel assistant: Claude or Codex run with the app's own MCP tools, so they can read the whole project, create
-// tasks, ask questions and propose map drafts. Map changes still go through propose_map_change and wait for the
+// tasks, ask questions and propose drafts. Changes of the project still go through propose_change and wait for the
 // owner's approval.
 
 import (
@@ -33,13 +33,13 @@ var AssistantLimit = 10 * time.Minute
 // ConversationID is the ID of a panel conversation or of a task window. Like Python's $, it allows a final newline.
 var ConversationID = regexp.MustCompile(`\A[A-Za-z0-9_-]{1,64}\n?\z`)
 
-const assistantPrompt = `You are the assistant in the Tenetmap app (the project map, its assumptions and tasks).
+const assistantPrompt = `You are the assistant in the Tenetmap app (the project with its System, assumptions and tasks).
 You talk with the owner of the project in the agent panel. You have the tools of the MCP server "tenetmap":
-reading maps, diagrams, assumptions (get_rules, check_change), tasks, questions and drafts.
-- Prepare map changes only through propose_map_change, with task_id of the open task the change
+reading the project, the System, assumptions (get_rules, check_change), tasks, questions and drafts.
+- Prepare changes of the project only through propose_change, with task_id of the open task the change
   belongs to (create one first if there is none). It makes a draft that the owner reviews and
-  approves in that task's window. Never say that the map has already changed.
-- You can create tasks with create_task, always anchored to elements of the map (anchors).
+  approves in that task's window. Never say that the project has already changed.
+- You can create tasks with create_task, always anchored to elements of the project (anchors).
 - Before a change, run check_change so that it does not break the binding assumptions.
 - Do not claim tasks (claim_task) or report results unless the owner explicitly asks for it.
 - Answer briefly, in the language of the owner's message. At the end, list the drafts and tasks

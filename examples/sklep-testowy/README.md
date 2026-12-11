@@ -5,7 +5,9 @@ English · [Polski](README.pl.md)
 An online shop that does not exist, as an example of the scenario map (`?page=scenario-map`): two people, three
 external systems, one system with seven containers, 30 components and tables, and nine scenarios (sign-up, log-in,
 deleting the account, adding to the cart, placing, paying through a webhook, changing and cancelling an order,
-shipping by the staff) with 180 steps, their error branches and frames.
+shipping by the staff) with 180 steps, their error branches and frames. Its content is in Polish:
+[examples/test-shop](../test-shop/README.md) is the same shop in English, the one in the screenshots of the
+repository's README.md, and [examples/demo](../demo/README.md) fills both with assumptions, tasks and drafts.
 
 - `model/` (`go run ./examples/sklep-testowy/model`) writes the model, `internal/store/pattern/units-sklep-testowy.json`; the Go and the frontend
   tests read it.

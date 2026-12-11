@@ -36,21 +36,12 @@
   margin: 0;
   min-width: 0;
 }
-.tp-value.before,
-.tp-text.before {
+.tp-value.before {
   color: var(--muted);
-  text-decoration: line-through;
 }
-.tp-text {
-  flex: 1 1 220px;
-  min-width: 0;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--surface);
-}
-.tp-text.before {
-  text-decoration: none;
-  opacity: 0.75;
+/* a text of the task: its diff takes the whole width of the field (TEN-133) */
+.tp-fields dd.tp-diff {
+  display: block;
 }
 .tp-arrow {
   color: var(--muted);

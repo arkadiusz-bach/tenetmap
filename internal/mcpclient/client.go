@@ -239,7 +239,7 @@ func (c *Client) Demo() ([]string, error) {
 	lines := []string{fmt.Sprintf("Connected over MCP. Tools available: %d.", len(tools))}
 	operations := []any{addNode("start", "New request", "start", 60), addNode("finish", "Closed", "end", 660),
 		addEdge("handle", "start", "finish", "Finish handling")}
-	firstValue, err := c.Call("propose_map_change", jsonval.NewDict("project_id", projectID,
+	firstValue, err := c.Call("propose_change", jsonval.NewDict("project_id", projectID,
 		"project_name", "Request handling · "+suffix, "base_revision", int64(0),
 		"reason", "Create a diagram of request handling.", "operations", operations))
 	if err != nil {
@@ -248,7 +248,7 @@ func (c *Client) Demo() ([]string, error) {
 	first := dict(firstValue)
 	revised := []any{operations[0], addNode("handling", "Review", "action", 360), operations[1],
 		addEdge("handle", "start", "handling", "Accept"), addEdge("close", "handling", "finish", "Finish handling")}
-	secondValue, err := c.Call("propose_map_change", jsonval.NewDict("project_id", projectID,
+	secondValue, err := c.Call("propose_change", jsonval.NewDict("project_id", projectID,
 		"project_name", first.Value("project_name"), "base_revision", int64(0),
 		"reason", "Show the review as a step before closing.", "proposal_id", first.Value("id"),
 		"expected_version", first.Value("version"), "operations", revised))
@@ -259,7 +259,7 @@ func (c *Client) Demo() ([]string, error) {
 	lines = append(lines, fmt.Sprintf("New diagram, draft v%s → v%s: %s", jsonval.Str(first.Value("version")),
 		jsonval.Str(second.Value("version")), jsonval.Str(second.Value("review_url"))))
 
-	acceptedValue, err := c.Call("get_project_map", jsonval.NewDict("project_id", "orders"))
+	acceptedValue, err := c.Call("get_project", jsonval.NewDict("project_id", "orders"))
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func (c *Client) Demo() ([]string, error) {
 		"criteria", "The condition of the arrow names the reason for the refusal.")); err != nil {
 		return nil, err
 	}
-	changeValue, err := c.Call("propose_map_change", jsonval.NewDict("project_id", "orders", "task_id", taskID,
+	changeValue, err := c.Call("propose_change", jsonval.NewDict("project_id", "orders", "task_id", taskID,
 		"base_revision", accepted.Value("revision"), "reason", "Make the condition for a declined payment precise.",
 		"operations", []any{jsonval.NewDict("op", "update", "kind", "edge", "id", edge.Value("id"),
 			"values", jsonval.NewDict("condition", condition+Condition))}))
@@ -396,7 +396,7 @@ func LargeMapOperations() []any {
 // LargeMap sends a draft of the large test map as a new project and returns the lines it would print.
 func (c *Client) LargeMap() ([]string, error) {
 	suffix := randomHex(4)
-	value, err := c.Call("propose_map_change", jsonval.NewDict("project_id", "large-map-"+suffix,
+	value, err := c.Call("propose_change", jsonval.NewDict("project_id", "large-map-"+suffix,
 		"project_name", "Map of 1000 nodes · "+suffix, "base_revision", int64(0),
 		"reason", "Test collapsing, search and deep links on a map of 1000 nodes.", "operations", LargeMapOperations()))
 	if err != nil {
