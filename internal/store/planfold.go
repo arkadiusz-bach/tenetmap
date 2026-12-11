@@ -175,8 +175,8 @@ func TouchesOnto(onto, before, after any) map[string]LogicTouch {
 	return out
 }
 
-// CodeLanded is whether the newest logic of a task's branch for a scenario is the logic of main's code now: the
-// branch is merged, and main's change in its steps is the task's own.
+// CodeLanded is whether main's code now holds every change the newest logic of a task's branch makes in a scenario,
+// counted from the main the branch started from: the branch is merged, and main's change in its steps is the task's.
 func CodeLanded(ctx context.Context, data py.Dict, all []any, task, scenario string, code any) bool {
 	if code == nil {
 		return false
@@ -186,7 +186,18 @@ func CodeLanded(ctx context.Context, data py.Dict, all []any, task, scenario str
 			continue
 		}
 		after, ok := PlanLogic(p, scenario)
-		return ok && SameLogic(after, code)
+		if !ok {
+			return false
+		}
+		base := PlanBefore(p, scenario)
+		if b, _ := p.Value("logic_base").(py.Dict); b != nil {
+			if v, has := b.Get(scenario); has && v != nil {
+				base = v
+			}
+		}
+		// main holds every change of the branch: merged with main, the branch adds nothing to it
+		got, conflicts := MergeLogic(base, after, code)
+		return len(conflicts) == 0 && SameLogic(got, code)
 	}
 	return false
 }
