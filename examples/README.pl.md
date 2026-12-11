@@ -9,7 +9,7 @@
 - **zadania** z opisami, kryteriami odbioru, wynikami i dziennikami (`tasks.md`, `tasks/`);
 - **historia** zatwierdzonych zmian i szkice z decyzjami recenzji (`history.md`).
 
-Pliki nie zawierają tokenów, połączeń agentów, ustawień projektu ani adresów e-mail. Przed każdym odświeżeniem `update-tenetmap.sh` uruchamia `anonymize.py`: imiona i nazwiska ludzi zamieniają się w ich role (opiekun z `git config user.name` staje się „właściciel”, pozostali pochodzą z pliku `anonymize.local` trzymanego poza gitem), katalogi domowe zamieniają się w opis folderu, a nazwy agentów zostają. Potem skrypt sprawdza, że nie został żaden adres e-mail, ścieżka domowa ani ciąg podobny do tokenu.
+Pliki nie zawierają tokenów, połączeń agentów, ustawień projektu ani adresów e-mail. Przed każdym odświeżeniem `update-tenetmap.sh` uruchamia `go run ./examples/anonymize`: imiona i nazwiska ludzi zamieniają się w ich role (opiekun z `git config user.name` staje się „właściciel”, pozostali pochodzą z pliku `anonymize.local` trzymanego poza gitem), katalogi domowe zamieniają się w opis folderu, a nazwy agentów zostają. Potem skrypt sprawdza, że nie został żaden adres e-mail, ścieżka domowa ani ciąg podobny do tokenu.
 
 ## Wczytanie do własnego Tenetmap
 

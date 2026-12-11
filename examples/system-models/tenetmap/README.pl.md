@@ -8,28 +8,22 @@ przeglądarce, SQLite, polecenie `tenetmap`, `mcp-headers`, biblioteki wspólne,
 oraz 17 scenariuszy jako sekwencje kroków z gałęziami błędów i ramkami. Trzy z nich, `szkic`, `model` i `podjecie`,
 mają też logikę w kodzie, na poziomie kodu.
 
-Pisze go `build_units.py`. Z `old-units.json`, dawnego modelu według usług, bierze nazwy i założenia (`as`) dwunastu
-usług, których id zostają, bo przypięte są do nich zadania i założenia, oraz pola dawnych widoków pięciu scenariuszy,
-które zachowują id. Numerów linii nikt nie wpisuje: każda linia jest odszukiwana w źródle po kawałku jej tekstu, więc
-poziom kodu i logika podają zawsze prawdziwe linie, a kawałek, którego już nie ma, zatrzymuje skrypt.
+Napisał go jednorazowo skrypt `build_units.py` przy przejściu na mapę scenariuszy (TEN-47): z `old-units.json`, dawnego
+modelu według usług, wziął nazwy i założenia (`as`) dwunastu usług, których id zostają, bo przypięte są do nich zadania
+i założenia, oraz pola dawnych widoków pięciu scenariuszy, które zachowują id. Skrypt i `../repin.py`, który przepiął
+zadania na nowe adresy, usunięto w T-10, gdy repozytorium przeszło całkiem na Go; są w historii gita. Plik jest teraz
+zamrożonym przykładem, na którym działają testy `internal/logicgen`; model Tenetmap w aplikacji agenci zmieniają przez
+MCP (`put_units`, `propose_unit_change`).
 
 Model pomija `functions`, `sync`, `exchanges`, `participants`, `features` i `procs` usług: `put_units` zostawia
 pominięte części takie, jakie są w mapie, więc dawne widoki działają do przełączenia.
-
-## Odtworzenie
-
-```sh
-python3 examples/system-models/tenetmap/build_units.py
-```
-
-Wypisuje liczby i zapisuje `units.json` oraz `repin.json` (dawny adres → nowy, dla `../repin.py`).
 
 ## Sprawdzenie
 
 Nigdy nie wysyłaj modelu bez `check_only`. Sprawdzenie nie wymaga tokenu i niczego nie zapisuje:
 
 ```sh
-python3 -c 'import json; print(json.dumps({"units": json.load(open("examples/system-models/tenetmap/units.json")), "check_only": True}))' \
+{ printf '{"units": '; cat examples/system-models/tenetmap/units.json; printf ', "check_only": true}'; } \
   | curl -s -H 'Origin: http://127.0.0.1:8792' -H 'Content-Type: application/json' \
       -X PUT http://127.0.0.1:8792/api/projects/tenetmap/units --data-binary @-
 ```

@@ -71,7 +71,7 @@ docker compose exec tenetmap claude auth login
 docker compose exec tenetmap codex login --device-auth
 ```
 
-**The sample shop.** To load the project from the screenshots (needs `curl` and `python3`):
+**The sample shop.** To load the project from the screenshots (needs `curl`):
 
 ```sh
 sh examples/sklep-testowy/load.sh http://127.0.0.1:8765

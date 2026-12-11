@@ -12,7 +12,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
-// Merge puts the generated logic into a copy of a project's model by services, as scripts/logic_for_model.py and
+// Merge puts the generated logic into a copy of a project's model by services, as scripts/logic_for_model.py (removed in T-10) and
 // the build scripts of the examples did: each scenario of the model the code opens (`@logic fn … start=ID`) takes
 // the generated logic, and every code item a lane of those scenarios stands for takes the lines counted from the
 // code (the line declaring it and those of its methods, annotated or not; a function keeps the line of its own

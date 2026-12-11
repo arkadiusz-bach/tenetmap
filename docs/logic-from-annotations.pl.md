@@ -95,9 +95,9 @@ w wybranych scenariuszach.
 `s=4,5` podaje kroki sekwencji scenariusza, do których należy węzeł (podświetla węzeł przy wybranym kroku). `up=`
 podaje kroki węzłów obsługi, przez które przechodzi raise, po kolei, tym, które nie mają własnych.
 
-Przykłady w Go (sklep testowy), Pythonie (skrypt tego repozytorium) i JavaScripcie są w
+Przykłady w Go (sklep testowy), Pythonie (próbka w testach `internal/logicgen`) i JavaScripcie są w
 [wersji angielskiej](logic-from-annotations.md#example-go-the-test-shop); kod sklepu leży w
-`examples/sklep-testowy/kod`, skrypt w `scripts/podglad_porownanie.py`.
+`examples/sklep-testowy/kod`, skrypt w `scripts/podglad_porownanie.mjs`.
 
 ## Model danych
 
@@ -107,7 +107,7 @@ Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z
 - Tor to klasa lub funkcja z `fn`; z modelem (`--model`) jego `el` to element poziomu kodu o tej samej nazwie
   (`api/zam-svc#OrderService`), a węzeł podaje `file` tylko wtedy, gdy różni się od pliku toru.
 - `symbols` daje wiersz każdej opisanej funkcji, więc liczą się też wiersze metod na poziomie kodu (bierze je
-  `build_units.py`).
+  `examples/sklep-testowy/model`).
 - Kotwice to symbole i adnotacje, nigdy numery: scenariusz zaczyna się w `start=ID`, wywołanie wskazuje `Klasa.metoda`.
 
 ## Utrzymanie aktualności
@@ -221,7 +221,7 @@ Pokazuje to `examples/logic-two-repos` (Go i Python), sprawdza `TestTwoRepositor
 ## Plan
 
 1. **Etap 0 (ta gałąź):** generator `internal/logicgen` i `cmd/tenetmap-logic gen|check`, kod sklepu testowego z
-   adnotacjami (`examples/sklep-testowy/kod`), jego logika wygenerowana do `logic.json` i brana przez `build_units.py`,
+   adnotacjami (`examples/sklep-testowy/kod`), jego logika wygenerowana do `logic.json` i brana przez `examples/sklep-testowy/model`,
    testy.
 2. **Etap 1:** `tenetmap logic gen|check` w CLI, `check` w CI i jako hook pre-commit proponowany przez
    `tenetmap connect`; reguła dla agentów w `AGENTS.md` i proponowane założenie.

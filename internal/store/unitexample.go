@@ -14,7 +14,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 )
 
-// The model of the test shop, built by examples/sklep-testowy/build_units.py: the pattern lives in the code of the
+// The model of the test shop, built by go run ./examples/sklep-testowy/model: the pattern lives in the code of the
 // server, not in a project of the database, so it stays when the project Sklep testowy is deleted. The tests of the
 // views (tests/scenarioRules.test.mjs) and of the rules (unitstyle_test.go) read the same file.
 //

@@ -131,7 +131,7 @@ and in the handler that called it:
 The empty cart becomes the branch `tak` of "koszyk pusty?" with `return ErrEmptyCart` in the lane OrderService, then
 `writeError → 422` and the end `422 empty_cart` in the lane OrderHandler, exactly as the hand-written logic had it.
 
-### Example (Python, a script of this repository)
+### Example (Python, the sample in the tests of `internal/logicgen`)
 
 ```python
 # @logic fn shoot
@@ -172,7 +172,7 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
 - A lane is the class or function of an annotated `fn`; with a model (`--model`) its `el` is the element of the code
   level of the same name (`api/zam-svc#OrderService`), and a node names its `file` only when it is not the lane's file.
 - `symbols` gives the line of each annotated function, so the lines of the methods on the code level are counted too
-  (`build_units.py` takes them).
+  (`examples/sklep-testowy/model` takes them).
 - Anchors are symbols and annotations, never numbers: a scenario starts at `start=ID`, a call names `Class.method`.
 
 ## Keeping it up to date
@@ -326,7 +326,7 @@ def create_payment(request, db):
 ## The plan
 
 1. **Stage 0 (this branch):** the generator `internal/logicgen` and `cmd/tenetmap-logic gen|check`, the test shop's code
-   with annotations (`examples/sklep-testowy/kod`), its logic generated into `logic.json` and taken by `build_units.py`,
+   with annotations (`examples/sklep-testowy/kod`), its logic generated into `logic.json` and taken by `examples/sklep-testowy/model`,
    tests.
 2. **Stage 1:** `tenetmap logic gen|check` in the CLI, `check` in CI and as a pre-commit hook that `tenetmap connect`
    offers; the rule for agents in `AGENTS.md` and a proposed assumption.
@@ -340,13 +340,12 @@ def create_payment(request, db):
 ```sh
 go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json \
   --out examples/sklep-testowy/logic.json
-python3 examples/sklep-testowy/build_units.py
+go run ./examples/sklep-testowy/model
 go run ./cmd/tenetmap-logic check --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json --strict
-go run ./cmd/tenetmap-logic check --root scripts        # the same on Python
+go run ./cmd/tenetmap-logic check --root scripts        # the same on JavaScript
 go test ./internal/logicgen/
 # Tenetmap's own code: the scenarios model and podjecie of examples/system-models/tenetmap
-go run ./cmd/tenetmap-logic gen --root . --include internal,cmd --no-tests --model examples/system-models/tenetmap/units.json \
-  > /tmp/gen.json && python3 scripts/logic_for_model.py /tmp/gen.json examples/system-models/tenetmap/units.json out.json
+go run ./cmd/tenetmap-logic gen --root . --include internal,cmd --no-tests --model examples/system-models/tenetmap/units.json
 # two repositories
 go run ./cmd/tenetmap-logic gen --root sklep=examples/logic-two-repos/sklep --root bramka=examples/logic-two-repos/bramka
 ```

@@ -7,7 +7,7 @@ zewnętrzne, jeden system z siedmioma kontenerami, 30 komponentów i tabel oraz 
 logowanie, usunięcie konta, dodanie do koszyka, złożenie, opłacenie przez webhook, edycja i anulowanie zamówienia,
 wysyłka przez obsługę) ze 180 krokami, gałęziami błędów i ramkami.
 
-- `build_units.py` zapisuje model, `internal/store/pattern/units-sklep-testowy.json`; czytają go testy Go i frontu.
+- `model/` (`go run ./examples/sklep-testowy/model`) zapisuje model, `internal/store/pattern/units-sklep-testowy.json`; czytają go testy Go i frontu.
 - `load.sh [URL]` zakłada projekt `sklep-testowy` w działającym Tenetmap i wgrywa model. Uruchamiaj go na podglądzie
   z kopią danych.
 
@@ -29,12 +29,12 @@ bramki), edycja zamówienia (wersja z If-Match, status, dopłata, gdy kwota roś
 (podpis, idempotentny drugi webhook, e-mail w tle).
 
 Logika złożenia zamówienia nie jest pisana ręcznie: generuje się z adnotacji `@logic` w kodzie sklepu w `kod/`
-(osobny moduł Go) do `logic.json`, który bierze `build_units.py` razem z wierszami opisanych metod
+(osobny moduł Go) do `logic.json`, który bierze `model/` razem z wierszami opisanych metod
 ([docs/logic-from-annotations.pl.md](../../docs/logic-from-annotations.pl.md)). Po zmianie `kod/`:
 
 ```sh
 go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json \
-  --out examples/sklep-testowy/logic.json && python3 examples/sklep-testowy/build_units.py
+  --out examples/sklep-testowy/logic.json && go run ./examples/sklep-testowy/model
 ```
 
 `go test ./internal/logicgen/` nie przechodzi, dopóki model trzyma inną logikę, niż daje kod.
