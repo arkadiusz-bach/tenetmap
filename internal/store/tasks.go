@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // Submap is one level of the accepted flow, with project IDs and local coordinates.
-func Submap(ctx context.Context, projectID string, parentID any) (py.Dict, error) {
+func Submap(ctx context.Context, projectID string, parentID any) (jsonval.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -33,7 +33,7 @@ func Submap(ctx context.Context, projectID string, parentID any) (py.Dict, error
 	childCounts := ojson.NewObject()
 	for _, k := range all.Keys() {
 		node := Item(all, k)
-		if py.Equal(node.Value("parent"), parentID) {
+		if jsonval.Equal(node.Value("parent"), parentID) {
 			nodes = append(nodes, node)
 			childCounts.Set(k, int64(0))
 		}
@@ -55,21 +55,21 @@ func Submap(ctx context.Context, projectID string, parentID any) (py.Dict, error
 	breadcrumbs := []any{}
 	key := parentID
 	for key != nil {
-		node := Item(all, py.Str(key))
-		breadcrumbs = append(breadcrumbs, py.NewDict("id", key, "label", node.Value("label")))
+		node := Item(all, jsonval.Str(key))
+		breadcrumbs = append(breadcrumbs, jsonval.NewDict("id", key, "label", node.Value("label")))
 		key = node.Value("parent")
 	}
 	for i, j := 0, len(breadcrumbs)-1; i < j; i, j = i+1, j-1 {
 		breadcrumbs[i], breadcrumbs[j] = breadcrumbs[j], breadcrumbs[i]
 	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "parent_id", parentID,
+	return jsonval.NewDict("project_id", projectID, "revision", data.Value("revision"), "parent_id", parentID,
 		"breadcrumbs", breadcrumbs, "nodes", nodes, "edges", edges, "boundary_edges", boundary,
 		"child_counts", childCounts, "project_assumptions", data.Value("project_assumptions")), nil
 }
 
-func rankOf(task py.Dict, index int) float64 {
+func rankOf(task jsonval.Dict, index int) float64 {
 	if v, ok := task.Get("rank"); ok {
-		if f, ok := py.Number(v); ok {
+		if f, ok := jsonval.Number(v); ok {
 			return f
 		}
 	}
@@ -86,7 +86,7 @@ func TaskQueue(tasks []any) []any {
 	}
 	entries := make([]entry, 0, len(tasks))
 	for i, x := range tasks {
-		d, _ := x.(py.Dict)
+		d, _ := x.(jsonval.Dict)
 		entries = append(entries, entry{rankOf(d, i), i, x})
 	}
 	sort.SliceStable(entries, func(i, j int) bool {
@@ -111,7 +111,7 @@ func NextRank(tasks []any) any {
 		if v, ok := task.Get("rank"); ok {
 			r = v
 		}
-		f, _ := py.Number(r)
+		f, _ := jsonval.Number(r)
 		if i == 0 || f > bestF {
 			best, bestF = r, f
 		}
@@ -120,7 +120,7 @@ func NextRank(tasks []any) any {
 	case float64:
 		return v + 1
 	default:
-		return py.IntOr(v, 0) + 1
+		return jsonval.IntOr(v, 0) + 1
 	}
 }
 
@@ -158,7 +158,7 @@ const (
 // ValidStaleHours tells whether v is a threshold the option stale_hours may hold: a whole number of hours from 1 to
 // MaxStaleHours.
 func ValidStaleHours(v any) bool {
-	n, whole := py.Int(v)
+	n, whole := jsonval.Int(v)
 	return whole && n >= 1 && n <= MaxStaleHours
 }
 
@@ -167,39 +167,39 @@ var ProjectKey = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,6}$`)
 
 // BoardSettings are the work-in-progress limits the owner set (per column, and per assignee for tasks in progress)
 // and the project options that are set.
-func BoardSettings(data py.Dict) py.Dict {
-	board, _ := data.Value("board").(py.Dict)
+func BoardSettings(data jsonval.Dict) jsonval.Dict {
+	board, _ := data.Value("board").(jsonval.Dict)
 	wip := ojson.NewObject()
-	if w, ok := Get(board, "wip").(py.Dict); ok {
+	if w, ok := Get(board, "wip").(jsonval.Dict); ok {
 		wip = CopyDict(w)
 	}
-	settings := py.NewDict("wip", wip, "wip_per_owner", Get(board, "wip_per_owner"))
+	settings := jsonval.NewDict("wip", wip, "wip_per_owner", Get(board, "wip_per_owner"))
 	for _, option := range ProjectOptions {
-		if v := Get(board, option); py.Truthy(v) {
+		if v := Get(board, option); jsonval.Truthy(v) {
 			settings.Set(option, v)
 		}
 	}
 	return settings
 }
 
-func boardOption(data py.Dict, option string) bool {
-	board, _ := data.Value("board").(py.Dict)
+func boardOption(data jsonval.Dict, option string) bool {
+	board, _ := data.Value("board").(jsonval.Dict)
 	return Get(board, option) == true
 }
 
 // FreeTasks tells whether the project lets a task go without a place on the map.
-func FreeTasks(data py.Dict) bool { return boardOption(data, "free_tasks") }
+func FreeTasks(data jsonval.Dict) bool { return boardOption(data, "free_tasks") }
 
 // KeepIterationsOpen tells whether the project keeps its ended iterations open until the owner completes them.
-func KeepIterationsOpen(data py.Dict) bool { return boardOption(data, "keep_iterations_open") }
+func KeepIterationsOpen(data jsonval.Dict) bool { return boardOption(data, "keep_iterations_open") }
 
 // CycleClosed tells whether an iteration (an item of body.cycles) is completed: it has the record of its close.
-func CycleClosed(cycle py.Dict) bool { return py.Truthy(Get(cycle, "closed")) }
+func CycleClosed(cycle jsonval.Dict) bool { return jsonval.Truthy(Get(cycle, "closed")) }
 
 // TaskKey is the prefix of the IDs the app gives new tasks: the project's key, or the first three letters and
 // digits of the project ID in upper case (orders: ORD), or T when those are none or start with a digit.
-func TaskKey(data py.Dict) string {
-	board, _ := data.Value("board").(py.Dict)
+func TaskKey(data jsonval.Dict) string {
+	board, _ := data.Value("board").(jsonval.Dict)
 	if key, ok := Get(board, "key").(string); ok && ProjectKey.MatchString(key) {
 		return key
 	}
@@ -230,7 +230,7 @@ var oldBoardID = regexp.MustCompile(`^T-(\d+)$`)
 // trash or the history. An ID an agent chooses never sets the count, whatever it looks like (gh-4521 would push the
 // numbers into the thousands for good); an ID that is taken (a task's, present, deleted or named by the history,
 // or a map element's) is only skipped.
-func NumberTask(data py.Dict) string {
+func NumberTask(data jsonval.Dict) string {
 	taken := map[string]bool{}
 	for _, field := range []string{"tasks", "trash", "nodes", "edges"} {
 		for _, item := range Dicts(List(data, field)) {
@@ -277,18 +277,18 @@ func oldBoardNumber(id string) int64 {
 // the last cycle. The board settings leave them out, and every change of the board keeps them.
 var BoardCounters = []string{"last_number", "last_cycle"}
 
-func boardOf(data py.Dict) py.Dict {
-	board, _ := data.Value("board").(py.Dict)
+func boardOf(data jsonval.Dict) jsonval.Dict {
+	board, _ := data.Value("board").(jsonval.Dict)
 	return board
 }
 
 // Counter is one of BoardCounters, and whether the document has it.
-func Counter(data py.Dict, counter string) (int64, bool) {
-	return py.Int(Get(boardOf(data), counter))
+func Counter(data jsonval.Dict, counter string) (int64, bool) {
+	return jsonval.Int(Get(boardOf(data), counter))
 }
 
 // SetCounter stores one of BoardCounters, adding the board when the document has none.
-func SetCounter(data py.Dict, counter string, value int64) {
+func SetCounter(data jsonval.Dict, counter string, value int64) {
 	board := boardOf(data)
 	if board == nil {
 		board = ojson.NewObject()
@@ -310,7 +310,7 @@ func NewTaskStatus(ctx context.Context, value any) (string, error) {
 
 // TaskEstimate checks the estimate of a task: a whole number of points.
 func TaskEstimate(ctx context.Context, value any) (int64, error) {
-	n, ok := py.Int(value)
+	n, ok := jsonval.Int(value)
 	if !ok || n < 0 || n > MaxEstimate {
 		return 0, invalid(ctx, "The estimate is a whole number from 0 to {max}.", i18n.P{"max": MaxEstimate})
 	}
@@ -327,11 +327,11 @@ func TaskRelated(ctx context.Context, value any) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return py.Strings(ids), nil
+	return jsonval.Strings(ids), nil
 }
 
 // CheckRelated refuses related tasks the project does not have, and the task itself.
-func CheckRelated(ctx context.Context, data py.Dict, taskID string, related []string) error {
+func CheckRelated(ctx context.Context, data jsonval.Dict, taskID string, related []string) error {
 	tasks := Index(List(data, "tasks"))
 	var missing []string
 	for _, id := range related {
@@ -358,12 +358,12 @@ func TaskLabels(ctx context.Context, values any) ([]any, error) {
 	seen := map[string]bool{}
 	for _, value := range list {
 		s, ok := value.(string)
-		if !ok || py.Strip(s) == "" || py.Len(py.Strip(s)) > MaxTaskLabel {
+		if !ok || jsonval.Strip(s) == "" || jsonval.Len(jsonval.Strip(s)) > MaxTaskLabel {
 			return nil, invalid(ctx, "A label has 1 to {count} characters.", i18n.P{"count": MaxTaskLabel})
 		}
-		name := strings.Join(py.Split(s), " ")
-		if !seen[py.Casefold(name)] {
-			seen[py.Casefold(name)] = true
+		name := strings.Join(jsonval.Split(s), " ")
+		if !seen[jsonval.Casefold(name)] {
+			seen[jsonval.Casefold(name)] = true
 			result = append(result, name)
 		}
 	}
@@ -377,7 +377,7 @@ func PullRefOf(value any) (string, int64, bool) {
 	if !ok {
 		return "", 0, false
 	}
-	s = py.Strip(s)
+	s = jsonval.Strip(s)
 	m := PullURL.FindStringSubmatch(s)
 	if m == nil {
 		m = PullRef.FindStringSubmatch(s)
@@ -402,11 +402,11 @@ func TaskPulls(ctx context.Context, values any) ([]any, error) {
 		repo, number, ok := PullRefOf(value)
 		if !ok {
 			return nil, invalid(ctx, "“{value}” is not a pull request. Give its address on GitHub or owner/name#number.",
-				i18n.P{"value": py.Slice(py.Str(value), 0, 120)})
+				i18n.P{"value": jsonval.Slice(jsonval.Str(value), 0, 120)})
 		}
 		name := repo + "#" + strconv.FormatInt(number, 10)
-		if !seen[py.Casefold(name)] {
-			seen[py.Casefold(name)] = true
+		if !seen[jsonval.Casefold(name)] {
+			seen[jsonval.Casefold(name)] = true
 			result = append(result, name)
 		}
 	}
@@ -449,8 +449,8 @@ func FilterWork(ctx context.Context, projectID string, f WorkFilter) ([]any, err
 		return out, nil // no cycle contains today
 	}
 	for _, task := range Dicts(TaskQueue(List(data, "tasks"))) {
-		listed := task.Value("status") == f.Status || !py.Truthy(f.Status) && task.Value("status") != "canceled"
-		if listed && (f.Owner == nil || py.Equal(task.Value("owner"), f.Owner)) &&
+		listed := task.Value("status") == f.Status || !jsonval.Truthy(f.Status) && task.Value("status") != "canceled"
+		if listed && (f.Owner == nil || jsonval.Equal(task.Value("owner"), f.Owner)) &&
 			(cycle == "" || Str(task, "cycle") == cycle) && (milestone == "" || Str(task, "milestone") == milestone) {
 			out = append(out, task)
 		}
@@ -460,7 +460,7 @@ func FilterWork(ctx context.Context, projectID string, f WorkFilter) ([]any, err
 
 // planned is the ID of the cycle or milestone a filter names ("" for none). "current" names the cycle that contains
 // today's date on this machine and is not completed, and is "" too when no cycle does.
-func planned(ctx context.Context, data py.Dict, value any, list, missing string) (string, error) {
+func planned(ctx context.Context, data jsonval.Dict, value any, list, missing string) (string, error) {
 	if value == nil {
 		return "", nil
 	}
@@ -485,7 +485,7 @@ func planned(ctx context.Context, data py.Dict, value any, list, missing string)
 }
 
 // Task finds a task of a project document.
-func Task(ctx context.Context, data py.Dict, taskID any) (py.Dict, error) {
+func Task(ctx context.Context, data jsonval.Dict, taskID any) (jsonval.Dict, error) {
 	key, err := ID(ctx, taskID)
 	if err != nil {
 		return nil, err
@@ -517,7 +517,7 @@ type NewTask struct {
 // task. Without a taskID the app numbers the task (NumberTask), and the same RequestID of the same author finds it
 // again. With the project option triage on, a task starts in triage whatever status was asked for, unless the author
 // is Internal or it is a subtask of the author's own open work (ownOpenWork).
-func CreateTask(ctx context.Context, projectID string, taskID, label, author any, f NewTask) (py.Dict, error) {
+func CreateTask(ctx context.Context, projectID string, taskID, label, author any, f NewTask) (jsonval.Dict, error) {
 	var key, request string
 	var err error
 	switch {
@@ -567,8 +567,8 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			if err != nil {
 				return nil, err
 			}
-			if py.Strip(s) != "" {
-				details.Set(p.field, py.Strip(s))
+			if jsonval.Strip(s) != "" {
+				details.Set(p.field, jsonval.Strip(s))
 			}
 		}
 	}
@@ -581,7 +581,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			if err != nil {
 				return nil, err
 			}
-			details.Set(p.field, py.Strip(s))
+			details.Set(p.field, jsonval.Strip(s))
 		}
 	}
 	if f.Priority != nil {
@@ -591,14 +591,14 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		}
 		details.Set("priority", p)
 	}
-	if py.Truthy(f.Labels) {
+	if jsonval.Truthy(f.Labels) {
 		labels, err := TaskLabels(ctx, f.Labels)
 		if err != nil {
 			return nil, err
 		}
 		details.Set("labels", labels)
 	}
-	if py.Truthy(f.Checklist) {
+	if jsonval.Truthy(f.Checklist) {
 		items, err := TaskChecklist(ctx, f.Checklist)
 		if err != nil {
 			return nil, err
@@ -609,7 +609,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		field string
 		value any
 	}{{"start", f.Start}, {"due", f.Due}} {
-		if py.Truthy(p.value) {
+		if jsonval.Truthy(p.value) {
 			d, err := TaskDate(ctx, p.value, p.field)
 			if err != nil {
 				return nil, err
@@ -633,7 +633,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			details.Set("related", related)
 		}
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, projectID)
 		if err != nil {
@@ -641,20 +641,20 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		}
 		tasks := Index(List(data, "tasks"))
 		parentKey := ""
-		if f.Parent != nil && py.Str(f.Parent) != "" {
+		if f.Parent != nil && jsonval.Str(f.Parent) != "" {
 			p, err := ID(ctx, f.Parent)
 			if err != nil {
 				return err
 			}
 			parentKey = p
 		}
-		same := func(existing py.Dict) bool {
-			return py.Equal(existing.Value("created_by"), author) && py.Equal(existing.Value("label"), label) &&
-				py.Equal(existing.Value("depends"), py.Strings(depends)) && Str(existing, "parent") == parentKey
+		same := func(existing jsonval.Dict) bool {
+			return jsonval.Equal(existing.Value("created_by"), author) && jsonval.Equal(existing.Value("label"), label) &&
+				jsonval.Equal(existing.Value("depends"), jsonval.Strings(depends)) && Str(existing, "parent") == parentKey
 		}
 		if request != "" {
 			for _, existing := range Dicts(List(data, "tasks")) {
-				if Str(existing, "created_request_id") == request && py.Equal(existing.Value("created_by"), author) {
+				if Str(existing, "created_request_id") == request && jsonval.Equal(existing.Value("created_by"), author) {
 					if !same(existing) {
 						return conflict(ctx, "This request ID was used for another task.")
 					}
@@ -664,7 +664,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			}
 			key = NumberTask(data)
 		}
-		if existing := Item(tasks, key); py.Truthy(existing) {
+		if existing := Item(tasks, key); jsonval.Truthy(existing) {
 			if same(existing) {
 				result = existing
 				return nil
@@ -731,8 +731,8 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 		if boardOption(data, "triage") && !f.Internal && !ownOpenWork(Item(tasks, parentKey), author) {
 			status = "triage" // the owner decides first whether the work is wanted
 		}
-		task := py.NewDict("id", key, "label", label, "status", status, "owner", nil, "depends", py.Strings(depends),
-			"anchors", py.Strings(anchors), "created_by", author, "updated_at", Now(), "rank", NextRank(List(data, "tasks")))
+		task := jsonval.NewDict("id", key, "label", label, "status", status, "owner", nil, "depends", jsonval.Strings(depends),
+			"anchors", jsonval.Strings(anchors), "created_by", author, "updated_at", Now(), "rank", NextRank(List(data, "tasks")))
 		merge(task, details)
 		if err := applyCode(ctx, tx, projectID, task, f.Code); err != nil {
 			return err
@@ -758,13 +758,13 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 // and backlog, and assigned to the author. Only a subtask of such a task skips triage; any other parent (one in
 // triage or backlog, a closed one, or one assigned to someone else or to nobody) would let an agent file new work
 // under an unrelated task and walk around the owner's triage.
-func ownOpenWork(parent py.Dict, author any) bool {
+func ownOpenWork(parent jsonval.Dict, author any) bool {
 	if parent == nil {
 		return false
 	}
 	switch parent.Value("status") {
 	case "todo", "in_progress", "blocked", "review":
-		return py.Truthy(parent.Value("owner")) && py.Equal(parent.Value("owner"), author)
+		return jsonval.Truthy(parent.Value("owner")) && jsonval.Equal(parent.Value("owner"), author)
 	}
 	return false
 }
@@ -772,7 +772,7 @@ func ownOpenWork(parent py.Dict, author any) bool {
 // Prerequisites refuses work on a task whose required tasks are not finished: done, or canceled, since work that
 // will not be done holds nothing up.
 // @logic fn Prerequisites
-func Prerequisites(ctx context.Context, data, task py.Dict) error {
+func Prerequisites(ctx context.Context, data, task jsonval.Dict) error {
 	tasks := Index(List(data, "tasks"))
 	var unfinished []string
 	// @logic act "Zależności, które nie są zamknięte"
@@ -792,11 +792,11 @@ func Prerequisites(ctx context.Context, data, task py.Dict) error {
 // ClaimTask makes the actor the assignee of a task to do and starts it. code may give the branch of the task's
 // change (or no_code); in a project with repositories a task is started only with a branch or no_code (needsBranch).
 // @logic fn ClaimTask partial
-func ClaimTask(ctx context.Context, projectID string, taskID, actor any, code ...CodeGiven) (py.Dict, error) {
+func ClaimTask(ctx context.Context, projectID string, taskID, actor any, code ...CodeGiven) (jsonval.Dict, error) {
 	if _, err := Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	// @logic tx "transakcja zapisu (BEGIN IMMEDIATE): z dwóch agentów wygrywa jeden"
 	err := Transaction(ctx, true, func(tx *Tx) error {
 		// @logic act "Wczytaj projekt" s=8
@@ -811,13 +811,13 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any, code ..
 		}
 		owner := task.Value("owner")
 		// @logic if "już moje i w toku?"
-		if py.Equal(owner, actor) && task.Value("status") == "in_progress" {
+		if jsonval.Equal(owner, actor) && task.Value("status") == "in_progress" {
 			// @logic end ok "zadanie bez zmian"
 			result = task
 			return nil
 		}
 		// @logic if "ma innego wykonawcę?" v="Zajęte"
-		if owner != nil && owner != "" && !py.Equal(owner, actor) {
+		if owner != nil && owner != "" && !jsonval.Equal(owner, actor) {
 			// @logic end err "conflict: The task already has an assignee" s=17,18
 			return conflict(ctx, "The task already has an assignee: {name}.", i18n.P{"name": owner})
 		}
@@ -838,16 +838,16 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any, code ..
 			return err
 		}
 		// @logic if "właściciel ustawił limit WIP?" then=tak else=nie
-		if limit := BoardSettings(data).Value("wip_per_owner"); py.Truthy(limit) {
+		if limit := BoardSettings(data).Value("wip_per_owner"); jsonval.Truthy(limit) {
 			var busy []string
 			// @logic act "Policz zadania w toku"
 			for _, item := range Dicts(List(data, "tasks")) {
-				if py.Equal(item.Value("owner"), actor) && item.Value("status") == "in_progress" {
+				if jsonval.Equal(item.Value("owner"), actor) && item.Value("status") == "in_progress" {
 					busy = append(busy, Str(item, "id"))
 				}
 			}
 			// @logic if "limit osiągnięty?"
-			if l, ok := py.Number(limit); ok && float64(len(busy)) >= l {
+			if l, ok := jsonval.Number(limit); ok && float64(len(busy)) >= l {
 				// @logic end err "conflict: limit zadań w toku"
 				return conflict(ctx, "The owner set a limit of tasks in progress per assignee: {limit}. Yours: {tasks}. "+
 					"Finish or hand back one of them first.", i18n.P{"limit": limit, "tasks": strings.Join(busy, ", ")})
@@ -892,7 +892,7 @@ func ClaimTask(ctx context.Context, projectID string, taskID, actor any, code ..
 }
 
 // OwnedTask is a task the actor is assigned to.
-func OwnedTask(ctx context.Context, data py.Dict, taskID, actor any) (py.Dict, error) {
+func OwnedTask(ctx context.Context, data jsonval.Dict, taskID, actor any) (jsonval.Dict, error) {
 	if _, err := Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -900,7 +900,7 @@ func OwnedTask(ctx context.Context, data py.Dict, taskID, actor any) (py.Dict, e
 	if err != nil {
 		return nil, err
 	}
-	if !py.Equal(task.Value("owner"), actor) {
+	if !jsonval.Equal(task.Value("owner"), actor) {
 		return nil, forbidden(ctx, "Only the assignee can update this task.")
 	}
 	return task, nil
@@ -912,7 +912,7 @@ var ownerStatuses = set("triage", "backlog", "canceled")
 
 // outOfAgentsHands refuses work on a task whose status a person set and only a person changes: accepted, canceled,
 // or moved back to triage or backlog. The refusal says why, so the agent is not sent to claim the task again.
-func outOfAgentsHands(ctx context.Context, task py.Dict) error {
+func outOfAgentsHands(ctx context.Context, task jsonval.Dict) error {
 	switch task.Value("status") {
 	case "done":
 		return conflict(ctx, "A person has already accepted the result of this task.")
@@ -926,7 +926,7 @@ func outOfAgentsHands(ctx context.Context, task py.Dict) error {
 
 // UpdateTask changes the status or the note of the actor's task, and with code the branch of the task's change
 // (or no_code).
-func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, note any, codes ...CodeGiven) (py.Dict, error) {
+func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, note any, codes ...CodeGiven) (jsonval.Dict, error) {
 	code := first(codes)
 	if status == nil && note == nil && !code.given() {
 		return nil, invalid(ctx, "Give a status or the text of the update.")
@@ -952,7 +952,7 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 			return nil, err
 		}
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err := Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, projectID)
 		if err != nil {
@@ -970,13 +970,13 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 		if err := applyCode(ctx, tx, projectID, task, code); err != nil {
 			return err
 		}
-		codeChanged := !py.Equal(codeBefore, task.Value("code_ref")) || !py.Equal(noCodeBefore, task.Value("no_code"))
+		codeChanged := !jsonval.Equal(codeBefore, task.Value("code_ref")) || !jsonval.Equal(noCodeBefore, task.Value("no_code"))
 		if codeChanged {
 			History(data, "task_code", actor, "task_id", taskID, "code_ref", task.Value("code_ref"),
 				"no_code", task.Value("no_code"))
 		}
 		newStatus := status
-		if !py.Truthy(newStatus) {
+		if !jsonval.Truthy(newStatus) {
 			newStatus = task.Value("status")
 		}
 		if newStatus == "in_progress" || newStatus == "review" || newStatus == "done" {
@@ -984,7 +984,7 @@ func UpdateTask(ctx context.Context, projectID string, taskID, actor, status, no
 				return err
 			}
 		}
-		if py.Equal(newStatus, task.Value("status")) && (note == nil || py.Equal(note, getOr(task, "note", ""))) {
+		if jsonval.Equal(newStatus, task.Value("status")) && (note == nil || jsonval.Equal(note, getOr(task, "note", ""))) {
 			result = task
 			if codeChanged {
 				task.Set("updated_at", Now())
@@ -1029,18 +1029,18 @@ type Local struct {
 }
 
 // Dict is the record of a local text in an event.
-func (l *Local) Dict() py.Dict {
+func (l *Local) Dict() jsonval.Dict {
 	params := ojson.NewObject()
 	for k, v := range l.Params {
 		params.Set(k, v)
 	}
-	return py.NewDict("text", l.Text, "params", params)
+	return jsonval.NewDict("text", l.Text, "params", params)
 }
 
 // CommentTask adds an entry to a task's work log: what the agent did, found or decided while working. Minutes is
 // the time spent on the step being described. Any project member, the owner too, may comment; the log stays in the
 // task history next to status changes.
-func CommentTask(ctx context.Context, projectID string, taskID, actor, comment any, c Comment) (py.Dict, error) {
+func CommentTask(ctx context.Context, projectID string, taskID, actor, comment any, c Comment) (jsonval.Dict, error) {
 	if _, err := Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -1056,21 +1056,21 @@ func CommentTask(ctx context.Context, projectID string, taskID, actor, comment a
 		return nil, invalid(ctx, "The kind of a comment is one of: {kinds}.", i18n.P{"kinds": strings.Join(sortedKeys(TaskCommentKinds), ", ")})
 	}
 	if c.Minutes != nil {
-		if m, ok := py.Int(c.Minutes); !ok || m <= 0 || m > 24*60 {
+		if m, ok := jsonval.Int(c.Minutes); !ok || m <= 0 || m > 24*60 {
 			return nil, invalid(ctx, "Give the time of work in minutes, from 1 to 1440.")
 		}
 	}
 	extra := ojson.NewObject()
-	if py.Truthy(c.Minutes) {
+	if jsonval.Truthy(c.Minutes) {
 		extra.Set("minutes", c.Minutes)
 	}
 	if len(c.Mentions) > 0 {
-		extra.Set("mentions", py.Strings(c.Mentions))
+		extra.Set("mentions", jsonval.Strings(c.Mentions))
 	}
 	if c.Local != nil {
 		extra.Set("i18n", c.Local.Dict())
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, projectID)
 		if err != nil {
@@ -1087,13 +1087,13 @@ func CommentTask(ctx context.Context, projectID string, taskID, actor, comment a
 				return err
 			}
 			thread := parent.Value("reply_to")
-			if !py.Truthy(thread) {
+			if !jsonval.Truthy(thread) {
 				thread = parent.Value("comment_id")
 			}
 			extra.Set("reply_to", thread)
 		}
 		task.Set("updated_at", Now())
-		fields := []any{"task_id", task.Value("id"), "comment", py.Strip(text), "kind", kind, "status", task.Value("status"),
+		fields := []any{"task_id", task.Value("id"), "comment", jsonval.Strip(text), "kind", kind, "status", task.Value("status"),
 			"comment_id", "c-" + UUIDHex()[:12]}
 		for _, k := range extra.Keys() {
 			fields = append(fields, k, extra.Value(k))
@@ -1109,7 +1109,7 @@ func CommentTask(ctx context.Context, projectID string, taskID, actor, comment a
 }
 
 // TaskComment is a comment of a task by its ID. Comments written before comments had IDs cannot be addressed.
-func TaskComment(ctx context.Context, data py.Dict, taskID string, commentID any) (py.Dict, error) {
+func TaskComment(ctx context.Context, data jsonval.Dict, taskID string, commentID any) (jsonval.Dict, error) {
 	key, err := ID(ctx, commentID)
 	if err != nil {
 		return nil, err
@@ -1132,9 +1132,9 @@ func TaskChecklist(ctx context.Context, items any) ([]any, error) {
 	seen := map[string]bool{}
 	for _, raw := range list {
 		if s, ok := raw.(string); ok {
-			raw = py.NewDict("text", s)
+			raw = jsonval.NewDict("text", s)
 		}
-		item, ok := raw.(py.Dict)
+		item, ok := raw.(jsonval.Dict)
 		if ok {
 			for _, k := range item.Keys() {
 				if k != "id" && k != "text" && k != "done" {
@@ -1146,11 +1146,11 @@ func TaskChecklist(ctx context.Context, items any) ([]any, error) {
 			return nil, invalid(ctx, "A checklist item is a text, or an object with id, text and done.")
 		}
 		text, ok := item.Value("text").(string)
-		if !ok || py.Strip(text) == "" || py.Len(py.Strip(text)) > MaxChecklistText {
+		if !ok || jsonval.Strip(text) == "" || jsonval.Len(jsonval.Strip(text)) > MaxChecklistText {
 			return nil, invalid(ctx, "A checklist item has 1 to {count} characters.", i18n.P{"count": MaxChecklistText})
 		}
 		var key string
-		if py.Truthy(item.Value("id")) {
+		if jsonval.Truthy(item.Value("id")) {
 			id, err := ID(ctx, item.Value("id"))
 			if err != nil {
 				return nil, err
@@ -1163,17 +1163,17 @@ func TaskChecklist(ctx context.Context, items any) ([]any, error) {
 			return nil, invalid(ctx, "Repeated IDs.")
 		}
 		seen[key] = true
-		result = append(result, py.NewDict("id", key, "text", strings.Join(py.Split(text), " "), "done", item.Value("done") == true))
+		result = append(result, jsonval.NewDict("id", key, "text", strings.Join(jsonval.Split(text), " "), "done", item.Value("done") == true))
 	}
 	return result, nil
 }
 
 // Code checks what changed in the code for a result: commits, a pull request and a summary of the diff.
-func Code(ctx context.Context, value any) (py.Dict, error) {
+func Code(ctx context.Context, value any) (jsonval.Dict, error) {
 	if value == nil {
 		return nil, nil
 	}
-	d, ok := value.(py.Dict)
+	d, ok := value.(jsonval.Dict)
 	if ok {
 		for _, k := range d.Keys() {
 			if k != "commits" && k != "pull_request" && k != "summary" {
@@ -1185,14 +1185,14 @@ func Code(ctx context.Context, value any) (py.Dict, error) {
 		return nil, invalid(ctx, "code takes commits, pull_request and summary.")
 	}
 	commitsV := d.Value("commits")
-	if !py.Truthy(commitsV) {
+	if !jsonval.Truthy(commitsV) {
 		commitsV = []any{}
 	}
 	commits, ok := commitsV.([]any)
 	if ok && len(commits) <= 50 {
 		for _, c := range commits {
 			s, isString := c.(string)
-			if !isString || py.Strip(s) == "" || py.Len(s) > 300 {
+			if !isString || jsonval.Strip(s) == "" || jsonval.Len(s) > 300 {
 				ok = false
 			}
 		}
@@ -1203,28 +1203,28 @@ func Code(ctx context.Context, value any) (py.Dict, error) {
 	pull := d.Value("pull_request")
 	if pull != nil {
 		s, isString := pull.(string)
-		if !isString || py.Len(s) > 500 || !(strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://")) {
+		if !isString || jsonval.Len(s) > 500 || !(strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://")) {
 			return nil, invalid(ctx, "pull_request is the address of the pull request.")
 		}
 	}
 	summaryV := d.Value("summary")
-	if !py.Truthy(summaryV) {
+	if !jsonval.Truthy(summaryV) {
 		summaryV = ""
 	}
 	summary, err := Text(ctx, summaryV, "summary", false)
 	if err != nil {
 		return nil, err
 	}
-	summary = py.Slice(py.Strip(summary), 0, 8000)
+	summary = jsonval.Slice(jsonval.Strip(summary), 0, 8000)
 	code := ojson.NewObject()
 	stripped := make([]any, len(commits))
 	for i, c := range commits {
-		stripped[i] = py.Strip(c.(string))
+		stripped[i] = jsonval.Strip(c.(string))
 	}
 	if len(stripped) > 0 {
 		code.Set("commits", stripped)
 	}
-	if py.Truthy(pull) {
+	if jsonval.Truthy(pull) {
 		code.Set("pull_request", pull)
 	}
 	if summary != "" {
@@ -1241,7 +1241,7 @@ func Code(ctx context.Context, value any) (py.Dict, error) {
 // Binding assumptions may change while an agent works. When rules that may apply changed after the revision the
 // agent last read (claim time, or rulesRevision), the result is refused until the agent re-reads them, checks its
 // work and resubmits with rulesRevision set to the current revision.
-func RecordResult(ctx context.Context, projectID string, taskID, actor, result, requestID, rulesRevision, code any) (py.Dict, error) {
+func RecordResult(ctx context.Context, projectID string, taskID, actor, result, requestID, rulesRevision, code any) (jsonval.Dict, error) {
 	request, err := ID(ctx, requestID)
 	if err != nil {
 		return nil, err
@@ -1262,7 +1262,7 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 			return nil, err
 		}
 	}
-	var out py.Dict
+	var out jsonval.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, projectID)
 		if err != nil {
@@ -1274,7 +1274,7 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 			return err
 		}
 		if existing != nil {
-			if !py.Equal(existing.Value("task_id"), taskID) || !py.Equal(existing.Value("result"), result) {
+			if !jsonval.Equal(existing.Value("task_id"), taskID) || !jsonval.Equal(existing.Value("result"), result) {
 				return conflict(ctx, "This request ID was used for another result.")
 			}
 			out, err = Task(ctx, data, taskID)
@@ -1293,16 +1293,16 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 		if err := Prerequisites(ctx, data, task); err != nil {
 			return err
 		}
-		revision := py.IntOr(data.Value("revision"), 0)
+		revision := jsonval.IntOr(data.Value("revision"), 0)
 		if rulesRevision != nil && requested > revision {
 			return invalid(ctx, "The project is at revision {revision}, not {requested}.",
 				i18n.P{"revision": data.Value("revision"), "requested": rulesRevision})
 		}
 		claimed := revision
 		if v, ok := task.Get("claimed_revision"); ok {
-			claimed = py.IntOr(v, 0)
+			claimed = jsonval.IntOr(v, 0)
 		}
-		baseline := max(claimed, py.IntOr(task.Value("rules_revision"), 0), requested)
+		baseline := max(claimed, jsonval.IntOr(task.Value("rules_revision"), 0), requested)
 		drift, err := ruleDrift(ctx, data, task, baseline)
 		if err != nil {
 			return err
@@ -1313,7 +1313,7 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 				if i == 10 {
 					break
 				}
-				part := py.Str(d.Value("label")) + " (" + py.Str(d.Value("id")) + ", r" + py.Str(d.Value("changed_revision")) + ")"
+				part := jsonval.Str(d.Value("label")) + " (" + jsonval.Str(d.Value("id")) + ", r" + jsonval.Str(d.Value("changed_revision")) + ")"
 				named := i18n.P{"label": d.Value("label"), "id": d.Value("id"), "revision": d.Value("changed_revision")}
 				switch {
 				case d.Value("removed") == true:
@@ -1380,7 +1380,7 @@ func StartPushedTask(ctx context.Context, projectID string, taskID any, actor st
 		if err != nil {
 			return err
 		}
-		if task.Value("status") != "todo" || py.Truthy(task.Value("deleted_at")) || Prerequisites(ctx, data, task) != nil {
+		if task.Value("status") != "todo" || jsonval.Truthy(task.Value("deleted_at")) || Prerequisites(ctx, data, task) != nil {
 			return nil
 		}
 		task.Set("status", "in_progress")

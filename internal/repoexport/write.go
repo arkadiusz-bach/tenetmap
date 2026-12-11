@@ -15,8 +15,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/pydiff"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
@@ -146,7 +146,7 @@ func origin(path string) map[string]bool {
 	}
 	for _, m := range remoteURL.FindAllStringSubmatch(strings.ToValidUTF8(string(text), "�"), -1) {
 		if g := githubRepo.FindStringSubmatch(m[1]); g != nil {
-			found[py.Casefold(g[1])] = true
+			found[jsonval.Casefold(g[1])] = true
 		}
 	}
 	return found
@@ -175,7 +175,7 @@ func Checkout(ctx context.Context, projectID, ownCheckout string) (string, error
 		candidates = append(candidates, found...)
 	}
 	for _, e := range entries { // the owner's order: the first repository is the main one
-		repo := py.Casefold(py.Str(dict(e).Value("repo")))
+		repo := jsonval.Casefold(jsonval.Str(dict(e).Value("repo")))
 		for _, path := range candidates {
 			if origin(path)[repo] {
 				return path, nil
@@ -207,7 +207,7 @@ func Plan(ctx context.Context, directory string, contents *ojson.Object) ([]any,
 			}
 			change, before = "changed", string(current)
 		}
-		plan = append(plan, py.NewDict("path", name, "change", change, "diff", shortDiff(before, data, name)))
+		plan = append(plan, jsonval.NewDict("path", name, "change", change, "diff", shortDiff(before, data, name)))
 	}
 	var gone []string
 	if exists {
@@ -225,7 +225,7 @@ func Plan(ctx context.Context, directory string, contents *ojson.Object) ([]any,
 	sort.Strings(gone)
 	for _, name := range gone {
 		current, _ := os.ReadFile(filepath.Join(directory, filepath.FromSlash(name)))
-		plan = append(plan, py.NewDict("path", name, "change", "removed", "diff", shortDiff(string(current), "", name)))
+		plan = append(plan, jsonval.NewDict("path", name, "change", "removed", "diff", shortDiff(string(current), "", name)))
 	}
 	return plan, nil
 }
@@ -253,7 +253,7 @@ func Fingerprint(contents *ojson.Object) string {
 
 // PreviewRepository is what SaveToRepository would write, with the fingerprint a save has to send back. Without a
 // checkout it says so, like SaveToRepository.
-func PreviewRepository(ctx context.Context, projectID any, ownCheckout string) (py.Dict, error) {
+func PreviewRepository(ctx context.Context, projectID any, ownCheckout string) (jsonval.Dict, error) {
 	id, err := store.ID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -267,7 +267,7 @@ func PreviewRepository(ctx context.Context, projectID any, ownCheckout string) (
 		return nil, err
 	}
 	if path == "" {
-		return py.NewDict("saved", false, "reason", i18n.T(ctx, "The server has no checkout of the project's repository, so the "+
+		return jsonval.NewDict("saved", false, "reason", i18n.T(ctx, "The server has no checkout of the project's repository, so the "+
 			"browser downloads the export.")), nil
 	}
 	directory := filepath.Join(path, filepath.FromSlash(Directory))
@@ -275,12 +275,12 @@ func PreviewRepository(ctx context.Context, projectID any, ownCheckout string) (
 	if err != nil {
 		return nil, err
 	}
-	return py.NewDict("saved", false, "preview", true, "directory", directory, "files", int64(contents.Len()),
+	return jsonval.NewDict("saved", false, "preview", true, "directory", directory, "files", int64(contents.Len()),
 		"changes", plan, "fingerprint", Fingerprint(contents)), nil
 }
 
 // SaveToRepositoryAsPreviewed writes the export only when it is still the one the preview showed (the fingerprint).
-func SaveToRepositoryAsPreviewed(ctx context.Context, projectID any, ownCheckout, fingerprint string) (py.Dict, error) {
+func SaveToRepositoryAsPreviewed(ctx context.Context, projectID any, ownCheckout, fingerprint string) (jsonval.Dict, error) {
 	id, err := store.ID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -298,7 +298,7 @@ func SaveToRepositoryAsPreviewed(ctx context.Context, projectID any, ownCheckout
 
 // SaveToRepository writes the export into docs/export of the project's repository on this machine. Without one,
 // saved is false and the browser downloads the zip instead.
-func SaveToRepository(ctx context.Context, projectID any, ownCheckout string) (py.Dict, error) {
+func SaveToRepository(ctx context.Context, projectID any, ownCheckout string) (jsonval.Dict, error) {
 	id, err := store.ID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -312,7 +312,7 @@ func SaveToRepository(ctx context.Context, projectID any, ownCheckout string) (p
 		return nil, err
 	}
 	if path == "" {
-		return py.NewDict("saved", false, "reason", i18n.T(ctx, "The server has no checkout of the project's repository, so the "+
+		return jsonval.NewDict("saved", false, "reason", i18n.T(ctx, "The server has no checkout of the project's repository, so the "+
 			"browser downloads the export.")), nil
 	}
 	directory := filepath.Join(path, filepath.FromSlash(Directory))
@@ -320,5 +320,5 @@ func SaveToRepository(ctx context.Context, projectID any, ownCheckout string) (p
 	if err != nil {
 		return nil, err
 	}
-	return py.NewDict("saved", true, "directory", directory, "files", int64(contents.Len()), "changed", changed), nil
+	return jsonval.NewDict("saved", true, "directory", directory, "files", int64(contents.Len()), "changed", changed), nil
 }

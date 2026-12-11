@@ -120,27 +120,32 @@ func TestLinesFollowTheCode(t *testing.T) {
 	}
 }
 
-// The same annotations in Python (a script of this repository) and in JavaScript: the generator reads comments and
-// indentation only.
+// The same annotations in Python (the comparison script this repository had in Python, kept here as a sample), in
+// the JavaScript version of that script, and in JavaScript classes: the generator reads comments and indentation
+// only.
 func TestOtherLanguages(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "scripts", "podglad_porownanie.py"))
+	const wantKinds = "act loop loop call act act loop if act if act if act act act act loop act end"
+	b, err := os.ReadFile(filepath.Join("..", "..", "scripts", "podglad_porownanie.mjs"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := Generate([]File{{Path: "scripts/podglad_porownanie.py", Text: string(b)}}, nil)
-	if errs := errorsOf(res.Problems); len(errs) > 0 {
-		t.Fatalf("python: %v", errs)
-	}
-	py := res.Scenarios["comparison"]
-	if len(py.Lanes) != 2 || py.Lanes[0].N != "main" || py.Lanes[1].N != "shoot" {
-		t.Fatalf("python lanes %+v", py.Lanes)
-	}
-	var kinds []string
-	for _, n := range nodesOf(res, "comparison") {
-		kinds = append(kinds, n.T)
-	}
-	if got := strings.Join(kinds, " "); got != "act loop loop call act act loop if act if act if act act act act loop act end" {
-		t.Fatalf("python kinds: %s", got)
+	for _, f := range []File{{Path: "scripts/podglad_porownanie.py", Text: pythonSample},
+		{Path: "scripts/podglad_porownanie.mjs", Text: string(b)}} {
+		res := Generate([]File{f}, nil)
+		if errs := errorsOf(res.Problems); len(errs) > 0 {
+			t.Fatalf("%s: %v", f.Path, errs)
+		}
+		sc := res.Scenarios["comparison"]
+		if len(sc.Lanes) != 2 || sc.Lanes[0].N != "main" || sc.Lanes[1].N != "shoot" {
+			t.Fatalf("%s: lanes %+v", f.Path, sc.Lanes)
+		}
+		var kinds []string
+		for _, n := range nodesOf(res, "comparison") {
+			kinds = append(kinds, n.T)
+		}
+		if got := strings.Join(kinds, " "); got != wantKinds {
+			t.Fatalf("%s: kinds %s", f.Path, got)
+		}
 	}
 
 	js := `export class Cart {
@@ -165,7 +170,7 @@ export class CartStore {
   }
 }
 `
-	res = Generate([]File{{Path: "web/cart.js", Text: js}}, nil)
+	res := Generate([]File{{Path: "web/cart.js", Text: js}}, nil)
 	if errs := errorsOf(res.Problems); len(errs) > 0 {
 		t.Fatalf("js: %v", errs)
 	}

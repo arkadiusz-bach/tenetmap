@@ -7,13 +7,13 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 // callMemory serves the memory tool: notes agents keep for each other, and rule-to-code anchors. An agent changes
 // or deletes only the notes it wrote; anyone may resolve one.
-func callMemory(ctx context.Context, st *atlas.Store, a py.Dict, actor, project string) (any, error) {
+func callMemory(ctx context.Context, st *atlas.Store, a jsonval.Dict, actor, project string) (any, error) {
 	arg := a.Value
 	switch action := strOpt(arg("action")); action {
 	case "query":
@@ -151,7 +151,7 @@ func callMemory(ctx context.Context, st *atlas.Store, a py.Dict, actor, project 
 }
 
 // memoryPatch is the change an update asks for: only the arguments given, so an agent can fix one field.
-func memoryPatch(a py.Dict) atlas.MemoryPatch {
+func memoryPatch(a jsonval.Dict) atlas.MemoryPatch {
 	text := func(key string) *string {
 		if v, ok := a.Get(key); ok {
 			s := strOpt(v)
@@ -199,7 +199,7 @@ func RequireProject(ctx context.Context, project string) error {
 	if err != nil {
 		return err
 	}
-	var row py.Dict
+	var row jsonval.Dict
 	err = store.Transaction(ctx, false, func(tx *store.Tx) error {
 		var err error
 		row, err = store.Row(tx, "SELECT id FROM projects WHERE id=?", key)

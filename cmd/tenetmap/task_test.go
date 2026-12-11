@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcpclient"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/server"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
@@ -154,7 +154,7 @@ func TestTaskCommandsCallTheMCPToolsWithTheTokenOfTheConnection(t *testing.T) {
 	args := (*calls)[0].args
 	if code != 0 || out != "t-a  in_progress  Retry a card\n" || (*calls)[0].tool != "create_task" ||
 		args["label"] != "Retry a card" || args["description"] != "**Goal**" ||
-		jsonText(args["anchors"]) != `["cart","unit:f-pay"]` || !strings.HasPrefix(py.Str(args["request_id"]), "cli-") {
+		jsonText(args["anchors"]) != `["cart","unit:f-pay"]` || !strings.HasPrefix(jsonval.Str(args["request_id"]), "cli-") {
 		t.Fatalf("create: %d %q %#v", code, out, args)
 	}
 
@@ -238,7 +238,7 @@ func TestAnAgentWorksWithTasksFromTheCommandLineWithoutOwnersRights(t *testing.T
 	cli := func(argv ...string) (int, string, string) {
 		return capture(t, append(argv, "--project", "orders", "--server", url)...)
 	}
-	viaMCP := func(tool string, arguments py.Dict) any {
+	viaMCP := func(tool string, arguments jsonval.Dict) any {
 		t.Helper()
 		client := mcpclient.New(url, token, mcpclient.Modern)
 		out, err := client.Call(tool, arguments)
@@ -250,7 +250,7 @@ func TestAnAgentWorksWithTasksFromTheCommandLineWithoutOwnersRights(t *testing.T
 	same := func(what, out string, want any) {
 		t.Helper()
 		got, err := ojson.LoadsPy([]byte(out))
-		if err != nil || !py.Equal(got, want) {
+		if err != nil || !jsonval.Equal(got, want) {
 			t.Fatalf("%s differs from MCP:\n%s\n%s", what, out, ojson.DumpsCompact(want))
 		}
 	}
@@ -259,9 +259,9 @@ func TestAnAgentWorksWithTasksFromTheCommandLineWithoutOwnersRights(t *testing.T
 	if code != 0 {
 		t.Fatalf("list: %d %q", code, errText)
 	}
-	same("list", out, viaMCP("list_work", py.NewDict("project_id", "orders")))
+	same("list", out, viaMCP("list_work", jsonval.NewDict("project_id", "orders")))
 	code, out, _ = cli("task", "show", "t-retry", "--json")
-	same("show", out, viaMCP("get_task", py.NewDict("project_id", "orders", "task_id", "t-retry")))
+	same("show", out, viaMCP("get_task", jsonval.NewDict("project_id", "orders", "task_id", "t-retry")))
 	if code, out, _ = cli("task", "show", "t-retry"); code != 0 || !strings.HasPrefix(out, "t-retry · ") {
 		t.Fatalf("show: %d %q", code, out)
 	}

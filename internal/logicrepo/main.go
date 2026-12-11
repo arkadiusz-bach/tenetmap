@@ -10,9 +10,9 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicgen"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -31,12 +31,12 @@ const mainTable = `CREATE TABLE IF NOT EXISTS logic_main(
 const pinsColumn = `ALTER TABLE logic_main ADD COLUMN pins TEXT NOT NULL DEFAULT '[]'`
 
 // mainBranch is whether a generation reads main: no task and no other ref.
-func mainBranch(r Request, task py.Dict) bool {
-	return task == nil && !py.Truthy(r.Ref)
+func mainBranch(r Request, task jsonval.Dict) bool {
+	return task == nil && !jsonval.Truthy(r.Ref)
 }
 
 // codeScenarios are the scenarios of the model the code opens.
-func codeScenarios(units py.Dict, res logicgen.Result) []string {
+func codeScenarios(units jsonval.Dict, res logicgen.Result) []string {
 	known := map[string]bool{}
 	for _, s := range store.Dicts(store.List(units, "scenarios")) {
 		known[store.Str(s, "id")] = true
@@ -52,7 +52,7 @@ func codeScenarios(units py.Dict, res logicgen.Result) []string {
 
 // saveMain keeps the logic of main: each scenario the code opens with its logic as merged into the model, and the
 // tasks' plans it kept instead (pins).
-func saveMain(ctx context.Context, projectID string, merged py.Dict, scenarios []string, srcs []Source, pins []string) error {
+func saveMain(ctx context.Context, projectID string, merged jsonval.Dict, scenarios []string, srcs []Source, pins []string) error {
 	logic := logicOf(merged, scenarios)
 	return store.Quiet(ctx, true, func(tx *store.Tx) error {
 		if _, err := tx.Exec(mainTable); err != nil {
@@ -77,13 +77,13 @@ func saveMain(ctx context.Context, projectID string, merged py.Dict, scenarios [
 
 // MainLogic is the newest logic of main of a project (store.MainLogic), nil before the first generation of main
 // under this model.
-func MainLogic(ctx context.Context, projectID string) (py.Dict, error) {
+func MainLogic(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	return store.MainLogic(ctx, projectID)
 }
 
 // mainScenario is the logic of one scenario in main's code, and whether the code opens it.
-func mainScenario(main py.Dict, scenario string) (any, bool) {
-	logic, _ := main.Value("logic").(py.Dict)
+func mainScenario(main jsonval.Dict, scenario string) (any, bool) {
+	logic, _ := main.Value("logic").(jsonval.Dict)
 	if logic == nil {
 		return nil, false
 	}
@@ -97,7 +97,7 @@ func mainScenario(main py.Dict, scenario string) (any, bool) {
 // applyMain writes the merged model into the plan at once, in the server's name, when it differs from it (the logic
 // of a scenario, or the lines of the code items): a draft approved at once, so the history keeps it. An open draft of
 // main from before this model is closed. It says whether the plan changed.
-func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, srcs []Source, changed []string) (bool, error) {
+func applyMain(ctx context.Context, r Request, merged jsonval.Dict, revision any, srcs []Source, changed []string) (bool, error) {
 	var refs []string
 	for _, s := range srcs {
 		c := s.Commit
@@ -113,28 +113,28 @@ func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, src
 	reason := i18n.T(ctx, "Logic of main from the code ({source}): {scenarios}.", i18n.P{
 		"source": strings.Join(refs, ", "), "scenarios": what})
 	answer, err := store.ProposeUnits(ctx, r.ProjectID, merged, WatchActor, reason, revision, true,
-		store.ProposeArgs{Fields: py.NewDict("logic_source", toAny(srcs))})
+		store.ProposeArgs{Fields: jsonval.NewDict("logic_source", toAny(srcs))})
 	if err != nil {
 		return false, err
 	}
 	if err := closeMainDrafts(ctx, r.ProjectID); err != nil {
 		return false, err
 	}
-	p, _ := answer.Value("proposal").(py.Dict)
+	p, _ := answer.Value("proposal").(jsonval.Dict)
 	return p != nil, nil
 }
 
 // planMove is a task's plan of a scenario moved onto main's new code by itself: no step of it changed in main since
 // the plan was made (TEN-103). planHold is one whose step main changed too: it waits for its task to build it again.
 type planMove struct {
-	proposal      py.Dict
+	proposal      jsonval.Dict
 	scenario      string
 	label         string
 	before, after any
 }
 
 type planHold struct {
-	proposal py.Dict
+	proposal jsonval.Dict
 	scenario string
 	steps    []store.TaskConflict
 }
@@ -145,7 +145,7 @@ type planHold struct {
 // task does not take it away: like git, a plan whose steps main did not change moves onto the new code by itself
 // (moves), one that changes a step main changed too is held (holds) and the scenario takes main's code until the
 // task builds its plan again on it (TEN-103). Only the newest plan of a task for a scenario counts.
-func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, scenarios []string) ([]string, []string,
+func keepPlanned(ctx context.Context, projectID string, plan, merged jsonval.Dict, scenarios []string) ([]string, []string,
 	[]planMove, []planHold, error) {
 	all, err := store.Proposals(ctx, projectID)
 	if err != nil {
@@ -159,7 +159,7 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 	if len(pinned) == 0 {
 		return nil, nil, nil, nil, nil
 	}
-	into := map[string]py.Dict{}
+	into := map[string]jsonval.Dict{}
 	for _, s := range store.Dicts(store.List(merged, "scenarios")) {
 		into[store.Str(s, "id")] = s
 	}
@@ -185,7 +185,7 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 			}
 			if len(f.Conflicts) > 0 {
 				holds = append(holds, planHold{proposal: f.Proposal, scenario: id, steps: []store.TaskConflict{{
-					Task: py.Str(f.Proposal.Value("task_id")), Scenario: id, ScenarioLabel: scenarioName(plan, id), Steps: f.Conflicts, Main: true}}})
+					Task: jsonval.Str(f.Proposal.Value("task_id")), Scenario: id, ScenarioLabel: scenarioName(plan, id), Steps: f.Conflicts, Main: true}}})
 				continue
 			}
 			if f.Moved {
@@ -193,7 +193,7 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 			}
 			pins = append(pins, store.Str(f.Proposal, "id"))
 		}
-		if !py.Equal(cur, code) {
+		if !jsonval.Equal(cur, code) {
 			m.Set("logic", cur)
 			kept = append(kept, id)
 		}
@@ -204,7 +204,7 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 }
 
 // scenarioName is the name of a scenario of a model, its id without one.
-func scenarioName(units py.Dict, id string) string {
+func scenarioName(units jsonval.Dict, id string) string {
 	for _, s := range store.Dicts(store.List(units, "scenarios")) {
 		if store.Str(s, "id") == id {
 			if n := store.Str(s, "n"); n != "" {
@@ -228,7 +228,7 @@ func notePlans(ctx context.Context, projectID string, srcs []Source, moves []pla
 	}
 	sig := strings.Join(refs, ", ")
 	for _, mv := range moves {
-		if err := store.MarkPlan(ctx, mv.proposal.Value("id"), "rebased", mv.scenario, py.NewDict("before", mv.before,
+		if err := store.MarkPlan(ctx, mv.proposal.Value("id"), "rebased", mv.scenario, jsonval.NewDict("before", mv.before,
 			"after", mv.after, "at", sig)); err != nil {
 			fmt.Fprintf(os.Stderr, "keeping the moved plan %v: %v\n", mv.proposal.Value("id"), err)
 			continue
@@ -289,7 +289,7 @@ func closeMainDrafts(ctx context.Context, projectID string) error {
 }
 
 // scenarioLogics are the logic of each scenario in the plan of a project, by id.
-func scenarioLogics(data py.Dict) map[string]any {
+func scenarioLogics(data jsonval.Dict) map[string]any {
 	out := map[string]any{}
 	units := store.ElementsToUnits(store.List(data, "nodes"), store.List(data, "edges"))
 	for _, s := range store.Dicts(store.List(units, "scenarios")) {
@@ -299,7 +299,7 @@ func scenarioLogics(data py.Dict) map[string]any {
 }
 
 // planAfter is the logic a task's plan gives a scenario, nil when it gives none.
-func planAfter(d py.Dict, id string) any {
+func planAfter(d jsonval.Dict, id string) any {
 	v, _ := store.PlanLogic(d, id)
 	return v
 }
@@ -325,7 +325,7 @@ func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) erro
 		if t, err := store.Task(ctx, data, p.Value("task_id")); err != nil || !open(t) {
 			continue
 		}
-		if py.Equal(p.Value("base_revision"), revision) || len(store.PlanScenarios(p)) == 0 {
+		if jsonval.Equal(p.Value("base_revision"), revision) || len(store.PlanScenarios(p)) == 0 {
 			continue
 		}
 		// whether main's code changed a scenario of the plan: only then the task hears of it
@@ -356,7 +356,7 @@ func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) erro
 			fmt.Fprintf(os.Stderr, "moving the draft %v: %v\n", p.Value("id"), err)
 			continue
 		}
-		sig := py.Str(revision)
+		sig := jsonval.Str(revision)
 		if store.ConflictNoted(p, "*") == sig {
 			continue
 		}

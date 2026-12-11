@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
@@ -25,9 +25,9 @@ func only(entries []entry, prefix, folder string) []entry {
 // with their commits, the files of each, and compares the branch with main (whose code gave the map's logic).
 func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	ctx, id, f := setup(t)
-	if _, err := settings.Save(ctx, id, py.NewDict("repos", []any{
-		py.NewDict("repo", "anna/sklep-api", "purpose", "", "branch", ""),
-		py.NewDict("repo", "anna/sklep-web", "purpose", "", "branch", ""),
+	if _, err := settings.Save(ctx, id, jsonval.NewDict("repos", []any{
+		jsonval.NewDict("repo", "anna/sklep-api", "purpose", "", "branch", ""),
+		jsonval.NewDict("repo", "anna/sklep-web", "purpose", "", "branch", ""),
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Value("logic") != nil || !strings.Contains(py.Str(view.Value("note")), "logic_generate") {
+	if view.Value("logic") != nil || !strings.Contains(jsonval.Str(view.Value("note")), "logic_generate") {
 		t.Fatalf("main before a run: %s", store.JSON(view))
 	}
 	out, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false)
@@ -50,7 +50,7 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Value("logic") == nil || !py.Equal(view.Value("logic"), view.Value("base").(py.Dict).Value("logic")) {
+	if view.Value("logic") == nil || !jsonval.Equal(view.Value("logic"), view.Value("base").(jsonval.Dict).Value("logic")) {
 		t.Fatalf("main unchanged is not the map's logic: %s", store.JSON(view))
 	}
 
@@ -80,7 +80,7 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	if len(srcs) != 2 {
 		t.Fatalf("sources %s", store.JSON(view.Value("sources")))
 	}
-	byRepo := map[string]py.Dict{}
+	byRepo := map[string]jsonval.Dict{}
 	for _, s := range srcs {
 		byRepo[store.Str(s, "repo")] = s
 	}
@@ -91,40 +91,40 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	if store.Str(web, "ref") != "main" || store.Str(web, "commit") != sha('2') || web.Value("task_branch") != nil {
 		t.Fatalf("web %s", store.JSON(web))
 	}
-	paths := func(s py.Dict) string { return strings.Join(store.StrList(s.Value("paths")), ",") }
+	paths := func(s jsonval.Dict) string { return strings.Join(store.StrList(s.Value("paths")), ",") }
 	if !strings.Contains(paths(api), "api/orders/service.go") || strings.Contains(paths(api), "web/") ||
 		!strings.Contains(paths(web), "web/src/pages/CheckoutPage.tsx") {
 		t.Fatalf("paths: api %s, web %s", paths(api), paths(web))
 	}
-	base := view.Value("base").(py.Dict)
+	base := view.Value("base").(jsonval.Dict)
 	// main left the map's logic unchanged: the base is main, read at its commits, with the map's logic
-	if base.Value("source") != "main" || py.Equal(base.Value("logic"), view.Value("logic")) ||
+	if base.Value("source") != "main" || jsonval.Equal(base.Value("logic"), view.Value("logic")) ||
 		!strings.Contains(store.JSON(base.Value("sources")), sha('1')) {
 		t.Fatalf("base %s", store.JSON(base))
 	}
 	if !strings.Contains(store.JSON(view.Value("logic")), "Policz rabat") || strings.Contains(store.JSON(base.Value("logic")), "Policz rabat") {
 		t.Fatal("the branch's logic does not have the new action, or the base has it")
 	}
-	p := view.Value("proposal").(py.Dict)
-	if p.Value("id") == nil || !py.Equal(view.Value("task_id"), task.Value("id")) {
+	p := view.Value("proposal").(jsonval.Dict)
+	if p.Value("id") == nil || !jsonval.Equal(view.Value("task_id"), task.Value("id")) {
 		t.Fatalf("proposal %s", store.JSON(view))
 	}
-	tasks := store.Dicts(view.Value("choices").(py.Dict).Value("tasks").([]any))
-	if len(tasks) != 1 || !py.Equal(tasks[0].Value("task_id"), task.Value("id")) || store.Str(tasks[0], "label") != "Rabat" {
+	tasks := store.Dicts(view.Value("choices").(jsonval.Dict).Value("tasks").([]any))
+	if len(tasks) != 1 || !jsonval.Equal(tasks[0].Value("task_id"), task.Value("id")) || store.Str(tasks[0], "label") != "Rabat" {
 		t.Fatalf("choices %s", store.JSON(view.Value("choices")))
 	}
-	if view.Value("choices").(py.Dict).Value("main") != true {
+	if view.Value("choices").(jsonval.Dict).Value("main") != true {
 		t.Fatal("main was generated but is not a choice")
 	}
 
 	// The tasks that change the scenario, for the view to lay their changes over main: each with its logic.
-	for _, ids := range [][]string{nil, {py.Str(task.Value("id"))}} {
+	for _, ids := range [][]string{nil, {jsonval.Str(task.Value("id"))}} {
 		all, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "tasks", Tasks: ids})
 		if err != nil {
 			t.Fatal(err)
 		}
 		each := store.Dicts(all.Value("tasks").([]any))
-		if len(each) != 1 || !py.Equal(each[0].Value("task_id"), task.Value("id")) || store.Str(each[0], "label") != "Rabat" ||
+		if len(each) != 1 || !jsonval.Equal(each[0].Value("task_id"), task.Value("id")) || store.Str(each[0], "label") != "Rabat" ||
 			!strings.Contains(store.JSON(each[0].Value("logic")), "Policz rabat") {
 			t.Fatalf("tasks %v: %s", ids, store.JSON(all.Value("tasks")))
 		}
@@ -146,7 +146,7 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again.Value("base").(py.Dict).Value("source") != "main" || again.Value("choices").(py.Dict).Value("main") != true {
+	if again.Value("base").(jsonval.Dict).Value("source") != "main" || again.Value("choices").(jsonval.Dict).Value("main") != true {
 		t.Fatalf("main lost among the runs of the branch: %s", store.JSON(again.Value("base")))
 	}
 
@@ -155,7 +155,7 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !py.Equal(draft.Value("logic"), view.Value("logic")) || draft.Value("base").(py.Dict).Value("source") != "plan" {
+	if !jsonval.Equal(draft.Value("logic"), view.Value("logic")) || draft.Value("base").(jsonval.Dict).Value("source") != "plan" {
 		t.Fatalf("draft %s", store.JSON(draft))
 	}
 	// The review lists the draft with what it read.
@@ -165,7 +165,7 @@ func TestViewOfTheTaskBranchAcrossTwoRepositories(t *testing.T) {
 	}
 	found := false
 	for _, d := range store.Dicts(store.List(drafts, "drafts")) {
-		if py.Equal(d.Value("id"), p.Value("id")) && d.Value("logic_source") != nil {
+		if jsonval.Equal(d.Value("id"), p.Value("id")) && d.Value("logic_source") != nil {
 			found = true
 		}
 	}

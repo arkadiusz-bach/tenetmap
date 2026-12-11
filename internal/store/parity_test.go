@@ -7,32 +7,32 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-func arg(a py.Dict, key string) any { return a.Value(key) }
+func arg(a jsonval.Dict, key string) any { return a.Value(key) }
 
-func str(a py.Dict, key string) string { return py.Str(a.Value(key)) }
+func str(a jsonval.Dict, key string) string { return jsonval.Str(a.Value(key)) }
 
-func rulesQuery(a py.Dict) RulesQuery {
+func rulesQuery(a jsonval.Dict) RulesQuery {
 	return RulesQuery{IDs: arg(a, "ids"), SinceRevision: arg(a, "since_revision"), Query: arg(a, "query"),
-		Full: py.Truthy(arg(a, "full"))}
+		Full: jsonval.Truthy(arg(a, "full"))}
 }
 
-func checkArgs(a py.Dict) CheckArgs {
+func checkArgs(a jsonval.Dict) CheckArgs {
 	return CheckArgs{ElementIDs: arg(a, "element_ids"), Limit: arg(a, "limit"), MinScore: arg(a, "min_score"),
 		MinTerms: arg(a, "min_terms")}
 }
 
-func limitOf(a py.Dict) int {
-	if v, ok := py.Int(arg(a, "limit")); ok {
+func limitOf(a jsonval.Dict) int {
+	if v, ok := jsonval.Int(arg(a, "limit")); ok {
 		return int(v)
 	}
 	return 0
 }
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	switch fn {
 	case "projects":
 		rows, err := Projects(ctx)
@@ -57,11 +57,11 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "propose":
 		return Propose(ctx, arg(a, "project_id"), arg(a, "base_revision"), arg(a, "operations"), arg(a, "author"),
 			arg(a, "reason"), ProposeArgs{ProposalID: arg(a, "proposal_id"), ExpectedVersion: arg(a, "expected_version"),
-				ProjectName: arg(a, "project_name"), UI: py.Truthy(arg(a, "ui"))})
+				ProjectName: arg(a, "project_name"), UI: jsonval.Truthy(arg(a, "ui"))})
 	case "decide":
 		confirm := true
 		if v, ok := a.Get("confirm_rules"); ok {
-			confirm = py.Truthy(v)
+			confirm = jsonval.Truthy(v)
 		}
 		feedback, ok := a.Get("feedback")
 		if !ok {
@@ -69,7 +69,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		}
 		return Decide(ctx, arg(a, "id"), arg(a, "version"), arg(a, "action"), arg(a, "reviewer"), feedback, confirm)
 	case "proposal":
-		return Proposal(ctx, arg(a, "id"), arg(a, "version"), py.Truthy(arg(a, "include_diagram")))
+		return Proposal(ctx, arg(a, "id"), arg(a, "version"), jsonval.Truthy(arg(a, "include_diagram")))
 	case "proposals":
 		return Proposals(ctx, arg(a, "project_id"))
 	case "get_element_context":
@@ -77,21 +77,21 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "project_rules":
 		return ProjectRules(ctx, str(a, "project_id"), rulesQuery(a))
 	case "rules_markdown":
-		r := a.Value("rules").(py.Dict)
+		r := a.Value("rules").(jsonval.Dict)
 		rules, err := ProjectRules(ctx, str(r, "project_id"), rulesQuery(r))
 		if err != nil {
 			return nil, err
 		}
-		return RulesMarkdown(ctx, rules, py.Str(getOr(a, "base_url", "")), limitOf(a)), nil
+		return RulesMarkdown(ctx, rules, jsonval.Str(getOr(a, "base_url", "")), limitOf(a)), nil
 	case "check_change":
 		return CheckChange(ctx, str(a, "project_id"), arg(a, "description"), checkArgs(a))
 	case "check_markdown":
-		c := a.Value("check").(py.Dict)
+		c := a.Value("check").(jsonval.Dict)
 		result, err := CheckChange(ctx, str(c, "project_id"), arg(c, "description"), checkArgs(c))
 		if err != nil {
 			return nil, err
 		}
-		return CheckMarkdown(ctx, result, py.Str(getOr(a, "base_url", "")), limitOf(a)), nil
+		return CheckMarkdown(ctx, result, jsonval.Str(getOr(a, "base_url", "")), limitOf(a)), nil
 	case "get_submap":
 		return Submap(ctx, str(a, "project_id"), arg(a, "parent_id"))
 	case "list_work":

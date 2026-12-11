@@ -6,21 +6,21 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicgen"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
-// Merge puts the generated logic into a copy of a project's model by services, as scripts/logic_for_model.py and
+// Merge puts the generated logic into a copy of a project's model by services, as scripts/logic_for_model.py (removed in T-10) and
 // the build scripts of the examples did: each scenario of the model the code opens (`@logic fn … start=ID`) takes
 // the generated logic, and every code item a lane of those scenarios stands for takes the lines counted from the
 // code (the line declaring it and those of its methods, annotated or not; a function keeps the line of its own
 // declaration, not that of an annotated method inside it, as the build script of the test shop does). Scenarios of the code that the model
 // does not have are returned in unknown: a scenario is added to the model by a person, not by the generator.
-func Merge(units py.Dict, res logicgen.Result) (merged py.Dict, changed, unknown []string, err error) {
+func Merge(units jsonval.Dict, res logicgen.Result) (merged jsonval.Dict, changed, unknown []string, err error) {
 	merged = store.CopyDict(units)
-	scenarios := map[string]py.Dict{}
+	scenarios := map[string]jsonval.Dict{}
 	for _, s := range store.Dicts(store.List(merged, "scenarios")) {
 		scenarios[store.Str(s, "id")] = s
 	}
@@ -40,7 +40,7 @@ func Merge(units py.Dict, res logicgen.Result) (merged py.Dict, changed, unknown
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		if !py.Equal(sc.Value("logic"), logic) {
+		if !jsonval.Equal(sc.Value("logic"), logic) {
 			changed = append(changed, id)
 		}
 		sc.Set("logic", logic)
@@ -108,7 +108,7 @@ type flat struct {
 // flatten lists the nodes of a logic in the order of the code, each with a key of what it says (kind, lane, label,
 // target, end) and its line.
 func flatten(logic any, out *[]flat) {
-	d, _ := logic.(py.Dict)
+	d, _ := logic.(jsonval.Dict)
 	if d == nil {
 		return
 	}
@@ -127,7 +127,7 @@ func flatten(logic any, out *[]flat) {
 			if to := store.Str(n, "to"); to != "" {
 				text += " → " + to
 			}
-			line, _ := py.Int(n.Value("line"))
+			line, _ := jsonval.Int(n.Value("line"))
 			*out = append(*out, flat{key, text, line})
 			walk(store.List(n, "do"))
 			for _, b := range store.Dicts(store.List(n, "br")) {
@@ -140,8 +140,8 @@ func flatten(logic any, out *[]flat) {
 
 // Diff compares the logic of each scenario of two models (before: the accepted map, after: generated), for the
 // scenarios named.
-func Diff(before, after py.Dict, scenarios []string) []NodeDiff {
-	logicOf := func(units py.Dict) map[string]any {
+func Diff(before, after jsonval.Dict, scenarios []string) []NodeDiff {
+	logicOf := func(units jsonval.Dict) map[string]any {
 		out := map[string]any{}
 		for _, s := range store.Dicts(store.List(units, "scenarios")) {
 			out[store.Str(s, "id")] = s.Value("logic")

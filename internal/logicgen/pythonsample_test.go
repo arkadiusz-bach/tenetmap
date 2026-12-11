@@ -1,4 +1,8 @@
-"""The page that compares a change before and after: the same views on two running apps, side by side.
+package logicgen
+
+// pythonSample is the comparison script (scripts/podglad_porownanie.mjs) as it was written in Python, a sample of
+// @logic annotations in Python.
+const pythonSample = `"""The page that compares a change before and after: the same views on two running apps, side by side.
 
 usage: uvx --with playwright==1.56.0 python scripts/podglad_porownanie.py CONFIG.json
 CONFIG: {"slug": "...", "title": "...", "description": "...", "before": "http://127.0.0.1:8765",
@@ -123,3 +127,4 @@ def main():
     print(os.path.join(folder, 'index.html'))
 
 main()
+`

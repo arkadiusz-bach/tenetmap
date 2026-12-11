@@ -5,42 +5,42 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // A small model in the form of the System map and the product functions of its old map: two top groups, a sub-group,
 // a function without a link and one whose link leads nowhere.
-func featureFixture() (py.Dict, []any) {
-	units := py.NewDict(
-		"systems", []any{py.NewDict("id", "shop", "n", "Shop", "d", "A shop.")},
+func featureFixture() (jsonval.Dict, []any) {
+	units := jsonval.NewDict(
+		"systems", []any{jsonval.NewDict("id", "shop", "n", "Shop", "d", "A shop.")},
 		"services", []any{
-			py.NewDict("id", "buyer", "n", "Buyer", "c4", "person", "d", "Buys."),
-			py.NewDict("id", "api", "n", "API", "c4", "cont", "sys", "shop", "d", "The API.", "parts", []any{
-				py.NewDict("id", "orders", "n", "Orders", "k", "comp", "d", "Orders.", "file", "api/orders"),
+			jsonval.NewDict("id", "buyer", "n", "Buyer", "c4", "person", "d", "Buys."),
+			jsonval.NewDict("id", "api", "n", "API", "c4", "cont", "sys", "shop", "d", "The API.", "parts", []any{
+				jsonval.NewDict("id", "orders", "n", "Orders", "k", "comp", "d", "Orders.", "file", "api/orders"),
 			}),
-			py.NewDict("id", "web", "n", "Web", "c4", "cont", "sys", "shop", "d", "The page."),
+			jsonval.NewDict("id", "web", "n", "Web", "c4", "cont", "sys", "shop", "d", "The page."),
 		},
 		"functions", []any{
-			py.NewDict("id", "api-order", "n", "Order", "svc", "api", "ref", "api/orders/service.go:Place", "v", "kod",
-				"steps", []any{py.NewDict("id", "k-api-order-1", "n", "Save")}),
-			py.NewDict("id", "web-cart", "n", "Cart", "svc", "web", "ref", "web/cart.ts", "v", "plan"),
+			jsonval.NewDict("id", "api-order", "n", "Order", "svc", "api", "ref", "api/orders/service.go:Place", "v", "kod",
+				"steps", []any{jsonval.NewDict("id", "k-api-order-1", "n", "Save")}),
+			jsonval.NewDict("id", "web-cart", "n", "Cart", "svc", "web", "ref", "web/cart.ts", "v", "plan"),
 		},
 		"scenarios", []any{
-			py.NewDict("id", "buy", "n", "Buying", "m", []any{[]any{"web", "api", "POST /orders", "api-order", 1}},
-				"steps", []any{py.NewDict("a", "web", "b", "api/orders", "k", "call", "l", "POST /orders")}),
+			jsonval.NewDict("id", "buy", "n", "Buying", "m", []any{[]any{"web", "api", "POST /orders", "api-order", 1}},
+				"steps", []any{jsonval.NewDict("a", "web", "b", "api/orders", "k", "call", "l", "POST /orders")}),
 		},
 	)
 	features := []any{
-		py.NewDict("id", "g1", "label", "Buying", "type", "group", "parent", nil, "path", []any{}, "system", nil),
-		py.NewDict("id", "g1a", "label", "Cart", "type", "group", "parent", "g1", "path", []any{"Buying"}, "system", nil),
-		py.NewDict("id", "a1", "label", "Add to cart", "type", "action", "parent", "g1a", "path", []any{"Buying", "Cart"},
+		jsonval.NewDict("id", "g1", "label", "Buying", "type", "group", "parent", nil, "path", []any{}, "system", nil),
+		jsonval.NewDict("id", "g1a", "label", "Cart", "type", "group", "parent", "g1", "path", []any{"Buying"}, "system", nil),
+		jsonval.NewDict("id", "a1", "label", "Add to cart", "type", "action", "parent", "g1a", "path", []any{"Buying", "Cart"},
 			"system", []any{"f-web-cart"}, "d", "The buyer adds a product."),
-		py.NewDict("id", "a2", "label", "Check the cart?", "type", "decision", "parent", "g1a", "path", []any{"Buying", "Cart"},
+		jsonval.NewDict("id", "a2", "label", "Check the cart?", "type", "decision", "parent", "g1a", "path", []any{"Buying", "Cart"},
 			"system", nil),
-		py.NewDict("id", "a3", "label", "Place the order", "type", "action", "parent", "g1", "path", []any{"Buying"},
+		jsonval.NewDict("id", "a3", "label", "Place the order", "type", "action", "parent", "g1", "path", []any{"Buying"},
 			"system", []any{"k-api-order-1", "u-api"}),
-		py.NewDict("id", "g2", "label", "Ideas", "type", "group", "parent", nil, "path", []any{}, "system", nil),
-		py.NewDict("id", "b1", "label", "Gift cards", "type", "action", "parent", "g2", "path", []any{"Ideas"}, "system", nil),
+		jsonval.NewDict("id", "g2", "label", "Ideas", "type", "group", "parent", nil, "path", []any{}, "system", nil),
+		jsonval.NewDict("id", "b1", "label", "Gift cards", "type", "action", "parent", "g2", "path", []any{"Ideas"}, "system", nil),
 	}
 	return units, features
 }
@@ -51,7 +51,7 @@ func TestProductFunctionsBecomeScenariosOfTheSystemMap(t *testing.T) {
 	if len(scenarios) != 1 {
 		t.Fatalf("scenarios: %v", scenarios)
 	}
-	sc := scenarios[0].(py.Dict)
+	sc := scenarios[0].(jsonval.Dict)
 	if Str(sc, "id") != "fp-g1" || Str(sc, "n") != "Buying" || Str(sc, "g") != FeatureScenarioGroup || Str(sc, "v") != "plan" {
 		t.Fatalf("scenario: %v", sc)
 	}
@@ -76,10 +76,10 @@ func TestProductFunctionsBecomeScenariosOfTheSystemMap(t *testing.T) {
 	}
 	frames := Dicts(List(sc, "frames"))
 	if len(frames) != 1 || Str(frames[0], "t") != "bg" || Str(frames[0], "c") != "Cart" ||
-		py.IntOr(frames[0].Value("a"), 0) != 1 || py.IntOr(frames[0].Value("b"), 0) != 2 {
+		jsonval.IntOr(frames[0].Value("a"), 0) != 1 || jsonval.IntOr(frames[0].Value("b"), 0) != 2 {
 		t.Fatalf("frames: %v", frames)
 	}
-	if py.IntOr(report.Value("functions"), 0) != 3 || py.IntOr(report.Value("groups"), 0) != 1 {
+	if jsonval.IntOr(report.Value("functions"), 0) != 3 || jsonval.IntOr(report.Value("groups"), 0) != 1 {
 		t.Fatalf("report: %v", report)
 	}
 	if u := StrList(report.Value("unresolved")); len(u) != 1 || u[0] != "Check the cart?" {

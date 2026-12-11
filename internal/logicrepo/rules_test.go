@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 // taskComments counts the comments on a task whose text holds the given text.
-func taskComments(t *testing.T, ctx context.Context, id string, task py.Dict, text string) int {
+func taskComments(t *testing.T, ctx context.Context, id string, task jsonval.Dict, text string) int {
 	t.Helper()
 	data, err := store.MapData(ctx, id)
 	if err != nil {
@@ -19,8 +19,8 @@ func taskComments(t *testing.T, ctx context.Context, id string, task py.Dict, te
 	}
 	n := 0
 	for _, e := range store.Dicts(store.List(data, "history")) {
-		if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), task.Value("id")) &&
-			strings.Contains(py.Str(e.Value("comment")), text) {
+		if e.Value("event") == "task_comment" && jsonval.Equal(e.Value("task_id"), task.Value("id")) &&
+			strings.Contains(jsonval.Str(e.Value("comment")), text) {
 			n++
 		}
 	}
@@ -29,7 +29,7 @@ func taskComments(t *testing.T, ctx context.Context, id string, task py.Dict, te
 
 // waitingPlan sends, for a new task, a plan of single elements (unit_operations) that waits for a decision: the logic
 // of the scenario with a new act inserted before the step at.
-func waitingPlan(t *testing.T, ctx context.Context, id, request, scenario, at, label string) (py.Dict, py.Dict) {
+func waitingPlan(t *testing.T, ctx context.Context, id, request, scenario, at, label string) (jsonval.Dict, jsonval.Dict) {
 	t.Helper()
 	task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
 		Anchors: []any{store.SystemRoot}})
@@ -37,27 +37,27 @@ func waitingPlan(t *testing.T, ctx context.Context, id, request, scenario, at, l
 		t.Fatal(err)
 	}
 	units, _ := store.Units(ctx, id)
-	var logic py.Dict
-	for _, sc := range store.Dicts(store.List(units.Value("units").(py.Dict), "scenarios")) {
+	var logic jsonval.Dict
+	for _, sc := range store.Dicts(store.List(units.Value("units").(jsonval.Dict), "scenarios")) {
 		if store.Str(sc, "id") == scenario {
-			logic = store.CopyDict(sc.Value("logic").(py.Dict))
+			logic = store.CopyDict(sc.Value("logic").(jsonval.Dict))
 		}
 	}
 	if logic == nil {
 		t.Fatalf("no logic of scenario %s", scenario)
 	}
-	nodes, ok := insertBefore(store.List(logic, "nodes"), at, py.NewDict("t", "act", "l", label))
+	nodes, ok := insertBefore(store.List(logic, "nodes"), at, jsonval.NewDict("t", "act", "l", label))
 	if !ok {
 		t.Fatalf("no step %q in %s", at, scenario)
 	}
 	logic.Set("nodes", nodes)
 	answer, err := store.ProposeUnitChange(ctx, id, "Claude", store.UnitChange{Reason: "Plan", Expected: units.Value("revision"),
-		TaskID: task.Value("id"), NeedTask: true, Operations: []any{py.NewDict("op", "update", "address", "w-"+scenario,
-			"values", py.NewDict("logic", logic))}})
+		TaskID: task.Value("id"), NeedTask: true, Operations: []any{jsonval.NewDict("op", "update", "address", "w-"+scenario,
+			"values", jsonval.NewDict("logic", logic))}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return task, answer.Value("proposal").(py.Dict)
+	return task, answer.Value("proposal").(jsonval.Dict)
 }
 
 // mainWith puts on main the shop's code with a new act inserted before the line at of the orders service.
@@ -100,12 +100,12 @@ func TestAWaitingPlanIsToldOfItsMoveOnlyWhenMainChangedItsScenario(t *testing.T)
 		t.Fatal(err)
 	}
 	data, _ := store.MapData(ctx, id)
-	for _, d := range []py.Dict{touchedDraft, otherDraft} {
+	for _, d := range []jsonval.Dict{touchedDraft, otherDraft} {
 		moved, err := store.Proposal(ctx, d.Value("id"), nil, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if py.IntOr(moved.Value("version"), 0) != 2 || !py.Equal(moved.Value("base_revision"), data.Value("revision")) {
+		if jsonval.IntOr(moved.Value("version"), 0) != 2 || !jsonval.Equal(moved.Value("base_revision"), data.Value("revision")) {
 			t.Fatalf("the waiting plan %v was not written again on main: version %v base %v now %v", d.Value("id"),
 				moved.Value("version"), moved.Value("base_revision"), data.Value("revision"))
 		}
@@ -140,7 +140,7 @@ func TestAWaitingPlanThatMeetsMainIsHeldAndToldOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !py.Equal(held.Value("version"), draft.Value("version")) || !py.Equal(held.Value("base_revision"), draft.Value("base_revision")) {
+	if !jsonval.Equal(held.Value("version"), draft.Value("version")) || !jsonval.Equal(held.Value("base_revision"), draft.Value("base_revision")) {
 		t.Fatalf("a plan that meets main was written again: version %v → %v, base %v → %v", draft.Value("version"),
 			held.Value("version"), draft.Value("base_revision"), held.Value("base_revision"))
 	}
@@ -160,7 +160,7 @@ func TestAWaitingPlanThatMeetsMainIsHeldAndToldOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := store.MapData(ctx, id)
-	if !py.Equal(before.Value("revision"), after.Value("revision")) {
+	if !jsonval.Equal(before.Value("revision"), after.Value("revision")) {
 		t.Fatalf("the same main changed the System: %v → %v", before.Value("revision"), after.Value("revision"))
 	}
 	if n := taskComments(t, ctx, id, task, told); n != 1 {
@@ -183,11 +183,11 @@ func TestABranchStaysMergedAfterLaterMerges(t *testing.T) {
 	}
 	// the approved plan puts a step where the branch's code puts one under another name
 	units, _ := store.Units(ctx, id)
-	plan := store.CopyDict(units.Value("units").(py.Dict))
+	plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 	for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
 		if store.Str(sc, "id") == "zamowienie" {
-			logic := sc.Value("logic").(py.Dict)
-			nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", py.NewDict("t", "act", "l", "Zaplanowany rabat"))
+			logic := sc.Value("logic").(jsonval.Dict)
+			nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", jsonval.NewDict("t", "act", "l", "Zaplanowany rabat"))
 			logic.Set("nodes", nodes)
 		}
 	}
@@ -196,7 +196,7 @@ func TestABranchStaysMergedAfterLaterMerges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := answer.Value("proposal").(py.Dict)
+	p := answer.Value("proposal").(jsonval.Dict)
 	if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestABranchStaysMergedAfterLaterMerges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, _ := out.Value("proposal").(py.Dict)
+	code, _ := out.Value("proposal").(jsonval.Dict)
 	if code == nil {
 		t.Fatalf("the branch gave no draft: %s", store.JSON(out))
 	}
@@ -282,7 +282,7 @@ func TestABranchBeforeMainHasLogicCountsFromTheSystem(t *testing.T) {
 	if out.Value("status") != "proposed" {
 		t.Fatalf("the branch gave no draft: %s", store.JSON(out))
 	}
-	draft, err := store.Proposal(ctx, out.Value("proposal").(py.Dict).Value("id"), nil, false)
+	draft, err := store.Proposal(ctx, out.Value("proposal").(jsonval.Dict).Value("id"), nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,9 +293,9 @@ func TestABranchBeforeMainHasLogicCountsFromTheSystem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var counted py.Dict
+	var counted jsonval.Dict
 	for _, d := range store.Dicts(store.List(listed, "drafts")) {
-		if py.Equal(d.Value("task_id"), task.Value("id")) {
+		if jsonval.Equal(d.Value("task_id"), task.Value("id")) {
 			for _, sc := range store.Dicts(store.List(d, "scenarios")) {
 				if store.Str(sc, "id") == "zamowienie" {
 					counted = sc
@@ -303,8 +303,8 @@ func TestABranchBeforeMainHasLogicCountsFromTheSystem(t *testing.T) {
 			}
 		}
 	}
-	if counted == nil || py.IntOr(counted.Value("added"), -1) != 1 || py.IntOr(counted.Value("removed"), -1) != 0 ||
-		py.IntOr(counted.Value("changed"), -1) != 0 {
+	if counted == nil || jsonval.IntOr(counted.Value("added"), -1) != 1 || jsonval.IntOr(counted.Value("removed"), -1) != 0 ||
+		jsonval.IntOr(counted.Value("changed"), -1) != 0 {
 		t.Fatalf("the branch is not counted from the System: %s", store.JSON(counted))
 	}
 }

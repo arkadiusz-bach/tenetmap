@@ -10,8 +10,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -19,7 +19,7 @@ import (
 
 var checkOrder = map[any]int{"failure": 0, "pending": 1, "success": 2, "skipped": 3}
 
-func checksView(checks py.Dict) py.Dict {
+func checksView(checks jsonval.Dict) jsonval.Dict {
 	items := append(append([]any(nil), list(checks.Value("runs"))...), list(checks.Value("statuses"))...)
 	count := func(state string) int64 {
 		var n int64
@@ -46,15 +46,15 @@ func checksView(checks py.Dict) py.Dict {
 		if checkOrder[a.Value("state")] != checkOrder[b.Value("state")] {
 			return checkOrder[a.Value("state")] < checkOrder[b.Value("state")]
 		}
-		return py.Casefold(py.Str(a.Value("name"))) < py.Casefold(py.Str(b.Value("name")))
+		return jsonval.Casefold(jsonval.Str(a.Value("name"))) < jsonval.Casefold(jsonval.Str(b.Value("name")))
 	})
-	return py.NewDict("state", state, "passed", passed, "failed", failed, "pending", pending,
+	return jsonval.NewDict("state", state, "passed", passed, "failed", failed, "pending", pending,
 		"items", firstN(sorted, ShownChecks))
 }
 
 // reviewView is the verdict of the review: each reviewer's last word counts, and one who was asked again is waited
 // for.
-func reviewView(pull py.Dict, private any) py.Dict {
+func reviewView(pull jsonval.Dict, private any) jsonval.Dict {
 	details := dict(pull.Value("details"))
 	requested := append([]any{}, list(pull.Value("requested"))...)
 	last := ojson.NewObject()
@@ -63,15 +63,15 @@ func reviewView(pull py.Dict, private any) py.Dict {
 		item := dict(r)
 		name := item.Value("reviewer")
 		state := item.Value("state")
-		if !py.Truthy(name) || !(state == "approved" || state == "changes_requested" || state == "commented" || state == "dismissed") {
+		if !jsonval.Truthy(name) || !(state == "approved" || state == "changes_requested" || state == "commented" || state == "dismissed") {
 			continue
 		}
-		counts := trusted(item, private) && !py.Truthy(item.Value("bot"))
-		stale := py.Truthy(pull.Value("head")) && py.Truthy(item.Value("commit")) && !py.Equal(item.Value("commit"), pull.Value("head"))
-		shownReviews = append(shownReviews, py.NewDict("reviewer", name, "state", state, "at", item.Value("at"),
+		counts := trusted(item, private) && !jsonval.Truthy(item.Value("bot"))
+		stale := jsonval.Truthy(pull.Value("head")) && jsonval.Truthy(item.Value("commit")) && !jsonval.Equal(item.Value("commit"), pull.Value("head"))
+		shownReviews = append(shownReviews, jsonval.NewDict("reviewer", name, "state", state, "at", item.Value("at"),
 			"url", item.Value("url"), "stale", stale, "counts", counts))
 		if counts && state != "commented" {
-			last.Set(py.Str(name), state)
+			last.Set(jsonval.Str(name), state)
 		}
 	}
 	isRequested := func(name string) bool {
@@ -100,19 +100,19 @@ func reviewView(pull py.Dict, private any) py.Dict {
 	case len(shownReviews) > 0:
 		state = "commented"
 	}
-	return py.NewDict("state", state, "reviews", lastN(shownReviews, ShownReviews),
+	return jsonval.NewDict("state", state, "reviews", lastN(shownReviews, ShownReviews),
 		"requested", append(requested, teams...))
 }
 
-func pullView(repo string, pull py.Dict, reason any, private any) py.Dict {
+func pullView(repo string, pull jsonval.Dict, reason any, private any) jsonval.Dict {
 	details := dict(pull.Value("details"))
 	commits := []any{}
 	for _, c := range list(details.Value("commits")) {
 		item := dict(c)
-		commits = append(commits, py.NewDict("sha", py.Slice(py.Str(item.Value("sha")), 0, 7), "subject",
+		commits = append(commits, jsonval.NewDict("sha", jsonval.Slice(jsonval.Str(item.Value("sha")), 0, 7), "subject",
 			item.Value("subject"), "author", item.Value("author"), "at", item.Value("at")))
 	}
-	return py.NewDict(
+	return jsonval.NewDict(
 		"repo", repo, "number", pull.Value("number"), "url", pull.Value("url"), "title", pull.Value("title"),
 		"state", pull.Value("state"), "author", pull.Value("author"), "branch", pull.Value("branch"),
 		"base", pull.Value("base"), "head", pull.Value("head"), "created_at", pull.Value("created_at"),
@@ -124,14 +124,14 @@ func pullView(repo string, pull py.Dict, reason any, private any) py.Dict {
 
 // unknownView is a pull request a task names that the app cannot show: its repository is not on the project's
 // list ("unlisted"), GitHub does not show it ("missing"), or it was not read yet ("waiting").
-func unknownView(repo string, n int64, reason, why string) py.Dict {
-	return py.NewDict("repo", repo, "number", n, "url", fmt.Sprintf("https://github.com/%s/pull/%d", repo, n),
+func unknownView(repo string, n int64, reason, why string) jsonval.Dict {
+	return jsonval.NewDict("repo", repo, "number", n, "url", fmt.Sprintf("https://github.com/%s/pull/%d", repo, n),
 		"state", "unknown", "unknown", why, "link", reason)
 }
 
-func problemText(ctx context.Context, problem py.Dict, repo string, connected bool) string {
+func problemText(ctx context.Context, problem jsonval.Dict, repo string, connected bool) string {
 	detail := func(def string) any {
-		if v := problem.Value("detail"); py.Truthy(v) {
+		if v := problem.Value("detail"); jsonval.Truthy(v) {
 			return v
 		}
 		return def
@@ -158,20 +158,20 @@ func problemText(ctx context.Context, problem py.Dict, repo string, connected bo
 			i18n.P{"repo": repo})
 	}
 	statusValue := problem.Value("status")
-	if !py.Truthy(statusValue) {
+	if !jsonval.Truthy(statusValue) {
 		statusValue = ""
 	}
 	return i18n.T(ctx, "GitHub answered with error {status}: {detail}", i18n.P{"status": statusValue, "detail": detail("")})
 }
 
-func repoView(ctx context.Context, repo string, state py.Dict, connected bool) py.Dict {
-	view := py.NewDict("repo", repo, "waiting", !py.Truthy(state.Value("synced_at")) && !py.Truthy(state.Value("error")))
-	if py.Truthy(state.Value("error")) {
+func repoView(ctx context.Context, repo string, state jsonval.Dict, connected bool) jsonval.Dict {
+	view := jsonval.NewDict("repo", repo, "waiting", !jsonval.Truthy(state.Value("synced_at")) && !jsonval.Truthy(state.Value("error")))
+	if jsonval.Truthy(state.Value("error")) {
 		view.Set("error", problemText(ctx, dict(state.Value("error")), repo, connected))
 	}
-	if until := state.Value("paused_until"); py.Truthy(until) && py.Str(until) > iso(time.Now()) {
+	if until := state.Value("paused_until"); jsonval.Truthy(until) && jsonval.Str(until) > iso(time.Now()) {
 		reason := state.Value("paused_reason")
-		if !py.Truthy(reason) {
+		if !jsonval.Truthy(reason) {
 			reason = "limit"
 		}
 		update(view, "paused_until", until, "paused_reason", reason)
@@ -181,7 +181,7 @@ func repoView(ctx context.Context, repo string, state py.Dict, connected bool) p
 
 type loaded struct {
 	repos  []string
-	access py.Dict
+	access jsonval.Dict
 	states *ojson.Object
 	cached *cache
 }
@@ -206,10 +206,10 @@ func load(ctx context.Context, projectID string) (*loaded, error) {
 	return l, err
 }
 
-func taskViews(tasks []py.Dict, l *loaded) *ojson.Object {
+func taskViews(tasks []jsonval.Dict, l *loaded) *ojson.Object {
 	names := map[string]string{}
 	for _, repo := range l.repos {
-		names[py.Casefold(repo)] = repo
+		names[jsonval.Casefold(repo)] = repo
 	}
 	type typedKey struct {
 		task, key string
@@ -218,7 +218,7 @@ func taskViews(tasks []py.Dict, l *loaded) *ojson.Object {
 	typed := map[typedKey]string{}
 	for _, task := range tasks {
 		for _, n := range namedPulls(task) {
-			typed[typedKey{taskID(task), py.Casefold(n.repo), n.number}] = n.repo
+			typed[typedKey{taskID(task), jsonval.Casefold(n.repo), n.number}] = n.repo
 		}
 	}
 	views := ojson.NewObject()
@@ -226,7 +226,7 @@ func taskViews(tasks []py.Dict, l *loaded) *ojson.Object {
 	for _, id := range found.order {
 		for _, item := range found.m[id] {
 			pull := l.cached.m[pullKey{item.key, item.number}]
-			var view py.Dict
+			var view jsonval.Dict
 			name, listed := names[item.key]
 			switch {
 			case !listed:
@@ -235,7 +235,7 @@ func taskViews(tasks []py.Dict, l *loaded) *ojson.Object {
 					continue // read before its repository left the list
 				}
 				view = unknownView(repo, item.number, item.reason, "unlisted")
-			case pull == nil || py.Truthy(pull.Value("missing")):
+			case pull == nil || jsonval.Truthy(pull.Value("missing")):
 				why := "waiting"
 				if pull != nil {
 					why = "missing"
@@ -253,7 +253,7 @@ func taskViews(tasks []py.Dict, l *loaded) *ojson.Object {
 
 // Summary is the pull requests of every task and the state of each repository, for the interface; nil for a
 // project without repositories whose tasks name no pull request.
-func Summary(ctx context.Context, projectID string, tasks []any) (py.Dict, error) {
+func Summary(ctx context.Context, projectID string, tasks []any) (jsonval.Dict, error) {
 	l, err := load(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -265,13 +265,13 @@ func Summary(ctx context.Context, projectID string, tasks []any) (py.Dict, error
 	connected := l.access != nil
 	repos := []any{}
 	for _, repo := range l.repos {
-		repos = append(repos, repoView(ctx, repo, stateOf(l.states, py.Casefold(repo)), connected))
+		repos = append(repos, repoView(ctx, repo, stateOf(l.states, jsonval.Casefold(repo)), connected))
 	}
-	return py.NewDict("tasks", views, "connected", connected, "repos", repos), nil
+	return jsonval.NewDict("tasks", views, "connected", connected, "repos", repos), nil
 }
 
 // TaskPulls are the pull requests of one task, for agents: the state without the lists that only people read.
-func TaskPulls(ctx context.Context, projectID string, task py.Dict) ([]any, error) {
+func TaskPulls(ctx context.Context, projectID string, task jsonval.Dict) ([]any, error) {
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -283,7 +283,7 @@ func TaskPulls(ctx context.Context, projectID string, task py.Dict) ([]any, erro
 	result := []any{}
 	views, _ := taskViews(taskDicts(data.Value("tasks")), l).Value(taskID(task)).([]any)
 	for _, v := range views {
-		view := v.(py.Dict)
+		view := v.(jsonval.Dict)
 		if view.Value("state") != "unknown" {
 			short := ojson.NewObject()
 			for _, k := range view.Keys() {
@@ -308,7 +308,7 @@ func TaskPulls(ctx context.Context, projectID string, task py.Dict) ([]any, erro
 }
 
 // View is the connection of a project to GitHub as its settings page shows it. Never the token.
-func View(ctx context.Context, projectID string) (py.Dict, error) {
+func View(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	if _, err := store.MapData(ctx, projectID); err != nil { // not found for a project that does not exist
 		return nil, err
 	}
@@ -318,8 +318,8 @@ func View(ctx context.Context, projectID string) (py.Dict, error) {
 	}
 	connected := l.access != nil
 	var scopes []any
-	if connected && py.Truthy(l.access.Value("scopes")) {
-		v, err := store.Load(py.Str(l.access.Value("scopes")))
+	if connected && jsonval.Truthy(l.access.Value("scopes")) {
+		v, err := store.Load(jsonval.Str(l.access.Value("scopes")))
 		if err != nil {
 			return nil, err
 		}
@@ -327,17 +327,17 @@ func View(ctx context.Context, projectID string) (py.Dict, error) {
 	}
 	canWrite := false
 	for _, s := range scopes {
-		if writeScopes.MatchString(py.Str(s)) {
+		if writeScopes.MatchString(jsonval.Str(s)) {
 			canWrite = true
 		}
 	}
 	listed := []any{}
 	for _, repo := range l.repos {
-		key := py.Casefold(repo)
+		key := jsonval.Casefold(repo)
 		state := stateOf(l.states, key)
 		var count int64
 		for _, k := range l.cached.keys {
-			if k.repo == key && !py.Truthy(l.cached.m[k].Value("missing")) {
+			if k.repo == key && !jsonval.Truthy(l.cached.m[k].Value("missing")) {
 				count++
 			}
 		}
@@ -352,7 +352,7 @@ func View(ctx context.Context, projectID string) (py.Dict, error) {
 		loginValue, savedAt, interval = l.access.Value("login"), l.access.Value("saved_at"), int64(Poll)
 	}
 	// A classic token cannot be limited to reading: say so, the owner may prefer a fine-grained one.
-	return py.NewDict("project_id", projectID, "connected", connected, "login", loginValue, "saved_at", savedAt,
+	return jsonval.NewDict("project_id", projectID, "connected", connected, "login", loginValue, "saved_at", savedAt,
 		"can_write", canWrite, "interval", interval, "repos", listed), nil
 }
 
@@ -360,7 +360,7 @@ func View(ctx context.Context, projectID string) (py.Dict, error) {
 
 // restart forgets what depends on the token, so the next look reads everything with the new one.
 func restart(tx *store.Tx, projectID string, keys []string) error {
-	return ask(tx, projectID, keys, func(state py.Dict) py.Dict {
+	return ask(tx, projectID, keys, func(state jsonval.Dict) jsonval.Dict {
 		kept := ojson.NewObject()
 		for _, k := range state.Keys() {
 			if k == "watermark" || k == "private" || k == "synced_at" {
@@ -376,7 +376,7 @@ func invalid(ctx context.Context, text string, params ...i18n.P) error {
 }
 
 // SetToken keeps the read-only token of a project, after GitHub confirmed it. An empty token disconnects.
-func SetToken(ctx context.Context, projectID string, token any) (py.Dict, error) {
+func SetToken(ctx context.Context, projectID string, token any) (jsonval.Dict, error) {
 	if _, err := store.ID(ctx, projectID); err != nil {
 		return nil, err
 	}
@@ -385,7 +385,7 @@ func SetToken(ctx context.Context, projectID string, token any) (py.Dict, error)
 	}
 	text := ""
 	if s, ok := token.(string); ok {
-		text = py.Strip(s)
+		text = jsonval.Strip(s)
 	}
 	repos, err := repoNames(ctx, projectID)
 	if err != nil {
@@ -472,9 +472,9 @@ func Look(ctx context.Context, projectID string, retryDenied bool) error {
 	if err != nil {
 		return err
 	}
-	due := func(state py.Dict) py.Dict {
+	due := func(state jsonval.Dict) jsonval.Dict {
 		state = copyDict(state)
-		if until := state.Value("paused_until"); !(py.Truthy(until) && py.Str(until) > iso(time.Now())) {
+		if until := state.Value("paused_until"); !(jsonval.Truthy(until) && jsonval.Str(until) > iso(time.Now())) {
 			state.Set("next_at", int64(0))
 		}
 		for _, name := range []string{"checks", "statuses"} {
@@ -493,7 +493,7 @@ func Look(ctx context.Context, projectID string, retryDenied bool) error {
 
 // Refresh is the owner asking for a look at GitHub now. What the token was refused before is tried again: the owner
 // may have given it more permissions.
-func Refresh(ctx context.Context, projectID string) (py.Dict, error) {
+func Refresh(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	if _, err := store.MapData(ctx, projectID); err != nil {
 		return nil, err
 	}
@@ -504,7 +504,7 @@ func Refresh(ctx context.Context, projectID string) (py.Dict, error) {
 }
 
 // Configure runs the owner's actions on the settings page: token (set or remove) and refresh.
-func Configure(ctx context.Context, projectID string, data py.Dict) (py.Dict, error) {
+func Configure(ctx context.Context, projectID string, data jsonval.Dict) (jsonval.Dict, error) {
 	switch get(data, "action") {
 	case "token":
 		return SetToken(ctx, projectID, get(data, "token"))

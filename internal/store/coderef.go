@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // The code of a task (assumption zs-zadanie-repo-galaz): a task that changes anything in a repository (the code, its
@@ -33,7 +33,7 @@ var (
 // RepoOf is owner/name from a name or from the address of the repository in the browser; "" when it is neither.
 func RepoOf(value any) string {
 	s, _ := value.(string)
-	s = repoHost.ReplaceAllString(py.Strip(s), "")
+	s = repoHost.ReplaceAllString(jsonval.Strip(s), "")
 	s = strings.TrimRight(strings.TrimSuffix(strings.TrimRight(s, "/"), ".git"), "/")
 	if !repoName.MatchString(s) {
 		return ""
@@ -45,7 +45,7 @@ func RepoOf(value any) string {
 // starts with a dot or ends with .lock, nothing at the end but a letter, a digit or one of _ + -.
 func Branch(ctx context.Context, value any) (string, error) {
 	s, ok := value.(string)
-	s = py.Strip(s)
+	s = jsonval.Strip(s)
 	bad := !ok || !branchName.MatchString(s) || strings.Contains(s, "..") || strings.Contains(s, "//") ||
 		strings.HasSuffix(s, "/") || strings.HasSuffix(s, ".") || strings.HasSuffix(s, ".lock")
 	for _, part := range strings.Split(s, "/") {
@@ -55,14 +55,14 @@ func Branch(ctx context.Context, value any) (string, error) {
 	}
 	if bad {
 		return "", invalid(ctx, "“{branch}” is not a branch name. Give the name of the git branch, e.g. "+
-			"claude/logic-from-repo.", i18n.P{"branch": py.Slice(py.Str(value), 0, 120)})
+			"claude/logic-from-repo.", i18n.P{"branch": jsonval.Slice(jsonval.Str(value), 0, 120)})
 	}
 	return s, nil
 }
 
 // ProjectRepos are the repositories of a project as its settings list them (settings.Repos), each {repo, branch}
 // with the branch the project works on ("" for the repository's default), in the owner's order.
-func ProjectRepos(tx *Tx, projectID string) ([]py.Dict, error) {
+func ProjectRepos(tx *Tx, projectID string) ([]jsonval.Dict, error) {
 	table, err := Row(tx, "SELECT name FROM sqlite_master WHERE type='table' AND name='project_repos'")
 	if err != nil || table == nil {
 		return nil, err
@@ -87,7 +87,7 @@ func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 	var out []any
 	at := map[string]int{}
 	for _, raw := range list {
-		d, ok := raw.(py.Dict)
+		d, ok := raw.(jsonval.Dict)
 		if ok {
 			for _, k := range d.Keys() {
 				if k != "repo" && k != "branch" && k != "commit" {
@@ -101,22 +101,22 @@ func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 		repo := RepoOf(d.Value("repo"))
 		if repo == "" {
 			return nil, invalid(ctx, "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.",
-				i18n.P{"repo": py.Slice(py.Str(d.Value("repo")), 0, 120)})
+				i18n.P{"repo": jsonval.Slice(jsonval.Str(d.Value("repo")), 0, 120)})
 		}
 		branch, err := Branch(ctx, d.Value("branch"))
 		if err != nil {
 			return nil, err
 		}
-		entry := py.NewDict("repo", repo, "branch", branch)
-		if c := d.Value("commit"); py.Truthy(c) {
+		entry := jsonval.NewDict("repo", repo, "branch", branch)
+		if c := d.Value("commit"); jsonval.Truthy(c) {
 			s, _ := c.(string)
-			if !commitSHA.MatchString(py.Strip(s)) {
+			if !commitSHA.MatchString(jsonval.Strip(s)) {
 				return nil, invalid(ctx, "“{commit}” is not a commit: give its hash (7 to 40 characters 0-9 a-f).",
-					i18n.P{"commit": py.Slice(py.Str(c), 0, 60)})
+					i18n.P{"commit": jsonval.Slice(jsonval.Str(c), 0, 60)})
 			}
-			entry.Set("commit", py.Strip(s))
+			entry.Set("commit", jsonval.Strip(s))
 		}
-		key := py.Casefold(repo)
+		key := jsonval.Casefold(repo)
 		if i, seen := at[key]; seen {
 			out[i] = entry
 		} else {
@@ -132,15 +132,15 @@ func TaskCodeRef(ctx context.Context, value any) ([]any, error) {
 
 // checkCodeRepos refuses a code reference to a repository the project does not list. A project without
 // repositories takes none.
-func checkCodeRepos(ctx context.Context, repos []py.Dict, refs []any) error {
+func checkCodeRepos(ctx context.Context, repos []jsonval.Dict, refs []any) error {
 	known := map[string]bool{}
 	var names []string
 	for _, r := range repos {
-		known[py.Casefold(Str(r, "repo"))] = true
+		known[jsonval.Casefold(Str(r, "repo"))] = true
 		names = append(names, Str(r, "repo"))
 	}
 	for _, ref := range Dicts(refs) {
-		if !known[py.Casefold(Str(ref, "repo"))] {
+		if !known[jsonval.Casefold(Str(ref, "repo"))] {
 			if len(names) == 0 {
 				return invalid(ctx, "The project lists no repositories. The owner adds them in the project's settings.")
 			}
@@ -178,7 +178,7 @@ func (c CodeGiven) given() bool { return c.Repo != nil || c.Branch != nil || c.N
 // applyCode sets what a call gave on a task: a branch replaces the entry of its repository in code_ref (the
 // repository may be left out when the project has exactly one; another repository is refused, oneRepo), and no_code
 // true marks the task as one that changes nothing in a repository (it cannot have a branch at the same time).
-func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c CodeGiven) error {
+func applyCode(ctx context.Context, tx *Tx, projectID string, task jsonval.Dict, c CodeGiven) error {
 	if !c.given() {
 		return nil
 	}
@@ -190,7 +190,7 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 		}
 		noCode = b
 	}
-	if noCode && (py.Truthy(c.Repo) || py.Truthy(c.Branch)) {
+	if noCode && (jsonval.Truthy(c.Repo) || jsonval.Truthy(c.Branch)) {
 		return invalid(ctx, "Give either a branch or no_code: a task that changes a repository has a branch.")
 	}
 	if noCode {
@@ -201,11 +201,11 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 		task.Set("no_code", true)
 		return nil
 	}
-	if c.NoCode != nil && !py.Truthy(c.Repo) && !py.Truthy(c.Branch) {
+	if c.NoCode != nil && !jsonval.Truthy(c.Repo) && !jsonval.Truthy(c.Branch) {
 		task.Delete("no_code")
 		return nil
 	}
-	if !py.Truthy(c.Branch) {
+	if !jsonval.Truthy(c.Branch) {
 		return invalid(ctx, "Give the branch the task's change is made on (branch), with its repository (repo).")
 	}
 	branch, err := Branch(ctx, c.Branch)
@@ -217,10 +217,10 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 		return err
 	}
 	repo := ""
-	if py.Truthy(c.Repo) {
+	if jsonval.Truthy(c.Repo) {
 		if repo = RepoOf(c.Repo); repo == "" {
 			return invalid(ctx, "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.",
-				i18n.P{"repo": py.Slice(py.Str(c.Repo), 0, 120)})
+				i18n.P{"repo": jsonval.Slice(jsonval.Str(c.Repo), 0, 120)})
 		}
 	} else if len(repos) == 1 {
 		repo = Str(repos[0], "repo")
@@ -234,11 +234,11 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 		return invalid(ctx, "The project has several repositories; give repo too: {repos}.",
 			i18n.P{"repos": strings.Join(names, ", ")})
 	}
-	entry := py.NewDict("repo", repo, "branch", branch)
+	entry := jsonval.NewDict("repo", repo, "branch", branch)
 	refs := []any{}
 	replaced := false
 	for _, ref := range Dicts(anyList(task.Value("code_ref"))) {
-		if py.Casefold(Str(ref, "repo")) == py.Casefold(repo) {
+		if jsonval.Casefold(Str(ref, "repo")) == jsonval.Casefold(repo) {
 			if Str(ref, "branch") == branch && Str(ref, "commit") != "" {
 				entry.Set("commit", Str(ref, "commit")) // the same branch keeps its newest commit
 			}
@@ -263,7 +263,7 @@ func applyCode(ctx context.Context, tx *Tx, projectID string, task py.Dict, c Co
 
 // needsBranch refuses to start a task of a project with repositories when it has neither a branch nor no_code:
 // a task that changes code is done on a branch, so that what it changes is easy to see.
-func needsBranch(ctx context.Context, tx *Tx, projectID string, task py.Dict) error {
+func needsBranch(ctx context.Context, tx *Tx, projectID string, task jsonval.Dict) error {
 	if len(anyList(task.Value("code_ref"))) > 0 || task.Value("no_code") == true {
 		return nil
 	}
@@ -279,7 +279,7 @@ func needsBranch(ctx context.Context, tx *Tx, projectID string, task py.Dict) er
 // commitsToCodeRef fills in the newest commit of each branch of a task from the commits of its result: a line
 // "owner/name@sha Subject" for its repository, and with one repository the first line "sha Subject". In a project
 // with repositories a result with commits needs a branch; a project that lists none has nothing to name.
-func commitsToCodeRef(ctx context.Context, tx *Tx, projectID string, task py.Dict, commits []any) error {
+func commitsToCodeRef(ctx context.Context, tx *Tx, projectID string, task jsonval.Dict, commits []any) error {
 	if len(commits) == 0 {
 		return nil
 	}
@@ -294,9 +294,9 @@ func commitsToCodeRef(ctx context.Context, tx *Tx, projectID string, task py.Dic
 	}
 	for _, ref := range refs {
 		for _, line := range commits {
-			s := py.Strip(py.Str(line))
+			s := jsonval.Strip(jsonval.Str(line))
 			if m := repoCommit.FindStringSubmatch(s); m != nil {
-				if py.Casefold(m[1]) == py.Casefold(Str(ref, "repo")) {
+				if jsonval.Casefold(m[1]) == jsonval.Casefold(Str(ref, "repo")) {
 					ref.Set("commit", m[2])
 					break
 				}

@@ -9,8 +9,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 var (
@@ -192,7 +192,7 @@ func EnableAtlasTools() {
 			panic(err)
 		}
 		for _, item := range raw.([]any) {
-			tool := item.(py.Dict)
+			tool := item.(jsonval.Dict)
 			name := tool.Value("name").(string)
 			if _, exists := byName[name]; !exists {
 				Tools = append(Tools, tool)
@@ -206,11 +206,11 @@ func EnableAtlasTools() {
 
 // extendToolsForAtlas adds the optional Atlas parameters to core tools: code-aware fields to check_change and
 // get_review_brief, and a handoff to record_result. Tests pass a fresh copy of the tools, never the shared ones.
-func extendToolsForAtlas(byName map[string]py.Dict) {
-	properties := func(tool string) py.Dict {
+func extendToolsForAtlas(byName map[string]jsonval.Dict) {
+	properties := func(tool string) jsonval.Dict {
 		if t, ok := byName[tool]; ok {
-			if schema, ok := t.Value("inputSchema").(py.Dict); ok {
-				if props, ok := schema.Value("properties").(py.Dict); ok {
+			if schema, ok := t.Value("inputSchema").(jsonval.Dict); ok {
+				if props, ok := schema.Value("properties").(jsonval.Dict); ok {
 					return props
 				}
 			}
@@ -218,27 +218,27 @@ func extendToolsForAtlas(byName map[string]py.Dict) {
 		return nil
 	}
 	if props := properties("check_change"); props != nil {
-		props.Set("paths", py.NewDict("type", "array", "items", py.NewDict("type", "string"),
+		props.Set("paths", jsonval.NewDict("type", "array", "items", jsonval.NewDict("type", "string"),
 			"description", "Optional repo file paths changed or planned to change; adds rules anchored to these files or their importers."))
-		props.Set("base_branch", py.NewDict("type", "string",
+		props.Set("base_branch", jsonval.NewDict("type", "string",
 			"description", "Optional base git branch for diff-based code anchor impact."))
-		props.Set("target_branch", py.NewDict("type", "string",
+		props.Set("target_branch", jsonval.NewDict("type", "string",
 			"description", "Optional target git branch for diff-based code anchor impact."))
 	}
 	if props := properties("get_review_brief"); props != nil {
-		props.Set("base_branch", py.NewDict("type", "string",
+		props.Set("base_branch", jsonval.NewDict("type", "string",
 			"description", "Optional base git branch for structural code diff and impacted anchors in the review brief."))
-		props.Set("target_branch", py.NewDict("type", "string",
+		props.Set("target_branch", jsonval.NewDict("type", "string",
 			"description", "Optional target git branch (e.g. task/PR branch) for structural code diff in the review brief."))
 	}
 	if props := properties("record_result"); props != nil {
-		props.Set("handoff", py.NewDict("type", "string", "maxLength", int64(MaxHandoffChars),
+		props.Set("handoff", jsonval.NewDict("type", "string", "maxLength", int64(MaxHandoffChars),
 			"description", "Optional note for the next agent on this task: what is done, what is left, what to watch "+
 				"out for. Saved as a memory (category handoff) that get_task shows."))
 	}
 }
 
-func enrichReviewBriefWithAtlas(ctx context.Context, project string, res py.Dict, a py.Dict) {
+func enrichReviewBriefWithAtlas(ctx context.Context, project string, res jsonval.Dict, a jsonval.Dict) {
 	if !atlasEnabled || project == "" {
 		return
 	}
@@ -252,14 +252,14 @@ func enrichReviewBriefWithAtlas(ctx context.Context, project string, res py.Dict
 	baseBr := strOpt(a.Value("base_branch"))
 	targetBr := strOpt(a.Value("target_branch"))
 
-	if task, ok := res.Value("task").(py.Dict); ok && task != nil {
+	if task, ok := res.Value("task").(jsonval.Dict); ok && task != nil {
 		taskID = strOpt(task.Value("id"))
 		// The elements of the anchors, in both forms of an element of the System (knowledgeElements).
 		for _, ma := range knowledgeElements(strList(task.Value("anchors"))) {
 			mapAnchors[ma] = true
 		}
 		if targetBr == "" {
-			if code, ok := task.Value("code").(py.Dict); ok && code != nil {
+			if code, ok := task.Value("code").(jsonval.Dict); ok && code != nil {
 				targetBr = strOpt(code.Value("branch"))
 			}
 		}
@@ -308,7 +308,7 @@ func enrichReviewBriefWithAtlas(ctx context.Context, project string, res py.Dict
 	}
 }
 
-func enrichCheckChangeWithAtlas(ctx context.Context, project string, res py.Dict, a py.Dict) {
+func enrichCheckChangeWithAtlas(ctx context.Context, project string, res jsonval.Dict, a jsonval.Dict) {
 	if !atlasEnabled || project == "" {
 		return
 	}
@@ -364,7 +364,7 @@ func boolOpt(v any) bool {
 }
 
 func intArg(v any, def int) int {
-	if n, ok := py.Number(v); ok && n > 0 {
+	if n, ok := jsonval.Number(v); ok && n > 0 {
 		return int(n)
 	}
 	return def
@@ -404,7 +404,7 @@ func ensureBranchIndexed(ctx context.Context, st *atlas.Store, project, branch s
 }
 
 // callAtlasTool dispatches the 7 Lean Atlas MCP tools with strict token scope isolation.
-func callAtlasTool(ctx context.Context, name string, a py.Dict, actor, project, scope string) (any, bool, error) {
+func callAtlasTool(ctx context.Context, name string, a jsonval.Dict, actor, project, scope string) (any, bool, error) {
 	if !atlasEnabled {
 		return nil, false, nil
 	}

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -23,7 +23,7 @@ func TestAnAgentOnlyProposesTheSystem(t *testing.T) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
 	if err != nil {
 		t.Fatal(err)
@@ -36,18 +36,18 @@ func TestAnAgentOnlyProposesTheSystem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	put := func(args py.Dict) (string, bool) {
+	put := func(args jsonval.Dict) (string, bool) {
 		t.Helper()
-		_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
-			"params", py.NewDict("name", "put_units", "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
+		_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+			"params", jsonval.NewDict("name", "put_units", "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		result := body.Value("result").(py.Dict)
-		return py.Str(result.Value("content").([]any)[0].(py.Dict).Value("text")), py.Truthy(result.Value("isError"))
+		result := body.Value("result").(jsonval.Dict)
+		return jsonval.Str(result.Value("content").([]any)[0].(jsonval.Dict).Value("text")), jsonval.Truthy(result.Value("isError"))
 	}
-	args := func() py.Dict {
-		return py.NewDict("project_id", id, "units", ojson.Clone(units), "expected_revision", data.Value("revision"),
+	args := func() jsonval.Dict {
+		return jsonval.NewDict("project_id", id, "units", ojson.Clone(units), "expected_revision", data.Value("revision"),
 			"reason", "The model of the code", "task_id", "t-retry")
 	}
 
@@ -59,7 +59,7 @@ func TestAnAgentOnlyProposesTheSystem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proposal, _ := answer.(py.Dict).Value("proposal").(py.Dict)
+	proposal, _ := answer.(jsonval.Dict).Value("proposal").(jsonval.Dict)
 	if proposal == nil || proposal.Value("status") != "pending" {
 		t.Fatalf("the model is no draft waiting for a person: %s", text)
 	}
@@ -97,7 +97,7 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
 	if err != nil {
 		t.Fatal(err)
@@ -114,25 +114,25 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	// call sends the arguments as a client would, as JSON text, and returns the answer and whether it is an error.
-	call := func(name, arguments string) (py.Dict, string, bool) {
+	call := func(name, arguments string) (jsonval.Dict, string, bool) {
 		t.Helper()
 		args, err := ojson.LoadsPy([]byte(arguments))
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
-			"params", py.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
+		_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+			"params", jsonval.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if failure, ok := body.Value("error").(py.Dict); ok {
-			return nil, py.Str(failure.Value("message")), true
+		if failure, ok := body.Value("error").(jsonval.Dict); ok {
+			return nil, jsonval.Str(failure.Value("message")), true
 		}
-		result := body.Value("result").(py.Dict)
-		text := py.Str(result.Value("content").([]any)[0].(py.Dict).Value("text"))
+		result := body.Value("result").(jsonval.Dict)
+		text := jsonval.Str(result.Value("content").([]any)[0].(jsonval.Dict).Value("text"))
 		answer, _ := ojson.LoadsPy([]byte(text))
-		parsed, _ := answer.(py.Dict)
-		return parsed, text, py.Truthy(result.Value("isError"))
+		parsed, _ := answer.(jsonval.Dict)
+		return parsed, text, jsonval.Truthy(result.Value("isError"))
 	}
 	project := `"project_id": "` + id + `"`
 
@@ -143,14 +143,14 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 		t.Fatalf("the outline: %d characters, the model %d: %.300s", len(outlineText), len(wholeText), outlineText)
 	}
 	list, text, failed := call("list_units", `{`+project+`, "kind": "step", "under": "f-srv-http-claim"}`)
-	if failed || !py.Equal(list.Value("total"), int64(4)) {
+	if failed || !jsonval.Equal(list.Value("total"), int64(4)) {
 		t.Fatalf("the steps of a function: %s", text)
 	}
 	step, text, failed := call("get_unit", `{`+project+`, "address": "k-srv-http-claim-2"}`)
-	if failed || step.Value("unit").(py.Dict).Value("fields").(py.Dict).Value("n") != "Zajmij zadanie atomowo" {
+	if failed || step.Value("unit").(jsonval.Dict).Value("fields").(jsonval.Dict).Value("n") != "Zajmij zadanie atomowo" {
 		t.Fatalf("one step: %s", text)
 	}
-	revision := py.Str(step.Value("revision"))
+	revision := jsonval.Str(step.Value("revision"))
 
 	change := `{` + project + `, "expected_revision": ` + revision + `, "reason": "A clearer description of the step", ` +
 		`"task_id": "t-step", "operations": [{"op": "update", "address": "k-srv-http-claim-2", "values": ` +
@@ -167,18 +167,18 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 	if failed {
 		t.Fatal(text)
 	}
-	proposal := answer.Value("proposal").(py.Dict)
-	if proposal.Value("status") != "pending" || !strings.HasPrefix(py.Str(proposal.Value("review_url")), "http://127.0.0.1:8765/?proposal=") {
+	proposal := answer.Value("proposal").(jsonval.Dict)
+	if proposal.Value("status") != "pending" || !strings.HasPrefix(jsonval.Str(proposal.Value("review_url")), "http://127.0.0.1:8765/?proposal=") {
 		t.Fatalf("the change is no draft waiting for a person: %s", text)
 	}
 	after, _, _ := call("get_unit", `{`+project+`, "address": "k-srv-http-claim-2"}`)
-	if py.Str(after.Value("revision")) != revision || len(store.List(after, "drafts")) != 1 ||
+	if jsonval.Str(after.Value("revision")) != revision || len(store.List(after, "drafts")) != 1 ||
 		store.JSON(after.Value("unit")) != store.JSON(step.Value("unit")) {
 		t.Fatalf("the step before the approval: %s", store.JSON(after))
 	}
 	task, text, failed := call("get_task", `{`+project+`, "task_id": "t-step"}`)
 	drafts := store.Dicts(store.List(task, "drafts"))
-	if failed || len(drafts) != 1 || !py.Equal(drafts[0].Value("id"), proposal.Value("id")) || drafts[0].Value("status") != "pending" {
+	if failed || len(drafts) != 1 || !jsonval.Equal(drafts[0].Value("id"), proposal.Value("id")) || drafts[0].Value("status") != "pending" {
 		t.Fatalf("the drafts of the task: %s", text)
 	}
 	// A person approves it; the step holds the new text, and the element says which revision changed it.
@@ -186,14 +186,14 @@ func TestAnAgentChangesOneStepWithoutTheModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, text, _ = call("get_unit", `{`+project+`, "address": "unit:k-srv-http-claim-2", "depth": 0}`)
-	unit := after.Value("unit").(py.Dict)
-	if !strings.HasPrefix(py.Str(unit.Value("fields").(py.Dict).Value("d")), "One UPDATE") ||
-		py.Str(unit.Value("changed_revision")) != py.Str(after.Value("revision")) || len(store.List(after, "drafts")) != 0 {
+	unit := after.Value("unit").(jsonval.Dict)
+	if !strings.HasPrefix(jsonval.Str(unit.Value("fields").(jsonval.Dict).Value("d")), "One UPDATE") ||
+		jsonval.Str(unit.Value("changed_revision")) != jsonval.Str(after.Value("revision")) || len(store.List(after, "drafts")) != 0 {
 		t.Fatalf("the step after the approval: %s", text)
 	}
 	// A change written for the revision before, of the same step, names the step and the revision that changed it.
 	_, text, failed = call("propose_unit_change", strings.Replace(change, "One UPDATE", "Another UPDATE", 1))
-	if !failed || !strings.Contains(text, "k-srv-http-claim-2") || !strings.Contains(text, "revision "+py.Str(after.Value("revision"))) {
+	if !failed || !strings.Contains(text, "k-srv-http-claim-2") || !strings.Contains(text, "revision "+jsonval.Str(after.Value("revision"))) {
 		t.Fatalf("a change of a step changed since: %s", text)
 	}
 }
@@ -205,8 +205,8 @@ func TestTheExampleOfTheSystemNeedsNoProject(t *testing.T) {
 	t.Setenv("MAP_DB", filepath.Join(t.TempDir(), "map.sqlite3"))
 	t.Cleanup(store.Close)
 	ctx := context.Background()
-	_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
-		"params", py.NewDict("name", "get_units_example", "arguments", py.NewDict())), "Claude", "http://127.0.0.1:8765/", "")
+	_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+		"params", jsonval.NewDict("name", "get_units_example", "arguments", jsonval.NewDict())), "Claude", "http://127.0.0.1:8765/", "")
 	if err != nil {
 		t.Fatal(err)
 	}

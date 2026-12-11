@@ -23,8 +23,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 type provider struct {
@@ -114,7 +114,7 @@ func codexModels(binary string) []any {
 		}
 	}
 	type entry struct {
-		item     py.Dict
+		item     jsonval.Dict
 		priority float64
 	}
 	var listed []entry
@@ -125,21 +125,21 @@ func codexModels(binary string) []any {
 		}
 		slug := ""
 		if v, ok := m.Get("slug"); ok {
-			slug = py.Str(v)
+			slug = jsonval.Str(v)
 		}
 		if !ModelID.MatchString(slug) {
 			continue
 		}
 		priority := 999.0
 		if v, ok := m.Get("priority"); ok {
-			priority, _ = py.Number(v)
+			priority, _ = jsonval.Number(v)
 		}
 		listed = append(listed, entry{m, priority})
 	}
 	sort.SliceStable(listed, func(i, j int) bool { return listed[i].priority < listed[j].priority })
 	models := []any{}
 	for _, e := range listed {
-		models = append(models, py.NewDict("id", e.item.Value("slug"), "name", or(e.item.Value("display_name"), e.item.Value("slug"))))
+		models = append(models, jsonval.NewDict("id", e.item.Value("slug"), "name", or(e.item.Value("display_name"), e.item.Value("slug"))))
 	}
 	if len(models) > 0 {
 		cacheLock.Lock()
@@ -157,7 +157,7 @@ func Models(specID, binary string) []any {
 	if specID == "claude" {
 		out := []any{}
 		for _, m := range ClaudeModels {
-			out = append(out, py.NewDict("id", m[0], "name", m[1]))
+			out = append(out, jsonval.NewDict("id", m[0], "name", m[1]))
 		}
 		return out
 	}
@@ -177,9 +177,9 @@ func version(binary string) any {
 		if text == "" {
 			text = r.stderr
 		}
-		lines := splitLines(py.Strip(text))
+		lines := splitLines(jsonval.Strip(text))
 		if r.code == 0 && len(lines) > 0 {
-			found = py.Slice(lines[0], 0, 80)
+			found = jsonval.Slice(lines[0], 0, 80)
 		}
 	}
 	cacheLock.Lock()
@@ -218,9 +218,9 @@ func ask(binary string, args ...string) (result, bool) {
 // CLIs keep their tokens: the app stays out of the credentials entirely.
 
 // claudeLogin is the subscription and the API key source as Claude Code reports them.
-func claudeLogin(binary string) (py.Dict, any) {
+func claudeLogin(binary string) (jsonval.Dict, any) {
 	if os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "" {
-		return py.NewDict("source", "CLAUDE_CODE_OAUTH_TOKEN", "plan", nil), nil
+		return jsonval.NewDict("source", "CLAUDE_CODE_OAUTH_TOKEN", "plan", nil), nil
 	}
 	if binary == "" {
 		return nil, nil
@@ -231,7 +231,7 @@ func claudeLogin(binary string) (py.Dict, any) {
 	}
 	parsed, err := ojson.LoadsPy([]byte(r.stdout))
 	data := dict(parsed)
-	if err != nil || data == nil || !py.Truthy(data.Value("loggedIn")) {
+	if err != nil || data == nil || !jsonval.Truthy(data.Value("loggedIn")) {
 		return nil, nil
 	}
 	if data.Value("authMethod") == "claude.ai" {
@@ -240,13 +240,13 @@ func claudeLogin(binary string) (py.Dict, any) {
 		if _, isString := data.Value("subscriptionType").(string); isString {
 			p = plan
 		}
-		return py.NewDict("source", "claude auth status", "plan", p), nil
+		return jsonval.NewDict("source", "claude auth status", "plan", p), nil
 	}
 	return nil, "claude auth status"
 }
 
 // codexLogin is the subscription and the API key source as `codex login status` reports them.
-func codexLogin(binary string) (py.Dict, any) {
+func codexLogin(binary string) (jsonval.Dict, any) {
 	if binary == "" {
 		return nil, nil
 	}
@@ -256,7 +256,7 @@ func codexLogin(binary string) (py.Dict, any) {
 	}
 	said := r.stdout + r.stderr
 	if strings.Contains(said, "ChatGPT") {
-		return py.NewDict("source", "codex login status", "plan", nil), nil
+		return jsonval.NewDict("source", "codex login status", "plan", nil), nil
 	}
 	if strings.Contains(said, "API key") {
 		return nil, "codex login status"
@@ -267,19 +267,19 @@ func codexLogin(binary string) (py.Dict, any) {
 // ClaudeCommands are the commands the owner runs in a terminal to sign Claude Code in or out on this server. The
 // server runs only in a container (assumption z-docker), whose host name is the container's ID, so the commands go
 // through docker exec.
-func ClaudeCommands() py.Dict {
+func ClaudeCommands() jsonval.Dict {
 	host, _ := os.Hostname()
 	prefix := "docker exec -it " + host + " "
-	return py.NewDict("login", prefix+"claude auth login", "logout", prefix+"claude auth logout")
+	return jsonval.NewDict("login", prefix+"claude auth login", "logout", prefix+"claude auth logout")
 }
 
 // Status is the state of each provider for the Agent access page.
-func Status(ctx context.Context) py.Dict {
+func Status(ctx context.Context) jsonval.Dict {
 	list := []any{}
 	anyInstalled := false
 	for _, spec := range providers {
 		binary := which(spec.command)
-		var login py.Dict
+		var login jsonval.Dict
 		var storedKey any
 		if spec.id == "claude" {
 			login, storedKey = claudeLogin(binary)
@@ -302,12 +302,12 @@ func Status(ctx context.Context) py.Dict {
 		if spec.id == "claude" {
 			commands = ClaudeCommands()
 		}
-		list = append(list, py.NewDict(
+		list = append(list, jsonval.NewDict(
 			"id", spec.id, "name", spec.name, "vendor", spec.vendor, "panel", spec.panel,
 			"plan", i18n.T(ctx, spec.plan),
-			"cli", py.NewDict("command", spec.command, "installed", binary != "", "version", ver),
-			"subscription", py.NewDict("signed_in", login != nil, "source", source, "plan", plan),
-			"api_key", py.NewDict("set", py.Truthy(keySource), "env", spec.apiEnv, "source", keySource),
+			"cli", jsonval.NewDict("command", spec.command, "installed", binary != "", "version", ver),
+			"subscription", jsonval.NewDict("signed_in", login != nil, "source", source, "plan", plan),
+			"api_key", jsonval.NewDict("set", jsonval.Truthy(keySource), "env", spec.apiEnv, "source", keySource),
 			"models", Models(spec.id, binary),
 			"commands", commands,
 		))
@@ -316,7 +316,7 @@ func Status(ctx context.Context) py.Dict {
 	if anyInstalled {
 		image = "agents"
 	}
-	return py.NewDict("image", image, "providers", list, "checked_at", time.Now().Unix())
+	return jsonval.NewDict("image", image, "providers", list, "checked_at", time.Now().Unix())
 }
 
 // Codex sign-in through the app: `codex login --device-auth` prints a link and a one-time code, the owner confirms
@@ -345,15 +345,15 @@ var (
 	login     *loginSession
 )
 
-func public(ctx context.Context, s *loginSession) py.Dict {
+func public(ctx context.Context, s *loginSession) jsonval.Dict {
 	if s == nil {
-		return py.NewDict("state", "idle")
+		return jsonval.NewDict("state", "idle")
 	}
 	var message any
 	if s.message != "" {
 		message = i18n.T(ctx, s.message)
 	}
-	return py.NewDict("provider", s.provider, "state", s.state, "url", s.url, "code", s.code,
+	return jsonval.NewDict("provider", s.provider, "state", s.state, "url", s.url, "code", s.code,
 		"started_at", s.startedAt, "expires_at", s.expiresAt, "message", message)
 }
 
@@ -362,7 +362,7 @@ func watch(s *loginSession, proc *exec.Cmd, stdout io.ReadCloser) {
 	for {
 		raw, err := reader.ReadString('\n')
 		if raw != "" {
-			line := py.Strip(ansi.ReplaceAllString(raw, ""))
+			line := jsonval.Strip(ansi.ReplaceAllString(raw, ""))
 			loginLock.Lock()
 			if s.url == nil && link.MatchString(line) {
 				s.url = link.FindString(line)
@@ -397,14 +397,14 @@ func watch(s *loginSession, proc *exec.Cmd, stdout io.ReadCloser) {
 }
 
 // LoginState is the state of the latest sign-in from the app.
-func LoginState(ctx context.Context) py.Dict {
+func LoginState(ctx context.Context) jsonval.Dict {
 	loginLock.Lock()
 	defer loginLock.Unlock()
 	return public(ctx, login)
 }
 
 // StartLogin starts `codex login --device-auth` and waits up to ten seconds for its link and code.
-func StartLogin(ctx context.Context, provider any) (py.Dict, error) {
+func StartLogin(ctx context.Context, provider any) (jsonval.Dict, error) {
 	if provider != "openai" {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Only Codex can be signed in from the app. Sign Claude in with Claude Code."))
 	}
@@ -456,7 +456,7 @@ func StartLogin(ctx context.Context, provider any) (py.Dict, error) {
 }
 
 // CancelLogin stops a pending sign-in.
-func CancelLogin(ctx context.Context) py.Dict {
+func CancelLogin(ctx context.Context) jsonval.Dict {
 	loginLock.Lock()
 	s := login
 	if s == nil || s.state != "pending" {
@@ -472,7 +472,7 @@ func CancelLogin(ctx context.Context) py.Dict {
 }
 
 // Logout signs Codex out; Claude is signed out in Claude Code.
-func Logout(ctx context.Context, provider any) (py.Dict, error) {
+func Logout(ctx context.Context, provider any) (jsonval.Dict, error) {
 	if provider != "openai" {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Sign Claude out in Claude Code with the /logout command."))
 	}

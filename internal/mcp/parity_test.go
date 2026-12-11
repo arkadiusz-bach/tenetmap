@@ -8,24 +8,24 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	switch fn {
 	case "mcp_transport.handle_http":
 		headers := http.Header{}
-		if h, ok := arg("headers").(py.Dict); ok {
+		if h, ok := arg("headers").(jsonval.Dict); ok {
 			for _, k := range h.Keys() {
-				headers[k] = []string{py.Str(h.Value(k))}
+				headers[k] = []string{jsonval.Str(h.Value(k))}
 			}
 		}
 		scope, _ := arg("scope").(string)
-		status, body, err := HandleHTTP(ctx, arg("message"), headers, py.Str(arg("actor")), py.Str(arg("base_url")), scope)
+		status, body, err := HandleHTTP(ctx, arg("message"), headers, jsonval.Str(arg("actor")), jsonval.Str(arg("base_url")), scope)
 		if err != nil {
 			return nil, err
 		}
@@ -45,7 +45,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		}
 		return []any{member, t}, err
 	case "store.map_data":
-		return store.MapData(ctx, py.Str(arg("project_id")))
+		return store.MapData(ctx, jsonval.Str(arg("project_id")))
 	}
 	return nil, fmt.Errorf("unknown call %s", fn)
 }

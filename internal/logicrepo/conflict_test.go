@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 // insertBefore puts a new node before the first node labelled at, in whatever list of the logic it stands.
-func insertBefore(nodes []any, at string, n py.Dict) ([]any, bool) {
+func insertBefore(nodes []any, at string, n jsonval.Dict) ([]any, bool) {
 	for i, raw := range nodes {
-		node, _ := raw.(py.Dict)
+		node, _ := raw.(jsonval.Dict)
 		if node == nil {
 			continue
 		}
@@ -47,20 +47,20 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	planFor := func(request, label, before string, branch string) py.Dict {
+	planFor := func(request, label, before string, branch string) jsonval.Dict {
 		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
 			Anchors: []any{store.SystemRoot}, Code: store.CodeGiven{Branch: branch}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		units, _ := store.Units(ctx, id)
-		plan := store.CopyDict(units.Value("units").(py.Dict))
+		plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 		done := false
 		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
 			if store.Str(sc, "id") == "zamowienie" {
-				logic := sc.Value("logic").(py.Dict)
+				logic := sc.Value("logic").(jsonval.Dict)
 				var nodes []any
-				nodes, done = insertBefore(store.List(logic, "nodes"), before, py.NewDict("t", "act", "l", label))
+				nodes, done = insertBefore(store.List(logic, "nodes"), before, jsonval.NewDict("t", "act", "l", label))
 				logic.Set("nodes", nodes)
 			}
 		}
@@ -72,7 +72,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := answer.Value("proposal").(py.Dict)
+		p := answer.Value("proposal").(jsonval.Dict)
 		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
 			t.Fatal(err)
 		}
@@ -82,11 +82,11 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 		u, _ := store.Units(ctx, id)
 		return strings.Contains(store.JSON(u.Value("units")), text)
 	}
-	comments := func(task py.Dict, text string) bool {
+	comments := func(task jsonval.Dict, text string) bool {
 		data, _ := store.MapData(ctx, id)
 		for _, e := range store.Dicts(store.List(data, "history")) {
-			if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), task.Value("id")) &&
-				strings.Contains(py.Str(e.Value("comment")), text) {
+			if e.Value("event") == "task_comment" && jsonval.Equal(e.Value("task_id"), task.Value("id")) &&
+				strings.Contains(jsonval.Str(e.Value("comment")), text) {
 				return true
 			}
 		}
@@ -99,7 +99,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(store.JSON(work), `"other":"`+py.Str(far.Value("id"))) {
+	if strings.Contains(store.JSON(work), `"other":"`+jsonval.Str(far.Value("id"))) {
 		t.Fatalf("plans in different steps conflict: %s", store.JSON(work))
 	}
 	if !strings.Contains(store.JSON(work), `"zamowienie"`) {
@@ -133,7 +133,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	data, _ := store.MapData(ctx, id)
 	for _, e := range store.Dicts(store.List(data, "history")) {
 		if e.Value("event") == "task_comment" && e.Value("actor") == WatchActor {
-			if local, _ := e.Value("i18n").(py.Dict); local == nil || !strings.Contains(py.Str(local.Value("text")), "{") {
+			if local, _ := e.Value("i18n").(jsonval.Dict); local == nil || !strings.Contains(jsonval.Str(local.Value("text")), "{") {
 				t.Fatalf("a comment of the server without its template: %s", store.JSON(e))
 			}
 		}
@@ -141,19 +141,19 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	// the moved plan stands on main now: the view counts it against main's code
 	all, _ := store.Proposals(ctx, id)
 	for _, p := range store.Dicts(all) {
-		if py.Equal(p.Value("task_id"), far.Value("id")) && store.TaskPlan(p) {
+		if jsonval.Equal(p.Value("task_id"), far.Value("id")) && store.TaskPlan(p) {
 			if before := store.JSON(store.PlanBefore(p, "zamowienie")); !strings.Contains(before, "Policz rabat") {
 				t.Fatalf("the moved plan does not stand on main: %s", before)
 			}
 		}
 	}
 	work, _ = store.ProjectConflicts(ctx, id)
-	tasks := work.Value("tasks").(py.Dict)
-	entry, _ := tasks.Value(py.Str(near.Value("id"))).(py.Dict)
+	tasks := work.Value("tasks").(jsonval.Dict)
+	entry, _ := tasks.Value(jsonval.Str(near.Value("id"))).(jsonval.Dict)
 	if entry == nil || !strings.Contains(store.JSON(entry.Value("conflicts")), `"main":true`) {
 		t.Fatalf("the held plan shows no conflict with main: %s", store.JSON(work))
 	}
-	if far, _ := tasks.Value(py.Str(far.Value("id"))).(py.Dict); far != nil && len(store.List(far, "conflicts")) > 0 {
+	if far, _ := tasks.Value(jsonval.Str(far.Value("id"))).(jsonval.Dict); far != nil && len(store.List(far, "conflicts")) > 0 {
 		t.Fatalf("the moved plan shows a conflict: %s", store.JSON(far))
 	}
 	// the code of the held task waits: its draft cannot be approved until the plan is built again
@@ -170,7 +170,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := out.Value("proposal").(py.Dict)
+	p, _ := out.Value("proposal").(jsonval.Dict)
 	if p == nil {
 		t.Fatalf("the held task's branch gave no draft: %s", store.JSON(out))
 	}
@@ -182,7 +182,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	before := 0
 	data, _ = store.MapData(ctx, id)
 	for _, e := range store.Dicts(store.List(data, "history")) {
-		if e.Value("event") == "task_comment" && strings.Contains(py.Str(e.Value("comment")), "Conflict with main") {
+		if e.Value("event") == "task_comment" && strings.Contains(jsonval.Str(e.Value("comment")), "Conflict with main") {
 			before++
 		}
 	}
@@ -192,7 +192,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	data, _ = store.MapData(ctx, id)
 	after := 0
 	for _, e := range store.Dicts(store.List(data, "history")) {
-		if e.Value("event") == "task_comment" && strings.Contains(py.Str(e.Value("comment")), "Conflict with main") {
+		if e.Value("event") == "task_comment" && strings.Contains(jsonval.Str(e.Value("comment")), "Conflict with main") {
 			after++
 		}
 	}
@@ -207,18 +207,18 @@ func TestTwoTasksChangingTheSameStepConflict(t *testing.T) {
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	pending := func(request, label string) py.Dict {
+	pending := func(request, label string) jsonval.Dict {
 		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
 			Anchors: []any{store.SystemRoot}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		units, _ := store.Units(ctx, id)
-		plan := store.CopyDict(units.Value("units").(py.Dict))
+		plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
 			if store.Str(sc, "id") == "zamowienie" {
-				logic := sc.Value("logic").(py.Dict)
-				nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", py.NewDict("t", "act", "l", label))
+				logic := sc.Value("logic").(jsonval.Dict)
+				nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", jsonval.NewDict("t", "act", "l", label))
 				logic.Set("nodes", nodes)
 			}
 		}
@@ -234,30 +234,30 @@ func TestTwoTasksChangingTheSameStepConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tasks := work.Value("tasks").(py.Dict)
+	tasks := work.Value("tasks").(jsonval.Dict)
 	// both put their step at the start of the steps of "Utwórz zamówienie" (before "Wczytaj koszyk"): the conflict
 	// names that step, and the step each adds there
-	labels := map[string]string{py.Str(a.Value("id")): "Sprawdź kupon", py.Str(b.Value("id")): "Sprawdź limit"}
-	for _, pair := range [][2]py.Dict{{a, b}, {b, a}} {
-		entry, _ := tasks.Value(py.Str(pair[0].Value("id"))).(py.Dict)
+	labels := map[string]string{jsonval.Str(a.Value("id")): "Sprawdź kupon", jsonval.Str(b.Value("id")): "Sprawdź limit"}
+	for _, pair := range [][2]jsonval.Dict{{a, b}, {b, a}} {
+		entry, _ := tasks.Value(jsonval.Str(pair[0].Value("id"))).(jsonval.Dict)
 		text := store.JSON(entry)
-		var conflicts []py.Dict
+		var conflicts []jsonval.Dict
 		if entry != nil {
 			conflicts = store.Dicts(store.List(entry, "conflicts"))
 		}
-		if len(conflicts) != 1 || store.Str(conflicts[0], "other") != py.Str(pair[1].Value("id")) ||
+		if len(conflicts) != 1 || store.Str(conflicts[0], "other") != jsonval.Str(pair[1].Value("id")) ||
 			store.Str(conflicts[0], "scenario") != "zamowienie" || conflicts[0].Value("main") != false {
 			t.Fatalf("task %v does not show its conflict with %v: %s", pair[0].Value("id"), pair[1].Value("id"), text)
 		}
 		steps := store.Dicts(store.List(conflicts[0], "steps"))
 		if len(steps) != 1 || store.Str(steps[0], "label") != "Utwórz zamówienie" || store.Str(steps[0], "what") != "added" ||
-			store.Str(steps[0], "new") != labels[py.Str(pair[0].Value("id"))] {
+			store.Str(steps[0], "new") != labels[jsonval.Str(pair[0].Value("id"))] {
 			t.Fatalf("the conflict of task %v does not name the step both change: %s", pair[0].Value("id"), text)
 		}
 	}
 	// the drafts list carries the same, for the cards
 	listed, _ := store.UnitsDrafts(ctx, id)
-	if !strings.Contains(store.JSON(listed.Value("tasks")), py.Str(b.Value("id"))) {
+	if !strings.Contains(store.JSON(listed.Value("tasks")), jsonval.Str(b.Value("id"))) {
 		t.Fatalf("the drafts list does not carry the conflicts: %s", store.JSON(listed.Value("tasks")))
 	}
 }
@@ -275,24 +275,24 @@ func TestAWaitingPlanMovesOntoMainByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	units, _ := store.Units(ctx, id)
-	var logic py.Dict
-	for _, sc := range store.Dicts(store.List(units.Value("units").(py.Dict), "scenarios")) {
+	var logic jsonval.Dict
+	for _, sc := range store.Dicts(store.List(units.Value("units").(jsonval.Dict), "scenarios")) {
 		if store.Str(sc, "id") == "zamowienie" {
-			logic = store.CopyDict(sc.Value("logic").(py.Dict))
+			logic = store.CopyDict(sc.Value("logic").(jsonval.Dict))
 		}
 	}
-	nodes, ok := insertBefore(store.List(logic, "nodes"), "Rozpocznij płatność", py.NewDict("t", "act", "l", "Sprawdź bramkę"))
+	nodes, ok := insertBefore(store.List(logic, "nodes"), "Rozpocznij płatność", jsonval.NewDict("t", "act", "l", "Sprawdź bramkę"))
 	if !ok {
 		t.Fatal("no step Rozpocznij płatność")
 	}
 	logic.Set("nodes", nodes)
 	answer, err := store.ProposeUnitChange(ctx, id, "Claude", store.UnitChange{Reason: "Plan", Expected: units.Value("revision"),
-		TaskID: task.Value("id"), NeedTask: true, Operations: []any{py.NewDict("op", "update", "address", "w-zamowienie",
-			"values", py.NewDict("logic", logic))}})
+		TaskID: task.Value("id"), NeedTask: true, Operations: []any{jsonval.NewDict("op", "update", "address", "w-zamowienie",
+			"values", jsonval.NewDict("logic", logic))}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := answer.Value("proposal").(py.Dict)
+	draft := answer.Value("proposal").(jsonval.Dict)
 	edit := func(path, text string) string {
 		if path != "api/orders/service.go" {
 			return text
@@ -309,7 +309,7 @@ func TestAWaitingPlanMovesOntoMainByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := store.MapData(ctx, id)
-	if py.IntOr(moved.Value("version"), 0) < 2 || !py.Equal(moved.Value("base_revision"), data.Value("revision")) {
+	if jsonval.IntOr(moved.Value("version"), 0) < 2 || !jsonval.Equal(moved.Value("base_revision"), data.Value("revision")) {
 		t.Fatalf("the waiting plan was not written again: version %v base %v now %v", moved.Value("version"),
 			moved.Value("base_revision"), data.Value("revision"))
 	}
@@ -325,7 +325,7 @@ func TestAWaitingPlanMovesOntoMainByItself(t *testing.T) {
 // renameNode gives the first node labelled from the label to, in whatever list of the logic it stands.
 func renameNode(nodes []any, from, to string) bool {
 	for _, raw := range nodes {
-		node, _ := raw.(py.Dict)
+		node, _ := raw.(jsonval.Dict)
 		if node == nil {
 			continue
 		}
@@ -352,18 +352,18 @@ func TestStackedPlansMeetEachOtherNotMain(t *testing.T) {
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	approved := func(request, label, from, to string) py.Dict {
+	approved := func(request, label, from, to string) jsonval.Dict {
 		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
 			Anchors: []any{store.SystemRoot}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		units, _ := store.Units(ctx, id)
-		plan := store.CopyDict(units.Value("units").(py.Dict))
+		plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
 			if store.Str(sc, "id") == "zamowienie" {
-				logic := sc.Value("logic").(py.Dict)
-				nodes, ok := insertBefore(store.List(logic, "nodes"), from, py.NewDict("t", "act", "l", label))
+				logic := sc.Value("logic").(jsonval.Dict)
+				nodes, ok := insertBefore(store.List(logic, "nodes"), from, jsonval.NewDict("t", "act", "l", label))
 				if !ok || !renameNode(nodes, from, to) {
 					t.Fatalf("no node %q", from)
 				}
@@ -375,7 +375,7 @@ func TestStackedPlansMeetEachOtherNotMain(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := answer.Value("proposal").(py.Dict)
+		p := answer.Value("proposal").(jsonval.Dict)
 		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
 			t.Fatal(err)
 		}
@@ -391,8 +391,8 @@ func TestStackedPlansMeetEachOtherNotMain(t *testing.T) {
 	if strings.Contains(text, `"main":true`) {
 		t.Fatalf("a plan made on another plan conflicts with main: %s", text)
 	}
-	entry, _ := work.Value("tasks").(py.Dict).Value(py.Str(b.Value("id"))).(py.Dict)
-	if entry == nil || !strings.Contains(store.JSON(entry), `"other":"`+py.Str(a.Value("id"))+`"`) ||
+	entry, _ := work.Value("tasks").(jsonval.Dict).Value(jsonval.Str(b.Value("id"))).(jsonval.Dict)
+	if entry == nil || !strings.Contains(store.JSON(entry), `"other":"`+jsonval.Str(a.Value("id"))+`"`) ||
 		!strings.Contains(store.JSON(entry), "Rozpocznij płatność") {
 		t.Fatalf("the second plan does not meet the first on the renamed step: %s", text)
 	}
@@ -442,7 +442,7 @@ func TestBranchesCountFromTheirBase(t *testing.T) {
 	cart := before("\t// @logic call \"Wczytaj koszyk\"", "\t// @logic act \"Policz rabat\"\n\t_ = 0\n")
 	pay := before("\t// @logic call \"Rozpocznij płatność\"", "\t// @logic act \"Zapisz w logu\"\n\t_ = 0\n")
 	addr := before("\t// @logic loop \"dla każdej pozycji koszyka\"", "\t// @logic act \"Sprawdź adres\"\n\t_ = 0\n")
-	branch := func(request, ref string, c byte, edit func(string, string) string) py.Dict {
+	branch := func(request, ref string, c byte, edit func(string, string) string) jsonval.Dict {
 		task, err := store.CreateTask(ctx, id, nil, ref, "Claude", store.NewTask{RequestID: request,
 			Anchors: []any{store.SystemRoot}, Code: store.CodeGiven{Branch: ref}})
 		if err != nil {
@@ -467,9 +467,9 @@ func TestBranchesCountFromTheirBase(t *testing.T) {
 	// the counts of the branch's draft are the task's own: nothing removed, though main got a step the branch has not
 	listed, _ := store.UnitsDrafts(ctx, id)
 	for _, d := range store.Dicts(store.List(listed, "drafts")) {
-		if py.Equal(d.Value("task_id"), a.Value("id")) && d.Value("logic_source") != nil {
+		if jsonval.Equal(d.Value("task_id"), a.Value("id")) && d.Value("logic_source") != nil {
 			for _, sc := range store.Dicts(store.List(d, "scenarios")) {
-				if py.IntOr(sc.Value("removed"), 0) != 0 || py.IntOr(sc.Value("added"), 0) != 1 {
+				if jsonval.IntOr(sc.Value("removed"), 0) != 0 || jsonval.IntOr(sc.Value("added"), 0) != 1 {
 					t.Fatalf("the branch's draft counts what main got since: %s", store.JSON(sc))
 				}
 			}
@@ -484,7 +484,7 @@ func TestBranchesCountFromTheirBase(t *testing.T) {
 	if strings.Contains(store.JSON(work), `"other":"`) {
 		t.Fatalf("a branch merged with main conflicts: %s", store.JSON(work))
 	}
-	entry, _ := work.Value("tasks").(py.Dict).Value(py.Str(a.Value("id"))).(py.Dict)
+	entry, _ := work.Value("tasks").(jsonval.Dict).Value(jsonval.Str(a.Value("id"))).(jsonval.Dict)
 	if entry == nil || store.JSON(entry.Value("scenarios")) == "[]" {
 		t.Fatalf("the merged branch lost its change: %s", store.JSON(work))
 	}
@@ -503,11 +503,11 @@ func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	units, _ := store.Units(ctx, id)
-	plan := store.CopyDict(units.Value("units").(py.Dict))
+	plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 	for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
 		if store.Str(sc, "id") == "zamowienie" {
-			logic := sc.Value("logic").(py.Dict)
-			nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", py.NewDict("t", "act", "l", "Policz rabat"))
+			logic := sc.Value("logic").(jsonval.Dict)
+			nodes, _ := insertBefore(store.List(logic, "nodes"), "Wczytaj koszyk", jsonval.NewDict("t", "act", "l", "Policz rabat"))
 			logic.Set("nodes", nodes)
 		}
 	}
@@ -516,7 +516,7 @@ func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := answer.Value("proposal").(py.Dict)
+	p := answer.Value("proposal").(jsonval.Dict)
 	if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +533,7 @@ func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, _ := out.Value("proposal").(py.Dict)
+	code, _ := out.Value("proposal").(jsonval.Dict)
 	if code == nil {
 		t.Fatalf("the task's branch gave no draft: %s", store.JSON(out))
 	}
@@ -558,16 +558,16 @@ func TestAWaitingPlanNamesTheTaskItMeets(t *testing.T) {
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	propose := func(request, to string) (py.Dict, py.Dict) {
+	propose := func(request, to string) (jsonval.Dict, jsonval.Dict) {
 		task, err := store.CreateTask(ctx, id, nil, to, "Claude", store.NewTask{RequestID: request,
 			Anchors: []any{store.SystemRoot}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		units, _ := store.Units(ctx, id)
-		plan := store.CopyDict(units.Value("units").(py.Dict))
+		plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
-			if store.Str(sc, "id") == "zamowienie" && !renameNode(store.List(sc.Value("logic").(py.Dict), "nodes"), "Rozpocznij płatność", to) {
+			if store.Str(sc, "id") == "zamowienie" && !renameNode(store.List(sc.Value("logic").(jsonval.Dict), "nodes"), "Rozpocznij płatność", to) {
 				t.Fatal("no step Rozpocznij płatność")
 			}
 		}
@@ -576,7 +576,7 @@ func TestAWaitingPlanNamesTheTaskItMeets(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return task, answer.Value("proposal").(py.Dict)
+		return task, answer.Value("proposal").(jsonval.Dict)
 	}
 	a, pa := propose("r-a", "Rozpocznij płatność z rabatem")
 	_, pb := propose("r-b", "Rozpocznij płatność odroczoną")
@@ -585,11 +585,11 @@ func TestAWaitingPlanNamesTheTaskItMeets(t *testing.T) {
 	}
 	work, _ := store.ProjectConflicts(ctx, id)
 	text := store.JSON(work)
-	if strings.Contains(text, `"main":true`) || !strings.Contains(text, `"other":"`+py.Str(a.Value("id"))+`"`) {
+	if strings.Contains(text, `"main":true`) || !strings.Contains(text, `"other":"`+jsonval.Str(a.Value("id"))+`"`) {
 		t.Fatalf("the waiting plan does not name the task it meets: %s", text)
 	}
 	_, err := store.Decide(ctx, pb.Value("id"), pb.Value("version"), "approve", "Owner", "", true)
-	if err == nil || !strings.Contains(err.Error(), py.Str(a.Value("id"))) || strings.Contains(err.Error(), "Conflict with main") {
+	if err == nil || !strings.Contains(err.Error(), jsonval.Str(a.Value("id"))) || strings.Contains(err.Error(), "Conflict with main") {
 		t.Fatalf("the waiting plan's approval does not name the task it meets: %v", err)
 	}
 }

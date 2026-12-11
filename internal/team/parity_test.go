@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
-func pair(member py.Dict, token string, err error) (any, error) {
+func pair(member jsonval.Dict, token string, err error) (any, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -21,17 +21,17 @@ func pair(member py.Dict, token string, err error) (any, error) {
 	if token != "" {
 		t = token
 	}
-	return py.NewDict("member", member, "token", t), nil
+	return jsonval.NewDict("member", member, "token", t), nil
 }
 
-func or(a py.Dict, key string, def any) any {
+func or(a jsonval.Dict, key string, def any) any {
 	if v, ok := a.Get(key); ok {
 		return v
 	}
 	return def
 }
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	project, _ := arg("project_id").(string)
 	switch fn {
@@ -56,7 +56,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "restore_member":
 		return RestoreMember(ctx, arg("member_id"))
 	case "register_builtin":
-		return nil, RegisterBuiltin(ctx, py.Str(arg("key")), py.Str(arg("name")), py.Str(arg("token")), py.Truthy(arg("internal")))
+		return nil, RegisterBuiltin(ctx, jsonval.Str(arg("key")), jsonval.Str(arg("name")), jsonval.Str(arg("token")), jsonval.Truthy(arg("internal")))
 	case "member_name":
 		kind, _ := arg("kind").(string)
 		return MemberName(ctx, arg("name"), kind)
@@ -87,7 +87,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "propose_task_change":
 		return ProposeTaskChange(ctx, project, arg("task_id"), arg("actor"), arg("values"), or(a, "reason", ""))
 	case "decide_task_change":
-		return DecideTaskChange(ctx, project, arg("task_id"), arg("proposal_id"), arg("actor"), py.Truthy(arg("accept")),
+		return DecideTaskChange(ctx, project, arg("task_id"), arg("proposal_id"), arg("actor"), jsonval.Truthy(arg("accept")),
 			or(a, "note", ""))
 	case "link_pull":
 		return LinkPull(ctx, project, arg("task_id"), arg("actor"), arg("pull_request"))
@@ -100,13 +100,13 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return DeleteComment(ctx, project, arg("task_id"), arg("comment_id"), arg("actor"))
 	case "list_mentions":
 		scope, _ := arg("scope").(string)
-		return ListMentions(ctx, project, py.Str(arg("name")), py.Truthy(or(a, "open_only", true)), scope)
+		return ListMentions(ctx, project, jsonval.Str(arg("name")), jsonval.Truthy(or(a, "open_only", true)), scope)
 	case "open_agent_mentions":
 		return OpenAgentMentions(ctx, project)
 	case "ack_mention":
 		return AckMention(ctx, project, arg("task_id"), arg("comment_id"), arg("actor"), or(a, "state", "seen"))
 	case "check_item":
-		return CheckItem(ctx, project, arg("task_id"), arg("actor"), arg("item_id"), arg("done"), py.Truthy(arg("owner")))
+		return CheckItem(ctx, project, arg("task_id"), arg("actor"), arg("item_id"), arg("done"), jsonval.Truthy(arg("owner")))
 	case "get_task":
 		return GetTask(ctx, project, arg("task_id"))
 	case "ask_owner":

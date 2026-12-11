@@ -9,9 +9,9 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -410,7 +410,7 @@ func (s *Server) atlasGet(ctx context.Context, path string, q query) (*answer, e
 		}
 		var k *atlas.Knowledge
 		if taskID != "" {
-			var data, task py.Dict
+			var data, task jsonval.Dict
 			if data, err = store.MapData(ctx, project); err == nil {
 				task, err = store.Task(ctx, data, taskID)
 			}
@@ -418,9 +418,9 @@ func (s *Server) atlasGet(ctx context.Context, path string, q query) (*answer, e
 				k, err = mcp.TaskKnowledge(ctx, project, task)
 			}
 		} else {
-			var res py.Dict
+			var res jsonval.Dict
 			if res, err = store.ElementContext(ctx, project, element); err == nil {
-				if found, ok := res.Value("element").(py.Dict); ok && found != nil {
+				if found, ok := res.Value("element").(jsonval.Dict); ok && found != nil {
 					element, _ = found.Value("id").(string)
 				}
 				k, err = mcp.ElementKnowledge(ctx, project, element)
@@ -535,7 +535,7 @@ func bodyProject(raw []byte) string {
 	return strings.TrimSpace(in.ProjectID)
 }
 
-func (s *Server) atlasPost(ctx context.Context, path string, d py.Dict) (*answer, error) {
+func (s *Server) atlasPost(ctx context.Context, path string, d jsonval.Dict) (*answer, error) {
 	st, err := atlas.Default()
 	if err != nil {
 		return nil, err

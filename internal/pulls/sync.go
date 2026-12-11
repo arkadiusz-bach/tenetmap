@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
@@ -21,10 +21,10 @@ var settingsRepos = settings.Repos
 // known are the pull requests of one repository by number, in the order they were read.
 type known struct {
 	keys []int64
-	m    map[int64]py.Dict
+	m    map[int64]jsonval.Dict
 }
 
-func (k *known) set(n int64, pull py.Dict) {
+func (k *known) set(n int64, pull jsonval.Dict) {
 	if _, ok := k.m[n]; !ok {
 		k.keys = append(k.keys, n)
 	}
@@ -32,10 +32,10 @@ func (k *known) set(n int64, pull py.Dict) {
 }
 
 // list reads the pull requests that changed since the last look into known.
-func listPulls(client *Client, repo string, state py.Dict, pulls *known) error {
+func listPulls(client *Client, repo string, state jsonval.Dict, pulls *known) error {
 	watermark := ""
-	if py.Truthy(state.Value("watermark")) {
-		watermark = py.Str(state.Value("watermark"))
+	if jsonval.Truthy(state.Value("watermark")) {
+		watermark = jsonval.Str(state.Value("watermark"))
 	}
 	etag, newest := state.Value("etag"), watermark
 	pages := FirstPages
@@ -44,8 +44,8 @@ func listPulls(client *Client, repo string, state py.Dict, pulls *known) error {
 	}
 	for page := 1; page <= pages; page++ {
 		ask := ""
-		if page == 1 && py.Truthy(state.Value("etag")) {
-			ask = py.Str(state.Value("etag"))
+		if page == 1 && jsonval.Truthy(state.Value("etag")) {
+			ask = jsonval.Str(state.Value("etag"))
 		}
 		ans, err := client.get("/repos/"+repo+"/pulls", []param{{"state", "all"}, {"sort", "updated"},
 			{"direction", "desc"}, {"per_page", 100}, {"page", page}}, ask)
@@ -65,7 +65,7 @@ func listPulls(client *Client, repo string, state py.Dict, pulls *known) error {
 			if err != nil {
 				return err
 			}
-			updated := py.Str(pull.Value("updated_at"))
+			updated := jsonval.Str(pull.Value("updated_at"))
 			if watermark != "" && updated < watermark {
 				caughtUp = true // the list is sorted by the time of the last change: the rest is known
 				break
@@ -74,7 +74,7 @@ func listPulls(client *Client, repo string, state py.Dict, pulls *known) error {
 			if private, ok := get(dict(get(dict(get(dict(item), "base")), "repo")), "private").(bool); ok {
 				state.Set("private", private)
 			}
-			n := py.IntOr(pull.Value("number"), 0)
+			n := jsonval.IntOr(pull.Value("number"), 0)
 			merged := ojson.NewObject()
 			if old := pulls.m[n]; old != nil {
 				for _, k := range old.Keys() {
@@ -104,13 +104,13 @@ func listPulls(client *Client, repo string, state py.Dict, pulls *known) error {
 func fetchNamed(client *Client, repo string, numbers []int64, pulls *known) error {
 	for _, n := range numbers {
 		old := pulls.m[n]
-		if old != nil && !(py.Truthy(old.Value("missing")) && now()-number(orDefault(old, "checked_at", 0)) >= RetryMissing) {
+		if old != nil && !(jsonval.Truthy(old.Value("missing")) && now()-number(orDefault(old, "checked_at", 0)) >= RetryMissing) {
 			continue // known, or GitHub said a while ago that there is no such pull request
 		}
 		ans, err := client.get(fmt.Sprintf("/repos/%s/pulls/%d", repo, n), nil, "")
 		if err != nil {
 			if g := asGitHub(err); g != nil && (g.Status == 404 || g.Status == 410) {
-				pulls.set(n, py.NewDict("number", n, "missing", true, "checked_at", now()))
+				pulls.set(n, jsonval.NewDict("number", n, "missing", true, "checked_at", now()))
 				continue
 			}
 			return err
@@ -134,15 +134,15 @@ func fatal(err error) bool {
 }
 
 // readChecks reads the results of CI for the newest commit of a pull request: check runs and commit statuses.
-func readChecks(client *Client, repo string, pull, state py.Dict) error {
-	head := py.Str(pull.Value("head"))
+func readChecks(client *Client, repo string, pull, state jsonval.Dict) error {
+	head := jsonval.Str(pull.Value("head"))
 	details := setdefaultDict(pull, "details")
 	old := dict(details.Value("checks"))
-	var checks py.Dict
+	var checks jsonval.Dict
 	if old.Value("for") == head {
 		checks = copyDict(old)
 	} else {
-		checks = py.NewDict("for", head, "since", now())
+		checks = jsonval.NewDict("for", head, "since", now())
 	}
 	if orDefault(state, "checks", "runs") == "runs" {
 		path := "/repos/" + repo + "/commits/" + head + "/check-runs"
@@ -150,8 +150,8 @@ func readChecks(client *Client, repo string, pull, state py.Dict) error {
 		// check runs is read whole every time (and less often once they finished: checksDue).
 		whole := number(orDefault(checks, "runs_pages", int64(1))) > 1
 		etag := ""
-		if !whole && py.Truthy(checks.Value("runs_etag")) {
-			etag = py.Str(checks.Value("runs_etag"))
+		if !whole && jsonval.Truthy(checks.Value("runs_etag")) {
+			etag = jsonval.Str(checks.Value("runs_etag"))
 		}
 		err := func() error {
 			ans, err := client.get(path, []param{{"per_page", 100}}, etag)
@@ -194,8 +194,8 @@ func readChecks(client *Client, repo string, pull, state py.Dict) error {
 	}
 	if state.Value("checks") == "actions" {
 		etag := ""
-		if py.Truthy(checks.Value("runs_etag")) {
-			etag = py.Str(checks.Value("runs_etag"))
+		if jsonval.Truthy(checks.Value("runs_etag")) {
+			etag = jsonval.Str(checks.Value("runs_etag"))
 		}
 		ans, err := client.get("/repos/"+repo+"/actions/runs", []param{{"head_sha", head}, {"per_page", 100}}, etag)
 		if err != nil {
@@ -223,8 +223,8 @@ func readChecks(client *Client, repo string, pull, state py.Dict) error {
 	}
 	if orDefault(state, "statuses", "read") == "read" {
 		etag := ""
-		if py.Truthy(checks.Value("status_etag")) {
-			etag = py.Str(checks.Value("status_etag"))
+		if jsonval.Truthy(checks.Value("status_etag")) {
+			etag = jsonval.Str(checks.Value("status_etag"))
 		}
 		ans, err := client.get("/repos/"+repo+"/commits/"+head+"/status", []param{{"per_page", 100}}, etag)
 		if err != nil {
@@ -250,16 +250,16 @@ func readChecks(client *Client, repo string, pull, state py.Dict) error {
 }
 
 // checksDue tells whether the CI results of a linked pull request should be read in this look.
-func checksDue(pull py.Dict, anonymous bool) bool {
+func checksDue(pull jsonval.Dict, anonymous bool) bool {
 	checks := dict(get(dict(pull.Value("details")), "checks"))
-	if !py.Truthy(pull.Value("head")) {
+	if !jsonval.Truthy(pull.Value("head")) {
 		return false
 	}
-	if !py.Equal(checks.Value("for"), pull.Value("head")) {
+	if !jsonval.Equal(checks.Value("for"), pull.Value("head")) {
 		return true
 	}
 	if s := pull.Value("state"); s == "merged" || s == "closed" {
-		return !py.Truthy(checks.Value("closed")) // once more after it closed, then it stays
+		return !jsonval.Truthy(checks.Value("closed")) // once more after it closed, then it stays
 	}
 	if !anonymous && number(orDefault(checks, "runs_pages", int64(1))) == 1 {
 		return true // an unchanged answer is free
@@ -270,15 +270,15 @@ func checksDue(pull py.Dict, anonymous bool) bool {
 }
 
 // readDetails reads the reviews, commits and CI of a pull request that belongs to a task.
-func readDetails(client *Client, repo string, pull, state py.Dict) error {
+func readDetails(client *Client, repo string, pull, state jsonval.Dict) error {
 	details := setdefaultDict(pull, "details")
-	n := py.IntOr(pull.Value("number"), 0)
-	if !py.Equal(details.Value("reviews_for"), pull.Value("updated_at")) {
+	n := jsonval.IntOr(pull.Value("number"), 0)
+	if !jsonval.Equal(details.Value("reviews_for"), pull.Value("updated_at")) {
 		// Any change of a pull request moves its updated_at, most of them leave the reviews as they were.
 		path := fmt.Sprintf("/repos/%s/pulls/%d/reviews", repo, n)
 		etag := ""
-		if py.Truthy(details.Value("reviews_etag")) {
-			etag = py.Str(details.Value("reviews_etag"))
+		if jsonval.Truthy(details.Value("reviews_etag")) {
+			etag = jsonval.Str(details.Value("reviews_etag"))
 		}
 		ans, err := client.get(path, []param{{"per_page", 100}, {"page", 1}}, etag)
 		if err != nil {
@@ -304,7 +304,7 @@ func readDetails(client *Client, repo string, pull, state py.Dict) error {
 		}
 		details.Set("reviews_for", pull.Value("updated_at"))
 	}
-	if py.Truthy(pull.Value("head")) && !py.Equal(details.Value("commits_for"), pull.Value("head")) {
+	if jsonval.Truthy(pull.Value("head")) && !jsonval.Equal(details.Value("commits_for"), pull.Value("head")) {
 		items, err := client.pages(fmt.Sprintf("/repos/%s/pulls/%d/commits", repo, n), 3)
 		if err != nil {
 			return err
@@ -323,31 +323,31 @@ func readDetails(client *Client, repo string, pull, state py.Dict) error {
 }
 
 // problem is a refusal as the repository's state keeps it; the text is written when someone looks (problemText).
-func problem(err error) py.Dict {
+func problem(err error) jsonval.Dict {
 	g := asGitHub(err)
 	switch {
 	case g.Unreachable:
-		return py.NewDict("code", "network", "detail", py.Slice(g.Detail, 0, 200))
+		return jsonval.NewDict("code", "network", "detail", jsonval.Slice(g.Detail, 0, 200))
 	case g.Status == -1:
-		return py.NewDict("code", "internal")
+		return jsonval.NewDict("code", "internal")
 	case g.Status == 401:
-		return py.NewDict("code", "auth")
+		return jsonval.NewDict("code", "auth")
 	case g.Status == 403 || g.Status == 404 || g.Status == 410 || g.Status == 451:
 		c := "not_found"
 		if g.Status == 403 {
 			c = "forbidden"
 		}
-		return py.NewDict("code", c, "detail", py.Slice(g.Detail, 0, 200))
+		return jsonval.NewDict("code", c, "detail", jsonval.Slice(g.Detail, 0, 200))
 	case g.Status == 301 || g.Status == 302 || g.Status == 307 || g.Status == 308:
-		return py.NewDict("code", "moved")
+		return jsonval.NewDict("code", "moved")
 	}
-	return py.NewDict("code", "github", "status", int64(g.Status), "detail", py.Slice(g.Detail, 0, 200))
+	return jsonval.NewDict("code", "github", "status", int64(g.Status), "detail", jsonval.Slice(g.Detail, 0, 200))
 }
 
 // shown is what people see of a pull request, as one text: a look that leaves it alone does not reload the
 // interface.
-func shown(pull py.Dict, private any) string {
-	if py.Truthy(pull.Value("missing")) {
+func shown(pull jsonval.Dict, private any) string {
+	if jsonval.Truthy(pull.Value("missing")) {
 		return "missing"
 	}
 	return store.JSON(pullView("", pull, "", private))
@@ -355,8 +355,8 @@ func shown(pull py.Dict, private any) string {
 
 // syncRepo is one look at a repository; the state is updated in place. It returns whether what people see
 // changed, also when GitHub refused a later request, and the refusal or nil.
-func syncRepo(ctx context.Context, projectID, repo string, state py.Dict, client *Client, tasks []py.Dict) (bool, error, error) {
-	key := py.Casefold(repo)
+func syncRepo(ctx context.Context, projectID, repo string, state jsonval.Dict, client *Client, tasks []jsonval.Dict) (bool, error, error) {
+	key := jsonval.Casefold(repo)
 	var c *cache
 	if err := store.Quiet(ctx, false, func(tx *store.Tx) error {
 		var err error
@@ -365,7 +365,7 @@ func syncRepo(ctx context.Context, projectID, repo string, state py.Dict, client
 	}); err != nil {
 		return false, nil, err
 	}
-	pulls := &known{m: map[int64]py.Dict{}}
+	pulls := &known{m: map[int64]jsonval.Dict{}}
 	for _, k := range c.keys {
 		pulls.set(k.number, c.m[k])
 	}
@@ -387,7 +387,7 @@ func syncRepo(ctx context.Context, projectID, repo string, state py.Dict, client
 		var names []int64
 		for _, task := range tasks {
 			for _, n := range namedPulls(task) {
-				if py.Casefold(n.repo) == key && !containsInt(names, n.number) {
+				if jsonval.Casefold(n.repo) == key && !containsInt(names, n.number) {
 					names = append(names, n.number)
 				}
 			}
@@ -412,7 +412,7 @@ func syncRepo(ctx context.Context, projectID, repo string, state py.Dict, client
 		}
 		sort.Slice(linked, func(i, j int) bool { return linked[i] < linked[j] })
 		for _, n := range linked {
-			if pull := pulls.m[n]; pull != nil && !py.Truthy(pull.Value("missing")) {
+			if pull := pulls.m[n]; pull != nil && !jsonval.Truthy(pull.Value("missing")) {
 				if err := readDetails(client, repo, pull, state); err != nil {
 					return err
 				}
@@ -462,10 +462,10 @@ func containsInt(list []int64, n int64) bool {
 }
 
 // prune drops the copy of repositories that left the project, and of old closed pull requests of no task.
-func prune(ctx context.Context, projectID string, repos []string, tasks []py.Dict) error {
+func prune(ctx context.Context, projectID string, repos []string, tasks []jsonval.Dict) error {
 	keys := map[string]bool{}
 	for _, r := range repos {
-		keys[py.Casefold(r)] = true
+		keys[jsonval.Casefold(r)] = true
 	}
 	cutoff := iso(time.Now().Add(-KeepDays * 24 * time.Hour))
 	return store.Quiet(ctx, true, func(tx *store.Tx) error {
@@ -495,11 +495,11 @@ func prune(ctx context.Context, projectID string, repos []string, tasks []py.Dic
 			pull := cached.m[k]
 			s := pull.Value("state")
 			updated := ""
-			if py.Truthy(pull.Value("updated_at")) {
-				updated = py.Str(pull.Value("updated_at"))
+			if jsonval.Truthy(pull.Value("updated_at")) {
+				updated = jsonval.Str(pull.Value("updated_at"))
 			}
 			old := (s == "merged" || s == "closed") && updated < cutoff
-			if !keys[k.repo] || ((old || py.Truthy(pull.Value("missing"))) && !linked[k]) {
+			if !keys[k.repo] || ((old || jsonval.Truthy(pull.Value("missing"))) && !linked[k]) {
 				if _, err := tx.Exec("DELETE FROM github_pulls WHERE project_id=? AND repo=? AND number=?",
 					projectID, k.repo, k.number); err != nil {
 					return err
@@ -512,9 +512,9 @@ func prune(ctx context.Context, projectID string, repos []string, tasks []py.Dic
 
 var syncLock sync.Mutex
 
-func stateShown(state py.Dict) string {
+func stateShown(state jsonval.Dict) string {
 	return store.JSON([]any{state.Value("error"), state.Value("paused_until"), state.Value("paused_reason"),
-		state.Value("checks"), state.Value("statuses"), py.Truthy(state.Value("synced_at"))})
+		state.Value("checks"), state.Value("statuses"), jsonval.Truthy(state.Value("synced_at"))})
 }
 
 // pause makes every repository of the project wait for a limit, which belongs to the token or to the address: the
@@ -523,12 +523,12 @@ func pause(tx *store.Tx, projectID string, repos []string, states *ojson.Object,
 	until := iso(time.Unix(0, int64(refusal.Until*1e9)))
 	changed := false
 	for _, repo := range repos {
-		key := py.Casefold(repo)
+		key := jsonval.Casefold(repo)
 		state := stateOf(states, key)
-		changed = changed || !(py.Equal(state.Value("paused_until"), until) && py.Equal(state.Value("paused_reason"), refusal.Reason))
+		changed = changed || !(jsonval.Equal(state.Value("paused_until"), until) && jsonval.Equal(state.Value("paused_reason"), refusal.Reason))
 		// A repository that GitHub refuses keeps its own, longer wait.
 		longer := 0.0
-		if py.Truthy(state.Value("error")) {
+		if jsonval.Truthy(state.Value("error")) {
 			longer = number(orDefault(state, "next_at", 0))
 		}
 		update(state, "paused_until", until, "paused_reason", refusal.Reason, "next_at", max(longer, refusal.Until))
@@ -548,7 +548,7 @@ func SyncProject(ctx context.Context, projectID string, force bool) (int, error)
 	if err != nil {
 		return 0, err
 	}
-	var access py.Dict
+	var access jsonval.Dict
 	var states *ojson.Object
 	if err := store.Quiet(ctx, false, func(tx *store.Tx) error {
 		var err error
@@ -563,7 +563,7 @@ func SyncProject(ctx context.Context, projectID string, force bool) (int, error)
 	t := now()
 	var due []string
 	for _, repo := range repos {
-		if force || number(orDefault(stateOf(states, py.Casefold(repo)), "next_at", 0)) <= t {
+		if force || number(orDefault(stateOf(states, jsonval.Casefold(repo)), "next_at", 0)) <= t {
 			due = append(due, repo)
 		}
 	}
@@ -595,13 +595,13 @@ func SyncProject(ctx context.Context, projectID string, force bool) (int, error)
 	}
 	visible := false
 	for _, repo := range due {
-		key := py.Casefold(repo)
-		state, ok := states.Value(key).(py.Dict)
+		key := jsonval.Casefold(repo)
+		state, ok := states.Value(key).(jsonval.Dict)
 		if !ok || state == nil {
 			state = ojson.NewObject()
 			states.Set(key, state)
 		}
-		before, asked := stateShown(state), py.IntOr(orDefault(state, "asked", int64(0)), 0)
+		before, asked := stateShown(state), jsonval.IntOr(orDefault(state, "asked", int64(0)), 0)
 		changed, refusal, err := syncRepo(ctx, projectID, repo, state, client, tasks)
 		if err != nil {
 			return client.Requests, err
@@ -611,7 +611,7 @@ func SyncProject(ctx context.Context, projectID string, force bool) (int, error)
 		case paused != nil:
 			// the pause is written below, for every repository of the project
 		case refusal != nil:
-			failures := py.IntOr(orDefault(state, "failures", int64(0)), 0) + 1
+			failures := jsonval.IntOr(orDefault(state, "failures", int64(0)), 0) + 1
 			// A wrong name or a rejected token does not get better by itself: each try comes later.
 			wait := interval * float64(int64(1)<<min(failures, 6))
 			update(state, "error", problem(refusal), "failures", failures, "next_at", now()+min(MaxBackoff, wait))
@@ -632,7 +632,7 @@ func SyncProject(ctx context.Context, projectID string, force bool) (int, error)
 			if err != nil {
 				return err
 			}
-			if py.IntOr(orDefault(stateOf(stored, key), "asked", int64(0)), 0) == asked {
+			if jsonval.IntOr(orDefault(stateOf(stored, key), "asked", int64(0)), 0) == asked {
 				if err := saveState(tx, projectID, key, state); err != nil {
 					return err
 				}

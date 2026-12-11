@@ -11,8 +11,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -46,7 +46,7 @@ func TestACanceledTaskGetsNoPlanReview(t *testing.T) {
 
 func TestAFreeTaskHasABrief(t *testing.T) {
 	ctx := openDemo(t)
-	if _, err := team.SetProjectOptions(ctx, "orders", owner, py.NewDict("free_tasks", true)); err != nil {
+	if _, err := team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict("free_tasks", true)); err != nil {
 		t.Fatal(err)
 	}
 	task, err := team.AddTask(ctx, "orders", owner, "Write the release notes", nil, nil, nil)
@@ -57,7 +57,7 @@ func TestAFreeTaskHasABrief(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := brief.Value("task").(py.Dict)
+	got := brief.Value("task").(jsonval.Dict)
 	if brief.Value("stage") != "plan" || ojson.DumpsCompact(got.Value("anchors")) != "[]" {
 		t.Fatalf("brief of a free task: %s", ojson.DumpsCompact(brief))
 	}

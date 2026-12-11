@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -30,22 +30,22 @@ func openDemo(t *testing.T) context.Context {
 // it is an error.
 func tool(t *testing.T, ctx context.Context, actor, name string, pairs ...any) (string, bool) {
 	t.Helper()
-	arguments := py.NewDict("project_id", "orders")
+	arguments := jsonval.NewDict("project_id", "orders")
 	for i := 0; i < len(pairs); i += 2 {
 		arguments.Set(pairs[i].(string), pairs[i+1])
 	}
-	_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
-		"params", py.NewDict("name", name, "arguments", arguments)), actor, "http://127.0.0.1:9", "")
+	_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+		"params", jsonval.NewDict("name", name, "arguments", arguments)), actor, "http://127.0.0.1:9", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := body.Value("result").(py.Dict)
-	text := result.Value("content").([]any)[0].(py.Dict).Value("text").(string)
-	return text, py.Truthy(result.Value("isError"))
+	result := body.Value("result").(jsonval.Dict)
+	text := result.Value("content").([]any)[0].(jsonval.Dict).Value("text").(string)
+	return text, jsonval.Truthy(result.Value("isError"))
 }
 
 // answer is the JSON answer of a tool that must succeed.
-func answer(t *testing.T, ctx context.Context, actor, name string, pairs ...any) py.Dict {
+func answer(t *testing.T, ctx context.Context, actor, name string, pairs ...any) jsonval.Dict {
 	t.Helper()
 	text, failed := tool(t, ctx, actor, name, pairs...)
 	if failed {
@@ -55,7 +55,7 @@ func answer(t *testing.T, ctx context.Context, actor, name string, pairs ...any)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return value.(py.Dict)
+	return value.(jsonval.Dict)
 }
 
 func refused(t *testing.T, ctx context.Context, actor, name, want string, pairs ...any) {
@@ -68,18 +68,18 @@ func refused(t *testing.T, ctx context.Context, actor, name, want string, pairs 
 
 func setOptions(t *testing.T, ctx context.Context, pairs ...any) {
 	t.Helper()
-	if _, err := team.SetProjectOptions(ctx, "orders", owner, py.NewDict(pairs...)); err != nil {
+	if _, err := team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict(pairs...)); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestTheSchemaGivesTheLimitsOfEstimateAndRelated(t *testing.T) {
 	// An agent reads the limits in tools/list instead of learning them from a refused call.
-	for name, properties := range map[string]py.Dict{
-		"create_task":         byName["create_task"].Value("inputSchema").(py.Dict).Value("properties").(py.Dict),
-		"propose_task_change": byName["propose_task_change"].Value("inputSchema").(py.Dict).Value("properties").(py.Dict).Value("values").(py.Dict).Value("properties").(py.Dict),
+	for name, properties := range map[string]jsonval.Dict{
+		"create_task":         byName["create_task"].Value("inputSchema").(jsonval.Dict).Value("properties").(jsonval.Dict),
+		"propose_task_change": byName["propose_task_change"].Value("inputSchema").(jsonval.Dict).Value("properties").(jsonval.Dict).Value("values").(jsonval.Dict).Value("properties").(jsonval.Dict),
 	} {
-		estimate, related := properties.Value("estimate").(py.Dict), properties.Value("related").(py.Dict)
+		estimate, related := properties.Value("estimate").(jsonval.Dict), properties.Value("related").(jsonval.Dict)
 		if estimate.Value("minimum") != int64(0) || estimate.Value("maximum") != int64(store.MaxEstimate) ||
 			related.Value("maxItems") != int64(store.MaxTaskRelated) {
 			t.Errorf("%s: estimate %s, related %s", name, ojson.DumpsCompact(estimate), ojson.DumpsCompact(related))
@@ -176,7 +176,7 @@ func TestListWorkShowsCanceledTasksOnlyWhenAsked(t *testing.T) {
 		var out []string
 		list, _ := items.([]any)
 		for _, item := range store.Dicts(list) {
-			out = append(out, py.Str(item.Value("id")))
+			out = append(out, jsonval.Str(item.Value("id")))
 		}
 		return strings.Join(out, ",")
 	}
@@ -209,16 +209,16 @@ func TestGetTaskShowsRelations(t *testing.T) {
 func TestListWorkTakesACycleAndAMilestone(t *testing.T) {
 	ctx := openDemo(t)
 	today := time.Now()
-	cycle, err := team.SaveCycle(ctx, "orders", owner, py.NewDict("start", today.AddDate(0, 0, -3).Format("2006-01-02"),
+	cycle, err := team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("start", today.AddDate(0, 0, -3).Format("2006-01-02"),
 		"end", today.AddDate(0, 0, 3).Format("2006-01-02")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	milestone, err := team.SaveMilestone(ctx, "orders", owner, py.NewDict("name", "Beta"))
+	milestone, err := team.SaveMilestone(ctx, "orders", owner, jsonval.NewDict("name", "Beta"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := team.EditTask(ctx, "orders", "t-auth", owner, py.NewDict("cycle", cycle.Value("id"),
+	if _, err := team.EditTask(ctx, "orders", "t-auth", owner, jsonval.NewDict("cycle", cycle.Value("id"),
 		"milestone", milestone.Value("id")), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -235,20 +235,20 @@ func TestListWorkTakesACycleAndAMilestone(t *testing.T) {
 func TestListWorkNeverTakesACompletedIterationAsTheCurrentOne(t *testing.T) {
 	ctx := openDemo(t)
 	today := time.Now()
-	cycle, err := team.SaveCycle(ctx, "orders", owner, py.NewDict("start", today.AddDate(0, 0, -3).Format("2006-01-02"),
+	cycle, err := team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("start", today.AddDate(0, 0, -3).Format("2006-01-02"),
 		"end", today.Format("2006-01-02")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"t-auth", "t-cart"} {
-		if _, err := team.EditTask(ctx, "orders", id, owner, py.NewDict("cycle", cycle.Value("id")), nil); err != nil {
+		if _, err := team.EditTask(ctx, "orders", id, owner, jsonval.NewDict("cycle", cycle.Value("id")), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if text, _ := tool(t, ctx, "Codex", "list_work", "cycle", "current"); !strings.Contains(text, `"id": "t-auth"`) {
 		t.Fatalf("before the close: %s", text)
 	}
-	if _, err := team.CompleteCycle(ctx, "orders", owner, py.NewDict("cycle_id", cycle.Value("id"))); err != nil {
+	if _, err := team.CompleteCycle(ctx, "orders", owner, jsonval.NewDict("cycle_id", cycle.Value("id"))); err != nil {
 		t.Fatal(err)
 	}
 	if text, failed := tool(t, ctx, "Codex", "list_work", "cycle", "current"); failed || text != "[]" {
@@ -262,19 +262,19 @@ func TestListWorkNeverTakesACompletedIterationAsTheCurrentOne(t *testing.T) {
 
 // An agent proposes the iteration of a task like any other field; the owner's acceptance moves the task.
 func TestAnAgentProposesAnIteration(t *testing.T) {
-	fields := byName["propose_task_change"].Value("inputSchema").(py.Dict).Value("properties").(py.Dict).
-		Value("values").(py.Dict).Value("properties").(py.Dict)
+	fields := byName["propose_task_change"].Value("inputSchema").(jsonval.Dict).Value("properties").(jsonval.Dict).
+		Value("values").(jsonval.Dict).Value("properties").(jsonval.Dict)
 	if got := ojson.DumpsCompact(fields.Value("cycle")); got != `{"type":["string","null"],`+
 		`"description":"The iteration (cycle id) or null for none."}` {
 		t.Fatalf("the schema of cycle: %s", got)
 	}
 	ctx := openDemo(t)
 	fixToday(t, "2026-12-13")
-	second := planned(team.SaveCycle(ctx, "orders", owner, py.NewDict("start", "2026-11-30", "end", "2026-12-13")))(t)
-	third := planned(team.SaveCycle(ctx, "orders", owner, py.NewDict("start", "2026-12-14", "end", "2026-12-27")))(t)
+	second := planned(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("start", "2026-11-30", "end", "2026-12-13")))(t)
+	third := planned(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("start", "2026-12-14", "end", "2026-12-27")))(t)
 	proposal := answer(t, ctx, "Codex", "propose_task_change", "task_id", "t-retry",
-		"values", py.NewDict("cycle", third.Value("id")), "reason", "It waits for the new payment provider.")
-	if got := ojson.DumpsCompact(proposal.Value("changes")); got != `{"cycle":[null,"`+py.Str(third.Value("id"))+`"]}` {
+		"values", jsonval.NewDict("cycle", third.Value("id")), "reason", "It waits for the new payment provider.")
+	if got := ojson.DumpsCompact(proposal.Value("changes")); got != `{"cycle":[null,"`+jsonval.Str(third.Value("id"))+`"]}` {
 		t.Fatalf("the proposal: %s", got)
 	}
 	planned(team.DecideTaskChange(ctx, "orders", "t-retry", proposal.Value("id"), owner, true, nil))(t)
@@ -286,14 +286,14 @@ func TestAnAgentProposesAnIteration(t *testing.T) {
 		t.Fatalf("the accepted proposal left t-retry in %v", got)
 	}
 	// null proposes taking the task out of its iteration.
-	out := answer(t, ctx, "Codex", "propose_task_change", "task_id", "t-retry", "values", py.NewDict("cycle", nil))
-	if got := ojson.DumpsCompact(out.Value("changes")); got != `{"cycle":["`+py.Str(third.Value("id"))+`",null]}` {
+	out := answer(t, ctx, "Codex", "propose_task_change", "task_id", "t-retry", "values", jsonval.NewDict("cycle", nil))
+	if got := ojson.DumpsCompact(out.Value("changes")); got != `{"cycle":["`+jsonval.Str(third.Value("id"))+`",null]}` {
 		t.Fatalf("the proposal to take it out: %s", got)
 	}
 	// A completed iteration takes no more tasks, and an unknown one is no iteration.
-	planned(team.CompleteCycle(ctx, "orders", owner, py.NewDict("cycle_id", second.Value("id"))))(t)
+	planned(team.CompleteCycle(ctx, "orders", owner, jsonval.NewDict("cycle_id", second.Value("id"))))(t)
 	refused(t, ctx, "Codex", "propose_task_change", "Iteration 1 is completed.", "task_id", "t-auth",
-		"values", py.NewDict("cycle", second.Value("id")))
+		"values", jsonval.NewDict("cycle", second.Value("id")))
 	refused(t, ctx, "Codex", "propose_task_change", "Iteration cy-00000000 not found.", "task_id", "t-auth",
-		"values", py.NewDict("cycle", "cy-00000000"))
+		"values", jsonval.NewDict("cycle", "cy-00000000"))
 }

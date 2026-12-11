@@ -21,9 +21,9 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -151,9 +151,9 @@ func must[T any](v T, err error) func(*testing.T) T {
 	}
 }
 
-func find(list []any, key string, value any) py.Dict {
+func find(list []any, key string, value any) jsonval.Dict {
 	for _, item := range list {
-		if d, ok := item.(py.Dict); ok && py.Equal(d.Value(key), value) {
+		if d, ok := item.(jsonval.Dict); ok && jsonval.Equal(d.Value(key), value) {
 			return d
 		}
 	}
@@ -258,7 +258,7 @@ func TestCurrentCodeReadsAndContinuesOldWork(t *testing.T) {
 			projects := must(store.Projects(ctx))(t)
 			var ids []string
 			for _, p := range projects {
-				ids = append(ids, py.Str(p.Value("id")))
+				ids = append(ids, jsonval.Str(p.Value("id")))
 			}
 			if !slices.Equal(ids, []string{"orders", "notes"}) {
 				t.Fatalf("projects %v", ids)
@@ -267,8 +267,8 @@ func TestCurrentCodeReadsAndContinuesOldWork(t *testing.T) {
 				must(store.UISnapshot(ctx, id, "", false))(t)
 				must(store.ProjectRules(ctx, id, store.RulesQuery{}))(t)
 				for _, item := range must(store.Proposals(ctx, id))(t) {
-					d := item.(py.Dict)
-					last, _ := py.Int(d.Value("version"))
+					d := item.(jsonval.Dict)
+					last, _ := jsonval.Int(d.Value("version"))
 					for v := int64(1); v <= last; v++ {
 						must(store.Proposal(ctx, d.Value("id"), v, false))(t)
 					}
@@ -286,21 +286,21 @@ func TestCurrentCodeReadsAndContinuesOldWork(t *testing.T) {
 				t.Errorf("feedback %v", f)
 			}
 			waiting := find(drafts, "reason", "A refund after a refusal, with a description")
-			if waiting.Value("status") != "pending" || !py.Equal(waiting.Value("version"), 2) {
+			if waiting.Value("status") != "pending" || !jsonval.Equal(waiting.Value("version"), 2) {
 				t.Errorf("the waiting draft is %v v%v", waiting.Value("status"), waiting.Value("version"))
 			}
 			first := must(store.Proposal(ctx, waiting.Value("id"), int64(1), false))(t)
-			if a := first.Value("review").(py.Dict).Value("action"); a != "request_changes" {
+			if a := first.Value("review").(jsonval.Dict).Value("action"); a != "request_changes" {
 				t.Errorf("review of version 1: %v", a)
 			}
 
 			data := must(store.MapData(ctx, "orders"))(t)
-			if !py.Equal(data.Value("revision"), 2) {
+			if !jsonval.Equal(data.Value("revision"), 2) {
 				t.Errorf("revision %v", data.Value("revision"))
 			}
 			approved := 0
 			for _, e := range data.List("history") {
-				if e.(py.Dict).Value("event") == "approved" {
+				if e.(jsonval.Dict).Value("event") == "approved" {
 					approved++
 				}
 			}
@@ -325,7 +325,7 @@ func TestCurrentCodeReadsAndContinuesOldWork(t *testing.T) {
 				t.Errorf("approving gave %v", decided.Value("status"))
 			}
 			after := must(store.MapData(ctx, "orders"))(t)
-			if !py.Equal(after.Value("revision"), 3) || find(after.List("nodes"), "id", "refund") == nil {
+			if !jsonval.Equal(after.Value("revision"), 3) || find(after.List("nodes"), "id", "refund") == nil {
 				t.Errorf("after the approval: revision %v", after.Value("revision"))
 			}
 		})
@@ -360,7 +360,7 @@ func TestPeopleConnectionsAndSessionsSurvive(t *testing.T) {
 				t.Errorf("an unknown token belongs to %v", m)
 			}
 			questions := must(store.MapData(ctx, "orders"))(t).List("questions")
-			question := questions[0].(py.Dict)
+			question := questions[0].(jsonval.Dict)
 			if question.Value("answer") != "At most three times." {
 				t.Errorf("answer %v", question.Value("answer"))
 			}
@@ -371,7 +371,7 @@ func TestPeopleConnectionsAndSessionsSurvive(t *testing.T) {
 				sessions := must(hooks.Sessions(ctx, "orders", 20))(t)
 				var ids []string
 				for _, s := range sessions {
-					ids = append(ids, py.Str(s.(py.Dict).Value("session_id")))
+					ids = append(ids, jsonval.Str(s.(jsonval.Dict).Value("session_id")))
 				}
 				if !slices.Equal(ids, []string{"fixture-session"}) {
 					t.Errorf("sessions %v", ids)
@@ -396,7 +396,7 @@ func TestGitHubConnectionAndItsCopySurvive(t *testing.T) {
 			}
 			var repos []string
 			for _, r := range view.List("repos") {
-				repos = append(repos, fmt.Sprintf("%v %v", r.(py.Dict).Value("repo"), r.(py.Dict).Value("pulls")))
+				repos = append(repos, fmt.Sprintf("%v %v", r.(jsonval.Dict).Value("repo"), r.(jsonval.Dict).Value("pulls")))
 			}
 			if !slices.Equal(repos, []string{"acme/orders 1"}) {
 				t.Errorf("repos %v", repos)
@@ -406,12 +406,12 @@ func TestGitHubConnectionAndItsCopySurvive(t *testing.T) {
 			}
 			tasks := must(store.MapData(ctx, "orders"))(t).List("tasks")
 			summary := must(pulls.Summary(ctx, "orders", tasks))(t)
-			list := summary.Value("tasks").(py.Dict).List("t-retry")
+			list := summary.Value("tasks").(jsonval.Dict).List("t-retry")
 			var got []string
 			for _, p := range list {
-				d := p.(py.Dict)
+				d := p.(jsonval.Dict)
 				got = append(got, fmt.Sprintf("%v %v %v %v %v", d.Value("number"), d.Value("state"), d.Value("link"),
-					d.Value("checks").(py.Dict).Value("state"), d.Value("review").(py.Dict).Value("state")))
+					d.Value("checks").(jsonval.Dict).Value("state"), d.Value("review").(jsonval.Dict).Value("state")))
 			}
 			if !slices.Equal(got, []string{"7 open title success changes_requested"}) {
 				t.Errorf("pull requests of t-retry %v", got)

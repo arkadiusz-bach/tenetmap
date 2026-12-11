@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -38,7 +38,7 @@ var (
 func planningID(prefix string) string { return prefix + "-" + store.UUIDHex()[:8] }
 
 // onlyFields tells whether values has no key outside fields.
-func onlyFields(values py.Dict, fields ...string) bool {
+func onlyFields(values jsonval.Dict, fields ...string) bool {
 	for _, k := range values.Keys() {
 		if !containsString(fields, k) {
 			return false
@@ -48,7 +48,7 @@ func onlyFields(values py.Dict, fields ...string) bool {
 }
 
 // indexOf is the position of the item with this ID in a planning list, or -1.
-func indexOf(items []py.Dict, id string) int {
+func indexOf(items []jsonval.Dict, id string) int {
 	for i, item := range items {
 		if store.Str(item, "id") == id {
 			return i
@@ -58,7 +58,7 @@ func indexOf(items []py.Dict, id string) int {
 }
 
 // setList stores a planning list, or removes the key when the list is empty.
-func setList(data py.Dict, key string, items []py.Dict) {
+func setList(data jsonval.Dict, key string, items []jsonval.Dict) {
 	if len(items) == 0 {
 		data.Delete(key)
 		return
@@ -76,12 +76,12 @@ func shortText(value any, max int) (string, bool) {
 		return "", true
 	}
 	s, ok := value.(string)
-	s = py.Strip(s)
-	return s, ok && py.Len(s) <= max
+	s = jsonval.Strip(s)
+	return s, ok && jsonval.Len(s) <= max
 }
 
 // given is the value values sets for a field, or the current one when values leaves it out.
-func given(values, current py.Dict, field string) any {
+func given(values, current jsonval.Dict, field string) any {
 	if v, ok := values.Get(field); ok {
 		return v
 	}
@@ -89,7 +89,7 @@ func given(values, current py.Dict, field string) any {
 }
 
 // planningKey is the optional ID in values that makes a save change an existing item.
-func planningKey(ctx context.Context, values py.Dict) (string, error) {
+func planningKey(ctx context.Context, values jsonval.Dict) (string, error) {
 	if v, ok := values.Get("id"); ok && v != nil {
 		return store.ID(ctx, v)
 	}
@@ -99,7 +99,7 @@ func planningKey(ctx context.Context, values py.Dict) (string, error) {
 // checkPlan keeps a task's cycle and milestone pointing at ones the project has, and keeps tasks out of a completed
 // iteration: values may give one only to a task that already carries it (current, nil for a new task), such as a
 // done task saved again.
-func checkPlan(ctx context.Context, data, current, values py.Dict) error {
+func checkPlan(ctx context.Context, data, current, values jsonval.Dict) error {
 	if id := store.Str(values, "cycle"); id != "" {
 		cycles := store.Dicts(store.List(data, "cycles"))
 		at := indexOf(cycles, id)
@@ -122,7 +122,7 @@ func checkPlan(ctx context.Context, data, current, values py.Dict) error {
 // overlap. A new one is numbered one after the last number given (board.last_cycle) and after every cycle the
 // project has, so a deleted cycle's number never comes back; the number of a cycle never changes. A completed cycle
 // (CompleteCycle) never changes either: its report stands as it was at the close.
-func SaveCycle(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+func SaveCycle(ctx context.Context, projectID string, actor any, values jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -136,11 +136,11 @@ func SaveCycle(ctx context.Context, projectID string, actor any, values py.Dict)
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		cycles := store.Dicts(store.List(data, "cycles"))
 		at := -1
-		var current py.Dict
+		var current jsonval.Dict
 		if key != "" {
 			if at = indexOf(cycles, key); at < 0 {
 				return notFound(ctx, "Iteration {id} not found.", i18n.P{"id": key})
@@ -172,19 +172,19 @@ func SaveCycle(ctx context.Context, projectID string, actor any, values py.Dict)
 					i18n.P{"number": other.Value("number")})
 			}
 		}
-		var cycle py.Dict
+		var cycle jsonval.Dict
 		if current != nil {
-			cycle = py.NewDict("id", key, "number", current.Value("number"))
+			cycle = jsonval.NewDict("id", key, "number", current.Value("number"))
 		} else {
 			// The counter keeps a deleted cycle's number; the highest cycle covers a document from before the
 			// counter, and one whose counter fell below a cycle (a hand-edited import).
 			number, _ := store.Counter(data, "last_cycle")
 			for _, other := range cycles {
-				n, _ := py.Int(other.Value("number"))
+				n, _ := jsonval.Int(other.Value("number"))
 				number = max(number, n)
 			}
 			store.SetCounter(data, "last_cycle", number+1)
-			cycle = py.NewDict("id", planningID("cy"), "number", number+1)
+			cycle = jsonval.NewDict("id", planningID("cy"), "number", number+1)
 		}
 		if name != "" {
 			cycle.Set("name", name)
@@ -203,7 +203,7 @@ func SaveCycle(ctx context.Context, projectID string, actor any, values py.Dict)
 }
 
 // DeleteCycle removes a cycle and takes it off the tasks that were in it. It returns the ID and those tasks.
-func DeleteCycle(ctx context.Context, projectID string, actor, cycleID any) (py.Dict, error) {
+func DeleteCycle(ctx context.Context, projectID string, actor, cycleID any) (jsonval.Dict, error) {
 	return deletePlanned(ctx, projectID, actor, cycleID, "cycles", "cycle", i18n.N_("Iteration {id} not found."))
 }
 
@@ -211,7 +211,7 @@ func DeleteCycle(ctx context.Context, projectID string, actor, cycleID any) (py.
 
 // SaveMilestone adds a milestone, or changes the one values names by id: {id, name, target?, description?}. Names
 // are unique in a project, whatever their letter case.
-func SaveMilestone(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+func SaveMilestone(ctx context.Context, projectID string, actor any, values jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -225,11 +225,11 @@ func SaveMilestone(ctx context.Context, projectID string, actor any, values py.D
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		milestones := store.Dicts(store.List(data, "milestones"))
 		at := -1
-		var current py.Dict
+		var current jsonval.Dict
 		if key != "" {
 			if at = indexOf(milestones, key); at < 0 {
 				return notFound(ctx, "Milestone {id} not found.", i18n.P{"id": key})
@@ -240,7 +240,7 @@ func SaveMilestone(ctx context.Context, projectID string, actor any, values py.D
 		if !ok || name == "" {
 			return invalid(ctx, "A milestone needs a name of at most {count} characters.", i18n.P{"count": MaxMilestoneName})
 		}
-		milestone := py.NewDict("id", key, "name", name)
+		milestone := jsonval.NewDict("id", key, "name", name)
 		if current == nil {
 			milestone.Set("id", planningID("ms"))
 		}
@@ -256,12 +256,12 @@ func SaveMilestone(ctx context.Context, projectID string, actor any, values py.D
 			if err != nil {
 				return err
 			}
-			if text = py.Strip(text); text != "" {
+			if text = jsonval.Strip(text); text != "" {
 				milestone.Set("description", text)
 			}
 		}
 		for i, other := range milestones {
-			if i != at && py.Casefold(store.Str(other, "name")) == py.Casefold(name) {
+			if i != at && jsonval.Casefold(store.Str(other, "name")) == jsonval.Casefold(name) {
 				return conflict(ctx, "Another milestone has this name.")
 			}
 		}
@@ -278,14 +278,14 @@ func SaveMilestone(ctx context.Context, projectID string, actor any, values py.D
 }
 
 // DeleteMilestone removes a milestone and takes it off its tasks. It returns the ID and those tasks.
-func DeleteMilestone(ctx context.Context, projectID string, actor, milestoneID any) (py.Dict, error) {
+func DeleteMilestone(ctx context.Context, projectID string, actor, milestoneID any) (jsonval.Dict, error) {
 	return deletePlanned(ctx, projectID, actor, milestoneID, "milestones", "milestone",
 		i18n.N_("Milestone {id} not found."))
 }
 
 // deletePlanned removes a cycle or a milestone (list, with the task field that points at it), so no task is left
 // pointing at it. The tasks keep their updated_at: the owner removed the plan, not the work.
-func deletePlanned(ctx context.Context, projectID string, actor, itemID any, list, field, missing string) (py.Dict, error) {
+func deletePlanned(ctx context.Context, projectID string, actor, itemID any, list, field, missing string) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -293,8 +293,8 @@ func deletePlanned(ctx context.Context, projectID string, actor, itemID any, lis
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		items := store.Dicts(store.List(data, list))
 		at := indexOf(items, key)
 		if at < 0 {
@@ -308,7 +308,7 @@ func deletePlanned(ctx context.Context, projectID string, actor, itemID any, lis
 				cleared = append(cleared, task.Value("id"))
 			}
 		}
-		result = py.NewDict("deleted", key, "tasks", cleared)
+		result = jsonval.NewDict("deleted", key, "tasks", cleared)
 		return store.Save(tx, data)
 	})
 	return result, err
@@ -319,7 +319,7 @@ func deletePlanned(ctx context.Context, projectID string, actor, itemID any, lis
 // SaveAbout changes the project's about card (body.about): summary, description, lead (a member), status (one of
 // store.AboutStatuses), start, target, icon and color. A key given as null or empty is removed, the others stay as they
 // were; an empty object removes the whole card. It returns the card, {} when there is none.
-func SaveAbout(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+func SaveAbout(ctx context.Context, projectID string, actor any, values jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -350,7 +350,7 @@ func SaveAbout(ctx context.Context, projectID string, actor any, values py.Dict)
 		case "description":
 			var s string
 			s, err = store.Text(ctx, value, "description", false)
-			out = py.Strip(s)
+			out = jsonval.Strip(s)
 		case "lead":
 			out, err = leadName(ctx, value)
 		case "status":
@@ -383,8 +383,8 @@ func SaveAbout(ctx context.Context, projectID string, actor any, values py.Dict)
 		changes.Set(field, out)
 	}
 	result := ojson.NewObject()
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
-		current, _ := data.Value("about").(py.Dict)
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
+		current, _ := data.Value("about").(jsonval.Dict)
 		if values.Len() > 0 {
 			for _, field := range aboutFields {
 				if v := given(changes, current, field); v != nil {
@@ -415,7 +415,7 @@ func leadName(ctx context.Context, value any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if s, ok := value.(string); ok && py.Casefold(py.Strip(s)) == py.Casefold(owner) {
+	if s, ok := value.(string); ok && jsonval.Casefold(jsonval.Strip(s)) == jsonval.Casefold(owner) {
 		return owner, nil
 	}
 	return MemberName(ctx, value, "")
@@ -424,7 +424,7 @@ func leadName(ctx context.Context, value any) (string, error) {
 // --- status updates --------------------------------------------------------------------------------------------------
 
 // PostUpdate adds a status update of the project (body.updates, newest last): {id, health, text, author, time}.
-func PostUpdate(ctx context.Context, projectID string, actor, health, text any) (py.Dict, error) {
+func PostUpdate(ctx context.Context, projectID string, actor, health, text any) (jsonval.Dict, error) {
 	author, err := store.Text(ctx, actor, "actor", true)
 	if err != nil {
 		return nil, err
@@ -436,9 +436,9 @@ func PostUpdate(ctx context.Context, projectID string, actor, health, text any) 
 	if err != nil {
 		return nil, err
 	}
-	update := py.NewDict("id", planningID("up"), "health", health, "text", py.Strip(body), "author", author,
+	update := jsonval.NewDict("id", planningID("up"), "health", health, "text", jsonval.Strip(body), "author", author,
 		"time", store.Now())
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		setList(data, "updates", append(store.Dicts(store.List(data, "updates")), update))
 		return store.Save(tx, data)
 	})
@@ -449,12 +449,12 @@ func PostUpdate(ctx context.Context, projectID string, actor, health, text any) 
 }
 
 // DeleteUpdate removes a status update.
-func DeleteUpdate(ctx context.Context, projectID string, actor, updateID any) (py.Dict, error) {
+func DeleteUpdate(ctx context.Context, projectID string, actor, updateID any) (jsonval.Dict, error) {
 	return deleteItem(ctx, projectID, actor, updateID, "updates", i18n.N_("Update {id} not found."))
 }
 
 // deleteItem removes the item with this ID from a planning list that nothing else points at.
-func deleteItem(ctx context.Context, projectID string, actor, itemID any, list, missing string) (py.Dict, error) {
+func deleteItem(ctx context.Context, projectID string, actor, itemID any, list, missing string) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -462,7 +462,7 @@ func deleteItem(ctx context.Context, projectID string, actor, itemID any, list, 
 	if err != nil {
 		return nil, err
 	}
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		items := store.Dicts(store.List(data, list))
 		at := indexOf(items, key)
 		if at < 0 {
@@ -474,14 +474,14 @@ func deleteItem(ctx context.Context, projectID string, actor, itemID any, list, 
 	if err != nil {
 		return nil, err
 	}
-	return py.NewDict("deleted", key), nil
+	return jsonval.NewDict("deleted", key), nil
 }
 
 // --- saved views -----------------------------------------------------------------------------------------------------
 
 // SaveView adds a saved view of the board, or changes the one values names by id: {id, name, layout, group?, order?,
 // filters?, display?}. filters and display belong to the interface; the server only keeps them small and flat.
-func SaveView(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+func SaveView(ctx context.Context, projectID string, actor any, values jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -495,11 +495,11 @@ func SaveView(ctx context.Context, projectID string, actor any, values py.Dict) 
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		views := store.Dicts(store.List(data, "views"))
 		at := -1
-		var current py.Dict
+		var current jsonval.Dict
 		if key != "" {
 			if at = indexOf(views, key); at < 0 {
 				return notFound(ctx, "View {id} not found.", i18n.P{"id": key})
@@ -516,7 +516,7 @@ func SaveView(ctx context.Context, projectID string, actor any, values py.Dict) 
 		if !ok || !containsString(store.ViewLayouts, layout) {
 			return invalid(ctx, "A view is laid out as a board or a list.")
 		}
-		view := py.NewDict("id", key, "name", name, "layout", layout)
+		view := jsonval.NewDict("id", key, "name", name, "layout", layout)
 		if current == nil {
 			view.Set("id", planningID("v"))
 		}
@@ -534,7 +534,7 @@ func SaveView(ctx context.Context, projectID string, actor any, values py.Dict) 
 			if value == nil {
 				continue
 			}
-			object, ok := value.(py.Dict)
+			object, ok := value.(jsonval.Dict)
 			if !ok || !flatObject(object) || len(ojson.DumpsCompact(object)) > MaxViewObject {
 				return invalid(ctx, "Filters and display settings are objects of texts, numbers, true or false and lists "+
 					"of texts, at most 4 KiB each.")
@@ -556,7 +556,7 @@ func SaveView(ctx context.Context, projectID string, actor any, values py.Dict) 
 }
 
 // flatObject tells whether every value of an object is a text, a number, true or false, or a list of texts.
-func flatObject(object py.Dict) bool {
+func flatObject(object jsonval.Dict) bool {
 	for _, k := range object.Keys() {
 		switch v := object.Value(k).(type) {
 		case string, int64, float64, bool:
@@ -574,7 +574,7 @@ func flatObject(object py.Dict) bool {
 }
 
 // DeleteView removes a saved view.
-func DeleteView(ctx context.Context, projectID string, actor, viewID any) (py.Dict, error) {
+func DeleteView(ctx context.Context, projectID string, actor, viewID any) (jsonval.Dict, error) {
 	return deleteItem(ctx, projectID, actor, viewID, "views", i18n.N_("View {id} not found."))
 }
 
@@ -586,10 +586,10 @@ func DeleteView(ctx context.Context, projectID string, actor, viewID any) (py.Di
 // the order of the board, and open counts the tasks neither done nor canceled. next_milestone is the one with the
 // earliest target that is today or later, and current_cycle the one that contains today and is not completed. A key
 // without a value is left out. The document is only read.
-func Summary(row, data py.Dict, waiting int64, today string) py.Dict {
-	summary := py.NewDict("id", row.Value("id"), "name", row.Value("name"), "key", store.TaskKey(data),
+func Summary(row, data jsonval.Dict, waiting int64, today string) jsonval.Dict {
+	summary := jsonval.NewDict("id", row.Value("id"), "name", row.Value("name"), "key", store.TaskKey(data),
 		"revision", row.Value("revision"))
-	if about, ok := data.Value("about").(py.Dict); ok && about.Len() > 0 {
+	if about, ok := data.Value("about").(jsonval.Dict); ok && about.Len() > 0 {
 		summary.Set("about", about)
 	}
 	tasks := map[string]int64{}
@@ -637,9 +637,9 @@ var Today = func() string { return time.Now().Format("2006-01-02") }
 // time}}, a key only when it has a value, so a project without a plan gives {}. The cycle and the milestone are the
 // ones Summary shows; open and done count their tasks (canceled ones in neither), days_left is 0 on a cycle's last
 // day, and the update's text is cut to MaxPlanUpdate characters. today is a YYYY-MM-DD date; the document is only read.
-func Plan(data py.Dict, today string) py.Dict {
+func Plan(data jsonval.Dict, today string) jsonval.Dict {
 	plan := ojson.NewObject()
-	if about, ok := data.Value("about").(py.Dict); ok {
+	if about, ok := data.Value("about").(jsonval.Dict); ok {
 		if summary := store.Str(about, "summary"); summary != "" {
 			plan.Set("summary", summary)
 		}
@@ -657,8 +657,8 @@ func Plan(data py.Dict, today string) py.Dict {
 	}
 	if update := latestUpdate(data); update != nil {
 		item := pick(update, "health", "text", "author", "time")
-		if text := store.Str(item, "text"); py.Len(text) > MaxPlanUpdate {
-			item.Set("text", py.Slice(text, 0, MaxPlanUpdate-1)+"…")
+		if text := store.Str(item, "text"); jsonval.Len(text) > MaxPlanUpdate {
+			item.Set("text", jsonval.Slice(text, 0, MaxPlanUpdate-1)+"…")
 		}
 		plan.Set("latest_update", item)
 	}
@@ -668,7 +668,7 @@ func Plan(data py.Dict, today string) py.Dict {
 // TaskPlan is where a task stands in its project's plan: {cycle?: {id, number, name?, start, end}, milestone?: {id,
 // name, target?}} for the cycle and the milestone it carries. An ID the project no longer has gives no key, so a task
 // with neither gives {}. The document is only read.
-func TaskPlan(data, task py.Dict) py.Dict {
+func TaskPlan(data, task jsonval.Dict) jsonval.Dict {
 	plan := ojson.NewObject()
 	if id := store.Str(task, "cycle"); id != "" {
 		cycles := store.Dicts(store.List(data, "cycles"))
@@ -687,7 +687,7 @@ func TaskPlan(data, task py.Dict) py.Dict {
 
 // currentCycle is the cycle whose dates hold today, or nil. Cycles never overlap, so there is at most one; a completed
 // one is never current, not even on its last day, since its unfinished work went on elsewhere.
-func currentCycle(data py.Dict, today string) py.Dict {
+func currentCycle(data jsonval.Dict, today string) jsonval.Dict {
 	for _, cycle := range store.Dicts(store.List(data, "cycles")) {
 		if store.Str(cycle, "start") <= today && today <= store.Str(cycle, "end") && !store.CycleClosed(cycle) {
 			return cycle
@@ -698,8 +698,8 @@ func currentCycle(data py.Dict, today string) py.Dict {
 
 // nextMilestone is the milestone with the earliest target that is today or later (the first of them on a tie), or
 // nil. A milestone without a target is never next.
-func nextMilestone(data py.Dict, today string) py.Dict {
-	var next py.Dict
+func nextMilestone(data jsonval.Dict, today string) jsonval.Dict {
+	var next jsonval.Dict
 	for _, milestone := range store.Dicts(store.List(data, "milestones")) {
 		if target := store.Str(milestone, "target"); target >= today && (next == nil || target < store.Str(next, "target")) {
 			next = milestone
@@ -709,7 +709,7 @@ func nextMilestone(data py.Dict, today string) py.Dict {
 }
 
 // latestUpdate is the newest status update, or nil: the list keeps them newest last.
-func latestUpdate(data py.Dict) py.Dict {
+func latestUpdate(data jsonval.Dict) jsonval.Dict {
 	if updates := store.Dicts(store.List(data, "updates")); len(updates) > 0 {
 		return updates[len(updates)-1]
 	}
@@ -718,7 +718,7 @@ func latestUpdate(data py.Dict) py.Dict {
 
 // withProgress adds to a cycle or a milestone (item, with its id) how many of the tasks that carry it (in field) are
 // open and how many done. A canceled task counts in neither, and a task from before statuses is to do.
-func withProgress(item py.Dict, tasks []py.Dict, field string) py.Dict {
+func withProgress(item jsonval.Dict, tasks []jsonval.Dict, field string) jsonval.Dict {
 	open, done := int64(0), int64(0)
 	id := store.Str(item, "id")
 	for _, task := range tasks {
@@ -747,7 +747,7 @@ func daysBetween(from, to string) (int64, bool) {
 }
 
 // pick is the fields of an item that it has, in this order.
-func pick(item py.Dict, fields ...string) py.Dict {
+func pick(item jsonval.Dict, fields ...string) jsonval.Dict {
 	out := ojson.NewObject()
 	for _, field := range fields {
 		if v, ok := item.Get(field); ok && v != nil {
@@ -763,8 +763,8 @@ func pick(item py.Dict, fields ...string) py.Dict {
 // "task": {…}}]}, the most pressing priority first (none last) and, within one priority, the latest change first.
 // assignee and createdBy ("" for anyone) match names in any letter case; open leaves out done and canceled tasks.
 // Every project is read in one read transaction, so the list is one state of the workspace.
-func Work(ctx context.Context, assignee, createdBy string, open bool) (py.Dict, error) {
-	var documents []py.Dict
+func Work(ctx context.Context, assignee, createdBy string, open bool) (jsonval.Dict, error) {
+	var documents []jsonval.Dict
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
 		rows, err := store.Rows(tx, "SELECT id FROM projects ORDER BY rowid")
 		if err != nil {
@@ -786,26 +786,26 @@ func Work(ctx context.Context, assignee, createdBy string, open bool) (py.Dict, 
 	for i, p := range store.TaskPriorities {
 		rank[p] = i
 	}
-	priority := func(task py.Dict) int {
+	priority := func(task jsonval.Dict) int {
 		if r, ok := rank[store.Str(task, "priority")]; ok {
 			return r
 		}
 		return len(rank)
 	}
 	type entry struct {
-		item py.Dict
-		task py.Dict
+		item jsonval.Dict
+		task jsonval.Dict
 	}
 	var found []entry
 	for _, data := range documents {
-		project := py.NewDict("id", data.Value("id"), "name", data.Value("name"), "key", store.TaskKey(data))
+		project := jsonval.NewDict("id", data.Value("id"), "name", data.Value("name"), "key", store.TaskKey(data))
 		for _, task := range store.Dicts(store.TaskQueue(store.List(data, "tasks"))) {
-			if assignee != "" && py.Casefold(store.Str(task, "owner")) != py.Casefold(assignee) ||
-				createdBy != "" && py.Casefold(store.Str(task, "created_by")) != py.Casefold(createdBy) ||
+			if assignee != "" && jsonval.Casefold(store.Str(task, "owner")) != jsonval.Casefold(assignee) ||
+				createdBy != "" && jsonval.Casefold(store.Str(task, "created_by")) != jsonval.Casefold(createdBy) ||
 				open && store.TaskClosed(task.Value("status")) {
 				continue
 			}
-			found = append(found, entry{py.NewDict("project", project, "task", task), task})
+			found = append(found, entry{jsonval.NewDict("project", project, "task", task), task})
 		}
 	}
 	sort.SliceStable(found, func(i, j int) bool {
@@ -819,5 +819,5 @@ func Work(ctx context.Context, assignee, createdBy string, open bool) (py.Dict, 
 	for i, e := range found {
 		items[i] = e.item
 	}
-	return py.NewDict("items", items), nil
+	return jsonval.NewDict("items", items), nil
 }

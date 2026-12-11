@@ -71,7 +71,7 @@ docker compose exec tenetmap claude auth login
 docker compose exec tenetmap codex login --device-auth
 ```
 
-**Przykładowy sklep.** Żeby wczytać projekt ze zrzutów (potrzebne `curl` i `python3`):
+**Przykładowy sklep.** Żeby wczytać projekt ze zrzutów (potrzebny `curl`):
 
 ```sh
 sh examples/sklep-testowy/load.sh http://127.0.0.1:8765

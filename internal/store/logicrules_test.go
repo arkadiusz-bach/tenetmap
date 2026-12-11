@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The rules of the logic of scenarios that tasks change and where those changes meet (TEN-103, TEN-136): each test
@@ -15,14 +15,14 @@ import (
 
 // shopProject is a project with the test shop of the scenario map in its map, approved by the owner; change, when
 // given, edits the model before it goes in.
-func shopProject(t *testing.T, change func(m py.Dict)) (context.Context, string) {
+func shopProject(t *testing.T, change func(m jsonval.Dict)) (context.Context, string) {
 	t.Helper()
 	ctx := unitsDB(t)
 	projects, err := Projects(ctx)
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	m := shopModel(t)
 	if change != nil {
 		change(m)
@@ -34,13 +34,13 @@ func shopProject(t *testing.T, change func(m py.Dict)) (context.Context, string)
 }
 
 // scenarioLogic is the logic of a scenario of a model.
-func scenarioLogic(t *testing.T, m py.Dict, scenario string) py.Dict {
+func scenarioLogic(t *testing.T, m jsonval.Dict, scenario string) jsonval.Dict {
 	t.Helper()
 	sc := byID(List(m, "scenarios"), scenario)
 	if sc == nil {
 		t.Fatalf("no scenario %s", scenario)
 	}
-	logic, _ := sc.Value("logic").(py.Dict)
+	logic, _ := sc.Value("logic").(jsonval.Dict)
 	if logic == nil {
 		t.Fatalf("scenario %s has no logic", scenario)
 	}
@@ -48,10 +48,10 @@ func scenarioLogic(t *testing.T, m py.Dict, scenario string) py.Dict {
 }
 
 // logicNode is the node of a logic labelled label, wherever it stands.
-func logicNode(t *testing.T, logic py.Dict, label string) py.Dict {
+func logicNode(t *testing.T, logic jsonval.Dict, label string) jsonval.Dict {
 	t.Helper()
-	var found py.Dict
-	walkNodes(validNodes(logic.Value("nodes")), func(n py.Dict) {
+	var found jsonval.Dict
+	walkNodes(validNodes(logic.Value("nodes")), func(n jsonval.Dict) {
 		if found == nil && nodeLabel(n) == label {
 			found = n
 		}
@@ -63,7 +63,7 @@ func logicNode(t *testing.T, logic py.Dict, label string) py.Dict {
 }
 
 // relabel gives the node labelled from in a scenario of the model the label to.
-func relabel(t *testing.T, m py.Dict, scenario, from, to string) {
+func relabel(t *testing.T, m jsonval.Dict, scenario, from, to string) {
 	t.Helper()
 	logicNode(t, scenarioLogic(t, m, scenario), from).Set("l", to)
 }
@@ -76,11 +76,11 @@ func planTask(t *testing.T, ctx context.Context, id, request string, parent any)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return py.Str(task.Value("id"))
+	return jsonval.Str(task.Value("id"))
 }
 
 // sendPlan sends the model as it is now, edited by change, as the plan of a task; approve approves it at once.
-func sendPlan(t *testing.T, ctx context.Context, id, task string, approve bool, change func(m py.Dict)) py.Dict {
+func sendPlan(t *testing.T, ctx context.Context, id, task string, approve bool, change func(m jsonval.Dict)) jsonval.Dict {
 	t.Helper()
 	m, revision := currentModel(t, ctx, id)
 	change(m)
@@ -89,7 +89,7 @@ func sendPlan(t *testing.T, ctx context.Context, id, task string, approve bool, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := answer.Value("proposal").(py.Dict)
+	draft := answer.Value("proposal").(jsonval.Dict)
 	if approve {
 		if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Owner", "", true); err != nil {
 			t.Fatal(err)
@@ -99,20 +99,20 @@ func sendPlan(t *testing.T, ctx context.Context, id, task string, approve bool, 
 }
 
 // changePlan is a task's plan draft, as the server keeps it, that changes the logic of a scenario from before to after.
-func changePlan(id, task, scenario string, before, after any) py.Dict {
+func changePlan(id, task, scenario string, before, after any) jsonval.Dict {
 	side := func(logic any) any {
 		if logic == nil {
 			return nil
 		}
-		return py.NewDict("id", "w-"+scenario, "unit", py.NewDict("id", scenario, "logic", logic))
+		return jsonval.NewDict("id", "w-"+scenario, "unit", jsonval.NewDict("id", scenario, "logic", logic))
 	}
-	return py.NewDict("id", id, "status", "pending", "task_id", task, "changes", []any{
-		py.NewDict("kind", "node", "id", "w-"+scenario, "before", side(before), "after", side(after))})
+	return jsonval.NewDict("id", id, "status", "pending", "task_id", task, "changes", []any{
+		jsonval.NewDict("kind", "node", "id", "w-"+scenario, "before", side(before), "after", side(after))})
 }
 
 // conflictOthers are the tasks a task conflicts with in an answer of ProjectConflicts.
-func conflictOthers(work py.Dict, task string) []string {
-	entry, _ := work.Value("tasks").(py.Dict).Value(task).(py.Dict)
+func conflictOthers(work jsonval.Dict, task string) []string {
+	entry, _ := work.Value("tasks").(jsonval.Dict).Value(task).(jsonval.Dict)
 	var out []string
 	for _, c := range Dicts(List(entry, "conflicts")) {
 		out = append(out, Str(c, "other"))
@@ -124,17 +124,17 @@ func conflictOthers(work py.Dict, task string) []string {
 // they change the same step; two unrelated tasks that change it do.
 func TestRelatedTasksNeverConflictOnTheSameStep(t *testing.T) {
 	ctx := context.Background()
-	task := func(id, parent string) py.Dict {
-		out := py.NewDict("id", id, "label", "Task "+id, "status", "todo")
+	task := func(id, parent string) jsonval.Dict {
+		out := jsonval.NewDict("id", id, "label", "Task "+id, "status", "todo")
 		if parent != "" {
 			out.Set("parent", parent)
 		}
 		return out
 	}
-	data := py.NewDict("nodes", []any{}, "edges", []any{}, "tasks", []any{
+	data := jsonval.NewDict("nodes", []any{}, "edges", []any{}, "tasks", []any{
 		task("a", ""), task("a-1", "a"), task("a-2", "a"), task("b", "")})
 	base := logicOf(t, mergeBase)
-	step := func(label string) py.Dict { // the same step, "Policz sumę", changed in each task's own way
+	step := func(label string) jsonval.Dict { // the same step, "Policz sumę", changed in each task's own way
 		after := logicOf(t, mergeBase)
 		Dicts(List(after, "nodes"))[1].Set("l", label)
 		return after
@@ -161,19 +161,19 @@ func TestRelatedTasksNeverConflictOnTheSameStep(t *testing.T) {
 // A plan draft names the other scenarios that run a step it changes (shared code), and never a scenario the plan
 // changes itself.
 func TestAPlanNamesTheOtherScenariosThatShareAStep(t *testing.T) {
-	ctx, id := shopProject(t, func(m py.Dict) {
+	ctx, id := shopProject(t, func(m jsonval.Dict) {
 		// edycja runs the same "Wczytaj koszyk" of OrderService as zamowienie
-		shared := ojson.Clone(logicNode(t, scenarioLogic(t, m, "zamowienie"), "Wczytaj koszyk")).(py.Dict)
+		shared := ojson.Clone(logicNode(t, scenarioLogic(t, m, "zamowienie"), "Wczytaj koszyk")).(jsonval.Dict)
 		shared.Set("in", "s")
 		shared.Delete("s")
 		shared.Delete("line")
 		logic := scenarioLogic(t, m, "edycja")
 		logic.Set("nodes", append(List(logic, "nodes"), shared))
 	})
-	only := sendPlan(t, ctx, id, planTask(t, ctx, id, "r-only", nil), false, func(m py.Dict) {
+	only := sendPlan(t, ctx, id, planTask(t, ctx, id, "r-only", nil), false, func(m jsonval.Dict) {
 		relabel(t, m, "zamowienie", "Wczytaj koszyk", "Wczytaj koszyk z pamięci")
 	})
-	both := sendPlan(t, ctx, id, planTask(t, ctx, id, "r-both", nil), false, func(m py.Dict) {
+	both := sendPlan(t, ctx, id, planTask(t, ctx, id, "r-both", nil), false, func(m jsonval.Dict) {
 		relabel(t, m, "zamowienie", "Wczytaj koszyk", "Wczytaj koszyk z pamięci")
 		relabel(t, m, "edycja", "200 OK", "200 OK z ETag")
 	})
@@ -181,9 +181,9 @@ func TestAPlanNamesTheOtherScenariosThatShareAStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	elsewhere := func(draft py.Dict) string {
+	elsewhere := func(draft jsonval.Dict) string {
 		for _, d := range Dicts(List(drafts, "drafts")) {
-			if py.Equal(d.Value("id"), draft.Value("id")) {
+			if jsonval.Equal(d.Value("id"), draft.Value("id")) {
 				return JSON(d.Value("elsewhere"))
 			}
 		}
@@ -203,9 +203,9 @@ func TestAPlanNamesTheOtherScenariosThatShareAStep(t *testing.T) {
 func TestAMergeKeepsNewLanesAndTwoFirstLogicsConflict(t *testing.T) {
 	base := logicOf(t, mergeBase)
 	ours := logicOf(t, mergeBase)
-	ours.Set("lanes", append(List(ours, "lanes"), py.NewDict("id", "B", "el", "b")))
+	ours.Set("lanes", append(List(ours, "lanes"), jsonval.NewDict("id", "B", "el", "b")))
 	nodes := List(ours, "nodes")
-	ours.Set("nodes", append([]any{nodes[0], py.NewDict("t", "call", "in", "B", "l", "Ask the stock", "s", []any{int64(1)})},
+	ours.Set("nodes", append([]any{nodes[0], jsonval.NewDict("t", "call", "in", "B", "l", "Ask the stock", "s", []any{int64(1)})},
 		nodes[1:]...))
 	theirs := logicOf(t, mergeBase)
 	Dicts(List(theirs, "nodes"))[3].Set("l", "Zapisz w bazie")
@@ -242,7 +242,7 @@ func TestAMergeKeepsNewLanesAndTwoFirstLogicsConflict(t *testing.T) {
 // The refresh of a whole-model draft whose logic change stands in another step than main's change since merges both;
 // a change of the same step stays a conflict and keeps main's.
 func TestTheRefreshOfAModelDraftMergesLogicInOtherSteps(t *testing.T) {
-	run := func(t *testing.T, mine, owners [2]string) (py.Dict, context.Context, string) {
+	run := func(t *testing.T, mine, owners [2]string) (jsonval.Dict, context.Context, string) {
 		ctx, id := shopProject(t, nil)
 		m, revision := currentModel(t, ctx, id)
 		relabel(t, m, "zamowienie", mine[0], mine[1])
@@ -251,7 +251,7 @@ func TestTheRefreshOfAModelDraftMergesLogicInOtherSteps(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		draft := answer.Value("proposal").(py.Dict)
+		draft := answer.Value("proposal").(jsonval.Dict)
 		other, revision := currentModel(t, ctx, id)
 		relabel(t, other, "zamowienie", owners[0], owners[1])
 		if _, err := ProposeUnits(ctx, id, other, "Owner", "Owner's step", revision, true); err != nil {
@@ -282,7 +282,7 @@ func TestTheRefreshOfAModelDraftMergesLogicInOtherSteps(t *testing.T) {
 		refreshed, ctx, id := run(t, [2]string{"Wczytaj koszyk", "Wczytaj koszyk z pamięci"},
 			[2]string{"Wczytaj koszyk", "Wczytaj koszyk z bazy"})
 		c := modelConflicts(refreshed)
-		if len(c) != 1 || Str(c[0].(py.Dict), "id") != "w-zamowienie" {
+		if len(c) != 1 || Str(c[0].(jsonval.Dict), "id") != "w-zamowienie" {
 			t.Fatalf("a change of the same step is not a conflict of the scenario: %s", JSON(c))
 		}
 		if _, err := Decide(ctx, refreshed.Value("id"), refreshed.Value("version"), "approve", "Owner", "", true); err != nil {
@@ -340,7 +340,7 @@ func TestPlanBeforeIsNilForTheFirstPlanOfAScenario(t *testing.T) {
 		t.Fatalf("the first plan of a new scenario was made on %s", JSON(got))
 	}
 	noLogic := changePlan("p", "t", "x", nil, after)
-	Dicts(List(noLogic, "changes"))[0].Set("before", py.NewDict("id", "w-x", "unit", py.NewDict("id", "x")))
+	Dicts(List(noLogic, "changes"))[0].Set("before", jsonval.NewDict("id", "w-x", "unit", jsonval.NewDict("id", "x")))
 	if got := PlanBefore(noLogic, "x"); got != nil {
 		t.Fatalf("the first plan of a scenario without logic was made on %s", JSON(got))
 	}
@@ -361,16 +361,16 @@ func TestPlanBeforeIsNilForTheFirstPlanOfAScenario(t *testing.T) {
 func TestTakingBackAPlanKeepsWhatChangedSince(t *testing.T) {
 	ctx, id := shopProject(t, nil)
 	original, _ := currentModel(t, ctx, id)
-	desc := func(m py.Dict, scenario string) string { return Str(byID(List(m, "scenarios"), scenario), "d") }
-	setDesc := func(m py.Dict, scenario, text string) { byID(List(m, "scenarios"), scenario).Set("d", text) }
+	desc := func(m jsonval.Dict, scenario string) string { return Str(byID(List(m, "scenarios"), scenario), "d") }
+	setDesc := func(m jsonval.Dict, scenario, text string) { byID(List(m, "scenarios"), scenario).Set("d", text) }
 
 	task := planTask(t, ctx, id, "r-cancel", nil)
-	plan := sendPlan(t, ctx, id, task, true, func(m py.Dict) {
+	plan := sendPlan(t, ctx, id, task, true, func(m jsonval.Dict) {
 		setDesc(m, "koszyk", "Planned cart")
 		setDesc(m, "wysylka", "Planned shipping")
 	})
 	whole := planTask(t, ctx, id, "r-whole", nil)
-	wholePlan := sendPlan(t, ctx, id, whole, true, func(m py.Dict) { setDesc(m, "anulowanie", "Planned cancel") })
+	wholePlan := sendPlan(t, ctx, id, whole, true, func(m jsonval.Dict) { setDesc(m, "anulowanie", "Planned cancel") })
 	// the owner changes one element of the first plan and the only element of the second since
 	m, revision := currentModel(t, ctx, id)
 	setDesc(m, "koszyk", "Owner's cart")

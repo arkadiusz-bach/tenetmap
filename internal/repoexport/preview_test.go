@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 func TestPlanShowsTheFilesAWriteWouldChangeAndWritesNothing(t *testing.T) {
@@ -24,8 +24,8 @@ func TestPlanShowsTheFilesAWriteWouldChangeAndWritesNothing(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, item := range plan {
-		d := item.(py.Dict)
-		got[py.Str(d.Value("path"))] = py.Str(d.Value("change"))
+		d := item.(jsonval.Dict)
+		got[jsonval.Str(d.Value("path"))] = jsonval.Str(d.Value("change"))
 	}
 	want := map[string]string{"README.md": "changed", "assumptions/z.md": "added", "tasks/a.md": "removed"}
 	if len(got) != len(want) {

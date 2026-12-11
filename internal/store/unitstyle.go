@@ -15,7 +15,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 var (
@@ -34,7 +34,7 @@ const styleProblemsShown = 20
 
 // usesScenarioMap: the model draws the scenario map, it has systems, C4 roles, parts, or scenarios with steps or
 // logic. Models by services without them (threads, functions, exchanges) are not checked here.
-func usesScenarioMap(units py.Dict) bool {
+func usesScenarioMap(units jsonval.Dict) bool {
 	if len(List(units, "systems")) > 0 {
 		return true
 	}
@@ -79,15 +79,15 @@ type styleCode struct{ methods map[string]bool }
 // model, and the warnings, each {path, message}: path names the field ("scenarios[4].steps[7].b"), message says what
 // is wrong in the language of the request.
 // @logic fn CheckUnitStyle partial
-func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
+func CheckUnitStyle(ctx context.Context, units jsonval.Dict) (errs, warns []any) {
 	if !usesScenarioMap(units) {
 		return nil, nil
 	}
 	styleErr := func(path, text string, params i18n.P) {
-		errs = append(errs, py.NewDict("path", path, "message", t(ctx, text, params)))
+		errs = append(errs, jsonval.NewDict("path", path, "message", t(ctx, text, params)))
 	}
 	styleWarn := func(path, text string, params i18n.P) {
-		warns = append(warns, py.NewDict("path", path, "message", t(ctx, text, params)))
+		warns = append(warns, jsonval.NewDict("path", path, "message", t(ctx, text, params)))
 	}
 	manual := units.Value("layout") == "manual"
 
@@ -121,7 +121,7 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 				i18n.P{"id": id})
 			continue
 		}
-		kind := py.Str(s.Value("c4"))
+		kind := jsonval.Str(s.Value("c4"))
 		if Has(s, "c4") && !styleC4Kinds[kind] {
 			styleErr(path+".c4", "The C4 role of {id} is {value}; it must be person, ext or cont.",
 				i18n.P{"id": id, "value": kind})
@@ -316,7 +316,7 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 			if n, ok := styleNumber(st.Value("after")); !ok || n < 0 || n > main {
 				styleErr(styleAt(path+".steps", j)+".after", "The branch {branch} of scenario {scenario} leaves the main "+
 					"path after step {value}, which it does not have (1 to {count}).",
-					i18n.P{"scenario": id, "branch": Str(st, "err"), "value": py.Str(st.Value("after")), "count": main})
+					i18n.P{"scenario": id, "branch": Str(st, "err"), "value": jsonval.Str(st.Value("after")), "count": main})
 			}
 		}
 		for j, fr := range Dicts(List(sc, "frames")) {
@@ -330,10 +330,10 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 			if !okA || !okB || a < 1 || b > len(steps) || a > b {
 				styleErr(fpath, "A frame of scenario {scenario} spans steps {a} to {b}; the scenario has steps 1 to "+
 					"{count}, and a frame goes from a to b, a not after b.",
-					i18n.P{"scenario": id, "a": py.Str(fr.Value("a")), "b": py.Str(fr.Value("b")), "count": len(steps)})
+					i18n.P{"scenario": id, "a": jsonval.Str(fr.Value("a")), "b": jsonval.Str(fr.Value("b")), "count": len(steps)})
 			}
 		}
-		logic, hasLogic := sc.Value("logic").(py.Dict)
+		logic, hasLogic := sc.Value("logic").(jsonval.Dict)
 		if !hasLogic {
 			if Has(sc, "logic") && sc.Value("logic") != nil {
 				styleErr(path+".logic", "The logic of scenario {scenario} must be an object with lanes and nodes.",
@@ -358,8 +358,8 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 		if len(List(logic, "nodes")) == 0 {
 			styleErr(lpath+".nodes", "The logic of scenario {scenario} has no nodes.", i18n.P{"scenario": id})
 		}
-		var walk func(path string, nodes []py.Dict)
-		walk = func(path string, nodes []py.Dict) {
+		var walk func(path string, nodes []jsonval.Dict)
+		walk = func(path string, nodes []jsonval.Dict) {
 			for j, n := range nodes {
 				npath := styleAt(path, j)
 				kind := Str(n, "t")
@@ -374,7 +374,7 @@ func CheckUnitStyle(ctx context.Context, units py.Dict) (errs, warns []any) {
 				for _, s := range anyList(n.Value("s")) {
 					if k, ok := styleNumber(s); !ok || k < 1 || k > len(steps) {
 						styleErr(npath+".s", "A node of the logic of scenario {scenario} names step {value}; the "+
-							"scenario has steps 1 to {count}.", i18n.P{"scenario": id, "value": py.Str(s), "count": len(steps)})
+							"scenario has steps 1 to {count}.", i18n.P{"scenario": id, "value": jsonval.Str(s), "count": len(steps)})
 					}
 				}
 				if v := Str(n, "v"); v != "" && !branches[v] {
@@ -438,7 +438,7 @@ func styleRefusal(ctx context.Context, errs []any) error {
 			lines = append(lines, t(ctx, "… and {count} more.", i18n.P{"count": len(errs) - i}))
 			break
 		}
-		d := e.(py.Dict)
+		d := e.(jsonval.Dict)
 		lines = append(lines, "- "+Str(d, "path")+": "+Str(d, "message"))
 	}
 	return apperr.Invalidf(strings.Join(lines, "\n"))
@@ -448,8 +448,8 @@ func styleRefusal(ctx context.Context, errs []any) error {
 // the project's map as put_units merges it (the parts left out stay, named in kept), then the shape of the lists, the
 // flow of the functions and the rules of the System diagrams. ok is false when put_units would refuse it.
 // @logic fn CheckUnits partial
-func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, error) {
-	body, ok := units.(py.Dict)
+func CheckUnits(ctx context.Context, projectID string, units any) (jsonval.Dict, error) {
+	body, ok := units.(jsonval.Dict)
 	if !ok {
 		return nil, invalid(ctx, "The model of services must be a JSON object.")
 	}
@@ -465,7 +465,7 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 			// @logic call "Dołóż brakujące części" -> keepMissingParts s=5
 			merged, left, err := keepMissingParts(ctx, body, data)
 			if err != nil {
-				errs = append(errs, py.NewDict("path", "", "message", err.Error()))
+				errs = append(errs, jsonval.NewDict("path", "", "message", err.Error()))
 			} else {
 				body, kept = merged, left
 			}
@@ -473,15 +473,15 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 	}
 	// @logic act "Kształt list" s=6
 	if err := checkUnits(ctx, body); err != nil {
-		errs = append(errs, py.NewDict("path", "", "message", err.Error()))
+		errs = append(errs, jsonval.NewDict("path", "", "message", err.Error()))
 	}
 	if len(errs) == 0 {
 		if _, _, err := UnitsToElements(ctx, body); err != nil {
-			errs = append(errs, py.NewDict("path", "", "message", err.Error()))
+			errs = append(errs, jsonval.NewDict("path", "", "message", err.Error()))
 		}
 	}
 	if len(JSON(body)) > UnitsMaxBytes {
-		errs = append(errs, py.NewDict("path", "", "message",
+		errs = append(errs, jsonval.NewDict("path", "", "message",
 			t(ctx, "The model of services is larger than {limit} bytes.", i18n.P{"limit": UnitsMaxBytes})))
 	}
 	// @logic call "Reguły diagramów" -> CheckUnitStyle s=7
@@ -498,7 +498,7 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 		note = t(ctx, "Nothing was written. put_units would refuse this model: fix the errors, each at its path.")
 	}
 	// @logic end ok "{ok, errors, warnings, kept}; nic nie zapisano" s=8,9
-	out := py.NewDict("ok", len(errs) == 0, "errors", errs, "warnings", warns, "note", note)
+	out := jsonval.NewDict("ok", len(errs) == 0, "errors", errs, "warnings", warns, "note", note)
 	if len(kept) > 0 {
 		out.Set("kept", kept)
 	}

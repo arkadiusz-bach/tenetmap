@@ -5,15 +5,15 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // RuleFields are the fields of an assumption whose change changes the rule.
 var RuleFields = append([]string{"label", "type", "description", "assumptions"}, DecisionFields...)
 
-func ruleFields(item py.Dict) py.Dict {
-	if !py.Truthy(item) {
+func ruleFields(item jsonval.Dict) jsonval.Dict {
+	if !jsonval.Truthy(item) {
 		return nil
 	}
 	out := ojson.NewObject()
@@ -38,7 +38,7 @@ func changedRevisions(history []any) (map[string]any, *ojson.Object) {
 				id := Str(item, "id")
 				changed[id] = event.Value("revision")
 				if item.Value("action") == "removed" {
-					removed.Set(id, py.NewDict("id", item.Value("id"), "label", item.Value("label"),
+					removed.Set(id, jsonval.NewDict("id", item.Value("id"), "label", item.Value("label"),
 						"removed_revision", event.Value("revision")))
 				} else {
 					removed.Delete(id)
@@ -47,9 +47,9 @@ func changedRevisions(history []any) (map[string]any, *ojson.Object) {
 			continue
 		}
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
-			if py.Equal(ruleFields(before), ruleFields(after)) {
+			before, _ := change.Value("before").(jsonval.Dict)
+			after, _ := change.Value("after").(jsonval.Dict)
+			if jsonval.Equal(ruleFields(before), ruleFields(after)) {
 				continue
 			}
 			id := Str(change, "id")
@@ -57,7 +57,7 @@ func changedRevisions(history []any) (map[string]any, *ojson.Object) {
 			wasRule := Get(before, "type") == "assumption"
 			isRule := Get(after, "type") == "assumption"
 			if wasRule && !isRule {
-				removed.Set(id, py.NewDict("id", change.Value("id"), "label", getOr(before, "label", ""),
+				removed.Set(id, jsonval.NewDict("id", change.Value("id"), "label", getOr(before, "label", ""),
 					"removed_revision", event.Value("revision")))
 			} else if isRule {
 				removed.Delete(id)
@@ -67,16 +67,16 @@ func changedRevisions(history []any) (map[string]any, *ojson.Object) {
 	return changed, removed
 }
 
-func statusFields(nodes *ojson.Object, node py.Dict) py.Dict {
-	fields := py.NewDict("status", node.Value("status"))
-	if successor := node.Value("superseded_by"); py.Truthy(successor) {
+func statusFields(nodes *ojson.Object, node jsonval.Dict) jsonval.Dict {
+	fields := jsonval.NewDict("status", node.Value("status"))
+	if successor := node.Value("superseded_by"); jsonval.Truthy(successor) {
 		fields.Set("superseded_by", successor)
-		fields.Set("superseded_by_label", Get(Item(nodes, py.Str(successor)), "label"))
+		fields.Set("superseded_by_label", Get(Item(nodes, jsonval.Str(successor)), "label"))
 	}
 	return fields
 }
 
-func merge(d py.Dict, other py.Dict) {
+func merge(d jsonval.Dict, other jsonval.Dict) {
 	for _, k := range other.Keys() {
 		d.Set(k, other.Value(k))
 	}
@@ -101,7 +101,7 @@ type RulesQuery struct {
 // project or a group of them (rules), an element of the System (system: what binds work there), another element of
 // the map (elements: the assumptions written on it) and an element that is no longer on the map (removed: the
 // revision that removed it and the assumptions it last had).
-func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
+func rules(ctx context.Context, data jsonval.Dict, q RulesQuery) (jsonval.Dict, error) {
 	nodes := Index(List(data, "nodes"))
 	changed, removed := changedRevisions(List(data, "history"))
 	var members []string
@@ -141,7 +141,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			}
 			if item := inTables(nodes, edges)(key); item != nil {
 				written := elementAssumptions(data, key, item)
-				own = append(own, py.NewDict("id", key, "label", getOr(item, "label", ""),
+				own = append(own, jsonval.NewDict("id", key, "label", getOr(item, "label", ""),
 					"assumptions", ojson.Clone(written.Value("values")), "changed_revision", written.Value("revision")))
 				continue
 			}
@@ -159,12 +159,12 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 		if err != nil {
 			return nil, err
 		}
-		needle = py.Casefold(py.Strip(text))
+		needle = jsonval.Casefold(jsonval.Strip(text))
 	}
 	var since float64
 	hasSince := q.SinceRevision != nil
 	if hasSince {
-		since, _ = py.Number(q.SinceRevision)
+		since, _ = jsonval.Number(q.SinceRevision)
 	}
 	explicit := q.IDs != nil || q.Query != nil
 	result := []any{}
@@ -176,7 +176,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			revision = r
 		}
 		if hasSince {
-			if r, _ := py.Number(revision); r <= since {
+			if r, _ := jsonval.Number(revision); r <= since {
 				continue
 			}
 		}
@@ -184,12 +184,12 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			continue
 		}
 		if q.Query != nil {
-			parts := []string{Str(node, "label"), py.Str(getOr(node, "description", ""))}
+			parts := []string{Str(node, "label"), jsonval.Str(getOr(node, "description", ""))}
 			for _, a := range anyList(getOr(node, "assumptions", []any{})) {
-				parts = append(parts, py.Str(a))
+				parts = append(parts, jsonval.Str(a))
 			}
-			parts = append(parts, py.Str(getOr(node, "rationale", "")))
-			if !strings.Contains(py.Casefold(strings.Join(parts, " ")), needle) {
+			parts = append(parts, jsonval.Str(getOr(node, "rationale", "")))
+			if !strings.Contains(jsonval.Casefold(strings.Join(parts, " ")), needle) {
 				continue
 			}
 		}
@@ -198,7 +198,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			if hasSince {
 				stamp = "removed_revision"
 			}
-			item := py.NewDict("id", key, "label", node.Value("label"), stamp, revision)
+			item := jsonval.NewDict("id", key, "label", node.Value("label"), stamp, revision)
 			merge(item, statusFields(nodes, node))
 			retired = append(retired, item)
 			continue
@@ -212,7 +212,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 		for _, parent := range trail {
 			path = append(path, Get(Item(nodes, parent), "label"))
 		}
-		item := py.NewDict("id", key, "label", node.Value("label"), "group_id", group, "path", path,
+		item := jsonval.NewDict("id", key, "label", node.Value("label"), "group_id", group, "path", path,
 			"changed_revision", revision)
 		if !Binding(node) {
 			merge(item, statusFields(nodes, node))
@@ -221,7 +221,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			item.Set("description", getOr(node, "description", ""))
 			item.Set("assumptions", getOr(node, "assumptions", []any{}))
 			for _, field := range []string{"rationale", "decided"} {
-				if py.Truthy(node.Value(field)) {
+				if jsonval.Truthy(node.Value(field)) {
 					item.Set(field, node.Value(field))
 				}
 			}
@@ -234,7 +234,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 			total++
 		}
 	}
-	out := py.NewDict("project_id", data.Value("id"), "name", data.Value("name"), "revision", data.Value("revision"),
+	out := jsonval.NewDict("project_id", data.Value("id"), "name", data.Value("name"), "revision", data.Value("revision"),
 		"total", total, "count", len(result), "rules", result)
 	if Item(nodes, SystemRoot) != nil {
 		out.Set("system_assumptions", len(systemAssumptions(List(data, "nodes"), nodes, SystemRoot)))
@@ -250,7 +250,7 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 		gone := []any{}
 		for _, key := range removed.Keys() {
 			item := Item(removed, key)
-			if r, _ := py.Number(item.Value("removed_revision")); r > since && !memberSet[key] {
+			if r, _ := jsonval.Number(item.Value("removed_revision")); r > since && !memberSet[key] {
 				gone = append(gone, item)
 			}
 		}
@@ -267,24 +267,24 @@ func rules(ctx context.Context, data py.Dict, q RulesQuery) (py.Dict, error) {
 // removedElement tells what the history holds of an element that is no longer on the map: its label, the revision
 // that removed it and the assumptions it last had, which are those it took out of what binds the work around it.
 // Nil when no approved change removed an element with this id.
-func removedElement(data py.Dict, id string) py.Dict {
-	var out py.Dict
+func removedElement(data jsonval.Dict, id string) jsonval.Dict {
+	var out jsonval.Dict
 	last := []any{}
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
 			if kind := change.Value("kind"); (kind != "node" && kind != "edge") || Str(change, "id") != id {
 				continue
 			}
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
-			for _, state := range []py.Dict{before, after} {
+			before, _ := change.Value("before").(jsonval.Dict)
+			after, _ := change.Value("after").(jsonval.Dict)
+			for _, state := range []jsonval.Dict{before, after} {
 				if texts := anyList(Get(state, "assumptions")); len(texts) > 0 {
 					last = texts
 				}
 			}
 			if before != nil && after == nil {
-				out = py.NewDict("id", id, "label", getOr(before, "label", ""))
-				if text := getOr(before, "description", ""); py.Truthy(text) {
+				out = jsonval.NewDict("id", id, "label", getOr(before, "label", ""))
+				if text := getOr(before, "description", ""); jsonval.Truthy(text) {
 					out.Set("description", text)
 				}
 				out.Set("removed_revision", event.Value("revision"))
@@ -302,7 +302,7 @@ func removedElement(data py.Dict, id string) py.Dict {
 // Without arguments: a compact index. IDs accepts rule ids or ids of groups that contain rules and returns full
 // text. Query searches rule text. SinceRevision lists rules whose text changed after that revision, plus rules
 // removed since then.
-func ProjectRules(ctx context.Context, projectID string, q RulesQuery) (py.Dict, error) {
+func ProjectRules(ctx context.Context, projectID string, q RulesQuery) (jsonval.Dict, error) {
 	if q.SinceRevision != nil {
 		if _, err := Revision(ctx, q.SinceRevision); err != nil {
 			return nil, err
@@ -320,34 +320,34 @@ var (
 	statusHeads = map[string]string{"proposed": i18n.N_("PROPOSAL"), "superseded": i18n.N_("SUPERSEDED")}
 )
 
-func statusNote(ctx context.Context, rule py.Dict) string {
+func statusNote(ctx context.Context, rule jsonval.Dict) string {
 	status, _ := rule.Value("status").(string)
 	note, ok := statusNotes[status]
 	if !ok {
 		return ""
 	}
-	if successor := rule.Value("superseded_by"); py.Truthy(successor) { // only a superseded rule has a successor
-		text := strings.TrimRightFunc("`"+py.Str(successor)+"` "+py.Str(getOr(rule, "superseded_by_label", "")), py.IsSpace)
+	if successor := rule.Value("superseded_by"); jsonval.Truthy(successor) { // only a superseded rule has a successor
+		text := strings.TrimRightFunc("`"+jsonval.Str(successor)+"` "+jsonval.Str(getOr(rule, "superseded_by_label", "")), jsonval.IsSpace)
 		return " (" + t(ctx, "superseded by {successor}", i18n.P{"successor": text}) + ")"
 	}
 	return " (" + t(ctx, note) + ")"
 }
 
-func ruleLines(ctx context.Context, rule py.Dict, full bool) []string {
+func ruleLines(ctx context.Context, rule jsonval.Dict, full bool) []string {
 	if !full {
-		return []string{"- " + py.Str(rule.Value("label")) + statusNote(ctx, rule)}
+		return []string{"- " + jsonval.Str(rule.Value("label")) + statusNote(ctx, rule)}
 	}
-	lines := []string{"- `" + py.Str(rule.Value("id")) + "` " + py.Str(rule.Value("label")) + statusNote(ctx, rule)}
-	if d := rule.Value("description"); py.Truthy(d) {
-		lines = append(lines, "  "+py.Str(d))
+	lines := []string{"- `" + jsonval.Str(rule.Value("id")) + "` " + jsonval.Str(rule.Value("label")) + statusNote(ctx, rule)}
+	if d := rule.Value("description"); jsonval.Truthy(d) {
+		lines = append(lines, "  "+jsonval.Str(d))
 	}
 	for _, text := range anyList(rule.Value("assumptions")) {
-		lines = append(lines, "  - "+py.Str(text))
+		lines = append(lines, "  - "+jsonval.Str(text))
 	}
-	if r := rule.Value("rationale"); py.Truthy(r) {
+	if r := rule.Value("rationale"); jsonval.Truthy(r) {
 		lines = append(lines, "  "+t(ctx, "Rationale: {text}", i18n.P{"text": r}))
 	}
-	if d := rule.Value("decided"); py.Truthy(d) {
+	if d := rule.Value("decided"); jsonval.Truthy(d) {
 		lines = append(lines, "  "+t(ctx, "Decided on: {date}", i18n.P{"date": d}))
 	}
 	return lines
@@ -366,7 +366,7 @@ func shorten(ctx context.Context, text string, limit int) string {
 	if end < 0 {
 		end = 0
 	}
-	cut := py.Slice(text, 0, end)
+	cut := jsonval.Slice(text, 0, end)
 	if i := strings.LastIndex(cut, "\n"); i >= 0 {
 		cut = cut[:i]
 	}
@@ -374,7 +374,7 @@ func shorten(ctx context.Context, text string, limit int) string {
 }
 
 // RulesMarkdown renders ProjectRules for an agent session. limit (0: none) caps the text for hook outputs.
-func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) string {
+func RulesMarkdown(ctx context.Context, rules jsonval.Dict, url string, limit int) string {
 	items := Dicts(List(rules, "rules"))
 	full := false
 	for _, rule := range items {
@@ -382,7 +382,7 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 			full = true
 		}
 	}
-	project := py.Str(rules.Value("project_id"))
+	project := jsonval.Str(rules.Value("project_id"))
 	since, hasSince := rules.Get("since_revision")
 	fetch := baseURL(url)
 	binding := t(ctx, "The project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work "+
@@ -399,10 +399,10 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 				"revision": rules.Value("revision")}), "", binding, ""}
 	default:
 		line := t(ctx, "Binding assumptions: {count}.", i18n.P{"count": rules.Value("total")}) + " " + binding
-		if py.Truthy(rules.Value("not_binding")) {
+		if jsonval.Truthy(rules.Value("not_binding")) {
 			line += " " + t(ctx, "The proposals and superseded assumptions in the list at the end are not binding.")
 		}
-		if n := py.IntOr(rules.Value("system_assumptions"), 0); n > 0 {
+		if n := jsonval.IntOr(rules.Value("system_assumptions"), 0); n > 0 {
 			line += "\n\n" + t(ctx, "The System of the project (services, threads, functions and steps) holds {count} assumptions "+
 				"of services and steps, binding like these. Read those of a place with `get_rules` and `ids` = [its address, "+
 				"for example u-srv or f-srv-http-claim]; `check_change` with `element_ids` lists them on the way up.",
@@ -426,12 +426,12 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 	}
 	type group struct {
 		key   any
-		items []py.Dict
+		items []jsonval.Dict
 	}
 	var groups []*group
 	byKey := map[string]*group{}
 	for _, rule := range items {
-		k := py.Repr(rule.Value("group_id"))
+		k := jsonval.Repr(rule.Value("group_id"))
 		g, ok := byKey[k]
 		if !ok {
 			g = &group{key: rule.Value("group_id")}
@@ -451,7 +451,7 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 		firsts := map[string]bool{}
 		allLong := true
 		for _, p := range paths {
-			firsts[py.Repr(p[:1])] = true
+			firsts[jsonval.Repr(p[:1])] = true
 			if len(p) <= 1 {
 				allLong = false
 			}
@@ -468,10 +468,10 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 		var parts []string
 		if common < len(path) {
 			for _, p := range path[common:] {
-				parts = append(parts, py.Str(p))
+				parts = append(parts, jsonval.Str(p))
 			}
 		}
-		return "## " + strings.Join(parts, " › ") + " · `" + py.Str(g.key) + "`"
+		return "## " + strings.Join(parts, " › ") + " · `" + jsonval.Str(g.key) + "`"
 	}
 	body := func(detail, labels bool) []string {
 		var lines []string
@@ -482,24 +482,24 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 					if g.key != nil || detail {
 						lines = append(lines, ruleLines(ctx, rule, detail)...)
 					} else {
-						lines = append(lines, "- `"+py.Str(rule.Value("id"))+"` "+py.Str(rule.Value("label")))
+						lines = append(lines, "- `"+jsonval.Str(rule.Value("id"))+"` "+jsonval.Str(rule.Value("label")))
 					}
 				}
 			} else {
-				lines = append(lines, heading(g)+" — "+py.Str(len(g.items)))
+				lines = append(lines, heading(g)+" — "+jsonval.Str(len(g.items)))
 			}
 		}
 		for _, item := range Dicts(anyList(rules.Value("removed"))) {
-			if py.Truthy(item.Value("status")) {
-				h := statusHeads[py.Str(item.Value("status"))]
+			if jsonval.Truthy(item.Value("status")) {
+				h := statusHeads[jsonval.Str(item.Value("status"))]
 				lines = append(lines, "- "+t(ctx, "{status} since revision {revision}:",
 					i18n.P{"status": t(ctx, h), "revision": item.Value("removed_revision")})+
-					" `"+py.Str(item.Value("id"))+"` "+py.Str(item.Value("label"))+statusNote(ctx, item))
+					" `"+jsonval.Str(item.Value("id"))+"` "+jsonval.Str(item.Value("label"))+statusNote(ctx, item))
 			} else {
 				lines = append(lines, "- "+t(ctx, "REMOVED in revision {revision}:", i18n.P{"revision": item.Value("removed_revision")})+
-					" `"+py.Str(item.Value("id"))+"` "+py.Str(item.Value("label")))
+					" `"+jsonval.Str(item.Value("id"))+"` "+jsonval.Str(item.Value("label")))
 				for _, text := range anyList(item.Value("assumptions")) { // an element asked for by id: what it last said
-					lines = append(lines, "  - "+py.Str(text))
+					lines = append(lines, "  - "+jsonval.Str(text))
 				}
 			}
 		}
@@ -507,7 +507,7 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 		if len(retired) > 0 && labels {
 			lines = append(lines, "", "## "+t(ctx, "Not binding ({count})", i18n.P{"count": len(retired)}))
 			for _, item := range retired {
-				lines = append(lines, "- `"+py.Str(item.Value("id"))+"` "+py.Str(item.Value("label"))+statusNote(ctx, item))
+				lines = append(lines, "- `"+jsonval.Str(item.Value("id"))+"` "+jsonval.Str(item.Value("label"))+statusNote(ctx, item))
 			}
 		} else if len(retired) > 0 {
 			lines = append(lines, "## "+t(ctx, "Not binding — {count}", i18n.P{"count": len(retired)}))
@@ -519,33 +519,33 @@ func RulesMarkdown(ctx context.Context, rules py.Dict, url string, limit int) st
 		for _, p := range parts {
 			all = append(all, p...)
 		}
-		return strings.TrimRightFunc(strings.Join(all, "\n"), py.IsSpace) + "\n"
+		return strings.TrimRightFunc(strings.Join(all, "\n"), jsonval.IsSpace) + "\n"
 	}
 	if placed := Dicts(anyList(rules.Value("system"))); len(placed) > 0 {
 		var lines []string
 		for _, item := range placed {
 			lines = append(lines, "", "## System › "+strings.Join(StrList(item.Value("path")), " › ")+" · `"+Str(item, "address")+"`")
 			for _, text := range anyList(item.Value("assumptions")) {
-				lines = append(lines, "- "+py.Str(text))
+				lines = append(lines, "- "+jsonval.Str(text))
 			}
 		}
 		head = append(head, lines...)
 	}
 	for _, item := range Dicts(anyList(rules.Value("elements"))) {
-		head = append(head, "", "## "+strings.TrimSpace(py.Str(item.Value("label"))+" · `"+Str(item, "id")+"`"))
+		head = append(head, "", "## "+strings.TrimSpace(jsonval.Str(item.Value("label"))+" · `"+Str(item, "id")+"`"))
 		for _, text := range anyList(item.Value("assumptions")) {
-			head = append(head, "- "+py.Str(text))
+			head = append(head, "- "+jsonval.Str(text))
 		}
 	}
 	text := render(head, body(full, true))
-	if limit <= 0 || py.Len(text) <= limit {
+	if limit <= 0 || jsonval.Len(text) <= limit {
 		return text
 	}
 	note := []string{t(ctx, "The full list exceeds {limit} characters. A summary follows; get the rest with `ids` or `query`.",
 		i18n.P{"limit": limit}), ""}
 	for _, labels := range []bool{true, false} {
 		text = render(head, note, body(false, labels))
-		if py.Len(text) <= limit {
+		if jsonval.Len(text) <= limit {
 			return text
 		}
 	}
@@ -579,7 +579,7 @@ func ruleImpact(beforeNodes, beforeEdges, afterNodes, afterEdges []any, changes 
 			action = "removed"
 		default:
 			for _, f := range RuleFields {
-				if !py.Equal(Get(old, f), Get(newer, f)) {
+				if !jsonval.Equal(Get(old, f), Get(newer, f)) {
 					fields = append(fields, f)
 				}
 			}
@@ -589,10 +589,10 @@ func ruleImpact(beforeNodes, beforeEdges, afterNodes, afterEdges []any, changes 
 			action = "updated"
 		}
 		source := newer
-		if !py.Truthy(source) {
+		if !jsonval.Truthy(source) {
 			source = old
 		}
-		impact = append(impact, py.NewDict("id", key, "kind", "node", "scope", "project", "action", action,
+		impact = append(impact, jsonval.NewDict("id", key, "kind", "node", "scope", "project", "action", action,
 			"fields", fields, "label", source.Value("label")))
 	}
 	for _, change := range Dicts(changes) {
@@ -608,34 +608,34 @@ func ruleImpact(beforeNodes, beforeEdges, afterNodes, afterEdges []any, changes 
 	return impact
 }
 
-func orEmpty(v any) py.Dict {
-	if d, ok := v.(py.Dict); ok && py.Truthy(d) {
+func orEmpty(v any) jsonval.Dict {
+	if d, ok := v.(jsonval.Dict); ok && jsonval.Truthy(d) {
 		return d
 	}
 	return ojson.NewObject()
 }
 
 // elementImpact is the change of the assumptions written on a step or an arrow, or nil.
-func elementImpact(change py.Dict) py.Dict {
+func elementImpact(change jsonval.Dict) jsonval.Dict {
 	old, newer := orEmpty(change.Value("before")), orEmpty(change.Value("after"))
-	if py.Equal(getOr(old, "assumptions", []any{}), getOr(newer, "assumptions", []any{})) {
+	if jsonval.Equal(getOr(old, "assumptions", []any{}), getOr(newer, "assumptions", []any{})) {
 		return nil
 	}
 	action := "updated"
-	if !py.Truthy(old.Value("assumptions")) {
+	if !jsonval.Truthy(old.Value("assumptions")) {
 		action = "added"
-	} else if !py.Truthy(newer.Value("assumptions")) {
+	} else if !jsonval.Truthy(newer.Value("assumptions")) {
 		action = "removed"
 	}
 	source := newer
-	if !py.Truthy(source) {
+	if !jsonval.Truthy(source) {
 		source = old
 	}
 	label := getOr(source, "label", "")
-	if !py.Truthy(label) {
+	if !jsonval.Truthy(label) {
 		label = change.Value("id")
 	}
-	return py.NewDict("id", change.Value("id"), "kind", change.Value("kind"), "scope", "element", "action", action,
+	return jsonval.NewDict("id", change.Value("id"), "kind", change.Value("kind"), "scope", "element", "action", action,
 		"fields", []any{"assumptions"}, "label", label)
 }
 
@@ -658,7 +658,7 @@ func ruleImpactFromChanges(changes any) []any {
 				action = "removed"
 			default:
 				for _, f := range RuleFields {
-					if !py.Equal(old.Value(f), newer.Value(f)) {
+					if !jsonval.Equal(old.Value(f), newer.Value(f)) {
 						fields = append(fields, f)
 					}
 				}
@@ -666,10 +666,10 @@ func ruleImpactFromChanges(changes any) []any {
 			}
 			if len(fields) > 0 || action != "updated" {
 				source := newer
-				if !py.Truthy(source) {
+				if !jsonval.Truthy(source) {
 					source = old
 				}
-				impact = append(impact, py.NewDict("id", change.Value("id"), "kind", kind, "scope", "project",
+				impact = append(impact, jsonval.NewDict("id", change.Value("id"), "kind", kind, "scope", "project",
 					"action", action, "fields", fields, "label", getOr(source, "label", "")))
 			}
 		} else if item := elementImpact(change); item != nil {
@@ -684,18 +684,18 @@ func ruleImpactFromChanges(changes any) []any {
 // an element says what happened to it: nothing more when its assumptions were written, changed or cleared, removed
 // when it left the map with them, binds false when it is on the map but no longer binds the task, and binds true
 // when it binds the task now and did not before (boundChanges).
-func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, error) {
+func ruleDrift(ctx context.Context, data, task jsonval.Dict, baseline int64) ([]any, error) {
 	drift := []any{}
 	current, err := rules(ctx, data, RulesQuery{SinceRevision: baseline})
 	if err != nil {
 		return nil, err
 	}
 	for _, rule := range Dicts(List(current, "rules")) {
-		drift = append(drift, py.NewDict("id", rule.Value("id"), "label", rule.Value("label"), "scope", "project",
+		drift = append(drift, jsonval.NewDict("id", rule.Value("id"), "label", rule.Value("label"), "scope", "project",
 			"changed_revision", rule.Value("changed_revision")))
 	}
 	for _, item := range Dicts(List(current, "removed")) {
-		drift = append(drift, py.NewDict("id", item.Value("id"), "label", item.Value("label"), "scope", "project",
+		drift = append(drift, jsonval.NewDict("id", item.Value("id"), "label", item.Value("label"), "scope", "project",
 			"changed_revision", item.Value("removed_revision")))
 	}
 	// The assumptions of each element the task is pinned to, in either form of its anchor; for an element of the
@@ -715,9 +715,9 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 			if !ok {
 				revision = int64(1) // never changed since the element came, as elementAssumptions counts it
 			}
-			if r, _ := py.Number(revision); r > float64(baseline) {
+			if r, _ := jsonval.Number(revision); r > float64(baseline) {
 				listed[key] = true
-				drift = append(drift, py.NewDict("id", key, "label", getOr(element, "label", ""), "scope", "element",
+				drift = append(drift, jsonval.NewDict("id", key, "label", getOr(element, "label", ""), "scope", "element",
 					"changed_revision", revision))
 			}
 		}
@@ -727,7 +727,7 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 			for _, item := range removedBelow(data, now.nodes, key, baseline) {
 				if id := Str(item, "id"); !seen[id] {
 					seen[id], listed[id] = true, true
-					drift = append(drift, py.NewDict("id", id, "label", item.Value("label"), "scope", "element",
+					drift = append(drift, jsonval.NewDict("id", id, "label", item.Value("label"), "scope", "element",
 						"changed_revision", item.Value("revision"), "removed", true))
 				}
 			}
@@ -743,8 +743,8 @@ func ruleDrift(ctx context.Context, data, task py.Dict, baseline int64) ([]any, 
 }
 
 // TaskDrift lists rules changed after the revision the task's assignee worked from. Empty for idle tasks.
-func TaskDrift(ctx context.Context, data, task py.Dict) ([]any, error) {
-	baseline := max(py.IntOr(task.Value("claimed_revision"), 0), py.IntOr(task.Value("rules_revision"), 0))
+func TaskDrift(ctx context.Context, data, task jsonval.Dict) ([]any, error) {
+	baseline := max(jsonval.IntOr(task.Value("claimed_revision"), 0), jsonval.IntOr(task.Value("rules_revision"), 0))
 	status := task.Value("status")
 	if (status != "in_progress" && status != "review" && status != "blocked") || baseline == 0 {
 		return nil, nil
@@ -775,7 +775,7 @@ func systemAssumptions(list []any, nodes *ojson.Object, key string) []any {
 			}
 		}
 		path = append(path, node.Value("label"))
-		out = append(out, py.NewDict("address", id, "label", node.Value("label"), "level", level, "path", path,
+		out = append(out, jsonval.NewDict("address", id, "label", node.Value("label"), "level", level, "path", path,
 			"assumptions", ojson.Clone(texts)))
 	}
 	return out

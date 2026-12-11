@@ -27,11 +27,11 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicrepo"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/repoexport"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
@@ -98,7 +98,7 @@ func (s *Server) secret(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return py.Strip(string(data)), nil
+	return jsonval.Strip(string(data)), nil
 }
 
 // Init makes the state directory and the tokens of the built-in agents, and registers them.
@@ -167,7 +167,7 @@ func (s *Server) writeSecret(name, token string) error {
 // unsupported is the error page of Python's http.server for a method it has no handler for.
 func unsupported(method string) *answer {
 	message := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(
-		fmt.Sprintf("Unsupported method (%s)", py.Repr(method))) // html.escape(quote=False)
+		fmt.Sprintf("Unsupported method (%s)", jsonval.Repr(method))) // html.escape(quote=False)
 	page := fmt.Sprintf(`<!DOCTYPE HTML>
 <html lang="en">
     <head>
@@ -204,7 +204,7 @@ func raw(status int, body []byte, mime string, headers ...[2]string) *answer {
 }
 
 func failure(status int, message string, headers ...[2]string) *answer {
-	return data(status, py.NewDict("error", message), headers...)
+	return data(status, jsonval.NewDict("error", message), headers...)
 }
 
 func (a *answer) write(w http.ResponseWriter) {
@@ -308,7 +308,7 @@ func parseQuery(raw string) query {
 }
 
 // field is data[key]: a missing key stops the request with 400.
-func field(d py.Dict, key string) any {
+func field(d jsonval.Dict, key string) any {
 	v, ok := d.Get(key)
 	if !ok {
 		panic(keyError(key))
@@ -316,7 +316,7 @@ func field(d py.Dict, key string) any {
 	return v
 }
 
-func getOr(d py.Dict, key string, def any) any {
+func getOr(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
@@ -325,17 +325,17 @@ func getOr(d py.Dict, key string, def any) any {
 
 // pyInt is int() of a parameter.
 func pyInt(text string) int64 {
-	n, err := strconv.ParseInt(strings.ReplaceAll(py.Strip(text), "_", ""), 10, 64)
+	n, err := strconv.ParseInt(strings.ReplaceAll(jsonval.Strip(text), "_", ""), 10, 64)
 	if err != nil {
-		panic(apperr.Invalidf("invalid literal for int() with base 10: " + py.Repr(text)))
+		panic(apperr.Invalidf("invalid literal for int() with base 10: " + jsonval.Repr(text)))
 	}
 	return n
 }
 
 func pyFloat(text string) float64 {
-	f, err := strconv.ParseFloat(strings.ReplaceAll(py.Strip(text), "_", ""), 64)
+	f, err := strconv.ParseFloat(strings.ReplaceAll(jsonval.Strip(text), "_", ""), 64)
 	if err != nil || strings.ContainsAny(strings.ToLower(text), "xp") && !strings.Contains(strings.ToLower(text), "inf") {
-		panic(apperr.Invalidf("could not convert string to float: " + py.Repr(text)))
+		panic(apperr.Invalidf("could not convert string to float: " + jsonval.Repr(text)))
 	}
 	return f
 }
@@ -574,7 +574,7 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if err != nil {
 		return nil, err
 	}
-	d, ok := value.(py.Dict)
+	d, ok := value.(jsonval.Dict)
 	if !ok {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 	}
@@ -659,27 +659,27 @@ func (s *Server) migrateUnits(ctx context.Context, r *http.Request, project stri
 	if err != nil {
 		return nil, err
 	}
-	d, ok := value.(py.Dict)
+	d, ok := value.(jsonval.Dict)
 	if !ok {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 	}
 	links := map[string][]string{}
-	if l, ok := d.Value("links").(py.Dict); ok {
+	if l, ok := d.Value("links").(jsonval.Dict); ok {
 		for _, key := range l.Keys() {
 			links[key] = store.StrList(l.Value(key))
 		}
 	}
 	reason := d.Value("reason")
-	if !py.Truthy(reason) {
+	if !jsonval.Truthy(reason) {
 		reason = "System"
 	}
-	if py.Truthy(d.Value("approve")) {
+	if jsonval.Truthy(d.Value("approve")) {
 		if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
 			return nil, err
 		}
 	}
 	return answerOf(team.MigrateToSystem(ctx, project, d.Value("units"), links, ownerName(ctx), reason,
-		py.Truthy(d.Value("approve"))))
+		jsonval.Truthy(d.Value("approve"))))
 }
 
 // unitsChangePath takes a change of single elements of the System (POST, from the local map interface only).
@@ -700,7 +700,7 @@ func (s *Server) changeUnits(ctx context.Context, r *http.Request, project strin
 	if err != nil {
 		return nil, err
 	}
-	d, ok := value.(py.Dict)
+	d, ok := value.(jsonval.Dict)
 	if !ok {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 	}
@@ -744,21 +744,21 @@ func (s *Server) units(ctx context.Context, r *http.Request, project string, q q
 		if err != nil {
 			return nil, err
 		}
-		d, ok := value.(py.Dict)
+		d, ok := value.(jsonval.Dict)
 		if !ok {
 			return nil, apperr.Invalidf(i18n.T(ctx, "Expected a JSON object."))
 		}
-		if py.Truthy(d.Value("check_only")) {
+		if jsonval.Truthy(d.Value("check_only")) {
 			return answerOf(store.CheckUnits(ctx, project, d.Value("units")))
 		}
 		// An agent writes the System as a draft here; approving it at once is a person's decision, as over MCP (T-24).
-		if py.Truthy(d.Value("approve")) {
+		if jsonval.Truthy(d.Value("approve")) {
 			if err := personOnly(ctx, i18n.T(ctx, "Only a person approves a draft.")); err != nil {
 				return nil, err
 			}
 		}
 		return answerOf(store.ProposeUnits(ctx, project, d.Value("units"), ownerName(ctx), d.Value("reason"),
-			d.Value("expected_revision"), py.Truthy(d.Value("approve")), store.ProposeArgs{TaskID: d.Value("task_id"), NeedTask: true, Title: d.Value("title")}))
+			d.Value("expected_revision"), jsonval.Truthy(d.Value("approve")), store.ProposeArgs{TaskID: d.Value("task_id"), NeedTask: true, Title: d.Value("title")}))
 	}
 	return failure(405, i18n.T(ctx, "Unsupported method."), [2]string{"Allow", "GET, PUT"}), nil
 }
@@ -796,7 +796,7 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	}
 	authHdr := r.Header.Get("Authorization")
 	var (
-		member    py.Dict
+		member    jsonval.Dict
 		principal *auth.Principal
 		actorName string
 		scope     string
@@ -823,7 +823,7 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 				return nil, err
 			}
 			if member != nil { // @logic ignore: legacy agent member resolved
-				actorName = py.Str(member.Value("name"))
+				actorName = jsonval.Str(member.Value("name"))
 				scope, _ = member.Value("project_id").(string)
 				if s.authEnabled() { // @logic ignore: wrap legacy agent principal when auth enabled
 					principal = &auth.Principal{
@@ -848,8 +848,8 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	message, err := body(ctx, r, 4_000_000)
 	if err != nil { // @logic ignore: a body that is no JSON gets 400 Parse error
 		if apperr.Is(err, apperr.Invalid) { // @logic ignore
-			return data(400, py.NewDict("jsonrpc", "2.0", "id", nil,
-				"error", py.NewDict("code", int64(-32700), "message", "Parse error"))), nil
+			return data(400, jsonval.NewDict("jsonrpc", "2.0", "id", nil,
+				"error", jsonval.NewDict("code", int64(-32700), "message", "Parse error"))), nil
 		}
 		return nil, err
 	}
@@ -904,7 +904,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 	}
 	switch path {
 	case "/healthz":
-		return data(200, py.NewDict("status", "ok")), nil
+		return data(200, jsonval.NewDict("status", "ok")), nil
 	case "/api/hook/status":
 		project := q.must("project")
 		if err := s.checkProjectAccess(ctx, project, false); err != nil {
@@ -914,7 +914,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		if err != nil {
 			return nil, err
 		}
-		return data(200, py.NewDict("project_id", project, "sessions", sessions)), nil
+		return data(200, jsonval.NewDict("project_id", project, "sessions", sessions)), nil
 	case "/api/connection":
 		// Which agent connection a token belongs to, for `tenetmap doctor`. Unlike /mcp it does not mark the
 		// connection as in use.
@@ -931,7 +931,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 					if p.ProjectScope != "" {
 						proj = p.ProjectScope
 					}
-					return data(200, py.NewDict("id", p.APIKeyID, "name", p.Name, "project_id", proj,
+					return data(200, jsonval.NewDict("id", p.APIKeyID, "name", p.Name, "project_id", proj,
 						"tenant_id", p.TenantID, "role", string(p.TenantRole), "auth_type", "api_key")), nil
 				}
 			}
@@ -1014,7 +1014,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			if items, ok := waiting.Value("items").([]any); ok {
 				waiting.Set("items", s.filterProjectsList(ctx, p, items))
 			}
-			if counts, ok := waiting.Value("counts").(py.Dict); ok {
+			if counts, ok := waiting.Value("counts").(jsonval.Dict); ok {
 				for _, k := range counts.Keys() {
 					if !s.Auth.ProjectBelongsToActiveTenant(ctx, p, k) {
 						counts.Delete(k)
@@ -1034,7 +1034,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		}
 		task := q.must("task")
 		timeline, err := inbox.TaskTimeline(ctx, pid, task)
-		return answerOf(py.NewDict("project_id", pid, "task_id", task, "timeline", timeline), err)
+		return answerOf(jsonval.NewDict("project_id", pid, "task_id", task, "timeline", timeline), err)
 	case "/api/work":
 		// Tasks across every project, for the owner's own list: ?assignee=me|NAME, ?created_by=NAME, ?open=1.
 		if a := ownerOnly("Only the owner sees the work across projects."); a != nil {
@@ -1091,7 +1091,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			taskID = task
 		}
 		runs, err := logicrepo.Runs(ctx, pid, taskID, 20)
-		return answerOf(py.NewDict("project_id", pid, "runs", runs), err)
+		return answerOf(jsonval.NewDict("project_id", pid, "runs", runs), err)
 	case "/api/github":
 		// How the project reads its repositories on GitHub: whether a token is set, and what each repository last
 		// answered. Never the token.
@@ -1120,9 +1120,9 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		if err != nil {
 			return nil, err
 		}
-		project := document.Value("project").(py.Dict)
-		disposition := fmt.Sprintf(`attachment; filename="%s-r%s.json"`, py.Str(project.Value("id")),
-			py.Str(project.Value("revision")))
+		project := document.Value("project").(jsonval.Dict)
+		disposition := fmt.Sprintf(`attachment; filename="%s-r%s.json"`, jsonval.Str(project.Value("id")),
+			jsonval.Str(project.Value("revision")))
 		return data(200, document, [2]string{"Content-Disposition", disposition}), nil
 	case "/api/project/export/files", "/api/project/export/zip":
 		// The export for a repository (docs/export): Markdown and project.json, for `tenetmap export --md` as JSON
@@ -1142,7 +1142,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 			return nil, err
 		}
 		if strings.HasSuffix(path, "/files") {
-			return data(200, py.NewDict("project_id", project, "directory", repoexport.Directory, "files", contents)), nil
+			return data(200, jsonval.NewDict("project_id", project, "directory", repoexport.Directory, "files", contents)), nil
 		}
 		zipped, err := repoexport.ZipBytes(contents, "")
 		if err != nil {
@@ -1153,7 +1153,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 	case "/api/proposal":
 		proposal, err := store.Proposal(ctx, q.must("id"), nil, true)
 		if err == nil && s.authEnabled() && proposal != nil {
-			if pid := py.Str(proposal.Value("project_id")); pid != "" {
+			if pid := jsonval.Str(proposal.Value("project_id")); pid != "" {
 				if pErr := s.checkProjectAccess(ctx, pid, false); pErr != nil {
 					return nil, pErr
 				}
@@ -1184,14 +1184,14 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 	return failure(404, i18n.T(ctx, "Resource not found.")), nil
 }
 
-func answerOf(value py.Dict, err error) (*answer, error) {
+func answerOf(value jsonval.Dict, err error) (*answer, error) {
 	if err != nil {
 		return nil, err
 	}
 	return data(200, value), nil
 }
 
-func answerOrNotFound(value py.Dict, err error) (*answer, error) {
+func answerOrNotFound(value jsonval.Dict, err error) (*answer, error) {
 	if notFound(err) {
 		return failure(404, err.Error()), nil
 	}
@@ -1216,7 +1216,7 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 	if err != nil {
 		return nil, err
 	}
-	if !py.Truthy(snapshot.Value("unchanged")) {
+	if !jsonval.Truthy(snapshot.Value("unchanged")) {
 		members, err := team.Members(ctx)
 		if err != nil {
 			return nil, err
@@ -1233,8 +1233,8 @@ func (s *Server) state(ctx context.Context, r *http.Request, q query) (*answer, 
 				snapshot.Set("proposals", s.filterProjectsList(ctx, p, list))
 			}
 		}
-		if p, ok := snapshot.Value("project").(py.Dict); ok && p != nil {
-			summary, err := pulls.Summary(ctx, py.Str(p.Value("id")), p.List("tasks"))
+		if p, ok := snapshot.Value("project").(jsonval.Dict); ok && p != nil {
+			summary, err := pulls.Summary(ctx, jsonval.Str(p.Value("id")), p.List("tasks"))
 			if err != nil {
 				return nil, err
 			}
@@ -1293,9 +1293,9 @@ func (s *Server) rules(ctx context.Context, q query) (*answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	count, _ := py.Int(rules.Value("count"))
+	count, _ := jsonval.Int(rules.Value("count"))
 	removed, _ := rules.Value("removed").([]any)
-	headers := [][2]string{{"X-Tenetmap-Revision", py.Str(rules.Value("revision"))},
+	headers := [][2]string{{"X-Tenetmap-Revision", jsonval.Str(rules.Value("revision"))},
 		{"X-Tenetmap-Count", strconv.FormatInt(count+int64(len(removed)), 10)}}
 	if format, _ := q.get("format"); format == "md" {
 		limit := 0
@@ -1330,7 +1330,7 @@ func (s *Server) check(ctx context.Context, q query) (*answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	headers := [][2]string{{"X-Tenetmap-Revision", py.Str(found.Value("revision"))},
+	headers := [][2]string{{"X-Tenetmap-Revision", jsonval.Str(found.Value("revision"))},
 		{"X-Tenetmap-Count", strconv.Itoa(len(found.List("rules")) + len(found.List("element_assumptions")))}}
 	if format, _ := q.get("format"); format == "md" {
 		chars := 0
@@ -1344,7 +1344,7 @@ func (s *Server) check(ctx context.Context, q query) (*answer, error) {
 }
 
 // hookMember is the agent connection of the hook's token (API key or legacy member token), or nil.
-func (s *Server) hookMember(ctx context.Context, r *http.Request) (py.Dict, *auth.Principal, error) {
+func (s *Server) hookMember(ctx context.Context, r *http.Request) (jsonval.Dict, *auth.Principal, error) {
 	authHdr := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHdr, "Bearer ") {
 		return nil, nil, nil
@@ -1360,7 +1360,7 @@ func (s *Server) hookMember(ctx context.Context, r *http.Request) (py.Dict, *aut
 			if p.ProjectScope != "" {
 				proj = p.ProjectScope
 			}
-			return py.NewDict("id", p.APIKeyID, "name", p.Name, "project_id", proj), p, nil
+			return jsonval.NewDict("id", p.APIKeyID, "name", p.Name, "project_id", proj), p, nil
 		}
 	}
 	m, err := team.Authenticate(ctx, rawTok)
@@ -1371,7 +1371,7 @@ func (s *Server) hookMember(ctx context.Context, r *http.Request) (py.Dict, *aut
 // With the agent's token (tenetmap connect sends it) the reply also says what waits for that agent, so they come
 // before the owner's check, which refuses a token; they only read and note sessions.
 // @logic fn Server.hook start=szkic:4 partial
-func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query, d py.Dict) (*answer, error) {
+func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query, d jsonval.Dict) (*answer, error) {
 	// @logic from agent "Inny agent: POST /api/hook/prompt" s=23 only=szkic
 	member, principal, err := s.hookMember(ctx, r)
 	if err != nil {
@@ -1410,7 +1410,7 @@ func (s *Server) hook(ctx context.Context, r *http.Request, path string, q query
 	return raw(200, []byte(text), "text/plain; charset=utf-8"), nil
 }
 
-func projectOf(ctx context.Context, d py.Dict) string {
+func projectOf(ctx context.Context, d jsonval.Dict) string {
 	id, err := store.ID(ctx, field(d, "project_id"))
 	if err != nil {
 		panic(err)
@@ -1430,14 +1430,14 @@ func ownerName(ctx context.Context) string {
 }
 
 // @logic fn Server.post start=szkic:3 partial
-func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*answer, error) {
+func (s *Server) post(ctx context.Context, path string, q query, d jsonval.Dict) (*answer, error) {
 	// @logic from owner "Recenzja różnicy; Zatwierdź albo Poproś o poprawki" s=13,14,15,31,32 only=szkic
 	if strings.HasPrefix(path, "/api/atlas/") {
-		if pid := py.Str(d.Value("project_id")); pid != "" {
+		if pid := jsonval.Str(d.Value("project_id")); pid != "" {
 			if err := s.checkWriteAccess(ctx, pid); err != nil {
 				return nil, err
 			}
-		} else if pid := py.Str(d.Value("projectId")); pid != "" {
+		} else if pid := jsonval.Str(d.Value("projectId")); pid != "" {
 			if err := s.checkWriteAccess(ctx, pid); err != nil {
 				return nil, err
 			}
@@ -1456,7 +1456,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		}
 		if s.authEnabled() {
 			if prop, pErr := store.Proposal(ctx, field(d, "id"), nil, false); pErr == nil && prop != nil {
-				if err := s.checkWriteAccess(ctx, py.Str(prop.Value("project_id"))); err != nil {
+				if err := s.checkWriteAccess(ctx, jsonval.Str(prop.Value("project_id"))); err != nil {
 					return nil, err
 				}
 			} else if err := s.checkWriteAccess(ctx, ""); err != nil {
@@ -1467,8 +1467,8 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		result, err = store.Decide(ctx, field(d, "id"), field(d, "version"), field(d, "action"), ownerName(ctx),
 			getOr(d, "feedback", ""), d.Value("confirm_rules") == true)
 	case "/api/propose":
-		pid := py.Str(d.Value("project_id"))
-		isNewProject := py.IntOr(d.Value("base_revision"), -1) == 0
+		pid := jsonval.Str(d.Value("project_id"))
+		isNewProject := jsonval.IntOr(d.Value("base_revision"), -1) == 0
 		if s.authEnabled() {
 			if isNewProject {
 				if err := s.checkWriteAccess(ctx, ""); err != nil {
@@ -1496,14 +1496,14 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			if err := s.checkAdminAccess(ctx); err != nil {
 				return nil, err
 			}
-			if err := s.checkProjectAccess(ctx, py.Str(d.Value("project_id")), true); err != nil {
+			if err := s.checkProjectAccess(ctx, jsonval.Str(d.Value("project_id")), true); err != nil {
 				return nil, err
 			}
 		}
 		project := field(d, "project_id")
 		result, err = store.DeleteProject(ctx, project, field(d, "expected_revision"), field(d, "confirmed_name"))
 		if err == nil {
-			id := py.Str(project)
+			id := jsonval.Str(project)
 			if s.Auth != nil {
 				_ = s.Auth.ForgetProject(ctx, id)
 			}
@@ -1529,8 +1529,8 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		dry, _ := q.get("dry_run")
 		result, err = transfer.Import(ctx, d, q.opt("as"), q.opt("name"), dry == "1")
 		if err == nil && dry != "1" && s.Auth != nil {
-			if resDict, ok := result.(py.Dict); ok {
-				if importedID := py.Str(resDict.Value("project_id")); importedID != "" {
+			if resDict, ok := result.(jsonval.Dict); ok {
+				if importedID := jsonval.Str(resDict.Value("project_id")); importedID != "" {
 					tid := auth.DefaultTenantID
 					if p := auth.FromContext(ctx); p != nil && p.TenantID != "" {
 						tid = p.TenantID
@@ -1541,7 +1541,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		}
 	case "/api/project/export/repository":
 		if s.authEnabled() {
-			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+			if err := s.checkWriteAccess(ctx, jsonval.Str(d.Value("project_id"))); err != nil {
 				return nil, err
 			}
 		}
@@ -1550,18 +1550,18 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		if d.Value("preview") == true {
 			result, err = repoexport.PreviewRepository(ctx, field(d, "project_id"), s.Root)
 		} else {
-			result, err = repoexport.SaveToRepositoryAsPreviewed(ctx, field(d, "project_id"), s.Root, py.Str(getOr(d, "fingerprint", "")))
+			result, err = repoexport.SaveToRepositoryAsPreviewed(ctx, field(d, "project_id"), s.Root, jsonval.Str(getOr(d, "fingerprint", "")))
 		}
 	case "/api/task":
 		if s.authEnabled() {
-			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+			if err := s.checkWriteAccess(ctx, jsonval.Str(d.Value("project_id"))); err != nil {
 				return nil, err
 			}
 		}
 		result, err = s.task(ctx, d)
 	case "/api/project/meta":
 		if s.authEnabled() {
-			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+			if err := s.checkWriteAccess(ctx, jsonval.Str(d.Value("project_id"))); err != nil {
 				return nil, err
 			}
 		}
@@ -1575,7 +1575,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		// The logic of the scenarios from the code on GitHub, as logic_generate and logic_check: action generate
 		// (a draft for the owner, or dry_run) or check, with task_id, or repo and ref.
 		if s.authEnabled() {
-			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+			if err := s.checkWriteAccess(ctx, jsonval.Str(d.Value("project_id"))); err != nil {
 				return nil, err
 			}
 		}
@@ -1588,7 +1588,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			Actor: ownerName(ctx)}, action == "check")
 	case "/api/question":
 		if s.authEnabled() {
-			if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+			if err := s.checkWriteAccess(ctx, jsonval.Str(d.Value("project_id"))); err != nil {
 				return nil, err
 			}
 		}
@@ -1598,7 +1598,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			if err := s.checkAdminAccess(ctx); err != nil {
 				return nil, err
 			}
-			if err := s.checkProjectAccess(ctx, py.Str(d.Value("project_id")), true); err != nil {
+			if err := s.checkProjectAccess(ctx, jsonval.Str(d.Value("project_id")), true); err != nil {
 				return nil, err
 			}
 		}
@@ -1609,11 +1609,11 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 			if err := s.checkAdminAccess(ctx); err != nil {
 				return nil, err
 			}
-			if err := s.checkProjectAccess(ctx, py.Str(d.Value("project_id")), true); err != nil {
+			if err := s.checkProjectAccess(ctx, jsonval.Str(d.Value("project_id")), true); err != nil {
 				return nil, err
 			}
 		}
-		result, err = pulls.Configure(ctx, py.Str(field(d, "project_id")), d)
+		result, err = pulls.Configure(ctx, jsonval.Str(field(d, "project_id")), d)
 		if notFound(err) {
 			return failure(404, err.Error()), nil
 		}
@@ -1633,7 +1633,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 		}
 		result, err = agents.Logout(ctx, d.Value("provider"))
 	case "/api/assistant", "/api/plan":
-		if err := s.checkWriteAccess(ctx, py.Str(d.Value("project_id"))); err != nil {
+		if err := s.checkWriteAccess(ctx, jsonval.Str(d.Value("project_id"))); err != nil {
 			return nil, err
 		}
 		provider, _ := d.Value("provider").(string)
@@ -1666,7 +1666,7 @@ func (s *Server) post(ctx context.Context, path string, q query, d py.Dict) (*an
 }
 
 // task is the owner's side of tasks: decisions on results, comments and the board's changes.
-func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
+func (s *Server) task(ctx context.Context, d jsonval.Dict) (any, error) {
 	action := d.Value("action")
 	me := func() string { return ownerName(ctx) }
 	switch action {
@@ -1703,7 +1703,7 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 			values.Set("status", v)
 		}
 		task, err := team.AddTask(ctx, project, me(), d.Value("label"), d.Value("anchors"), d.Value("before"), values)
-		if err == nil && py.Truthy(task.Value("pulls")) {
+		if err == nil && jsonval.Truthy(task.Value("pulls")) {
 			err = pulls.Look(ctx, project, false)
 		}
 		return task, err
@@ -1715,7 +1715,7 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		project := projectOf(ctx, d)
 		task, err := team.DecideTaskChange(ctx, project, field(d, "task_id"), field(d, "proposal_id"), me(),
 			action == "accept_change", getOr(d, "note", ""))
-		if err == nil && action == "accept_change" && py.Truthy(task.Value("pulls")) {
+		if err == nil && action == "accept_change" && jsonval.Truthy(task.Value("pulls")) {
 			err = pulls.Look(ctx, project, false)
 		}
 		return task, err
@@ -1723,7 +1723,7 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 		project := projectOf(ctx, d)
 		task, err := team.EditTask(ctx, project, field(d, "task_id"), me(), d.Value("values"),
 			d.Value("expected_updated_at"))
-		if values, ok := d.Value("values").(py.Dict); err == nil && ok && py.Truthy(values.Value("pulls")) {
+		if values, ok := d.Value("values").(jsonval.Dict); err == nil && ok && jsonval.Truthy(values.Value("pulls")) {
 			err = pulls.Look(ctx, project, false) // a pinned pull request shows its state without a wait
 		}
 		return task, err
@@ -1756,15 +1756,15 @@ func (s *Server) task(ctx context.Context, d py.Dict) (any, error) {
 // triage, keeping iterations open), cycles, milestones, the about card, status updates and saved views. A save takes
 // values; a delete takes the ID field named after what it deletes, e.g. cycle_id. cycle_complete takes cycle_id, and
 // to and moves when given: an absent to (the next iteration) is not a null one (no iteration).
-func projectMeta(ctx context.Context, d py.Dict) (any, error) {
-	values, _ := d.Value("values").(py.Dict) // anything else is refused by the function it goes to
+func projectMeta(ctx context.Context, d jsonval.Dict) (any, error) {
+	values, _ := d.Value("values").(jsonval.Dict) // anything else is refused by the function it goes to
 	switch d.Value("action") {
 	case "options":
 		return team.SetProjectOptions(ctx, projectOf(ctx, d), ownerName(ctx), values)
 	case "cycle_save":
 		return team.SaveCycle(ctx, projectOf(ctx, d), ownerName(ctx), values)
 	case "cycle_complete":
-		completion := py.NewDict("cycle_id", d.Value("cycle_id"))
+		completion := jsonval.NewDict("cycle_id", d.Value("cycle_id"))
 		for _, key := range []string{"to", "moves"} {
 			if v, given := d.Get(key); given {
 				completion.Set(key, v)
@@ -1793,7 +1793,7 @@ func projectMeta(ctx context.Context, d py.Dict) (any, error) {
 }
 
 // question is the owner's answer to an agent's question, or a draft that adds the answer to the map as an assumption.
-func question(ctx context.Context, d py.Dict) (any, error) {
+func question(ctx context.Context, d jsonval.Dict) (any, error) {
 	switch action := d.Value("action"); action {
 	case "answer", "dismiss":
 		return team.AnswerQuestion(ctx, projectOf(ctx, d), field(d, "question_id"), ownerName(ctx), action,
@@ -1805,8 +1805,8 @@ func question(ctx context.Context, d py.Dict) (any, error) {
 }
 
 // members are people and agent connections. A new token appears once, in this response only.
-func (s *Server) members(ctx context.Context, d py.Dict) (any, error) {
-	withToken := func(member py.Dict, token string, err error) (any, error) {
+func (s *Server) members(ctx context.Context, d jsonval.Dict) (any, error) {
+	withToken := func(member jsonval.Dict, token string, err error) (any, error) {
 		if err != nil {
 			return nil, err
 		}
@@ -1814,7 +1814,7 @@ func (s *Server) members(ctx context.Context, d py.Dict) (any, error) {
 		if token != "" {
 			t = token
 		}
-		return py.NewDict("member", member, "token", t), nil
+		return jsonval.NewDict("member", member, "token", t), nil
 	}
 	switch d.Value("action") {
 	case "owner":
@@ -1822,14 +1822,14 @@ func (s *Server) members(ctx context.Context, d py.Dict) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return py.NewDict("member", member), nil
+		return jsonval.NewDict("member", member), nil
 	case "add":
 		return withToken(team.AddMember(ctx, field(d, "kind"), field(d, "name"), d.Value("guardian"),
 			d.Value("environment"), d.Value("project_id")))
 	case "token":
 		member, token, err := team.IssueToken(ctx, field(d, "id"))
-		if err == nil && py.Truthy(member.Value("builtin")) {
-			err = s.writeSecret(py.Str(member.Value("id")), token)
+		if err == nil && jsonval.Truthy(member.Value("builtin")) {
+			err = s.writeSecret(jsonval.Str(member.Value("id")), token)
 		}
 		return withToken(member, token, err)
 	case "revoke":
@@ -1837,13 +1837,13 @@ func (s *Server) members(ctx context.Context, d py.Dict) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return py.NewDict("member", member), nil
+		return jsonval.NewDict("member", member), nil
 	case "restore":
 		member, err := team.RestoreMember(ctx, field(d, "id"))
 		if err != nil {
 			return nil, err
 		}
-		return py.NewDict("member", member), nil
+		return jsonval.NewDict("member", member), nil
 	}
 	return nil, apperr.Invalidf(i18n.T(ctx, "Unknown operation on members."))
 }

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -20,7 +20,7 @@ func TestMigrateToSystemKeepsEverythingAndPinsTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestMigrateToSystemKeepsEverythingAndPinsTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := store.MapData(ctx, id)
-	node := py.Str(store.Dicts(store.List(data, "nodes"))[1].Value("id"))
+	node := jsonval.Str(store.Dicts(store.List(data, "nodes"))[1].Value("id"))
 	task, err := AddTask(ctx, id, "Ola", "Claim tasks once", []any{node}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -43,16 +43,16 @@ func TestMigrateToSystemKeepsEverythingAndPinsTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, after := result.Value("before").(py.Dict), result.Value("after").(py.Dict)
+	before, after := result.Value("before").(jsonval.Dict), result.Value("after").(jsonval.Dict)
 	for _, key := range []string{"tasks", "open_tasks", "project", "binding", "map_elements", "service", "step", "earlier"} {
-		if !py.Equal(before.Value(key), after.Value(key)) {
+		if !jsonval.Equal(before.Value(key), after.Value(key)) {
 			t.Fatalf("%s changed: %v → %v", key, before.Value(key), after.Value(key))
 		}
 	}
-	if py.IntOr(after.Value("step"), 0) == 0 || py.IntOr(after.Value("earlier"), 0) == 0 {
+	if jsonval.IntOr(after.Value("step"), 0) == 0 || jsonval.IntOr(after.Value("earlier"), 0) == 0 {
 		t.Fatalf("the counts cover the model: %v", JSONOf(after))
 	}
-	if py.IntOr(result.Value("tasks_pinned"), 0) < 1 {
+	if jsonval.IntOr(result.Value("tasks_pinned"), 0) < 1 {
 		t.Fatalf("the task is pinned: %v", result.Value("tasks_pinned"))
 	}
 	data, _ = store.MapData(ctx, id)
@@ -62,7 +62,7 @@ func TestMigrateToSystemKeepsEverythingAndPinsTasks(t *testing.T) {
 		t.Fatalf("the task keeps its anchor and gets the System addresses: %v", anchors)
 	}
 	linked := store.Item(store.Index(store.List(data, "nodes")), node)
-	if got := store.StrList(store.Get(linked.Value("unit").(py.Dict), "system")); len(got) != 2 {
+	if got := store.StrList(store.Get(linked.Value("unit").(jsonval.Dict), "system")); len(got) != 2 {
 		t.Fatalf("the element of the map keeps its link: %v", got)
 	}
 	if _, err := MigrateToSystem(ctx, id, nil, links, "Ola", "System", true); err == nil {

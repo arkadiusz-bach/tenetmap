@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // GitHubError is a refusal of GitHub. Status 0 means no answer at all (Unreachable) and -1 an answer this code
@@ -148,21 +148,21 @@ func (c *Client) seen(h http.Header) map[string]string {
 	if v, ok := headers["x-oauth-scopes"]; ok {
 		var scopes []string
 		for _, s := range strings.Split(v, ",") {
-			if s = py.Strip(s); s != "" {
+			if s = jsonval.Strip(s); s != "" {
 				scopes = append(scopes, s)
 			}
 		}
 		sort.Strings(scopes)
-		c.scopes = py.Strings(scopes)
+		c.scopes = jsonval.Strings(scopes)
 		if c.scopes == nil {
 			c.scopes = []any{}
 		}
 	}
-	if py.IsDigit(headers["x-ratelimit-remaining"]) && py.IsDigit(headers["x-ratelimit-limit"]) {
+	if jsonval.IsDigit(headers["x-ratelimit-remaining"]) && jsonval.IsDigit(headers["x-ratelimit-limit"]) {
 		remaining, _ := strconv.ParseInt(headers["x-ratelimit-remaining"], 10, 64)
 		limit, _ := strconv.ParseInt(headers["x-ratelimit-limit"], 10, 64)
 		var reset any
-		if py.IsDigit(headers["x-ratelimit-reset"]) {
+		if jsonval.IsDigit(headers["x-ratelimit-reset"]) {
 			r, _ := strconv.ParseInt(headers["x-ratelimit-reset"], 10, 64)
 			reset = r
 		}
@@ -174,7 +174,7 @@ func (c *Client) seen(h http.Header) map[string]string {
 func encode(params []param) string {
 	parts := make([]string, 0, len(params))
 	for _, p := range params {
-		parts = append(parts, url.QueryEscape(p.key)+"="+url.QueryEscape(py.Str(p.value)))
+		parts = append(parts, url.QueryEscape(p.key)+"="+url.QueryEscape(jsonval.Str(p.value)))
 	}
 	return strings.Join(parts, "&")
 }
@@ -263,7 +263,7 @@ func (c *Client) refusal(resp *http.Response, headers map[string]string) error {
 		}
 		var v any
 		if json.Unmarshal(body, &v) == nil {
-			if d, ok := v.(map[string]any); ok && py.Truthy(d["message"]) {
+			if d, ok := v.(map[string]any); ok && jsonval.Truthy(d["message"]) {
 				if s, ok := d["message"].(string); ok {
 					message = s
 				} else {
@@ -272,7 +272,7 @@ func (c *Client) refusal(resp *http.Response, headers map[string]string) error {
 			}
 		}
 	}
-	message = py.Slice(strings.Join(py.Split(message), " "), 0, 300)
+	message = jsonval.Slice(strings.Join(jsonval.Split(message), " "), 0, 300)
 	if message == "" {
 		message = strings.TrimPrefix(resp.Status, strconv.Itoa(resp.StatusCode)+" ")
 	}
@@ -281,11 +281,11 @@ func (c *Client) refusal(resp *http.Response, headers map[string]string) error {
 	_, retry := headers["retry-after"]
 	if resp.StatusCode == 429 || (resp.StatusCode == 403 && (limited || retry || headers["x-ratelimit-remaining"] == "0")) {
 		t := now()
-		if py.IsDigit(headers["retry-after"]) {
+		if jsonval.IsDigit(headers["retry-after"]) {
 			wait, _ := strconv.ParseFloat(headers["retry-after"], 64)
 			return &Paused{t + max(5, wait), "limit"}
 		}
-		if headers["x-ratelimit-remaining"] == "0" && py.IsDigit(headers["x-ratelimit-reset"]) {
+		if headers["x-ratelimit-remaining"] == "0" && jsonval.IsDigit(headers["x-ratelimit-reset"]) {
 			// The reset is on GitHub's clock, so the wait is measured on it as well.
 			there := t
 			if date, err := http.ParseTime(headers["date"]); err == nil {

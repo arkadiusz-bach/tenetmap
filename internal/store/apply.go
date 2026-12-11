@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 func validateTree(ctx context.Context, nodes *ojson.Object) error {
@@ -43,20 +43,20 @@ func sequenceText(ctx context.Context, value any, limit int, field string) error
 	visible := false
 	if ok {
 		for _, r := range s {
-			if py.IsPrintable(r) && !py.IsSpace(r) {
+			if jsonval.IsPrintable(r) && !jsonval.IsSpace(r) {
 				visible = true
 				break
 			}
 		}
 	}
-	if !ok || py.Len(s) > limit || !visible {
+	if !ok || jsonval.Len(s) > limit || !visible {
 		return invalid(ctx, "{field} needs visible text of up to {limit} characters.",
 			i18n.P{"field": t(ctx, field), "limit": limit})
 	}
 	return nil
 }
 
-func keysEqual(d py.Dict, keys ...string) bool {
+func keysEqual(d jsonval.Dict, keys ...string) bool {
 	if d.Len() != len(keys) {
 		return false
 	}
@@ -72,7 +72,7 @@ func validateSequence(ctx context.Context, value any) error {
 	if value == nil {
 		return nil
 	}
-	sequence, ok := value.(py.Dict)
+	sequence, ok := value.(jsonval.Dict)
 	if !ok || !keysEqual(sequence, "participants", "messages") {
 		return invalid(ctx, "A sequence diagram needs the fields participants and messages.")
 	}
@@ -86,7 +86,7 @@ func validateSequence(ctx context.Context, value any) error {
 		if err := sequenceText(ctx, p, MaxParticipantName, i18n.N_("The name of a participant")); err != nil {
 			return err
 		}
-		names[py.Strip(p.(string))] = true
+		names[jsonval.Strip(p.(string))] = true
 	}
 	if len(names) != len(participants) {
 		return invalid(ctx, "The participants of a sequence diagram need different names.")
@@ -97,14 +97,14 @@ func validateSequence(ctx context.Context, value any) error {
 	}
 	isParticipant := func(v any) bool {
 		for _, p := range participants {
-			if py.Equal(p, v) {
+			if jsonval.Equal(p, v) {
 				return true
 			}
 		}
 		return false
 	}
 	for _, m := range messages {
-		message, ok := m.(py.Dict)
+		message, ok := m.(jsonval.Dict)
 		if !ok || !keysEqual(message, "from", "to", "label") {
 			return invalid(ctx, "A message of a sequence needs the fields from, to and label.")
 		}
@@ -132,7 +132,7 @@ func validateDiagrams(ctx context.Context, nodes *ojson.Object) error {
 		} else if Has(node, "diagram_kind") {
 			return invalid(ctx, "Only a named diagram has the field diagram_kind.")
 		}
-		var parent py.Dict
+		var parent jsonval.Dict
 		if p, ok := node.Value("parent").(string); ok {
 			parent = Item(nodes, p)
 		}
@@ -157,11 +157,11 @@ func normalizeNodeNames(ctx context.Context, value any, field string) ([]any, er
 	var names []any
 	for _, v := range values {
 		s, ok := v.(string)
-		if !ok || py.Len(py.Strip(s)) < 1 || py.Len(py.Strip(s)) > MaxNodeNameLen {
+		if !ok || jsonval.Len(jsonval.Strip(s)) < 1 || jsonval.Len(jsonval.Strip(s)) > MaxNodeNameLen {
 			return nil, invalid(ctx, "A name in the field {field} needs 1 to {limit} characters without the spaces around it.",
 				i18n.P{"field": field, "limit": MaxNodeNameLen})
 		}
-		name := py.Strip(s)
+		name := jsonval.Strip(s)
 		if !seen[strings.ToLower(name)] {
 			seen[strings.ToLower(name)] = true
 			names = append(names, name)
@@ -180,7 +180,7 @@ func isoDate(value any) bool {
 	return err == nil
 }
 
-func validateDecision(ctx context.Context, node py.Dict, nodes *ojson.Object) error {
+func validateDecision(ctx context.Context, node jsonval.Dict, nodes *ojson.Object) error {
 	status, successor := node.Value("status"), node.Value("superseded_by")
 	if status != nil {
 		s, ok := status.(string)
@@ -280,7 +280,7 @@ func ValidateElements(ctx context.Context, nodes, edges, tasks *ojson.Object) er
 	}
 	for _, key := range edges.Keys() {
 		edge := Item(edges, key)
-		if r := edge.Value("relation"); r != nil && r != "assumption" && !SystemRelations[py.Str(r)] {
+		if r := edge.Value("relation"); r != nil && r != "assumption" && !SystemRelations[jsonval.Str(r)] {
 			return invalid(ctx, "The relation of an arrow is assumption, exchange, sync or null.")
 		}
 		for _, end := range []string{"source", "target"} {
@@ -334,19 +334,19 @@ func ValidateElements(ctx context.Context, nodes, edges, tasks *ojson.Object) er
 }
 
 // getOr is d.get(key, def).
-func getOr(d py.Dict, key string, def any) any {
+func getOr(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
 	return def
 }
 
-func newElement(kind, key string, count int) py.Dict {
+func newElement(kind, key string, count int) jsonval.Dict {
 	if kind == "node" {
-		return py.NewDict("id", key, "label", "", "type", "action", "x", int64((count%4)*260),
+		return jsonval.NewDict("id", key, "label", "", "type", "action", "x", int64((count%4)*260),
 			"y", int64((count/4)*150), "description", "", "assumptions", []any{}, "parent", nil, "owner", nil)
 	}
-	return py.NewDict("id", key, "label", "", "condition", "", "description", "", "assumptions", []any{})
+	return jsonval.NewDict("id", key, "label", "", "condition", "", "description", "", "assumptions", []any{})
 }
 
 func allowedFields(kind string) map[string]bool {
@@ -361,7 +361,7 @@ func allowedFields(kind string) map[string]bool {
 
 // Apply applies draft operations to a project document and returns the diff: one change per element that
 // differs, with its state before and after.
-func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
+func Apply(ctx context.Context, data jsonval.Dict, operations any) ([]any, error) {
 	ops, ok := operations.([]any)
 	if !ok || len(ops) < 1 || len(ops) > 10000 {
 		return nil, invalid(ctx, "Give 1 to 10000 operations.")
@@ -373,7 +373,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		tables[k.Kind] = ojson.Clone(before[k.Kind]).(*ojson.Object)
 	}
 	for _, raw := range ops {
-		op, ok := raw.(py.Dict)
+		op, ok := raw.(jsonval.Dict)
 		if !ok {
 			return nil, invalid(ctx, "An operation must be an object.")
 		}
@@ -391,7 +391,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		if !has {
 			valuesRaw = ojson.NewObject()
 		}
-		values, ok := valuesRaw.(py.Dict)
+		values, ok := valuesRaw.(jsonval.Dict)
 		if ok {
 			allowed := allowedFields(kind)
 			for _, f := range values.Keys() {
@@ -518,7 +518,7 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		task.Set("anchors", kept)
 		// An open task always stays pinned to the map, so nobody works on something the map does not show, unless the
 		// project lets tasks go without a place on the map.
-		if len(kept) == 0 && !TaskClosed(task.Value("status")) && !free && py.Truthy(Get(Item(before["task"], key), "anchors")) {
+		if len(kept) == 0 && !TaskClosed(task.Value("status")) && !free && jsonval.Truthy(Get(Item(before["task"], key), "anchors")) {
 			orphaned = append(orphaned, key)
 		}
 	}
@@ -535,8 +535,8 @@ func Apply(ctx context.Context, data py.Dict, operations any) ([]any, error) {
 		keys := unique(append(previous.Keys(), table.Keys()...))
 		for _, key := range keys {
 			old, newer := previous.Value(key), table.Value(key)
-			if !py.Equal(old, newer) {
-				changes = append(changes, py.NewDict("kind", k.Kind, "id", key, "before", old, "after", newer))
+			if !jsonval.Equal(old, newer) {
+				changes = append(changes, jsonval.NewDict("kind", k.Kind, "id", key, "before", old, "after", newer))
 			}
 		}
 		data.Set(k.Field, Values(table))

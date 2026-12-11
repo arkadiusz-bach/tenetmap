@@ -24,8 +24,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 type refused struct {
@@ -38,13 +38,13 @@ type fakeRepo struct {
 	fake     *fakeGitHub
 	fullName string
 	private  bool
-	order    []int64           // the numbers of the pull requests, in the order they were opened
-	pulls    map[int64]py.Dict // number -> pull request
-	reviews  map[int64][]any   // number -> reviews
-	commits  map[int64][]any   // number -> commits
-	runs     map[string][]any  // sha -> check runs
-	statuses map[string][]any  // sha -> statuses
-	flows    map[string][]any  // sha -> workflow runs
+	order    []int64                // the numbers of the pull requests, in the order they were opened
+	pulls    map[int64]jsonval.Dict // number -> pull request
+	reviews  map[int64][]any        // number -> reviews
+	commits  map[int64][]any        // number -> commits
+	runs     map[string][]any       // sha -> check runs
+	statuses map[string][]any       // sha -> statuses
+	flows    map[string][]any       // sha -> workflow runs
 }
 
 type fakeToken struct {
@@ -93,7 +93,7 @@ func (f *fakeGitHub) now() string {
 }
 
 func (f *fakeGitHub) repo(fullName string, private bool) *fakeRepo {
-	r := &fakeRepo{fake: f, fullName: fullName, private: private, pulls: map[int64]py.Dict{},
+	r := &fakeRepo{fake: f, fullName: fullName, private: private, pulls: map[int64]jsonval.Dict{},
 		reviews: map[int64][]any{}, commits: map[int64][]any{}, runs: map[string][]any{},
 		statuses: map[string][]any{}, flows: map[string][]any{}}
 	f.repos[strings.ToLower(fullName)] = r
@@ -141,14 +141,14 @@ func userType(bot bool) string {
 	return "User"
 }
 
-func (r *fakeRepo) openPull(a py.Dict) int64 {
+func (r *fakeRepo) openPull(a jsonval.Dict) int64 {
 	str := func(key, def string) string {
 		if v, ok := a.Get(key); ok && v != nil {
-			return py.Str(v)
+			return jsonval.Str(v)
 		}
 		return def
 	}
-	number, _ := py.Int(a.Value("number"))
+	number, _ := jsonval.Int(a.Value("number"))
 	if number == 0 {
 		for _, n := range r.order {
 			number = max(number, n)
@@ -157,15 +157,15 @@ func (r *fakeRepo) openPull(a py.Dict) int64 {
 	}
 	titleText := str("title", "")
 	now := r.fake.now()
-	repoInfo := func() py.Dict { return py.NewDict("full_name", r.fullName, "private", r.private) }
-	r.pulls[number] = py.NewDict("number", number, "title", titleText, "body", str("body", ""), "state", "open",
-		"draft", py.Truthy(a.Value("draft")), "merged_at", nil, "closed_at", nil, "created_at", now, "updated_at", now,
+	repoInfo := func() jsonval.Dict { return jsonval.NewDict("full_name", r.fullName, "private", r.private) }
+	r.pulls[number] = jsonval.NewDict("number", number, "title", titleText, "body", str("body", ""), "state", "open",
+		"draft", jsonval.Truthy(a.Value("draft")), "merged_at", nil, "closed_at", nil, "created_at", now, "updated_at", now,
 		"author_association", str("association", "OWNER"),
 		"html_url", fmt.Sprintf("https://github.com/%s/pull/%d", r.fullName, number),
-		"user", py.NewDict("login", str("author", "anna"), "type", userType(py.Truthy(a.Value("bot")))),
+		"user", jsonval.NewDict("login", str("author", "anna"), "type", userType(jsonval.Truthy(a.Value("bot")))),
 		"requested_reviewers", []any{}, "requested_teams", []any{},
-		"head", py.NewDict("ref", str("branch", ""), "sha", nil, "repo", repoInfo()),
-		"base", py.NewDict("ref", str("base", "main"), "repo", repoInfo()))
+		"head", jsonval.NewDict("ref", str("branch", ""), "sha", nil, "repo", repoInfo()),
+		"base", jsonval.NewDict("ref", str("base", "main"), "repo", repoInfo()))
 	r.order = append(r.order, number)
 	r.reviews[number], r.commits[number] = []any{}, []any{}
 	r.push(number, str("message", titleText), "anna")
@@ -175,9 +175,9 @@ func (r *fakeRepo) openPull(a py.Dict) int64 {
 // push is a new commit on the branch of a pull request; it returns its hash.
 func (r *fakeRepo) push(number int64, message, author string) string {
 	sha := r.sha(message)
-	r.commits[number] = append(r.commits[number], py.NewDict("sha", sha, "author", py.NewDict("login", author),
-		"commit", py.NewDict("message", message, "author", py.NewDict("name", title(author), "date", r.fake.now()))))
-	r.pulls[number].Value("head").(py.Dict).Set("sha", sha)
+	r.commits[number] = append(r.commits[number], jsonval.NewDict("sha", sha, "author", jsonval.NewDict("login", author),
+		"commit", jsonval.NewDict("message", message, "author", jsonval.NewDict("name", title(author), "date", r.fake.now()))))
+	r.pulls[number].Value("head").(jsonval.Dict).Set("sha", sha)
 	r.touch(number)
 	return sha
 }
@@ -188,13 +188,13 @@ func (r *fakeRepo) review(number int64, login, state, association string, bot bo
 	for _, list := range r.reviews {
 		id += int64(len(list))
 	}
-	r.reviews[number] = append(r.reviews[number], py.NewDict("id", id,
-		"user", py.NewDict("login", login, "type", userType(bot)), "state", state, "submitted_at", r.fake.now(),
-		"commit_id", pull.Value("head").(py.Dict).Value("sha"), "author_association", association,
+	r.reviews[number] = append(r.reviews[number], jsonval.NewDict("id", id,
+		"user", jsonval.NewDict("login", login, "type", userType(bot)), "state", state, "submitted_at", r.fake.now(),
+		"commit_id", pull.Value("head").(jsonval.Dict).Value("sha"), "author_association", association,
 		"html_url", fmt.Sprintf("%s#pullrequestreview-%d", pull.Value("html_url"), id)))
 	kept := []any{}
 	for _, item := range pull.Value("requested_reviewers").([]any) {
-		if item.(py.Dict).Value("login") != login {
+		if item.(jsonval.Dict).Value("login") != login {
 			kept = append(kept, item)
 		}
 	}
@@ -210,21 +210,21 @@ func (r *fakeRepo) check(sha, name, status, conclusion string) {
 	}
 	runs := []any{}
 	for _, run := range r.runs[sha] {
-		if run.(py.Dict).Value("name") != name {
+		if run.(jsonval.Dict).Value("name") != name {
 			runs = append(runs, run)
 		}
 	}
 	id := r.fake.tick()
-	r.runs[sha] = append(runs, py.NewDict("id", id, "name", name, "status", status, "conclusion", result,
+	r.runs[sha] = append(runs, jsonval.NewDict("id", id, "name", name, "status", status, "conclusion", result,
 		"html_url", fmt.Sprintf("https://github.com/%s/runs/%d", r.fullName, id)))
 	workflowID := int64(0)
 	for _, c := range name {
 		workflowID += int64(c)
 	}
-	flows := []any{py.NewDict("id", id, "workflow_id", workflowID, "name", name, "status", status, "head_sha", sha,
+	flows := []any{jsonval.NewDict("id", id, "workflow_id", workflowID, "name", name, "status", status, "head_sha", sha,
 		"conclusion", result, "html_url", fmt.Sprintf("https://github.com/%s/actions/runs/%d", r.fullName, id))}
 	for _, run := range r.flows[sha] {
-		if run.(py.Dict).Value("name") != name {
+		if run.(jsonval.Dict).Value("name") != name {
 			flows = append(flows, run)
 		}
 	}
@@ -235,52 +235,52 @@ func (r *fakeRepo) check(sha, name, status, conclusion string) {
 func (r *fakeRepo) status(sha, context, state string) {
 	statuses := []any{}
 	for _, item := range r.statuses[sha] {
-		if item.(py.Dict).Value("context") != context {
+		if item.(jsonval.Dict).Value("context") != context {
 			statuses = append(statuses, item)
 		}
 	}
-	r.statuses[sha] = append(statuses, py.NewDict("context", context, "state", state,
+	r.statuses[sha] = append(statuses, jsonval.NewDict("context", context, "state", state,
 		"target_url", "https://ci.example/"+context))
 }
 
 // --- steering ------------------------------------------------------------------------------------------------------
 
-func (f *fakeGitHub) control(op string, a py.Dict) any {
+func (f *fakeGitHub) control(op string, a jsonval.Dict) any {
 	str := func(key, def string) string {
 		if v, ok := a.Get(key); ok && v != nil {
-			return py.Str(v)
+			return jsonval.Str(v)
 		}
 		return def
 	}
 	name := str("repo", "")
-	number, _ := py.Int(a.Value("number"))
+	number, _ := jsonval.Int(a.Value("number"))
 	switch op {
 	case "repo":
-		f.repo(name, py.Truthy(a.Value("private")))
+		f.repo(name, jsonval.Truthy(a.Value("private")))
 		return nil
 	case "token":
 		t := &fakeToken{login: str("login", ""), kind: str("kind", "classic"), scopes: []string{"repo"}}
 		if v, ok := a.Get("scopes"); ok {
 			t.scopes = []string{}
 			for _, s := range v.([]any) {
-				t.scopes = append(t.scopes, py.Str(s))
+				t.scopes = append(t.scopes, jsonval.Str(s))
 			}
 		}
 		if v, ok := a.Value("repos").([]any); ok {
 			t.repos = []string{}
 			for _, s := range v {
-				t.repos = append(t.repos, py.Str(s))
+				t.repos = append(t.repos, jsonval.Str(s))
 			}
 		}
 		f.tokens[str("token", "")] = t
 		return nil
 	case "rename":
-		f.rename(name, str("new", ""), py.Truthy(a.Value("elsewhere")))
+		f.rename(name, str("new", ""), jsonval.Truthy(a.Value("elsewhere")))
 		return nil
 	case "set":
 		switch str("field", "") {
 		case "broken":
-			f.broken, _ = py.Int(a.Value("value"))
+			f.broken, _ = jsonval.Int(a.Value("value"))
 		case "retry_after":
 			f.retryAfter = a.Value("value")
 		default:
@@ -288,7 +288,7 @@ func (f *fakeGitHub) control(op string, a py.Dict) any {
 		}
 		return nil
 	case "requests":
-		start, _ := py.Int(a.Value("start"))
+		start, _ := jsonval.Int(a.Value("start"))
 		out := []any{}
 		for _, r := range f.requests[min(int(start), len(f.requests)):] {
 			out = append(out, []any{r.method, r.target, r.hasToken, r.etag})
@@ -300,11 +300,11 @@ func (f *fakeGitHub) control(op string, a py.Dict) any {
 	target := f.repos[strings.ToLower(name)]
 	switch op {
 	case "head":
-		return target.pulls[number].Value("head").(py.Dict).Value("sha")
+		return target.pulls[number].Value("head").(jsonval.Dict).Value("sha")
 	case "request_review":
 		reviewers := []any{}
 		for _, login := range a.Value("logins").([]any) {
-			reviewers = append(reviewers, py.NewDict("login", login))
+			reviewers = append(reviewers, jsonval.NewDict("login", login))
 		}
 		target.pulls[number].Set("requested_reviewers", reviewers)
 		target.touch(number)
@@ -321,7 +321,7 @@ func (f *fakeGitHub) control(op string, a py.Dict) any {
 		return target.push(number, str("message", ""), str("author", "anna"))
 	case "review":
 		target.review(number, str("login", ""), str("state", ""), str("association", "COLLABORATOR"),
-			py.Truthy(a.Value("bot")))
+			jsonval.Truthy(a.Value("bot")))
 		return nil
 	case "edit":
 		for _, k := range a.Keys() {
@@ -381,7 +381,7 @@ func (f *fakeGitHub) answer(path string, query map[string]string, rawQuery strin
 		if token == nil {
 			return nil, &refused{401, "Requires authentication", nil}
 		}
-		return py.NewDict("login", token.login, "type", "User"), nil
+		return jsonval.NewDict("login", token.login, "type", "User"), nil
 	}
 	m := repoPath.FindStringSubmatch(path)
 	if m == nil {
@@ -412,7 +412,7 @@ func (f *fakeGitHub) answer(path string, query map[string]string, rawQuery strin
 	}
 	switch rest := m[2]; {
 	case rest == "/pulls":
-		var pulls []py.Dict
+		var pulls []jsonval.Dict
 		for _, n := range r.order {
 			pulls = append(pulls, r.pulls[n])
 		}
@@ -450,7 +450,7 @@ func (f *fakeGitHub) answer(path string, query map[string]string, rawQuery strin
 			}
 			states := map[string]bool{}
 			for _, s := range statuses {
-				states[s.(py.Dict).Value("state").(string)] = true
+				states[s.(jsonval.Dict).Value("state").(string)] = true
 			}
 			state := "pending"
 			if states["failure"] || states["error"] {
@@ -458,7 +458,7 @@ func (f *fakeGitHub) answer(path string, query map[string]string, rawQuery strin
 			} else if len(states) == 1 && states["success"] {
 				state = "success"
 			}
-			return py.NewDict("state", state, "statuses", statuses, "total_count", int64(len(statuses))), nil
+			return jsonval.NewDict("state", state, "statuses", statuses, "total_count", int64(len(statuses))), nil
 		}
 		if r.private && token != nil && token.kind == "fine" {
 			return nil, &refused{403, "Resource not accessible by personal access token", nil}
@@ -467,13 +467,13 @@ func (f *fakeGitHub) answer(path string, query map[string]string, rawQuery strin
 		if runs == nil {
 			runs = []any{}
 		}
-		return py.NewDict("total_count", int64(len(runs)), "check_runs", cut(runs)), nil
+		return jsonval.NewDict("total_count", int64(len(runs)), "check_runs", cut(runs)), nil
 	case rest == "/actions/runs":
 		runs := r.flows[get("head_sha", "")]
 		if runs == nil {
 			runs = []any{}
 		}
-		return py.NewDict("total_count", int64(len(runs)), "workflow_runs", runs), nil
+		return jsonval.NewDict("total_count", int64(len(runs)), "workflow_runs", runs), nil
 	}
 	return nil, notFound
 }
@@ -514,13 +514,13 @@ func (f *fakeGitHub) handle(req *http.Request) (int, map[string]string, any) {
 	if req.URL.Path == "/_control" {
 		q, err := ojson.LoadsPy([]byte(req.URL.Query().Get("q")))
 		if err != nil {
-			return 400, nil, py.NewDict("message", err.Error())
+			return 400, nil, jsonval.NewDict("message", err.Error())
 		}
-		args, _ := q.(py.Dict).Value("args").(py.Dict)
+		args, _ := q.(jsonval.Dict).Value("args").(jsonval.Dict)
 		if args == nil {
 			args = ojson.NewObject()
 		}
-		return 200, nil, py.NewDict("ok", f.control(py.Str(q.(py.Dict).Value("op")), args))
+		return 200, nil, jsonval.NewDict("ok", f.control(jsonval.Str(q.(jsonval.Dict).Value("op")), args))
 	}
 	query := lastValues(req.URL.RawQuery)
 	auth := req.Header.Get("Authorization")
@@ -534,11 +534,11 @@ func (f *fakeGitHub) handle(req *http.Request) (int, map[string]string, any) {
 	}
 	f.requests = append(f.requests, fakeRequest{req.Method, target, key != "", etag})
 	if req.Method != http.MethodGet {
-		return 405, nil, py.NewDict("message", "The stand-in for GitHub is read only.")
+		return 405, nil, jsonval.NewDict("message", "The stand-in for GitHub is read only.")
 	}
 	token := f.tokens[key]
 	if key != "" && token == nil {
-		return 401, nil, py.NewDict("message", "Bad credentials")
+		return 401, nil, jsonval.NewDict("message", "Bad credentials")
 	}
 	limit, ok := f.limit[key]
 	if !ok {
@@ -556,15 +556,15 @@ func (f *fakeGitHub) handle(req *http.Request) (int, map[string]string, any) {
 		wait := f.retryAfter
 		f.retryAfter = nil
 		h := rate()
-		h["Retry-After"] = py.Str(wait)
-		return 403, h, py.NewDict("message", "You have exceeded a secondary rate limit.")
+		h["Retry-After"] = jsonval.Str(wait)
+		return 403, h, jsonval.NewDict("message", "You have exceeded a secondary rate limit.")
 	}
 	if f.broken > 0 {
 		f.broken--
-		return 502, rate(), py.NewDict("message", "Server Error")
+		return 502, rate(), jsonval.NewDict("message", "Server Error")
 	}
 	if f.used[key] >= limit {
-		return 403, rate(), py.NewDict("message", "API rate limit exceeded")
+		return 403, rate(), jsonval.NewDict("message", "API rate limit exceeded")
 	}
 	extra := map[string]string{}
 	if token != nil && token.kind == "classic" {
@@ -582,7 +582,7 @@ func (f *fakeGitHub) handle(req *http.Request) (int, map[string]string, any) {
 	body, refusal := f.answer(req.URL.Path, query, req.URL.RawQuery, token)
 	if refusal != nil {
 		f.used[key]++
-		return refusal.status, merge(rate(), extra, refusal.headers), py.NewDict("message", refusal.message)
+		return refusal.status, merge(rate(), extra, refusal.headers), jsonval.NewDict("message", refusal.message)
 	}
 	raw := ojson.DumpsASCII(body)
 	tag := fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(raw+key)))

@@ -12,9 +12,9 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicgen"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
@@ -79,20 +79,20 @@ func token(ctx context.Context, projectID string) (string, error) {
 }
 
 // sources is which repository is read at which ref.
-func sources(ctx context.Context, r Request, repos []py.Dict, task py.Dict) ([]Source, error) {
+func sources(ctx context.Context, r Request, repos []jsonval.Dict, task jsonval.Dict) ([]Source, error) {
 	branches := map[string]string{}
 	for _, ref := range store.Dicts(store.List(task, "code_ref")) {
-		branches[py.Casefold(store.Str(ref, "repo"))] = store.Str(ref, "branch")
+		branches[jsonval.Casefold(store.Str(ref, "repo"))] = store.Str(ref, "branch")
 	}
 	asked := ""
-	if py.Truthy(r.Repo) {
+	if jsonval.Truthy(r.Repo) {
 		if asked = store.RepoOf(r.Repo); asked == "" {
 			return nil, invalid(ctx, "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.",
-				i18n.P{"repo": py.Slice(py.Str(r.Repo), 0, 120)})
+				i18n.P{"repo": jsonval.Slice(jsonval.Str(r.Repo), 0, 120)})
 		}
 	}
 	ref := ""
-	if py.Truthy(r.Ref) {
+	if jsonval.Truthy(r.Ref) {
 		var err error
 		if ref, err = store.Branch(ctx, r.Ref); err != nil {
 			return nil, err
@@ -109,10 +109,10 @@ func sources(ctx context.Context, r Request, repos []py.Dict, task py.Dict) ([]S
 	for _, repo := range repos {
 		name := store.Str(repo, "repo")
 		s := Source{Repo: name, Ref: store.Str(repo, "branch")}
-		if b := branches[py.Casefold(name)]; b != "" {
+		if b := branches[jsonval.Casefold(name)]; b != "" {
 			s.Ref, s.Task = b, true
 		}
-		if py.Casefold(name) == py.Casefold(asked) {
+		if jsonval.Casefold(name) == jsonval.Casefold(asked) {
 			found = true
 			if ref != "" {
 				s.Ref, s.Task = ref, false
@@ -137,7 +137,7 @@ func includeOf(ctx context.Context, value any) ([]string, error) {
 	var out []string
 	for _, v := range list {
 		s, ok := v.(string)
-		s = strings.Trim(py.Strip(s), "/")
+		s = strings.Trim(jsonval.Strip(s), "/")
 		if !ok || s == "" || len(s) > 300 || strings.Contains(s, "..") || strings.HasPrefix(s, ".") && s != "." {
 			return nil, invalid(ctx, "include is a list of at most 50 folders or files of the repository.")
 		}
@@ -148,7 +148,7 @@ func includeOf(ctx context.Context, value any) ([]string, error) {
 
 // Generate reads the code, makes the logic and, unless r.DryRun, saves it as a draft of the map (a new version of
 // the draft of the same task, if one is pending). check makes it a logic_check: the full report, never a draft.
-func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
+func Generate(ctx context.Context, r Request, check bool) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, r.Actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -160,8 +160,8 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	var task py.Dict
-	if py.Truthy(r.TaskID) {
+	var task jsonval.Dict
+	if jsonval.Truthy(r.TaskID) {
 		if task, err = store.Task(ctx, data, r.TaskID); err != nil {
 			return nil, err
 		}
@@ -194,7 +194,7 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	units, _ := unitsAnswer.Value("units").(py.Dict)
+	units, _ := unitsAnswer.Value("units").(jsonval.Dict)
 	if units == nil || units.Len() == 0 {
 		return nil, invalid(ctx, "The project has no model by services yet, so there are no scenarios to give logic to.")
 	}
@@ -265,7 +265,7 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := py.NewDict("project_id", r.ProjectID, "sources", toAny(srcs), "files", int64(report.Files),
+	out := jsonval.NewDict("project_id", r.ProjectID, "sources", toAny(srcs), "files", int64(report.Files),
 		"scenarios", int64(report.Scenarios), "errors", int64(report.Errors), "warnings", int64(report.Warnings+len(extra)))
 	if task != nil {
 		out.Set("task_id", task.Value("id"))
@@ -284,12 +284,12 @@ func Generate(ctx context.Context, r Request, check bool) (py.Dict, error) {
 	}
 	out.Set("diff", toAny(Diff(units, merged, changed)))
 	checkOK := unitsCheck.Value("ok") == true
-	out.Set("model_check", py.NewDict("ok", checkOK, "errors", getOr(unitsCheck, "errors", []any{})))
+	out.Set("model_check", jsonval.NewDict("ok", checkOK, "errors", getOr(unitsCheck, "errors", []any{})))
 	if check {
 		out.Set("logic", logicOf(merged, changed))
 	}
 	status, note := "checked", ""
-	var proposal py.Dict
+	var proposal jsonval.Dict
 	switch {
 	case check:
 	case report.Errors > 0:
@@ -369,21 +369,21 @@ func fetchFailed(ctx context.Context, err error) error {
 
 // propose saves the merged model as a draft of the map. The logic of a task's branch revises the pending draft of
 // the same task and author, so the branch keeps one draft whose versions follow its pushes.
-func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revision any, srcs []Source,
-	changed []string) (py.Dict, error) {
-	opts := store.ProposeArgs{Fields: py.NewDict("logic_source", toAny(srcs)), Refresh: true}
+func propose(ctx context.Context, r Request, task jsonval.Dict, merged jsonval.Dict, revision any, srcs []Source,
+	changed []string) (jsonval.Dict, error) {
+	opts := store.ProposeArgs{Fields: jsonval.NewDict("logic_source", toAny(srcs)), Refresh: true}
 	label := "main"
 	var target any
 	if task != nil {
 		target = task.Value("id")
 		opts.Fields.Set("task_id", target)
-		label = py.Str(target)
+		label = jsonval.Str(target)
 	}
 	// One open draft of logic per branch (a task's, or main): a new generation revises it, whoever made it (TEN-72).
 	// A generation of another ref (repo and ref given) is a draft of its own, never main's or a task's.
-	if py.Truthy(r.Repo) || py.Truthy(r.Ref) {
+	if jsonval.Truthy(r.Repo) || jsonval.Truthy(r.Ref) {
 		opts.Refresh = false
-		opts.Fields.Set("logic_ref", strings.Trim(py.Str(or(r.Repo, ""))+"@"+py.Str(or(r.Ref, "")), "@"))
+		opts.Fields.Set("logic_ref", strings.Trim(jsonval.Str(or(r.Repo, ""))+"@"+jsonval.Str(or(r.Ref, "")), "@"))
 	} else if p, err := openLogicDraft(ctx, r.ProjectID, target); err != nil {
 		return nil, err
 	} else {
@@ -414,7 +414,7 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 	if err != nil {
 		return nil, err
 	}
-	p, _ := answer.Value("proposal").(py.Dict)
+	p, _ := answer.Value("proposal").(jsonval.Dict)
 	return p, nil
 }
 
@@ -422,14 +422,14 @@ func propose(ctx context.Context, r Request, task py.Dict, merged py.Dict, revis
 // counted from (TEN-103): as a pull request is compared with its merge base, not with main as it is now, so that what
 // main got since is not taken for a change of the branch. It is main's logic at the branch's first draft, and main's
 // logic now once the branch has all main changed since (it was merged with main or rebased on it).
-func branchBase(ctx context.Context, projectID string, draft py.Dict, merged py.Dict, changed []string) (py.Dict, error) {
+func branchBase(ctx context.Context, projectID string, draft jsonval.Dict, merged jsonval.Dict, changed []string) (jsonval.Dict, error) {
 	main, err := store.MainLogic(ctx, projectID)
 	if err != nil || main == nil {
 		return nil, err // no main yet: the branch is counted from the System
 	}
-	var old py.Dict
+	var old jsonval.Dict
 	if draft != nil {
-		old, _ = draft.Value("logic_base").(py.Dict)
+		old, _ = draft.Value("logic_base").(jsonval.Dict)
 	}
 	branch := logicOf(merged, changed)
 	out := ojson.NewObject()
@@ -454,7 +454,7 @@ func branchBase(ctx context.Context, projectID string, draft py.Dict, merged py.
 }
 
 // openLogicDraft is the newest open (pending, or sent back for changes) draft of logic_generate for a task (nil: for main), nil without one.
-func openLogicDraft(ctx context.Context, projectID string, task any) (py.Dict, error) {
+func openLogicDraft(ctx context.Context, projectID string, task any) (jsonval.Dict, error) {
 	all, err := store.Proposals(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -462,14 +462,14 @@ func openLogicDraft(ctx context.Context, projectID string, task any) (py.Dict, e
 	for _, p := range store.Dicts(all) {
 		status := p.Value("status")
 		if (status == "pending" || status == "changes_requested") && p.Value("logic_source") != nil && p.Value("logic_ref") == nil &&
-			((task == nil && p.Value("task_id") == nil) || (task != nil && py.Equal(p.Value("task_id"), task))) {
+			((task == nil && p.Value("task_id") == nil) || (task != nil && jsonval.Equal(p.Value("task_id"), task))) {
 			return p, nil
 		}
 	}
 	return nil, nil
 }
 
-func logicOf(units py.Dict, ids []string) py.Dict {
+func logicOf(units jsonval.Dict, ids []string) jsonval.Dict {
 	want := map[string]bool{}
 	for _, id := range ids {
 		want[id] = true
@@ -483,7 +483,7 @@ func logicOf(units py.Dict, ids []string) py.Dict {
 	return out
 }
 
-func getOr(d py.Dict, key string, def any) any {
+func getOr(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
@@ -498,7 +498,7 @@ func strList(l []string) []any {
 	return out
 }
 
-// toAny turns a Go value into the JSON values of the app (py.Dict, []any).
+// toAny turns a Go value into the JSON values of the app (jsonval.Dict, []any).
 func toAny(v any) any {
 	b, err := json.Marshal(v)
 	if err != nil {

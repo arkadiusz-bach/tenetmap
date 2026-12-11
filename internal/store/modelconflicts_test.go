@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // The refresh of a draft of the whole model keeps what someone changed since its base and names it as a conflict,
@@ -19,7 +19,7 @@ func TestTheRefreshOfAWholeModelDraftNamesWhatChangedSince(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := answer.Value("proposal").(py.Dict)
+	draft := answer.Value("proposal").(jsonval.Dict)
 	// the owner changes the first service's tech meanwhile
 	other, revision := currentModel(t, ctx, id)
 	Dicts(List(other, "services"))[1].Set("tech", "Owner's tech")

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -46,7 +46,7 @@ func usageTable(tx *store.Tx) error {
 	}
 	have := map[string]bool{}
 	for _, c := range columns {
-		have[py.Str(c.Value("name"))] = true
+		have[jsonval.Str(c.Value("name"))] = true
 	}
 	for _, a := range usageAdded {
 		if !have[a[0]] {
@@ -70,12 +70,12 @@ func usageTx(ctx context.Context, write bool, fn func(*store.Tx) error) error {
 	})
 }
 
-func dict(v any) py.Dict {
-	d, _ := v.(py.Dict)
+func dict(v any) jsonval.Dict {
+	d, _ := v.(jsonval.Dict)
 	return d
 }
 
-func get(d py.Dict, key string) any {
+func get(d jsonval.Dict, key string) any {
 	if d == nil {
 		return nil
 	}
@@ -96,13 +96,13 @@ func pyInt(v any) (int64, error) {
 		return int64(t), nil
 	case float64:
 		if math.IsNaN(t) || math.IsInf(t, 0) {
-			return 0, apperr.Invalidf("cannot convert float " + py.Float(t) + " to integer")
+			return 0, apperr.Invalidf("cannot convert float " + jsonval.Float(t) + " to integer")
 		}
 		return int64(t), nil
 	case string:
-		n, err := strconv.ParseInt(strings.ReplaceAll(py.Strip(t), "_", ""), 10, 64)
+		n, err := strconv.ParseInt(strings.ReplaceAll(jsonval.Strip(t), "_", ""), 10, 64)
 		if err != nil {
-			return 0, apperr.Invalidf(fmt.Sprintf("invalid literal for int() with base 10: %s", py.Repr(t)))
+			return 0, apperr.Invalidf(fmt.Sprintf("invalid literal for int() with base 10: %s", jsonval.Repr(t)))
 		}
 		return n, nil
 	}
@@ -123,9 +123,9 @@ func pyFloat(v any) (float64, error) {
 	case float64:
 		return t, nil
 	case string:
-		f, err := strconv.ParseFloat(strings.ReplaceAll(py.Strip(t), "_", ""), 64)
+		f, err := strconv.ParseFloat(strings.ReplaceAll(jsonval.Strip(t), "_", ""), 64)
 		if err != nil {
-			return 0, apperr.Invalidf("could not convert string to float: " + py.Repr(t))
+			return 0, apperr.Invalidf("could not convert string to float: " + jsonval.Repr(t))
 		}
 		return f, nil
 	}
@@ -138,14 +138,14 @@ func typeName(v any) string {
 		return "NoneType"
 	case []any:
 		return "list"
-	case py.Dict:
+	case jsonval.Dict:
 		return "dict"
 	}
 	return fmt.Sprintf("%T", v)
 }
 
 func or(v any, def any) any {
-	if py.Truthy(v) {
+	if jsonval.Truthy(v) {
 		return v
 	}
 	return def
@@ -170,7 +170,7 @@ func storedEvents(events []any) string {
 }
 
 // UsageOf sums the token counts and cost the agent reported in its events.
-func UsageOf(events []any) (py.Dict, error) {
+func UsageOf(events []any) (jsonval.Dict, error) {
 	var input, output, cached int64
 	var cost any
 	for _, event := range events {
@@ -207,11 +207,11 @@ func UsageOf(events []any) (py.Dict, error) {
 			cost = total + f
 		}
 	}
-	return py.NewDict("input_tokens", input, "output_tokens", output, "cached_tokens", cached, "cost_usd", cost), nil
+	return jsonval.NewDict("input_tokens", input, "output_tokens", output, "cached_tokens", cached, "cost_usd", cost), nil
 }
 
 // Record stores a finished run with the steps, drafts and tasks of its events.
-func Record(ctx context.Context, run py.Dict, events []any) error {
+func Record(ctx context.Context, run jsonval.Dict, events []any) error {
 	type step struct {
 		tool any
 		ok   any
@@ -226,26 +226,26 @@ func Record(ctx context.Context, run py.Dict, events []any) error {
 			steps = append(steps, &step{get(event, "tool"), nil})
 		case "tool_result":
 			for i := len(steps) - 1; i >= 0; i-- {
-				if py.Equal(steps[i].tool, get(event, "tool")) && steps[i].ok == nil {
-					steps[i].ok = py.Truthy(get(event, "ok"))
+				if jsonval.Equal(steps[i].tool, get(event, "tool")) && steps[i].ok == nil {
+					steps[i].ok = jsonval.Truthy(get(event, "ok"))
 					break
 				}
 			}
-			if py.Truthy(get(event, "draft")) {
-				drafts = append(drafts, py.NewDict("id", event.Value("draft"), "version", event.Value("version")))
+			if jsonval.Truthy(get(event, "draft")) {
+				drafts = append(drafts, jsonval.NewDict("id", event.Value("draft"), "version", event.Value("version")))
 			}
-			if py.Truthy(get(event, "task")) {
-				tasks = append(tasks, py.NewDict("id", event.Value("task"), "title", event.Value("title")))
+			if jsonval.Truthy(get(event, "task")) {
+				tasks = append(tasks, jsonval.NewDict("id", event.Value("task"), "title", event.Value("title")))
 			}
 		case "done":
-			if !py.Truthy(get(event, "ok")) {
-				failure = py.Slice(py.Str(or(get(event, "text"), "")), 0, 500)
+			if !jsonval.Truthy(get(event, "ok")) {
+				failure = jsonval.Slice(jsonval.Str(or(get(event, "text"), "")), 0, 500)
 			}
 		}
 	}
 	stepList := []any{}
 	for _, s := range steps {
-		stepList = append(stepList, py.NewDict("tool", s.tool, "ok", s.ok))
+		stepList = append(stepList, jsonval.NewDict("tool", s.tool, "ok", s.ok))
 	}
 	usage, err := UsageOf(events)
 	if err != nil {
@@ -258,7 +258,7 @@ func Record(ctx context.Context, run py.Dict, events []any) error {
 	}
 	row := map[string]any{
 		"id": run.Value("id"), "project_id": run.Value("project_id"), "provider": run.Value("provider"),
-		"model": run.Value("model"), "message": py.Slice(py.Str(or(run.Value("message"), "")), 0, 8000),
+		"model": run.Value("model"), "message": jsonval.Slice(jsonval.Str(or(run.Value("message"), "")), 0, 8000),
 		"started_at": run.Value("started_at"), "finished_at": time.Now().Unix(), "state": run.Value("state"),
 		"error": failure, "steps": ojson.Dumps(stepList, -1), "drafts": ojson.Dumps(drafts, -1),
 		"tasks": ojson.Dumps(tasks, -1), "conversation_id": run.Value("conversation_id"),
@@ -278,7 +278,7 @@ func Record(ctx context.Context, run py.Dict, events []any) error {
 	})
 }
 
-func usageRow(row py.Dict) (py.Dict, error) {
+func usageRow(row jsonval.Dict) (jsonval.Dict, error) {
 	row.Delete("events")
 	for _, key := range usageJSON {
 		text, _ := row.Value(key).(string)
@@ -291,16 +291,16 @@ func usageRow(row py.Dict) (py.Dict, error) {
 		}
 		row.Set(key, value)
 	}
-	started, _ := py.Int(row.Value("started_at"))
+	started, _ := jsonval.Int(row.Value("started_at"))
 	finished := started
-	if f, ok := py.Int(row.Value("finished_at")); ok && f != 0 {
+	if f, ok := jsonval.Int(row.Value("finished_at")); ok && f != 0 {
 		finished = f
 	}
 	row.Set("duration_s", max(0, finished-started))
 	return row, nil
 }
 
-func totals(rows []py.Dict) py.Dict {
+func totals(rows []jsonval.Dict) jsonval.Dict {
 	var runs, failed, drafts, tasks int64
 	sums := map[string]int64{}
 	var cost any
@@ -310,24 +310,24 @@ func totals(rows []py.Dict) py.Dict {
 			failed++
 		}
 		for _, key := range []string{"input_tokens", "output_tokens", "cached_tokens", "duration_s"} {
-			n, _ := py.Int(r.Value(key))
+			n, _ := jsonval.Int(r.Value(key))
 			sums[key] += n
 		}
-		if v, ok := py.Number(r.Value("cost_usd")); ok {
+		if v, ok := jsonval.Number(r.Value("cost_usd")); ok {
 			total, _ := cost.(float64)
 			cost = total + v
 		}
 		drafts += int64(len(r.List("drafts")))
 		tasks += int64(len(r.List("tasks")))
 	}
-	return py.NewDict("runs", runs, "failed", failed, "input_tokens", sums["input_tokens"],
+	return jsonval.NewDict("runs", runs, "failed", failed, "input_tokens", sums["input_tokens"],
 		"output_tokens", sums["output_tokens"], "cached_tokens", sums["cached_tokens"], "cost_usd", cost,
 		"drafts", drafts, "tasks", tasks, "duration_s", sums["duration_s"])
 }
 
 // History is the latest runs (limit of them, 1 to 500) and the totals of the last day, the last week and each
 // provider in the week. now is the current time in epoch seconds (nil for now).
-func History(ctx context.Context, limit any, now any) (py.Dict, error) {
+func History(ctx context.Context, limit any, now any) (jsonval.Dict, error) {
 	if limit == nil {
 		limit = int64(50)
 	}
@@ -336,12 +336,12 @@ func History(ctx context.Context, limit any, now any) (py.Dict, error) {
 		return nil, err
 	}
 	at := time.Now().Unix()
-	if py.Truthy(now) {
+	if jsonval.Truthy(now) {
 		if at, err = pyInt(now); err != nil {
 			return nil, err
 		}
 	}
-	var recent, week []py.Dict
+	var recent, week []jsonval.Dict
 	err = usageTx(ctx, false, func(tx *store.Tx) error {
 		rows, err := store.Rows(tx, "SELECT * FROM assistant_runs ORDER BY started_at DESC LIMIT ?", max(1, min(n, 500)))
 		if err != nil {
@@ -370,13 +370,13 @@ func History(ctx context.Context, limit any, now any) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	var day []py.Dict
-	providers := map[string][]py.Dict{}
+	var day []jsonval.Dict
+	providers := map[string][]jsonval.Dict{}
 	for _, r := range week {
-		if s, _ := py.Int(r.Value("started_at")); s >= at-86400 {
+		if s, _ := jsonval.Int(r.Value("started_at")); s >= at-86400 {
 			day = append(day, r)
 		}
-		name := py.Str(r.Value("provider"))
+		name := jsonval.Str(r.Value("provider"))
 		providers[name] = append(providers[name], r)
 	}
 	names := make([]string, 0, len(providers))
@@ -392,12 +392,12 @@ func History(ctx context.Context, limit any, now any) (py.Dict, error) {
 	for i, r := range recent {
 		runs[i] = r
 	}
-	return py.NewDict("runs", runs, "day", totals(day), "week", totals(week), "by_provider", byProvider), nil
+	return jsonval.NewDict("runs", runs, "day", totals(day), "week", totals(week), "by_provider", byProvider), nil
 }
 
 // Conversation is the finished runs of one panel conversation, oldest first, with their events for replay.
-func Conversation(ctx context.Context, conversationID any, limit int64) ([]py.Dict, error) {
-	var rows []py.Dict
+func Conversation(ctx context.Context, conversationID any, limit int64) ([]jsonval.Dict, error) {
+	var rows []jsonval.Dict
 	err := usageTx(ctx, false, func(tx *store.Tx) error {
 		var err error
 		rows, err = store.Rows(tx, `SELECT id, provider, model, message, state, started_at, events FROM assistant_runs
@@ -407,7 +407,7 @@ func Conversation(ctx context.Context, conversationID any, limit int64) ([]py.Di
 	if err != nil {
 		return nil, err
 	}
-	out := []py.Dict{}
+	out := []jsonval.Dict{}
 	for i := len(rows) - 1; i >= 0; i-- {
 		r := rows[i]
 		text, _ := r.Value("events").(string)
@@ -418,7 +418,7 @@ func Conversation(ctx context.Context, conversationID any, limit int64) ([]py.Di
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, py.NewDict("id", r.Value("id"), "provider", r.Value("provider"), "model", r.Value("model"),
+		out = append(out, jsonval.NewDict("id", r.Value("id"), "provider", r.Value("provider"), "model", r.Value("model"),
 			"message", r.Value("message"), "state", r.Value("state"), "started_at", r.Value("started_at"),
 			"events", events))
 	}

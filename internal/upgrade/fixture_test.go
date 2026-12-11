@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
@@ -47,7 +47,7 @@ func TestWriteFixture(t *testing.T) {
 	t.Logf("%s: schema %d, %d B", out, version, len(text))
 }
 
-func ops(items ...py.Dict) []any {
+func ops(items ...jsonval.Dict) []any {
 	out := []any{}
 	for _, item := range items {
 		out = append(out, item)
@@ -63,7 +63,7 @@ func activity(t *testing.T, ctx context.Context) {
 			t.Fatal(err)
 		}
 	}
-	addMember := func(kind, name, guardian, environment, project any) py.Dict {
+	addMember := func(kind, name, guardian, environment, project any) jsonval.Dict {
 		member, _, err := team.AddMember(ctx, kind, name, guardian, environment, project)
 		if err != nil {
 			t.Fatal(err)
@@ -76,22 +76,22 @@ func activity(t *testing.T, ctx context.Context) {
 	must(team.RevokeMember(ctx, old.Value("id")))(t)
 
 	// A model by services with two versions (schema 6).
-	units := py.NewDict("services", []any{py.NewDict("id", "srv", "n", "Shop server", "v", "kod", "ref", "main.go:12")})
+	units := jsonval.NewDict("services", []any{jsonval.NewDict("id", "srv", "n", "Shop server", "v", "kod", "ref", "main.go:12")})
 	must(store.PutUnits(ctx, "orders", units, owner, int64(0)))(t)
-	units.Value("services").([]any)[0].(py.Dict).Set("n", "Shop server (Go)")
+	units.Value("services").([]any)[0].(jsonval.Dict).Set("n", "Shop server (Go)")
 	must(store.PutUnits(ctx, "orders", units, "Claude · shop", int64(1)))(t)
 
 	// An approved draft that changes a binding assumption: revision 2.
-	approved := must(store.Propose(ctx, "orders", int64(1), ops(py.NewDict("kind", "node", "op", "update", "id", "cart",
-		"values", py.NewDict("label", "Cart with a discount", "assumptions", []any{"The discount applies before tax."}))),
+	approved := must(store.Propose(ctx, "orders", int64(1), ops(jsonval.NewDict("kind", "node", "op", "update", "id", "cart",
+		"values", jsonval.NewDict("label", "Cart with a discount", "assumptions", []any{"The discount applies before tax."}))),
 		"Codex MCP", "A discount in the cart", store.ProposeArgs{}))(t)
 	must(store.Decide(ctx, approved.Value("id"), int64(1), "approve", owner, "", true))(t)
 
 	// Changes requested, then a second version that waits for review.
-	refund := py.NewDict("label", "Refund", "type", "action", "x", int64(900), "y", int64(300))
-	operations := ops(py.NewDict("kind", "node", "op", "add", "id", "refund", "values", refund),
-		py.NewDict("kind", "edge", "op", "add", "id", "e-refund",
-			"values", py.NewDict("label", "refund", "source", "declined", "target", "refund")))
+	refund := jsonval.NewDict("label", "Refund", "type", "action", "x", int64(900), "y", int64(300))
+	operations := ops(jsonval.NewDict("kind", "node", "op", "add", "id", "refund", "values", refund),
+		jsonval.NewDict("kind", "edge", "op", "add", "id", "e-refund",
+			"values", jsonval.NewDict("label", "refund", "source", "declined", "target", "refund")))
 	draft := must(store.Propose(ctx, "orders", int64(2), operations, "Claude MCP", "A refund after a refusal",
 		store.ProposeArgs{}))(t)
 	must(store.Decide(ctx, draft.Value("id"), int64(1), "request_changes", owner, "Add a description of the step.", false))(t)
@@ -99,12 +99,12 @@ func activity(t *testing.T, ctx context.Context) {
 	must(store.Propose(ctx, "orders", int64(2), operations, "Claude MCP", "A refund after a refusal, with a description",
 		store.ProposeArgs{ProposalID: draft.Value("id"), ExpectedVersion: int64(1)}))(t)
 
-	rejected := must(store.Propose(ctx, "orders", int64(2), ops(py.NewDict("kind", "node", "op", "update", "id", "fulfill",
-		"values", py.NewDict("description", "Shipping only by courier."))), "Codex MCP", "Courier only", store.ProposeArgs{}))(t)
+	rejected := must(store.Propose(ctx, "orders", int64(2), ops(jsonval.NewDict("kind", "node", "op", "update", "id", "fulfill",
+		"values", jsonval.NewDict("description", "Shipping only by courier."))), "Codex MCP", "Courier only", store.ProposeArgs{}))(t)
 	must(store.Decide(ctx, rejected.Value("id"), int64(1), "reject", owner, "We keep the parcel lockers.", false))(t)
 
-	notes := must(store.Propose(ctx, "notes", int64(0), ops(py.NewDict("kind", "node", "op", "add", "id", "idea",
-		"values", py.NewDict("label", "Idea", "type", "start", "x", int64(0), "y", int64(0)))), owner, "A new map",
+	notes := must(store.Propose(ctx, "notes", int64(0), ops(jsonval.NewDict("kind", "node", "op", "add", "id", "idea",
+		"values", jsonval.NewDict("label", "Idea", "type", "start", "x", int64(0), "y", int64(0)))), owner, "A new map",
 		store.ProposeArgs{ProjectName: "Notes"}))(t)
 	must(store.Decide(ctx, notes.Value("id"), int64(1), "approve", owner, "", false))(t)
 
@@ -115,7 +115,7 @@ func activity(t *testing.T, ctx context.Context) {
 		"fixture-question-1", team.Question{ElementID: "payment"}))(t)
 	must(team.AnswerQuestion(ctx, "orders", question.Value("id"), owner, "answer", "At most three times."))(t)
 	must(team.DraftRule(ctx, "orders", question.Value("id"), owner, "At most three payment attempts."))(t)
-	must(hooks.SessionStart(ctx, "orders", py.NewDict("session_id", "fixture-session"), "claude",
+	must(hooks.SessionStart(ctx, "orders", jsonval.NewDict("session_id", "fixture-session"), "claude",
 		"http://127.0.0.1:8765", nil))(t)
 	github(t, ctx)
 }
@@ -123,25 +123,25 @@ func activity(t *testing.T, ctx context.Context) {
 // github is a repository of the project, the owner's read-only token for it and what the worker last read there.
 // Nothing is asked of GitHub: the rows are written as the worker would leave them.
 func github(t *testing.T, ctx context.Context) {
-	must(settings.Save(ctx, "orders", py.NewDict("repos", []any{py.NewDict("repo", "acme/orders",
+	must(settings.Save(ctx, "orders", jsonval.NewDict("repos", []any{jsonval.NewDict("repo", "acme/orders",
 		"purpose", "The shop", "branch", "main")})))(t)
 	head, seen := strings.Repeat("1f", 20), "2026-01-05T09:00:00Z"
-	pull := py.NewDict("number", int64(7), "title", "t-retry: limit the payment attempts",
+	pull := jsonval.NewDict("number", int64(7), "title", "t-retry: limit the payment attempts",
 		"url", "https://github.com/acme/orders/pull/7", "state", "open", "author", "bartek", "bot", false,
 		"association", "MEMBER", "branch", "retry-limit", "head", head, "base", "main",
 		"created_at", "2026-01-04T08:00:00Z", "updated_at", seen, "merged_at", nil, "closed_at", nil, "marks", "",
-		"requested", []any{}, "teams", []any{}, "details", py.NewDict(
-			"reviews", []any{py.NewDict("reviewer", "ola", "bot", false, "state", "changes_requested",
+		"requested", []any{}, "teams", []any{}, "details", jsonval.NewDict(
+			"reviews", []any{jsonval.NewDict("reviewer", "ola", "bot", false, "state", "changes_requested",
 				"at", "2026-01-05T08:30:00Z", "commit", head,
 				"url", "https://github.com/acme/orders/pull/7#pullrequestreview-1", "association", "OWNER")},
 			"reviews_for", seen, "reviews_etag", nil,
-			"commits", []any{py.NewDict("sha", head, "subject", "Retry a declined payment", "author", "bartek",
+			"commits", []any{jsonval.NewDict("sha", head, "subject", "Retry a declined payment", "author", "bartek",
 				"at", "2026-01-04T07:50:00Z")},
 			"commit_count", int64(1), "commits_for", head,
-			"checks", py.NewDict("for", head, "since", int64(0), "at", int64(0), "closed", false, "runs_etag", nil,
-				"statuses", []any{}, "status_etag", nil, "runs", []any{py.NewDict("name", "tests", "state", "success",
+			"checks", jsonval.NewDict("for", head, "since", int64(0), "at", int64(0), "closed", false, "runs_etag", nil,
+				"statuses", []any{}, "status_etag", nil, "runs", []any{jsonval.NewDict("name", "tests", "state", "success",
 					"url", "https://github.com/acme/orders/actions/runs/1")})))
-	state := py.NewDict("private", true, "watermark", seen, "etag", `"fixture"`, "synced_at", "2026-01-05T10:00:00Z",
+	state := jsonval.NewDict("private", true, "watermark", seen, "etag", `"fixture"`, "synced_at", "2026-01-05T10:00:00Z",
 		"next_at", int64(0), "failures", int64(0), "error", nil)
 	store.Close()
 	db := connect(t, store.Path())

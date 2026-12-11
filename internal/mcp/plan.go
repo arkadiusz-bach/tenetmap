@@ -3,14 +3,14 @@ package mcp
 import (
 	"context"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
 // projectPlan is what the project works towards now (team.Plan, measured against the server's day), which get_inbox
 // hands an agent under plan; {} when the project has no plan.
-func projectPlan(ctx context.Context, project string) (py.Dict, error) {
+func projectPlan(ctx context.Context, project string) (jsonval.Dict, error) {
 	data, err := store.MapData(ctx, project)
 	if err != nil {
 		return nil, err
@@ -20,7 +20,7 @@ func projectPlan(ctx context.Context, project string) (py.Dict, error) {
 
 // withTaskPlan adds to an answer about a task (res, a copy when it changes) where the task stands in the project's
 // plan (team.TaskPlan): the cycle and the milestone it carries, as long as the project still has them.
-func withTaskPlan(ctx context.Context, project string, res, task py.Dict) (py.Dict, error) {
+func withTaskPlan(ctx context.Context, project string, res, task jsonval.Dict) (jsonval.Dict, error) {
 	if store.Str(task, "cycle") == "" && store.Str(task, "milestone") == "" {
 		return res, nil // most tasks: the document need not be read again
 	}

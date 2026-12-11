@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // systemProject is a project with the model of Tenetmap in its map, approved by the owner.
@@ -17,7 +17,7 @@ func systemProject(t *testing.T) (context.Context, string) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "Model", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -25,16 +25,16 @@ func systemProject(t *testing.T) (context.Context, string) {
 }
 
 // currentModel is the model of a project as get_units reads it, to change and send back, with its revision.
-func currentModel(t *testing.T, ctx context.Context, id string) (py.Dict, any) {
+func currentModel(t *testing.T, ctx context.Context, id string) (jsonval.Dict, any) {
 	t.Helper()
 	read, err := Units(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ojson.Clone(read.Value("units")).(py.Dict), read.Value("revision")
+	return ojson.Clone(read.Value("units")).(jsonval.Dict), read.Value("revision")
 }
 
-func readTask(t *testing.T, ctx context.Context, id, taskID string) py.Dict {
+func readTask(t *testing.T, ctx context.Context, id, taskID string) jsonval.Dict {
 	t.Helper()
 	data, err := MapData(ctx, id)
 	if err != nil {
@@ -47,7 +47,7 @@ func readTask(t *testing.T, ctx context.Context, id, taskID string) py.Dict {
 	return task
 }
 
-func byID(items []any, id string) py.Dict {
+func byID(items []any, id string) jsonval.Dict {
 	for _, item := range Dicts(items) {
 		if Str(item, "id") == id {
 			return item
@@ -184,7 +184,7 @@ func TestAResultWaitsWhenAssumptionsAroundItsElementChange(t *testing.T) {
 			t.Fatalf("claim %s: %v", c.task, err)
 		}
 	}
-	claimed := readTask(t, ctx, id, "t-fn-unit").Value("claimed_assumptions").(py.Dict)
+	claimed := readTask(t, ctx, id, "t-fn-unit").Value("claimed_assumptions").(jsonval.Dict)
 	for _, key := range []string{"f-srv-main-start", "u-srv", "k-srv-main-start-1", "k-srv-main-start-2"} {
 		if !Has(claimed, key) {
 			t.Fatalf("claimed_assumptions of a task pinned to a function lacks %s: %s", key, JSON(claimed))
@@ -234,34 +234,34 @@ func TestAResultWaitsWhenAssumptionsAroundItsElementChange(t *testing.T) {
 }
 
 func TestOnlyAChangeOfAssumptionsAroundAnElementHoldsAResult(t *testing.T) {
-	steps := func(m py.Dict) (py.Dict, []any) {
+	steps := func(m jsonval.Dict) (jsonval.Dict, []any) {
 		f := byID(List(m, "functions"), "srv-main-start")
 		return f, List(f, "steps")
 	}
 	cases := []struct {
 		name   string
-		change func(m py.Dict)
+		change func(m jsonval.Dict)
 		// The step the drift names for the tasks pinned to the function and to the service; "" when no result waits.
 		step string
 	}{
-		{"a new step without assumptions", func(m py.Dict) {
+		{"a new step without assumptions", func(m jsonval.Dict) {
 			f, list := steps(m)
-			f.Set("steps", append(list, py.NewDict("n", "A step without assumptions", "lane", "main", "d", "x",
+			f.Set("steps", append(list, jsonval.NewDict("n", "A step without assumptions", "lane", "main", "d", "x",
 				"as", []any{}, "v", "plan")))
 		}, ""},
-		{"a new step with an assumption", func(m py.Dict) {
+		{"a new step with an assumption", func(m jsonval.Dict) {
 			f, list := steps(m)
-			f.Set("steps", append(list, py.NewDict("n", "A step with an assumption", "lane", "main", "d", "x",
+			f.Set("steps", append(list, jsonval.NewDict("n", "A step with an assumption", "lane", "main", "d", "x",
 				"as", []any{"A new rule of the start."}, "v", "plan")))
 		}, "k-srv-main-start-6"},
-		{"a step with an assumption removed", func(m py.Dict) {
+		{"a step with an assumption removed", func(m jsonval.Dict) {
 			f, list := steps(m)
 			if len(anyList(Dicts(list)[len(list)-1].Value("as"))) == 0 {
 				t.Fatal("the last step of srv-main-start has no assumption")
 			}
 			f.Set("steps", list[:len(list)-1])
 		}, "k-srv-main-start-5"},
-		{"another function of the service renamed", func(m py.Dict) {
+		{"another function of the service renamed", func(m jsonval.Dict) {
 			byID(List(m, "functions"), "srv-http-wiki").Set("n", "Renamed")
 		}, ""},
 	}
@@ -321,7 +321,7 @@ func TestOnlyAChangeOfAssumptionsAroundAnElementHoldsAResult(t *testing.T) {
 }
 
 func TestAnElementWithOpenWorkIsNotRemovedInEitherForm(t *testing.T) {
-	withoutWiki := func(t *testing.T, ctx context.Context, id string) (py.Dict, any) {
+	withoutWiki := func(t *testing.T, ctx context.Context, id string) (jsonval.Dict, any) {
 		model, revision := currentModel(t, ctx, id)
 		kept := []any{}
 		for _, f := range Dicts(List(model, "functions")) {

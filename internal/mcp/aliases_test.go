@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -20,19 +20,19 @@ func TestFormerToolNamesRunTheCurrentTools(t *testing.T) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
-	call := func(name string, args py.Dict) (string, bool) {
+	id := jsonval.Str(projects[0].Value("id"))
+	call := func(name string, args jsonval.Dict) (string, bool) {
 		t.Helper()
-		_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
-			"params", py.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
+		_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+			"params", jsonval.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if e, has := body.Get("error"); has {
 			t.Fatalf("%s: %v", name, e)
 		}
-		result := body.Value("result").(py.Dict)
-		return py.Str(result.Value("content").([]any)[0].(py.Dict).Value("text")), py.Truthy(result.Value("isError"))
+		result := body.Value("result").(jsonval.Dict)
+		return jsonval.Str(result.Value("content").([]any)[0].(jsonval.Dict).Value("text")), jsonval.Truthy(result.Value("isError"))
 	}
 
 	want := map[string]string{"propose_map_change": "propose_change", "get_project_map": "get_project",
@@ -47,16 +47,16 @@ func TestFormerToolNamesRunTheCurrentTools(t *testing.T) {
 	}
 
 	for _, pair := range [][2]string{{"get_project_map", "get_project"}, {"get_submap", "get_project_level"}} {
-		former, failedFormer := call(pair[0], py.NewDict("project_id", id))
-		current, failedCurrent := call(pair[1], py.NewDict("project_id", id))
+		former, failedFormer := call(pair[0], jsonval.NewDict("project_id", id))
+		current, failedCurrent := call(pair[1], jsonval.NewDict("project_id", id))
 		if failedFormer || failedCurrent || former != current {
 			t.Fatalf("%s and %s differ:\n%s\n%s", pair[0], pair[1], former, current)
 		}
 	}
 	// A draft through the former name is refused or kept the same way as through the current one: both check
 	// the same arguments, here a missing task of an existing project.
-	args := func() py.Dict {
-		return py.NewDict("project_id", id, "base_revision", int64(1), "operations", []any{})
+	args := func() jsonval.Dict {
+		return jsonval.NewDict("project_id", id, "base_revision", int64(1), "operations", []any{})
 	}
 	former, failedFormer := call("propose_map_change", args())
 	current, failedCurrent := call("propose_change", args())
@@ -64,14 +64,14 @@ func TestFormerToolNamesRunTheCurrentTools(t *testing.T) {
 		t.Fatalf("propose_map_change and propose_change differ:\n%s\n%s", former, current)
 	}
 
-	_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(2), "method", "tools/list"),
+	_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(2), "method", "tools/list"),
 		"Claude", "http://127.0.0.1:8765/", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	listed := map[string]bool{}
-	for _, tool := range body.Value("result").(py.Dict).Value("tools").([]any) {
-		listed[py.Str(tool.(py.Dict).Value("name"))] = true
+	for _, tool := range body.Value("result").(jsonval.Dict).Value("tools").([]any) {
+		listed[jsonval.Str(tool.(jsonval.Dict).Value("name"))] = true
 	}
 	for former, current := range want {
 		if listed[former] {

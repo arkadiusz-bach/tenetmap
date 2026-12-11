@@ -19,8 +19,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/pydiff"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/transfer"
@@ -55,14 +55,14 @@ var eventText = map[string]string{
 
 // --- small helpers -------------------------------------------------------------------------------------------------
 
-func get(d py.Dict, key string) any {
+func get(d jsonval.Dict, key string) any {
 	if d == nil {
 		return nil
 	}
 	return d.Value(key)
 }
 
-func or(d py.Dict, key string, def any) any {
+func or(d jsonval.Dict, key string, def any) any {
 	if d != nil {
 		if v, ok := d.Get(key); ok {
 			return v
@@ -71,8 +71,8 @@ func or(d py.Dict, key string, def any) any {
 	return def
 }
 
-func dict(v any) py.Dict {
-	if d, ok := v.(py.Dict); ok && d != nil {
+func dict(v any) jsonval.Dict {
+	if d, ok := v.(jsonval.Dict); ok && d != nil {
 		return d
 	}
 	return ojson.NewObject()
@@ -85,19 +85,19 @@ func list(v any) []any {
 
 // text is str(value or "").
 func text(v any) string {
-	if !py.Truthy(v) {
+	if !jsonval.Truthy(v) {
 		return ""
 	}
-	return py.Str(v)
+	return jsonval.Str(v)
 }
 
 func cell(v any) string {
-	return strings.ReplaceAll(strings.Join(py.Split(text(v)), " "), "|", "\\|")
+	return strings.ReplaceAll(strings.Join(jsonval.Split(text(v)), " "), "|", "\\|")
 }
 
-func block(v any) string { return py.Strip(text(v)) }
+func block(v any) string { return jsonval.Strip(text(v)) }
 
-func date(v any) string { return strings.ReplaceAll(py.Slice(text(v), 0, 16), "T", " ") }
+func date(v any) string { return strings.ReplaceAll(jsonval.Slice(text(v), 0, 16), "T", " ") }
 
 // lookup is mapping.get(key, default) of a status table, with str() of a value that is not in it.
 func lookup(table map[string]string, v any) string {
@@ -106,29 +106,29 @@ func lookup(table map[string]string, v any) string {
 			return t
 		}
 	}
-	return py.Str(v)
+	return jsonval.Str(v)
 }
 
 func index(items []any) *ojson.Object {
 	out := ojson.NewObject()
 	for _, item := range items {
 		d := dict(item)
-		out.Set(py.Str(d.Value("id")), d)
+		out.Set(jsonval.Str(d.Value("id")), d)
 	}
 	return out
 }
 
-func node(nodes *ojson.Object, key any) py.Dict {
+func node(nodes *ojson.Object, key any) jsonval.Dict {
 	s, ok := key.(string)
 	if !ok {
 		return nil
 	}
-	d, _ := nodes.Value(s).(py.Dict)
+	d, _ := nodes.Value(s).(jsonval.Dict)
 	return d
 }
 
 func finish(lines []string) string {
-	return strings.TrimRightFunc(strings.Join(lines, "\n"), py.IsSpace) + "\n"
+	return strings.TrimRightFunc(strings.Join(lines, "\n"), jsonval.IsSpace) + "\n"
 }
 
 func splitLines(s string) []string {
@@ -149,16 +149,16 @@ func splitLines(s string) []string {
 
 var unsafeFileChar = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
-func fileID(key any) string { return unsafeFileChar.ReplaceAllString(py.Str(key), "_") }
+func fileID(key any) string { return unsafeFileChar.ReplaceAllString(jsonval.Str(key), "_") }
 
-func orderedTasks(tasks []any) []py.Dict {
+func orderedTasks(tasks []any) []jsonval.Dict {
 	order := map[string]int{}
 	for i, s := range taskOrder {
 		order[s] = i
 	}
 	out := store.Dicts(tasks)
-	out = append([]py.Dict(nil), out...)
-	position := func(t py.Dict) int {
+	out = append([]jsonval.Dict(nil), out...)
+	position := func(t jsonval.Dict) int {
 		if s, ok := t.Value("status").(string); ok {
 			if i, ok := order[s]; ok {
 				return i
@@ -166,8 +166,8 @@ func orderedTasks(tasks []any) []py.Dict {
 		}
 		return len(order)
 	}
-	rank := func(t py.Dict) float64 {
-		f, _ := py.Number(t.Value("rank"))
+	rank := func(t jsonval.Dict) float64 {
+		f, _ := jsonval.Number(t.Value("rank"))
 		return f
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -178,7 +178,7 @@ func orderedTasks(tasks []any) []py.Dict {
 		if rank(a) != rank(b) {
 			return rank(a) < rank(b)
 		}
-		return py.Str(a.Value("id")) < py.Str(b.Value("id"))
+		return jsonval.Str(a.Value("id")) < jsonval.Str(b.Value("id"))
 	})
 	return out
 }
@@ -186,7 +186,7 @@ func orderedTasks(tasks []any) []py.Dict {
 // --- the files -----------------------------------------------------------------------------------------------------
 
 // Document is the canonical data file: the transfer document without the time of the export.
-func Document(ctx context.Context, projectID string) (py.Dict, error) {
+func Document(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	data, err := transfer.Export(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -205,7 +205,7 @@ func Files(ctx context.Context, projectID string) (*ojson.Object, error) {
 }
 
 // Render writes the files of an export document.
-func Render(data py.Dict) *ojson.Object {
+func Render(data jsonval.Dict) *ojson.Object {
 	project := dict(data.Value("project"))
 	tasks := orderedTasks(list(or(project, "tasks", []any{})))
 	out := ojson.NewObject()
@@ -229,7 +229,7 @@ func Render(data py.Dict) *ojson.Object {
 	if units := systemModel(project); units != nil {
 		for _, s := range servicesOf(units) {
 			for _, a := range store.Dicts(list(s.Value("as"))) {
-				if id := py.Str(a.Value("id")); py.Truthy(a.Value("id")) {
+				if id := jsonval.Str(a.Value("id")); jsonval.Truthy(a.Value("id")) {
 					if _, taken := out.Get("assumptions/" + fileID(id) + ".md"); !taken {
 						out.Set("assumptions/"+fileID(id)+".md", serviceAssumptionFile(s, a, len(functionsOf(units, s)) > 0))
 					}
@@ -242,10 +242,10 @@ func Render(data py.Dict) *ojson.Object {
 
 // serviceAssumptionFile is one assumption of a service as a file with front matter, like an assumption of the project:
 // its level is service, its element the service's address and its state that of the model (in the code, planned…).
-func serviceAssumptionFile(s py.Dict, a py.Dict, hasPage bool) string {
+func serviceAssumptionFile(s jsonval.Dict, a jsonval.Dict, hasPage bool) string {
 	title := text(a.Value("t"))
-	front := []string{"---", "id: " + py.Str(a.Value("id")), "title: " + yamlString(title), "status: accepted",
-		"level: service", "element: u-" + py.Str(s.Value("id")), "place: " + yamlString(text(s.Value("n"))),
+	front := []string{"---", "id: " + jsonval.Str(a.Value("id")), "title: " + yamlString(title), "status: accepted",
+		"level: service", "element: u-" + jsonval.Str(s.Value("id")), "place: " + yamlString(text(s.Value("n"))),
 		"state: " + lookup(stateName, or(a, "v", "zal"))}
 	if src := cell(a.Value("src")); src != "" {
 		front = append(front, "source: "+yamlString(src))
@@ -265,9 +265,9 @@ func serviceAssumptionFile(s py.Dict, a py.Dict, hasPage bool) string {
 }
 
 // projectRules are the assumptions of the project in the order of the map, the same set as assumptions.md.
-func projectRules(project py.Dict) []py.Dict {
+func projectRules(project jsonval.Dict) []jsonval.Dict {
 	nodes := index(list(project.Value("nodes")))
-	var out []py.Dict
+	var out []jsonval.Dict
 	for _, rule := range store.Dicts(store.ProjectAssumptions(list(project.Value("nodes")), list(project.Value("edges")))) {
 		if n := node(nodes, rule.Value("id")); n != nil {
 			out = append(out, n)
@@ -311,29 +311,29 @@ func headingLevel(line string) int {
 
 // assumptionFile is one assumption as a file with front matter, ready to be committed next to the code: the same text
 // on every export of the same revision.
-func assumptionFile(project py.Dict, n py.Dict) string {
+func assumptionFile(project jsonval.Dict, n jsonval.Dict) string {
 	nodes := index(list(project.Value("nodes")))
 	status := n.Value("status")
-	if !py.Truthy(status) {
+	if !jsonval.Truthy(status) {
 		status = "accepted"
 	}
-	front := []string{"---", "id: " + py.Str(n.Value("id")), "title: " + yamlString(text(n.Value("label"))),
-		"status: " + py.Str(status), "level: project"}
-	if parent := n.Value("parent"); py.Truthy(parent) {
-		front = append(front, "element: "+py.Str(parent), "place: "+yamlString(path(nodes, parent)))
+	front := []string{"---", "id: " + jsonval.Str(n.Value("id")), "title: " + yamlString(text(n.Value("label"))),
+		"status: " + jsonval.Str(status), "level: project"}
+	if parent := n.Value("parent"); jsonval.Truthy(parent) {
+		front = append(front, "element: "+jsonval.Str(parent), "place: "+yamlString(path(nodes, parent)))
 	}
-	if py.Truthy(n.Value("decided")) {
-		front = append(front, "date: "+py.Str(n.Value("decided")))
+	if jsonval.Truthy(n.Value("decided")) {
+		front = append(front, "date: "+jsonval.Str(n.Value("decided")))
 	}
-	if successor := n.Value("superseded_by"); py.Truthy(successor) {
-		front = append(front, "superseded_by: "+py.Str(successor))
+	if successor := n.Value("superseded_by"); jsonval.Truthy(successor) {
+		front = append(front, "superseded_by: "+jsonval.Str(successor))
 	}
 	front = append(front, "---", "") // no revision: a file changes only when its assumption does
-	lines := append(front, "# "+py.Str(n.Value("label")), "")
-	if successor := n.Value("superseded_by"); py.Truthy(successor) {
+	lines := append(front, "# "+jsonval.Str(n.Value("label")), "")
+	if successor := n.Value("superseded_by"); jsonval.Truthy(successor) {
 		label := text(or(node(nodes, successor), "label", ""))
 		if label == "" {
-			label = py.Str(successor)
+			label = jsonval.Str(successor)
 		}
 		lines = append(lines, "Superseded by ["+label+"]("+fileID(successor)+".md).", "")
 	}
@@ -349,7 +349,7 @@ func assumptionFile(project py.Dict, n py.Dict) string {
 // yamlString quotes a value of the front matter.
 func yamlString(s string) string { return ojson.Dumps(s, 0) }
 
-func readme(data py.Dict, tasks []py.Dict) string {
+func readme(data jsonval.Dict, tasks []jsonval.Dict) string {
 	project := dict(data.Value("project"))
 	nodes := store.Dicts(list(project.Value("nodes")))
 	var assumptionCount int
@@ -371,7 +371,7 @@ func readme(data py.Dict, tasks []py.Dict) string {
 			last = t
 		}
 	}
-	id, name, revision := py.Str(project.Value("id")), py.Str(project.Value("name")), py.Str(project.Value("revision"))
+	id, name, revision := jsonval.Str(project.Value("id")), jsonval.Str(project.Value("name")), jsonval.Str(project.Value("revision"))
 	changed := ""
 	if last != "" {
 		changed = ", with the last recorded change from " + date(last)
@@ -455,7 +455,7 @@ func path(nodes *ojson.Object, key any) string {
 	var names []string
 	seen := map[string]bool{}
 	n := node(nodes, key)
-	for n != nil && py.Truthy(n.Value("parent")) {
+	for n != nil && jsonval.Truthy(n.Value("parent")) {
 		parent, isString := n.Value("parent").(string)
 		if !isString || seen[parent] {
 			break
@@ -463,7 +463,7 @@ func path(nodes *ojson.Object, key any) string {
 		seen[parent] = true
 		n = node(nodes, parent)
 		if n != nil {
-			names = append(names, py.Str(n.Value("label")))
+			names = append(names, jsonval.Str(n.Value("label")))
 		}
 	}
 	for i, j := 0, len(names)-1; i < j; i, j = i+1, j-1 {
@@ -472,7 +472,7 @@ func path(nodes *ojson.Object, key any) string {
 	return strings.Join(names, " / ")
 }
 
-type change struct{ event, change py.Dict }
+type change struct{ event, change jsonval.Dict }
 
 // changesOf are the approved drafts that changed an element, oldest first.
 func changesOf(historyList []any, key any) []change {
@@ -483,7 +483,7 @@ func changesOf(historyList []any, key any) []change {
 			continue
 		}
 		for _, c := range list(event.Value("changes")) {
-			if py.Equal(get(dict(c), "id"), key) {
+			if jsonval.Equal(get(dict(c), "id"), key) {
 				found = append(found, change{event, dict(c)})
 				break
 			}
@@ -492,7 +492,7 @@ func changesOf(historyList []any, key any) []change {
 	return found
 }
 
-func changeKind(c py.Dict) string {
+func changeKind(c jsonval.Dict) string {
 	if c.Value("before") == nil {
 		return "added"
 	}
@@ -509,7 +509,7 @@ func changeKind(c py.Dict) string {
 	}
 	var fields []string
 	for k := range keys {
-		if k != "x" && k != "y" && !py.Equal(before.Value(k), after.Value(k)) {
+		if k != "x" && k != "y" && !jsonval.Equal(before.Value(k), after.Value(k)) {
 			fields = append(fields, k)
 		}
 	}
@@ -520,36 +520,36 @@ func changeKind(c py.Dict) string {
 	return "changed " + strings.Join(fields, ", ")
 }
 
-func assumptions(project py.Dict) string {
+func assumptions(project jsonval.Dict) string {
 	nodes := index(list(project.Value("nodes")))
 	historyList := list(or(project, "history", []any{}))
 	groups := ojson.NewObject()
 	for _, n := range store.Dicts(list(project.Value("nodes"))) {
 		if n.Value("type") == "assumption" {
 			k := ojson.DumpsCompact(n.Value("parent"))
-			items, _ := groups.Value(k).([]py.Dict)
+			items, _ := groups.Value(k).([]jsonval.Dict)
 			groups.Set(k, append(items, n))
 		}
 	}
 	binding, total := 0, 0
 	for _, k := range groups.Keys() {
-		for _, n := range groups.Value(k).([]py.Dict) {
+		for _, n := range groups.Value(k).([]jsonval.Dict) {
 			total++
 			if store.Binding(n) {
 				binding++
 			}
 		}
 	}
-	lines := []string{"# Assumptions of " + py.Str(project.Value("name")), "",
+	lines := []string{"# Assumptions of " + jsonval.Str(project.Value("name")), "",
 		fmt.Sprintf("%d of %d assumptions bind the work (status *accepted*). A proposal does not bind yet, ", binding, total) +
 			"a superseded assumption no longer does.", ""}
 	for _, k := range groups.Keys() {
-		items := groups.Value(k).([]py.Dict)
+		items := groups.Value(k).([]jsonval.Dict)
 		parent := items[0].Value("parent")
 		group := node(nodes, parent)
 		title, where := "Without a group", ""
 		if group != nil {
-			title = py.Str(group.Value("label"))
+			title = jsonval.Str(group.Value("label"))
 			where = path(nodes, parent)
 		}
 		lines = append(lines, "## "+title, "")
@@ -561,20 +561,20 @@ func assumptions(project py.Dict) string {
 		}
 		for _, n := range items {
 			status := n.Value("status")
-			if !py.Truthy(status) {
+			if !jsonval.Truthy(status) {
 				status = "accepted"
 			}
-			head := "`" + py.Str(n.Value("id")) + "` · status: **" + py.Str(status) + "**"
-			if py.Truthy(n.Value("decided")) {
-				head += " · decided " + py.Str(n.Value("decided"))
+			head := "`" + jsonval.Str(n.Value("id")) + "` · status: **" + jsonval.Str(status) + "**"
+			if jsonval.Truthy(n.Value("decided")) {
+				head += " · decided " + jsonval.Str(n.Value("decided"))
 			}
-			lines = append(lines, `<a id="`+py.Str(n.Value("id"))+`"></a>`, "### "+py.Str(n.Value("label")), "", head, "")
-			if successor := n.Value("superseded_by"); py.Truthy(successor) {
+			lines = append(lines, `<a id="`+jsonval.Str(n.Value("id"))+`"></a>`, "### "+jsonval.Str(n.Value("label")), "", head, "")
+			if successor := n.Value("superseded_by"); jsonval.Truthy(successor) {
 				label := text(or(node(nodes, successor), "label", ""))
 				if label == "" {
-					label = py.Str(successor)
+					label = jsonval.Str(successor)
 				}
-				lines = append(lines, "Superseded by ["+label+"](#"+py.Str(successor)+").", "")
+				lines = append(lines, "Superseded by ["+label+"](#"+jsonval.Str(successor)+").", "")
 			}
 			if block(n.Value("description")) != "" {
 				lines = append(lines, headingLevels(block(n.Value("description")), 4), "")
@@ -585,19 +585,19 @@ func assumptions(project py.Dict) string {
 			for _, t := range list(n.Value("assumptions")) {
 				lines = append(lines, "- "+cell(t))
 			}
-			if py.Truthy(n.Value("assumptions")) {
+			if jsonval.Truthy(n.Value("assumptions")) {
 				lines = append(lines, "")
 			}
 			if changes := changesOf(historyList, n.Value("id")); len(changes) > 0 {
 				lines = append(lines, "Changes:")
 				for _, c := range changes {
 					reviewer := c.event.Value("reviewer")
-					if !py.Truthy(reviewer) {
+					if !jsonval.Truthy(reviewer) {
 						reviewer = or(c.event, "actor", "?")
 					}
-					lines = append(lines, "- revision "+py.Str(c.event.Value("revision"))+", "+date(c.event.Value("time"))+": "+
-						changeKind(c.change)+"; draft by "+py.Str(or(c.event, "author", "?"))+", approved by "+
-						py.Str(reviewer)+". "+cell(c.event.Value("reason")))
+					lines = append(lines, "- revision "+jsonval.Str(c.event.Value("revision"))+", "+date(c.event.Value("time"))+": "+
+						changeKind(c.change)+"; draft by "+jsonval.Str(or(c.event, "author", "?"))+", approved by "+
+						jsonval.Str(reviewer)+". "+cell(c.event.Value("reason")))
 				}
 				lines = append(lines, "")
 			}
@@ -608,10 +608,10 @@ func assumptions(project py.Dict) string {
 
 // --- the map -------------------------------------------------------------------------------------------------------
 
-func mapFile(project py.Dict) string {
+func mapFile(project jsonval.Dict) string {
 	nodes := index(list(project.Value("nodes")))
 	const root = "\x00"
-	children := map[string][]py.Dict{}
+	children := map[string][]jsonval.Dict{}
 	for _, n := range store.Dicts(list(project.Value("nodes"))) {
 		parent := root
 		if p, ok := n.Value("parent").(string); ok && nodes.Value(p) != nil {
@@ -619,34 +619,34 @@ func mapFile(project py.Dict) string {
 		}
 		children[parent] = append(children[parent], n)
 	}
-	outgoing := map[string][]py.Dict{}
+	outgoing := map[string][]jsonval.Dict{}
 	for _, e := range store.Dicts(list(project.Value("edges"))) {
-		k := py.Str(e.Value("source"))
+		k := jsonval.Str(e.Value("source"))
 		outgoing[k] = append(outgoing[k], e)
 	}
-	tasksAt := map[string][]py.Dict{}
+	tasksAt := map[string][]jsonval.Dict{}
 	for _, t := range orderedTasks(list(or(project, "tasks", []any{}))) {
 		for _, a := range list(t.Value("anchors")) {
-			k := py.Str(a)
+			k := jsonval.Str(a)
 			tasksAt[k] = append(tasksAt[k], t)
 		}
 	}
-	lines := []string{"# Map of " + py.Str(project.Value("name")), "",
-		"Revision " + py.Str(project.Value("revision")) + ". Elements nest as in the project; arrows are listed at the element they " +
+	lines := []string{"# Map of " + jsonval.Str(project.Value("name")), "",
+		"Revision " + jsonval.Str(project.Value("revision")) + ". Elements nest as in the project; arrows are listed at the element they " +
 			"start from. Assumptions are described in [assumptions.md](assumptions.md).", ""}
 	seen := map[string]bool{}
-	var element func(n py.Dict, depth int)
-	element = func(n py.Dict, depth int) {
-		id := py.Str(n.Value("id"))
+	var element func(n jsonval.Dict, depth int)
+	element = func(n jsonval.Dict, depth int) {
+		id := jsonval.Str(n.Value("id"))
 		if seen[id] {
 			return
 		}
 		seen[id] = true
 		if n.Value("type") == "assumption" {
-			line := strings.Repeat("  ", max(depth-2, 0)) + "- assumption [" + py.Str(n.Value("label")) + "](assumptions.md#" + id +
+			line := strings.Repeat("  ", max(depth-2, 0)) + "- assumption [" + jsonval.Str(n.Value("label")) + "](assumptions.md#" + id +
 				") `" + id + "`"
-			if py.Truthy(n.Value("status")) {
-				line += " (" + py.Str(n.Value("status")) + ")"
+			if jsonval.Truthy(n.Value("status")) {
+				line += " (" + jsonval.Str(n.Value("status")) + ")"
 			}
 			lines = append(lines, line)
 			return
@@ -654,32 +654,32 @@ func mapFile(project py.Dict) string {
 		if last := lines[len(lines)-1]; strings.HasPrefix(last, "- ") || strings.HasPrefix(last, "  ") {
 			lines = append(lines, "")
 		}
-		lines = append(lines, `<a id="`+id+`"></a>`, strings.Repeat("#", min(depth, 6))+" "+py.Str(n.Value("label")), "")
-		kind := py.Str(n.Value("type"))
-		if py.Truthy(n.Value("diagram_kind")) {
-			kind += " (" + py.Str(n.Value("diagram_kind")) + ")"
+		lines = append(lines, `<a id="`+id+`"></a>`, strings.Repeat("#", min(depth, 6))+" "+jsonval.Str(n.Value("label")), "")
+		kind := jsonval.Str(n.Value("type"))
+		if jsonval.Truthy(n.Value("diagram_kind")) {
+			kind += " (" + jsonval.Str(n.Value("diagram_kind")) + ")"
 		}
 		facts := []string{"`" + id + "`", kind}
 		for _, f := range []string{"owner", "actors", "tags"} {
 			v := n.Value(f)
-			if !py.Truthy(v) {
+			if !jsonval.Truthy(v) {
 				continue
 			}
 			if l, ok := v.([]any); ok {
 				parts := make([]string, len(l))
 				for i, x := range l {
-					parts[i] = py.Str(x)
+					parts[i] = jsonval.Str(x)
 				}
 				facts = append(facts, f+": "+strings.Join(parts, ", "))
 			} else {
-				facts = append(facts, f+": "+py.Str(v))
+				facts = append(facts, f+": "+jsonval.Str(v))
 			}
 		}
 		lines = append(lines, strings.Join(facts, " · "), "")
 		if block(n.Value("description")) != "" {
 			lines = append(lines, block(n.Value("description")), "")
 		}
-		if py.Truthy(n.Value("assumptions")) {
+		if jsonval.Truthy(n.Value("assumptions")) {
 			lines = append(lines, "Assumptions of this element:")
 			for _, t := range list(n.Value("assumptions")) {
 				lines = append(lines, "- "+cell(t))
@@ -687,18 +687,18 @@ func mapFile(project py.Dict) string {
 			lines = append(lines, "")
 		}
 		for _, e := range outgoing[id] {
-			target := py.Str(or(node(nodes, e.Value("target")), "label", e.Value("target")))
+			target := jsonval.Str(or(node(nodes, e.Value("target")), "label", e.Value("target")))
 			var parts []string
 			for _, p := range []any{e.Value("label"), e.Value("condition")} {
-				if py.Truthy(p) {
+				if jsonval.Truthy(p) {
 					parts = append(parts, cell(p))
 				}
 			}
-			line := "- → [" + target + "](#" + py.Str(e.Value("target")) + ")"
+			line := "- → [" + target + "](#" + jsonval.Str(e.Value("target")) + ")"
 			if len(parts) > 0 {
 				line += " (" + strings.Join(parts, ", ") + ")"
 			}
-			if py.Truthy(e.Value("description")) {
+			if jsonval.Truthy(e.Value("description")) {
 				line += ": " + cell(e.Value("description"))
 			}
 			lines = append(lines, line)
@@ -729,18 +729,18 @@ func anchorLinks(nodes *ojson.Object, anchors []any, prefix string) string {
 	parts := make([]string, len(anchors))
 	for i, a := range anchors {
 		label := or(node(nodes, a), "label", a)
-		parts[i] = "[" + cell(label) + "](" + prefix + "map.md#" + py.Str(a) + ")"
+		parts[i] = "[" + cell(label) + "](" + prefix + "map.md#" + jsonval.Str(a) + ")"
 	}
 	return strings.Join(parts, ", ")
 }
 
-func taskIndex(project py.Dict, tasks []py.Dict) string {
+func taskIndex(project jsonval.Dict, tasks []jsonval.Dict) string {
 	nodes := index(list(project.Value("nodes")))
-	lines := []string{"# Tasks of " + py.Str(project.Value("name")), "",
+	lines := []string{"# Tasks of " + jsonval.Str(project.Value("name")), "",
 		"Grouped by status; To do is in the order agents take the work. Each task has its own file with the " +
 			"description, the acceptance criterion and the log.", ""}
 	for _, status := range taskOrder {
-		var group []py.Dict
+		var group []jsonval.Dict
 		for _, t := range tasks {
 			if t.Value("status") == status {
 				group = append(group, t)
@@ -752,7 +752,7 @@ func taskIndex(project py.Dict, tasks []py.Dict) string {
 		lines = append(lines, fmt.Sprintf("## %s (%d)", taskStatus[status], len(group)), "",
 			"| Task | Assignee | Priority | Map elements |", "|---|---|---|---|")
 		for _, t := range group {
-			lines = append(lines, "| ["+cell(t.Value("label"))+"](tasks/"+fileID(t.Value("id"))+".md) `"+py.Str(t.Value("id"))+"` | "+
+			lines = append(lines, "| ["+cell(t.Value("label"))+"](tasks/"+fileID(t.Value("id"))+".md) `"+jsonval.Str(t.Value("id"))+"` | "+
 				cell(text(t.Value("owner")))+" | "+cell(text(t.Value("priority")))+" | "+
 				anchorLinks(nodes, list(t.Value("anchors")), "")+" |")
 		}
@@ -761,38 +761,38 @@ func taskIndex(project py.Dict, tasks []py.Dict) string {
 	trash := store.Dicts(list(project.Value("trash")))
 	if len(trash) > 0 {
 		lines = append(lines, "## Deleted", "", "Kept in the trash for 30 days and in project.json.", "")
-		sorted := append([]py.Dict(nil), trash...)
-		sort.SliceStable(sorted, func(i, j int) bool { return py.Str(sorted[i].Value("id")) < py.Str(sorted[j].Value("id")) })
+		sorted := append([]jsonval.Dict(nil), trash...)
+		sort.SliceStable(sorted, func(i, j int) bool { return jsonval.Str(sorted[i].Value("id")) < jsonval.Str(sorted[j].Value("id")) })
 		for _, t := range sorted {
-			lines = append(lines, "- `"+py.Str(t.Value("id"))+"` "+cell(t.Value("label"))+", deleted by "+
-				py.Str(or(t, "deleted_by", "?"))+" on "+date(t.Value("deleted_at")))
+			lines = append(lines, "- `"+jsonval.Str(t.Value("id"))+"` "+cell(t.Value("label"))+", deleted by "+
+				jsonval.Str(or(t, "deleted_by", "?"))+" on "+date(t.Value("deleted_at")))
 		}
 		lines = append(lines, "")
 	}
 	return finish(lines)
 }
 
-func taskFile(project py.Dict, task py.Dict) string {
+func taskFile(project jsonval.Dict, task jsonval.Dict) string {
 	nodes := index(list(project.Value("nodes")))
 	tasks := index(list(or(project, "tasks", []any{})))
-	id := py.Str(task.Value("id"))
-	lines := []string{"# " + py.Str(task.Value("label")), "", "`" + id + "` · **" + lookup(taskStatus, task.Value("status")) + "**", ""}
+	id := jsonval.Str(task.Value("id"))
+	lines := []string{"# " + jsonval.Str(task.Value("label")), "", "`" + id + "` · **" + lookup(taskStatus, task.Value("status")) + "**", ""}
 	labels := []string{}
 	for _, l := range list(task.Value("labels")) {
-		labels = append(labels, py.Str(l))
+		labels = append(labels, jsonval.Str(l))
 	}
 	accepted := ""
-	if py.Truthy(task.Value("accepted_by")) {
-		accepted = py.Str(task.Value("accepted_by")) + ", " + date(task.Value("accepted_at"))
+	if jsonval.Truthy(task.Value("accepted_by")) {
+		accepted = jsonval.Str(task.Value("accepted_by")) + ", " + date(task.Value("accepted_at"))
 	}
 	canceled := ""
-	if py.Truthy(task.Value("canceled_by")) {
-		canceled = py.Str(task.Value("canceled_by")) + ", " + date(task.Value("canceled_at"))
+	if jsonval.Truthy(task.Value("canceled_by")) {
+		canceled = jsonval.Str(task.Value("canceled_by")) + ", " + date(task.Value("canceled_at"))
 	}
 	// An estimate of 0 is a real estimate, so it is written as text and only a missing one is left out.
 	estimate := ""
 	if v := task.Value("estimate"); v != nil {
-		estimate = py.Str(v)
+		estimate = jsonval.Str(v)
 	}
 	facts := []struct {
 		name  string
@@ -803,7 +803,7 @@ func taskFile(project py.Dict, task py.Dict) string {
 			task.Value("milestone"))}, {"Labels", strings.Join(labels, ", ")},
 		{"Start", task.Value("start")}, {"Due", task.Value("due")}, {"Accepted", accepted}, {"Canceled", canceled}}
 	for _, f := range facts {
-		if py.Truthy(f.value) {
+		if jsonval.Truthy(f.value) {
 			lines = append(lines, "- "+f.name+": "+cell(f.value))
 		}
 	}
@@ -833,7 +833,7 @@ func taskFile(project py.Dict, task py.Dict) string {
 	if task.Value("no_code") == true {
 		lines = append(lines, "- Code: none (the task changes nothing in a repository)")
 	}
-	if py.Truthy(task.Value("duplicate_of")) {
+	if jsonval.Truthy(task.Value("duplicate_of")) {
 		lines = append(lines, "- Duplicate of: "+taskLinks([]any{task.Value("duplicate_of")}))
 	}
 	lines = append(lines, "")
@@ -846,7 +846,7 @@ func taskFile(project py.Dict, task py.Dict) string {
 		lines = append(lines, "## Steps", "")
 		for _, item := range checklist {
 			mark := " "
-			if py.Truthy(get(dict(item), "done")) {
+			if jsonval.Truthy(get(dict(item), "done")) {
 				mark = "x"
 			}
 			lines = append(lines, "- ["+mark+"] "+cell(get(dict(item), "text")))
@@ -861,7 +861,7 @@ func taskFile(project py.Dict, task py.Dict) string {
 		for _, c := range list(code.Value("commits")) {
 			lines = append(lines, "- commit "+cell(c))
 		}
-		if py.Truthy(code.Value("pull_request")) {
+		if jsonval.Truthy(code.Value("pull_request")) {
 			lines = append(lines, "- pull request "+cell(code.Value("pull_request")))
 		}
 		if b := block(code.Value("summary")); b != "" {
@@ -872,9 +872,9 @@ func taskFile(project py.Dict, task py.Dict) string {
 	if b := block(task.Value("review_feedback")); b != "" {
 		lines = append(lines, "## Requested changes", "", b, "")
 	}
-	var log []py.Dict
+	var log []jsonval.Dict
 	for _, e := range list(or(project, "history", []any{})) {
-		if py.Equal(get(dict(e), "task_id"), task.Value("id")) {
+		if jsonval.Equal(get(dict(e), "task_id"), task.Value("id")) {
 			log = append(log, dict(e))
 		}
 	}
@@ -887,50 +887,50 @@ func taskFile(project py.Dict, task py.Dict) string {
 	return finish(lines)
 }
 
-func logEntry(event py.Dict) []string {
-	head := "**" + date(event.Value("time")) + " · " + py.Str(or(event, "actor", "?")) + "**"
+func logEntry(event jsonval.Dict) []string {
+	head := "**" + date(event.Value("time")) + " · " + jsonval.Str(or(event, "actor", "?")) + "**"
 	kind := event.Value("event")
 	if kind == "task_comment" {
 		label := event.Value("kind")
-		if !py.Truthy(label) {
+		if !jsonval.Truthy(label) {
 			label = "comment"
 		}
-		extra := []string{py.Str(label)}
-		if py.Truthy(event.Value("minutes")) {
-			extra = append(extra, py.Str(event.Value("minutes"))+" min")
+		extra := []string{jsonval.Str(label)}
+		if jsonval.Truthy(event.Value("minutes")) {
+			extra = append(extra, jsonval.Str(event.Value("minutes"))+" min")
 		}
-		if py.Truthy(event.Value("reply_to")) {
-			extra = append(extra, "reply to "+py.Str(event.Value("reply_to")))
+		if jsonval.Truthy(event.Value("reply_to")) {
+			extra = append(extra, "reply to "+jsonval.Str(event.Value("reply_to")))
 		}
-		if py.Truthy(event.Value("edited_at")) {
+		if jsonval.Truthy(event.Value("edited_at")) {
 			extra = append(extra, "edited")
 		}
 		body := block(event.Value("comment"))
-		if py.Truthy(event.Value("deleted_at")) {
+		if jsonval.Truthy(event.Value("deleted_at")) {
 			body = "*(deleted)*"
 		}
-		return []string{head + " · " + strings.Join(extra, ", ") + " · `" + py.Str(or(event, "comment_id", "")) + "`", "", quote(body)}
+		return []string{head + " · " + strings.Join(extra, ", ") + " · `" + jsonval.Str(or(event, "comment_id", "")) + "`", "", quote(body)}
 	}
 	detail := lookup(eventText, kind)
-	if kind == "task_edited" && py.Truthy(event.Value("fields")) {
+	if kind == "task_edited" && jsonval.Truthy(event.Value("fields")) {
 		parts := []string{}
 		for _, f := range list(event.Value("fields")) {
-			parts = append(parts, py.Str(f))
+			parts = append(parts, jsonval.Str(f))
 		}
 		detail += " " + strings.Join(parts, ", ")
 	}
-	if (kind == "task_moved" || kind == "task_status") && py.Truthy(event.Value("status")) {
+	if (kind == "task_moved" || kind == "task_status") && jsonval.Truthy(event.Value("status")) {
 		detail += " to " + lookup(taskStatus, event.Value("status"))
 	}
-	if kind == "task_reopened" && py.Truthy(event.Value("after")) {
+	if kind == "task_reopened" && jsonval.Truthy(event.Value("after")) {
 		detail += " to " + lookup(taskStatus, event.Value("after"))
 	}
-	if kind == "task_canceled" && py.Truthy(event.Value("duplicate_of")) {
-		detail += " as a duplicate of `" + py.Str(event.Value("duplicate_of")) + "`"
+	if kind == "task_canceled" && jsonval.Truthy(event.Value("duplicate_of")) {
+		detail += " as a duplicate of `" + jsonval.Str(event.Value("duplicate_of")) + "`"
 	}
 	if kind == "task_checked" {
 		state := "not done"
-		if py.Truthy(event.Value("done")) {
+		if jsonval.Truthy(event.Value("done")) {
 			state = "done"
 		}
 		detail += " (" + state + "): " + cell(event.Value("text"))
@@ -941,8 +941,8 @@ func logEntry(event py.Dict) []string {
 			lines = append(lines, "", quote(b))
 		}
 	}
-	if kind == "task_agent_review" && py.Truthy(event.Value("verdict")) {
-		lines[0] += ": " + py.Str(event.Value("verdict"))
+	if kind == "task_agent_review" && jsonval.Truthy(event.Value("verdict")) {
+		lines[0] += ": " + jsonval.Str(event.Value("verdict"))
 	}
 	return lines
 }
@@ -965,18 +965,18 @@ func quote(t string) string {
 // --- the plan ------------------------------------------------------------------------------------------------------
 
 // cycleOf names the iteration of a task by its number and name, e.g. "3 (Launch)"; "" for a task without one.
-func cycleOf(project, task py.Dict) string {
+func cycleOf(project, task jsonval.Dict) string {
 	id := task.Value("cycle")
-	if !py.Truthy(id) {
+	if !jsonval.Truthy(id) {
 		return ""
 	}
 	c := node(index(list(project.Value("cycles"))), id)
 	if c == nil {
-		return py.Str(id)
+		return jsonval.Str(id)
 	}
-	name := py.Str(c.Value("number"))
-	if py.Truthy(c.Value("name")) {
-		name += " (" + py.Str(c.Value("name")) + ")"
+	name := jsonval.Str(c.Value("number"))
+	if jsonval.Truthy(c.Value("name")) {
+		name += " (" + jsonval.Str(c.Value("name")) + ")"
 	}
 	return name
 }
@@ -993,7 +993,7 @@ func counted(n int, one, many string) string {
 
 // planContents says what plan.md holds, for the README; "" when the project has no planning data, so the export of
 // a project that never planned has neither the file nor the line.
-func planContents(project py.Dict) string {
+func planContents(project jsonval.Dict) string {
 	var parts []string
 	if dict(project.Value("about")).Len() > 0 {
 		parts = append(parts, "the project's summary")
@@ -1015,7 +1015,7 @@ func planContents(project py.Dict) string {
 
 // planFile is plan.md: the about card, the status updates (newest first), the iterations and the milestones with the
 // number of their tasks. Saved views belong to the interface and stay in project.json only.
-func planFile(project py.Dict) string {
+func planFile(project jsonval.Dict) string {
 	if planContents(project) == "" {
 		return ""
 	}
@@ -1023,13 +1023,13 @@ func planFile(project py.Dict) string {
 	tasksIn := func(field string, id any) int {
 		n := 0
 		for _, t := range tasks {
-			if py.Equal(t.Value(field), id) {
+			if jsonval.Equal(t.Value(field), id) {
 				n++
 			}
 		}
 		return n
 	}
-	lines := []string{"# Plan of " + py.Str(project.Value("name")), ""}
+	lines := []string{"# Plan of " + jsonval.Str(project.Value("name")), ""}
 	if about := dict(project.Value("about")); about.Len() > 0 {
 		if b := block(about.Value("summary")); b != "" {
 			lines = append(lines, b, "")
@@ -1037,7 +1037,7 @@ func planFile(project py.Dict) string {
 		var facts []string
 		for _, f := range []struct{ name, field string }{{"Status", "status"}, {"Lead", "lead"}, {"Start", "start"},
 			{"Target", "target"}} {
-			if py.Truthy(about.Value(f.field)) {
+			if jsonval.Truthy(about.Value(f.field)) {
 				facts = append(facts, "- "+f.name+": "+cell(about.Value(f.field)))
 			}
 		}
@@ -1052,7 +1052,7 @@ func planFile(project py.Dict) string {
 		lines = append(lines, "## Status updates", "", "Newest first.", "")
 		for i := len(updates) - 1; i >= 0; i-- {
 			u := updates[i]
-			lines = append(lines, "**"+date(u.Value("time"))+" · "+py.Str(or(u, "author", "?"))+" · "+
+			lines = append(lines, "**"+date(u.Value("time"))+" · "+jsonval.Str(or(u, "author", "?"))+" · "+
 				lookup(healthText, u.Value("health"))+"**", "", quote(block(u.Value("text"))), "")
 		}
 	}
@@ -1078,27 +1078,27 @@ func planFile(project py.Dict) string {
 
 // --- history and drafts --------------------------------------------------------------------------------------------
 
-func history(data py.Dict) string {
+func history(data jsonval.Dict) string {
 	project := dict(data.Value("project"))
-	lines := []string{"# History of " + py.Str(project.Value("name")), "",
+	lines := []string{"# History of " + jsonval.Str(project.Value("name")), "",
 		"Every event of the project, oldest first. The task files show the log of each task in full.", ""}
 	for _, e := range list(or(project, "history", []any{})) {
 		event := dict(e)
 		kind := event.Value("event")
 		subject := event.Value("label")
 		for _, k := range []string{"task_id", "proposal_id"} {
-			if !py.Truthy(subject) {
+			if !jsonval.Truthy(subject) {
 				subject = event.Value(k)
 			}
 		}
-		if !py.Truthy(subject) {
+		if !jsonval.Truthy(subject) {
 			subject = ""
 		}
-		line := "- " + date(event.Value("time")) + " · r" + py.Str(event.Value("revision")) + " · " +
-			py.Str(or(event, "actor", "?")) + " · " + lookup(eventText, kind)
-		if py.Truthy(event.Value("task_id")) {
+		line := "- " + date(event.Value("time")) + " · r" + jsonval.Str(event.Value("revision")) + " · " +
+			jsonval.Str(or(event, "actor", "?")) + " · " + lookup(eventText, kind)
+		if jsonval.Truthy(event.Value("task_id")) {
 			line += " · [" + cell(subject) + "](tasks/" + fileID(event.Value("task_id")) + ".md)"
-		} else if py.Truthy(subject) {
+		} else if jsonval.Truthy(subject) {
 			line += " · " + cell(subject)
 		}
 		lines = append(lines, line)
@@ -1109,10 +1109,10 @@ func history(data py.Dict) string {
 			for _, c := range list(event.Value("changes")) {
 				ch := dict(c)
 				after := ch.Value("after")
-				if !py.Truthy(after) {
+				if !jsonval.Truthy(after) {
 					after = ch.Value("before")
 				}
-				lines = append(lines, "  - "+py.Str(or(ch, "kind", "element"))+" `"+py.Str(ch.Value("id"))+"` "+
+				lines = append(lines, "  - "+jsonval.Str(or(ch, "kind", "element"))+" `"+jsonval.Str(ch.Value("id"))+"` "+
 					cell(or(dict(after), "label", ""))+": "+changeKind(ch))
 			}
 		}
@@ -1127,16 +1127,16 @@ func history(data py.Dict) string {
 		}
 		title := cell(latest.Value("reason"))
 		if title == "" {
-			title = py.Str(draft.Value("id"))
+			title = jsonval.Str(draft.Value("id"))
 		}
 		lines = append(lines, "### "+title, "",
-			fmt.Sprintf("`%s` · **%s** · %d version(s) · by %s · updated %s", py.Str(draft.Value("id")),
-				py.Str(draft.Value("status")), len(versions), py.Str(or(latest, "author", "?")), date(draft.Value("updated"))), "")
+			fmt.Sprintf("`%s` · **%s** · %d version(s) · by %s · updated %s", jsonval.Str(draft.Value("id")),
+				jsonval.Str(draft.Value("status")), len(versions), jsonval.Str(or(latest, "author", "?")), date(draft.Value("updated"))), "")
 		for _, x := range list(draft.Value("decisions")) {
 			decision := dict(x)
-			line := "- version " + py.Str(decision.Value("number")) + ": " + py.Str(decision.Value("action")) + " by " +
-				py.Str(decision.Value("reviewer")) + ", " + date(decision.Value("at"))
-			if py.Truthy(decision.Value("feedback")) {
+			line := "- version " + jsonval.Str(decision.Value("number")) + ": " + jsonval.Str(decision.Value("action")) + " by " +
+				jsonval.Str(decision.Value("reviewer")) + ", " + date(decision.Value("at"))
+			if jsonval.Truthy(decision.Value("feedback")) {
 				line += ": " + cell(decision.Value("feedback"))
 			}
 			lines = append(lines, line)
@@ -1150,7 +1150,7 @@ func history(data py.Dict) string {
 		lines = append(lines, "## Questions to the owner", "")
 		for _, q := range questions {
 			item := dict(q)
-			lines = append(lines, "- **"+py.Str(or(item, "status", "?"))+"** · "+py.Str(or(item, "asked_by", "?"))+", "+
+			lines = append(lines, "- **"+jsonval.Str(or(item, "status", "?"))+"** · "+jsonval.Str(or(item, "asked_by", "?"))+", "+
 				date(item.Value("asked_at"))+": "+cell(item.Value("question")))
 			if block(item.Value("answer")) != "" {
 				lines = append(lines, "  - answer: "+cell(item.Value("answer")))

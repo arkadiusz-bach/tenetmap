@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-func shopModel(t *testing.T) py.Dict {
+func shopModel(t *testing.T) jsonval.Dict {
 	t.Helper()
 	raw, err := os.ReadFile("pattern/units-sklep-testowy.json")
 	if err != nil {
@@ -21,13 +21,13 @@ func shopModel(t *testing.T) py.Dict {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v.(py.Dict)
+	return v.(jsonval.Dict)
 }
 
 func indexOf(t *testing.T, list []any, id string) int {
 	t.Helper()
 	for i, item := range list {
-		if Str(item.(py.Dict), "id") == id {
+		if Str(item.(jsonval.Dict), "id") == id {
 			return i
 		}
 	}
@@ -38,7 +38,7 @@ func indexOf(t *testing.T, list []any, id string) int {
 func paths(problems []any) []string {
 	out := []string{}
 	for _, p := range problems {
-		out = append(out, Str(p.(py.Dict), "path"))
+		out = append(out, Str(p.(jsonval.Dict), "path"))
 	}
 	return out
 }
@@ -61,7 +61,7 @@ func TestModelsWithoutTheScenarioMapAreNotCheckedByItsRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if errs, warns := CheckUnitStyle(context.Background(), v.(py.Dict)); errs != nil || warns != nil {
+	if errs, warns := CheckUnitStyle(context.Background(), v.(jsonval.Dict)); errs != nil || warns != nil {
 		t.Fatalf("errors %s, warnings %s", JSON(errs), JSON(warns))
 	}
 }
@@ -70,13 +70,13 @@ func TestModelsWithoutTheScenarioMapAreNotCheckedByItsRules(t *testing.T) {
 func TestBrokenRulesOfTheSystemDiagramsNameTheirField(t *testing.T) {
 	type broken struct {
 		name, path string
-		change     func(m py.Dict, sc py.Dict, steps []py.Dict)
+		change     func(m jsonval.Dict, sc jsonval.Dict, steps []jsonval.Dict)
 	}
 	m0 := shopModel(t)
 	order := indexOf(t, List(m0, "scenarios"), "zamowienie")
 	api := indexOf(t, List(m0, "services"), "api")
 	client := indexOf(t, List(m0, "services"), "klient")
-	sc := "scenarios[" + py.Str(int64(order)) + "]"
+	sc := "scenarios[" + jsonval.Str(int64(order)) + "]"
 	firstAfter := -1
 	for j, st := range Dicts(List(Dicts(List(m0, "scenarios"))[order], "steps")) {
 		if firstAfter < 0 && Has(st, "after") {
@@ -84,70 +84,70 @@ func TestBrokenRulesOfTheSystemDiagramsNameTheirField(t *testing.T) {
 		}
 	}
 	cases := []broken{
-		{"a step to a missing element", sc + ".steps[2].b", func(_ py.Dict, _ py.Dict, s []py.Dict) { s[2].Set("b", "api/nie-ma") }},
-		{"a step to a system", sc + ".steps[2].a", func(_ py.Dict, _ py.Dict, s []py.Dict) { s[2].Set("a", "sklep") }},
-		{"a bad step kind", sc + ".steps[3].k", func(_ py.Dict, _ py.Dict, s []py.Dict) { s[3].Set("k", "request") }},
-		{"a step without a label", sc + ".steps[3].l", func(_ py.Dict, _ py.Dict, s []py.Dict) { s[3].Set("l", "") }},
-		{"code missing at an end", sc + ".steps[4].bf", func(_ py.Dict, _ py.Dict, s []py.Dict) {
+		{"a step to a missing element", sc + ".steps[2].b", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) { s[2].Set("b", "api/nie-ma") }},
+		{"a step to a system", sc + ".steps[2].a", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) { s[2].Set("a", "sklep") }},
+		{"a bad step kind", sc + ".steps[3].k", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) { s[3].Set("k", "request") }},
+		{"a step without a label", sc + ".steps[3].l", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) { s[3].Set("l", "") }},
+		{"code missing at an end", sc + ".steps[4].bf", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) {
 			s[4].Set("b", "api/zam-svc")
 			s[4].Set("bf", "OrderService.Nope")
 		}},
-		{"a frame out of the steps", sc + ".frames[0]", func(_ py.Dict, sc py.Dict, s []py.Dict) {
+		{"a frame out of the steps", sc + ".frames[0]", func(_ jsonval.Dict, sc jsonval.Dict, s []jsonval.Dict) {
 			Dicts(List(sc, "frames"))[0].Set("b", int64(len(s)+1))
 		}},
-		{"a frame backwards", sc + ".frames[0]", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
+		{"a frame backwards", sc + ".frames[0]", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
 			f := Dicts(List(sc, "frames"))[0]
 			f.Set("a", int64(9))
 			f.Set("b", int64(3))
 		}},
-		{"a bad frame kind", sc + ".frames[0].t", func(_ py.Dict, sc py.Dict, _ []py.Dict) { Dicts(List(sc, "frames"))[0].Set("t", "loop") }},
-		{"a variant without a main path", sc + ".steps", func(_ py.Dict, _ py.Dict, s []py.Dict) {
+		{"a bad frame kind", sc + ".frames[0].t", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) { Dicts(List(sc, "frames"))[0].Set("t", "loop") }},
+		{"a variant without a main path", sc + ".steps", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) {
 			for _, st := range s {
 				if Str(st, "err") == "" {
 					st.Set("err", "Wszystko")
 				}
 			}
 		}},
-		{"a branch after a step the main path lacks", sc + ".steps[" + py.Str(int64(firstAfter)) + "].after", func(_ py.Dict, _ py.Dict, s []py.Dict) {
+		{"a branch after a step the main path lacks", sc + ".steps[" + jsonval.Str(int64(firstAfter)) + "].after", func(_ jsonval.Dict, _ jsonval.Dict, s []jsonval.Dict) {
 			for _, st := range s {
 				if Has(st, "after") {
 					st.Set("after", int64(500))
 				}
 			}
 		}},
-		{"logic without steps", sc + ".logic", func(_ py.Dict, sc py.Dict, _ []py.Dict) { sc.Set("steps", []any{}) }},
-		{"logic calling a missing method", sc + ".logic.nodes[2].to", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
-			Dicts(List(sc.Value("logic").(py.Dict), "nodes"))[2].Set("to", "OrderService.Nope")
+		{"logic without steps", sc + ".logic", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) { sc.Set("steps", []any{}) }},
+		{"logic calling a missing method", sc + ".logic.nodes[2].to", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(sc.Value("logic").(jsonval.Dict), "nodes"))[2].Set("to", "OrderService.Nope")
 		}},
-		{"logic calling missing code", sc + ".logic.nodes[2].to", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
-			Dicts(List(sc.Value("logic").(py.Dict), "nodes"))[2].Set("to", "Nope.Create")
+		{"logic calling missing code", sc + ".logic.nodes[2].to", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(sc.Value("logic").(jsonval.Dict), "nodes"))[2].Set("to", "Nope.Create")
 		}},
-		{"a lane of a missing element", sc + ".logic.lanes[0].el", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
-			Dicts(List(sc.Value("logic").(py.Dict), "lanes"))[0].Set("el", "api/nie-ma")
+		{"a lane of a missing element", sc + ".logic.lanes[0].el", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(sc.Value("logic").(jsonval.Dict), "lanes"))[0].Set("el", "api/nie-ma")
 		}},
-		{"a node in a missing lane", sc + ".logic.nodes[0].in", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
-			Dicts(List(sc.Value("logic").(py.Dict), "nodes"))[0].Set("in", "zz")
+		{"a node in a missing lane", sc + ".logic.nodes[0].in", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(sc.Value("logic").(jsonval.Dict), "nodes"))[0].Set("in", "zz")
 		}},
-		{"a node naming a missing step", sc + ".logic.nodes[0].s", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
-			Dicts(List(sc.Value("logic").(py.Dict), "nodes"))[0].Set("s", []any{int64(999)})
+		{"a node naming a missing step", sc + ".logic.nodes[0].s", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(sc.Value("logic").(jsonval.Dict), "nodes"))[0].Set("s", []any{int64(999)})
 		}},
-		{"a node of a bad kind", sc + ".logic.nodes[0].t", func(_ py.Dict, sc py.Dict, _ []py.Dict) {
-			Dicts(List(sc.Value("logic").(py.Dict), "nodes"))[0].Set("t", "while")
+		{"a node of a bad kind", sc + ".logic.nodes[0].t", func(_ jsonval.Dict, sc jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(sc.Value("logic").(jsonval.Dict), "nodes"))[0].Set("t", "while")
 		}},
-		{"a component without a container", "services[" + py.Str(int64(client)) + "].parts", func(m py.Dict, _ py.Dict, _ []py.Dict) {
-			Dicts(List(m, "services"))[client].Set("parts", []any{py.NewDict("id", "x", "n", "X", "k", "comp", "d", "X.")})
+		{"a component without a container", "services[" + jsonval.Str(int64(client)) + "].parts", func(m jsonval.Dict, _ jsonval.Dict, _ []jsonval.Dict) {
+			Dicts(List(m, "services"))[client].Set("parts", []any{jsonval.NewDict("id", "x", "n", "X", "k", "comp", "d", "X.")})
 		}},
-		{"a container in a missing system", "services[" + py.Str(int64(api)) + "].sys", func(m py.Dict, _ py.Dict, _ []py.Dict) {
+		{"a container in a missing system", "services[" + jsonval.Str(int64(api)) + "].sys", func(m jsonval.Dict, _ jsonval.Dict, _ []jsonval.Dict) {
 			Dicts(List(m, "services"))[api].Set("sys", "nie-ma")
 		}},
-		{"a hierarchy cycle: a service with the id of its system", "services[" + py.Str(int64(api)) + "].id", func(m py.Dict, _ py.Dict, _ []py.Dict) {
+		{"a hierarchy cycle: a service with the id of its system", "services[" + jsonval.Str(int64(api)) + "].id", func(m jsonval.Dict, _ jsonval.Dict, _ []jsonval.Dict) {
 			Dicts(List(m, "services"))[api].Set("id", "sklep")
 		}},
-		{"a part twice in a container", "services[" + py.Str(int64(api)) + "].parts[1].id", func(m py.Dict, _ py.Dict, _ []py.Dict) {
+		{"a part twice in a container", "services[" + jsonval.Str(int64(api)) + "].parts[1].id", func(m jsonval.Dict, _ jsonval.Dict, _ []jsonval.Dict) {
 			parts := Dicts(List(Dicts(List(m, "services"))[api], "parts"))
 			parts[1].Set("id", Str(parts[0], "id"))
 		}},
-		{"a bad C4 role", "services[" + py.Str(int64(api)) + "].c4", func(m py.Dict, _ py.Dict, _ []py.Dict) {
+		{"a bad C4 role", "services[" + jsonval.Str(int64(api)) + "].c4", func(m jsonval.Dict, _ jsonval.Dict, _ []jsonval.Dict) {
 			Dicts(List(m, "services"))[api].Set("c4", "container")
 		}},
 	}
@@ -175,8 +175,8 @@ func TestPlacesAndMissingDescriptionsAreWarnings(t *testing.T) {
 	service.Set("w", int64(260))
 	service.Set("d", "")
 	errs, warns := CheckUnitStyle(context.Background(), m)
-	want := []string{"services[" + py.Str(int64(api)) + "].d", "services[" + py.Str(int64(api)) + "].x",
-		"services[" + py.Str(int64(api)) + "].w"}
+	want := []string{"services[" + jsonval.Str(int64(api)) + "].d", "services[" + jsonval.Str(int64(api)) + "].x",
+		"services[" + jsonval.Str(int64(api)) + "].w"}
 	if len(errs) > 0 || strings.Join(paths(warns), " ") != strings.Join(want, " ") {
 		t.Fatalf("errors %v, warnings %v", errs, paths(warns))
 	}
@@ -195,7 +195,7 @@ func TestRulesOfTheSystemDiagramsSpeakBothLanguages(t *testing.T) {
 	if len(en) != 1 || len(pl) != 1 {
 		t.Fatalf("en %v pl %v", en, pl)
 	}
-	enText, plText := Str(en[0].(py.Dict), "message"), Str(pl[0].(py.Dict), "message")
+	enText, plText := Str(en[0].(jsonval.Dict), "message"), Str(pl[0].(jsonval.Dict), "message")
 	if !strings.Contains(enText, "it must be call, ret, async or self") || enText == plText ||
 		!strings.Contains(plText, "request") {
 		t.Fatalf("en %q pl %q", enText, plText)
@@ -258,7 +258,7 @@ func TestThePatternNeedsNoProjectInTheDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	example := out.Value("example").(py.Dict)
+	example := out.Value("example").(jsonval.Dict)
 	if len(List(example, "services")) == 0 || len(List(example, "scenarios")) != 1 || out.Value("schema") == nil {
 		t.Fatalf("the example: %s", JSON(out))
 	}

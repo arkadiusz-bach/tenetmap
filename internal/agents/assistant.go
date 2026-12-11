@@ -22,8 +22,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -64,8 +64,8 @@ var (
 func AssistantCommand(provider, binary, url, token, work string, model any) ([]string, []string, error) {
 	if provider == "Claude" {
 		config := filepath.Join(work, "mcp.json")
-		text := ojson.Dumps(py.NewDict("mcpServers", py.NewDict("tenetmap", py.NewDict("type", "http", "url", url+"/mcp",
-			"headers", py.NewDict("Authorization", "Bearer "+token)))), -1)
+		text := ojson.Dumps(jsonval.NewDict("mcpServers", jsonval.NewDict("tenetmap", jsonval.NewDict("type", "http", "url", url+"/mcp",
+			"headers", jsonval.NewDict("Authorization", "Bearer "+token)))), -1)
 		f, err := os.OpenFile(config, os.O_WRONLY|os.O_CREATE, 0o600)
 		if err != nil {
 			return nil, nil, err
@@ -81,8 +81,8 @@ func AssistantCommand(provider, binary, url, token, work string, model any) ([]s
 			"--strict-mcp-config", "--mcp-config", config, "--tools", "",
 			"--allowedTools", "mcp__tenetmap", "--append-system-prompt", assistantPrompt,
 			"--no-session-persistence"}
-		if py.Truthy(model) {
-			cmd = append(cmd, "--model", py.Str(model))
+		if jsonval.Truthy(model) {
+			cmd = append(cmd, "--model", jsonval.Str(model))
 		}
 		return cmd, nil, nil
 	}
@@ -90,8 +90,8 @@ func AssistantCommand(provider, binary, url, token, work string, model any) ([]s
 		"-s", "read-only", "-c", "features.shell_tool=false", "-c", `approval_policy="never"`,
 		"-c", `mcp_servers.tenetmap.url="` + url + `/mcp"`,
 		"-c", `mcp_servers.tenetmap.bearer_token_env_var="TENETMAP_PANEL_TOKEN"`}
-	if py.Truthy(model) {
-		cmd = append(cmd, "-m", py.Str(model))
+	if jsonval.Truthy(model) {
+		cmd = append(cmd, "-m", jsonval.Str(model))
 	}
 	return append(cmd, "-"), []string{"TENETMAP_PANEL_TOKEN=" + token}, nil
 }
@@ -101,15 +101,15 @@ type broken struct{ what string }
 
 func (b broken) Error() string { return b.what }
 
-func must(v any) py.Dict {
-	d, ok := v.(py.Dict)
+func must(v any) jsonval.Dict {
+	d, ok := v.(jsonval.Dict)
 	if !ok {
 		panic(broken{"'" + typeName(v) + "' object has no attribute 'get'"})
 	}
 	return d
 }
 
-func getOr(d py.Dict, key string, def any) any {
+func getOr(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
@@ -129,8 +129,8 @@ func iterate(v any) []any {
 	switch t := v.(type) {
 	case []any:
 		return t
-	case py.Dict:
-		return py.Strings(t.Keys())
+	case jsonval.Dict:
+		return jsonval.Strings(t.Keys())
 	case string:
 		out := []any{}
 		for _, r := range t {
@@ -151,7 +151,7 @@ func toolName(name string) string {
 }
 
 // ResultIDs are the ID of a draft or task an MCP tool result created.
-func ResultIDs(text any) py.Dict {
+func ResultIDs(text any) jsonval.Dict {
 	out := ojson.NewObject()
 	s, ok := text.(string)
 	if !ok {
@@ -162,15 +162,15 @@ func ResultIDs(text any) py.Dict {
 	if err != nil || data == nil {
 		return out
 	}
-	if data.Value("version") != nil && py.Truthy(data.Value("id")) && py.Truthy(data.Value("project_id")) {
-		return py.NewDict("draft", data.Value("id"), "version", data.Value("version"))
+	if data.Value("version") != nil && jsonval.Truthy(data.Value("id")) && jsonval.Truthy(data.Value("project_id")) {
+		return jsonval.NewDict("draft", data.Value("id"), "version", data.Value("version"))
 	}
 	task := data
 	if t := dict(data.Value("task")); t != nil {
 		task = t
 	}
-	if _, anchors := task.Get("anchors"); py.Truthy(task.Value("id")) && py.Truthy(task.Value("status")) && anchors {
-		return py.NewDict("task", task.Value("id"), "title", or(task.Value("title"), task.Value("label")))
+	if _, anchors := task.Get("anchors"); jsonval.Truthy(task.Value("id")) && jsonval.Truthy(task.Value("status")) && anchors {
+		return jsonval.NewDict("task", task.Value("id"), "title", or(task.Value("title"), task.Value("label")))
 	}
 	return out
 }
@@ -191,7 +191,7 @@ func textOf(content any) string {
 	return ""
 }
 
-func merge(event py.Dict, extra py.Dict) {
+func merge(event jsonval.Dict, extra jsonval.Dict) {
 	for _, k := range extra.Keys() {
 		event.Set(k, extra.Value(k))
 	}
@@ -209,7 +209,7 @@ func recoverBroken(events *[]any, err *error) {
 
 // ParseClaude turns one stream-json line of Claude Code into panel events. pending keeps the names of the tools
 // whose results have not come yet.
-func ParseClaude(ctx context.Context, line string, pending py.Dict) (events []any, err error) {
+func ParseClaude(ctx context.Context, line string, pending jsonval.Dict) (events []any, err error) {
 	defer recoverBroken(&events, &err)
 	value, err := ojson.LoadsPy([]byte(line))
 	if err != nil {
@@ -223,13 +223,13 @@ func ParseClaude(ctx context.Context, line string, pending py.Dict) (events []an
 			part := must(p)
 			switch part.Value("type") {
 			case "text":
-				if text := mustString(getOr(part, "text", "")); py.Strip(text) != "" {
-					events = append(events, py.NewDict("kind", "text", "text", part.Value("text")))
+				if text := mustString(getOr(part, "text", "")); jsonval.Strip(text) != "" {
+					events = append(events, jsonval.NewDict("kind", "text", "text", part.Value("text")))
 				}
 			case "tool_use":
 				name := toolName(mustString(getOr(part, "name", "")))
-				pending.Set(py.Str(part.Value("id")), name)
-				events = append(events, py.NewDict("kind", "tool", "tool", name, "input", or(part.Value("input"), ojson.NewObject())))
+				pending.Set(jsonval.Str(part.Value("id")), name)
+				events = append(events, jsonval.NewDict("kind", "tool", "tool", name, "input", or(part.Value("input"), ojson.NewObject())))
 			}
 		}
 	case "user":
@@ -239,19 +239,19 @@ func ParseClaude(ctx context.Context, line string, pending py.Dict) (events []an
 				continue
 			}
 			text := textOf(part.Value("content"))
-			id := py.Str(part.Value("tool_use_id"))
+			id := jsonval.Str(part.Value("tool_use_id"))
 			tool := getOr(pending, id, "")
 			pending.Delete(id)
-			event := py.NewDict("kind", "tool_result", "tool", tool, "ok", !py.Truthy(part.Value("is_error")))
+			event := jsonval.NewDict("kind", "tool_result", "tool", tool, "ok", !jsonval.Truthy(part.Value("is_error")))
 			if event.Value("ok") == true {
 				merge(event, ResultIDs(text))
 			} else {
-				event.Set("error", py.Slice(text, 0, 300))
+				event.Set("error", jsonval.Slice(text, 0, 300))
 			}
 			events = append(events, event)
 		}
 	case "result":
-		done := py.NewDict("kind", "done", "ok", !py.Truthy(msg.Value("is_error")), "text", or(msg.Value("result"), ""))
+		done := jsonval.NewDict("kind", "done", "ok", !jsonval.Truthy(msg.Value("is_error")), "text", or(msg.Value("result"), ""))
 		usage := ojson.NewObject()
 		reported := must(or(msg.Value("usage"), ojson.NewObject()))
 		for _, k := range reported.Keys() {
@@ -272,7 +272,7 @@ func ParseClaude(ctx context.Context, line string, pending py.Dict) (events []an
 }
 
 // ParseCodex turns one `codex exec --json` line into panel events.
-func ParseCodex(ctx context.Context, line string, pending py.Dict) (events []any, err error) {
+func ParseCodex(ctx context.Context, line string, pending jsonval.Dict) (events []any, err error) {
 	defer recoverBroken(&events, &err)
 	value, err := ojson.LoadsPy([]byte(line))
 	if err != nil {
@@ -286,49 +286,49 @@ func ParseCodex(ctx context.Context, line string, pending py.Dict) (events []any
 	case item.Value("type") == "mcp_tool_call":
 		tool := toolName(mustString(getOr(item, "tool", "")))
 		if kind == "item.started" {
-			events = append(events, py.NewDict("kind", "tool", "tool", tool, "input", or(item.Value("arguments"), ojson.NewObject())))
+			events = append(events, jsonval.NewDict("kind", "tool", "tool", tool, "input", or(item.Value("arguments"), ojson.NewObject())))
 		} else if kind == "item.completed" {
 			result := or(item.Value("result"), ojson.NewObject())
 			text := ""
 			if d := dict(result); d != nil {
 				text = textOf(d.Value("content"))
 			}
-			ok := item.Value("status") != "failed" && !py.Truthy(item.Value("error"))
-			event := py.NewDict("kind", "tool_result", "tool", tool, "ok", ok)
+			ok := item.Value("status") != "failed" && !jsonval.Truthy(item.Value("error"))
+			event := jsonval.NewDict("kind", "tool_result", "tool", tool, "ok", ok)
 			if ok {
 				merge(event, ResultIDs(text))
 			} else {
-				event.Set("error", py.Slice(py.Str(or(item.Value("error"), text)), 0, 300))
+				event.Set("error", jsonval.Slice(jsonval.Str(or(item.Value("error"), text)), 0, 300))
 			}
 			events = append(events, event)
 		}
 	case item.Value("type") == "agent_message" && kind == "item.completed":
 		text := getOr(item, "text", "")
 		pending.Set("last", text)
-		events = append(events, py.NewDict("kind", "text", "text", text))
+		events = append(events, jsonval.NewDict("kind", "text", "text", text))
 	case kind == "turn.completed":
-		done := py.NewDict("kind", "done", "ok", true, "text", "")
+		done := jsonval.NewDict("kind", "done", "ok", true, "text", "")
 		if usage := dict(msg.Value("usage")); usage != nil {
 			done.Set("usage", usage)
 		}
 		events = append(events, done)
 	case kind == "error":
 		// Codex reports retries as errors too; only turn.failed ends the turn.
-		pending.Set("error", py.Str(or(msg.Value("message"), "")))
+		pending.Set("error", jsonval.Str(or(msg.Value("message"), "")))
 	case kind == "turn.failed":
 		var text any
 		if e := dict(or(msg.Value("error"), ojson.NewObject())); e != nil {
 			text = e.Value("message")
 		}
-		events = append(events, py.NewDict("kind", "done", "ok", false,
-			"text", py.Str(or(or(text, pending.Value("error")), i18n.T(ctx, "Codex stopped working.")))))
+		events = append(events, jsonval.NewDict("kind", "done", "ok", false,
+			"text", jsonval.Str(or(or(text, pending.Value("error")), i18n.T(ctx, "Codex stopped working.")))))
 	}
 	return events, nil
 }
 
 // AssistantInput is what the assistant reads: the context in the app, the last turns of the conversation and the
 // owner's new message.
-func AssistantInput(data, project py.Dict) string {
+func AssistantInput(data, project jsonval.Dict) string {
 	var lines []string
 	conversation, _ := or(data.Value("conversation"), []any{}).([]any)
 	if len(conversation) > 12 {
@@ -336,16 +336,16 @@ func AssistantInput(data, project py.Dict) string {
 	}
 	for _, t := range conversation {
 		turn := dict(t)
-		if turn == nil || !py.Truthy(turn.Value("text")) {
+		if turn == nil || !jsonval.Truthy(turn.Value("text")) {
 			continue
 		}
 		who := "Assistant"
 		if turn.Value("role") == "user" {
 			who = "User"
 		}
-		lines = append(lines, who+": "+py.Slice(py.Str(turn.Value("text")), 0, 4000))
+		lines = append(lines, who+": "+jsonval.Slice(jsonval.Str(turn.Value("text")), 0, 4000))
 	}
-	context := py.NewDict("project_id", project.Value("id"), "project_name", project.Value("name"),
+	context := jsonval.NewDict("project_id", project.Value("id"), "project_name", project.Value("name"),
 		"revision", project.Value("revision"), "selected_element", data.Value("selected"),
 		"open_level", data.Value("parent_id"))
 	if task, ok := data.Value("task").(string); ok && ConversationID.MatchString(task) {
@@ -355,7 +355,7 @@ func AssistantInput(data, project py.Dict) string {
 	if len(lines) > 0 {
 		parts = append(parts, "The conversation so far:\n"+strings.Join(lines, "\n"))
 	}
-	parts = append(parts, "The user's new message:\n"+py.Strip(py.Str(data.Value("message"))))
+	parts = append(parts, "The user's new message:\n"+jsonval.Strip(jsonval.Str(data.Value("message"))))
 	return strings.Join(parts, "\n\n")
 }
 
@@ -367,11 +367,11 @@ func finish(run *assistantRun, state string, text *string) {
 	}
 	run.state = state
 	if text != nil {
-		run.events = append(run.events, py.NewDict("kind", "done", "ok", state == "done", "text", *text))
+		run.events = append(run.events, jsonval.NewDict("kind", "done", "ok", state == "done", "text", *text))
 	}
 }
 
-type parser func(ctx context.Context, line string, pending py.Dict) ([]any, error)
+type parser func(ctx context.Context, line string, pending jsonval.Dict) ([]any, error)
 
 func drive(ctx context.Context, run *assistantRun, cmd []string, env []string, prompt, work string, parse parser) {
 	defer os.RemoveAll(work)
@@ -411,19 +411,19 @@ func drive(ctx context.Context, run *assistantRun, cmd []string, env []string, p
 	reader := bufio.NewReader(stdout)
 	for {
 		line, readErr := reader.ReadString('\n')
-		if py.Strip(line) != "" {
+		if jsonval.Strip(line) != "" {
 			if events, err := parse(ctx, line, pending); err == nil {
 				runsLock.Lock()
 				for _, e := range events {
 					if run.state != "running" {
 						break
 					}
-					event := e.(py.Dict)
+					event := e.(jsonval.Dict)
 					if event.Value("kind") == "done" {
-						if !py.Truthy(event.Value("text")) && py.Truthy(pending.Value("last")) {
+						if !jsonval.Truthy(event.Value("text")) && jsonval.Truthy(pending.Value("last")) {
 							event.Set("text", pending.Value("last"))
 						}
-						if py.Truthy(event.Value("ok")) {
+						if jsonval.Truthy(event.Value("ok")) {
 							run.state = "done"
 						} else {
 							run.state = "failed"
@@ -449,12 +449,12 @@ func drive(ctx context.Context, run *assistantRun, cmd []string, env []string, p
 		} else if errors.As(waitErr, &exit) {
 			code = -signalOf(exit)
 		}
-		lines := splitLines(py.Strip(errText.String()))
+		lines := splitLines(jsonval.Strip(errText.String()))
 		detail := ""
 		if len(lines) > 0 {
-			detail = py.Slice(lines[len(lines)-1], 0, 200)
+			detail = jsonval.Slice(lines[len(lines)-1], 0, 200)
 		}
-		text := py.Strip(i18n.T(ctx, "{provider} exited with code {code}.", i18n.P{"provider": run.provider, "code": code}) +
+		text := jsonval.Strip(i18n.T(ctx, "{provider} exited with code {code}.", i18n.P{"provider": run.provider, "code": code}) +
 			" " + detail)
 		finish(run, "failed", &text)
 	} else {
@@ -462,7 +462,7 @@ func drive(ctx context.Context, run *assistantRun, cmd []string, env []string, p
 		finish(run, "done", &empty)
 	}
 	runsLock.Lock()
-	record := py.NewDict("id", run.id, "project_id", run.projectID, "provider", run.provider, "model", run.model,
+	record := jsonval.NewDict("id", run.id, "project_id", run.projectID, "provider", run.provider, "model", run.model,
 		"message", run.message, "started_at", run.startedAt, "state", run.state, "conversation_id", run.conversationID)
 	events := append([]any(nil), run.events...)
 	runsLock.Unlock()
@@ -476,20 +476,20 @@ func signedIn(ctx context.Context, provider string) bool {
 	for _, item := range Status(ctx).List("providers") {
 		d := dict(item)
 		if d.Value("panel") == provider {
-			return py.Truthy(dict(d.Value("subscription")).Value("signed_in")) || py.Truthy(dict(d.Value("api_key")).Value("set"))
+			return jsonval.Truthy(dict(d.Value("subscription")).Value("signed_in")) || jsonval.Truthy(dict(d.Value("api_key")).Value("set"))
 		}
 	}
 	return false
 }
 
 // StartAssistant starts a run of the assistant in the background and returns its first view.
-func StartAssistant(ctx context.Context, data py.Dict, url, token string) (py.Dict, error) {
+func StartAssistant(ctx context.Context, data jsonval.Dict, url, token string) (jsonval.Dict, error) {
 	provider, _ := data.Value("provider").(string)
 	if provider != "Claude" && provider != "Codex" {
 		return nil, apperr.Invalidf(i18n.T(ctx, "The assistant works with Claude or Codex. The local demo only prepares drafts."))
 	}
-	message := py.Strip(py.Str(or(data.Value("message"), "")))
-	if message == "" || py.Len(message) > 8000 {
+	message := jsonval.Strip(jsonval.Str(or(data.Value("message"), "")))
+	if message == "" || jsonval.Len(message) > 8000 {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Write a message of up to 8000 characters."))
 	}
 	binary := which(programs[provider])
@@ -505,9 +505,9 @@ func StartAssistant(ctx context.Context, data py.Dict, url, token string) (py.Di
 	if err != nil {
 		return nil, err
 	}
-	var project py.Dict
+	var project jsonval.Dict
 	for _, p := range projects {
-		if py.Equal(p.Value("id"), data.Value("project_id")) {
+		if jsonval.Equal(p.Value("id"), data.Value("project_id")) {
 			project = p
 			break
 		}
@@ -516,11 +516,11 @@ func StartAssistant(ctx context.Context, data py.Dict, url, token string) (py.Di
 		return nil, apperr.Invalidf(i18n.T(ctx, "The project was not found."))
 	}
 	conversationID := or(data.Value("conversation_id"), nil)
-	if conversationID != nil && !ConversationID.MatchString(py.Str(conversationID)) {
+	if conversationID != nil && !ConversationID.MatchString(jsonval.Str(conversationID)) {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Invalid conversation ID."))
 	}
 	model := or(data.Value("model"), nil)
-	if model != nil && !ModelID.MatchString(py.Str(model)) {
+	if model != nil && !ModelID.MatchString(jsonval.Str(model)) {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Invalid model name."))
 	}
 	work, err := os.MkdirTemp("", "tenetmap-assistant-")
@@ -532,7 +532,7 @@ func StartAssistant(ctx context.Context, data py.Dict, url, token string) (py.Di
 		os.RemoveAll(work)
 		return nil, err
 	}
-	run := &assistantRun{id: store.UUIDHex()[:12], provider: provider, projectID: py.Str(project.Value("id")),
+	run := &assistantRun{id: store.UUIDHex()[:12], provider: provider, projectID: jsonval.Str(project.Value("id")),
 		state: "running", model: model, conversationID: conversationID, message: message, events: []any{},
 		startedAt: time.Now().Unix()}
 	runsLock.Lock()
@@ -555,7 +555,7 @@ func StartAssistant(ctx context.Context, data py.Dict, url, token string) (py.Di
 
 // RunView is the state of a run with its events from after on (Python slicing: a negative after counts from the
 // end).
-func RunView(ctx context.Context, runID any, after any) (py.Dict, error) {
+func RunView(ctx context.Context, runID any, after any) (jsonval.Dict, error) {
 	runsLock.Lock()
 	defer runsLock.Unlock()
 	id, _ := runID.(string)
@@ -576,12 +576,12 @@ func RunView(ctx context.Context, runID any, after any) (py.Dict, error) {
 	}
 	from = min(from, n)
 	events := append([]any{}, run.events[from:]...)
-	return py.NewDict("id", run.id, "provider", run.provider, "state", run.state, "events", events, "total", n,
+	return jsonval.NewDict("id", run.id, "provider", run.provider, "state", run.state, "events", events, "total", n,
 		"started_at", run.startedAt), nil
 }
 
 // CancelAssistant stops a run.
-func CancelAssistant(ctx context.Context, runID any) (py.Dict, error) {
+func CancelAssistant(ctx context.Context, runID any) (jsonval.Dict, error) {
 	runsLock.Lock()
 	id, _ := runID.(string)
 	run := runs[id]
@@ -592,7 +592,7 @@ func CancelAssistant(ctx context.Context, runID any) (py.Dict, error) {
 	var proc *exec.Cmd
 	if run.state == "running" {
 		run.state = "cancelled"
-		run.events = append(run.events, py.NewDict("kind", "done", "ok", false, "text", i18n.T(ctx, "Stopped at your request.")))
+		run.events = append(run.events, jsonval.NewDict("kind", "done", "ok", false, "text", i18n.T(ctx, "Stopped at your request.")))
 		proc = run.proc
 	}
 	runsLock.Unlock()
@@ -603,8 +603,8 @@ func CancelAssistant(ctx context.Context, runID any) (py.Dict, error) {
 }
 
 // ConversationView is the whole panel conversation: stored runs plus the ones still running in memory.
-func ConversationView(ctx context.Context, conversationID any) (py.Dict, error) {
-	id := py.Str(or(conversationID, ""))
+func ConversationView(ctx context.Context, conversationID any) (jsonval.Dict, error) {
+	id := jsonval.Str(or(conversationID, ""))
 	if !ConversationID.MatchString(id) {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Invalid conversation ID."))
 	}
@@ -612,10 +612,10 @@ func ConversationView(ctx context.Context, conversationID any) (py.Dict, error) 
 	if err != nil {
 		return nil, err
 	}
-	var list []py.Dict
+	var list []jsonval.Dict
 	seen := map[string]bool{}
 	for _, r := range stored {
-		key := py.Str(r.Value("id"))
+		key := jsonval.Str(r.Value("id"))
 		if !seen[key] {
 			seen[key] = true
 			list = append(list, r)
@@ -624,13 +624,13 @@ func ConversationView(ctx context.Context, conversationID any) (py.Dict, error) 
 	runsLock.Lock()
 	var live []*assistantRun
 	for _, run := range runs {
-		if py.Equal(run.conversationID, conversationID) && !seen[run.id] {
+		if jsonval.Equal(run.conversationID, conversationID) && !seen[run.id] {
 			live = append(live, run)
 		}
 	}
 	sort.Slice(live, func(i, j int) bool { return live[i].id < live[j].id })
 	for _, run := range live {
-		list = append(list, py.NewDict("id", run.id, "provider", run.provider, "model", run.model,
+		list = append(list, jsonval.NewDict("id", run.id, "provider", run.provider, "model", run.model,
 			"message", run.message, "state", run.state, "started_at", run.startedAt,
 			"events", append([]any{}, run.events...)))
 	}
@@ -640,7 +640,7 @@ func ConversationView(ctx context.Context, conversationID any) (py.Dict, error) 
 	for i, r := range list {
 		out[i] = r
 	}
-	return py.NewDict("id", conversationID, "runs", out), nil
+	return jsonval.NewDict("id", conversationID, "runs", out), nil
 }
 
 // signalOf is the number of the signal that stopped a program; Python reports it as a negative exit code.

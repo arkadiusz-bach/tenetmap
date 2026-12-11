@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -33,10 +33,10 @@ func planBlock(ctx context.Context, projectID string) (string, error) {
 // planMarkdown is the plan block: a line for the current iteration, one for the next milestone and one for the latest
 // status update, each only when the plan has it, under a "## Plan" heading; "" without any of them. Every name and
 // text is put on one line and cut to the length the app allows for it, so the block stays small.
-func planMarkdown(ctx context.Context, plan py.Dict) string {
+func planMarkdown(ctx context.Context, plan jsonval.Dict) string {
 	var lines []string
-	if cycle, ok := plan.Value("current_cycle").(py.Dict); ok {
-		days, _ := py.Int(cycle.Value("days_left")) // the app checks a cycle's dates on save and import
+	if cycle, ok := plan.Value("current_cycle").(jsonval.Dict); ok {
+		days, _ := jsonval.Int(cycle.Value("days_left")) // the app checks a cycle's dates on save and import
 		params := i18n.P{"number": cycle.Value("number"), "end": store.Str(cycle, "end"),
 			"left": i18n.Nf(ctx, "{count} day left", "{count} days left", days),
 			"open": cycle.Value("open"), "done": cycle.Value("done")}
@@ -49,18 +49,18 @@ func planMarkdown(ctx context.Context, plan py.Dict) string {
 				"Iteration {number} until {end} ({left}): {open} open, {done} done.", params))
 		}
 	}
-	if milestone, ok := plan.Value("next_milestone").(py.Dict); ok {
+	if milestone, ok := plan.Value("next_milestone").(jsonval.Dict); ok {
 		lines = append(lines, i18n.T(ctx, `Next milestone: "{name}" on {target} ({open} open, {done} done).`, i18n.P{
 			"name": oneLine(store.Str(milestone, "name"), team.MaxMilestoneName), "target": store.Str(milestone, "target"),
 			"open": milestone.Value("open"), "done": milestone.Value("done")}))
 	}
-	if update, ok := plan.Value("latest_update").(py.Dict); ok {
+	if update, ok := plan.Value("latest_update").(jsonval.Dict); ok {
 		health := store.Str(update, "health")
 		if name, known := healthNames[health]; known {
 			health = i18n.T(ctx, name)
 		}
 		about := []string{health}
-		if day := py.Slice(store.Str(update, "time"), 0, 10); day != "" { // the calendar day of the update
+		if day := jsonval.Slice(store.Str(update, "time"), 0, 10); day != "" { // the calendar day of the update
 			about = append(about, day)
 		}
 		if author := oneLine(store.Str(update, "author"), team.MaxMemberName); author != "" {
@@ -77,9 +77,9 @@ func planMarkdown(ctx context.Context, plan py.Dict) string {
 
 // oneLine is a text on one line, cut to max characters with "…" when longer.
 func oneLine(text string, max int) string {
-	text = strings.Join(py.Split(text), " ")
-	if py.Len(text) > max {
-		return py.Slice(text, 0, max-1) + "…"
+	text = strings.Join(jsonval.Split(text), " ")
+	if jsonval.Len(text) > max {
+		return jsonval.Slice(text, 0, max-1) + "…"
 	}
 	return text
 }

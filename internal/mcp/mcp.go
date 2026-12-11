@@ -25,10 +25,10 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicrepo"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/pulls"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/review"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
@@ -56,7 +56,7 @@ var specJSON []byte
 // purpose, e.g. as /mcp__tenetmap__review_queue in Claude Code.
 var Tools, Prompts []any
 
-var byName = map[string]py.Dict{}
+var byName = map[string]jsonval.Dict{}
 
 // Aliases are the former names of tools, from when the project was called the map (assumption z-mcp): tools/call
 // takes them and runs the tool of the current name, and tools/list shows only the current names.
@@ -79,10 +79,10 @@ func init() {
 	if err != nil {
 		panic(err)
 	}
-	spec := v.(py.Dict)
+	spec := v.(jsonval.Dict)
 	Tools, Prompts = spec.Value("tools").([]any), spec.Value("prompts").([]any)
 	for _, t := range Tools {
-		tool := t.(py.Dict)
+		tool := t.(jsonval.Dict)
 		byName[tool.Value("name").(string)] = tool
 	}
 }
@@ -128,7 +128,7 @@ func typeOf(v any) string {
 		return "boolean"
 	case nil:
 		return "null"
-	case py.Dict:
+	case jsonval.Dict:
 		return "object"
 	case []any:
 		return "array"
@@ -147,15 +147,15 @@ func accepts(name, have string) bool {
 // CheckArguments validates the JSON Schema subset this server uses before dispatch to shared domain rules: type,
 // enum, minimum, required and unknown properties, and the items of an array (only a plain "array" type). An object
 // schema without properties takes any fields (the model of put_units), and an array without items any items.
-func CheckArguments(value any, schema py.Dict, path string) error {
+func CheckArguments(value any, schema jsonval.Dict, path string) error {
 	expected := schema.Value("type")
 	var allowed []string
 	if list, ok := expected.([]any); ok {
 		for _, t := range list {
-			allowed = append(allowed, py.Str(t))
+			allowed = append(allowed, jsonval.Str(t))
 		}
 	} else {
-		allowed = []string{py.Str(expected)}
+		allowed = []string{jsonval.Str(expected)}
 	}
 	have := typeOf(value)
 	ok := false
@@ -171,13 +171,13 @@ func CheckArguments(value any, schema py.Dict, path string) error {
 		found := false
 		var options []string
 		for _, item := range enum.([]any) {
-			if py.Equal(item, value) {
+			if jsonval.Equal(item, value) {
 				found = true
 			}
 			if item == nil {
 				options = append(options, "null")
 			} else {
-				options = append(options, py.Str(item))
+				options = append(options, jsonval.Str(item))
 			}
 		}
 		if !found {
@@ -185,13 +185,13 @@ func CheckArguments(value any, schema py.Dict, path string) error {
 		}
 	}
 	if minimum, has := schema.Get("minimum"); has {
-		a, _ := py.Number(value)
-		b, _ := py.Number(minimum)
+		a, _ := jsonval.Number(value)
+		b, _ := jsonval.Number(minimum)
 		if a < b {
 			return argError(path + ": too small")
 		}
 	}
-	if d, isDict := value.(py.Dict); isDict {
+	if d, isDict := value.(jsonval.Dict); isDict {
 		var missing []string
 		required, _ := schema.Value("required").([]any)
 		for _, r := range required {
@@ -203,19 +203,19 @@ func CheckArguments(value any, schema py.Dict, path string) error {
 			sort.Strings(missing)
 			return argError(fmt.Sprintf("%s: missing %s", path, strings.Join(missing, ", ")))
 		}
-		if properties, closed := schema.Value("properties").(py.Dict); closed {
+		if properties, closed := schema.Value("properties").(jsonval.Dict); closed {
 			for _, key := range d.Keys() {
 				field, known := properties.Get(key)
 				if !known {
 					return argError(fmt.Sprintf("%s: unknown property %s", path, key))
 				}
-				if err := CheckArguments(d.Value(key), field.(py.Dict), path+"."+key); err != nil {
+				if err := CheckArguments(d.Value(key), field.(jsonval.Dict), path+"."+key); err != nil {
 					return err
 				}
 			}
 		}
 	}
-	if items, typed := schema.Value("items").(py.Dict); expected == "array" && typed {
+	if items, typed := schema.Value("items").(jsonval.Dict); expected == "array" && typed {
 		for i, field := range value.([]any) {
 			if err := CheckArguments(field, items, fmt.Sprintf("%s[%d]", path, i)); err != nil {
 				return err
@@ -227,14 +227,14 @@ func CheckArguments(value any, schema py.Dict, path string) error {
 
 // --- tools -------------------------------------------------------------------------------------------------------
 
-func get(d py.Dict, key string) any {
+func get(d jsonval.Dict, key string) any {
 	if d == nil {
 		return nil
 	}
 	return d.Value(key)
 }
 
-func or(d py.Dict, key string, def any) any {
+func or(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
@@ -242,20 +242,20 @@ func or(d py.Dict, key string, def any) any {
 }
 
 // ShallowMap is the map of a project, cut at maxDepth levels of nodes (nil: all of it).
-func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, error) {
+func ShallowMap(ctx context.Context, projectID string, maxDepth any) (jsonval.Dict, error) {
 	data, err := store.MapData(ctx, projectID)
 	if err != nil || maxDepth == nil {
 		return data, err
 	}
-	depth, _ := py.Int(maxDepth)
+	depth, _ := jsonval.Int(maxDepth)
 	children := map[string][]string{}
 	const root = "\x00"
 	for _, n := range store.Dicts(store.List(data, "nodes")) {
 		parent := root
-		if p := n.Value("parent"); py.Truthy(p) {
-			parent = py.Str(p)
+		if p := n.Value("parent"); jsonval.Truthy(p) {
+			parent = jsonval.Str(p)
 		}
-		children[parent] = append(children[parent], py.Str(n.Value("id")))
+		children[parent] = append(children[parent], jsonval.Str(n.Value("id")))
 	}
 	frontier := children[root]
 	visible := map[string]bool{}
@@ -274,7 +274,7 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 	}
 	nodes, edges, tasks := []any{}, []any{}, []any{}
 	for _, n := range store.Dicts(store.List(data, "nodes")) {
-		if visible[py.Str(n.Value("id"))] {
+		if visible[jsonval.Str(n.Value("id"))] {
 			nodes = append(nodes, n)
 		}
 	}
@@ -283,9 +283,9 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 		anchors[id] = true
 	}
 	for _, e := range store.Dicts(store.List(data, "edges")) {
-		if visible[py.Str(e.Value("source"))] && visible[py.Str(e.Value("target"))] {
+		if visible[jsonval.Str(e.Value("source"))] && visible[jsonval.Str(e.Value("target"))] {
 			edges = append(edges, e)
-			anchors[py.Str(e.Value("id"))] = true
+			anchors[jsonval.Str(e.Value("id"))] = true
 		}
 	}
 	for _, t := range store.Dicts(store.List(data, "tasks")) {
@@ -303,14 +303,14 @@ func ShallowMap(ctx context.Context, projectID string, maxDepth any) (py.Dict, e
 	return update(out, "nodes", nodes, "edges", edges, "tasks", tasks), nil
 }
 
-func update(d py.Dict, pairs ...any) py.Dict {
+func update(d jsonval.Dict, pairs ...any) jsonval.Dict {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		d.Set(pairs[i].(string), pairs[i+1])
 	}
 	return d
 }
 
-func withReviewURL(item py.Dict, baseURL string) py.Dict {
+func withReviewURL(item jsonval.Dict, baseURL string) jsonval.Dict {
 	out := ojson.NewObject()
 	for _, k := range item.Keys() {
 		out.Set(k, item.Value(k))
@@ -320,7 +320,7 @@ func withReviewURL(item py.Dict, baseURL string) py.Dict {
 	if project, ok := item.Value("project_id").(string); ok && project != "" {
 		query.Set("project", project)
 	}
-	query.Set("proposal", py.Str(item.Value("id")))
+	query.Set("proposal", jsonval.Str(item.Value("id")))
 	return out.Set("review_url", strings.TrimRight(baseURL, "/")+"/?"+query.Encode())
 }
 
@@ -330,12 +330,12 @@ func forbidden(ctx context.Context, scope string) error {
 
 // CallTool runs one tool as actor. scope limits an agent connection to one project id ("": any project). With Atlas
 // on, the answer also carries what agents and the owner keep about the work (withAtlas).
-func CallTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
+func CallTool(ctx context.Context, name string, a jsonval.Dict, actor, baseURL, scope string) (any, error) {
 	return withAtlas(ctx, name, a, actor, func() (any, error) { return callTool(ctx, name, a, actor, baseURL, scope) })
 }
 
 // @logic fn callTool partial
-func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope string) (any, error) {
+func callTool(ctx context.Context, name string, a jsonval.Dict, actor, baseURL, scope string) (any, error) {
 	if scope != "" {
 		if p, ok := a.Get("project_id"); ok && p != scope {
 			return nil, forbidden(ctx, scope)
@@ -364,7 +364,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return store.Submap(ctx, project, arg("parent_id"))
 	case "get_rules":
 		return store.ProjectRules(ctx, project, store.RulesQuery{IDs: arg("ids"), SinceRevision: arg("since_revision"),
-			Query: arg("query"), Full: py.Truthy(arg("full"))})
+			Query: arg("query"), Full: jsonval.Truthy(arg("full"))})
 	case "check_change":
 		limit := or(a, "limit", int64(8))
 		res, err := store.CheckChange(ctx, project, arg("description"), store.CheckArgs{ElementIDs: arg("element_ids"),
@@ -375,7 +375,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		enrichCheckChangeWithAtlas(ctx, project, res, a)
 		return res, nil
 	case "get_units":
-		if py.Truthy(arg("outline")) {
+		if jsonval.Truthy(arg("outline")) {
 			return store.UnitsOutline(ctx, project)
 		}
 		return store.Units(ctx, project)
@@ -391,10 +391,10 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		return out.Set("proposal", withReviewURL(out.Value("proposal").(py.Dict), baseURL)), nil
+		return out.Set("proposal", withReviewURL(out.Value("proposal").(jsonval.Dict), baseURL)), nil
 	case "put_units":
 		// @logic if "check_only?" only=model
-		if py.Truthy(arg("check_only")) {
+		if jsonval.Truthy(arg("check_only")) {
 			// @logic call "Sprawdź bez zapisu" -> CheckUnits s=3
 			return store.CheckUnits(ctx, project, arg("units"))
 		}
@@ -404,12 +404,12 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 			store.ProposeArgs{TaskID: arg("task_id"), NeedTask: true, Title: arg("title")})
 	case "logic_generate", "logic_check":
 		out, err := logicrepo.Generate(ctx, logicrepo.Request{ProjectID: project, TaskID: arg("task_id"),
-			Repo: arg("repo"), Ref: arg("ref"), Include: arg("include"), DryRun: py.Truthy(arg("dry_run")), Actor: actor},
+			Repo: arg("repo"), Ref: arg("ref"), Include: arg("include"), DryRun: jsonval.Truthy(arg("dry_run")), Actor: actor},
 			name == "logic_check")
 		if err != nil {
 			return nil, err
 		}
-		if p, ok := out.Value("proposal").(py.Dict); ok && p != nil {
+		if p, ok := out.Value("proposal").(jsonval.Dict); ok && p != nil {
 			p.Set("project_id", project)
 			out.Set("proposal", withReviewURL(p, baseURL))
 		}
@@ -421,14 +421,14 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		questions, err := team.ListQuestions(ctx, project, nil, nil, get(result.Value("element").(py.Dict), "id"), nil)
+		questions, err := team.ListQuestions(ctx, project, nil, nil, get(result.Value("element").(jsonval.Dict), "id"), nil)
 		if err != nil {
 			return nil, err
 		}
 		return result.Set("questions", questions), nil
 	case "list_work":
 		owner := arg("owner")
-		if py.Truthy(arg("mine")) {
+		if jsonval.Truthy(arg("mine")) {
 			owner = actor
 		}
 		return store.FilterWork(ctx, project, store.WorkFilter{Status: arg("status"), Owner: owner, Cycle: arg("cycle"),
@@ -438,24 +438,24 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		found, err := pulls.TaskPulls(ctx, project, result.Value("task").(py.Dict))
+		found, err := pulls.TaskPulls(ctx, project, result.Value("task").(jsonval.Dict))
 		if err != nil {
 			return nil, err
 		}
 		if len(found) > 0 {
 			result.Set("pull_requests", found)
 		}
-		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(py.Dict).Value("id"))
+		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(jsonval.Dict).Value("id"))
 		if err != nil {
 			return nil, err
 		}
 		if len(drafts) > 0 {
 			for i, draft := range drafts {
-				drafts[i] = withReviewURL(draft.(py.Dict), baseURL)
+				drafts[i] = withReviewURL(draft.(jsonval.Dict), baseURL)
 			}
 			result.Set("drafts", drafts)
 		}
-		return withTaskPlan(ctx, project, result, result.Value("task").(py.Dict))
+		return withTaskPlan(ctx, project, result, result.Value("task").(jsonval.Dict))
 	case "create_task":
 		values := map[string]any{}
 		for _, field := range []string{"owner", "reviewer"} {
@@ -497,7 +497,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return team.AddComment(ctx, project, arg("task_id"), actor, arg("comment"), or(a, "kind", "progress"),
 			arg("minutes"), arg("reply_to"))
 	case "list_mentions":
-		return team.ListMentions(ctx, project, actor, !py.Truthy(arg("all")), scope)
+		return team.ListMentions(ctx, project, actor, !jsonval.Truthy(arg("all")), scope)
 	case "ack_mention":
 		return team.AckMention(ctx, project, arg("task_id"), arg("comment_id"), actor, or(a, "state", "seen"))
 	case "check_item":
@@ -519,7 +519,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		if err != nil {
 			return nil, err
 		}
-		result := py.NewDict("items", items, "instructions", inbox.WorkQueue)
+		result := jsonval.NewDict("items", items, "instructions", inbox.WorkQueue)
 		if plan.Len() > 0 {
 			result.Set("plan", plan)
 		}
@@ -548,7 +548,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		return team.GetQuestion(ctx, project, arg("question_id"))
 	case "list_questions":
 		var askedBy any
-		if py.Truthy(arg("mine")) {
+		if jsonval.Truthy(arg("mine")) {
 			askedBy = actor
 		}
 		return team.ListQuestions(ctx, project, arg("status"), askedBy, nil, nil)
@@ -582,7 +582,7 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 		}
 		out := []any{}
 		for _, item := range items {
-			out = append(out, withReviewURL(item.(py.Dict), baseURL))
+			out = append(out, withReviewURL(item.(jsonval.Dict), baseURL))
 		}
 		return out, nil
 	}
@@ -597,12 +597,12 @@ func callTool(ctx context.Context, name string, a py.Dict, actor, baseURL, scope
 var errUnknownPrompt = errors.New("unknown prompt")
 
 // GetPrompt is one prompt with its arguments filled in.
-func GetPrompt(name any, arguments any) (py.Dict, error) {
+func GetPrompt(name any, arguments any) (jsonval.Dict, error) {
 	args := map[string]string{}
-	if d, ok := arguments.(py.Dict); ok && d != nil {
+	if d, ok := arguments.(jsonval.Dict); ok && d != nil {
 		for _, k := range d.Keys() {
 			if v := d.Value(k); v != nil && v != "" {
-				args[k] = py.Str(v)
+				args[k] = jsonval.Str(v)
 			}
 		}
 	}
@@ -638,19 +638,19 @@ func GetPrompt(name any, arguments any) (py.Dict, error) {
 	}
 	var description any
 	for _, p := range Prompts {
-		if p.(py.Dict).Value("name") == name {
-			description = p.(py.Dict).Value("description")
+		if p.(jsonval.Dict).Value("name") == name {
+			description = p.(jsonval.Dict).Value("description")
 			break
 		}
 	}
-	message := py.NewDict("role", "user", "content", py.NewDict("type", "text", "text", text))
-	return py.NewDict("description", description, "messages", []any{message}), nil
+	message := jsonval.NewDict("role", "user", "content", jsonval.NewDict("type", "text", "text", text))
+	return jsonval.NewDict("description", description, "messages", []any{message}), nil
 }
 
 // --- JSON-RPC ----------------------------------------------------------------------------------------------------
 
-func rpcError(id any, code int, message string, status int) (int, py.Dict) {
-	return status, py.NewDict("jsonrpc", "2.0", "id", id, "error", py.NewDict("code", int64(code), "message", message))
+func rpcError(id any, code int, message string, status int) (int, jsonval.Dict) {
+	return status, jsonval.NewDict("jsonrpc", "2.0", "id", id, "error", jsonval.NewDict("code", int64(code), "message", message))
 }
 
 func validID(v any) bool {
@@ -663,8 +663,8 @@ func validID(v any) bool {
 
 // Handle answers one 2025 JSON-RPC message: the HTTP status and the JSON body (nil for an accepted notification).
 // Errors other than the app's own (a broken database) are returned as err.
-func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int, py.Dict, error) {
-	m, ok := message.(py.Dict)
+func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int, jsonval.Dict, error) {
+	m, ok := message.(jsonval.Dict)
 	if !ok || m == nil || m.Value("jsonrpc") != "2.0" {
 		status, body := rpcError(nil, -32600, "Invalid JSON-RPC 2.0 request", 400)
 		return status, body, nil
@@ -680,7 +680,7 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 		return 202, nil, nil
 	}
 	paramsValue := or(m, "params", ojson.NewObject())
-	params, ok := paramsValue.(py.Dict)
+	params, ok := paramsValue.(jsonval.Dict)
 	if !ok || params == nil {
 		status, body := rpcError(id, -32602, "Expected an object for params", 200)
 		return status, body, nil
@@ -699,16 +699,16 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 				version = requested
 			}
 		}
-		result = py.NewDict("protocolVersion", version,
-			"serverInfo", py.NewDict("name", "tenetmap", "title", "Tenetmap", "version", "0.1.0"),
-			"capabilities", py.NewDict("tools", ojson.NewObject(), "prompts", ojson.NewObject()),
+		result = jsonval.NewDict("protocolVersion", version,
+			"serverInfo", jsonval.NewDict("name", "tenetmap", "title", "Tenetmap", "version", "0.1.0"),
+			"capabilities", jsonval.NewDict("tools", ojson.NewObject(), "prompts", ojson.NewObject()),
 			"instructions", effectiveInstructions())
 	case "ping":
 		result = ojson.NewObject()
 	case "tools/list":
-		result = py.NewDict("tools", Tools)
+		result = jsonval.NewDict("tools", Tools)
 	case "prompts/list":
-		result = py.NewDict("prompts", Prompts)
+		result = jsonval.NewDict("prompts", Prompts)
 	case "prompts/get":
 		prompt, err := GetPrompt(params.Value("name"), params.Value("arguments"))
 		if errors.Is(err, errUnknownPrompt) {
@@ -729,18 +729,18 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 			return status, body, nil
 		}
 		arguments := or(params, "arguments", ojson.NewObject())
-		err := CheckArguments(arguments, tool.Value("inputSchema").(py.Dict), "arguments")
+		err := CheckArguments(arguments, tool.Value("inputSchema").(jsonval.Dict), "arguments")
 		var payload any
 		if err == nil {
-			payload, err = CallTool(ctx, name, arguments.(py.Dict), actor, baseURL, scope)
+			payload, err = CallTool(ctx, name, arguments.(jsonval.Dict), actor, baseURL, scope)
 		}
 		var ae *apperr.Error
 		var bad argError
 		switch {
 		case err == nil:
-			result = py.NewDict("content", []any{py.NewDict("type", "text", "text", ojson.Dumps(payload, -1))})
+			result = jsonval.NewDict("content", []any{jsonval.NewDict("type", "text", "text", ojson.Dumps(payload, -1))})
 		case errors.As(err, &ae) || errors.As(err, &bad):
-			result = py.NewDict("content", []any{py.NewDict("type", "text", "text", err.Error())}, "isError", true)
+			result = jsonval.NewDict("content", []any{jsonval.NewDict("type", "text", "text", err.Error())}, "isError", true)
 		default:
 			return 0, nil, err
 		}
@@ -748,7 +748,7 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 		status, body := rpcError(id, -32601, "Method not found: "+method, 200)
 		return status, body, nil
 	}
-	return 200, py.NewDict("jsonrpc", "2.0", "id", id, "result", result), nil
+	return 200, jsonval.NewDict("jsonrpc", "2.0", "id", id, "result", result), nil
 }
 
 func header(h http.Header, name string) (string, bool) {
@@ -780,20 +780,20 @@ func plainName(value string) (string, bool) {
 	return string(raw), true
 }
 
-func modernError(id any, code int, message string, status int, data any) (int, py.Dict) {
-	e := py.NewDict("code", int64(code), "message", message)
+func modernError(id any, code int, message string, status int, data any) (int, jsonval.Dict) {
+	e := jsonval.NewDict("code", int64(code), "message", message)
 	if data != nil {
 		e.Set("data", data)
 	}
 	if !validID(id) {
 		id = nil
 	}
-	return status, py.NewDict("jsonrpc", "2.0", "id", id, "error", e)
+	return status, jsonval.NewDict("jsonrpc", "2.0", "id", id, "error", e)
 }
 
-func unsupported(id any, requested string) (int, py.Dict) {
+func unsupported(id any, requested string) (int, jsonval.Dict) {
 	return modernError(id, -32022, "Unsupported protocol version", 400,
-		py.NewDict("supported", py.Strings(Supported), "requested", requested))
+		jsonval.NewDict("supported", jsonval.Strings(Supported), "requested", requested))
 }
 
 func supported(v string) bool {
@@ -811,9 +811,9 @@ func supported(v string) bool {
 // is 2026-07-28, is served by that revision. initialize and every other request keep the 2025 behaviour of Handle. An
 // unknown version in the header gets the -32022 error with the supported versions, so a 2026 client can pick one
 // instead of guessing.
-func HandleHTTP(ctx context.Context, message any, headers http.Header, actor, baseURL, scope string) (int, py.Dict, error) {
+func HandleHTTP(ctx context.Context, message any, headers http.Header, actor, baseURL, scope string) (int, jsonval.Dict, error) {
 	requested, hasRequested := header(headers, "MCP-Protocol-Version")
-	m, isDict := message.(py.Dict)
+	m, isDict := message.(jsonval.Dict)
 	var id any
 	if isDict && m != nil {
 		id = m.Value("id")
@@ -825,8 +825,8 @@ func HandleHTTP(ctx context.Context, message any, headers http.Header, actor, ba
 	if !isDict || m == nil {
 		return Handle(ctx, message, actor, baseURL, scope) // rejected there as an invalid request (400)
 	}
-	params, _ := m.Value("params").(py.Dict)
-	metaValue, _ := get(params, "_meta").(py.Dict)
+	params, _ := m.Value("params").(jsonval.Dict)
+	metaValue, _ := get(params, "_meta").(jsonval.Dict)
 	stamped := false
 	if metaValue != nil {
 		_, stamped = metaValue.Get(meta + "protocolVersion")
@@ -838,19 +838,19 @@ func HandleHTTP(ctx context.Context, message any, headers http.Header, actor, ba
 }
 
 // server is serverInfo, capabilities and instructions: the same answer a 2025 client gets from initialize.
-func server(ctx context.Context, actor, baseURL, scope string) (py.Dict, error) {
-	_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(0), "method", "initialize",
-		"params", py.NewDict("protocolVersion", Versions[0])), actor, baseURL, scope)
+func server(ctx context.Context, actor, baseURL, scope string) (jsonval.Dict, error) {
+	_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(0), "method", "initialize",
+		"params", jsonval.NewDict("protocolVersion", Versions[0])), actor, baseURL, scope)
 	if err != nil {
 		return nil, err
 	}
-	return body.Value("result").(py.Dict), nil
+	return body.Value("result").(jsonval.Dict), nil
 }
 
 // stateless answers one 2026-07-28 request: it checks _meta and the standard headers against the body first.
-func stateless(ctx context.Context, m py.Dict, headers http.Header, requested string, hasRequested bool, actor, baseURL,
-	scope string) (int, py.Dict, error) {
-	done := func(status int, body py.Dict) (int, py.Dict, error) { return status, body, nil }
+func stateless(ctx context.Context, m jsonval.Dict, headers http.Header, requested string, hasRequested bool, actor, baseURL,
+	scope string) (int, jsonval.Dict, error) {
+	done := func(status int, body jsonval.Dict) (int, jsonval.Dict, error) { return status, body, nil }
 	if m.Value("jsonrpc") != "2.0" {
 		return done(modernError(nil, -32600, "Invalid JSON-RPC 2.0 request", 400, nil))
 	}
@@ -863,8 +863,8 @@ func stateless(ctx context.Context, m py.Dict, headers http.Header, requested st
 	if !hasID {
 		return 202, nil, nil
 	}
-	params, _ := or(m, "params", ojson.NewObject()).(py.Dict)
-	metaValue, _ := get(params, "_meta").(py.Dict)
+	params, _ := or(m, "params", ojson.NewObject()).(jsonval.Dict)
+	metaValue, _ := get(params, "_meta").(jsonval.Dict)
 	version, ok := get(metaValue, meta+"protocolVersion").(string)
 	if metaValue == nil || !ok {
 		return done(modernError(id, -32602, "Missing "+meta+"protocolVersion in params._meta", 400, nil))
@@ -872,7 +872,7 @@ func stateless(ctx context.Context, m py.Dict, headers http.Header, requested st
 	if version != Modern {
 		return done(unsupported(id, version))
 	}
-	if _, ok := metaValue.Value(meta + "clientCapabilities").(py.Dict); !ok {
+	if _, ok := metaValue.Value(meta + "clientCapabilities").(jsonval.Dict); !ok {
 		return done(modernError(id, -32602, "Missing "+meta+"clientCapabilities in params._meta", 400, nil))
 	}
 	type check struct {
@@ -905,19 +905,19 @@ func stateless(ctx context.Context, m py.Dict, headers http.Header, requested st
 		if c.sent == nil {
 			return done(modernError(id, -32020, "Header mismatch: "+c.header+" header is missing", 400, nil))
 		}
-		if !py.Equal(c.sent, c.expected) {
+		if !jsonval.Equal(c.sent, c.expected) {
 			return done(modernError(id, -32020, fmt.Sprintf("Header mismatch: %s header value '%s' does not match body value '%s'",
-				c.header, py.Str(c.sent), py.Str(c.expected)), 400, nil))
+				c.header, jsonval.Str(c.sent), jsonval.Str(c.expected)), 400, nil))
 		}
 	}
 	info, err := server(ctx, actor, baseURL, scope)
 	if err != nil {
 		return 0, nil, err
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	switch method {
 	case "server/discover":
-		result = py.NewDict("supportedVersions", py.Strings(Supported), "capabilities", info.Value("capabilities"),
+		result = jsonval.NewDict("supportedVersions", jsonval.Strings(Supported), "capabilities", info.Value("capabilities"),
 			"instructions", info.Value("instructions"))
 		update(result, cache()...)
 	case "tools/list", "tools/call", "ping", "prompts/list", "prompts/get":
@@ -930,7 +930,7 @@ func stateless(ctx context.Context, m py.Dict, headers http.Header, requested st
 		}
 		_ = status
 		result = ojson.NewObject()
-		inner := body.Value("result").(py.Dict)
+		inner := body.Value("result").(jsonval.Dict)
 		for _, k := range inner.Keys() {
 			result.Set(k, inner.Value(k))
 		}
@@ -941,8 +941,8 @@ func stateless(ctx context.Context, m py.Dict, headers http.Header, requested st
 		return done(modernError(id, -32601, "Method not found: "+method, 404, nil))
 	}
 	result.Set("resultType", "complete")
-	result.Set("_meta", py.NewDict(meta+"serverInfo", info.Value("serverInfo")))
-	return 200, py.NewDict("jsonrpc", "2.0", "id", id, "result", result), nil
+	result.Set("_meta", jsonval.NewDict(meta+"serverInfo", info.Value("serverInfo")))
+	return 200, jsonval.NewDict("jsonrpc", "2.0", "id", id, "result", result), nil
 }
 
 // codeGiven is the repository and branch of a task's change, or no_code, as a call gave them.

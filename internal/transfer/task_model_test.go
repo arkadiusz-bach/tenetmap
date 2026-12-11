@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -30,11 +30,11 @@ func TestExportAndImportKeepTheTaskModel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	check(team.SetProjectOptions(ctx, "orders", owner, py.NewDict("key", "SHOP", "free_tasks", true, "triage", true)))
-	cycle := must(team.SaveCycle(ctx, "orders", owner, py.NewDict("start", "2026-01-05", "end", "2026-01-18")))(t)
-	milestone := must(team.SaveMilestone(ctx, "orders", owner, py.NewDict("name", "Beta")))(t)
+	check(team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict("key", "SHOP", "free_tasks", true, "triage", true)))
+	cycle := must(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("start", "2026-01-05", "end", "2026-01-18")))(t)
+	milestone := must(team.SaveMilestone(ctx, "orders", owner, jsonval.NewDict("name", "Beta")))(t)
 	check(team.AddTask(ctx, "orders", owner, "Collect feedback", nil, nil,
-		py.NewDict("status", "backlog", "estimate", int64(0), "related", []any{"t-retry"},
+		jsonval.NewDict("status", "backlog", "estimate", int64(0), "related", []any{"t-retry"},
 			"cycle", cycle.Value("id"), "milestone", milestone.Value("id"))))
 	check(store.CreateTask(ctx, "orders", nil, "Spike on wallets", "Codex", store.NewTask{RequestID: "spike-1",
 		Anchors: []any{"cart"}}))
@@ -55,7 +55,7 @@ func TestExportAndImportKeepTheTaskModel(t *testing.T) {
 	tasks := store.Index(store.List(copied, "tasks"))
 	retry, spike := store.Item(tasks, "t-retry"), store.Item(tasks, "SHOP-2")
 	if retry.Value("status") != "canceled" || retry.Value("duplicate_of") != "SHOP-1" ||
-		!py.Truthy(retry.Value("canceled_at")) || retry.Value("canceled_by") != owner {
+		!jsonval.Truthy(retry.Value("canceled_at")) || retry.Value("canceled_by") != owner {
 		t.Fatalf("the canceled task: %s", ojson.DumpsCompact(retry))
 	}
 	if spike == nil || spike.Value("status") != "triage" || spike.Value("created_request_id") != "spike-1" {
@@ -84,7 +84,7 @@ func TestExportAndImportKeepTheCounter(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		data.Value("board").(py.Dict).Set("last_number", int64(40))
+		data.Value("board").(jsonval.Dict).Set("last_number", int64(40))
 		return store.Save(tx, data)
 	})
 	if err != nil {
@@ -103,20 +103,20 @@ func TestImportChecksThePlanningData(t *testing.T) {
 	ctx := i18n.With(context.Background(), "en")
 	plain := must(Export(ctx, "orders"))(t)
 	for _, key := range []string{"cycles", "milestones", "about", "updates", "views"} {
-		if store.Has(plain.Value("project").(py.Dict), key) {
+		if store.Has(plain.Value("project").(jsonval.Dict), key) {
 			t.Fatalf("a project that never planned exports %s", key)
 		}
 	}
 	steps := []func() (any, error){
 		func() (any, error) {
-			return team.SaveCycle(ctx, "orders", owner, py.NewDict("name", "One", "start", "2026-01-05", "end", "2026-01-18"))
+			return team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("name", "One", "start", "2026-01-05", "end", "2026-01-18"))
 		},
-		func() (any, error) { return team.SaveMilestone(ctx, "orders", owner, py.NewDict("name", "Beta")) },
-		func() (any, error) { return team.SaveAbout(ctx, "orders", owner, py.NewDict("summary", "Orders")) },
+		func() (any, error) { return team.SaveMilestone(ctx, "orders", owner, jsonval.NewDict("name", "Beta")) },
+		func() (any, error) { return team.SaveAbout(ctx, "orders", owner, jsonval.NewDict("summary", "Orders")) },
 		func() (any, error) { return team.PostUpdate(ctx, "orders", owner, "on_track", "Fine.") },
 		func() (any, error) {
-			return team.SaveView(ctx, "orders", owner, py.NewDict("name", "Mine", "layout", "list",
-				"filters", py.NewDict("mine", true)))
+			return team.SaveView(ctx, "orders", owner, jsonval.NewDict("name", "Mine", "layout", "list",
+				"filters", jsonval.NewDict("mine", true)))
 		},
 	}
 	for _, step := range steps {
@@ -133,15 +133,15 @@ func TestImportChecksThePlanningData(t *testing.T) {
 		}
 	}
 	broken := map[string]any{
-		"cycles":     []any{py.NewDict("id", "cy-1", "number", "one", "start", "2026-01-05", "end", "2026-01-18")},
-		"milestones": []any{py.NewDict("id", "ms-1")},
+		"cycles":     []any{jsonval.NewDict("id", "cy-1", "number", "one", "start", "2026-01-05", "end", "2026-01-18")},
+		"milestones": []any{jsonval.NewDict("id", "ms-1")},
 		"about":      []any{"summary"},
-		"updates":    []any{py.NewDict("id", "up-1", "health", "great", "text", "x")},
+		"updates":    []any{jsonval.NewDict("id", "up-1", "health", "great", "text", "x")},
 		"views":      "board",
 	}
 	for key, value := range broken {
-		bad := ojson.Clone(document).(py.Dict)
-		bad.Value("project").(py.Dict).Set(key, value)
+		bad := ojson.Clone(document).(jsonval.Dict)
+		bad.Value("project").(jsonval.Dict).Set(key, value)
 		if _, err := Import(ctx, bad, "orders-bad", nil, true); err == nil {
 			t.Fatalf("an import took a broken %s", key)
 		}
@@ -153,12 +153,12 @@ func TestImportChecksTheProjectOptionsAndCounters(t *testing.T) {
 	t.Cleanup(store.Close)
 	ctx := i18n.With(context.Background(), "en")
 	document := must(Export(ctx, "orders"))(t)
-	withBoard := func(board any) py.Dict {
-		copied := ojson.Clone(document).(py.Dict)
-		copied.Value("project").(py.Dict).Set("board", board)
+	withBoard := func(board any) jsonval.Dict {
+		copied := ojson.Clone(document).(jsonval.Dict)
+		copied.Value("project").(jsonval.Dict).Set("board", board)
 		return copied
 	}
-	good := py.NewDict("wip", py.NewDict("todo", int64(3)), "wip_per_owner", nil, "key", "SHOP", "free_tasks", true,
+	good := jsonval.NewDict("wip", jsonval.NewDict("todo", int64(3)), "wip_per_owner", nil, "key", "SHOP", "free_tasks", true,
 		"triage", false, "keep_iterations_open", true, "stale_hours", int64(72), "last_number", int64(12), "last_cycle", int64(0))
 	must(Import(ctx, withBoard(good), "orders-good", nil, false))(t)
 	if !store.KeepIterationsOpen(must(store.MapData(ctx, "orders-good"))(t)) {
@@ -172,16 +172,16 @@ func TestImportChecksTheProjectOptionsAndCounters(t *testing.T) {
 		message string
 	}{
 		{[]any{"key"}, "The export file has an invalid structure."},
-		{py.NewDict("key", "orders"), "A project key has 1 to 7 capital letters or digits and starts with a letter."},
-		{py.NewDict("key", int64(7)), "A project key has 1 to 7 capital letters or digits and starts with a letter."},
-		{py.NewDict("triage", "yes"), "The option triage is true or false."},
-		{py.NewDict("free_tasks", int64(1)), "The option free_tasks is true or false."},
-		{py.NewDict("keep_iterations_open", "yes"), "The option keep_iterations_open is true or false."},
-		{py.NewDict("stale_hours", int64(0)), "The option stale_hours is a whole number of hours from 1 to 8760."},
-		{py.NewDict("stale_hours", 1.5), "The option stale_hours is a whole number of hours from 1 to 8760."},
-		{py.NewDict("last_number", int64(-1)), "The board counter last_number is a whole number of at least 0."},
-		{py.NewDict("last_cycle", 2.5), "The board counter last_cycle is a whole number of at least 0."},
-		{py.NewDict("last_number", "12"), "The board counter last_number is a whole number of at least 0."},
+		{jsonval.NewDict("key", "orders"), "A project key has 1 to 7 capital letters or digits and starts with a letter."},
+		{jsonval.NewDict("key", int64(7)), "A project key has 1 to 7 capital letters or digits and starts with a letter."},
+		{jsonval.NewDict("triage", "yes"), "The option triage is true or false."},
+		{jsonval.NewDict("free_tasks", int64(1)), "The option free_tasks is true or false."},
+		{jsonval.NewDict("keep_iterations_open", "yes"), "The option keep_iterations_open is true or false."},
+		{jsonval.NewDict("stale_hours", int64(0)), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{jsonval.NewDict("stale_hours", 1.5), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{jsonval.NewDict("last_number", int64(-1)), "The board counter last_number is a whole number of at least 0."},
+		{jsonval.NewDict("last_cycle", 2.5), "The board counter last_cycle is a whole number of at least 0."},
+		{jsonval.NewDict("last_number", "12"), "The board counter last_number is a whole number of at least 0."},
 	} {
 		_, err := Import(ctx, withBoard(bad.board), "orders-bad", nil, true)
 		if err == nil || err.Error() != bad.message {
@@ -198,10 +198,10 @@ func TestImportKeepsACompletedIteration(t *testing.T) {
 	prev := team.Today
 	t.Cleanup(func() { team.Today = prev })
 	team.Today = func() string { return "2026-12-13" }
-	cycle := must(team.SaveCycle(ctx, "orders", owner, py.NewDict("start", "2026-11-30", "end", "2026-12-13")))(t)
-	must(team.EditTask(ctx, "orders", "t-retry", owner, py.NewDict("cycle", cycle.Value("id")), nil))(t)
-	must(team.EditTask(ctx, "orders", "t-cart", owner, py.NewDict("cycle", cycle.Value("id")), nil))(t)
-	must(team.CompleteCycle(ctx, "orders", owner, py.NewDict("cycle_id", cycle.Value("id"))))(t)
+	cycle := must(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("start", "2026-11-30", "end", "2026-12-13")))(t)
+	must(team.EditTask(ctx, "orders", "t-retry", owner, jsonval.NewDict("cycle", cycle.Value("id")), nil))(t)
+	must(team.EditTask(ctx, "orders", "t-cart", owner, jsonval.NewDict("cycle", cycle.Value("id")), nil))(t)
+	must(team.CompleteCycle(ctx, "orders", owner, jsonval.NewDict("cycle_id", cycle.Value("id"))))(t)
 
 	document := must(Export(ctx, "orders"))(t)
 	must(Import(ctx, document, "orders-copy", nil, false))(t)
@@ -215,13 +215,13 @@ func TestImportKeepsACompletedIteration(t *testing.T) {
 		t.Fatalf("the copy lost the closed record: %s", got)
 	}
 	if got := ojson.DumpsCompact(copied.Value("history")); !strings.Contains(got, `"carried_from":"`+
-		py.Str(cycle.Value("id"))+`"`) {
+		jsonval.Str(cycle.Value("id"))+`"`) {
 		t.Fatalf("the copy lost the carry-over: %s", got)
 	}
-	for _, closed := range []any{"yes", nil, py.NewDict(), py.NewDict("by", owner), py.NewDict("at", int64(5)),
-		py.NewDict("at", " ")} {
-		bad := ojson.Clone(document).(py.Dict)
-		bad.Value("project").(py.Dict).Value("cycles").([]any)[0].(py.Dict).Set("closed", closed)
+	for _, closed := range []any{"yes", nil, jsonval.NewDict(), jsonval.NewDict("by", owner), jsonval.NewDict("at", int64(5)),
+		jsonval.NewDict("at", " ")} {
+		bad := ojson.Clone(document).(jsonval.Dict)
+		bad.Value("project").(jsonval.Dict).Value("cycles").([]any)[0].(jsonval.Dict).Set("closed", closed)
 		if _, err := Import(ctx, bad, "orders-bad", nil, true); err == nil ||
 			err.Error() != "The export file has an invalid structure." {
 			t.Errorf("closed %s: %v", ojson.DumpsCompact(closed), err)

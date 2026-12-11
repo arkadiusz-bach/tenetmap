@@ -10,8 +10,8 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -28,7 +28,7 @@ const (
 // claim_task and get_element_context get a knowledge key (atlas.Knowledge) when anything is known, and the handoff
 // of record_result is saved as a note of the task. The answer is changed on a copy, and knowledge that cannot be read
 // never fails the call; only a handoff that is too long refuses it, before anything is recorded.
-func withAtlas(ctx context.Context, name string, a py.Dict, actor string, run func() (any, error)) (any, error) {
+func withAtlas(ctx context.Context, name string, a jsonval.Dict, actor string, run func() (any, error)) (any, error) {
 	if !atlasEnabled {
 		return run()
 	}
@@ -44,14 +44,14 @@ func withAtlas(ctx context.Context, name string, a py.Dict, actor string, run fu
 		}
 	}
 	out, err := run()
-	res, isDict := out.(py.Dict)
+	res, isDict := out.(jsonval.Dict)
 	if err != nil || !isDict || res == nil {
 		return out, err
 	}
 	project, _ := a.Value("project_id").(string)
 	switch name {
 	case "get_task":
-		if task, ok := res.Value("task").(py.Dict); ok && task != nil {
+		if task, ok := res.Value("task").(jsonval.Dict); ok && task != nil {
 			k, err := TaskKnowledge(ctx, project, task)
 			return withKnowledge(res, k, err), nil
 		}
@@ -59,7 +59,7 @@ func withAtlas(ctx context.Context, name string, a py.Dict, actor string, run fu
 		k, err := TaskKnowledge(ctx, project, res)
 		return withKnowledge(res, k, err), nil
 	case "get_element_context":
-		if element, ok := res.Value("element").(py.Dict); ok && element != nil {
+		if element, ok := res.Value("element").(jsonval.Dict); ok && element != nil {
 			id, _ := element.Value("id").(string)
 			k, err := ElementKnowledge(ctx, project, id)
 			return withKnowledge(res, k, err), nil
@@ -77,7 +77,7 @@ func withAtlas(ctx context.Context, name string, a py.Dict, actor string, run fu
 // what is kept about the task, its parent task (key parent) and the elements of its anchors (which may be missing),
 // then what is pinned, then the handoffs other tasks left on those elements. The owner's GET /api/atlas/knowledge
 // answers the same object.
-func TaskKnowledge(ctx context.Context, project string, task py.Dict) (*atlas.Knowledge, error) {
+func TaskKnowledge(ctx context.Context, project string, task jsonval.Dict) (*atlas.Knowledge, error) {
 	id, _ := task.Value("id").(string)
 	parent, _ := task.Value("parent").(string)
 	return readKnowledge(ctx, project, atlas.KnowledgeQuery{TaskID: id, ParentTaskID: parent,
@@ -123,7 +123,7 @@ func readKnowledge(ctx context.Context, project string, q atlas.KnowledgeQuery) 
 	return st.Knowledge(ctx, project, q)
 }
 
-func copyDict(d py.Dict) py.Dict {
+func copyDict(d jsonval.Dict) jsonval.Dict {
 	out := ojson.NewObject()
 	for _, k := range d.Keys() {
 		out.Set(k, d.Value(k))
@@ -132,7 +132,7 @@ func copyDict(d py.Dict) py.Dict {
 }
 
 // withKnowledge adds k to a copy of res; knowledge that could not be read, or is empty, leaves res as it is.
-func withKnowledge(res py.Dict, k *atlas.Knowledge, err error) py.Dict {
+func withKnowledge(res jsonval.Dict, k *atlas.Knowledge, err error) jsonval.Dict {
 	if err != nil || k.Empty() {
 		return res
 	}
@@ -147,7 +147,7 @@ func withKnowledge(res py.Dict, k *atlas.Knowledge, err error) py.Dict {
 // its first anchor (anchorElement). Its id comes from the project, the task, the agent and the request, as the
 // result's own key does, so a retried result keeps one note, and another agent that took the task over with the same
 // request_id keeps its own.
-func withHandoff(ctx context.Context, project, actor, requestID, text string, task py.Dict) py.Dict {
+func withHandoff(ctx context.Context, project, actor, requestID, text string, task jsonval.Dict) jsonval.Dict {
 	taskID, _ := task.Value("id").(string)
 	label, _ := task.Value("label").(string)
 	if label == "" {

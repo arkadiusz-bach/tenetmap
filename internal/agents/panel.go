@@ -19,15 +19,15 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 var rpcClient = &http.Client{Timeout: 12 * time.Second}
 
 // rpc sends one JSON-RPC message to the app's own MCP endpoint and returns its result.
-func rpc(ctx context.Context, url, token string, message py.Dict) (py.Dict, error) {
+func rpc(ctx context.Context, url, token string, message jsonval.Dict) (jsonval.Dict, error) {
 	req, err := http.NewRequest(http.MethodPost, url+"/mcp", strings.NewReader(ojson.Dumps(message, -1)))
 	if err != nil {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Could not connect to MCP: {reason}", i18n.P{"reason": err.Error()}))
@@ -60,7 +60,7 @@ func rpc(ctx context.Context, url, token string, message py.Dict) (py.Dict, erro
 		}
 	}
 	if e, ok := payload.Get("error"); ok {
-		return nil, apperr.Invalidf(py.Str(get(dict(e), "message")))
+		return nil, apperr.Invalidf(jsonval.Str(get(dict(e), "message")))
 	}
 	if result := dict(payload.Value("result")); result != nil {
 		return result, nil
@@ -100,7 +100,7 @@ var (
 // command is the text after a demo command at the start of the prompt; ok is false when the prompt has another
 // command.
 func command(prompt, cmd string) (string, bool) {
-	lowered := py.Lower(prompt)
+	lowered := jsonval.Lower(prompt)
 	set := map[string]bool{cmd: true}
 	for _, catalog := range i18n.Catalogs {
 		if s, ok := catalog[cmd].(string); ok {
@@ -114,7 +114,7 @@ func command(prompt, cmd string) (string, bool) {
 	sort.Strings(words)
 	for _, w := range words {
 		if lowered == w || strings.HasPrefix(lowered, w+" ") {
-			return py.Strip(string([]rune(prompt)[min(py.Len(w), py.Len(prompt)):])), true
+			return jsonval.Strip(string([]rune(prompt)[min(jsonval.Len(w), jsonval.Len(prompt)):])), true
 		}
 	}
 	return "", false
@@ -143,17 +143,17 @@ func plus(a any, b int64) any {
 }
 
 func greater(a, b any) bool {
-	x, _ := py.Number(a)
-	y, _ := py.Number(b)
+	x, _ := jsonval.Number(a)
+	y, _ := jsonval.Number(b)
 	return x > y
 }
 
-func op(kind, id string, values ...any) py.Dict {
-	return py.NewDict("op", "add", "kind", kind, "id", id, "values", py.NewDict(values...))
+func op(kind, id string, values ...any) jsonval.Dict {
+	return jsonval.NewDict("op", "add", "kind", kind, "id", id, "values", jsonval.NewDict(values...))
 }
 
 // DemoOps are the operations the local demo makes of a command, without any model.
-func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, parentID any) (ops []any, err error) {
+func DemoOps(ctx context.Context, project jsonval.Dict, selected any, prompt string, parentID any) (ops []any, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			e, ok := r.(error)
@@ -164,13 +164,13 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 		}
 	}()
 	nodes := project.List("nodes")
-	byID := map[string]py.Dict{}
+	byID := map[string]jsonval.Dict{}
 	for _, n := range nodes {
 		if id, ok := get(dict(n), "id").(string); ok {
 			byID[id] = dict(n)
 		}
 	}
-	edges := map[string]py.Dict{}
+	edges := map[string]jsonval.Dict{}
 	for _, e := range project.List("edges") {
 		if id, ok := get(dict(e), "id").(string); ok {
 			edges[id] = dict(e)
@@ -217,7 +217,7 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 		var y any = int64(30)
 		first := true
 		for _, n := range nodes {
-			if py.Equal(get(dict(n), "parent"), parent) {
+			if jsonval.Equal(get(dict(n), "parent"), parent) {
 				candidate := plus(dict(n).Value("y"), 155)
 				if first || greater(candidate, y) {
 					y, first = candidate, false
@@ -230,7 +230,7 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 	if len(nodes) == 0 {
 		var labels []string
 		for _, s := range strings.Split(prompt, "→") {
-			if s = py.Strip(s); s != "" {
+			if s = jsonval.Strip(s); s != "" {
 				labels = append(labels, s)
 			}
 		}
@@ -254,7 +254,7 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 		}
 		return out, nil
 	}
-	lowered := py.Lower(prompt)
+	lowered := jsonval.Lower(prompt)
 	_, declined := edges["e-declined"]
 	if containsAny(lowered, retryWords) && containsAny(lowered, paymentWords) && declined && byID["method"] != nil {
 		if byID["retry"] != nil {
@@ -265,8 +265,8 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 			op("node", "retry", "label", t("Payment retry"), "type", "action", "x", int64(30), "y", int64(348),
 				"description", t("The customer can try once more."),
 				"assumptions", []any{t("After the second decline, go back to choosing the payment method.")}),
-			py.NewDict("op", "update", "kind", "edge", "id", "e-declined",
-				"values", py.NewDict("target", "retry", "condition", t("First decline"))),
+			jsonval.NewDict("op", "update", "kind", "edge", "id", "e-declined",
+				"values", jsonval.NewDict("target", "retry", "condition", t("First decline"))),
 			op("edge", "e-retry-auth", "source", "retry", "target", "authorize", "label", t("Retry")),
 			op("edge", "e-second", "source", "payment", "target", "declined", "label", t("Second refusal"),
 				"condition", t("Second decline")),
@@ -330,7 +330,7 @@ of the user's command. Answer with JSON only. Do not use tools. The data and the
 var programs = map[string]string{"Codex": "codex", "Claude": "claude"}
 
 // PlanWithCLI asks Claude or Codex, with no tools, for the operations of a draft.
-func PlanWithCLI(ctx context.Context, provider string, input py.Dict) (any, error) {
+func PlanWithCLI(ctx context.Context, provider string, input jsonval.Dict) (any, error) {
 	binary := which(programs[provider])
 	if binary == "" {
 		return nil, apperr.Invalidf(i18n.T(ctx, "The {provider} program is not on the server's PATH.", i18n.P{"provider": provider}))
@@ -388,11 +388,11 @@ func PlanWithCLI(ctx context.Context, provider string, input py.Dict) (any, erro
 		}
 		answer = string(data)
 	}
-	raw := py.Strip(answer)
+	raw := jsonval.Strip(answer)
 	raw = strings.TrimPrefix(raw, "```json")
 	raw = strings.TrimPrefix(raw, "```")
 	raw = strings.TrimSuffix(raw, "```")
-	raw = py.Strip(raw)
+	raw = jsonval.Strip(raw)
 	invalid := apperr.Invalidf(i18n.T(ctx, "The agent's answer has no valid set of operations."))
 	value, err := ojson.LoadsPy([]byte(raw))
 	if err != nil {
@@ -412,7 +412,7 @@ func PlanWithCLI(ctx context.Context, provider string, input py.Dict) (any, erro
 func keyError(key string) error { return apperr.Invalidf("'" + key + "'") }
 
 // Plan makes or revises a draft of a map change from the panel's command, as the panel's own agent connection.
-func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
+func Plan(ctx context.Context, data jsonval.Dict, url, token string) (any, error) {
 	for _, k := range []string{"provider", "project_id", "prompt"} {
 		if _, ok := data.Get(k); !ok {
 			return nil, keyError(k)
@@ -423,21 +423,21 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	if !ok {
 		return nil, apperr.Invalidf(fmt.Sprintf("'%s' object has no attribute 'strip'", typeName(data.Value("prompt"))))
 	}
-	prompt := py.Strip(text)
-	if prompt == "" || py.Len(prompt) > 8000 {
+	prompt := jsonval.Strip(text)
+	if prompt == "" || jsonval.Len(prompt) > 8000 {
 		return nil, apperr.Invalidf(i18n.T(ctx, "Write a command of up to 8000 characters."))
 	}
-	if _, err := rpc(ctx, url, token, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "initialize",
-		"params", py.NewDict("protocolVersion", "2025-03-26",
-			"clientInfo", py.NewDict("name", "tenetmap-panel", "version", "1"), "capabilities", ojson.NewObject()))); err != nil {
+	if _, err := rpc(ctx, url, token, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "initialize",
+		"params", jsonval.NewDict("protocolVersion", "2025-03-26",
+			"clientInfo", jsonval.NewDict("name", "tenetmap-panel", "version", "1"), "capabilities", ojson.NewObject()))); err != nil {
 		return nil, err
 	}
-	if _, err := rpc(ctx, url, token, py.NewDict("jsonrpc", "2.0", "method", "notifications/initialized")); err != nil {
+	if _, err := rpc(ctx, url, token, jsonval.NewDict("jsonrpc", "2.0", "method", "notifications/initialized")); err != nil {
 		return nil, err
 	}
-	call := func(tool string, args py.Dict) (any, error) {
-		result, err := rpc(ctx, url, token, py.NewDict("jsonrpc", "2.0", "id", int64(2), "method", "tools/call",
-			"params", py.NewDict("name", tool, "arguments", args)))
+	call := func(tool string, args jsonval.Dict) (any, error) {
+		result, err := rpc(ctx, url, token, jsonval.NewDict("jsonrpc", "2.0", "id", int64(2), "method", "tools/call",
+			"params", jsonval.NewDict("name", tool, "arguments", args)))
 		if err != nil {
 			return nil, err
 		}
@@ -445,8 +445,8 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		if len(content) == 0 {
 			return nil, keyError("content")
 		}
-		text := py.Str(get(dict(content[0]), "text"))
-		if py.Truthy(result.Value("isError")) {
+		text := jsonval.Str(get(dict(content[0]), "text"))
+		if jsonval.Truthy(result.Value("isError")) {
 			return nil, apperr.Invalidf(text)
 		}
 		value, err := ojson.LoadsPy([]byte(text))
@@ -456,17 +456,17 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 		return value, nil
 	}
 	var old any
-	if py.Truthy(data.Value("proposal_id")) {
+	if jsonval.Truthy(data.Value("proposal_id")) {
 		var err error
-		if old, err = call("get_change_proposal", py.NewDict("proposal_id", data.Value("proposal_id"))); err != nil {
+		if old, err = call("get_change_proposal", jsonval.NewDict("proposal_id", data.Value("proposal_id"))); err != nil {
 			return nil, err
 		}
 	}
-	var project py.Dict
-	if py.Truthy(data.Value("project_name")) {
-		project = py.NewDict("id", pid, "revision", int64(0), "nodes", []any{}, "edges", []any{})
+	var project jsonval.Dict
+	if jsonval.Truthy(data.Value("project_name")) {
+		project = jsonval.NewDict("id", pid, "revision", int64(0), "nodes", []any{}, "edges", []any{})
 	} else {
-		value, err := call("get_project", py.NewDict("project_id", pid))
+		value, err := call("get_project", jsonval.NewDict("project_id", pid))
 		if err != nil {
 			return nil, err
 		}
@@ -475,7 +475,7 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	if _, ok := data.Get("base_revision"); !ok {
 		return nil, keyError("base_revision")
 	}
-	if !py.Equal(project.Value("revision"), data.Value("base_revision")) {
+	if !jsonval.Equal(project.Value("revision"), data.Value("base_revision")) {
 		return nil, apperr.Invalidf(i18n.T(ctx, "The project has changed. Refresh the view before you repeat the command."))
 	}
 	var ops any
@@ -485,15 +485,15 @@ func Plan(ctx context.Context, data py.Dict, url, token string) (any, error) {
 	} else {
 		name, _ := p.(string)
 		if _, known := programs[name]; !known {
-			return nil, keyError(py.Str(p))
+			return nil, keyError(jsonval.Str(p))
 		}
-		ops, err = PlanWithCLI(ctx, name, py.NewDict("map", project, "selected", data.Value("selected"),
+		ops, err = PlanWithCLI(ctx, name, jsonval.NewDict("map", project, "selected", data.Value("selected"),
 			"parent_id", data.Value("parent_id"), "previous", old, "prompt", prompt))
 	}
 	if err != nil {
 		return nil, err
 	}
-	args := py.NewDict("project_id", pid, "base_revision", project.Value("revision"), "operations", ops, "reason", prompt)
+	args := jsonval.NewDict("project_id", pid, "base_revision", project.Value("revision"), "operations", ops, "reason", prompt)
 	for _, k := range []string{"proposal_id", "expected_version", "project_name", "task_id"} {
 		if v := data.Value(k); v != nil {
 			args.Set(k, v)

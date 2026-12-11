@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	tenetmap "github.com/arkadiusz-bach/tenetmap"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // Languages the server speaks; English is the default.
@@ -81,7 +81,7 @@ type P = map[string]any
 func Fill(text string, params P) string {
 	return placeholder.ReplaceAllStringFunc(text, func(m string) string {
 		if v, ok := params[m[1:len(m)-1]]; ok {
-			return py.Str(v)
+			return jsonval.Str(v)
 		}
 		return m
 	})

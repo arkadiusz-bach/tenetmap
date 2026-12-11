@@ -20,7 +20,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -86,7 +86,7 @@ func invalid(ctx context.Context, text string, params ...i18n.P) error {
 }
 
 // reviewed tells whether the task's current plan or result already has an agent's review.
-func reviewed(task py.Dict, stage string) bool {
+func reviewed(task jsonval.Dict, stage string) bool {
 	reviews := store.Dicts(anyList(task.Value("agent_reviews")))
 	for i := len(reviews) - 1; i >= 0; i-- {
 		r := reviews[i]
@@ -94,19 +94,19 @@ func reviewed(task py.Dict, stage string) bool {
 			continue
 		}
 		if stage == "result" {
-			return py.Equal(r.Value("request_id"), task.Value("result_request_id"))
+			return jsonval.Equal(r.Value("request_id"), task.Value("result_request_id"))
 		}
 		planned := task.Value("planned_at")
-		if !py.Truthy(planned) {
+		if !jsonval.Truthy(planned) {
 			planned = ""
 		}
-		return py.Str(r.Value("time")) >= py.Str(planned)
+		return jsonval.Str(r.Value("time")) >= jsonval.Str(planned)
 	}
 	return false
 }
 
 // due is the stage of a task that waits for this reviewer, or "". Nobody reviews their own task.
-func due(task py.Dict, actor string) string {
+func due(task jsonval.Dict, actor string) string {
 	if task.Value("owner") == actor {
 		return ""
 	}
@@ -126,7 +126,7 @@ func anyList(v any) []any {
 
 // QueueFor lists the tasks waiting for a review by this agent: results first (a person waits for them), then plans,
 // each in the order of the board. projectID "" covers every project in scope ("": all); stage nil takes both.
-func QueueFor(ctx context.Context, projectID, actor string, stage any, scope string) (py.Dict, error) {
+func QueueFor(ctx context.Context, projectID, actor string, stage any, scope string) (jsonval.Dict, error) {
 	if stage != nil && !isStage(stage) {
 		return nil, invalid(ctx, "A review stage is plan or result.")
 	}
@@ -152,23 +152,23 @@ func QueueFor(ctx context.Context, projectID, actor string, stage any, scope str
 		for _, task := range store.Dicts(store.TaskQueue(store.List(data, "tasks"))) {
 			d := due(task, actor)
 			if d != "" && (stage == nil || stage == d) {
-				items = append(items, py.NewDict("project_id", pid, "task_id", task.Value("id"), "label", task.Value("label"),
+				items = append(items, jsonval.NewDict("project_id", pid, "task_id", task.Value("id"), "label", task.Value("label"),
 					"stage", d, "status", task.Value("status"), "owner", task.Value("owner"), "priority", task.Value("priority")))
 			}
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool {
-		return items[i].(py.Dict).Value("stage") == "result" && items[j].(py.Dict).Value("stage") != "result"
+		return items[i].(jsonval.Dict).Value("stage") == "result" && items[j].(jsonval.Dict).Value("stage") != "result"
 	})
 	var how any = Queue
 	if len(items) == 0 {
 		how = i18n.T(ctx, "No task waits for a review.")
 	}
-	return py.NewDict("items", items, "how", how), nil
+	return jsonval.NewDict("items", items, "how", how), nil
 }
 
 // Brief is what a reviewer needs for one task: the instructions of its stage and the task with its history.
-func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.Dict, error) {
+func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (jsonval.Dict, error) {
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -177,7 +177,7 @@ func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.
 	if err != nil {
 		return nil, err
 	}
-	if !py.Truthy(stage) {
+	if !jsonval.Truthy(stage) {
 		stage = "plan"
 		if task.Value("status") == "review" {
 			stage = "result"
@@ -190,7 +190,7 @@ func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.
 	if err != nil {
 		return nil, err
 	}
-	result := py.NewDict("stage", stage, "instructions", Instructions(stage.(string)))
+	result := jsonval.NewDict("stage", stage, "instructions", Instructions(stage.(string)))
 	for _, k := range detail.Keys() {
 		result.Set(k, detail.Value(k))
 	}
@@ -198,7 +198,7 @@ func Brief(ctx context.Context, projectID string, taskID, actor, stage any) (py.
 }
 
 // Submit keeps an agent's review of a task's plan or result.
-func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict, summary, findings any) (py.Dict, error) {
+func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict, summary, findings any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -212,15 +212,15 @@ func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict
 	if err != nil {
 		return nil, err
 	}
-	text = py.Slice(py.Strip(text), 0, 2000)
-	if !py.Truthy(findings) {
+	text = jsonval.Slice(jsonval.Strip(text), 0, 2000)
+	if !jsonval.Truthy(findings) {
 		findings = []any{}
 	}
 	list, ok := findings.([]any)
 	if ok && len(list) <= MaxFindings {
 		for _, item := range list {
 			s, isString := item.(string)
-			if !isString || py.Strip(s) == "" || py.Len(s) > MaxFinding {
+			if !isString || jsonval.Strip(s) == "" || jsonval.Len(s) > MaxFinding {
 				ok = false
 			}
 		}
@@ -228,7 +228,7 @@ func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict
 	if !ok || len(list) > MaxFindings {
 		return nil, invalid(ctx, "Findings are a list of up to {count} short points.", i18n.P{"count": MaxFindings})
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = store.Transaction(ctx, true, func(tx *store.Tx) error {
 		data, err := store.Project(tx, projectID)
 		if err != nil {
@@ -238,7 +238,7 @@ func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict
 		if err != nil {
 			return err
 		}
-		if py.Equal(task.Value("owner"), actor) {
+		if jsonval.Equal(task.Value("owner"), actor) {
 			return apperr.Forbiddenf(i18n.T(ctx, "The assignee does not review their own task."))
 		}
 		if stage == "result" && task.Value("status") != "review" {
@@ -253,9 +253,9 @@ func Submit(ctx context.Context, projectID string, taskID, actor, stage, verdict
 		}
 		stripped := []any{}
 		for _, item := range list {
-			stripped = append(stripped, py.Strip(item.(string)))
+			stripped = append(stripped, jsonval.Strip(item.(string)))
 		}
-		r := py.NewDict("stage", stage, "reviewer", actor, "verdict", verdict, "summary", text, "findings", stripped,
+		r := jsonval.NewDict("stage", stage, "reviewer", actor, "verdict", verdict, "summary", text, "findings", stripped,
 			"time", store.Now())
 		if stage == "result" {
 			r.Set("request_id", task.Value("result_request_id"))

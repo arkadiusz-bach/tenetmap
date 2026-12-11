@@ -29,8 +29,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcpclient"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 var web = &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{Proxy: nil}}
@@ -66,8 +66,8 @@ func runMCP(url, token, protocol string) {
 	if err != nil {
 		fail("demo-work: %v", err)
 	}
-	result, _ := work.Value("result").(py.Dict)
-	if result == nil || result.Value("status") != "review" || !py.Truthy(work.Value("context_count")) {
+	result, _ := work.Value("result").(jsonval.Dict)
+	if result == nil || result.Value("status") != "review" || !jsonval.Truthy(work.Value("context_count")) {
 		fail("demo-work: %v", work)
 	}
 	fmt.Printf("mcp %s: a draft of a new map, a draft change of the map orders and the result of t-retry in review\n", protocol)

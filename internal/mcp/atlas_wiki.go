@@ -6,7 +6,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // wikiIndexLimit is how many pages index lists unless limit says otherwise, and wikiIndexMax the most it lists.
@@ -17,7 +17,7 @@ const (
 
 // callWiki serves the wiki tool: the project's stored pages (kind wiki or doc). Every write is the actor's and is
 // marked as an agent's, so a page the owner protected refuses it.
-func callWiki(ctx context.Context, st *atlas.Store, a py.Dict, actor, project string) (any, error) {
+func callWiki(ctx context.Context, st *atlas.Store, a jsonval.Dict, actor, project string) (any, error) {
 	arg := a.Value
 	slug := strOpt(arg("slug"))
 	switch action := strOpt(arg("action")); action {
@@ -122,7 +122,7 @@ func needSlug(ctx context.Context, slug string) error {
 }
 
 // textArg is a text argument when the call gives it, so a save can keep what it leaves out.
-func textArg(a py.Dict, key string) *string {
+func textArg(a jsonval.Dict, key string) *string {
 	if v, ok := a.Get(key); ok {
 		s := strOpt(v)
 		return &s

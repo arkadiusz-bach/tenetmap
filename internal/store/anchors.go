@@ -17,19 +17,19 @@ package store
 // or moved here. What was in the set when the work began is read from the history of the map (boundChanges).
 
 import (
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // lookup finds an element of the map by its id: a node or an edge, nil when there is none.
-type lookup func(id string) py.Dict
+type lookup func(id string) jsonval.Dict
 
 func inIndex(elements *ojson.Object) lookup {
-	return func(id string) py.Dict { return Item(elements, id) }
+	return func(id string) jsonval.Dict { return Item(elements, id) }
 }
 
 func inTables(nodes, edges *ojson.Object) lookup {
-	return func(id string) py.Dict {
+	return func(id string) jsonval.Dict {
 		if item := Item(nodes, id); item != nil {
 			return item
 		}
@@ -91,12 +91,12 @@ func AnchorExists(elements *ojson.Object, anchor string) bool {
 
 // systemScope are the nodes of the System whose assumptions bind work on the node key: the node itself, the nodes
 // above it below the System root, and every node below it, in the order of the map. Nil for a node outside the System.
-func systemScope(list []any, nodes *ojson.Object, key string) []py.Dict {
+func systemScope(list []any, nodes *ojson.Object, key string) []jsonval.Dict {
 	if key != SystemRoot && !inSystem(inIndex(nodes), key) {
 		return nil
 	}
 	above := set(ancestors(nodes, key)...)
-	var out []py.Dict
+	var out []jsonval.Dict
 	for _, node := range Dicts(list) {
 		id := Str(node, "id")
 		if id == SystemRoot {
@@ -111,16 +111,16 @@ func systemScope(list []any, nodes *ojson.Object, key string) []py.Dict {
 
 // assumptionsChanged tells whether a change of an element changed the assumptions written on it. An element that
 // comes or goes without assumptions changes none.
-func assumptionsChanged(change py.Dict) bool {
-	before, _ := change.Value("before").(py.Dict)
-	after, _ := change.Value("after").(py.Dict)
+func assumptionsChanged(change jsonval.Dict) bool {
+	before, _ := change.Value("before").(jsonval.Dict)
+	after, _ := change.Value("after").(jsonval.Dict)
 	was, is := anyList(Get(before, "assumptions")), anyList(Get(after, "assumptions"))
-	return (len(was) > 0 || len(is) > 0) && !py.Equal(was, is)
+	return (len(was) > 0 || len(is) > 0) && !jsonval.Equal(was, is)
 }
 
 // assumptionRevisions is, for every element, the last revision that changed the assumptions written on it (as
 // elementAssumptions finds it for one element).
-func assumptionRevisions(data py.Dict) map[string]any {
+func assumptionRevisions(data jsonval.Dict) map[string]any {
 	out := map[string]any{}
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
@@ -135,22 +135,22 @@ func assumptionRevisions(data py.Dict) map[string]any {
 // removedBelow lists the nodes with assumptions that stood below the node key and left the map after the revision
 // baseline: their assumptions bound work on key and no longer do. Each entry has the id and the label of the node
 // and the revision that removed it, the last one for a node that left the map more than once.
-func removedBelow(data py.Dict, nodes *ojson.Object, key string, baseline int64) []py.Dict {
+func removedBelow(data jsonval.Dict, nodes *ojson.Object, key string, baseline int64) []jsonval.Dict {
 	parent := map[string]string{} // where a removed node stood
-	var gone []py.Dict
+	var gone []jsonval.Dict
 	place := map[string]int{} // of a node in gone
 	for _, event := range Dicts(List(data, "history")) {
 		for _, change := range Dicts(anyList(getOr(event, "changes", []any{}))) {
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
+			before, _ := change.Value("before").(jsonval.Dict)
+			after, _ := change.Value("after").(jsonval.Dict)
 			id := Str(change, "id")
 			if change.Value("kind") != "node" || before == nil || after != nil || Has(nodes, id) {
 				continue // not a removal, or the node is back on the map
 			}
-			parent[id] = py.Str(getOr(before, "parent", ""))
-			if r, _ := py.Number(event.Value("revision")); r > float64(baseline) &&
+			parent[id] = jsonval.Str(getOr(before, "parent", ""))
+			if r, _ := jsonval.Number(event.Value("revision")); r > float64(baseline) &&
 				len(anyList(before.Value("assumptions"))) > 0 {
-				item := py.NewDict("id", id, "label", getOr(before, "label", ""), "revision", event.Value("revision"))
+				item := jsonval.NewDict("id", id, "label", getOr(before, "label", ""), "revision", event.Value("revision"))
 				if at, listed := place[id]; listed {
 					gone[at] = item
 				} else {
@@ -160,7 +160,7 @@ func removedBelow(data py.Dict, nodes *ojson.Object, key string, baseline int64)
 			}
 		}
 	}
-	var out []py.Dict
+	var out []jsonval.Dict
 	for _, item := range gone {
 		at := parent[Str(item, "id")]
 		for depth := 0; at != "" && depth < 64; depth++ {
@@ -169,7 +169,7 @@ func removedBelow(data py.Dict, nodes *ojson.Object, key string, baseline int64)
 				break
 			}
 			if node := Item(nodes, at); node != nil {
-				at = py.Str(getOr(node, "parent", ""))
+				at = jsonval.Str(getOr(node, "parent", ""))
 			} else {
 				at = parent[at]
 			}
@@ -181,7 +181,7 @@ func removedBelow(data py.Dict, nodes *ojson.Object, key string, baseline int64)
 // boundElements are the elements whose assumptions bind work pinned with anchor: the System scope of an element of
 // the System, else the element itself. Nil when the anchor names no element of the map. list are the nodes of the map
 // in their order, nodes the same by id and elements the nodes and the edges by id.
-func boundElements(list []any, elements, nodes *ojson.Object, anchor string) []py.Dict {
+func boundElements(list []any, elements, nodes *ojson.Object, anchor string) []jsonval.Dict {
 	key := AnchorElement(elements, anchor)
 	item := Item(elements, key)
 	if key == "" || item == nil {
@@ -192,7 +192,7 @@ func boundElements(list []any, elements, nodes *ojson.Object, anchor string) []p
 			return scope
 		}
 	}
-	return []py.Dict{item}
+	return []jsonval.Dict{item}
 }
 
 // mapState is the map at one revision as the lock on a result reads it: the nodes in their order and by id, and the
@@ -209,9 +209,9 @@ func stateOf(nodes, edges []any) mapState {
 
 // bound are the elements whose assumptions bind work pinned with the anchors (boundElements of each anchor), every
 // element once in the order they are found, and the same by id.
-func (m mapState) bound(anchors []string) ([]py.Dict, map[string]py.Dict) {
-	var order []py.Dict
-	byID := map[string]py.Dict{}
+func (m mapState) bound(anchors []string) ([]jsonval.Dict, map[string]jsonval.Dict) {
+	var order []jsonval.Dict
+	byID := map[string]jsonval.Dict{}
 	for _, anchor := range anchors {
 		for _, element := range boundElements(m.list, m.elements, m.nodes, anchor) {
 			if id := Str(element, "id"); byID[id] == nil {
@@ -226,20 +226,20 @@ func (m mapState) bound(anchors []string) ([]py.Dict, map[string]py.Dict) {
 // mapChange is one approved change of the map: the revision it made and what it changed, element by element.
 type mapChange struct {
 	revision any
-	changes  []py.Dict
+	changes  []jsonval.Dict
 }
 
 // approvedAfter are the approved changes of the map after a revision, newest first. ok is false when the history does
 // not hold every one of them with what it changed.
-func approvedAfter(data py.Dict, revision int64) (found []mapChange, ok bool) {
-	at := py.IntOr(data.Value("revision"), 0)
+func approvedAfter(data jsonval.Dict, revision int64) (found []mapChange, ok bool) {
+	at := jsonval.IntOr(data.Value("revision"), 0)
 	history := Dicts(List(data, "history"))
 	for i := len(history) - 1; i >= 0 && at > revision; i-- {
 		event := history[i]
 		if event.Value("event") != "approved" {
 			continue
 		}
-		if py.IntOr(event.Value("revision"), -1) != at || !Has(event, "changes") {
+		if jsonval.IntOr(event.Value("revision"), -1) != at || !Has(event, "changes") {
 			return nil, false
 		}
 		found = append(found, mapChange{event.Value("revision"), Dicts(List(event, "changes"))})
@@ -253,7 +253,7 @@ func approvedAfter(data py.Dict, revision int64) (found []mapChange, ok bool) {
 // dropped with its element and a task pinned elsewhere by the draft. Anchors the owner set on the task itself are not
 // part of a change of the map and stay as they are.
 func (c mapChange) across(nodes, edges *ojson.Object, taskID string, anchors []string, forward bool) []string {
-	put := func(table *ojson.Object, id string, item py.Dict) {
+	put := func(table *ojson.Object, id string, item jsonval.Dict) {
 		if item == nil {
 			table.Delete(id)
 		} else {
@@ -261,8 +261,8 @@ func (c mapChange) across(nodes, edges *ojson.Object, taskID string, anchors []s
 		}
 	}
 	for _, change := range c.changes {
-		from, _ := change.Value("before").(py.Dict)
-		to, _ := change.Value("after").(py.Dict)
+		from, _ := change.Value("before").(jsonval.Dict)
+		to, _ := change.Value("after").(jsonval.Dict)
 		if !forward {
 			from, to = to, from
 		}
@@ -297,14 +297,14 @@ func (c mapChange) across(nodes, edges *ojson.Object, taskID string, anchors []s
 // one that the map already had: a node went or moved under another parent, or the anchors of the task changed. Any
 // other change leaves the same elements around the task or adds new ones, and what it does to their assumptions the
 // history tells element by element (assumptionRevisions).
-func reshapes(change py.Dict, taskID string) bool {
-	before, _ := change.Value("before").(py.Dict)
-	after, _ := change.Value("after").(py.Dict)
+func reshapes(change jsonval.Dict, taskID string) bool {
+	before, _ := change.Value("before").(jsonval.Dict)
+	after, _ := change.Value("after").(jsonval.Dict)
 	switch change.Value("kind") {
 	case "node":
-		return after == nil || (before != nil && !py.Equal(before.Value("parent"), after.Value("parent")))
+		return after == nil || (before != nil && !jsonval.Equal(before.Value("parent"), after.Value("parent")))
 	case "task":
-		return Str(change, "id") == taskID && !py.Equal(Get(before, "anchors"), Get(after, "anchors"))
+		return Str(change, "id") == taskID && !jsonval.Equal(Get(before, "anchors"), Get(after, "anchors"))
 	}
 	return false
 }
@@ -316,7 +316,7 @@ func reshapes(change py.Dict, taskID string) bool {
 // true). changed_revision is the revision that removed the element, or the last one that took it out of the set or
 // brought it in. listed are the elements the caller has named already. Nil when the history does not hold the changes
 // since the baseline.
-func boundChanges(data, task py.Dict, baseline int64, listed map[string]bool) []py.Dict {
+func boundChanges(data, task jsonval.Dict, baseline int64, listed map[string]bool) []jsonval.Dict {
 	events, ok := approvedAfter(data, baseline)
 	taskID := Str(task, "id")
 	reshaped := false
@@ -345,12 +345,12 @@ func boundChanges(data, task py.Dict, baseline int64, listed map[string]bool) []
 	}
 	then := stateOf(Values(nodes), Values(edges))
 	there, was := then.bound(anchors)
-	entry := func(element py.Dict) py.Dict {
-		return py.NewDict("id", element.Value("id"), "label", getOr(element, "label", ""), "scope", "element",
+	entry := func(element jsonval.Dict) jsonval.Dict {
+		return jsonval.NewDict("id", element.Value("id"), "label", getOr(element, "label", ""), "scope", "element",
 			"changed_revision", data.Value("revision"))
 	}
-	var out []py.Dict
-	moved := map[string]py.Dict{} // on the map then and now: the second pass finds the revision
+	var out []jsonval.Dict
+	moved := map[string]jsonval.Dict{} // on the map then and now: the second pass finds the revision
 	for _, element := range there {
 		id := Str(element, "id")
 		if listed[id] || is[id] != nil || len(anyList(Get(element, "assumptions"))) == 0 {

@@ -24,7 +24,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // SystemRoot is the id of the group that holds the System of a project.
@@ -47,7 +47,7 @@ func validateSystem(ctx context.Context, nodes, edges *ojson.Object) error {
 		for _, key := range table.Keys() {
 			item := Item(table, key)
 			if v, ok := item.Get("unit"); ok && v != nil {
-				d, isDict := v.(py.Dict)
+				d, isDict := v.(jsonval.Dict)
 				if !isDict {
 					return invalid(ctx, "The field unit of {id} must be an object.", i18n.P{"id": key})
 				}
@@ -63,7 +63,7 @@ func validateSystem(ctx context.Context, nodes, edges *ojson.Object) error {
 		if !SystemTypes[typ] {
 			continue
 		}
-		parent := Item(nodes, py.Str(node.Value("parent")))
+		parent := Item(nodes, jsonval.Str(node.Value("parent")))
 		if typ == "service" {
 			if parent == nil || Str(parent, "id") != SystemRoot || Str(parent, "type") != "group" {
 				return invalid(ctx, "A service belongs to the group {root}.", i18n.P{"root": SystemRoot})
@@ -83,7 +83,7 @@ func validateSystem(ctx context.Context, nodes, edges *ojson.Object) error {
 		}
 		want := map[string]string{"exchange": "service", "sync": "thread"}[relation]
 		for _, end := range []string{"source", "target"} {
-			if Str(Item(nodes, py.Str(edge.Value(end))), "type") != want {
+			if Str(Item(nodes, jsonval.Str(edge.Value(end))), "type") != want {
 				return invalid(ctx, "Arrow {id} with the relation {relation} joins elements of type {type}.",
 					i18n.P{"id": key, "relation": relation, "type": want})
 			}
@@ -93,7 +93,7 @@ func validateSystem(ctx context.Context, nodes, edges *ojson.Object) error {
 }
 
 // without copies d without the given keys.
-func without(d py.Dict, keys ...string) py.Dict {
+func without(d jsonval.Dict, keys ...string) jsonval.Dict {
 	skip := set(keys...)
 	out := ojson.NewObject()
 	if d == nil {
@@ -108,23 +108,23 @@ func without(d py.Dict, keys ...string) py.Dict {
 }
 
 func coordinate(v any) any {
-	if _, ok := py.Number(v); ok {
+	if _, ok := jsonval.Number(v); ok {
 		return v
 	}
 	return int64(0)
 }
 
-func systemNode(id, typ, label, parent string, unit py.Dict) py.Dict {
+func systemNode(id, typ, label, parent string, unit jsonval.Dict) jsonval.Dict {
 	var p any
 	if parent != "" {
 		p = parent
 	}
-	return py.NewDict("id", id, "label", label, "type", typ, "x", int64(0), "y", int64(0), "description", "",
+	return jsonval.NewDict("id", id, "label", label, "type", typ, "x", int64(0), "y", int64(0), "description", "",
 		"assumptions", []any{}, "parent", p, "unit", unit)
 }
 
 // stepAddress is the id of a step: its own id, or the function and its position for a step that has none yet.
-func stepAddress(fn string, step py.Dict, i int) string {
+func stepAddress(fn string, step jsonval.Dict, i int) string {
 	if id, ok := step.Value("id").(string); ok && id != "" {
 		return id
 	}
@@ -132,7 +132,7 @@ func stepAddress(fn string, step py.Dict, i int) string {
 }
 
 // UnitsToElements turns a model by services into the nodes and edges of the System, in the order the views list them.
-func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, error) {
+func UnitsToElements(ctx context.Context, units jsonval.Dict) ([]jsonval.Dict, []jsonval.Dict, error) {
 	if err := checkUnits(ctx, units); err != nil {
 		return nil, nil, err
 	}
@@ -145,9 +145,9 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 	if err := checkUnitValues(ctx, units); err != nil {
 		return nil, nil, err
 	}
-	var nodes, edges []py.Dict
+	var nodes, edges []jsonval.Dict
 	nodes = append(nodes, systemNode(SystemRoot, "group", "System", "", rootUnit(units)))
-	functions := map[string]py.Dict{}
+	functions := map[string]jsonval.Dict{}
 	for _, f := range Dicts(List(units, "functions")) {
 		functions[Str(f, "id")] = f
 	}
@@ -160,13 +160,13 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 		unit := without(s, "id", "n", "procs", "as")
 		texts, meta := []any{}, []any{}
 		for _, a := range anyList(s.Value("as")) {
-			d, ok := a.(py.Dict)
+			d, ok := a.(jsonval.Dict)
 			if !ok {
-				texts = append(texts, py.Str(a))
+				texts = append(texts, jsonval.Str(a))
 				meta = append(meta, ojson.NewObject())
 				continue
 			}
-			texts = append(texts, py.Str(d.Value("t")))
+			texts = append(texts, jsonval.Str(d.Value("t")))
 			meta = append(meta, without(d, "t"))
 		}
 		if _, had := s.Get("as"); had {
@@ -207,7 +207,7 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 			su := without(step, "id", "n", "d", "as")
 			su.Set("i", int64(i))
 			node := systemNode(id, "action", Str(step, "n"), "f-"+fid, su)
-			node.Set("description", py.Str(getOr(step, "d", "")))
+			node.Set("description", jsonval.Str(getOr(step, "d", "")))
 			rules := []any{}
 			for _, a := range anyList(getOr(step, "as", []any{})) {
 				rules = append(rules, a)
@@ -223,8 +223,8 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 			q, ok := m.([]any)
 			if ok && len(q) > 4 {
 				q = append([]any{}, q...)
-				if n, isNumber := py.Number(q[4]); isNumber && n >= 1 && int(n) <= len(stepIDs[py.Str(q[3])]) {
-					q[4] = stepIDs[py.Str(q[3])][int(n)-1]
+				if n, isNumber := jsonval.Number(q[4]); isNumber && n >= 1 && int(n) <= len(stepIDs[jsonval.Str(q[3])]) {
+					q[4] = stepIDs[jsonval.Str(q[3])][int(n)-1]
 				}
 				messages = append(messages, q)
 				continue
@@ -234,13 +234,13 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 		unit.Set("m", messages)
 		node := systemNode("w-"+Str(w, "id"), "diagram", Str(w, "n"), SystemRoot, unit)
 		node.Set("diagram_kind", "sequence")
-		node.Set("description", py.Str(getOr(w, "d", "")))
+		node.Set("description", jsonval.Str(getOr(w, "d", "")))
 		nodes = append(nodes, node)
 	}
 	for _, x := range Dicts(List(units, "exchanges")) {
-		edges = append(edges, py.NewDict("id", Str(x, "id"), "label", py.Str(getOr(x, "pr", "")),
-			"source", "u-"+py.Str(x.Value("a")), "target", "u-"+py.Str(x.Value("b")), "condition", "",
-			"description", py.Str(getOr(x, "w", "")), "assumptions", []any{}, "relation", "exchange",
+		edges = append(edges, jsonval.NewDict("id", Str(x, "id"), "label", jsonval.Str(getOr(x, "pr", "")),
+			"source", "u-"+jsonval.Str(x.Value("a")), "target", "u-"+jsonval.Str(x.Value("b")), "condition", "",
+			"description", jsonval.Str(getOr(x, "w", "")), "assumptions", []any{}, "relation", "exchange",
 			"unit", without(x, "id", "a", "b", "pr", "w")))
 	}
 	for _, y := range Dicts(List(units, "sync")) {
@@ -252,8 +252,8 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 			f := functions[pair[1]]
 			return "t-" + Str(f, "svc") + "-" + pair[0]
 		}
-		edges = append(edges, py.NewDict("id", "s-"+Str(y, "id"), "label", py.Str(getOr(y, "k", "")),
-			"source", end("a"), "target", end("b"), "condition", "", "description", py.Str(getOr(y, "t", "")),
+		edges = append(edges, jsonval.NewDict("id", "s-"+Str(y, "id"), "label", jsonval.Str(getOr(y, "k", "")),
+			"source", end("a"), "target", end("b"), "condition", "", "description", jsonval.Str(getOr(y, "t", "")),
 			"assumptions", []any{}, "relation", "sync", "unit", without(y, "id", "k", "t")))
 	}
 	return nodes, edges, nil
@@ -262,17 +262,17 @@ func UnitsToElements(ctx context.Context, units py.Dict) ([]py.Dict, []py.Dict, 
 // rootUnit is what the root of the System keeps of a model: everything but its lists. The assumptions of the project
 // are the assumptions of the map; ones the model brought itself (P1… before the System moved into the map) stay as
 // earlier_assumptions, and the ones the map lent to the model (from: map) are not stored again.
-func rootUnit(units py.Dict) py.Dict {
+func rootUnit(units jsonval.Dict) jsonval.Dict {
 	// features were the product functions of the old map, which get_units lent to the model until they became scenarios
 	// (TEN-77); a model that still sends them does not write them.
 	unit := without(units, "services", "functions", "sync", "exchanges", "scenarios", "features")
-	project, ok := unit.Value("project").(py.Dict)
+	project, ok := unit.Value("project").(jsonval.Dict)
 	if !ok {
 		return unit
 	}
 	own := []any{}
 	for _, a := range anyList(project.Value("assumptions")) {
-		if d, isDict := a.(py.Dict); isDict && d.Value("from") == "map" {
+		if d, isDict := a.(jsonval.Dict); isDict && d.Value("from") == "map" {
 			continue
 		}
 		own = append(own, a)
@@ -291,11 +291,11 @@ func rootUnit(units py.Dict) py.Dict {
 // storedRootUnit is the unit of a stored root as rootUnit writes one now: an empty project entry, which a root
 // written earlier may hold, says nothing, so it is no difference between the root on the map and a new one.
 func storedRootUnit(unit any) any {
-	d, ok := unit.(py.Dict)
+	d, ok := unit.(jsonval.Dict)
 	if !ok {
 		return unit
 	}
-	if project, isDict := d.Value("project").(py.Dict); isDict && project.Len() == 0 {
+	if project, isDict := d.Value("project").(jsonval.Dict); isDict && project.Len() == 0 {
 		return without(d, "project")
 	}
 	return unit
@@ -314,17 +314,17 @@ func mapAssumptions(nodes, edges []any) []any {
 		}
 		path := []string{}
 		for _, parent := range ancestors(index, id) {
-			path = append(path, py.Str(Get(Item(index, parent), "label")))
+			path = append(path, jsonval.Str(Get(Item(index, parent), "label")))
 		}
-		status := py.Str(getOr(node, "status", "accepted"))
+		status := jsonval.Str(getOr(node, "status", "accepted"))
 		if status == "" {
 			status = "accepted"
 		}
-		rule := py.NewDict("id", id, "t", node.Value("label"), "d", getOr(node, "description", ""),
+		rule := jsonval.NewDict("id", id, "t", node.Value("label"), "d", getOr(node, "description", ""),
 			"src", strings.Join(path, " › "), "status", status, "level", "project", "from", "map")
 		// The reason and the decision travel with it, so the System shows the whole assumption, not only its title.
 		for _, field := range [][2]string{{"rationale", "why"}, {"decided", "decided"}, {"superseded_by", "superseded_by"}} {
-			if v := node.Value(field[0]); v != nil && py.Str(v) != "" {
+			if v := node.Value(field[0]); v != nil && jsonval.Str(v) != "" {
 				rule.Set(field[1], v)
 			}
 		}
@@ -334,14 +334,14 @@ func mapAssumptions(nodes, edges []any) []any {
 }
 
 // systemNodes are the nodes of the System in a document: the root and everything below it.
-func systemNodes(nodes []any) []py.Dict {
+func systemNodes(nodes []any) []jsonval.Dict {
 	index := Index(nodes)
 	if Item(index, SystemRoot) == nil {
 		return nil
 	}
-	var out []py.Dict
+	var out []jsonval.Dict
 	for _, n := range Dicts(nodes) {
-		for p := n; p != nil; p = Item(index, py.Str(p.Value("parent"))) {
+		for p := n; p != nil; p = Item(index, jsonval.Str(p.Value("parent"))) {
 			if Str(p, "id") == SystemRoot {
 				out = append(out, n)
 				break
@@ -351,43 +351,43 @@ func systemNodes(nodes []any) []py.Dict {
 	return out
 }
 
-func systemEdges(edges []any) []py.Dict {
-	var out []py.Dict
+func systemEdges(edges []any) []jsonval.Dict {
+	var out []jsonval.Dict
 	for _, e := range Dicts(edges) {
-		if SystemRelations[py.Str(e.Value("relation"))] {
+		if SystemRelations[jsonval.Str(e.Value("relation"))] {
 			out = append(out, e)
 		}
 	}
 	return out
 }
 
-func unitOf(d py.Dict) py.Dict {
-	if u, ok := d.Value("unit").(py.Dict); ok {
-		return ojson.Clone(u).(py.Dict)
+func unitOf(d jsonval.Dict) jsonval.Dict {
+	if u, ok := d.Value("unit").(jsonval.Dict); ok {
+		return ojson.Clone(u).(jsonval.Dict)
 	}
 	return ojson.NewObject()
 }
 
-func byPlace(items []py.Dict) {
+func byPlace(items []jsonval.Dict) {
 	sort.SliceStable(items, func(a, b int) bool {
-		return py.IntOr(Get(unitOf(items[a]), "i"), 0) < py.IntOr(Get(unitOf(items[b]), "i"), 0)
+		return jsonval.IntOr(Get(unitOf(items[a]), "i"), 0) < jsonval.IntOr(Get(unitOf(items[b]), "i"), 0)
 	})
 }
 
 // ElementsToUnits turns the System of a document back into a model by services; nil when the document has none.
-func ElementsToUnits(nodes, edges []any) py.Dict {
+func ElementsToUnits(nodes, edges []any) jsonval.Dict {
 	own := systemNodes(nodes)
 	if own == nil {
 		return nil
 	}
-	children := map[string][]py.Dict{}
-	var root py.Dict
+	children := map[string][]jsonval.Dict{}
+	var root jsonval.Dict
 	for _, n := range own {
 		if Str(n, "id") == SystemRoot {
 			root = n
 			continue
 		}
-		children[py.Str(n.Value("parent"))] = append(children[py.Str(n.Value("parent"))], n)
+		children[jsonval.Str(n.Value("parent"))] = append(children[jsonval.Str(n.Value("parent"))], n)
 	}
 	units := unitOf(root)
 	services, functions, scenarios := []any{}, []any{}, []any{}
@@ -401,14 +401,14 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 		service := unitOf(s)
 		service.Set("id", sid)
 		service.Set("n", s.Value("label"))
-		if meta, had := service.Get("as_meta"); had || py.Truthy(s.Value("assumptions")) {
+		if meta, had := service.Get("as_meta"); had || jsonval.Truthy(s.Value("assumptions")) {
 			list := anyList(meta)
 			as := []any{}
 			for i, text := range anyList(getOr(s, "assumptions", []any{})) {
 				item := ojson.NewObject()
 				if i < len(list) {
-					if d, ok := list[i].(py.Dict); ok {
-						item = ojson.Clone(d).(py.Dict)
+					if d, ok := list[i].(jsonval.Dict); ok {
+						item = ojson.Clone(d).(jsonval.Dict)
 					}
 				}
 				item.Set("t", text)
@@ -435,7 +435,7 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 					fid := Str(f, "id")[2:]
 					ids = append(ids, fid)
 					fn := unitOf(f)
-					place[fid] = py.IntOr(fn.Value("o"), int64(len(place)))
+					place[fid] = jsonval.IntOr(fn.Value("o"), int64(len(place)))
 					fn.Delete("i")
 					fn.Delete("o")
 					fn.Set("id", fid)
@@ -478,7 +478,7 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 		messages := []any{}
 		for _, m := range anyList(scenario.Value("m")) {
 			if q, ok := m.([]any); ok && len(q) > 4 {
-				if n, found := stepNumber[py.Str(q[4])]; found {
+				if n, found := stepNumber[jsonval.Str(q[4])]; found {
 					q = append([]any{}, q...)
 					q[4] = n
 				}
@@ -491,7 +491,7 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 		scenarios = append(scenarios, scenario)
 	}
 	sort.SliceStable(functions, func(a, b int) bool {
-		return place[Str(functions[a].(py.Dict), "id")] < place[Str(functions[b].(py.Dict), "id")]
+		return place[Str(functions[a].(jsonval.Dict), "id")] < place[Str(functions[b].(jsonval.Dict), "id")]
 	})
 	exchanges, meetings := []any{}, []any{}
 	for _, e := range systemEdges(edges) {
@@ -510,7 +510,7 @@ func ElementsToUnits(nodes, edges []any) py.Dict {
 			meetings = append(meetings, item)
 		}
 	}
-	project, ok := units.Value("project").(py.Dict)
+	project, ok := units.Value("project").(jsonval.Dict)
 	if !ok {
 		project = ojson.NewObject()
 		units.Set("project", project)
@@ -536,12 +536,12 @@ var (
 
 // systemOperations are the draft operations that turn the System of a document into the given elements. An element
 // under a removed one goes with it, so it gets no operation of its own.
-func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
+func systemOperations(data jsonval.Dict, nodes, edges []jsonval.Dict) []any {
 	current := Index(List(data, "nodes"))
 	currentEdges := Index(List(data, "edges"))
 	wanted := map[string]bool{}
 	ops := []any{}
-	diff := func(kind string, fields []string, table *ojson.Object, item py.Dict) {
+	diff := func(kind string, fields []string, table *ojson.Object, item jsonval.Dict) {
 		key := Str(item, "id")
 		wanted[key] = true
 		old := Item(table, key)
@@ -551,18 +551,18 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 			if !ok {
 				continue
 			}
-			same := old != nil && py.Equal(old.Value(f), v)
+			same := old != nil && jsonval.Equal(old.Value(f), v)
 			if !same && old != nil && key == SystemRoot && f == "unit" {
-				same = py.Equal(storedRootUnit(old.Value(f)), v)
+				same = jsonval.Equal(storedRootUnit(old.Value(f)), v)
 			}
 			if !same {
 				values.Set(f, ojson.Clone(v))
 			}
 		}
 		if old == nil {
-			ops = append(ops, py.NewDict("op", "add", "kind", kind, "id", key, "values", values))
+			ops = append(ops, jsonval.NewDict("op", "add", "kind", kind, "id", key, "values", values))
 		} else if values.Len() > 0 {
-			ops = append(ops, py.NewDict("op", "update", "kind", kind, "id", key, "values", values))
+			ops = append(ops, jsonval.NewDict("op", "update", "kind", kind, "id", key, "values", values))
 		}
 	}
 	for _, n := range nodes {
@@ -575,8 +575,8 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 			continue
 		}
 		removed[key] = true
-		if !removed[py.Str(n.Value("parent"))] {
-			ops = append(ops, py.NewDict("op", "remove", "kind", "node", "id", key))
+		if !removed[jsonval.Str(n.Value("parent"))] {
+			ops = append(ops, jsonval.NewDict("op", "remove", "kind", "node", "id", key))
 		}
 	}
 	for _, e := range edges {
@@ -584,8 +584,8 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 	}
 	for _, e := range systemEdges(List(data, "edges")) {
 		key := Str(e, "id")
-		if !wanted[key] && !removed[py.Str(e.Value("source"))] && !removed[py.Str(e.Value("target"))] {
-			ops = append(ops, py.NewDict("op", "remove", "kind", "edge", "id", key))
+		if !wanted[key] && !removed[jsonval.Str(e.Value("source"))] && !removed[jsonval.Str(e.Value("target"))] {
+			ops = append(ops, jsonval.NewDict("op", "remove", "kind", "edge", "id", key))
 		}
 	}
 	return ops
@@ -599,12 +599,12 @@ func systemOperations(data py.Dict, nodes, edges []py.Dict) []any {
 // an agent never does (T-24). The draft, its version and the decision stay in the history.
 // @logic fn ProposeUnits partial
 func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, expected any, approve bool,
-	more ...ProposeArgs) (py.Dict, error) {
+	more ...ProposeArgs) (jsonval.Dict, error) {
 	var opts ProposeArgs // a revision of a pending draft of the same author, and fields kept with it (logic_generate)
 	if len(more) > 0 {
 		opts = more[0]
 	}
-	body, ok := units.(py.Dict)
+	body, ok := units.(jsonval.Dict)
 	if !ok {
 		return nil, invalid(ctx, "The model of services must be a JSON object.")
 	}
@@ -650,7 +650,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	if err != nil {
 		return nil, err
 	}
-	keptNote := func(out py.Dict) {
+	keptNote := func(out jsonval.Dict) {
 		if len(warnings) > 0 {
 			out.Set("warnings", warnings)
 		}
@@ -698,10 +698,10 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 		return nil, err
 	}
 	// @logic end ok "model + proposal {id, wersja, operacje}" s=19,20
-	out.Set("proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
+	out.Set("proposal", jsonval.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 		"status", draft.Value("status"), "operations", int64(len(ops))))
 	if title := draft.Value("title"); title != nil {
-		out.Value("proposal").(py.Dict).Set("title", title)
+		out.Value("proposal").(jsonval.Dict).Set("title", title)
 	}
 	keptNote(out)
 	return out, nil
@@ -710,8 +710,8 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 // ProposeSystem is ProposeUnits for the move of a project into the System: the model and, in the same draft, the
 // links of the map's own elements (the product functions) to System addresses, kept in their unit field as system.
 // Every address must be in the model; elements of the map are only linked, never removed.
-func ProposeSystem(ctx context.Context, projectID string, units py.Dict, links map[string][]string, actor, reason any,
-	approve bool) (py.Dict, error) {
+func ProposeSystem(ctx context.Context, projectID string, units jsonval.Dict, links map[string][]string, actor, reason any,
+	approve bool) (jsonval.Dict, error) {
 	nodes, edges, err := UnitsToElements(ctx, units)
 	if err != nil {
 		return nil, err
@@ -748,7 +748,7 @@ func ProposeSystem(ctx context.Context, projectID string, units py.Dict, links m
 		}
 		unit := unitOf(node)
 		unit.Set("system", list)
-		ops = append(ops, py.NewDict("op", "update", "kind", "node", "id", key, "values", py.NewDict("unit", unit)))
+		ops = append(ops, jsonval.NewDict("op", "update", "kind", "node", "id", key, "values", jsonval.NewDict("unit", unit)))
 	}
 	draft, err := Propose(ctx, projectID, data.Value("revision"), ops, actor, reason, ProposeArgs{})
 	if err != nil {
@@ -761,21 +761,21 @@ func ProposeSystem(ctx context.Context, projectID string, units py.Dict, links m
 			return nil, err
 		}
 	}
-	return py.NewDict("id", draft.Value("id"), "version", draft.Value("version"), "status", draft.Value("status"),
+	return jsonval.NewDict("id", draft.Value("id"), "version", draft.Value("version"), "status", draft.Value("status"),
 		"operations", int64(len(ops))), nil
 }
 
 // AssumptionCounts counts the assumptions of a project: those of the project on the map by status, the element
 // assumptions written on map elements outside the System, those of the System by level, and the model's own
 // project assumptions kept from before (earlier).
-func AssumptionCounts(ctx context.Context, projectID string) (py.Dict, error) {
+func AssumptionCounts(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	out := py.NewDict("project", int64(0), "binding", int64(0), "map_elements", int64(0), "service", int64(0),
+	out := jsonval.NewDict("project", int64(0), "binding", int64(0), "map_elements", int64(0), "service", int64(0),
 		"step", int64(0), "earlier", int64(0))
-	add := func(key string, n int) { out.Set(key, py.IntOr(out.Value(key), 0)+int64(n)) }
+	add := func(key string, n int) { out.Set(key, jsonval.IntOr(out.Value(key), 0)+int64(n)) }
 	nodes := Index(List(data, "nodes"))
 	for _, rule := range Dicts(ProjectAssumptions(List(data, "nodes"), List(data, "edges"))) {
 		add("project", 1)
@@ -787,7 +787,7 @@ func AssumptionCounts(ctx context.Context, projectID string) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	model, _ := units.Value("units").(py.Dict)
+	model, _ := units.Value("units").(jsonval.Dict)
 	inSystem := units.Value("source") == "map"
 	for _, table := range []string{"nodes", "edges"} {
 		for _, item := range Dicts(List(data, table)) {
@@ -808,7 +808,7 @@ func AssumptionCounts(ctx context.Context, projectID string) (py.Dict, error) {
 				add("step", len(anyList(step.Value("as"))))
 			}
 		}
-		if p, ok := model.Value("project").(py.Dict); ok {
+		if p, ok := model.Value("project").(jsonval.Dict); ok {
 			own := anyList(p.Value("earlier_assumptions"))
 			if !inSystem {
 				own = anyList(p.Value("assumptions"))
@@ -821,7 +821,7 @@ func AssumptionCounts(ctx context.Context, projectID string) (py.Dict, error) {
 
 // IsSystemAddress tells whether an address is an element of the System of a project: a node under the System
 // root (a service, process, thread, function, step or diagram) or an edge whose both ends are in it.
-func IsSystemAddress(data py.Dict, address string) bool {
+func IsSystemAddress(data jsonval.Dict, address string) bool {
 	nodes := Index(List(data, "nodes"))
 	inSystem := func(id string) bool {
 		if id == "" || id == SystemRoot || Item(nodes, id) == nil {

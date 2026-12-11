@@ -9,7 +9,7 @@ shipping by the staff) with 180 steps, their error branches and frames. Its cont
 [examples/test-shop](../test-shop/README.md) is the same shop in English, the one in the screenshots of the
 repository's README.md, and [examples/demo](../demo/README.md) fills both with assumptions, tasks and drafts.
 
-- `build_units.py` writes the model, `internal/store/pattern/units-sklep-testowy.json`; the Go and the frontend
+- `model/` (`go run ./examples/sklep-testowy/model`) writes the model, `internal/store/pattern/units-sklep-testowy.json`; the Go and the frontend
   tests read it.
 - `load.sh [URL]` creates the project `sklep-testowy` in a running Tenetmap and loads the model. Run it on a preview
   with a copy of the data.
@@ -32,12 +32,12 @@ gateway's timeout), editing an order (the If-Match version, the status, an extra
 concurrent change) and the payment webhook (the signature, the idempotent second webhook, the e-mail in the background).
 
 The Logic of placing an order is not written by hand: it is generated from the `@logic` annotations in the shop's code
-in `kod/` (a Go module of its own) into `logic.json`, which `build_units.py` takes, with the lines of the annotated
+in `kod/` (a Go module of its own) into `logic.json`, which `model/` takes, with the lines of the annotated
 methods ([docs/logic-from-annotations.md](../../docs/logic-from-annotations.md)). After a change of `kod/`:
 
 ```sh
 go run ./cmd/tenetmap-logic gen --root examples/sklep-testowy/kod --model internal/store/pattern/units-sklep-testowy.json \
-  --out examples/sklep-testowy/logic.json && python3 examples/sklep-testowy/build_units.py
+  --out examples/sklep-testowy/logic.json && go run ./examples/sklep-testowy/model
 ```
 
 `go test ./internal/logicgen/` fails while the model stores other logic than the code gives.

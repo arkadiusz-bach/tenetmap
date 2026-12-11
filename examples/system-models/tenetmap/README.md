@@ -8,29 +8,22 @@ context (owner, agents, git, GitHub, the claude and codex programs) through the 
 components and tables, and 17 scenarios as sequences of steps with error branches and frames. Three of them,
 `szkic`, `model` and `podjecie`, also have the logic in the code, on the code level.
 
-`build_units.py` writes it. It reads `old-units.json`, the earlier model by services, for the names and the
-assumptions (`as`) of the twelve services, whose ids stay because tasks and assumptions are pinned to them, and for the
-fields of the old views on the five scenarios that keep their ids. Lines of code are not typed in: each is found in the
-source by a piece of its text, so the code level and the logic always give real lines, and a piece that is gone stops
-the script.
+A one-off script, `build_units.py`, wrote it for the move to the scenario map (TEN-47): from `old-units.json`, the
+earlier model by services, it took the names and the assumptions (`as`) of the twelve services, whose ids stay because
+tasks and assumptions are pinned to them, and the fields of the old views on the five scenarios that keep their ids. The
+script and `../repin.py`, which pinned the tasks to the new addresses, were removed in T-10, when the repository moved
+wholly to Go; git history has them. The file is now a frozen example the tests of `internal/logicgen` run on; agents
+change Tenetmap's model in the app over MCP (`put_units`, `propose_unit_change`).
 
 The model leaves out `functions`, `sync`, `exchanges`, `participants`, `features` and the `procs` of the services:
 `put_units` keeps what is left out as the map has it, so the old views still work until the switch.
-
-## Regenerate
-
-```sh
-python3 examples/system-models/tenetmap/build_units.py
-```
-
-It prints the counts and writes `units.json` and `repin.json` (old address → new, for `../repin.py`).
 
 ## Check
 
 Never send the model without `check_only`. The check needs no token and writes nothing:
 
 ```sh
-python3 -c 'import json; print(json.dumps({"units": json.load(open("examples/system-models/tenetmap/units.json")), "check_only": True}))' \
+{ printf '{"units": '; cat examples/system-models/tenetmap/units.json; printf ', "check_only": true}'; } \
   | curl -s -H 'Origin: http://127.0.0.1:8792' -H 'Content-Type: application/json' \
       -X PUT http://127.0.0.1:8792/api/projects/tenetmap/units --data-binary @-
 ```

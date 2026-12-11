@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -61,12 +61,12 @@ func TestTheReadmeCountsOnlyTheStatusesInUse(t *testing.T) {
 func TestTheExportShowsCanceledTasksAndTheNewFields(t *testing.T) {
 	ctx := openDemo(t)
 	feedback, err := team.AddTask(ctx, "orders", owner, "Collect feedback", []any{"cart"}, nil,
-		py.NewDict("status", "backlog", "estimate", int64(3), "related", []any{"t-retry"}))
+		jsonval.NewDict("status", "backlog", "estimate", int64(3), "related", []any{"t-retry"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := team.AddTask(ctx, "orders", owner, "Spike on wallets", []any{"cart"}, nil,
-		py.NewDict("status", "triage")); err != nil {
+		jsonval.NewDict("status", "triage")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := team.MoveTask(ctx, "orders", "t-retry", owner, "canceled", nil, "Covered by the feedback task",
@@ -85,7 +85,7 @@ func TestTheExportShowsCanceledTasksAndTheNewFields(t *testing.T) {
 		t.Fatalf("tasks.md groups the statuses out of order:\n%s", index)
 	}
 	contains(t, "tasks/ORD-1.md", out["tasks/ORD-1.md"], "`ORD-1` · **Backlog**", "- Estimate: 3",
-		"- Related: ["+py.Str(retry.Value("label"))+"](t-retry.md)")
+		"- Related: ["+jsonval.Str(retry.Value("label"))+"](t-retry.md)")
 	contains(t, "tasks/t-retry.md", out["tasks/t-retry.md"], "`t-retry` · **Canceled**",
 		"- Canceled: "+owner+", "+date(retry.Value("canceled_at")), "- Duplicate of: [Collect feedback](ORD-1.md)",
 		"canceled the task as a duplicate of `ORD-1`", "> Covered by the feedback task")
@@ -112,14 +112,14 @@ func TestThePlanGetsAFileOnlyWhenTheProjectHasOne(t *testing.T) {
 	if _, has := files(t, ctx)["plan.md"]; has {
 		t.Fatal("a project without planning data exports plan.md")
 	}
-	cycle := must(team.SaveCycle(ctx, "orders", owner, py.NewDict("name", "First", "start", "2026-01-05",
+	cycle := must(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("name", "First", "start", "2026-01-05",
 		"end", "2026-01-18")))(t)
-	milestone := must(team.SaveMilestone(ctx, "orders", owner, py.NewDict("name", "Beta", "target", "2026-03-01",
+	milestone := must(team.SaveMilestone(ctx, "orders", owner, jsonval.NewDict("name", "Beta", "target", "2026-03-01",
 		"description", "First | users")))(t)
-	must(team.SaveAbout(ctx, "orders", owner, py.NewDict("summary", "Orders and payments", "status", "started",
+	must(team.SaveAbout(ctx, "orders", owner, jsonval.NewDict("summary", "Orders and payments", "status", "started",
 		"lead", owner, "description", "Everything about orders.")))(t)
 	must(team.PostUpdate(ctx, "orders", owner, "at_risk", "The bank is slow."))(t)
-	must(team.EditTask(ctx, "orders", "t-auth", owner, py.NewDict("cycle", cycle.Value("id"),
+	must(team.EditTask(ctx, "orders", "t-auth", owner, jsonval.NewDict("cycle", cycle.Value("id"),
 		"milestone", milestone.Value("id")), nil))(t)
 	out := files(t, ctx)
 	contains(t, "README.md", out["README.md"],

@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // stepIDForm is the form of a step's own id: k-, then letters, digits, _, . and -.
@@ -43,7 +43,7 @@ func freeStepAddress(fn string, taken func(string) bool) string {
 // be the id of another step of the model; an id a step gives itself has the form of a step address. With the nodes of
 // the map, a step without an id also must not take the address of a step of the map with another name, which would
 // hand that step's tasks and history to the new step. A suggested id is free in the model and on the map.
-func checkSteps(ctx context.Context, units py.Dict, nodes *ojson.Object) error {
+func checkSteps(ctx context.Context, units jsonval.Dict, nodes *ojson.Object) error {
 	given := map[string]bool{}
 	for _, f := range Dicts(List(units, "functions")) {
 		for _, step := range Dicts(List(f, "steps")) {
@@ -74,7 +74,7 @@ func checkSteps(ctx context.Context, units py.Dict, nodes *ojson.Object) error {
 					first = second
 					for _, g := range Dicts(List(units, "functions")) {
 						for j, other := range Dicts(List(g, "steps")) {
-							if py.Equal(other.Value("id"), address) {
+							if jsonval.Equal(other.Value("id"), address) {
 								second = stepPlace(Str(g, "id"), j)
 							}
 						}
@@ -88,7 +88,7 @@ func checkSteps(ctx context.Context, units py.Dict, nodes *ojson.Object) error {
 			if own || nodes == nil {
 				continue
 			}
-			if there := Item(nodes, address); there != nil && !py.Equal(there.Value("label"), step.Value("n")) {
+			if there := Item(nodes, address); there != nil && !jsonval.Equal(there.Value("label"), step.Value("n")) {
 				return invalid(ctx, "Step {step} has no id, so it would take the address {address} of the step “{label}”. "+
 					"Give the new step its own id, for example {suggestion}, or the id of the step it replaces.",
 					i18n.P{"step": stepPlace(fn, i), "address": address, "label": there.Value("label"),
@@ -100,8 +100,8 @@ func checkSteps(ctx context.Context, units py.Dict, nodes *ojson.Object) error {
 }
 
 // checkUnitValues: the states are those of the views, a step runs on a lane of its function, and the commit is a hash.
-func checkUnitValues(ctx context.Context, units py.Dict) error {
-	certainty := func(item py.Dict, element string) error {
+func checkUnitValues(ctx context.Context, units jsonval.Dict) error {
+	certainty := func(item jsonval.Dict, element string) error {
 		v, has := item.Get("v")
 		if !has || v == nil {
 			return nil
@@ -113,7 +113,7 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 			i18n.P{"element": element, "value": JSON(v), "states": strings.Join(UnitStates, ", ")})
 	}
 	// An element also says whether it exists (life); an assumption has only its state v.
-	state := func(item py.Dict, element string) error {
+	state := func(item jsonval.Dict, element string) error {
 		if err := certainty(item, element); err != nil {
 			return err
 		}
@@ -133,7 +133,7 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 				"hexadecimal digits.", i18n.P{"value": JSON(c)})
 		}
 	}
-	if p, ok := units.Value("project").(py.Dict); ok {
+	if p, ok := units.Value("project").(jsonval.Dict); ok {
 		for _, field := range []string{"assumptions", "earlier_assumptions"} {
 			for _, a := range Dicts(anyList(p.Value(field))) {
 				if err := certainty(a, Str(a, "id")); err != nil {
@@ -202,7 +202,7 @@ func checkUnitValues(ctx context.Context, units py.Dict) error {
 
 func containsValue(values []any, v any) bool {
 	for _, x := range values {
-		if py.Equal(x, v) {
+		if jsonval.Equal(x, v) {
 			return true
 		}
 	}
@@ -222,8 +222,8 @@ func isList(v any) bool {
 // for an empty list (List, Dicts), so letting it through would take everything the list holds off the map.
 func notAList(ctx context.Context, element, key string, value any) error {
 	shown := JSON(value)
-	if py.Len(shown) > 80 {
-		shown = py.Slice(shown, 0, 80) + "…"
+	if jsonval.Len(shown) > 80 {
+		shown = jsonval.Slice(shown, 0, 80) + "…"
 	}
 	return invalid(ctx, "The list {key} of {element} is {value}; send a list. A key you leave out keeps the list the "+
 		"project has, and an empty list removes what it holds.", i18n.P{"key": key, "element": element, "value": shown})
@@ -234,8 +234,8 @@ func notAList(ctx context.Context, element, key string, value any) error {
 // thread, the steps of a function with their assumptions, and the messages of a scenario. Anything else there would
 // be read as nothing: a text in the place of the assumptions, or steps named by their ids, would take them all off
 // the map. The lanes of a function have their own check (checkUnitValues).
-func checkUnitLists(ctx context.Context, units py.Dict) error {
-	check := func(item py.Dict, element string, objects bool, keys ...string) error {
+func checkUnitLists(ctx context.Context, units jsonval.Dict) error {
+	check := func(item jsonval.Dict, element string, objects bool, keys ...string) error {
 		for _, key := range keys {
 			value, has := item.Get(key)
 			if !has || value == nil {
@@ -245,7 +245,7 @@ func checkUnitLists(ctx context.Context, units py.Dict) error {
 				return notAList(ctx, element, key, value)
 			}
 			for _, x := range anyList(value) {
-				if _, isObject := x.(py.Dict); objects && !isObject {
+				if _, isObject := x.(jsonval.Dict); objects && !isObject {
 					return invalid(ctx, "The list {key} of {element} holds {value}, which is no object; give every "+
 						"element of the list as an object with its fields.", i18n.P{"key": key, "element": element,
 						"value": JSON(x)})
@@ -300,12 +300,12 @@ func checkUnitLists(ctx context.Context, units py.Dict) error {
 // list. A value that is neither a list nor null where the map has a list is refused: it would be read as an empty
 // list; and so is a part of the model that is no object where the map has one. It returns a copy and what it kept: a
 // part by its key, a list of an element as <element>.<key>.
-func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict, []any, error) {
+func keepMissingParts(ctx context.Context, units jsonval.Dict, data jsonval.Dict) (jsonval.Dict, []any, error) {
 	current := ElementsToUnits(List(data, "nodes"), List(data, "edges"))
 	if current == nil {
 		return units, nil, nil
 	}
-	out := ojson.Clone(units).(py.Dict)
+	out := ojson.Clone(units).(jsonval.Dict)
 	kept := []any{}
 	for _, key := range current.Keys() {
 		if key == "features" { // the product functions of the map, lent to the model
@@ -324,8 +324,8 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 			if !isList(v) {
 				return nil, nil, invalid(ctx, "The field {field} of the model must be a list.", i18n.P{"field": key})
 			}
-		case py.Dict:
-			if _, isObject := v.(py.Dict); !isObject {
+		case jsonval.Dict:
+			if _, isObject := v.(jsonval.Dict); !isObject {
 				return nil, nil, invalid(ctx, "The field {field} of the model must be an object.", i18n.P{"field": key})
 			}
 		}
@@ -333,7 +333,7 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 	var problem error
 	// The lists of one element: item as the writer sent it, there as the map has it. The lists named in but are not
 	// filled in.
-	lists := func(item, there py.Dict, name string, but ...string) {
+	lists := func(item, there jsonval.Dict, name string, but ...string) {
 		for _, key := range there.Keys() {
 			if _, list := there.Value(key).([]any); !list {
 				continue
@@ -351,8 +351,8 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 		}
 	}
 	// pairs calls with for every element the writer sent that the map has under the same id.
-	pairs := func(sent, onMap any, id func(item py.Dict, i int) string, with func(item, there py.Dict, id string)) {
-		index := map[string]py.Dict{}
+	pairs := func(sent, onMap any, id func(item jsonval.Dict, i int) string, with func(item, there jsonval.Dict, id string)) {
+		index := map[string]jsonval.Dict{}
 		for i, there := range Dicts(anyList(onMap)) {
 			index[id(there, i)] = there
 		}
@@ -362,15 +362,15 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 			}
 		}
 	}
-	own := func(item py.Dict, _ int) string { return Str(item, "id") }
-	if project, ok := out.Value("project").(py.Dict); ok {
-		if there, ok := current.Value("project").(py.Dict); ok {
+	own := func(item jsonval.Dict, _ int) string { return Str(item, "id") }
+	if project, ok := out.Value("project").(jsonval.Dict); ok {
+		if there, ok := current.Value("project").(jsonval.Dict); ok {
 			// The assumptions of the project live on the map and are not written from the model. The earlier ones
 			// stay when the writer left them out, unless the model brings assumptions of its own: those become the
 			// earlier ones (rootUnit), as when the model first came.
 			own := false
 			for _, a := range anyList(project.Value("assumptions")) {
-				if d, isDict := a.(py.Dict); !isDict || d.Value("from") != "map" {
+				if d, isDict := a.(jsonval.Dict); !isDict || d.Value("from") != "map" {
 					own = true
 				}
 			}
@@ -381,9 +381,9 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 			}
 		}
 	}
-	pairs(out.Value("services"), current.Value("services"), own, func(s, there py.Dict, sid string) {
+	pairs(out.Value("services"), current.Value("services"), own, func(s, there jsonval.Dict, sid string) {
 		lists(s, there, "u-"+sid)
-		pairs(s.Value("procs"), there.Value("procs"), own, func(p, there py.Dict, pid string) {
+		pairs(s.Value("procs"), there.Value("procs"), own, func(p, there jsonval.Dict, pid string) {
 			lists(p, there, "p-"+sid+"-"+pid)
 		})
 		// The address of a thread, t-<service>-<id>, does not name its process: a thread the writer moved to another
@@ -393,17 +393,17 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 			threads = append(threads, anyList(p.Value("threads"))...)
 		}
 		for _, p := range Dicts(anyList(s.Value("procs"))) {
-			pairs(p.Value("threads"), threads, own, func(th, there py.Dict, tid string) {
+			pairs(p.Value("threads"), threads, own, func(th, there jsonval.Dict, tid string) {
 				lists(th, there, "t-"+sid+"-"+tid)
 			})
 		}
 	})
-	pairs(out.Value("functions"), current.Value("functions"), own, func(f, there py.Dict, fn string) {
+	pairs(out.Value("functions"), current.Value("functions"), own, func(f, there jsonval.Dict, fn string) {
 		lists(f, there, "f-"+fn)
 	})
 	// A step is the one of the map with its address, in whichever function the writer put it: the write moves the
 	// element with that address (UnitsToElements), so its lists stay with it.
-	steps := map[string]py.Dict{}
+	steps := map[string]jsonval.Dict{}
 	for _, f := range Dicts(anyList(current.Value("functions"))) {
 		for i, step := range Dicts(anyList(f.Value("steps"))) {
 			steps[stepAddress(Str(f, "id"), step, i)] = step
@@ -418,7 +418,7 @@ func keepMissingParts(ctx context.Context, units py.Dict, data py.Dict) (py.Dict
 	}
 	for _, part := range []struct{ key, prefix string }{{"scenarios", "w-"}, {"exchanges", ""}, {"sync", "s-"},
 		{"areas", "areas/"}, {"code_exchanges", "code_exchanges/"}} {
-		pairs(out.Value(part.key), current.Value(part.key), own, func(item, there py.Dict, id string) {
+		pairs(out.Value(part.key), current.Value(part.key), own, func(item, there jsonval.Dict, id string) {
 			lists(item, there, part.prefix+id)
 		})
 	}

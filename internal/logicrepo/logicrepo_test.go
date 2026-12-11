@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/logicgen"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
@@ -238,14 +238,14 @@ func TestMergeMatchesTheBuildScript(t *testing.T) {
 	if report.Errors > 0 {
 		t.Fatalf("errors: %v", report.Problems)
 	}
-	merged, changed, unknown, err := Merge(units.(py.Dict), report.Result)
+	merged, changed, unknown, err := Merge(units.(jsonval.Dict), report.Result)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(report.Result.Scenarios) == 0 || len(unknown) > 0 {
 		t.Fatalf("scenarios %d, unknown %v", len(report.Result.Scenarios), unknown)
 	}
-	if len(changed) > 0 || !py.Equal(merged, units) {
+	if len(changed) > 0 || !jsonval.Equal(merged, units) {
 		a, b := store.JSON(units), store.JSON(merged)
 		i := 0
 		for i < len(a) && i < len(b) && a[i] == b[i] {
@@ -257,12 +257,12 @@ func TestMergeMatchesTheBuildScript(t *testing.T) {
 }
 
 func TestDiffNamesAddedRemovedAndMovedNodes(t *testing.T) {
-	logic := func(nodes string) py.Dict {
+	logic := func(nodes string) jsonval.Dict {
 		v, err := ojson.LoadsPy([]byte(`{"scenarios":[{"id":"s","logic":{"lanes":[],"nodes":` + nodes + `}}]}`))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return v.(py.Dict)
+		return v.(jsonval.Dict)
 	}
 	before := logic(`[{"t":"act","in":"a","l":"Wczytaj","line":3},{"t":"end","in":"a","k":"ok","line":9}]`)
 	after := logic(`[{"t":"act","in":"a","l":"Wczytaj","line":4},{"t":"if","in":"a","c":"pusty?","line":5,
@@ -288,7 +288,7 @@ func setup(t *testing.T) (context.Context, string, *fakeGitHub) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile(shopModel)
 	if err != nil {
 		t.Fatal(err)
@@ -301,7 +301,7 @@ func setup(t *testing.T) (context.Context, string, *fakeGitHub) {
 	if _, err := store.ProposeUnits(ctx, id, units, "Owner", "Sklep", data.Value("revision"), true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := settings.Save(ctx, id, py.NewDict("repos", []any{py.NewDict("repo", "anna/sklep", "purpose", "",
+	if _, err := settings.Save(ctx, id, jsonval.NewDict("repos", []any{jsonval.NewDict("repo", "anna/sklep", "purpose", "",
 		"branch", "")})); err != nil {
 		t.Fatal(err)
 	}
@@ -362,15 +362,15 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	if !strings.Contains(store.JSON(out.Value("diff")), "act „Policz rabat”") {
 		t.Fatalf("diff %s", store.JSON(out.Value("diff")))
 	}
-	first := out.Value("proposal").(py.Dict)
+	first := out.Value("proposal").(jsonval.Dict)
 	all, _ := store.Proposals(ctx, id)
-	var draft py.Dict
+	var draft jsonval.Dict
 	for _, p := range store.Dicts(all) {
-		if py.Equal(p.Value("id"), first.Value("id")) {
+		if jsonval.Equal(p.Value("id"), first.Value("id")) {
 			draft = p
 		}
 	}
-	if draft == nil || !py.Equal(draft.Value("task_id"), task.Value("id")) || draft.Value("logic_source") == nil {
+	if draft == nil || !jsonval.Equal(draft.Value("task_id"), task.Value("id")) || draft.Value("logic_source") == nil {
 		t.Fatalf("draft %v", draft)
 	}
 	// the card counts the task against main's code, as the view Code lays it over main
@@ -378,7 +378,7 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var counted py.Dict
+	var counted jsonval.Dict
 	for _, d := range store.Dicts(store.List(listed, "drafts")) {
 		for _, sc := range store.Dicts(store.List(d, "scenarios")) {
 			if store.Str(sc, "id") == "zamowienie" {
@@ -386,7 +386,7 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 			}
 		}
 	}
-	if counted == nil || !py.Equal(counted.Value("added"), int64(1)) || !py.Equal(counted.Value("removed"), int64(0)) {
+	if counted == nil || !jsonval.Equal(counted.Value("added"), int64(1)) || !jsonval.Equal(counted.Value("removed"), int64(0)) {
 		t.Fatalf("counts against main: %s", store.JSON(counted))
 	}
 	f.add("anna/sklep", "claude/rabat", sha('c'), tarball(t, dirEntries(t, shopCode, "anna-sklep-ccc", edit("Policz rabat 10%"))))
@@ -394,15 +394,15 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := out.Value("proposal").(py.Dict)
-	if !py.Equal(second.Value("id"), first.Value("id")) || !py.Equal(second.Value("version"), int64(2)) {
+	second := out.Value("proposal").(jsonval.Dict)
+	if !jsonval.Equal(second.Value("id"), first.Value("id")) || !jsonval.Equal(second.Value("version"), int64(2)) {
 		t.Fatalf("not a new version of the same draft: %s %s", store.JSON(first), store.JSON(second))
 	}
 	runs, err := Runs(ctx, id, task.Value("id"), 10)
 	if err != nil || len(runs) != 2 {
 		t.Fatalf("runs %v %v", runs, err)
 	}
-	if store.Str(store.Dicts(runs[0].(py.Dict).Value("sources").([]any))[0], "commit") != sha('c') {
+	if store.Str(store.Dicts(runs[0].(jsonval.Dict).Value("sources").([]any))[0], "commit") != sha('c') {
 		t.Fatalf("run %s", store.JSON(runs[0]))
 	}
 
@@ -414,7 +414,7 @@ func TestGenerateFromTheTaskBranch(t *testing.T) {
 		t.Fatalf("approve: %v %v", approved, err)
 	}
 	after, _ := store.Units(ctx, id)
-	if !py.Equal(before.Value("revision"), after.Value("revision")) || strings.Contains(store.JSON(after.Value("units")), "Policz rabat") {
+	if !jsonval.Equal(before.Value("revision"), after.Value("revision")) || strings.Contains(store.JSON(after.Value("units")), "Policz rabat") {
 		t.Fatalf("the approval wrote the branch into the plan: revision %v → %v", before.Value("revision"), after.Value("revision"))
 	}
 	view, err := View(ctx, ViewRequest{ProjectID: id, Scenario: "zamowienie", Source: "task", Task: task.Value("id")})
@@ -436,18 +436,18 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
 		t.Fatal(err)
 	}
-	planFor := func(request, label string) py.Dict {
+	planFor := func(request, label string) jsonval.Dict {
 		task, err := store.CreateTask(ctx, id, nil, label, "Claude", store.NewTask{RequestID: request,
 			Anchors: []any{store.SystemRoot}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		units, _ := store.Units(ctx, id)
-		plan := store.CopyDict(units.Value("units").(py.Dict))
+		plan := store.CopyDict(units.Value("units").(jsonval.Dict))
 		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
 			if store.Str(sc, "id") == "zamowienie" {
-				logic := sc.Value("logic").(py.Dict)
-				nodes := append([]any{py.NewDict("t", "act", "in", store.Str(store.Dicts(store.List(logic, "nodes"))[0], "in"),
+				logic := sc.Value("logic").(jsonval.Dict)
+				nodes := append([]any{jsonval.NewDict("t", "act", "in", store.Str(store.Dicts(store.List(logic, "nodes"))[0], "in"),
 					"l", label)}, store.List(logic, "nodes")...)
 				logic.Set("nodes", nodes)
 			}
@@ -457,7 +457,7 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := answer.Value("proposal").(py.Dict)
+		p := answer.Value("proposal").(jsonval.Dict)
 		if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); err != nil {
 			t.Fatal(err)
 		}
@@ -470,9 +470,9 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	task := planFor("r-plan", "Planowany rabat")
 	// the approved plan stays with its task, laid over the map as it was before it
 	listed, _ := store.UnitsDrafts(ctx, id)
-	var pinned py.Dict
+	var pinned jsonval.Dict
 	for _, d := range store.Dicts(store.List(listed, "drafts")) {
-		if py.Equal(d.Value("task_id"), task.Value("id")) && d.Value("pinned") == true {
+		if jsonval.Equal(d.Value("task_id"), task.Value("id")) && d.Value("pinned") == true {
 			pinned = d
 		}
 	}
@@ -489,9 +489,9 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var entry py.Dict
+	var entry jsonval.Dict
 	for _, e := range store.Dicts(store.List(code, "tasks")) {
-		if py.Equal(e.Value("task_id"), task.Value("id")) {
+		if jsonval.Equal(e.Value("task_id"), task.Value("id")) {
 			entry = e
 		}
 	}
@@ -551,8 +551,8 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	data, _ := store.MapData(ctx, id)
 	noted := false
 	for _, e := range store.Dicts(store.List(data, "history")) {
-		if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), other.Value("id")) &&
-			strings.Contains(py.Str(e.Value("comment")), "taken back") {
+		if e.Value("event") == "task_comment" && jsonval.Equal(e.Value("task_id"), other.Value("id")) &&
+			strings.Contains(jsonval.Str(e.Value("comment")), "taken back") {
 			noted = true
 		}
 	}
@@ -573,8 +573,8 @@ func TestMainKeepsATasksPlanUntilTheTaskCloses(t *testing.T) {
 	data, _ = store.MapData(ctx, id)
 	noted = false
 	for _, e := range store.Dicts(store.List(data, "history")) {
-		if e.Value("event") == "task_comment" && py.Equal(e.Value("task_id"), gone.Value("id")) &&
-			strings.Contains(py.Str(e.Value("comment")), "taken back") {
+		if e.Value("event") == "task_comment" && jsonval.Equal(e.Value("task_id"), gone.Value("id")) &&
+			strings.Contains(jsonval.Str(e.Value("comment")), "taken back") {
 			noted = true
 		}
 	}

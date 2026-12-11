@@ -3,17 +3,17 @@ package store
 import (
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // TEN-115: events approved before rule tracking have no rule_changes, and an added element has no "before".
 func TestChangedRevisionsAddedElementWithoutRuleChanges(t *testing.T) {
 	history := []any{
-		py.NewDict("revision", 1, "changes", []any{
-			py.NewDict("id", "a1", "after", py.NewDict("id", "a1", "type", "assumption", "label", "Rule")),
+		jsonval.NewDict("revision", 1, "changes", []any{
+			jsonval.NewDict("id", "a1", "after", jsonval.NewDict("id", "a1", "type", "assumption", "label", "Rule")),
 		}),
-		py.NewDict("revision", 2, "changes", []any{
-			py.NewDict("id", "a1", "before", py.NewDict("id", "a1", "type", "assumption", "label", "Rule")),
+		jsonval.NewDict("revision", 2, "changes", []any{
+			jsonval.NewDict("id", "a1", "before", jsonval.NewDict("id", "a1", "type", "assumption", "label", "Rule")),
 		}),
 	}
 	changed, removed := changedRevisions(history)

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -20,7 +20,7 @@ func TestATaskPinnedToTheSystemNamesItsElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
 	if err != nil {
 		t.Fatal(err)
@@ -48,11 +48,11 @@ func TestATaskPinnedToTheSystemNamesItsElements(t *testing.T) {
 	}
 	step, function := anchors[0], anchors[1]
 	if step.Value("id") != "unit:k-srv-http-claim-3" || step.Value("kind") != "unit" ||
-		!py.Equal(step.Value("label"), store.Get(store.Item(nodes, "k-srv-http-claim-3"), "label")) {
+		!jsonval.Equal(step.Value("label"), store.Get(store.Item(nodes, "k-srv-http-claim-3"), "label")) {
 		t.Fatalf("the step is named by its label: %s", store.JSON(step))
 	}
 	if function.Value("id") != "f-srv-http-claim" || function.Value("kind") != nil ||
-		!py.Equal(function.Value("label"), store.Get(store.Item(nodes, "f-srv-http-claim"), "label")) {
+		!jsonval.Equal(function.Value("label"), store.Get(store.Item(nodes, "f-srv-http-claim"), "label")) {
 		t.Fatalf("the function is named by its label: %s", store.JSON(function))
 	}
 }

@@ -19,10 +19,10 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcp"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -70,8 +70,8 @@ func calls(name string) (any, error) {
 	}
 	here, _ := os.Getwd() // the package folder, where a program starts without its own folder
 	for _, c := range found.([]any) {
-		call := c.(py.Dict)
-		if cwd := py.Str(call.Value("cwd")); strings.HasPrefix(cwd, os.TempDir()) || cwd == here {
+		call := c.(jsonval.Dict)
+		if cwd := jsonval.Str(call.Value("cwd")); strings.HasPrefix(cwd, os.TempDir()) || cwd == here {
 			args := []any{}
 			for _, a := range call.List("args") {
 				args = append(args, strings.ReplaceAll(a.(string), cwd, "WORK"))
@@ -88,7 +88,7 @@ func serve() string {
 		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := i18n.With(context.Background(), "en")
 			auth := r.Header.Get("Authorization")
-			var member py.Dict
+			var member jsonval.Dict
 			if strings.HasPrefix(auth, "Bearer ") {
 				member, _ = team.Authenticate(ctx, auth[7:])
 			}
@@ -99,7 +99,7 @@ func serve() string {
 			body, _ := io.ReadAll(r.Body)
 			msg, _ := ojson.LoadsPy(body)
 			scope, _ := member.Value("project_id").(string)
-			code, answer, err := mcp.HandleHTTP(ctx, msg, r.Header, py.Str(member.Value("name")), "http://test", scope)
+			code, answer, err := mcp.HandleHTTP(ctx, msg, r.Header, jsonval.Str(member.Value("name")), "http://test", scope)
 			if err != nil {
 				w.WriteHeader(http.StatusInternalServerError)
 				return
@@ -127,7 +127,7 @@ func waitRun(ctx context.Context, id any) (any, error) {
 				return nil, err
 			}
 			for _, r := range history.List("runs") {
-				if py.Equal(r.(py.Dict).Value("id"), id) {
+				if jsonval.Equal(r.(jsonval.Dict).Value("id"), id) {
 					return RunView(ctx, id, nil)
 				}
 			}
@@ -137,7 +137,7 @@ func waitRun(ctx context.Context, id any) (any, error) {
 	return nil, fmt.Errorf("TimeoutError %v", id)
 }
 
-func list(rows []py.Dict, err error) (any, error) {
+func list(rows []jsonval.Dict, err error) (any, error) {
 	out := make([]any, len(rows))
 	for i, r := range rows {
 		out[i] = r
@@ -145,7 +145,7 @@ func list(rows []py.Dict, err error) (any, error) {
 	return out, err
 }
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	str := func(k string) string { s, _ := arg(k).(string); return s }
 	switch fn {
@@ -190,7 +190,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 				out = append(out, events)
 			}
 		}
-		return py.NewDict("events", out, "pending", pending), nil
+		return jsonval.NewDict("events", out, "pending", pending), nil
 	case "agentctl.command":
 		work, err := os.MkdirTemp("", "command-")
 		if err != nil {
@@ -218,7 +218,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 			info, _ := os.Stat(filepath.Join(work, "mcp.json"))
 			mode = fmt.Sprintf("0o%o", info.Mode().Perm())
 		}
-		return py.NewDict("cmd", list, "env", environment, "config", text, "mode", mode), nil
+		return jsonval.NewDict("cmd", list, "env", environment, "config", text, "mode", mode), nil
 	case "agentctl.history":
 		data, err := History(ctx, nil, nil)
 		if err != nil {
@@ -226,8 +226,8 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		}
 		rows := data.List("runs")
 		key := func(v any) string {
-			r := v.(py.Dict)
-			return py.Str(r.Value("state")) + "\x00" + py.Str(r.Value("provider")) + "\x00" + py.Str(r.Value("model"))
+			r := v.(jsonval.Dict)
+			return jsonval.Str(r.Value("state")) + "\x00" + jsonval.Str(r.Value("provider")) + "\x00" + jsonval.Str(r.Value("model"))
 		}
 		sort.SliceStable(rows, func(i, j int) bool { return key(rows[i]) < key(rows[j]) })
 		return data, nil
@@ -256,25 +256,25 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return Logout(ctx, arg("provider"))
 	case "agent_usage.record":
 		events, _ := arg("events").([]any)
-		return nil, Record(ctx, arg("run").(py.Dict), events)
+		return nil, Record(ctx, arg("run").(jsonval.Dict), events)
 	case "agent_usage.history":
 		return History(ctx, arg("limit"), arg("now"))
 	case "agent_usage.conversation":
 		limit := int64(40)
-		if n, ok := py.Int(arg("limit")); ok {
+		if n, ok := jsonval.Int(arg("limit")); ok {
 			limit = n
 		}
 		return list(Conversation(ctx, arg("conversation_id"), limit))
 	case "agent_panel.demo_ops":
-		return DemoOps(ctx, arg("project").(py.Dict), arg("selected"), str("prompt"), arg("parent_id"))
+		return DemoOps(ctx, arg("project").(jsonval.Dict), arg("selected"), str("prompt"), arg("parent_id"))
 	case "agent_panel._result_ids":
 		return ResultIDs(arg("text")), nil
 	case "agent_panel._assistant_input":
-		return AssistantInput(arg("data").(py.Dict), arg("project").(py.Dict)), nil
+		return AssistantInput(arg("data").(jsonval.Dict), arg("project").(jsonval.Dict)), nil
 	case "agent_panel.plan":
-		return Plan(ctx, arg("data").(py.Dict), str("url"), str("token"))
+		return Plan(ctx, arg("data").(jsonval.Dict), str("url"), str("token"))
 	case "agent_panel.start_assistant":
-		return StartAssistant(ctx, arg("data").(py.Dict), str("url"), str("token"))
+		return StartAssistant(ctx, arg("data").(jsonval.Dict), str("url"), str("token"))
 	case "agent_panel.run_view":
 		return RunView(ctx, arg("run_id"), arg("after"))
 	case "agent_panel.cancel_assistant":
@@ -286,7 +286,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "store.projects":
 		return list(store.Projects(ctx))
 	case "team.register_builtin":
-		return nil, team.RegisterBuiltin(ctx, str("key"), str("name"), str("token"), py.Truthy(arg("internal")))
+		return nil, team.RegisterBuiltin(ctx, str("key"), str("name"), str("token"), jsonval.Truthy(arg("internal")))
 	}
 	return nil, fmt.Errorf("unknown call %s", fn)
 }

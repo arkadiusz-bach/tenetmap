@@ -12,7 +12,7 @@ package store
 import (
 	"strings"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // UnitLives are the life states of an element, from the first thought to the end.
@@ -40,7 +40,7 @@ var statedKinds = set(UnitService, UnitThread, UnitFunction, UnitStep, UnitExcha
 //
 // The verification state is "" when there is nothing to check: an element that is not expected in the code, and a
 // service that is an external system.
-func LifeAndVerification(kind string, item py.Dict, above string) (life, verification string) {
+func LifeAndVerification(kind string, item jsonval.Dict, above string) (life, verification string) {
 	if !statedKinds[kind] {
 		return "", ""
 	}

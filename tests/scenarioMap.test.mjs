@@ -6,7 +6,7 @@ import {
   resolve, scenariosAt, staticLinks, tasksAt, anchorOf, pathOf, pathElements, fitView, zoomAt, panBy, revealView, wheelFactor, filterSteps, framesOf, SCALE, pickerGroups, variantInfo, mainStepOf, pressTracker, clickPick, linkPick, pickedLink, arrowStep, DRAG_SLOP, groupPick, pickedGroup, panelBack, DOUBLE_CLICK, groupSteps, stepRange, badgeRow, pillWidth, fitBadges, badgeMax, placeLabels, routeLinks, svgPath, crossingsOf, bridgePlan, variantFrames, variantSteps, variantsOf, writeState, codeSteps, codeEnd, isCode,
 } from '../src/scenarioMap.mjs';
 
-// The test shop (examples/sklep-testowy/build_units.py writes it): the model the scenario map was built on.
+// The test shop (go run ./examples/sklep-testowy/model writes it): the model the scenario map was built on.
 const shop = JSON.parse(readFileSync(new URL('../internal/store/pattern/units-sklep-testowy.json', import.meta.url), 'utf8'));
 const ix = c4Index(shop);
 const scenario = (id) => shop.scenarios.find((s) => s.id === id);

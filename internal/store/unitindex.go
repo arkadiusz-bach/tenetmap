@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // The kinds of elements of a model.
@@ -62,21 +62,21 @@ var unitTitles = map[string]string{UnitService: "n", UnitAssumption: "t", UnitPr
 // unitRef is one element of a model.
 type unitRef struct {
 	address, kind, parent string
-	item                  py.Dict  // the element in the model; the model itself for the root
-	children              []string // the elements directly below it, in order
-	assumptions           []string // a service: the addresses of its own assumptions, in order
+	item                  jsonval.Dict // the element in the model; the model itself for the root
+	children              []string     // the elements directly below it, in order
+	assumptions           []string     // a service: the addresses of its own assumptions, in order
 }
 
 // unitTree is a model with its elements by address.
 type unitTree struct {
-	model py.Dict
+	model jsonval.Dict
 	refs  map[string]*unitRef
 	order []string // the addresses in the order of the tree, the root first; assumptions stay out
 }
 
 // assumptionAddress is the address of an assumption of a service: its id, or its place (from 1) when it has none.
 func assumptionAddress(service string, a any, i int) string {
-	if d, ok := a.(py.Dict); ok {
+	if d, ok := a.(jsonval.Dict); ok {
 		if id, isText := d.Value("id").(string); isText && id != "" && !strings.ContainsAny(id, "/#") {
 			return service + "/" + id
 		}
@@ -85,9 +85,9 @@ func assumptionAddress(service string, a any, i int) string {
 }
 
 // indexUnits finds every element of a model. A function that no thread lists has no place in the tree and stays out.
-func indexUnits(model py.Dict) *unitTree {
+func indexUnits(model jsonval.Dict) *unitTree {
 	tree := &unitTree{model: model, refs: map[string]*unitRef{}}
-	add := func(address, kind, parent string, item py.Dict) *unitRef {
+	add := func(address, kind, parent string, item jsonval.Dict) *unitRef {
 		ref := &unitRef{address: address, kind: kind, parent: parent, item: item}
 		if _, taken := tree.refs[address]; taken {
 			return ref // the first element keeps an address two of them claim; the checks of a write refuse the model
@@ -104,7 +104,7 @@ func indexUnits(model py.Dict) *unitTree {
 		return ref
 	}
 	add(SystemRoot, UnitSystem, "", model)
-	functions := map[string]py.Dict{}
+	functions := map[string]jsonval.Dict{}
 	for _, f := range Dicts(List(model, "functions")) {
 		functions[Str(f, "id")] = f
 	}
@@ -113,7 +113,7 @@ func indexUnits(model py.Dict) *unitTree {
 		service := "u-" + sid
 		add(service, UnitService, SystemRoot, s)
 		for i, a := range anyList(s.Value("as")) {
-			if d, ok := a.(py.Dict); ok {
+			if d, ok := a.(jsonval.Dict); ok {
 				add(assumptionAddress(service, a, i), UnitAssumption, service, d)
 			}
 		}
@@ -161,7 +161,7 @@ func (ref *unitRef) title() string {
 	if ref.kind == UnitSystem {
 		return "System"
 	}
-	return py.Str(getOr(ref.item, unitTitles[ref.kind], ""))
+	return jsonval.Str(getOr(ref.item, unitTitles[ref.kind], ""))
 }
 
 // below are the addresses under an element, in the order of the tree, without its assumptions.

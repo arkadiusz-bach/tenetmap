@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -22,7 +22,7 @@ const runsTable = `CREATE TABLE IF NOT EXISTS logic_runs(
 // MaxRuns is how many runs of a project are kept; older ones go.
 const MaxRuns = 500
 
-func saveRun(ctx context.Context, r Request, task py.Dict, srcs []Source, include []string, out py.Dict,
+func saveRun(ctx context.Context, r Request, task jsonval.Dict, srcs []Source, include []string, out jsonval.Dict,
 	took time.Duration, check bool) (int64, error) {
 	kind := "generate"
 	if check {
@@ -34,7 +34,7 @@ func saveRun(ctx context.Context, r Request, task py.Dict, srcs []Source, includ
 	if task != nil {
 		taskID = task.Value("id")
 	}
-	if p, ok := out.Value("proposal").(py.Dict); ok && p != nil {
+	if p, ok := out.Value("proposal").(jsonval.Dict); ok && p != nil {
 		proposalID, version = p.Value("id"), p.Value("version")
 	}
 	var id int64
@@ -89,9 +89,9 @@ func Runs(ctx context.Context, projectID string, taskID any, limit int) ([]any, 
 		}
 		query := "SELECT * FROM logic_runs WHERE project_id=?"
 		args := []any{projectID}
-		if py.Truthy(taskID) {
+		if jsonval.Truthy(taskID) {
 			query += " AND task_id=?"
-			args = append(args, py.Str(taskID))
+			args = append(args, jsonval.Str(taskID))
 		}
 		rows, err := store.Rows(tx, query+" ORDER BY id DESC LIMIT ?", append(args, limit)...)
 		for _, row := range rows {

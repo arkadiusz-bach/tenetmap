@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -42,12 +42,12 @@ func triageTask(t *testing.T, ctx context.Context, label, request string) string
 	if task.Value("status") != "triage" {
 		t.Fatalf("the task did not wait in triage: %s", ojson.DumpsCompact(task))
 	}
-	return py.Str(task.Value("id"))
+	return jsonval.Str(task.Value("id"))
 }
 
-func triageItems(t *testing.T, waiting py.Dict) []py.Dict {
+func triageItems(t *testing.T, waiting jsonval.Dict) []jsonval.Dict {
 	t.Helper()
-	var found []py.Dict
+	var found []jsonval.Dict
 	for _, item := range store.Dicts(store.List(waiting, "items")) {
 		if item.Value("kind") == "triage" {
 			found = append(found, item)
@@ -56,11 +56,11 @@ func triageItems(t *testing.T, waiting py.Dict) []py.Dict {
 	return found
 }
 
-func count(waiting py.Dict, field string) int64 {
+func count(waiting jsonval.Dict, field string) int64 {
 	if field == "total" {
 		return waiting.Value("total").(int64)
 	}
-	n, _ := waiting.Value("counts").(py.Dict).Value(field).(int64)
+	n, _ := waiting.Value("counts").(jsonval.Dict).Value(field).(int64)
 	return n
 }
 
@@ -70,7 +70,7 @@ func TestATriageTaskWaitsForTheOwner(t *testing.T) {
 	if len(triageItems(t, before)) != 0 {
 		t.Fatal("the demo has no task in triage")
 	}
-	must(team.SetProjectOptions(ctx, "orders", owner, py.NewDict("triage", true)))(t)
+	must(team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict("triage", true)))(t)
 	id := triageTask(t, ctx, "Mirror the issue", "r-1")
 	var created, updated any
 	data := must(store.MapData(ctx, "orders"))(t)
@@ -103,7 +103,7 @@ func TestATriageTaskWaitsForTheOwner(t *testing.T) {
 
 func TestTriageItemsFollowTheInboxOrderByCreationTime(t *testing.T) {
 	ctx := openDemo(t)
-	must(team.SetProjectOptions(ctx, "orders", owner, py.NewDict("triage", true)))(t)
+	must(team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict("triage", true)))(t)
 	older := triageTask(t, ctx, "Older", "r-1")
 	newer := triageTask(t, ctx, "Newer", "r-2")
 	times := map[string]string{older: "2026-01-05T10:00:00", newer: "2026-01-06T10:00:00"}
@@ -138,10 +138,10 @@ func TestTriageItemsFollowTheInboxOrderByCreationTime(t *testing.T) {
 func TestAcceptingOrCancelingATriageTaskTakesItOut(t *testing.T) {
 	ctx := openDemo(t)
 	before := must(Waiting(ctx, owner))(t)
-	must(team.SetProjectOptions(ctx, "orders", owner, py.NewDict("triage", true)))(t)
+	must(team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict("triage", true)))(t)
 	targets := map[string]string{}
 	for i, status := range []string{"todo", "backlog", "canceled"} {
-		targets[triageTask(t, ctx, "Filed "+status, "r-"+py.Str(i))] = status
+		targets[triageTask(t, ctx, "Filed "+status, "r-"+jsonval.Str(i))] = status
 	}
 	if n := len(triageItems(t, must(Waiting(ctx, owner))(t))); n != 3 {
 		t.Fatalf("%d triage items", n)
@@ -159,13 +159,13 @@ func TestAcceptingOrCancelingATriageTaskTakesItOut(t *testing.T) {
 func TestTheTimelineOfATaskIsNewestFirst(t *testing.T) {
 	ctx := openDemo(t)
 	task := must(store.CreateTask(ctx, "orders", nil, "Rabat", "Codex", store.NewTask{Anchors: []any{"payment"}, RequestID: "timeline-1"}))(t)
-	id := py.Str(task.Value("id"))
+	id := jsonval.Str(task.Value("id"))
 	must(store.CommentTask(ctx, "orders", id, "Codex", "Zrobione: plan rabatu", store.Comment{Kind: "decision"}))(t)
 	list := must(TaskTimeline(ctx, "orders", id))(t)
 	if len(list) < 2 {
 		t.Fatalf("too short: %s", ojson.DumpsCompact(list))
 	}
-	first, lastOne := list[0].(py.Dict), list[len(list)-1].(py.Dict)
+	first, lastOne := list[0].(jsonval.Dict), list[len(list)-1].(jsonval.Dict)
 	if first.Value("event") != "task_comment" || first.Value("kind") != "decision" || first.Value("text") != "Zrobione: plan rabatu" {
 		t.Errorf("the comment is not first: %s", ojson.DumpsCompact(first))
 	}

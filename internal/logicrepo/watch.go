@@ -9,7 +9,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
@@ -41,8 +41,8 @@ type comparer interface {
 }
 
 // open is whether a task is still open (not done, canceled or deleted).
-func open(task py.Dict) bool {
-	return task != nil && !py.Truthy(task.Value("deleted_at")) && !store.TaskClosed(task.Value("status"))
+func open(task jsonval.Dict) bool {
+	return task != nil && !jsonval.Truthy(task.Value("deleted_at")) && !store.TaskClosed(task.Value("status"))
 }
 
 var watchOnce sync.Once
@@ -78,7 +78,7 @@ func WatchAll(ctx context.Context) error {
 	}
 	rounds++
 	for _, p := range projects {
-		id := py.Str(p.Value("id"))
+		id := jsonval.Str(p.Value("id"))
 		if tok, err := token(ctx, id); err == nil && tok == "" && rounds%AnonymousEvery != 0 {
 			continue
 		}
@@ -123,7 +123,7 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 	if !ok {
 		return done, nil
 	}
-	targets := []py.Dict{nil}
+	targets := []jsonval.Dict{nil}
 	for _, task := range store.Dicts(store.List(data, "tasks")) {
 		if !open(task) {
 			continue
@@ -135,7 +135,7 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 	for _, task := range targets[1:] {
 		if task.Value("status") == "todo" {
 			if moved, err := startPushed(ctx, projectID, reader, heads, repos, task); err == nil && moved {
-				done = append(done, "started "+py.Str(task.Value("id")))
+				done = append(done, "started "+jsonval.Str(task.Value("id")))
 			}
 		}
 	}
@@ -155,7 +155,7 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 		if err != nil || fresh {
 			continue // a branch GitHub does not know (deleted after a merge) waits for the task to close
 		}
-		key := projectID + "\x00" + py.Str(or(id, ""))
+		key := projectID + "\x00" + jsonval.Str(or(id, ""))
 		if failing.wait(key, sig) {
 			continue
 		}
@@ -168,14 +168,14 @@ func Watch(ctx context.Context, projectID string) ([]string, error) {
 			continue
 		}
 		failing.done(key)
-		done = append(done, py.Str(or(id, "main")))
+		done = append(done, jsonval.Str(or(id, "main")))
 	}
 	return done, nil
 }
 
 // releasedPins says whether a task's plan that main kept when it was last written (pins) belongs to a task that has
 // closed since: its code is merged (or it never will be), so main writes itself again without the plan.
-func releasedPins(ctx context.Context, projectID string, data py.Dict) (bool, error) {
+func releasedPins(ctx context.Context, projectID string, data jsonval.Dict) (bool, error) {
 	main, err := MainLogic(ctx, projectID)
 	if err != nil || main == nil {
 		return false, err
@@ -201,7 +201,7 @@ func or(v, def any) any {
 
 // upToDate says whether the last generation of a branch (task nil: main) read the commits its refs have now, and
 // names those commits. A branch never generated is left to its agent: the first generation is theirs.
-func upToDate(ctx context.Context, projectID string, reader Reader, heads committer, repos []py.Dict, task py.Dict) (bool, string, error) {
+func upToDate(ctx context.Context, projectID string, reader Reader, heads committer, repos []jsonval.Dict, task jsonval.Dict) (bool, string, error) {
 	srcs, err := sources(ctx, Request{ProjectID: projectID}, repos, task)
 	if err != nil {
 		return false, "", err
@@ -236,7 +236,7 @@ func upToDate(ctx context.Context, projectID string, reader Reader, heads commit
 		if err != nil {
 			return false, "", err
 		}
-		key := py.Casefold(s.Repo)
+		key := jsonval.Casefold(s.Repo)
 		refs[key], commits[key] = ref, commit
 		sig += s.Repo + "@" + commit + " "
 	}
@@ -245,7 +245,7 @@ func upToDate(ctx context.Context, projectID string, reader Reader, heads commit
 		return true, "", err // only generations of other refs: this branch was never generated
 	}
 	for _, s := range store.Dicts(store.List(last, "sources")) {
-		if store.Str(s, "commit") != commits[py.Casefold(store.Str(s, "repo"))] {
+		if store.Str(s, "commit") != commits[jsonval.Casefold(store.Str(s, "repo"))] {
 			return false, sig, nil
 		}
 	}
@@ -312,19 +312,19 @@ func anyRun(ctx context.Context, projectID string) (bool, error) {
 
 // lastGenerate is the newest generation of main (task nil) or of a task's branch that read the same refs (repository
 // → ref), nil without one: a generation of another ref (logic_generate with ref) is not one of this branch.
-func lastGenerate(ctx context.Context, projectID string, task any, refs map[string]string) (py.Dict, error) {
+func lastGenerate(ctx context.Context, projectID string, task any, refs map[string]string) (jsonval.Dict, error) {
 	runs, err := Runs(ctx, projectID, task, 50)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range store.Dicts(runs) {
-		if r.Value("kind") != "generate" || !py.Equal(r.Value("task_id"), task) {
+		if r.Value("kind") != "generate" || !jsonval.Equal(r.Value("task_id"), task) {
 			continue
 		}
 		srcs := store.Dicts(store.List(r, "sources"))
 		same := len(srcs) == len(refs)
 		for _, s := range srcs {
-			same = same && refs[py.Casefold(store.Str(s, "repo"))] == store.Str(s, "ref")
+			same = same && refs[jsonval.Casefold(store.Str(s, "repo"))] == store.Str(s, "ref")
 		}
 		if same {
 			return r, nil
@@ -334,14 +334,14 @@ func lastGenerate(ctx context.Context, projectID string, task any, refs map[stri
 }
 
 // closeDrafts closes the open drafts of logic of tasks that were closed or deleted.
-func closeDrafts(ctx context.Context, projectID string, data py.Dict) ([]string, error) {
+func closeDrafts(ctx context.Context, projectID string, data jsonval.Dict) ([]string, error) {
 	all, err := store.Proposals(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	var done []string
 	for _, p := range store.Dicts(all) {
-		status := py.Str(p.Value("status"))
+		status := jsonval.Str(p.Value("status"))
 		task := p.Value("task_id")
 		if task == nil || p.Value("logic_source") == nil || (status != "pending" && status != "changes_requested") {
 			continue
@@ -354,14 +354,14 @@ func closeDrafts(ctx context.Context, projectID string, data py.Dict) ([]string,
 			fmt.Fprintf(os.Stderr, "logic watch %s: closing the draft of %v: %v\n", projectID, task, err)
 			continue // the next round tries again; the branches are looked at all the same
 		}
-		done = append(done, "closed "+py.Str(task))
+		done = append(done, "closed "+jsonval.Str(task))
 	}
 	return done, nil
 }
 
 // startPushed moves a task in To do to In progress when its branch has commits main has not: the first push to it
 // (TEN-103). A branch GitHub does not know yet, or one still at main's commit, leaves the task as it is.
-func startPushed(ctx context.Context, projectID string, reader Reader, heads committer, repos []py.Dict, task py.Dict) (bool, error) {
+func startPushed(ctx context.Context, projectID string, reader Reader, heads committer, repos []jsonval.Dict, task jsonval.Dict) (bool, error) {
 	srcs, err := sources(ctx, Request{ProjectID: projectID}, repos, task)
 	if err != nil {
 		return false, err

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -24,7 +24,7 @@ func TestAProposedChangeKeepsItsShortTitle(t *testing.T) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
 	if err != nil {
 		t.Fatal(err)
@@ -41,25 +41,25 @@ func TestAProposedChangeKeepsItsShortTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	// call sends the arguments as a client would, as JSON text, and returns the answer and whether it is an error.
-	call := func(name, arguments string) (py.Dict, string, bool) {
+	call := func(name, arguments string) (jsonval.Dict, string, bool) {
 		t.Helper()
 		args, err := ojson.LoadsPy([]byte(arguments))
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, body, err := Handle(ctx, py.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
-			"params", py.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
+		_, body, err := Handle(ctx, jsonval.NewDict("jsonrpc", "2.0", "id", int64(1), "method", "tools/call",
+			"params", jsonval.NewDict("name", name, "arguments", args)), "Claude", "http://127.0.0.1:8765/", "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if failure, ok := body.Value("error").(py.Dict); ok {
-			return nil, py.Str(failure.Value("message")), true
+		if failure, ok := body.Value("error").(jsonval.Dict); ok {
+			return nil, jsonval.Str(failure.Value("message")), true
 		}
-		result := body.Value("result").(py.Dict)
-		text := py.Str(result.Value("content").([]any)[0].(py.Dict).Value("text"))
+		result := body.Value("result").(jsonval.Dict)
+		text := jsonval.Str(result.Value("content").([]any)[0].(jsonval.Dict).Value("text"))
 		answer, _ := ojson.LoadsPy([]byte(text))
-		parsed, _ := answer.(py.Dict)
-		return parsed, text, py.Truthy(result.Value("isError"))
+		parsed, _ := answer.(jsonval.Dict)
+		return parsed, text, jsonval.Truthy(result.Value("isError"))
 	}
 	project := `"project_id": "` + id + `"`
 	step, text, failed := call("get_unit", `{`+project+`, "address": "k-srv-http-claim-2"}`)
@@ -67,11 +67,11 @@ func TestAProposedChangeKeepsItsShortTitle(t *testing.T) {
 		t.Fatal(text)
 	}
 	change := func(title string) string {
-		return `{` + project + `, "expected_revision": ` + py.Str(step.Value("revision")) + `, ` + title +
+		return `{` + project + `, "expected_revision": ` + jsonval.Str(step.Value("revision")) + `, ` + title +
 			`"reason": "A clearer description of the step. The longer why stays in the reason.", "task_id": "t-title", ` +
 			`"operations": [{"op": "update", "address": "k-srv-http-claim-2", "values": {"d": "One UPDATE wins."}}]}`
 	}
-	drafts := func() ([]py.Dict, string) {
+	drafts := func() ([]jsonval.Dict, string) {
 		t.Helper()
 		task, text, failed := call("get_task", `{`+project+`, "task_id": "t-title"}`)
 		if failed {
@@ -95,11 +95,11 @@ func TestAProposedChangeKeepsItsShortTitle(t *testing.T) {
 	if failed {
 		t.Fatal(text)
 	}
-	proposal := answer.Value("proposal").(py.Dict)
+	proposal := answer.Value("proposal").(jsonval.Dict)
 	if proposal.Value("title") != title {
 		t.Fatalf("the proposal without its title: %s", text)
 	}
-	again, text, failed := call("get_change_proposal", `{"proposal_id": "`+py.Str(proposal.Value("id"))+`"}`)
+	again, text, failed := call("get_change_proposal", `{"proposal_id": "`+jsonval.Str(proposal.Value("id"))+`"}`)
 	if failed || again.Value("title") != title {
 		t.Fatalf("the draft read again: %s", text)
 	}

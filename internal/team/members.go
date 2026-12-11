@@ -27,7 +27,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -81,7 +81,7 @@ func NewToken() string {
 
 func printable(s string) bool {
 	for _, r := range s {
-		if !py.IsPrintable(r) {
+		if !jsonval.IsPrintable(r) {
 			return false
 		}
 	}
@@ -90,8 +90,8 @@ func printable(s string) bool {
 
 func name(ctx context.Context, value any) (string, error) {
 	s, _ := value.(string)
-	s = py.Strip(s)
-	if n := py.Len(s); n < 1 || n > MaxMemberName || !printable(s) {
+	s = jsonval.Strip(s)
+	if n := jsonval.Len(s); n < 1 || n > MaxMemberName || !printable(s) {
 		return "", invalid(ctx, "A member name needs 1 to {limit} characters.", i18n.P{"limit": MaxMemberName})
 	}
 	return s, nil
@@ -102,8 +102,8 @@ func memberNameChecked(ctx context.Context, value any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	folded := py.Casefold(n)
-	if folded == py.Casefold(store.LocalReviewer) || folded == py.Casefold(store.FormerLocalReviewer) {
+	folded := jsonval.Casefold(n)
+	if folded == jsonval.Casefold(store.LocalReviewer) || folded == jsonval.Casefold(store.FormerLocalReviewer) {
 		return "", invalid(ctx, "The name “{name}” stands for a browser where nobody gave a name.",
 			i18n.P{"name": store.LocalReviewer})
 	}
@@ -115,30 +115,30 @@ func optionalText(ctx context.Context, value any, label string) (any, error) {
 		return nil, nil
 	}
 	s, ok := value.(string)
-	if !ok || py.Len(s) > MaxMemberText {
+	if !ok || jsonval.Len(s) > MaxMemberText {
 		return nil, invalid(ctx, "The field “{field}” takes text of up to {limit} characters.",
 			i18n.P{"field": t(ctx, label), "limit": MaxMemberText})
 	}
-	if s = py.Strip(s); s == "" {
+	if s = jsonval.Strip(s); s == "" {
 		return nil, nil
 	}
 	return s, nil
 }
 
 // member is a member as the API shows it: never the token, only whether one is set.
-func member(row py.Dict) py.Dict {
-	item := py.NewDict()
+func member(row jsonval.Dict) jsonval.Dict {
+	item := jsonval.NewDict()
 	for _, k := range []string{"id", "name", "kind", "guardian", "environment", "project_id", "created", "revoked",
 		"last_seen"} {
 		item.Set(k, row.Value(k))
 	}
-	item.Set("builtin", py.Truthy(row.Value("builtin")))
-	item.Set("internal", py.Truthy(row.Value("internal")))
-	item.Set("has_token", py.Truthy(row.Value("token_hash")))
+	item.Set("builtin", jsonval.Truthy(row.Value("builtin")))
+	item.Set("internal", jsonval.Truthy(row.Value("internal")))
+	item.Set("has_token", jsonval.Truthy(row.Value("token_hash")))
 	return item
 }
 
-func row(tx *store.Tx, memberID any) (py.Dict, error) {
+func row(tx *store.Tx, memberID any) (jsonval.Dict, error) {
 	key, err := store.ID(tx.Ctx, memberID)
 	if err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func unique(tx *store.Tx, n string, memberID string) error {
 		return err
 	}
 	for _, r := range rows {
-		if store.Str(r, "id") != memberID && py.Casefold(store.Str(r, "name")) == py.Casefold(n) {
+		if store.Str(r, "id") != memberID && jsonval.Casefold(store.Str(r, "name")) == jsonval.Casefold(n) {
 			return conflict(tx.Ctx, "A member named “{name}” already exists.", i18n.P{"name": r.Value("name")})
 		}
 	}
@@ -195,7 +195,7 @@ func key(tx *store.Tx, n string) (string, error) {
 				return k, nil
 			}
 		}
-		k = base + "-" + py.Str(number)
+		k = base + "-" + jsonval.Str(number)
 		number++
 	}
 }
@@ -234,12 +234,12 @@ func OwnerNameIn(tx *store.Tx) (string, error) {
 }
 
 // SetOwner names the person at the local map. Later decisions, tasks and history carry this name.
-func SetOwner(ctx context.Context, value any) (py.Dict, error) {
+func SetOwner(ctx context.Context, value any) (jsonval.Dict, error) {
 	n, err := memberNameChecked(ctx, value)
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = store.Transaction(ctx, true, func(tx *store.Tx) error {
 		if err := unique(tx, n, store.OwnerID); err != nil {
 			return err
@@ -261,7 +261,7 @@ func SetOwner(ctx context.Context, value any) (py.Dict, error) {
 //
 // The token is returned once; afterwards only its digest exists. projectID limits a connection to one project.
 // guardian names the person responsible for an agent.
-func AddMember(ctx context.Context, kind, memberName, guardian, environment, projectID any) (py.Dict, string, error) {
+func AddMember(ctx context.Context, kind, memberName, guardian, environment, projectID any) (jsonval.Dict, string, error) {
 	if s, ok := kind.(string); !ok || (s != "human" && s != "agent") {
 		return nil, "", invalid(ctx, "A member is a person (human) or an agent connection (agent).")
 	}
@@ -277,10 +277,10 @@ func AddMember(ctx context.Context, kind, memberName, guardian, environment, pro
 	if err != nil {
 		return nil, "", err
 	}
-	if !py.Truthy(projectID) {
+	if !jsonval.Truthy(projectID) {
 		projectID = nil
 	}
-	if kind == "human" && (py.Truthy(env) || projectID != nil) {
+	if kind == "human" && (jsonval.Truthy(env) || projectID != nil) {
 		return nil, "", invalid(ctx, "Only an agent connection has an environment and a project.")
 	}
 	token := ""
@@ -289,7 +289,7 @@ func AddMember(ctx context.Context, kind, memberName, guardian, environment, pro
 		token = NewToken()
 		hash = digest(token)
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = store.Transaction(ctx, true, func(tx *store.Tx) error {
 		if projectID != nil {
 			id, err := store.ID(ctx, projectID)
@@ -321,9 +321,9 @@ func AddMember(ctx context.Context, kind, memberName, guardian, environment, pro
 }
 
 // IssueToken gives an agent connection a new token. The previous one stops working immediately.
-func IssueToken(ctx context.Context, memberID any) (py.Dict, string, error) {
+func IssueToken(ctx context.Context, memberID any) (jsonval.Dict, string, error) {
 	token := NewToken()
-	var result py.Dict
+	var result jsonval.Dict
 	err := store.Transaction(ctx, true, func(tx *store.Tx) error {
 		r, err := row(tx, memberID)
 		if err != nil {
@@ -332,7 +332,7 @@ func IssueToken(ctx context.Context, memberID any) (py.Dict, string, error) {
 		if r.Value("kind") != "agent" {
 			return invalid(ctx, "Only an agent connection has a token.")
 		}
-		if py.Truthy(r.Value("internal")) {
+		if jsonval.Truthy(r.Value("internal")) {
 			return invalid(ctx, "The server manages the token of the agent panel.")
 		}
 		if _, err := tx.Exec("UPDATE members SET token_hash=?,revoked=NULL WHERE id=?", digest(token), r.Value("id")); err != nil {
@@ -349,14 +349,14 @@ func IssueToken(ctx context.Context, memberID any) (py.Dict, string, error) {
 
 // RevokeMember switches a member off: an agent's token stops working, a person leaves the assignee lists. Their
 // tasks and history stay as they are.
-func RevokeMember(ctx context.Context, memberID any) (py.Dict, error) {
-	var result py.Dict
+func RevokeMember(ctx context.Context, memberID any) (jsonval.Dict, error) {
+	var result jsonval.Dict
 	err := store.Transaction(ctx, true, func(tx *store.Tx) error {
 		r, err := row(tx, memberID)
 		if err != nil {
 			return err
 		}
-		if r.Value("id") == store.OwnerID || py.Truthy(r.Value("internal")) {
+		if r.Value("id") == store.OwnerID || jsonval.Truthy(r.Value("internal")) {
 			return invalid(ctx, "This member cannot be switched off.")
 		}
 		if _, err := tx.Exec("UPDATE members SET revoked=? WHERE id=? AND revoked IS NULL", store.Now(), r.Value("id")); err != nil {
@@ -372,8 +372,8 @@ func RevokeMember(ctx context.Context, memberID any) (py.Dict, error) {
 }
 
 // RestoreMember brings a person back. An agent connection comes back with a new token (IssueToken).
-func RestoreMember(ctx context.Context, memberID any) (py.Dict, error) {
-	var result py.Dict
+func RestoreMember(ctx context.Context, memberID any) (jsonval.Dict, error) {
+	var result jsonval.Dict
 	err := store.Transaction(ctx, true, func(tx *store.Tx) error {
 		r, err := row(tx, memberID)
 		if err != nil {
@@ -417,7 +417,7 @@ func RegisterBuiltin(ctx context.Context, k, memberName, token string, internal 
 		case r == nil:
 			_, err = tx.Exec(`INSERT INTO members(id,name,kind,token_hash,builtin,internal,created)
                           VALUES(?,?,'agent',?,1,?,?)`, k, memberName, d, flag, store.Now())
-		case !py.Truthy(r.Value("builtin")):
+		case !jsonval.Truthy(r.Value("builtin")):
 			return conflict(ctx, "ID {id} already belongs to another member.", i18n.P{"id": k})
 		case r.Value("revoked") == nil && r.Value("token_hash") != d:
 			_, err = tx.Exec("UPDATE members SET token_hash=? WHERE id=?", d, k)
@@ -430,11 +430,11 @@ func RegisterBuiltin(ctx context.Context, k, memberName, token string, internal 
 //
 // Unlike Authenticate, it does not mark the connection as in use, so `tenetmap doctor` can check a token without
 // hiding whether the agent itself ever connected.
-func Connection(ctx context.Context, token string) (py.Dict, error) {
+func Connection(ctx context.Context, token string) (jsonval.Dict, error) {
 	if token == "" {
 		return nil, nil
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
 		var err error
 		result, err = store.Row(tx, `SELECT id,name,project_id,last_seen FROM members
@@ -446,7 +446,7 @@ func Connection(ctx context.Context, token string) (py.Dict, error) {
 
 // Authenticate is the active agent connection holding this bearer token, as {id, name, project_id}, or nil.
 // @logic fn Authenticate
-func Authenticate(ctx context.Context, token string) (py.Dict, error) {
+func Authenticate(ctx context.Context, token string) (jsonval.Dict, error) {
 	// @logic act "Połączenie po skrócie tokenu" s=3,4 s.szkic=2
 	r, err := Connection(ctx, token)
 	if err != nil || r == nil {
@@ -470,7 +470,7 @@ func Authenticate(ctx context.Context, token string) (py.Dict, error) {
 		}
 	}
 	// @logic act "agent: name, project_id" s=5 only=podjecie
-	return py.NewDict("id", r.Value("id"), "name", r.Value("name"), "project_id", r.Value("project_id")), nil
+	return jsonval.NewDict("id", r.Value("id"), "name", r.Value("name"), "project_id", r.Value("project_id")), nil
 }
 
 // IsInternal tells whether an active member is one of the panel's own identities (RegisterBuiltin with internal),
@@ -479,7 +479,7 @@ func IsInternal(ctx context.Context, memberName string) (bool, error) {
 	internal := false
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
 		r, err := store.Row(tx, "SELECT internal FROM members WHERE name=? AND revoked IS NULL", memberName)
-		internal = py.Truthy(store.Get(r, "internal"))
+		internal = jsonval.Truthy(store.Get(r, "internal"))
 		return err
 	})
 	return internal, err
@@ -492,12 +492,12 @@ func MemberName(ctx context.Context, value any, kind string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	wanted := py.Casefold(n)
+	wanted := jsonval.Casefold(n)
 	found := ""
 	err = store.Transaction(ctx, false, func(tx *store.Tx) error {
 		rows, err := store.Rows(tx, "SELECT name,kind FROM members WHERE revoked IS NULL AND internal=0")
 		for _, r := range rows {
-			if py.Casefold(store.Str(r, "name")) == wanted && (kind == "" || r.Value("kind") == kind) {
+			if jsonval.Casefold(store.Str(r, "name")) == wanted && (kind == "" || r.Value("kind") == kind) {
 				found = store.Str(r, "name")
 				break
 			}
@@ -530,11 +530,11 @@ func MentionsIn(ctx context.Context, text string) ([]string, error) {
 		return nil, err
 	}
 	// sorted(names, key=len, reverse=True) keeps the order of names of the same length.
-	sortStableBy(names, func(a, b string) bool { return py.Len(a) > py.Len(b) })
-	lowered := []rune(py.Casefold(text))
+	sortStableBy(names, func(a, b string) bool { return jsonval.Len(a) > jsonval.Len(b) })
+	lowered := []rune(jsonval.Casefold(text))
 	found := []string{}
 	for _, n := range names {
-		needle := []rune("@" + py.Casefold(n))
+		needle := []rune("@" + jsonval.Casefold(n))
 		for start := 0; start+len(needle) <= len(lowered); {
 			if string(lowered[start:start+len(needle)]) != string(needle) {
 				start++

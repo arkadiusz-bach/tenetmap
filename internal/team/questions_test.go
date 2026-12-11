@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -21,7 +21,7 @@ func TestAnAnswerWithoutAnElementBecomesAProjectAssumption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	data, err := store.MapData(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -44,13 +44,13 @@ func TestAnAnswerWithoutAnElementBecomesAProjectAssumption(t *testing.T) {
 			t.Fatal(err)
 		}
 		// the draft says in words what it adds and where from (TEN-72)
-		from, _ := draft.Value("from_question").(py.Dict)
+		from, _ := draft.Value("from_question").(jsonval.Dict)
 		if from == nil || from.Value("assumption") != answer || from.Value("question") != "How often may a card be retried?" ||
 			from.Value("answer") != answer || store.Str(from, "group") == "" {
 			t.Fatalf("the draft does not say where its assumption comes from: %s", store.JSON(draft.Value("from_question")))
 		}
 		// it has no task: the task's plan, its block on closing and its cancelling never touch it
-		if draft.Value("task_id") != nil || !py.Equal(from.Value("task_id"), task.Value("id")) || store.TaskPlan(draft) {
+		if draft.Value("task_id") != nil || !jsonval.Equal(from.Value("task_id"), task.Value("id")) || store.TaskPlan(draft) {
 			t.Fatalf("the assumption belongs to a task: %v, from %v", draft.Value("task_id"), from.Value("task_id"))
 		}
 		if _, err := store.Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", "Ola", "", true); err != nil {
@@ -93,7 +93,7 @@ func TestAQuestionPinnedByAUnitAnchorKeepsTheElementOfTheMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	raw, err := os.ReadFile("../store/testdata/units-tenetmap.json")
 	if err != nil {
 		t.Fatal(err)
@@ -124,8 +124,8 @@ func TestAQuestionPinnedByAUnitAnchorKeepsTheElementOfTheMap(t *testing.T) {
 	}
 	data, _ := store.MapData(ctx, id)
 	label := store.Get(store.Item(store.Index(store.List(data, "nodes")), "u-hdr"), "label")
-	element, _ := read.Value("element").(py.Dict)
-	if element == nil || element.Value("id") != "u-hdr" || !py.Truthy(label) || !py.Equal(element.Value("label"), label) {
+	element, _ := read.Value("element").(jsonval.Dict)
+	if element == nil || element.Value("id") != "u-hdr" || !jsonval.Truthy(label) || !jsonval.Equal(element.Value("label"), label) {
 		t.Fatalf("the question names its element: %s", store.JSON(read.Value("element")))
 	}
 	listed, err := ListQuestions(ctx, id, nil, nil, "u-hdr", nil)

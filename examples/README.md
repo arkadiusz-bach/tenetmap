@@ -9,7 +9,7 @@ English · [Polski](README.pl.md)
 - **the tasks** with their descriptions, acceptance criteria, results and logs (`tasks.md`, `tasks/`);
 - **the history** of approved changes and the drafts with their review decisions (`history.md`).
 
-The files hold no tokens, agent connections, project settings or e-mail addresses. Before every refresh `update-tenetmap.sh` runs `anonymize.py`: people's names become their roles (the maintainer from `git config user.name` becomes „właściciel”, others come from an `anonymize.local` file kept out of git), home directories become a description of the folder, and names of agents stay. It then checks that no e-mail address, home path or token-like string is left.
+The files hold no tokens, agent connections, project settings or e-mail addresses. Before every refresh `update-tenetmap.sh` runs `go run ./examples/anonymize`: people's names become their roles (the maintainer from `git config user.name` becomes „właściciel”, others come from an `anonymize.local` file kept out of git), home directories become a description of the folder, and names of agents stay. It then checks that no e-mail address, home path or token-like string is left.
 
 ## Load it into your Tenetmap
 
