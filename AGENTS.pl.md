@@ -12,6 +12,7 @@ Tenetmap planuje się i buduje w Tenetmap: projekt `tenetmap` zawiera jego Syste
 ## Zasady repozytorium
 
 - Zadanie ma cel, zakres i kryterium odbioru; postęp, decyzje i wyniki (commity, testy) zapisuj w komentarzach zadania.
+- Gdy obraz pokaże coś lepiej niż tekst (błąd w interfejsie, wygląd zmiany, wynik widoku), dołącz zrzut ekranu: `add_attachment` w MCP zwraca Markdown do wstawienia w `comment_task` albo w wynik, a ludzie wklejają zrzut Ctrl+V. Zrzut mówi więcej niż sto linii opisu.
 - Założenia zmieniają się tylko przez szkic zatwierdzony przez człowieka. Nie edytuj ręcznie `examples/tenetmap/`; odświeżaj go skryptem `examples/update-tenetmap.sh`.
 - Go: `go test ./...`. Frontend: `node --test tests/*.test.mjs` i build esbuild (zob. `Dockerfile`). Teksty interfejsu są w kodzie po angielsku, a po polsku w `locales/pl.json`, posortowane według klucza.
 - Dokumentacja jest po angielsku, z wersją polską obok (`*.pl.md`).
