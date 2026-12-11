@@ -129,6 +129,7 @@ func applyMain(ctx context.Context, r Request, merged py.Dict, revision any, src
 type planMove struct {
 	proposal      py.Dict
 	scenario      string
+	label         string
 	before, after any
 }
 
@@ -183,7 +184,7 @@ func keepPlanned(ctx context.Context, projectID string, plan, merged py.Dict, sc
 				continue
 			}
 			if f.Moved {
-				moves = append(moves, planMove{proposal: f.Proposal, scenario: id, before: f.On, after: ojson.Clone(f.Next)})
+				moves = append(moves, planMove{proposal: f.Proposal, scenario: id, label: scenarioName(plan, id), before: f.On, after: ojson.Clone(f.Next)})
 			}
 			pins = append(pins, store.Str(f.Proposal, "id"))
 		}
@@ -228,7 +229,7 @@ func notePlans(ctx context.Context, projectID string, srcs []Source, moves []pla
 			continue
 		}
 		text := i18n.T(ctx, "The plan of the scenario {scenario} moved onto the new code of main ({source}) by itself: main "+
-			"changed no step it changes.", i18n.P{"scenario": mv.scenario, "source": sig})
+			"changed no step it changes.", i18n.P{"scenario": mv.label, "source": sig})
 		if _, err := store.CommentTask(ctx, projectID, mv.proposal.Value("task_id"), WatchActor, text,
 			store.Comment{Kind: "decision"}); err != nil {
 			fmt.Fprintf(os.Stderr, "telling task %v of its moved plan: %v\n", mv.proposal.Value("task_id"), err)
