@@ -101,7 +101,7 @@ Wygląd mapy scenariuszy ustala Tenetmap, nie agent, i wiążą go założenia g
 
 ### Lista kontrolna: System narysowany jak sklep testowy
 
-Model sklepu testowego (`examples/sklep-testowy`, projekt *Sklep testowy*) jest wzorem dla każdego projektu. Wzorzec żyje w kodzie, w pliku `internal/store/pattern/units-sklep-testowy.json` wbudowanym w serwer: skasowanie projektu z bazy niczego agentom nie zabiera, a sam styl zapewniają renderer i walidacja, nie dane. Trzymają agenta przy nim trzy rzeczy: przykład ze schematem (`get_units_example`), sprawdzenia `put_units` (`internal/store/unitstyle.go`, testy w `unitstyle_test.go`) i założenia `zs-*`. Przed wysłaniem modelu:
+Model sklepu testowego (`examples/sklep-testowy`, projekt *Sklep testowy*) jest wzorem dla każdego projektu. Jego teksty są po polsku; `examples/test-shop` to ten sam model po angielsku. Wzorzec żyje w kodzie, w pliku `internal/store/pattern/units-sklep-testowy.json` wbudowanym w serwer: skasowanie projektu z bazy niczego agentom nie zabiera, a sam styl zapewniają renderer i walidacja, nie dane. Trzymają agenta przy nim trzy rzeczy: przykład ze schematem (`get_units_example`), sprawdzenia `put_units` (`internal/store/unitstyle.go`, testy w `unitstyle_test.go`) i założenia `zs-*`. Przed wysłaniem modelu:
 
 1. Przeczytaj `get_rules` (założenia `zs-*`) i `get_units_example`: jego listę kontrolną, schemat JSON pól i sklep z jednym scenariuszem; `scenario` daje każdy z pozostałych.
 2. Opisz elementy, a nie ich miejsca: `c4` przy każdej usłudze, `sys` przy kontenerze, `parts` tylko w kontenerze, nazwa `n` i opis `d` przy każdym systemie, usłudze, części, kawałku kodu i scenariuszu. Bez `x`, `y`, `w` i `h`.

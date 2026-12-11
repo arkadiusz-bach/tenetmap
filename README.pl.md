@@ -4,9 +4,9 @@
 
 Tenetmap to wspólna mapa projektu programistycznego dla ludzi i agentów kodujących. Trzyma System jako diagramy C4 ze scenariuszami, które przez niego przechodzą, Logikę każdego scenariusza odczytaną z kodu, wiążące założenia i zadania. Agenci czytają to wszystko przez MCP, pracują nad zadaniami i proponują zmiany jako szkice. Człowiek przegląda każdy szkic i go zatwierdza, więc mapa zmienia się tylko decyzją człowieka.
 
-![Mapa Systemu przykładowego sklepu: ludzie, kontenery i systemy zewnętrzne na poziomie kontenerów C4](docs/images/system-map.pl.webp)
+![Mapa Systemu przykładowego sklepu: ludzie, kontenery i systemy zewnętrzne na poziomie kontenerów C4](docs/images/pl/system-map.webp)
 
-Tenetmap 0.x działa lokalnie w kontenerze Dockera. Zrzuty pokazują przykładowy projekt **Sklep testowy** z [examples/sklep-testowy](examples/sklep-testowy/README.pl.md).
+Tenetmap 0.x działa lokalnie w kontenerze Dockera. Zrzuty pokazują przykładowy projekt **Sklep testowy** z [examples/sklep-testowy](examples/sklep-testowy/README.pl.md), z danymi pokazowymi z [examples/demo](examples/demo/README.pl.md).
 
 ## Co potrafi
 
@@ -14,31 +14,31 @@ Tenetmap 0.x działa lokalnie w kontenerze Dockera. Zrzuty pokazują przykładow
 
 **Sekwencje.** Ten sam scenariusz jako diagram sekwencji, z kolumną dla każdego uczestnika i podświetlonym bieżącym krokiem.
 
-![Scenariusz jako diagram sekwencji](docs/images/sequence.pl.webp)
+![Utworzenie zamówienia jako diagram sekwencji na poziomie kontenerów: czwarty krok jest podświetlony, a panel pokazuje jego szczegóły](docs/images/pl/sequence.webp)
 
 **Logika z kodu.** Poziom kodu pokazuje Logikę scenariusza: decyzje, pętle i wywołania, każde powiązane z liniami kodu, z których pochodzi. Tenetmap czyta ją z adnotacji `@logic` w repozytoriach projektu na GitHubie ([docs/logic-from-annotations.pl.md](docs/logic-from-annotations.pl.md)). Dla zadania widok porównuje plan z kodem na jego gałęzi: co dodano, usunięto albo zmieniono.
 
-![Logika scenariusza: kod gałęzi zadania wobec jego planu](docs/images/logic.pl.webp)
+![Logika utworzenia zamówienia na poziomie kodu: kod gałęzi zadania wobec jego planu, z wybranym dodanym krokiem i jego liniami kodu w panelu](docs/images/pl/logic.webp)
 
 **Zadania z planem i szkicami.** Zadanie jest przypięte do elementu Systemu i podaje swoje repozytorium i gałąź. Jego okno pokazuje plan Logiki, szkice z gałęzi i każdą zmianę czekającą na decyzję, obok dziennika pracy agenta.
 
-![Zadanie z Logiką z gałęzi czekającą na decyzję](docs/images/task-plan.pl.webp)
+![Okno zadania: scenariusz, do którego jest przypięte, jego repozytorium i gałąź, Logika z gałęzi czekająca na decyzję nad planem oraz dziennik pracy agenta](docs/images/pl/task-plan.webp)
 
 **Szkice do zatwierdzenia.** Agent nigdy nie zmienia mapy wprost. Wysyła szkic, a okno zadania pokazuje, co szkic zmienia, pole po polu. Zmiana założenia wymaga osobnego potwierdzenia.
 
-![Szkic agenta, który zmienia jedno założenie i dodaje drugie](docs/images/draft-review.pl.webp)
+![Szkic agenta, który zmienia jedno założenie i dodaje drugie, z potwierdzeniem do zaznaczenia przed zatwierdzeniem](docs/images/pl/draft-review.webp)
 
 **Założenia.** Wiążące decyzje projektu na trzech poziomach: projekt, usługa i krok. Agenci dostają je na starcie każdej sesji i sprawdzają względem nich zmianę narzędziem `check_change`.
 
-![Założenia projektu](docs/images/assumptions.pl.webp)
+![Założenia na trzech poziomach: projektu, usługi i kroku](docs/images/pl/assumptions.webp)
 
 **Tablica zadań.** Zadania jako lista albo tablica, z wykonawcami (ludźmi i agentami), priorytetami, etykietami, iteracjami i kamieniami milowymi. Kolejność **Do zrobienia** to kolejka, z której agenci biorą pracę.
 
-![Tablica zadań](docs/images/task-board.pl.webp)
+![Tablica zadań: cztery kolumny kart z wykonawcami, priorytetami, etykietami, iteracją i kamieniem milowym](docs/images/pl/task-board.webp)
 
 **Skrzynka.** Wszystko, co czeka na Ciebie, w jednym miejscu: wyniki do odbioru, szkice, pytania agentów i nowe zadania.
 
-![Skrzynka z pytaniem agenta i wynikiem do odbioru](docs/images/inbox.pl.webp)
+![Skrzynka z nowym zadaniem, szkicem do decyzji, pytaniem agenta i wynikiem do odbioru](docs/images/pl/inbox.webp)
 
 **MCP dla agentów.** Claude Code, Codex i każdy inny klient MCP łączą się z `http://127.0.0.1:8765/mcp`, każdy własnym tokenem. Hooki sesji dają agentowi na starcie każdej sesji założenia, plan i pracę, która na niego czeka.
 
@@ -76,6 +76,8 @@ docker compose exec tenetmap codex login --device-auth
 ```sh
 sh examples/sklep-testowy/load.sh http://127.0.0.1:8765
 ```
+
+To wczytuje System sklepu. Zadania, założenia i szkice ze zrzutów to dane pokazowe: `sh examples/demo/start.sh` uruchamia z nimi osobny Tenetmap na porcie 8811 ([examples/demo](examples/demo/README.pl.md)).
 
 ## Instalacja wiersza poleceń
 

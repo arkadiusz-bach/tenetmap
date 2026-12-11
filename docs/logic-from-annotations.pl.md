@@ -99,6 +99,8 @@ Przykłady w Go (sklep testowy), Pythonie (skrypt tego repozytorium) i JavaScrip
 [wersji angielskiej](logic-from-annotations.md#example-go-the-test-shop); kod sklepu leży w
 `examples/sklep-testowy/kod`, skrypt w `scripts/podglad_porownanie.py`.
 
+Adnotacje sklepu testowego są po polsku; ten sam kod z adnotacjami po angielsku leży w `examples/test-shop/code`.
+
 ## Model danych
 
 Generator daje dokładnie model, który czyta widok (`src/scenarioLogic.mjs`), z wyliczonymi wierszami:
