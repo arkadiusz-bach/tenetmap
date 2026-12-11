@@ -190,6 +190,12 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 						before = code.Value(strings.TrimPrefix(id, "w-"))
 					}
 				}
+				// the branch counted from the main it started from: what main got since is not the task's (TEN-103)
+				if base, _ := p.Value("logic_base").(py.Dict); base != nil {
+					if v, ok := base.Get(strings.TrimPrefix(id, "w-")); ok && v != nil {
+						before = v
+					}
+				}
 				n := LogicDiff(before, logicOf("after"))
 				scenarios = append(scenarios, py.NewDict("id", strings.TrimPrefix(id, "w-"), "label", c.Value("label"),
 					"change", c.Value("change"), "added", n.Added, "changed", n.Changed, "removed", n.Removed, "moved", n.Moved))

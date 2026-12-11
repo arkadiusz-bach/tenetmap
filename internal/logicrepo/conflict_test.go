@@ -450,6 +450,17 @@ func TestBranchesCountFromTheirBase(t *testing.T) {
 	if strings.Contains(store.JSON(work), `"other":"`) {
 		t.Fatalf("main's change is taken for a change of both branches: %s", store.JSON(work))
 	}
+	// the counts of the branch's draft are the task's own: nothing removed, though main got a step the branch has not
+	listed, _ := store.UnitsDrafts(ctx, id)
+	for _, d := range store.Dicts(store.List(listed, "drafts")) {
+		if py.Equal(d.Value("task_id"), a.Value("id")) && d.Value("logic_source") != nil {
+			for _, sc := range store.Dicts(store.List(d, "scenarios")) {
+				if py.IntOr(sc.Value("removed"), 0) != 0 || py.IntOr(sc.Value("added"), 0) != 1 {
+					t.Fatalf("the branch's draft counts what main got since: %s", store.JSON(sc))
+				}
+			}
+		}
+	}
 	// the branch merged with main: its next draft counts from main now, and still meets no one
 	f.add("anna/sklep", "claude/a", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", both(addr, cart))))
 	if _, err := Generate(ctx, Request{ProjectID: id, TaskID: a.Value("id"), Actor: "Claude"}, false); err != nil {
