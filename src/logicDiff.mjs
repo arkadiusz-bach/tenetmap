@@ -383,9 +383,11 @@ function methodLines(before, after) {
  * touches marked _conflict, and the nodes a task adds drawn in their places, marked added with the task (TEN-103).
  * Where more than one task adds nodes at the same place (after the same node of main, or at the start of the same
  * list) the order of them is only known when they are merged: they are counted on that node (_adds: [{task, count,
- * labels}], with _addsConflict) rather than drawn.
+ * labels}], with _addsConflict) rather than drawn. When main has no node there (no logic yet, or an empty list) they
+ * are counted on a mark of the start of the scenario (_start, labeled options.startLabel) in the lane of the first
+ * node added (TEN-138).
  */
-export function overlayTasks(main, tasks) {
+export function overlayTasks(main, tasks, options = {}) {
   const list = (tasks || []).filter((x) => x && x.logic);
   if (list.length === 1) {
     const d = diffLogic(main, list[0].logic);
@@ -469,10 +471,20 @@ export function overlayTasks(main, tasks) {
     }
     return [];
   };
+  // the mark of the start of a scenario main gives no node: several tasks add there, nothing of main stands by it
+  let startMark = null;
+  const markOfStart = (entries) => {
+    const first = entries[0].nodes[0];
+    startMark = { t: 'act', in: first.in, l: options.startLabel || 'Start of the scenario', _start: true };
+    return startMark;
+  };
   const kids = (owner, items, parent) => {
     const nodes = (items || []).filter(valid);
     const copies = nodes.map(copy);
-    const out = placed(start.get(owner), parent || copies[0] || null);
+    const entries = start.get(owner);
+    const anchor = parent || copies[0] || (owner === ROOT && entries?.length > 1 ? markOfStart(entries) : null);
+    const out = placed(entries, anchor);
+    if (anchor && anchor === startMark) out.unshift(anchor);
     copies.forEach((c, i) => out.push(c, ...placed(after.get(nodes[i]), c)));
     return out;
   };
@@ -514,7 +526,13 @@ export function overlayTasks(main, tasks) {
     }
   };
   walk(nodes);
-  return { logic: { ...(main || {}), nodes }, counts, changes: order, conflicts };
+  // the lane of the mark of the start, from the task whose node it stands for, when main has no such lane
+  const lanes = [...(main?.lanes || [])];
+  if (startMark && !lanes.some((l) => l?.id === startMark.in)) {
+    const lane = list.flatMap(({ logic }) => logic.lanes || []).find((l) => l?.id === startMark.in);
+    lanes.push(lane || { id: startMark.in });
+  }
+  return { logic: { ...(main || {}), lanes, nodes }, counts, changes: order, conflicts };
 }
 
 // ---- where a task's change is: planned, or in the code of its branch (TEN-72)

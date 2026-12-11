@@ -194,10 +194,9 @@ export default function ScenarioMapPage({ pid, project, openTask, request, busy 
       if (one && 'plan_before' in one && (one.kind === 'plan' || (state.tv === 'plan' && taskStage(one).both))) {
         return diffLogic(one.plan_before ?? null, one.plan_logic);
       }
-      // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; with
-      // several, the first is drawn, as added nodes of several tasks have no node of main to stand by
-      if (!underTasks) return overlayTasks({ lanes: [], nodes: [] }, chosen.slice(0, 1));
-      return overlayTasks(underTasks, chosen);
+      // a scenario neither main nor the plan gives logic yet: the tasks' logic is all new, laid over nothing; what
+      // several add is counted on the start of the scenario (TEN-138)
+      return overlayTasks(underTasks, chosen, { startLabel: t('Start of the scenario') });
     }
     if (source.kind === 'draft' && fetched.data?.logic) return diffLogic(fetched.data.base?.logic ?? null, fetched.data.logic);
     if (source.kind === 'plan' && fetched.data?.base?.logic) return diffLogic(fetched.data.logic ?? null, fetched.data.base.logic);
