@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { t } from './i18n.mjs';
 import { changeLines, describe } from './system.mjs';
+import { FieldDiff } from './TextDiff.jsx';
 import { filterHistory, historyPeople, isTaskEvent, readHistoryFilters, writeHistoryFilters } from './systemHistory.mjs';
 import { TASK_EVENTS as TEAM_EVENTS } from './team.mjs';
 
@@ -18,13 +19,8 @@ const TASK_EVENTS = {
   question_asked: t('Question asked'), question_answered: t('Question answered'),
 };
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
-const short = (v) => {
-  if (v === undefined || v === null || v === '') return '—';
-  const text = typeof v === 'string' ? v : JSON.stringify(v);
-  return text.length > 220 ? text.slice(0, 219) + '…' : text;
-};
 
-function Diff({ pid, revision, onPick, place }) {
+function Diff({ pid, ix, revision, onPick, place }) {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
     let alive = true;
@@ -59,7 +55,7 @@ function Diff({ pid, revision, onPick, place }) {
                 {lines.map((l) => (
                   <React.Fragment key={l.field}>
                     <dt>{l.field}</dt>
-                    <dd><del>{short(l.before)}</del> <ins>{short(l.after)}</ins></dd>
+                    <dd><FieldDiff field={l.field} before={l.before} after={l.after} nameOf={(id) => describe(ix, id)?.title} /></dd>
                   </React.Fragment>
                 ))}
               </dl>
@@ -156,7 +152,7 @@ export default function SystemHistory({ pid, ix, revision, events, onPick, query
                   {' · '}{when(r.time)}{' · '}{t('{count} changes', { count: r.changes.length })}
                 </span>
               </button>
-              {on && <div className="sys-rev-body"><Diff pid={pid} revision={r.revision} onPick={onPick} place={place} /></div>}
+              {on && <div className="sys-rev-body"><Diff pid={pid} ix={ix} revision={r.revision} onPick={onPick} place={place} /></div>}
             </li>
           );
         })}

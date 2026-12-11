@@ -1,0 +1,248 @@
+/* The diff of a field (src/TextDiff.jsx, TEN-86): removed red, added green, the changed words stronger. */
+:root {
+  --td-del-bg: #fdecec;
+  --td-del-word: #f6b7b7;
+  --td-del-ink: #8f1d1d;
+  --td-ins-bg: #e8f6ec;
+  --td-ins-word: #a9e0bb;
+  --td-ins-ink: #165c36;
+  --td-none: repeating-linear-gradient(135deg, transparent 0 4px, rgba(127, 127, 127, 0.08) 4px 8px);
+}
+:root[data-theme='dark'] {
+  --td-del-bg: #3a1d22;
+  --td-del-word: #7a2c36;
+  --td-del-ink: #ffc9cf;
+  --td-ins-bg: #16321f;
+  --td-ins-word: #2a6b43;
+  --td-ins-ink: #c4f0d3;
+}
+.td {
+  min-width: 0;
+  margin: 2px 0 6px;
+}
+.td-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+}
+.td-stat-del {
+  color: var(--td-del-ink);
+}
+.td-stat-ins {
+  color: var(--td-ins-ink);
+}
+.td-tools {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.td-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.td-switch button,
+.td-all {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.td-switch button + button {
+  border-left: 1px solid var(--line);
+}
+.td-switch button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.td-all {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.td-all:hover,
+.td-switch button:hover {
+  color: var(--ink);
+}
+.td-table {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  table-layout: fixed;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--panel, transparent);
+}
+.td .td-table td {
+  padding: 0 6px;
+  vertical-align: top;
+  border: 0;
+  background: transparent;
+}
+.td-col-n {
+  width: 38px;
+}
+.td-col-sign {
+  width: 16px;
+}
+.td-n {
+  color: var(--dim);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.td-sign {
+  user-select: none;
+}
+.td-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.td .td-split td.td-text:nth-child(2) {
+  border-right: 1px solid var(--line);
+}
+.td-del,
+.td .td-table td.td-del {
+  background: var(--td-del-bg);
+  color: var(--td-del-ink);
+}
+.td-ins,
+.td .td-table td.td-ins {
+  background: var(--td-ins-bg);
+  color: var(--td-ins-ink);
+}
+.td-n.td-del,
+.td-n.td-ins,
+.td .td-table td.td-ins {
+  color: inherit;
+  opacity: 0.7;
+}
+.td .td-table td.td-none {
+  background: var(--td-none);
+}
+.td-word {
+  border-radius: 2px;
+}
+.td-del-word {
+  background: var(--td-del-word);
+}
+/* Removed text is red on red, never struck through: a line through the middle only makes it harder to read. */
+.td .td-del,
+.td-inline .td-del,
+.td-del-word {
+  text-decoration: none;
+}
+.td-ins-word {
+  background: var(--td-ins-word);
+}
+.td .td-table .td-fold td {
+  padding: 0;
+  background: var(--soft);
+}
+.td-fold button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 11.5px/1.7 system-ui, sans-serif;
+  cursor: pointer;
+}
+.td-fold button:hover {
+  color: var(--ink);
+}
+.td-same-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.td-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+.td-inline-side {
+  padding: 0 4px;
+  border-radius: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.td-inline-side.td-none {
+  background: none;
+  color: var(--dim);
+}
+.td-arrow {
+  color: var(--dim);
+}
+.td-keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+}
+.td-keys dt {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+}
+.td-keys dd {
+  margin: 0 0 4px 10px;
+}
+.td-key-note {
+  font-family: system-ui, sans-serif;
+  color: var(--dim);
+}
+.td-move {
+  font-size: 12.5px;
+}
+.td-whole {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.td-place {
+  color: var(--muted);
+}
+.td-whole-text summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+}
+.td-whole-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.td-whole-added .td-whole-body {
+  background: var(--td-ins-bg);
+  color: var(--td-ins-ink);
+}
+.td-whole-removed .td-whole-body {
+  background: var(--td-del-bg);
+  color: var(--td-del-ink);
+}
+/* The column of the element in the list of a draft's changes keeps room for its name beside a wide diff. */
+.sys-changes td:first-child {
+  min-width: 150px;
+}
+/* The row under an element that holds the diff of its fields of many lines: the row above keeps no line under it. */
+.sys-changes tr.d-has-wide td {
+  border-bottom: 0;
+}
+.sys-changes tr.d-row-wide td {
+  padding-top: 0;
+}
