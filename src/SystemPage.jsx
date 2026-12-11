@@ -1628,7 +1628,9 @@ function DraftCountChips({ counts }) {
 
 // A draft read on an older revision of the map than the one it would change (TEN-125): approving it may meet a conflict.
 function StaleBase({ draft, revision }) {
-  if (!draft || draft.logic_source || !staleBase(draft, revision)) return null;
+  // only a draft that still waits for a decision: an approved one is the revision after its base
+  const waits = !draft?.status || draft.status === 'pending' || draft.status === 'changes_requested';
+  if (!draft || draft.logic_source || !waits || !staleBase(draft, revision)) return null;
   return (
     <span className="sys-draft-stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
       {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision })}

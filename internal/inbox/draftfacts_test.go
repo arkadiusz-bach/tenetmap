@@ -60,4 +60,10 @@ func TestADraftOfATaskInTheTrashSaysSo(t *testing.T) {
 	if got.Value("task_deleted") != true || got.Value("in_task") != nil {
 		t.Errorf("draft of a deleted task: %v %v", got.Value("task_deleted"), got.Value("in_task"))
 	}
+	// a task deleted now leaves the list of tasks for the trash of the project
+	p.data.Set("trash", []any{py.NewDict("id", "T-5", "label", "W koszu", "status", "todo", "deleted_at", "2026-12-10")})
+	got = facts(py.NewDict("logic", int64(0), "task_id", "T-5"), p)
+	if got.Value("task_deleted") != true || got.Value("in_task") != nil || got.Value("task_label") == nil {
+		t.Errorf("draft of a task in the trash: %v", got)
+	}
 }

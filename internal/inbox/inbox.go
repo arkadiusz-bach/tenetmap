@@ -585,6 +585,13 @@ func draftFacts(row py.Dict, p project) []any {
 				} else {
 					out = append(out, "task_deleted", true) // its task is in the trash (TEN-125)
 				}
+				return out
+			}
+		}
+		// a deleted task waits in the trash of the project (team.DeleteTask): its draft says so (TEN-125)
+		for _, t := range store.Dicts(anyList(getOr(p.data, "trash", []any{}))) {
+			if py.Equal(t.Value("id"), task) {
+				out = append(out, "task_label", taskLabel(t), "task_deleted", true)
 				break
 			}
 		}
