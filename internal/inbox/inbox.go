@@ -87,6 +87,24 @@ func workspace(tx *store.Tx) (projects []project, drafts []jsonval.Dict, err err
 	return projects, drafts, err
 }
 
+// newestFirst sorts the items by at, newest first; items of the same at by project, kind and id, so their order
+// does not hang on the order they were read in (TEN-150).
+func newestFirst(items []any) {
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i].(jsonval.Dict), items[j].(jsonval.Dict)
+		for _, k := range []string{"at", "project_id", "kind", "id"} {
+			x, y := jsonval.Str(or(a.Value(k), "")), jsonval.Str(or(b.Value(k), ""))
+			if x != y {
+				if k == "at" {
+					return x > y
+				}
+				return x < y
+			}
+		}
+		return false
+	})
+}
+
 // Waiting is what waits for the owner, newest first, and the number of items per project. A task in triage waits
 // for the owner's decision from the time it was filed, until the owner accepts it into to do or backlog or cancels it.
 func Waiting(ctx context.Context, owner string) (jsonval.Dict, error) {
@@ -102,9 +120,7 @@ func Waiting(ctx context.Context, owner string) (jsonval.Dict, error) {
 	}
 	withConflicts(ctx, projects)
 	items, counts := waitingItems(projects, drafts, owner)
-	sort.SliceStable(items, func(i, j int) bool {
-		return jsonval.Str(or(items[i].(jsonval.Dict).Value("at"), "")) > jsonval.Str(or(items[j].(jsonval.Dict).Value("at"), ""))
-	})
+	newestFirst(items)
 	total := int64(0)
 	for _, k := range counts.Keys() {
 		total += counts.Value(k).(int64)

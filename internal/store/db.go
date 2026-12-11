@@ -348,9 +348,12 @@ func busy(err error) bool {
 	return err != nil && (strings.Contains(err.Error(), "SQLITE_BUSY") || strings.Contains(err.Error(), "database is locked"))
 }
 
+// Clock is the source of Now. Tests that need writes of distinct times replace it (TEN-150).
+var Clock = time.Now
+
 // Now is the current UTC time as ISO 8601 with milliseconds, as stored everywhere.
 func Now() string {
-	return time.Now().UTC().Format("2006-01-02T15:04:05.000") + "+00:00"
+	return Clock().UTC().Format("2006-01-02T15:04:05.000") + "+00:00"
 }
 
 // JSON is the compact form of a value stored in the database.
