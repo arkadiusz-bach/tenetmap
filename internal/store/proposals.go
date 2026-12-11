@@ -522,8 +522,11 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 				// a draft of the whole model: an element changed since its base keeps its newer state and is named as
 				// a conflict, never overwritten by the refresh (TEN-103)
 				ops, conflicts := withoutNewer(data, anyList(item.Value("operations")), jsonval.IntOr(item.Value("base_revision"), 0))
-				if ops == nil {
-					ops = []any{}
+				if len(ops) == 0 {
+					// every change of the draft meets a newer change: nothing is left to propose, so the refresh is
+					// refused with the elements, and the draft keeps its version for its author to send again (TEN-139)
+					return conflict(ctx, "Every change of this draft meets a newer change of the System: {elements}. "+
+						"Ask its author for a new version or reject it.", i18n.P{"elements": conflictNames(conflicts)})
 				}
 				item.Set("operations", ops)
 				if len(conflicts) > 0 {
