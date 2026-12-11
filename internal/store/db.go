@@ -348,9 +348,23 @@ func busy(err error) bool {
 	return err != nil && (strings.Contains(err.Error(), "SQLITE_BUSY") || strings.Contains(err.Error(), "database is locked"))
 }
 
-// Now is the current UTC time as ISO 8601 with milliseconds, as stored everywhere.
+var clock struct {
+	sync.Mutex
+	last time.Time
+}
+
+// Now is the current UTC time as ISO 8601 with milliseconds, as stored everywhere. Each call gives a later time than
+// the one before (TEN-150): two writes in the same millisecond get times one millisecond apart, so a list sorted
+// newest first by time keeps the order in which its entries were made, whatever the speed of the machine.
 func Now() string {
-	return time.Now().UTC().Format("2006-01-02T15:04:05.000") + "+00:00"
+	clock.Lock()
+	defer clock.Unlock()
+	t := time.Now().UTC().Truncate(time.Millisecond)
+	if !t.After(clock.last) {
+		t = clock.last.Add(time.Millisecond)
+	}
+	clock.last = t
+	return t.Format("2006-01-02T15:04:05.000") + "+00:00"
 }
 
 // JSON is the compact form of a value stored in the database.

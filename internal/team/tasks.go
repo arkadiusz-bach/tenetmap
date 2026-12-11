@@ -1497,7 +1497,12 @@ func mentions(data jsonval.Dict, names map[string]bool, openOnly bool) []any {
 	return out
 }
 
+// newestFirst sorts entries of the history, given oldest first, newest first. Entries of the same time keep the
+// history's order turned round, the later one first (TEN-150).
 func newestFirst(items []any) {
+	for i, j := 0, len(items)-1; i < j; i, j = i+1, j-1 {
+		items[i], items[j] = items[j], items[i]
+	}
 	sort.SliceStable(items, func(i, j int) bool {
 		return jsonval.Str(items[i].(jsonval.Dict).Value("time")) > jsonval.Str(items[j].(jsonval.Dict).Value("time"))
 	})
