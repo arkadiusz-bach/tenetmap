@@ -14,7 +14,7 @@ import {
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
-import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
+import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt, tagSpot } from './scenarioLogic.mjs';
 import { StageChip } from './StageChip.jsx';
 import { chosenLogic, commitURL, diffLogic, draftStage, hasChanges, lineURL, taskStage, overlayTasks, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource } from './logicDiff.mjs';
 import { api } from './request.mjs';
