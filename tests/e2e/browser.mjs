@@ -28,10 +28,16 @@ const before = await state('orders');
 const draft = before.proposals.find((item) => item.project_id === 'orders' && item.status === 'pending'
   && item.author !== before.me);
 check(draft, 'no agent draft to review (run the step mcp of tests/e2e first)');
+// A draft that belongs to a task is decided in the window of the task, others on the page of the draft.
+const read = await fetch(`${url}/api/proposal?id=${encodeURIComponent(draft.id)}`);
+check(read.ok, `draft ${draft.id}: HTTP ${read.status}`);
+const taskId = (await read.json()).task_id;
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
-  await page.goto(`${url}/?project=orders&proposal=${draft.id}`);
+  await page.goto(taskId
+    ? `${url}/?${new URLSearchParams({ project: 'orders', page: 'board', task: String(taskId) })}`
+    : `${url}/?project=orders&proposal=${draft.id}`);
   const approve = page.getByRole('button', { name: `Approve version ${draft.version}` });
   await approve.click({ timeout: 20_000 });
   await approve.waitFor({ state: 'detached', timeout: 20_000 });

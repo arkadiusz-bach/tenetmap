@@ -225,8 +225,8 @@ func dict(v any) py.Dict {
 // Condition is what Demo adds to the condition of the arrow e-declined of the map orders.
 const Condition = " The operator gave the reason for the refusal."
 
-// Demo creates and revises a draft of a new diagram and proposes a change to the payment of the map orders. It
-// returns the lines it would print.
+// Demo creates and revises a draft of a new diagram and, in a task of its own, proposes a change to the payment of
+// the map orders. It returns the lines it would print.
 func (c *Client) Demo() ([]string, error) {
 	suffix := randomHex(4)
 	projectID := "requests-" + suffix
@@ -279,7 +279,15 @@ func (c *Client) Demo() ([]string, error) {
 	if v, ok := edge.Get("condition"); ok && v != nil {
 		condition = py.Str(v)
 	}
-	changeValue, err := c.Call("propose_map_change", py.NewDict("project_id", "orders",
+	// A draft of an existing map belongs to an open task, so the change of the arrow gets its own.
+	taskID := "demo-declined-" + suffix
+	if _, err := c.Call("create_task", py.NewDict("project_id", "orders", "task_id", taskID,
+		"label", "Make the condition for a declined payment precise", "anchors", []any{edge.Value("id")},
+		"description", "Name what the operator gives when a payment is declined.",
+		"criteria", "The condition of the arrow names the reason for the refusal.")); err != nil {
+		return nil, err
+	}
+	changeValue, err := c.Call("propose_map_change", py.NewDict("project_id", "orders", "task_id", taskID,
 		"base_revision", accepted.Value("revision"), "reason", "Make the condition for a declined payment precise.",
 		"operations", []any{py.NewDict("op", "update", "kind", "edge", "id", edge.Value("id"),
 			"values", py.NewDict("condition", condition+Condition))}))

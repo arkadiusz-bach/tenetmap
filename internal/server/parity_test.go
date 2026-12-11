@@ -3,7 +3,7 @@ package server
 // The parity test sends one script of HTTP requests (testdata/requests.json) to this server and requires the status,
 // headers and body in testdata/expected.txt for every request: what server.py, the Python server this one replaced,
 // answered, apart from the routes added since. PARITY_UPDATE=1 replaces them with this server's answers, for a
-// change on purpose (review the diff).
+// change on purpose (review the diff). A step with "catalog": true records only that the body is a catalog of texts.
 
 import (
 	"context"
@@ -121,6 +121,36 @@ func lookup(results []result, ref string) any {
 	return value
 }
 
+// isCatalog tells a catalog of interface texts: an object with at least one key whose every value is a text or
+// the plural forms of one (one, few, many…, each a text). A step marked "catalog" records only that, so a new text
+// in locales/pl.json does not change the recorded answer.
+func isCatalog(value any) bool {
+	d, ok := value.(py.Dict)
+	if !ok || d.Len() == 0 {
+		return false
+	}
+	for _, k := range d.Keys() {
+		switch text := d.Value(k).(type) {
+		case string:
+		case py.Dict:
+			if text.Len() == 0 {
+				return false
+			}
+			for _, form := range text.Keys() {
+				_, isText := text.Value(form).(string)
+				if !isText || !pluralForms[form] {
+					return false
+				}
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+var pluralForms = map[string]bool{"zero": true, "one": true, "two": true, "few": true, "many": true, "other": true}
+
 // run sends the script to one server and returns a normalized record of every answer.
 func run(t *testing.T, s side, script []any) []string {
 	var records []string
@@ -177,7 +207,11 @@ func run(t *testing.T, s side, script []any) []string {
 			if value, err = ojson.LoadsPy(data); err != nil {
 				t.Fatalf("%s: %v", data, err)
 			}
-			record.Set("body", value)
+			if step.Value("catalog") == true && isCatalog(value) {
+				record.Set("body", "a catalog of texts")
+			} else {
+				record.Set("body", value)
+			}
 		default:
 			record.Set("body", string(data))
 		}
