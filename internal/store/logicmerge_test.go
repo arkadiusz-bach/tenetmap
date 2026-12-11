@@ -104,3 +104,20 @@ func TestDifferentPlacesMergeAndTheSamePlaceConflicts(t *testing.T) {
 		t.Fatalf("the same change twice is no conflict, got %v", conflicts)
 	}
 }
+
+// Both sides making the same change at a place agree there, with the lines of theirs: a branch merged into a main
+// that got another change too holds nothing the branch does not.
+func TestTheSameChangeOnBothSidesAgrees(t *testing.T) {
+	base := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A","line":1},{"t":"tx","in":"A","l":"T","line":2,"do":[{"t":"act","in":"A","l":"X","line":3}]},{"t":"call","in":"A","l":"Pay","line":5}]}`)
+	ours := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A","line":1},{"t":"tx","in":"A","l":"T","line":2,"do":[{"t":"act","in":"A","l":"X","line":3}]},{"t":"act","in":"A","l":"Log","line":5},{"t":"call","in":"A","l":"Pay later","line":7}]}`)
+	theirs := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A","line":1},{"t":"act","in":"A","l":"Addr","line":2},{"t":"tx","in":"A","l":"T","line":4,"do":[{"t":"act","in":"A","l":"X","line":5}]},{"t":"act","in":"A","l":"Log","line":7},{"t":"call","in":"A","l":"Pay later","line":9}]}`)
+	got, conflicts := MergeLogic(base, ours, theirs)
+	if len(conflicts) != 0 || !SameLogic(got, theirs) {
+		t.Fatalf("the same change on both sides: conflicts %v, merged %s", conflicts, JSON(got))
+	}
+	// a different change at the same place still conflicts
+	other := logicOf(t, `{"nodes":[{"t":"act","in":"A","l":"A","line":1},{"t":"tx","in":"A","l":"T","line":2,"do":[{"t":"act","in":"A","l":"X","line":3}]},{"t":"act","in":"A","l":"Audit","line":5},{"t":"call","in":"A","l":"Pay later","line":7}]}`)
+	if _, conflicts := MergeLogic(base, other, theirs); len(conflicts) != 1 || conflicts[0].What != "added" {
+		t.Fatalf("a different addition at the same place does not conflict alone: %v", conflicts)
+	}
+}

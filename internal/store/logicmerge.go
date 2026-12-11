@@ -23,6 +23,7 @@ type LogicTouch struct {
 	What  string   `json:"what"`          // changed, removed, added
 	New   string   `json:"new,omitempty"` // added: the first new node; Label then names the node it follows
 	node  py.Dict  // the node of the logic it was made on: the one changed or removed, or the one new nodes follow
+	gives string   // what the change leaves at the place, without lines: two sides that give the same agree
 }
 
 // nodeLabel is what a node is called in a message: its label, else its condition, else its kind.
@@ -182,18 +183,36 @@ func LogicTouches(before, after any) map[string]LogicTouch {
 	return out
 }
 
-func touchAll(path string, n py.Dict, what string, out map[string]LogicTouch) {
-	out[path] = LogicTouch{Key: path, Label: nodeLabel(n), Steps: nodeSteps(n), What: what, node: n}
+func touchAll(path string, n py.Dict, what string, out map[string]LogicTouch, gives ...string) {
+	g := what
+	if len(gives) > 0 {
+		g = gives[0]
+	}
+	out[path] = LogicTouch{Key: path, Label: nodeLabel(n), Steps: nodeSteps(n), What: what, node: n, gives: g}
 	under := validNodes(n.Value("do"))
 	for i, p := range logicPath(path+"/do", under) {
-		touchAll(p, under[i], what, out)
+		touchAll(p, under[i], what, out, g)
 	}
 	for bi, br := range Dicts(asList(n.Value("br"))) {
 		list := validNodes(br.Value("do"))
 		for i, p := range logicPath(path+"/br"+strconv.Itoa(bi), list) {
-			touchAll(p, list[i], what, out)
+			touchAll(p, list[i], what, out, g)
 		}
 	}
+}
+
+// givesOf is what nodes say, without their lines, to compare what two changes leave at one place.
+func givesOf(v any) string { return JSON(withoutLines(v)) }
+
+// ownOf is a node's own fields, without the nodes under it.
+func ownOf(n py.Dict) py.Dict {
+	out := py.NewDict()
+	for _, k := range n.Keys() {
+		if k != "do" && k != "br" {
+			out.Set(k, n.Value(k))
+		}
+	}
+	return out
 }
 
 func touchList(parent string, owner py.Dict, a, b []py.Dict, out map[string]LogicTouch) {
@@ -205,13 +224,16 @@ func touchList(parent string, owner py.Dict, a, b []py.Dict, out map[string]Logi
 			key, ref = paths[anchor]+"/+", a[anchor]
 		}
 		var steps []string
+		var added []any
 		for _, k := range news {
 			steps = append(steps, nodeSteps(b[k])...)
+			added = append(added, b[k])
 		}
 		if len(steps) == 0 && ref != nil {
 			steps = nodeSteps(ref)
 		}
-		out[key] = LogicTouch{Key: key, Label: nodeLabel(ref), Steps: steps, What: "added", New: nodeLabel(b[news[0]]), node: ref}
+		out[key] = LogicTouch{Key: key, Label: nodeLabel(ref), Steps: steps, What: "added", New: nodeLabel(b[news[0]]), node: ref,
+			gives: givesOf(added)}
 	}
 	for i, n := range a {
 		if pair[i] < 0 {
@@ -220,11 +242,12 @@ func touchList(parent string, owner py.Dict, a, b []py.Dict, out map[string]Logi
 		}
 		m := b[pair[i]]
 		if branchesChanged(n, m) {
-			touchAll(paths[i], n, "changed", out)
+			touchAll(paths[i], n, "changed", out, givesOf(m))
 			continue
 		}
 		if ownChanged(n, m) {
-			out[paths[i]] = LogicTouch{Key: paths[i], Label: nodeLabel(n), Steps: nodeSteps(n), What: "changed", node: n}
+			out[paths[i]] = LogicTouch{Key: paths[i], Label: nodeLabel(n), Steps: nodeSteps(n), What: "changed", node: n,
+				gives: givesOf(ownOf(m))}
 		}
 		touchList(paths[i]+"/do", n, validNodes(n.Value("do")), validNodes(m.Value("do")), out)
 		mb := Dicts(asList(m.Value("br")))
@@ -289,7 +312,13 @@ func MergeLogic(base, ours, theirs any) (any, []LogicTouch) {
 	if SameLogic(base, theirs) {
 		return ojson.Clone(ours), nil
 	}
-	conflicts := LogicOverlap(LogicTouches(base, ours), LogicTouches(base, theirs))
+	mine, other := LogicTouches(base, ours), LogicTouches(base, theirs)
+	var conflicts []LogicTouch
+	for _, t := range LogicOverlap(mine, other) {
+		if t.gives == "" || t.gives != other[t.Key].gives { // both sides leaving the same at a place agree
+			conflicts = append(conflicts, t)
+		}
+	}
 	if len(conflicts) > 0 {
 		return nil, conflicts
 	}
@@ -325,11 +354,19 @@ func mergeList(base, ours, theirs []py.Dict) []any {
 	pt, at := logicAlign(base, theirs)
 	out := []any{}
 	emit := func(anchor int) {
+		var mine, other []any
 		for _, k := range at[anchor] {
+			other = append(other, theirs[k])
 			out = append(out, ojson.Clone(theirs[k]))
 		}
 		for _, k := range ao[anchor] {
-			out = append(out, ojson.Clone(ours[k]))
+			mine = append(mine, ours[k])
+		}
+		if len(mine) > 0 && givesOf(mine) == givesOf(other) {
+			return // both added the same nodes here: once, with the lines of theirs
+		}
+		for _, n := range mine {
+			out = append(out, ojson.Clone(n))
 		}
 	}
 	emit(-1)
