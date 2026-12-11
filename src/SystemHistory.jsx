@@ -20,7 +20,7 @@ const TASK_EVENTS = {
 };
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
 
-function Diff({ pid, ix, revision, onPick, place }) {
+export function Diff({ pid, ix, revision, onPick, place }) {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
     let alive = true;
