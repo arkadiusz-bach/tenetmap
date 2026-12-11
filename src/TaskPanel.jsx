@@ -51,6 +51,7 @@ import {
 } from './TaskFields.jsx';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
 import Menu from './shell/Menu.jsx';
+import MentionBox from './MentionBox.jsx';
 import { insertMention } from './textEdits.mjs';
 import { parseQuick, projectLabels } from './taskBoard.mjs';
 import { isClosed, statusName } from './tasks/status.mjs';
@@ -1041,14 +1042,17 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
             </div>
           )}
           <div className="cu-composer-box">
-            <textarea
-              ref={commentRef}
+            <MentionBox
+              textareaRef={commentRef}
               rows={2}
               value={comment}
               disabled={busy}
               aria-label={t('Comment on the task')}
               placeholder={t('Write a comment…')}
-              onChange={(e) => setComment(e.target.value)}
+              people={mentionable}
+              names={activeMembers(members).map((m) => m.name)}
+              members={members}
+              onChange={setComment}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                   e.preventDefault();

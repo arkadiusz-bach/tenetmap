@@ -107,7 +107,7 @@ function Entry({ e, ctx, taskLabel, onTask, me, actions, replies = [], mentions 
             </div>
           </InlineEditor>
         ) : (
-          text && <Markdown className="tl-text">{text}</Markdown>
+          text && <Markdown className="tl-text" mentions={comment ? e.mentions : undefined}>{text}</Markdown>
         )}
         {mentions?.get(e.comment_id)?.length > 0 && (
           <span className="tl-mentions">
@@ -200,7 +200,7 @@ function ChatEntry({ e, ctx, me, members, actions, replies = [], mentions, isRep
           </div>
         </InlineEditor>
       ) : (
-        text && <Markdown className="cu-comment-body">{text}</Markdown>
+        text && <Markdown className="cu-comment-body" mentions={e.mentions}>{text}</Markdown>
       )}
       {mentions?.get(e.comment_id)?.length > 0 && (
         <span className="tl-mentions">

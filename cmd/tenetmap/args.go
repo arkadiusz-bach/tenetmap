@@ -27,6 +27,8 @@ type command struct {
 	help       string
 	options    []*option
 	positional *option
+	second     *option // a second positional argument after positional, e.g. the text of tenetmap task comment ID TEXT
+	hidden     bool    // left out of the list of commands, e.g. "task list", which the list shows as task
 }
 
 type args struct {
@@ -66,6 +68,9 @@ func (c *command) usage() string {
 		} else {
 			pos = append(pos, c.positional.dest)
 		}
+	}
+	if c.second != nil {
+		pos = append(pos, "["+c.second.dest+"]")
 	}
 	return wrapUsage("tenetmap "+c.name, opts, pos)
 }
@@ -133,9 +138,11 @@ func terminalWidth() int {
 }
 
 func mainUsage(commands []*command) string {
-	names := make([]string, len(commands))
-	for i, c := range commands {
-		names[i] = c.name
+	var names []string
+	for _, c := range commands {
+		if !c.hidden {
+			names = append(names, c.name)
+		}
 	}
 	return "usage: tenetmap [-h] {" + strings.Join(names, ",") + "} ..."
 }
@@ -152,6 +159,9 @@ func (c *command) printHelp() {
 	if c.positional != nil {
 		fmt.Println("positional arguments:")
 		fmt.Printf("  %-22s %s\n", c.positional.dest, c.positional.help)
+		if c.second != nil {
+			fmt.Printf("  %-22s %s\n", c.second.dest, c.second.help)
+		}
 		fmt.Println()
 	}
 	fmt.Println("options:")
@@ -184,7 +194,9 @@ func parseArgs(commands []*command, argv []string, description string) *args {
 		fmt.Println()
 		fmt.Println("positional arguments:")
 		for _, c := range commands {
-			fmt.Printf("    %-12s %s\n", c.name, c.help)
+			if !c.hidden {
+				fmt.Printf("    %-12s %s\n", c.name, c.help)
+			}
 		}
 		fmt.Println()
 		fmt.Println("options:")
@@ -201,9 +213,11 @@ func parseArgs(commands []*command, argv []string, description string) *args {
 		if strings.HasPrefix(first, "-") {
 			argError(mainUsage(commands), "tenetmap", "the following arguments are required: command")
 		}
-		names := make([]string, len(commands))
-		for i, c := range commands {
-			names[i] = c.name // as argparse of Python 3.12.8 and later writes them, without quotes
+		var names []string
+		for _, c := range commands {
+			if !c.hidden {
+				names = append(names, c.name) // as argparse of Python 3.12.8 and later writes them, without quotes
+			}
 		}
 		argError(mainUsage(commands), "tenetmap",
 			fmt.Sprintf("argument command: invalid choice: '%s' (choose from %s)", first, strings.Join(names, ", ")))
@@ -223,6 +237,8 @@ func parseArgs(commands []*command, argv []string, description string) *args {
 				result.values[cmd.positional.dest] = arg
 			} else if cmd.positional != nil && !result.has(cmd.positional.dest) {
 				result.values[cmd.positional.dest] = arg
+			} else if cmd.second != nil && !result.has(cmd.second.dest) {
+				result.values[cmd.second.dest] = arg
 			} else {
 				extra = append(extra, arg)
 			}

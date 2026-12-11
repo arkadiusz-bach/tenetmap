@@ -1,12 +1,13 @@
 import React from 'react';
-import { AtSign, FilePen, GitBranch, ListChecks, MessageCircleQuestion, ShieldCheck, TriangleAlert, Workflow } from 'lucide-react';
-import { t, tn } from '../i18n.mjs';
-import { pendingProposals } from '../taskBoard.mjs';
+import { AtSign, FilePen, GitBranch, Hourglass, ListChecks, MessageCircleQuestion, ShieldCheck, TriangleAlert, Workflow } from 'lucide-react';
+import { language, t, tn } from '../i18n.mjs';
+import { pendingProposals, staleFor, staleHours } from '../taskBoard.mjs';
 import { VERDICTS, currentReview, waitsFor } from '../team.mjs';
 import { PullChip } from '../PullRequests.jsx';
 import { logicHref } from '../logicDiff.mjs';
 import { conflictSteps, logicTotals } from '../logicSignals.mjs';
 import { unfinishedPrerequisites } from './status.mjs';
+import { ageText } from './triage.mjs';
 
 // The number of changes and comments by others on a task since this browser last opened it. seen is {since, tasks}:
 // when the counting started, and when each task was last opened.
@@ -43,12 +44,13 @@ export function LogicCounts({ counts }) {
 }
 
 // The signals of a task that ask for attention, as small chips: a result that waits for the viewer, proposed
-// changes, a result sent back for changes, assumptions to check again, an agent's review, the pull request,
+// changes, a result sent back for changes, work in progress without movement for longer than the project's threshold,
+// assumptions to check again, an agent's review, the pull request,
 // unfinished prerequisites of a task in To do, the checklist, news since this browser last opened the task, agents
 // asked by name and open questions. Most tasks have none, so a row or a card stays quiet. ctx: {me, byId, pulls,
 // news (newsIndex), seen, mentioned (task_id -> names), asked (task_id -> open questions), logic (task_id -> the
 // scenarios whose logic the task's branch changes, src/logicSignals.mjs), work (task_id -> its scenarios and
-// conflicts, TEN-103), project}.
+// conflicts, TEN-103), project, now (the time in milliseconds, Date.now() by default)}.
 export default function TaskSignals({ task, ctx, checklist = false }) {
   const items = [];
   if (waitsFor(task, ctx.me)) items.push(<span key="you" className="board-chip you">{t('Waits for you')}</span>);
@@ -61,6 +63,16 @@ export default function TaskSignals({ task, ctx, checklist = false }) {
     );
   }
   if (task.status === 'in_progress' && task.review_feedback) items.push(<span key="fix" className="board-chip fix">{t('Changes')}</span>);
+  const now = ctx.now ?? Date.now();
+  const idle = staleFor(task, { now, hours: staleHours(ctx.project) });
+  if (idle > 0) {
+    const since = new Date(Date.parse(task.updated_at)).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+    items.push(
+      <span key="stale" className="board-chip stale" title={t('No entry in the task history since {time}', { time: since })}>
+        <Hourglass size={11} aria-hidden="true" /> {t('No movement for {time}', { time: ageText(task.updated_at, now) })}
+      </span>,
+    );
+  }
   if (task.rules_drift?.length > 0) items.push(<span key="drift" className="board-chip drift">{t('To check')}</span>);
   const review = currentReview(task);
   if (review) {

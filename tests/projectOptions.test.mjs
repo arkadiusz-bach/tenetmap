@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardOptions, nextTaskId, optionValues, taskKey, validKey } from '../src/tasks/projectOptions.mjs';
+import { boardOptions, nextTaskId, optionValues, taskKey, validKey, validStaleHours } from '../src/tasks/projectOptions.mjs';
 
 test('a project key has 1 to 7 capital letters or digits and starts with a letter, as on the server', () => {
   for (const key of ['A', 'ORD', 'SHOP2', 'ABCDEFG']) assert.equal(validKey(key), true, key);
@@ -49,17 +49,30 @@ test('without the counter the count starts from the highest T-<n> of the board b
 
 test('the options as the form shows them', () => {
   assert.deepEqual(boardOptions({ id: 'orders', board: { key: 'SHOP', triage: true, last_number: 3 } }),
-    { key: 'SHOP', free_tasks: false, triage: true, keep_iterations_open: false });
-  assert.deepEqual(boardOptions({ id: 'orders' }), { key: '', free_tasks: false, triage: false, keep_iterations_open: false });
+    { key: 'SHOP', free_tasks: false, triage: true, keep_iterations_open: false, stale_hours: '' });
+  assert.deepEqual(boardOptions({ id: 'orders' }), { key: '', free_tasks: false, triage: false, keep_iterations_open: false, stale_hours: '' });
   assert.deepEqual(boardOptions({ id: 'orders', board: { free_tasks: true } }),
-    { key: '', free_tasks: true, triage: false, keep_iterations_open: false });
+    { key: '', free_tasks: true, triage: false, keep_iterations_open: false, stale_hours: '' });
   assert.equal(boardOptions({ id: 'orders', board: { keep_iterations_open: true } }).keep_iterations_open, true);
   assert.equal(boardOptions({ id: 'orders', board: { keep_iterations_open: 'yes' } }).keep_iterations_open, false);
 });
 
 test('the options are sent as the server reads them, keep_iterations_open among the switches', () => {
-  const form = { key: ' SHOP ', free_tasks: false, triage: true, keep_iterations_open: true };
-  assert.deepEqual(optionValues(form), { key: 'SHOP', free_tasks: false, triage: true, keep_iterations_open: true });
+  const form = { key: ' SHOP ', free_tasks: false, triage: true, keep_iterations_open: true, stale_hours: '' };
+  assert.deepEqual(optionValues(form), { key: 'SHOP', free_tasks: false, triage: true, keep_iterations_open: true, stale_hours: null });
   assert.deepEqual(optionValues({ ...form, key: '', keep_iterations_open: false }),
-    { key: null, free_tasks: false, triage: true, keep_iterations_open: false }, 'no key of its own: the default');
+    { key: null, free_tasks: false, triage: true, keep_iterations_open: false, stale_hours: null }, 'no key of its own: the default');
+});
+
+test('the hours of work without movement: the project\'s own threshold, else the default (stale_hours)', () => {
+  assert.equal(boardOptions({ id: 'orders', board: { stale_hours: 48 } }).stale_hours, '48');
+  for (const bad of [0, 8761, 1.5, '48', true]) {
+    assert.equal(boardOptions({ id: 'orders', board: { stale_hours: bad } }).stale_hours, '', String(bad));
+  }
+  for (const good of ['', ' ', '1', '24', ' 72 ', '8760']) assert.equal(validStaleHours(good), true, good);
+  for (const bad of ['0', '8761', '1.5', '-3', 'abc', '2e3']) assert.equal(validStaleHours(bad), false, bad);
+  const form = { key: '', free_tasks: false, triage: false, keep_iterations_open: false };
+  assert.equal(optionValues({ ...form, stale_hours: ' 72 ' }).stale_hours, 72, 'sent as a number of hours');
+  assert.equal(optionValues({ ...form, stale_hours: '' }).stale_hours, null, 'an empty field: the default');
+  assert.equal(optionValues({ ...form, stale_hours: '0' }).stale_hours, null, 'a refused value is never sent');
 });

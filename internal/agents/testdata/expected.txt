@@ -30,8 +30,8 @@
     },
     "models": [],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -119,8 +119,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -209,8 +209,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -387,8 +387,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -485,8 +485,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -583,8 +583,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -677,8 +677,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {
@@ -1050,8 +1050,8 @@
      }
     ],
     "commands": {
-     "login": "claude auth login",
-     "logout": "claude auth logout"
+     "login": "docker exec -it CONTAINER claude auth login",
+     "logout": "docker exec -it CONTAINER claude auth logout"
     }
    },
    {

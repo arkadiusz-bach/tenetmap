@@ -33,6 +33,7 @@ import {
   viewOfTab,
 } from '../src/tasks/viewState.mjs';
 import { STATUSES } from '../src/tasks/status.mjs';
+import { assertWithinReference } from './timing.mjs';
 
 const members = [
   { name: 'Alex', kind: 'human' },
@@ -230,7 +231,8 @@ test('the values a filter offers, and their names', () => {
   assert.deepEqual(values('creator'), ['Alex', 'Bea', 'Codex']);
   assert.deepEqual(values('element'), ['', 'ops', 'pay', 'shop']);
   assert.deepEqual(values('due'), ['overdue', 'week', 'none']);
-  assert.deepEqual(values('quick'), ['waiting', 'mine', 'agents', 'unassigned']);
+  assert.deepEqual(values('quick'), ['waiting', 'mine', 'agents', 'unassigned', 'stale']);
+  assert.equal(valueName('quick', 'stale', { ...ctx, tasks }), 'No movement');
   assert.equal(valueName('cycle', 'cy-2', { ...ctx, tasks }), 'Iteration 2 · Payments');
   assert.equal(valueName('assignee', '', { ...ctx, tasks }), 'No assignee');
   assert.equal(valueName('status', 'review', { ...ctx, tasks }), 'To review');
@@ -477,11 +479,13 @@ test('the statuses a task can be moved to from its menu: the moves the server al
   assert.deepEqual(statusChoices({ id: 'a', status: 'later' }, []), ['triage', 'backlog', 'todo', 'blocked', 'canceled', 'later']);
 });
 
-// The brief asks for well under 50 ms on a desktop; the test allows several times that, so a loaded runner does not
-// fail it, and still catches work that grows out of hand (a sort inside a loop over 5,000 tasks takes seconds).
-const CEILING = 250;
+// The brief asks for well under 50 ms on a desktop (it takes 1–5 ms). The test compares the time with the reference
+// work measured at the same moment (tests/timing.mjs), so a busy machine does not fail it. The budgets are about 1.6
+// times the slowest ratio measured on a quiet machine (grouping by label, ordered by due date, 1.9–2.0; the board
+// 0.67), below twice it, so grouping made twice as slow fails, and so does a sort inside a loop over the tasks.
+const GROUP_BUDGET = { view: 3.5, board: 1.1 };
 
-test('5,000 tasks group within a generous ceiling over the 50 ms of the brief', () => {
+test('5,000 tasks group within a budget measured against the reference work', () => {
   const many = Array.from({ length: 5000 }, (_, i) => ({
     id: 'ORD-' + (i + 1),
     label: 'Task number ' + i,
@@ -496,18 +500,12 @@ test('5,000 tasks group within a generous ceiling over the 50 ms of the brief', 
     updated_at: '2026-11-' + String((i % 28) + 1).padStart(2, '0') + 'T10:00:00Z',
   }));
   const run = (change) => applyView(many, state({ tab: 'all', ...change }), ctx);
-  run({});
   for (const change of [{}, { group: 'assignee', order: 'priority' }, { group: 'label', order: 'due' }, { filters: { quick: ['agents'] } }]) {
-    const started = performance.now();
-    const result = run(change);
-    const took = performance.now() - started;
+    const { result } = assertWithinReference(assert, () => run(change), GROUP_BUDGET.view, JSON.stringify(change));
     assert.ok(result.length > 0);
-    assert.ok(took < CEILING, JSON.stringify(change) + ' took ' + took.toFixed(1) + ' ms');
   }
-  const started = performance.now();
-  boardLanes(many, state({ tab: 'all', layout: 'board', group: 'priority' }), ctx);
-  const took = performance.now() - started;
-  assert.ok(took < CEILING, 'the board took ' + took.toFixed(1) + ' ms');
+  const board = state({ tab: 'all', layout: 'board', group: 'priority' });
+  assertWithinReference(assert, () => boardLanes(many, board, ctx), GROUP_BUDGET.board, 'the board');
 });
 
 test('a filter of the address whose chip was removed leaves the address, so a reload does not bring it back', () => {
@@ -519,4 +517,21 @@ test('a filter of the address whose chip was removed leaves the address, so a re
   assert.equal(addressWithout('?project=p1&page=board', {}), null);
   // A filter the address did not give is no business of the address.
   assert.equal(addressWithout('?project=p1', { label: ['ui'] }), null);
+});
+
+test('the quick filter No movement leaves the work in progress past the project\'s threshold', () => {
+  const now = Date.parse('2026-12-11T12:00:00Z');
+  const at = (hours) => new Date(now - hours * 3600000).toISOString();
+  const list = [
+    { id: 'A', status: 'in_progress', owner: 'Codex', updated_at: at(30) },
+    { id: 'B', status: 'in_progress', owner: 'Codex', updated_at: at(2) },
+    { id: 'C', status: 'in_progress', owner: 'Bea', updated_at: at(80) },
+    { id: 'D', status: 'review', owner: 'Codex', updated_at: at(200) },
+    { id: 'E', status: 'todo', updated_at: at(200) },
+  ];
+  const found = (project) => filterTasks(list, state({ tab: 'all', filters: { quick: ['stale'] } }), { now, project }).map((task) => task.id);
+  assert.deepEqual(found({ id: 'orders' }), ['A', 'C'], 'the default threshold of 24 hours');
+  assert.deepEqual(found({ id: 'orders', board: { stale_hours: 48 } }), ['C']);
+  assert.deepEqual(found({ id: 'orders', board: { stale_hours: 1 } }), ['A', 'B', 'C']);
+  assert.deepEqual(readState({ filters: { quick: ['stale', 'bogus'] } }).filters, { quick: ['stale'] }, 'a view keeps the filter');
 });

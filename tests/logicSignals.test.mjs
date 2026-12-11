@@ -79,3 +79,17 @@ test('a task card shows ⚠ with the other task, and a conflict with main apart'
   const main = renderToStaticMarkup(React.createElement(TaskSignals, { task: { id: 'TEN-5', status: 'in_progress' }, ctx }));
   assert.ok(main.includes('board-chip conflict main') && main.includes('Conflict with main'));
 });
+
+test('a card of work in progress without movement says for how long, after the project\'s threshold (t-jakosc-zadan)', async () => {
+  const { React, renderToStaticMarkup, TaskSignals } = await load();
+  const now = Date.parse('2026-12-11T12:00:00Z');
+  const at = (hours) => new Date(now - hours * 3600000).toISOString();
+  const render = (task, board) => renderToStaticMarkup(React.createElement(TaskSignals, { task, ctx: { me: 'Arek', now, project: { id: 'p', board } } }));
+  const old = render({ id: 'T-1', status: 'in_progress', updated_at: at(75) });
+  assert.ok(old.includes('board-chip stale') && old.includes('No movement for 3 days'), old);
+  assert.ok(render({ id: 'T-1', status: 'in_progress', updated_at: at(30) }).includes('No movement for 1 day'));
+  assert.ok(render({ id: 'T-1', status: 'in_progress', updated_at: at(5) }, { stale_hours: 4 }).includes('No movement for 5 h'));
+  assert.equal(render({ id: 'T-1', status: 'in_progress', updated_at: at(30) }, { stale_hours: 48 }), '', 'under the threshold: quiet');
+  assert.equal(render({ id: 'T-1', status: 'in_progress', updated_at: at(1) }), '', 'a fresh entry: quiet');
+  assert.equal(render({ id: 'T-1', status: 'blocked', updated_at: at(300) }), '', 'only work in progress');
+});

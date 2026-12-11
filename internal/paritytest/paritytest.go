@@ -96,6 +96,13 @@ var Volatile = []struct {
 	{regexp.MustCompile(`"[A-Za-z0-9_-]{43}"`), `"TOKEN"`},
 }
 
+// Container writes the container in the docker exec commands of the agent logins as CONTAINER: they name the host
+// name of the machine the test runs on, a different container ID on every run.
+func Container(text string) string {
+	host, _ := os.Hostname()
+	return strings.ReplaceAll(text, "docker exec -it "+host+" ", "docker exec -it CONTAINER ")
+}
+
 func normalize(text string) string {
 	for _, v := range Volatile {
 		text = v.Re.ReplaceAllString(text, v.With)

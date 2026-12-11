@@ -154,7 +154,31 @@ export function pendingProposals(task) {
   return (task.proposals || []).filter((p) => p.state === 'pending').length;
 }
 
-export function matchesQuick(task, quick, { me, members, day }) {
+// The threshold of a task in progress without movement when the project sets none, and the largest one it may set,
+// in hours: store.DefaultStaleHours and store.MaxStaleHours of the server.
+export const DEFAULT_STALE_HOURS = 24;
+export const MAX_STALE_HOURS = 8760;
+
+// The project's threshold of a task in progress without movement (the option stale_hours), or the default.
+export function staleHours(project) {
+  const hours = project?.board?.stale_hours;
+  return Number.isInteger(hours) && hours >= 1 && hours <= MAX_STALE_HOURS ? hours : DEFAULT_STALE_HOURS;
+}
+
+// How long a task in progress has gone without an entry in its history (a comment, a change, a result), in
+// milliseconds, when that is longer than the threshold of hours; 0 for a task that moves, is not in progress, or has
+// no time the app can read. Every entry of a task's history also sets its updated_at, while a new place in the queue
+// does not, so updated_at is the time of the last entry.
+export function staleFor(task, { now = Date.now(), hours = DEFAULT_STALE_HOURS } = {}) {
+  if (task?.status !== 'in_progress') return 0;
+  const last = Date.parse(task.updated_at || '');
+  if (Number.isNaN(last)) return 0;
+  const idle = now - last;
+  return idle > hours * 3600000 ? idle : 0;
+}
+
+export function matchesQuick(task, quick, { me, members, day, now, hours }) {
+  if (quick === 'stale') return staleFor(task, { now, hours }) > 0;
   if (quick === 'overdue') return dueState(task, day) === 'overdue';
   if (quick === 'week') return Boolean(dueState(task, day));
   if (quick === 'waiting') return waitsFor(task, me) || pendingProposals(task) > 0;

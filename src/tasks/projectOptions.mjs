@@ -1,6 +1,8 @@
 // The task options of a project, for the "Tasks" section of its settings (src/ProjectSettings.jsx): the key of its
 // task IDs and the example of the next ID, as the server numbers tasks (store.TaskKey and store.NumberTask in
-// internal/store/tasks.go), and the three switches. Tested in tests/projectOptions.test.mjs.
+// internal/store/tasks.go), the three switches and the hours after which a task in progress without movement is
+// marked. Tested in tests/projectOptions.test.mjs.
+import { DEFAULT_STALE_HOURS, MAX_STALE_HOURS } from '../taskBoard.mjs';
 
 // A project key: 1 to 7 capital letters or digits, a letter first (store.ProjectKey).
 export const KEY_PATTERN = /^[A-Z][A-Z0-9]{0,6}$/;
@@ -56,26 +58,44 @@ export function nextTaskId(project, key) {
   }
 }
 
-// The options as the form shows them: {key ('' for none), free_tasks, triage, keep_iterations_open}. The server keeps
-// keep_iterations_open only when it is true: ended iterations close by themselves unless it is.
+// A threshold of work without movement as the form holds it: '' (the default, DEFAULT_STALE_HOURS) or a whole
+// number of hours from 1 to MAX_STALE_HOURS, as the server checks it (store.ValidStaleHours).
+export function validStaleHours(text) {
+  const value = String(text ?? '').trim();
+  if (value === '') return true;
+  if (!/^\d+$/.test(value)) return false;
+  const hours = Number(value);
+  return hours >= 1 && hours <= MAX_STALE_HOURS;
+}
+
+// The options as the form shows them: {key ('' for none), free_tasks, triage, keep_iterations_open, stale_hours (''
+// for the default, else the hours as text)}. The server keeps keep_iterations_open only when it is true: ended
+// iterations close by themselves unless it is.
 export function boardOptions(project) {
   const board = project?.board || {};
+  const hours = board.stale_hours;
   return {
     key: typeof board.key === 'string' ? board.key : '',
     free_tasks: board.free_tasks === true,
     triage: board.triage === true,
     keep_iterations_open: board.keep_iterations_open === true,
+    stale_hours: Number.isInteger(hours) && hours >= 1 && hours <= MAX_STALE_HOURS ? String(hours) : '',
   };
 }
 
+export { DEFAULT_STALE_HOURS, MAX_STALE_HOURS };
+
 // The values of the request that saves the options (POST /api/project/meta, action options) from the form: the key
-// trimmed, or null for the default, and the three switches.
+// trimmed, or null for the default, the three switches, and the hours of work without movement as a number, or null
+// for the default (an empty field or one the form refuses, validStaleHours).
 export function optionValues(form) {
   const key = String(form?.key ?? '').trim();
+  const hours = String(form?.stale_hours ?? '').trim();
   return {
     key: key || null,
     free_tasks: form?.free_tasks === true,
     triage: form?.triage === true,
     keep_iterations_open: form?.keep_iterations_open === true,
+    stale_hours: hours && validStaleHours(hours) ? Number(hours) : null,
   };
 }
