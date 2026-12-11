@@ -2239,7 +2239,8 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
   // several tasks laid over main: which of them change or remove this node and which add nodes after it
   return (
     <>
-      <p className="scm-eyebrow">{LOGIC_KIND[n.kind]?.()}{n.v ? ' · ' + n.v : ''}</p>
+      {/* the mark of the start of a scenario main gives no logic yet (TEN-138) is no node of the code */}
+      <p className="scm-eyebrow">{src._start ? t('No logic in main yet') : LOGIC_KIND[n.kind]?.()}{n.v ? ' · ' + n.v : ''}</p>
       <h3 className={'scm-panel-title' + (removed ? ' scm-gone' : '')}>{src.l || src.c || LOGIC_KIND[n.kind]?.()}</h3>
       {src._d && (
         <section className={'scm-sec scm-dsec d-' + src._d}>
@@ -2274,7 +2275,9 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
             ))}
             {(src._adds || []).map((a) => (
               <li key={'a' + a.task}>
-                <b>{a.task}</b> {tn('adds {count} node after it', 'adds {count} nodes after it', a.count)}
+                <b>{a.task}</b> {src._start
+                  ? tn('adds {count} node at the start', 'adds {count} nodes at the start', a.count)
+                  : tn('adds {count} node after it', 'adds {count} nodes after it', a.count)}
                 {a.labels.length > 0 && <span className="muted">: {a.labels.join(', ')}</span>}
               </li>
             ))}
@@ -2300,7 +2303,7 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
           {src.code && <pre className={'scm-code' + (removed ? ' scm-gone' : '')}>{src.code}</pre>}
         </section>
       )}
-      <section className="scm-sec">
+      {!src._start && <section className="scm-sec">
         <h4>{t('Steps of the scenario')} <b>{steps.length}</b></h4>
         {steps.length ? (
           <ol className="scm-group-steps">
@@ -2317,7 +2320,7 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
             ))}
           </ol>
         ) : <p className="muted">{t('This node is deeper than the steps of the scenario.')}</p>}
-      </section>
+      </section>}
     </>
   );
 }

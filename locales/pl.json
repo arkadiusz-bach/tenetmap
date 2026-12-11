@@ -1498,6 +1498,7 @@
   "No logic for this scenario": "Ten scenariusz nie ma opisanej logiki",
   "No logic from this source": "Brak Logiki z tego źródła",
   "No logic generated from this branch yet": "Z tej gałęzi nie wygenerowano jeszcze Logiki",
+  "No logic in main yet": "Main nie ma jeszcze logiki",
   "No logic was generated from this code yet. An agent runs logic_generate (with task_id for the branch of a task) or tenetmap logic.": "Z tego kodu nie wygenerowano jeszcze Logiki. Agent uruchamia logic_generate (z task_id dla gałęzi zadania) albo tenetmap logic.",
   "No matches in the repository docs for “{query}”. Try a shorter keyword.": "Brak dopasowań w dokumentacji dla „{query}”. Spróbuj krótszego słowa kluczowego.",
   "No matching tasks.": "Brak pasujących zadań.",
@@ -2983,6 +2984,11 @@
     "few": "dodaje za nim {count} węzły",
     "many": "dodaje za nim {count} węzłów",
     "one": "dodaje za nim {count} węzeł"
+  },
+  "adds {count} node at the start": {
+    "few": "dodaje na początku {count} węzły",
+    "many": "dodaje na początku {count} węzłów",
+    "one": "dodaje na początku {count} węzeł"
   },
   "agent": "agent",
   "agent registration token issued by an administrator": "token rejestracji agenta wydany przez administratora",
