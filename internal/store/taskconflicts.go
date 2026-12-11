@@ -268,12 +268,44 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 				continue
 			}
 			if _, conflicts := MergeLogic(before, after, now); len(conflicts) > 0 {
-				out = append(out, TaskConflict{Task: task, Scenario: scenario, ScenarioLabel: label(scenario), Steps: conflicts,
-					Main: true, Proposal: Str(p, "id")})
+				// the System moved under the draft: by another task's approved plan, or by main's code
+				var mainNow any
+				if code != nil {
+					mainNow, _ = code.Get(scenario)
+				}
+				mine := TouchesOnto(mainNow, before, after)
+				found := false
+				for _, q := range pinned {
+					other := py.Str(q.Value("task_id"))
+					if other == task {
+						continue
+					}
+					qa, ok := PlanLogic(q, scenario)
+					if !ok {
+						continue
+					}
+					if steps := LogicOverlap(mine, TouchesOnto(mainNow, PlanBefore(q, scenario), qa)); len(steps) > 0 {
+						found = true
+						out = append(out, TaskConflict{Task: task, Other: other, OtherLabel: taskLabel(ctx, data, other),
+							Scenario: scenario, ScenarioLabel: label(scenario), Steps: steps, Proposal: Str(p, "id")})
+					}
+				}
+				if !found {
+					out = append(out, TaskConflict{Task: task, Scenario: scenario, ScenarioLabel: label(scenario), Steps: conflicts,
+						Main: true, Proposal: Str(p, "id")})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// taskLabel is the title of a task, empty when it cannot be read.
+func taskLabel(ctx context.Context, data py.Dict, id string) string {
+	if t, err := Task(ctx, data, id); err == nil && t != nil {
+		return Str(t, "label")
+	}
+	return ""
 }
 
 // ProjectConflicts are what the open tasks of a project change and where they conflict: by task, the scenarios it
@@ -331,7 +363,16 @@ func projectConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict
 		}
 	}
 	for _, c := range PlanConflicts(ctx, data, all, main) {
-		byTask[c.Task] = append(byTask[c.Task], c)
+		merged := false
+		for i, e := range byTask[c.Task] {
+			if !c.Main && e.Other == c.Other && e.Scenario == c.Scenario {
+				byTask[c.Task][i].Proposal = c.Proposal // the same meeting, which also holds the waiting plan
+				merged = true
+			}
+		}
+		if !merged {
+			byTask[c.Task] = append(byTask[c.Task], c)
+		}
 	}
 	tasks := py.NewDict()
 	keys := map[string]bool{}

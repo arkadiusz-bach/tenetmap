@@ -516,3 +516,46 @@ func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
 		}
 	}
 }
+
+// A plan waiting for a decision that meets another task's approved plan names that task, not main, and waits for a
+// new version of the plan (TEN-103).
+func TestAWaitingPlanNamesTheTaskItMeets(t *testing.T) {
+	ctx, id, _ := setup(t)
+	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
+		t.Fatal(err)
+	}
+	propose := func(request, to string) (py.Dict, py.Dict) {
+		task, err := store.CreateTask(ctx, id, nil, to, "Claude", store.NewTask{RequestID: request,
+			Anchors: []any{store.SystemRoot}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, _ := store.Units(ctx, id)
+		plan := store.CopyDict(units.Value("units").(py.Dict))
+		for _, sc := range store.Dicts(store.List(plan, "scenarios")) {
+			if store.Str(sc, "id") == "zamowienie" && !renameNode(store.List(sc.Value("logic").(py.Dict), "nodes"), "Rozpocznij płatność", to) {
+				t.Fatal("no step Rozpocznij płatność")
+			}
+		}
+		answer, err := store.ProposeUnits(ctx, id, plan, "Claude", "Plan", units.Value("revision"), false,
+			store.ProposeArgs{TaskID: task.Value("id"), NeedTask: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task, answer.Value("proposal").(py.Dict)
+	}
+	a, pa := propose("r-a", "Rozpocznij płatność z rabatem")
+	_, pb := propose("r-b", "Rozpocznij płatność odroczoną")
+	if _, err := store.Decide(ctx, pa.Value("id"), pa.Value("version"), "approve", "Owner", "", true); err != nil {
+		t.Fatal(err)
+	}
+	work, _ := store.ProjectConflicts(ctx, id)
+	text := store.JSON(work)
+	if strings.Contains(text, `"main":true`) || !strings.Contains(text, `"other":"`+py.Str(a.Value("id"))+`"`) {
+		t.Fatalf("the waiting plan does not name the task it meets: %s", text)
+	}
+	_, err := store.Decide(ctx, pb.Value("id"), pb.Value("version"), "approve", "Owner", "", true)
+	if err == nil || !strings.Contains(err.Error(), py.Str(a.Value("id"))) || strings.Contains(err.Error(), "Conflict with main") {
+		t.Fatalf("the waiting plan's approval does not name the task it meets: %v", err)
+	}
+}

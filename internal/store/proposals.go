@@ -734,12 +734,19 @@ func heldByConflict(ctx context.Context, id any) error {
 	}
 	var held []TaskConflict
 	for _, c := range MainConflicts(ctx, data, all, main, item.Value("task_id")) {
-		if TaskLogic(item) || c.Proposal == Str(item, "id") {
+		if (TaskLogic(item) && c.Main) || c.Proposal == Str(item, "id") {
 			held = append(held, c)
 		}
 	}
 	if len(held) == 0 {
 		return nil
+	}
+	for _, c := range held {
+		if c.Other != "" {
+			return conflict(ctx, "Conflict with {other}: {steps}. The approved plan of {other} changed the same steps since "+
+				"this draft was written. The task builds its plan again on the System now and sends it as a new draft; "+
+				"then it can be approved.", i18n.P{"steps": ConflictSteps([]TaskConflict{c}), "other": c.Other})
+		}
 	}
 	return conflict(ctx, "Conflict with main: {steps}. Main changed the same steps since the plan of task {task} was "+
 		"made. The task builds its plan again on the logic of main and sends it as a new draft; then it can be approved.",

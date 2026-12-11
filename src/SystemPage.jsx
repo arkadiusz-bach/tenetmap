@@ -1699,7 +1699,7 @@ export function DraftDecision({ pid, data, draft, setDraft, held = false }) {
                 </label>
               )}
               <button type="button" className="btn small primary" disabled={busy || held || (rules > 0 && !confirm)}
-                title={held ? t('Approve waits until the task builds its plan again on the logic of main.') : undefined}
+                title={held ? t('Approve waits until the task builds its plan again: the conflict is described above.') : undefined}
                 onClick={() => decide('approve')}>
                 <Check size={14} /> {t('Approve version {version}', { version: p.version })}
               </button>
@@ -1929,9 +1929,10 @@ export function TaskDraft({ pid, task, found }) {
   // the nodes of the Logic it adds, changes and removes, as the task's card counts them
   const counts = { added: 0, changed: 0, removed: 0 };
   for (const sc of found.scenarios || []) for (const k of Object.keys(counts)) counts[k] += sc[k] || 0;
-  // a conflict with main holds the draft (TEN-103): of this plan, or of the task's code while its plan is held
+  // a conflict holds the draft (TEN-103): this plan's, with main or another task's approved plan, or main's with the
+  // task's plan while this is the code of its branch
   const held = (work.get(String(task.id))?.conflicts || [])
-    .filter((c) => c.main && (logic || c.proposal === id));
+    .filter((c) => (c.main && logic) || c.proposal === id);
   return (
     <section className="tld" aria-label={logic ? t('Change of the Logic') : t('Draft of the task')}>
       <div className="tld-head">
@@ -1955,8 +1956,17 @@ export function TaskDraft({ pid, task, found }) {
       )}
       {held.map((c, i) => (
         <p key={'held' + i} className="tld-note tld-conflict" role="status">
-          {t('Conflict with main in {scenario}: {steps}.', { scenario: c.scenario_label, steps: conflictSteps(c) })}{' '}
-          {t('Approve waits until the task builds its plan again on the logic of main.')}
+          {c.main ? (
+            <>
+              {t('Conflict with main in {scenario}: {steps}.', { scenario: c.scenario_label, steps: conflictSteps(c) })}{' '}
+              {t('Approve waits until the task builds its plan again on the logic of main.')}
+            </>
+          ) : (
+            <>
+              {t('Conflict with {task} in {scenario}: {steps}.', { task: c.other, scenario: c.scenario_label, steps: conflictSteps(c) })}{' '}
+              {t('The approved plan of {task} changed the same steps since this draft was written. Approve waits until the task builds its plan again on the System now.', { task: c.other })}
+            </>
+          )}
         </p>
       ))}
       {found.elsewhere?.length > 0 && (
