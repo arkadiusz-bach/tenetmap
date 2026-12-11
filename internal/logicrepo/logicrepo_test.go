@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -133,10 +134,11 @@ type fakeGitHub struct {
 	refs      map[string]string // repo@ref → sha
 	leaked    atomic.Int32
 	asked     []string
+	holds     map[string]bool // "base...head" whose head the base holds: compare answers ahead_by 0
 }
 
 func newFake(t *testing.T) *fakeGitHub {
-	f := &fakeGitHub{archives: map[string][]byte{}, refs: map[string]string{}}
+	f := &fakeGitHub{archives: map[string][]byte{}, refs: map[string]string{}, holds: map[string]bool{}}
 	f.load = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" {
 			f.leaked.Add(1)
@@ -167,6 +169,12 @@ func newFake(t *testing.T) *fakeGitHub {
 			w.Write([]byte(`{"message":"No commit found for SHA"}`))
 		case "tarball":
 			http.Redirect(w, r, f.load.URL+"/"+parts[3], http.StatusFound)
+		case "compare":
+			ahead := 1
+			if f.holds[parts[3]] {
+				ahead = 0
+			}
+			fmt.Fprintf(w, `{"ahead_by":%d}`, ahead)
 		default:
 			http.NotFound(w, r)
 		}

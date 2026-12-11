@@ -32,6 +32,13 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if done, err := Watch(ctx, id); err != nil || len(done) != 0 {
 		t.Fatalf("before a push: %v %v", done, err)
 	}
+	// a branch made at an older commit of main, nothing pushed: main holds it, so the task stays in To do
+	f.refs["anna/sklep@claude/rabat"] = sha('0')
+	f.holds[f.refs["anna/sklep@main"]+"..."+sha('0')] = true
+	if done, _ := Watch(ctx, id); len(done) != 0 {
+		t.Fatalf("a branch main holds started the task: %v", done)
+	}
+	delete(f.refs, "anna/sklep@claude/rabat")
 	edit := func(c string) func(string, string) string {
 		return func(path, text string) string {
 			if path != "api/orders/service.go" {
