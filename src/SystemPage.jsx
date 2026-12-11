@@ -25,6 +25,7 @@ import SystemTree from './SystemTree.jsx';
 import { enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
+import { FieldDiff, WholeValue } from './TextDiff.jsx';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
@@ -1141,7 +1142,7 @@ export function ElementHistory({ pid, address, revision }) {
             {lines.map((l) => (
               <React.Fragment key={l.field}>
                 <dt>{l.field}</dt>
-                <dd><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></dd>
+                <dd><FieldDiff field={l.field} before={l.before} after={l.after} /></dd>
               </React.Fragment>
             ))}
           </dl>
@@ -1736,10 +1737,18 @@ const STATUS_NAMES = {
   rejected: t('Rejected'), superseded: t('Older version'),
 };
 
-const shortValue = (v) => {
-  if (v === undefined || v === null || v === '') return '—';
-  const text = typeof v === 'string' ? v : JSON.stringify(v);
-  return text.length > 160 ? text.slice(0, 159) + '…' : text;
+// The name of an element of a draft by its ID, for a move: the element in the model the draft would leave, else one
+// the draft changes, else nothing and the ID shows.
+const draftNames = (ix, changes) => (id) =>
+  describe(ix, id)?.title || (changes || []).find((c) => c.address === id || c.after?.id === id || c.before?.id === id)?.label;
+
+// Where an element that a draft adds or removes is: the path of its places in the model, or its parent's name.
+const draftPlace = (ix, c, nameOf) => {
+  const d = describe(ix, c.address);
+  const chain = (d?.place || []).map((p) => (Array.isArray(p) ? p[1] : null)).filter(Boolean);
+  if (chain.length) return chain.join(' › ');
+  const parent = (c.after || c.before)?.parent;
+  return parent ? nameOf(parent) || parent : '';
 };
 
 // The logic of a scenario that a draft changes: the counts of its diff and a link to the view Logic that draws it
@@ -1852,6 +1861,7 @@ const PART_FIELDS = { d: t('description'), n: t('name'), k: t('kind'), file: t('
 // The changes of a draft to the System, by element, with before and after.
 function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
+  const nameOf = draftNames(ix, changes);
   return (
     <table className="sys-table sys-changes">
       <thead><tr><th>{t('Element')}</th><th>{t('Kind')}</th><th>{t('Change')}</th><th>{t('Before')}</th><th>{t('After')}</th></tr></thead>
@@ -1877,14 +1887,14 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
                           {l.field === 'logic' ? <LogicChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
                             : l.field === 'parts' ? <PartsChange before={l.before} after={l.after} />
                             : l.field === 'steps' ? <StepsChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
-                            : <><del>{shortValue(l.before)}</del> <ins>{shortValue(l.after)}</ins></>}
+                            : <FieldDiff field={l.field} before={l.before} after={l.after} nameOf={nameOf} />}
                         </dd>
                       </React.Fragment>
                     ))}
                   </dl>
-                ) : c.change === 'removed' ? shortValue(c.before?.description || c.before?.label) : '—'}
+                ) : c.change === 'removed' ? <WholeValue side="removed" title={c.before?.label} place={draftPlace(ix, c, nameOf)} text={c.before?.description} /> : '—'}
               </td>
-              {!lines.length && <td>{c.change === 'added' ? shortValue(c.after?.description || c.after?.label) : '—'}</td>}
+              {!lines.length && <td>{c.change === 'added' ? <WholeValue side="added" title={c.after?.label} place={draftPlace(ix, c, nameOf)} text={c.after?.description} /> : '—'}</td>}
             </tr>
           );
         })}
