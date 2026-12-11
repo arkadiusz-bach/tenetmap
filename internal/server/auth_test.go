@@ -335,6 +335,45 @@ func TestAnAgentKeyNeverClosesATaskWithAResult(t *testing.T) {
 	}
 }
 
+// Canceling and deleting a task are a person's decisions too: an agent's key with API write access gets a refusal,
+// and the owner still does both (t-cli-zadania).
+func TestAnAgentKeyNeverCancelsOrDeletesATask(t *testing.T) {
+	s := newAuthTestServer(t, false)
+	code, setup, _ := authCall(s, http.MethodPost, "/api/auth/setup", "", map[string]any{
+		"email": "owner@corp.io", "name": "Owner", "password": "ownerpassword1",
+	})
+	if code != 200 {
+		t.Fatalf("setup: %d %#v", code, setup)
+	}
+	owner := setup["access_token"].(string)
+	code, created, _ := authCall(s, http.MethodPost, "/api/auth/api-keys", owner, map[string]any{
+		"project_id": "orders", "name": "Claude · orders", "agent_type": "claude", "role": "write",
+	})
+	if code != 201 {
+		t.Fatalf("api key: %d %#v", code, created)
+	}
+	agent := created["api_key"].(string)
+	cancel := map[string]any{"project_id": "orders", "action": "move", "task_id": "t-retry", "status": "canceled",
+		"feedback": "Not needed."}
+	code, refused, _ := authCall(s, http.MethodPost, "/api/task", agent, cancel)
+	if code != 403 || refused["error"] != "Only a person cancels a task." {
+		t.Fatalf("an agent's key canceled a task: %d %#v", code, refused)
+	}
+	remove := map[string]any{"project_id": "orders", "action": "delete", "task_id": "t-retry"}
+	code, refused, _ = authCall(s, http.MethodPost, "/api/task", agent, remove)
+	if code != 403 || refused["error"] != "Only a person deletes a task." {
+		t.Fatalf("an agent's key deleted a task: %d %#v", code, refused)
+	}
+	code, canceled, _ := authCall(s, http.MethodPost, "/api/task", owner, cancel)
+	if code != 200 || canceled["status"] != "canceled" {
+		t.Fatalf("the owner cancels: %d %#v", code, canceled)
+	}
+	code, deleted, _ := authCall(s, http.MethodPost, "/api/task", owner, remove)
+	if code != 200 {
+		t.Fatalf("the owner deletes: %d %#v", code, deleted)
+	}
+}
+
 // cookieCall is authCall from a signed-in browser: the session cookies instead of a Bearer token.
 func cookieCall(s *Server, method, path string, cookies []string, body any) (int, map[string]any) {
 	rBody, _ := json.Marshal(body)
