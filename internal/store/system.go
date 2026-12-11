@@ -680,7 +680,7 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	// @logic call "Szkic mapy" -> Propose s=17
 	draft, err := Propose(ctx, projectID, base, ops, actor, reason, ProposeArgs{ProposalID: opts.ProposalID,
 		ExpectedVersion: opts.ExpectedVersion, Fields: opts.Fields, Refresh: opts.Refresh, TaskID: opts.TaskID,
-		NeedTask: opts.NeedTask && !approve}) // the owner's model approved at once waits for no decision in a task
+		Title: opts.Title, NeedTask: opts.NeedTask && !approve}) // the owner's model approved at once waits for no decision in a task
 	if err != nil {
 		return nil, err
 	}
@@ -700,6 +700,9 @@ func ProposeUnits(ctx context.Context, projectID string, units, actor, reason, e
 	// @logic end ok "model + proposal {id, wersja, operacje}" s=19,20
 	out.Set("proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 		"status", draft.Value("status"), "operations", int64(len(ops))))
+	if title := draft.Value("title"); title != nil {
+		out.Value("proposal").(py.Dict).Set("title", title)
+	}
 	keptNote(out)
 	return out, nil
 }

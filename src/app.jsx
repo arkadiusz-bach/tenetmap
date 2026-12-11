@@ -1273,7 +1273,7 @@ function App() {
                     Boolean(await teamRequest('/api/task', { project_id: pid, action: 'create', ...body })) }} />
               )}
               {page === 'inbox' && (
-                <InboxPage key={pageParams.kind || ''} kind={pageParams.kind} inbox={inbox} current={pid} busy={busy}
+                <InboxPage key={pageParams.kind || ''} kind={pageParams.kind} focus={pageParams.item || ''} inbox={inbox} current={pid} busy={busy}
                   request={inboxRequest} onOpen={openInboxItem} />
               )}
               {/* Pages with a module of their own: each gets pageProps. */}

@@ -182,3 +182,58 @@
 .inbox-conflicts { display: flex; flex-direction: column; gap: 2px; }
 .inbox-conflict { color: var(--warnink); display: inline-flex; align-items: center; gap: 4px; }
 .inbox-conflict.main { color: var(--danger-ink); }
+/* TEN-125: what tells drafts apart and what keeps one from being decided as it is */
+.inbox-reason {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.inbox-chip.stale {
+  background: #fdf0d5;
+  color: #8a5a00;
+}
+.inbox-chip.trashed {
+  background: #fbe0e4;
+  color: #9b2335;
+}
+:root[data-theme='dark'] .inbox-chip.stale {
+  background: #4a3a17;
+  color: #f6d48a;
+}
+:root[data-theme='dark'] .inbox-chip.trashed {
+  background: #552a33;
+  color: #ffb3be;
+}
+.inbox-chip.stale svg,
+.inbox-chip.trashed svg {
+  vertical-align: -2px;
+}
+.inbox-drafts {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.inbox-drafts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+.inbox-link {
+  color: var(--dim);
+  margin-left: 4px;
+  font-weight: 400;
+  vertical-align: -1px;
+}
+.inbox-link:hover {
+  color: var(--accent);
+}
+.inbox-row.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}

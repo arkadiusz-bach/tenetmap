@@ -1876,3 +1876,26 @@ dialog.sys-edit p.sys-err {
   color: inherit;
   font-weight: 600;
 }
+
+/* The whole reason of a draft under its short heading, and the mark of a draft on an older revision (TEN-125). */
+.sys-draft-reason,
+.tld-reason {
+  display: block;
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.sys-draft-stale {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fdf0d5;
+  color: #8a5a00;
+  font-size: 12px;
+}
+:root[data-theme='dark'] .sys-draft-stale {
+  background: #4a3a17;
+  color: #f6d48a;
+}

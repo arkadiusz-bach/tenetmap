@@ -178,7 +178,7 @@ test('a new task in Triage waits in the inbox with Accept, Decline and the way t
   for (const part of ['Old idea', 'New task in Triage · Codex · Orders', 'Accept', 'Decline', 'Open Triage']) {
     assert.ok(shown.includes(part), part);
   }
-  assert.match(html, /<li class="inbox-row triage">/);
+  assert.match(html, /<li class="inbox-row triage" id="inbox-orders:triage:ORD-1">/);
   assert.match(html, /aria-pressed="false">Triage<b>1<\/b>/, 'a filter of its own, with its count');
   // The item's own button has a key of its own: "Open" is the state of a pull request ("Otwarty" in Polish).
   assert.match(html, /<button type="button" class="btn small">Open the item<\/button>/);

@@ -6836,6 +6836,10 @@
     ],
     "changes": 2,
     "version": 1,
+    "subjects": [
+     "Pakowanie",
+     "+1"
+    ],
     "task_id": "t-retry",
     "task_label": "Handle a payment retry",
     "in_task": true

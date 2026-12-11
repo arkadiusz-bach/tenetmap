@@ -474,6 +474,11 @@
         "reason": {
          "type": "string"
         },
+        "title": {
+         "type": "string",
+         "maxLength": 100,
+         "description": "A short title of the draft, one line: what it changes, as the owner's inbox and the head of its page show it (e.g. „z-token: 403 for agents' decisions”). The reason stays the longer why. A new version without a title keeps the one before."
+        },
         "check_only": {
          "type": "boolean",
          "description": "Check the model against the rules and answer every problem with its path; nothing is written and expected_revision is not needed."
@@ -703,6 +708,11 @@
         },
         "reason": {
          "type": "string"
+        },
+        "title": {
+         "type": "string",
+         "maxLength": 100,
+         "description": "A short title of the draft, one line: what it changes, as the owner's inbox and the head of its page show it (e.g. „z-token: 403 for agents' decisions”). The reason stays the longer why. A new version without a title keeps the one before."
         },
         "task_id": {
          "type": "string",
@@ -1923,6 +1933,11 @@
         },
         "reason": {
          "type": "string"
+        },
+        "title": {
+         "type": "string",
+         "maxLength": 100,
+         "description": "A short title of the draft, one line: what it changes, as the owner's inbox and the head of its page show it (e.g. „z-token: 403 for agents' decisions”). The reason stays the longer why. A new version without a title keeps the one before."
         },
         "proposal_id": {
          "type": "string"
@@ -4837,6 +4852,11 @@
         "reason": {
          "type": "string"
         },
+        "title": {
+         "type": "string",
+         "maxLength": 100,
+         "description": "A short title of the draft, one line: what it changes, as the owner's inbox and the head of its page show it (e.g. „z-token: 403 for agents' decisions”). The reason stays the longer why. A new version without a title keeps the one before."
+        },
         "check_only": {
          "type": "boolean",
          "description": "Check the model against the rules and answer every problem with its path; nothing is written and expected_revision is not needed."
@@ -5066,6 +5086,11 @@
         },
         "reason": {
          "type": "string"
+        },
+        "title": {
+         "type": "string",
+         "maxLength": 100,
+         "description": "A short title of the draft, one line: what it changes, as the owner's inbox and the head of its page show it (e.g. „z-token: 403 for agents' decisions”). The reason stays the longer why. A new version without a title keeps the one before."
         },
         "task_id": {
          "type": "string",
@@ -6286,6 +6311,11 @@
         },
         "reason": {
          "type": "string"
+        },
+        "title": {
+         "type": "string",
+         "maxLength": 100,
+         "description": "A short title of the draft, one line: what it changes, as the owner's inbox and the head of its page show it (e.g. „z-token: 403 for agents' decisions”). The reason stays the longer why. A new version without a title keeps the one before."
         },
         "proposal_id": {
          "type": "string"

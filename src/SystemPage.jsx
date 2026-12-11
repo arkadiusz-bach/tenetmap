@@ -27,6 +27,7 @@ import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor } from 
 import SystemHistory from './SystemHistory.jsx';
 import { FieldDiff, WholeValue } from './TextDiff.jsx';
 import { isWideField } from './textDiff.mjs';
+import { draftHeading, reasonBeyondHeading, staleBase } from './inbox.mjs';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
@@ -1614,6 +1615,27 @@ export function draftKinds(proposal, changes = []) {
 }
 const KIND_WORDS = { logic: t('Logic from the code'), assumptions: t('Assumptions'), elements: t('Elements of the System') };
 
+// The counts of a draft's changes as chips: +added, ~changed, −removed.
+function DraftCountChips({ counts }) {
+  return (
+    <>
+      {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
+      {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
+      {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+    </>
+  );
+}
+
+// A draft read on an older revision of the map than the one it would change (TEN-125): approving it may meet a conflict.
+function StaleBase({ draft, revision }) {
+  if (!draft || draft.logic_source || !staleBase(draft, revision)) return null;
+  return (
+    <span className="sys-draft-stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
+      {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision })}
+    </span>
+  );
+}
+
 /** The counts of a draft's changes: added, changed and removed elements. */
 export function draftCounts(changes = []) {
   const out = { added: 0, changed: 0, removed: 0 };
@@ -1960,15 +1982,20 @@ export function TaskDraft({ pid, task, found }) {
     <section className="tld" aria-label={logic ? t('Change of the Logic') : t('Draft of the task')}>
       <div className="tld-head">
         <h4>
-          <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : found.reason}
+          <GitPullRequest size={14} aria-hidden="true" /> {logic ? t('Change of the Logic from the branch') : draftHeading(found)}
           {' '}<code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(id)}</code>
         </h4>
         <StageChip stage={draftStage(found)} />
+        {/* the same facts as the page Proposals shows of a draft (TEN-125): what it changes and how much */}
+        {!logic && data && draftKinds(data.proposal, data.changes || []).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
+        {!logic && data && <DraftCountChips counts={draftCounts(data.changes || [])} />}
+        {!logic && data && <StaleBase draft={data.proposal} revision={data.revision} />}
         {logic && counts.added > 0 && <span className="sys-chg d-added">{tn('+{count} node', '+{count} nodes', counts.added)}</span>}
         {logic && counts.changed > 0 && <span className="sys-chg d-changed">{tn('~{count} node changed', '~{count} nodes changed', counts.changed)}</span>}
         {logic && counts.removed > 0 && <span className="sys-chg d-removed">{tn('−{count} node', '−{count} nodes', counts.removed)}</span>}
         <span className="sys-draft-meta">{found.author} · {t('Version {version}', { version: found.version })} · {new Date(found.updated_at).toLocaleString(language)}</span>
       </div>
+      {!logic && reasonBeyondHeading(found) && <p className="tld-reason">{found.reason}</p>}
       {logic && !decidable && (
         <p className="tld-note tld-wait">
           {t('No Approve here yet: this is a preview of the code on the branch, refreshed after each push. You decide it once the task is in {review} (now: {status}).', { review: statusName('review'), status: statusName(task.status) })}
@@ -2407,16 +2434,20 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
     // a task's logic is decided in its window; a draft whose task is gone keeps its own page to be decided
     const owner = inTask(p) ? (tasks || []).find((task) => String(task.id) === String(p.task_id) && !task.deleted_at) : null;
     pg = p && owner ? {
-      title: t('Draft: {reason}', { reason: p.reason }),
+      title: t('Draft: {reason}', { reason: draftHeading(p) }),
       lead: (
         <span className="sys-draft-head">
           <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
+          {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
+          <DraftCountChips counts={counts} />
+          <StaleBase draft={p} revision={data.revision} />
           {t('This draft belongs to task {task}: it is decided in the window of the task.', { task: p.task_id })}
           {onOpenTask && (
             <button type="button" className="btn small primary" onClick={() => { setDraft(null); onOpenTask(owner); }}>
               {t('Open the task')}
             </button>
           )}
+          {reasonBeyondHeading(p) && <span className="sys-draft-reason">{p.reason}</span>}
         </span>
       ),
       // its changes to read; the decision is the task's
@@ -2424,7 +2455,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
       steps: [],
       page: listPage('proposals', t('Proposals'), t('Drafts that change the System.'), t('Page')),
     } : p ? {
-      title: t('Draft: {reason}', { reason: p.reason }),
+      title: t('Draft: {reason}', { reason: draftHeading(p) }),
       lead: (
         <span className="sys-draft-head">
           <button type="button" className="btn small" onClick={() => (onNavigate ? onNavigate('inbox', { kind: 'draft' }) : setDraft(null))}>
@@ -2432,11 +2463,11 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
           </button>
           <code className="tld-id" title={t('The ID of the draft, as agents name it')}>{shortId(p.id)}</code>
           {draftKinds(p, changes).map((k) => <span key={k} className="sys-draft-kind">{KIND_WORDS[k]}</span>)}
-          {counts.added > 0 && <span className="sys-chg d-added">+{counts.added}</span>}
-          {counts.changed > 0 && <span className="sys-chg d-changed">~{counts.changed}</span>}
-          {counts.removed > 0 && <span className="sys-chg d-removed">−{counts.removed}</span>}
+          <DraftCountChips counts={counts} />
+          <StaleBase draft={p} revision={data.revision} />
           <span className="sys-draft-meta">{p.author} · {t('Version {version}', { version: p.version })} · {when(p.updated_at)}</span>
           {p.other_changes ? <span className="sys-draft-meta">{t('The draft also changes {count} elements outside the System.', { count: p.other_changes })}</span> : null}
+          {reasonBeyondHeading(p) && <span className="sys-draft-reason">{p.reason}</span>}
         </span>
       ),
       body: (
@@ -2474,7 +2505,7 @@ export default function SystemPage({ pid, project, tasks, questions, members, me
                   if (owner && onOpenTask) onOpenTask(owner);
                   else setDraft({ pid, id: d.id, version: null });
                 }}>
-                  <td>{d.reason}<small className="sys-where"><code>{shortId(d.id)}</code> · {t('Version {version}', { version: d.version })}</small></td>
+                  <td title={d.reason}>{draftHeading(d)}<small className="sys-where"><code>{shortId(d.id)}</code> · {t('Version {version}', { version: d.version })}{d.task_id ? ' · ' + t('Task') + ' ' + d.task_id : ''}</small></td>
                   <td>{d.author}</td>
                   <td className="num">{d.changes}</td>
                   <td><span className={'sys-status s-' + d.status}>{STATUS_NAMES[d.status] || d.status}</span></td>
