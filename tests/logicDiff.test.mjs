@@ -265,6 +265,40 @@ test('two tasks adding at the start of a list are counted on the first node of m
   assert.deepEqual(o.changes, [at('A'), at('each item'), at('q?')]);
 });
 
+// A scenario main gives no logic yet (no logic, or an empty list): what several tasks add at its start has no node of
+// main to stand by, so it is counted on a mark of the start of the scenario, with ⚠, and the view steps to it; one task
+// alone is its own diff, all drawn (TEN-138).
+test('two tasks adding to a scenario without logic in main are counted on the start of the scenario as a conflict', () => {
+  const lanes = [{ id: 'owner', el: 'owner' }, { id: 'web', el: 'web/wiki' }];
+  const adds = (id, n) => ({ lanes, nodes: Array.from({ length: n }, (_, i) => ({ t: 'act', in: i ? 'web' : 'owner', l: id + ' ' + (i + 1) })) });
+  const a = { id: 'T1', logic: adds('T1', 3) };
+  const b = { id: 'T2', logic: adds('T2', 4) };
+  for (const main of [null, { lanes: [], nodes: [] }]) {
+    const what = main ? 'an empty list' : 'no logic';
+    const o = overlayTasks(main, [a, b]);
+    assert.equal(o.counts.added, 7, what + ': the additions of both tasks are counted');
+    assert.equal(o.conflicts, 1, what + ': one conflict at the start');
+    assert.equal(o.logic.nodes.length, 1, what + ': neither task is drawn, only the mark of the start');
+    const [start] = o.logic.nodes;
+    assert.equal(start._start, true);
+    assert.equal(start._addsConflict, true);
+    assert.deepEqual(start._adds, [
+      { task: 'T1', count: 3, labels: ['T1 1', 'T1 2', 'T1 3'] },
+      { task: 'T2', count: 4, labels: ['T2 1', 'T2 2', 'T2 3', 'T2 4'] },
+    ]);
+    assert.deepEqual(o.changes, [start], what + ': the view steps to it');
+    assert.ok(o.logic.lanes.some((l) => l.id === start.in), what + ': the mark stands in a lane of the diagram');
+    assert.equal(overlayTasks(main, [a, b], { startLabel: 'Początek scenariusza' }).logic.nodes[0].l, 'Początek scenariusza');
+  }
+  // one task: all of it drawn, as before
+  const one = overlayTasks({ lanes: [], nodes: [] }, [a]);
+  assert.deepEqual(one.counts, { added: 3, removed: 0, changed: 0, moved: 0 });
+  assert.equal(one.conflicts, 0);
+  assert.deepEqual(one.logic.nodes.map((n) => n.l), ['T1 1', 'T1 2', 'T1 3']);
+  assert.ok(one.logic.nodes.every((n) => n._tasks?.[0]?.task === 'T1'));
+  assert.deepEqual(overlayTasks(null, [a]).counts, one.counts);
+});
+
 // A node one task removes and another changes is still there for the other task: it is changed, with a conflict; only
 // a node every task that touches it removes is removed (TEN-103).
 test('a node removed by one task and changed by another is changed with a conflict; removed by all it is removed', () => {
