@@ -229,6 +229,63 @@ test('two tasks adding after the same node are counted there as a conflict', () 
   assert.deepEqual(o.changes, [cart]);
 });
 
+// Two tasks adding at the start of a list: the additions are counted, not drawn, on the node next to that place, which
+// is the first node of main's own list and, for a list inside a node (the do of a loop, a branch of a decision), the
+// node that holds the list, not the first node in it (TEN-103).
+test('two tasks adding at the start of a list are counted on the first node of main, or on the node that holds the list', () => {
+  const main = { lanes: [{ id: 'a' }], nodes: [
+    { t: 'act', in: 'a', l: 'A', line: 1 },
+    { t: 'loop', in: 'a', l: 'each item', line: 2, do: [{ t: 'act', in: 'a', l: 'X', line: 3 }] },
+    { t: 'if', in: 'a', c: 'q?', line: 4, br: [{ g: 'yes', do: [{ t: 'act', in: 'a', l: 'Y', line: 5 }] }, { g: 'no', do: [] }] },
+  ] };
+  const task = (id) => {
+    const after = clone(main);
+    const add = (l) => ({ t: 'act', in: 'a', l: id + ' ' + l, line: 9 });
+    after.nodes.unshift(add('first'));
+    after.nodes[2].do.unshift(add('in loop'));
+    after.nodes[3].br[0].do.unshift(add('in yes'));
+    after.nodes[3].br[1].do.unshift(add('in no'));
+    return after;
+  };
+  const o = overlayTasks(main, [{ id: 'T1', logic: task('T1') }, { id: 'T2', logic: task('T2') }]);
+  const flat = [];
+  const walk = (items) => { for (const n of items || []) { flat.push(n); walk(n.do); for (const b of n.br || []) walk(b.do); } };
+  walk(o.logic.nodes);
+  assert.deepEqual(flat.map((n) => n.l || n.c), ['A', 'each item', 'X', 'q?', 'Y'], 'none of the additions is drawn');
+  const at = (l) => flat.find((n) => (n.l || n.c) === l);
+  const adds = (where) => [{ task: 'T1', count: 1, labels: ['T1 ' + where] }, { task: 'T2', count: 1, labels: ['T2 ' + where] }];
+  assert.deepEqual(at('A')._adds, adds('first'), 'the start of main\'s list: its first node');
+  assert.deepEqual(at('each item')._adds, adds('in loop'), 'the start of a do: the node that holds it');
+  assert.ok(!at('X')._adds, 'not the first node inside the do');
+  assert.deepEqual(at('q?')._adds, [...adds('in yes'), ...adds('in no')], 'the start of a branch, also an empty one: the decision');
+  assert.ok(!at('Y')._adds, 'not the first node inside the branch');
+  for (const l of ['A', 'each item', 'q?']) assert.equal(at(l)._addsConflict, true, l + ' is marked ⚠');
+  assert.equal(o.conflicts, 4, 'one conflict for each place');
+  assert.equal(o.counts.added, 8);
+  assert.deepEqual(o.changes, [at('A'), at('each item'), at('q?')]);
+});
+
+// A node one task removes and another changes is still there for the other task: it is changed, with a conflict; only
+// a node every task that touches it removes is removed (TEN-103).
+test('a node removed by one task and changed by another is changed with a conflict; removed by all it is removed', () => {
+  const main = { lanes: [{ id: 'a' }, { id: 'b' }], nodes: [
+    { t: 'act', in: 'a', l: 'A', line: 1 }, { t: 'act', in: 'a', l: 'B', line: 2 }, { t: 'call', in: 'b', l: 'C', to: 'x', line: 3 },
+  ] };
+  const removes = { lanes: main.lanes, nodes: [main.nodes[0]] }; // T1 removes B and C
+  const renames = { lanes: main.lanes, nodes: [main.nodes[0], { ...main.nodes[1], l: 'B renamed' }] }; // T2 renames B, removes C
+  const o = overlayTasks(main, [{ id: 'T1', logic: removes }, { id: 'T2', logic: renames }]);
+  const [, b, c] = o.logic.nodes;
+  assert.equal(b.l, 'B', 'main\'s tree keeps main\'s label');
+  assert.equal(b._d, 'changed', 'removed by T1 but changed by T2: changed');
+  assert.equal(b._conflict, true);
+  assert.deepEqual(b._tasks.map((x) => [x.task, x.d]), [['T1', 'removed'], ['T2', 'changed']]);
+  assert.deepEqual(b._fields, [{ field: 'l', before: 'B', after: 'B renamed' }]);
+  assert.equal(c._d, 'removed', 'removed by both: removed');
+  assert.equal(c._conflict, true, 'two tasks touch it');
+  assert.deepEqual(o.counts, { added: 0, removed: 1, changed: 1, moved: 0 });
+  assert.equal(o.conflicts, 2);
+});
+
 test('the code items of a service a draft changes: lines that moved, fields that changed, added and removed', () => {
   const before = [{ id: 'api', code: [{ id: 'A', line: 3, m: [{ n: 'Run', line: 5 }] }, { id: 'B', line: 9 }, { id: 'C', line: 1 }] }];
   const after = [{ id: 'api', code: [{ id: 'A', line: 4, m: [{ n: 'Run', line: 6 }] }, { id: 'B', line: 9, file: 'b.go' }, { id: 'D', line: 2 }] }];

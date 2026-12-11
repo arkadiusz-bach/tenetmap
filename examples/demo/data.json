@@ -1,0 +1,1216 @@
+{
+  "about": "Demo data of the two test shops, loaded by go run ./examples/demo load (see README.md). Every text is a pair: \"pl\" goes to the project sklep-testowy, \"en\" to the project test-shop. A value without a pair is the same in both. Days are counted from the day of loading: 3 is in three days, -4 was four days ago.",
+  "people": {
+    "owner": "Anna",
+    "humans": [
+      "Adam",
+      "Daniel"
+    ],
+    "agents": {
+      "claude": {
+        "id": "agent-b",
+        "name": "Claude MCP"
+      },
+      "codex": {
+        "id": "agent",
+        "name": "Codex MCP"
+      }
+    }
+  },
+  "project": {
+    "id": {
+      "pl": "sklep-testowy",
+      "en": "test-shop"
+    },
+    "name": {
+      "pl": "Sklep testowy",
+      "en": "Test shop"
+    },
+    "key": {
+      "pl": "SKL",
+      "en": "SHOP"
+    },
+    "model": {
+      "pl": "internal/store/pattern/units-sklep-testowy.json",
+      "en": "examples/test-shop/units.json"
+    },
+    "code": {
+      "pl": "examples/sklep-testowy/kod",
+      "en": "examples/test-shop/code"
+    }
+  },
+  "headings": {
+    "goal": {
+      "pl": "Cel",
+      "en": "Goal"
+    },
+    "scope": {
+      "pl": "Zakres",
+      "en": "Scope"
+    }
+  },
+  "repos": [
+    {
+      "folder": "api",
+      "name": {
+        "pl": "przyklad/sklep-api",
+        "en": "example/shop-api"
+      },
+      "purpose": {
+        "pl": "API sklepu",
+        "en": "Shop API"
+      },
+      "branches": [
+        {
+          "name": {
+            "pl": "claude/kod-rabatowy",
+            "en": "claude/discount-code"
+          },
+          "edits": [
+            {
+              "file": "api/orders/service.go",
+              "before": "// @logic tx ",
+              "add": [
+                {
+                  "pl": "\t// @logic act \"Zastosuj kod rabatowy\"",
+                  "en": "\t// @logic act \"Apply the discount code\""
+                },
+                "\to.ApplyDiscount(in.DiscountCode)"
+              ]
+            },
+            {
+              "file": "api/store/repository.go",
+              "before": "// @logic act \"DELETE carts\"",
+              "add": [
+                "\t// @logic act \"INSERT order_discounts\"",
+                "\tif _, err = tx.ExecContext(ctx, insertDiscount, id, o.DiscountCode, o.Discount); err != nil {",
+                "\t\treturn 0, err",
+                "\t}"
+              ]
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "codex/platnosc-odroczona",
+            "en": "codex/deferred-payment"
+          },
+          "edits": [
+            {
+              "file": "api/payments/service.go",
+              "before": "-> PayClient.CreatePayment",
+              "add": [
+                {
+                  "pl": "\t// @logic act \"Termin płatności: 14 dni\"",
+                  "en": "\t// @logic act \"Payment due in 14 days\""
+                },
+                "\tdue := o.PlacedAt.AddDate(0, 0, 14)"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "web",
+      "name": {
+        "pl": "przyklad/sklep-web",
+        "en": "example/shop-web"
+      },
+      "purpose": {
+        "pl": "Strona sklepu",
+        "en": "Shop website"
+      },
+      "branches": []
+    }
+  ],
+  "iteration": {
+    "start": -4,
+    "end": 9
+  },
+  "milestones": [
+    {
+      "ref": "sale",
+      "name": {
+        "pl": "Zimowa wyprzedaż",
+        "en": "Winter sale"
+      },
+      "target": 24,
+      "description": {
+        "pl": "Kody rabatowe i płatność odroczona działają przed startem wyprzedaży.",
+        "en": "Discount codes and deferred payment work before the sale starts."
+      }
+    }
+  ],
+  "model": {
+    "reason": {
+      "pl": "Założenia usług i kroków",
+      "en": "Assumptions of services and steps"
+    },
+    "services": [
+      {
+        "id": "api",
+        "as": [
+          {
+            "id": {
+              "pl": "U-api-1",
+              "en": "S-api-1"
+            },
+            "v": "kod",
+            "src": "api/orders/order.go",
+            "t": {
+              "pl": "Kwoty w kodzie są liczbami całkowitymi w groszach.",
+              "en": "Amounts in the code are whole numbers of cents."
+            },
+            "d": {
+              "pl": "Kod liczy każdą kwotę w groszach jako liczbę całkowitą (`Money`); tak samo dostaje ją bramka płatności.",
+              "en": "The code counts every amount in cents as a whole number (`Money`); the payment gateway gets it the same way."
+            },
+            "why": {
+              "pl": "Błąd zaokrąglenia w kwocie zamówienia kończy się zwrotem albo reklamacją.",
+              "en": "A rounding error in an order's total ends in a refund or a complaint."
+            }
+          }
+        ],
+        "procs": [
+          {
+            "id": {
+              "pl": "serwer",
+              "en": "server"
+            },
+            "n": {
+              "pl": "Serwer HTTP",
+              "en": "HTTP server"
+            },
+            "threads": [
+              {
+                "id": {
+                  "pl": "zadania",
+                  "en": "requests"
+                },
+                "n": {
+                  "pl": "Obsługa żądań",
+                  "en": "Request handlers"
+                },
+                "f": [
+                  {
+                    "pl": "utworz-zamowienie",
+                    "en": "create-order"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "db",
+        "as": [
+          {
+            "id": {
+              "pl": "U-db-1",
+              "en": "S-db-1"
+            },
+            "v": "plan",
+            "t": {
+              "pl": "Zamówienie i jego zdarzenie zapisują się w jednej transakcji.",
+              "en": "An order and its event are saved in one transaction."
+            }
+          }
+        ]
+      }
+    ],
+    "functions": [
+      {
+        "id": {
+          "pl": "utworz-zamowienie",
+          "en": "create-order"
+        },
+        "svc": "api",
+        "th": {
+          "pl": "zadania",
+          "en": "requests"
+        },
+        "n": {
+          "pl": "Utworzenie zamówienia",
+          "en": "Placing an order"
+        },
+        "v": "kod",
+        "entry": "POST /orders",
+        "ref": "api/http/orders.go:OrderHandler.Create",
+        "goal": {
+          "pl": "Zamówienie zapisane, płatność rozpoczęta.",
+          "en": "The order is saved and its payment started."
+        },
+        "lanes": [
+          "api",
+          "db",
+          {
+            "pl": "platnosci",
+            "en": "gateway"
+          }
+        ],
+        "steps": [
+          {
+            "lane": "api",
+            "v": "kod",
+            "n": {
+              "pl": "Sprawdź koszyk",
+              "en": "Check the cart"
+            },
+            "d": {
+              "pl": "Pusty koszyk albo brak towaru kończy żądanie błędem.",
+              "en": "An empty cart or an out-of-stock product ends the request with an error."
+            }
+          },
+          {
+            "lane": "db",
+            "v": "kod",
+            "n": {
+              "pl": "Zapisz zamówienie",
+              "en": "Save the order"
+            },
+            "d": {
+              "pl": "Zamówienie, jego pozycje i opróżnienie koszyka w jednej transakcji.",
+              "en": "The order, its items and the emptied cart in one transaction."
+            }
+          },
+          {
+            "lane": {
+              "pl": "platnosci",
+              "en": "gateway"
+            },
+            "v": "kod",
+            "n": {
+              "pl": "Rozpocznij płatność",
+              "en": "Start the payment"
+            },
+            "d": {
+              "pl": "Bramka dostaje kwotę i zwraca adres swojej strony płatności.",
+              "en": "The gateway gets the total and returns the address of its payment page."
+            },
+            "as": [
+              {
+                "pl": "Wywołanie bramki ma limit 10 s; po nim klient może zapłacić ponownie.",
+                "en": "The call to the gateway is limited to 10 s; after that the customer can pay again."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "assumptions": {
+    "reason": {
+      "pl": "Założenia sklepu",
+      "en": "The shop's assumptions"
+    },
+    "hub": {
+      "id": {
+        "pl": "zalozenia",
+        "en": "assumptions"
+      },
+      "label": {
+        "pl": "Założenia projektu",
+        "en": "Project assumptions"
+      },
+      "description": {
+        "pl": "Wiążące decyzje sklepu. Agenci dostają je na starcie sesji.",
+        "en": "The binding decisions of the shop. Agents get them at the start of a session."
+      }
+    },
+    "groups": [
+      {
+        "id": {
+          "pl": "zg-zamowienia",
+          "en": "ag-orders"
+        },
+        "label": {
+          "pl": "Zamówienia",
+          "en": "Orders"
+        },
+        "description": {
+          "pl": "Jak powstaje i zmienia się zamówienie.",
+          "en": "How an order is made and changed."
+        },
+        "items": [
+          {
+            "id": {
+              "pl": "z-ceny-zamowienia",
+              "en": "a-order-prices"
+            },
+            "label": {
+              "pl": "Zamówienie zachowuje ceny z chwili złożenia",
+              "en": "An order keeps the prices from the moment it was placed"
+            },
+            "description": {
+              "pl": "Zamówienie zapisuje ceny pozycji z chwili złożenia. Późniejsza zmiana cennika nie zmienia złożonych zamówień.",
+              "en": "An order stores the prices of its items as they were when it was placed. A later change to the price list does not affect orders already placed."
+            },
+            "rationale": {
+              "pl": "Klient płaci kwotę, którą zobaczył.",
+              "en": "The customer pays the amount they saw."
+            }
+          }
+        ]
+      },
+      {
+        "id": {
+          "pl": "zg-platnosci",
+          "en": "ag-payments"
+        },
+        "label": {
+          "pl": "Płatności",
+          "en": "Payments"
+        },
+        "description": {
+          "pl": "Bramka płatności i zwroty.",
+          "en": "The payment gateway and refunds."
+        },
+        "items": [
+          {
+            "id": {
+              "pl": "z-oplacone-po-webhooku",
+              "en": "a-paid-by-webhook"
+            },
+            "label": {
+              "pl": "Opłacone dopiero po webhooku bramki",
+              "en": "Paid only after the gateway's webhook"
+            },
+            "description": {
+              "pl": "Zamówienie staje się opłacone dopiero po podpisanym webhooku bramki. Powrót klienta ze strony bramki niczego nie potwierdza.",
+              "en": "An order counts as paid only after the gateway's signed webhook. The customer coming back from the gateway's page confirms nothing."
+            },
+            "rationale": {
+              "pl": "Powrót można podrobić, podpisu webhooka nie.",
+              "en": "A return from the gateway's page can be forged; the webhook's signature cannot."
+            }
+          }
+        ]
+      },
+      {
+        "id": {
+          "pl": "zg-konta",
+          "en": "ag-accounts"
+        },
+        "label": {
+          "pl": "Konta",
+          "en": "Accounts"
+        },
+        "description": {
+          "pl": "Konto klienta i jego dane.",
+          "en": "The customer's account and its data."
+        },
+        "items": [
+          {
+            "id": {
+              "pl": "z-dane-po-usunieciu-konta",
+              "en": "a-data-of-deleted-account"
+            },
+            "label": {
+              "pl": "Usunięcie konta usuwa dane osobowe",
+              "en": "Deleting an account removes personal data"
+            },
+            "description": {
+              "pl": "Po usunięciu konta imię, adres i e-mail klienta znikają w ciągu 24 godzin.",
+              "en": "After an account is deleted, the customer's name, address and email are gone within 24 hours."
+            },
+            "rationale": {
+              "pl": "RODO: prawo do usunięcia danych.",
+              "en": "GDPR: the right to erasure."
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "ref": "assumptions",
+      "title": {
+        "pl": "Spisać założenia sklepu",
+        "en": "Write down the shop's assumptions"
+      },
+      "goal": {
+        "pl": "Wiążące decyzje sklepu są w Tenetmap, gdzie czytają je agenci.",
+        "en": "The binding decisions of the shop are in Tenetmap, where agents read them."
+      },
+      "scope": [
+        {
+          "pl": "zamówienia i płatności",
+          "en": "orders and payments"
+        },
+        {
+          "pl": "konta klientów i dane osobowe",
+          "en": "customer accounts and personal data"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "każde założenie ma uzasadnienie",
+          "en": "every assumption has a rationale"
+        },
+        {
+          "pl": "agenci dostają je na starcie sesji",
+          "en": "agents get them at the start of a session"
+        }
+      ],
+      "anchors": [
+        "u-api"
+      ],
+      "owner": "owner",
+      "priority": "medium",
+      "no_code": true,
+      "then": [
+        {
+          "do": "move",
+          "to": "in_progress"
+        },
+        {
+          "do": "assumptions"
+        },
+        {
+          "do": "close",
+          "result": {
+            "pl": "Założenia zamówień, płatności i kont są w projekcie.",
+            "en": "The assumptions about orders, payments and accounts are in the project."
+          }
+        }
+      ]
+    },
+    {
+      "ref": "discount",
+      "title": {
+        "pl": "Kod rabatowy przy zamówieniu",
+        "en": "Discount code at checkout"
+      },
+      "goal": {
+        "pl": "Klient wpisuje kod rabatowy przy zamówieniu i płaci niższą kwotę.",
+        "en": "The customer enters a discount code at checkout and pays a lower total."
+      },
+      "scope": [
+        {
+          "pl": "kod obniża kwotę przed rozpoczęciem płatności",
+          "en": "the code lowers the total before the payment starts"
+        },
+        {
+          "pl": "jeden kod na zamówienie",
+          "en": "one code per order"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "bramka dostaje kwotę po rabacie",
+          "en": "the gateway gets the total after the discount"
+        },
+        {
+          "pl": "zamówienie złożone z kodem zachowuje swój rabat",
+          "en": "an order placed with a code keeps its discount"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-zamowienie",
+          "en": "w-place-order"
+        }
+      ],
+      "owner": "claude",
+      "priority": "high",
+      "labels": [
+        {
+          "pl": "zamówienia",
+          "en": "orders"
+        }
+      ],
+      "estimate": 5,
+      "due": 3,
+      "iteration": true,
+      "milestone": "sale",
+      "repo": "api",
+      "branch": {
+        "pl": "claude/kod-rabatowy",
+        "en": "claude/discount-code"
+      },
+      "then": [
+        {
+          "do": "claim",
+          "as": "claude"
+        },
+        {
+          "do": "comment",
+          "as": "claude",
+          "kind": "decision",
+          "minutes": 10,
+          "text": {
+            "pl": "Rabat obniża kwotę w `OrderService.Create`, przed rozpoczęciem płatności.",
+            "en": "The discount lowers the total in `OrderService.Create`, before the payment starts."
+          }
+        },
+        {
+          "do": "plan",
+          "as": "claude",
+          "reason": {
+            "pl": "Plan: kod rabatowy obniża kwotę przed płatnością",
+            "en": "Plan: the discount code lowers the total before the payment"
+          },
+          "scenario": {
+            "pl": "zamowienie",
+            "en": "place-order"
+          },
+          "changes": [
+            {
+              "after": {
+                "pl": "dla każdej pozycji koszyka",
+                "en": "for each item in the cart"
+              },
+              "add": {
+                "t": "act",
+                "in": "OrderService",
+                "l": {
+                  "pl": "Zastosuj kod rabatowy",
+                  "en": "Apply the discount code"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "do": "approve"
+        },
+        {
+          "do": "comment",
+          "as": "claude",
+          "kind": "progress",
+          "minutes": 45,
+          "text": {
+            "pl": "Kod jest na `claude/kod-rabatowy`. `go test ./...` przechodzi.",
+            "en": "The code is on `claude/discount-code`. `go test ./...` passes."
+          }
+        },
+        {
+          "do": "branch_logic",
+          "as": "claude"
+        },
+        {
+          "do": "comment",
+          "as": "claude",
+          "kind": "finding",
+          "minutes": 5,
+          "text": {
+            "pl": "Jeden krok więcej niż w planie: rabat zapisuje się przy zamówieniu, w `order_discounts`.",
+            "en": "One step more than in the plan: the discount is saved with the order, in `order_discounts`."
+          }
+        },
+        {
+          "do": "result",
+          "as": "claude",
+          "text": {
+            "pl": "Kod rabatowy obniża kwotę przed płatnością i zapisuje się razem z zamówieniem.",
+            "en": "The discount code lowers the total before the payment and is saved with the order."
+          },
+          "summary": {
+            "pl": "`OrderService.Create` stosuje kod, `Repository.InsertOrder` zapisuje `order_discounts`. Jednego kroku nie ma w planie: zapisu rabatu. `go test ./...`: ok.",
+            "en": "`OrderService.Create` applies the code, `Repository.InsertOrder` writes `order_discounts`. One step is not in the plan: saving the discount. `go test ./...`: ok."
+          }
+        }
+      ]
+    },
+    {
+      "ref": "deferred",
+      "title": {
+        "pl": "Płatność odroczona",
+        "en": "Deferred payment"
+      },
+      "goal": {
+        "pl": "Klient wybiera płatność w ciągu 14 dni od zamówienia.",
+        "en": "The customer chooses to pay within 14 days of the order."
+      },
+      "scope": [
+        {
+          "pl": "płatność odroczona w bramce",
+          "en": "deferred payment at the gateway"
+        },
+        {
+          "pl": "zamówienie czeka na płatność do 14 dni",
+          "en": "the order waits for payment for up to 14 days"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "nieopłacone zamówienie anuluje się po 14 dniach",
+          "en": "an unpaid order is canceled after 14 days"
+        },
+        {
+          "pl": "obsługa widzi termin płatności",
+          "en": "the staff sees the payment deadline"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-zamowienie",
+          "en": "w-place-order"
+        }
+      ],
+      "owner": "codex",
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "płatności",
+          "en": "payments"
+        }
+      ],
+      "estimate": 8,
+      "due": 8,
+      "iteration": true,
+      "milestone": "sale",
+      "repo": "api",
+      "branch": {
+        "pl": "codex/platnosc-odroczona",
+        "en": "codex/deferred-payment"
+      },
+      "then": [
+        {
+          "do": "claim",
+          "as": "codex"
+        },
+        {
+          "do": "comment",
+          "as": "codex",
+          "kind": "progress",
+          "minutes": 30,
+          "text": {
+            "pl": "`PaymentService.Start` ustawia termin płatności przed wywołaniem bramki. Wypchnięte na `codex/platnosc-odroczona`.",
+            "en": "`PaymentService.Start` sets the payment deadline before it calls the gateway. Pushed to `codex/deferred-payment`."
+          }
+        },
+        {
+          "do": "branch_logic",
+          "as": "codex"
+        },
+        {
+          "do": "ask",
+          "as": "codex",
+          "question": {
+            "pl": "Kto może płacić później: każdy klient czy tylko taki, który opłacił już jakieś zamówienie?",
+            "en": "Who may pay later: every customer, or only one who has already paid for an order?"
+          },
+          "options": [
+            {
+              "pl": "Każdy klient",
+              "en": "Every customer"
+            },
+            {
+              "pl": "Tylko klienci z opłaconym zamówieniem",
+              "en": "Only customers with a paid order"
+            }
+          ],
+          "context": {
+            "pl": "Bramka pobiera opłatę za każdą płatność odroczoną, która nie zostanie opłacona.",
+            "en": "The gateway charges a fee for every deferred payment that is never paid."
+          }
+        }
+      ]
+    },
+    {
+      "ref": "personal-data",
+      "title": {
+        "pl": "Zamówienia po usunięciu konta",
+        "en": "Keep orders of deleted accounts"
+      },
+      "goal": {
+        "pl": "Po usunięciu konta jego zamówienia zostają bez imienia, adresu i e-maila klienta.",
+        "en": "When an account is deleted, its orders stay, without the customer's name, address and email."
+      },
+      "scope": [
+        {
+          "pl": "worker zamówień czyści dane osobowe",
+          "en": "the order worker clears the personal data"
+        },
+        {
+          "pl": "kwoty, pozycje i daty zostają dla księgowości",
+          "en": "amounts, items and dates stay for accounting"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "żadne zamówienie usuniętego konta nie ma imienia, adresu ani e-maila",
+          "en": "no order of a deleted account holds a name, an address or an email"
+        },
+        {
+          "pl": "miesięczny raport sprzedaży się nie zmienia",
+          "en": "the monthly sales report does not change"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-usuniecie-konta",
+          "en": "w-delete-account"
+        }
+      ],
+      "owner": "claude",
+      "priority": "high",
+      "labels": [
+        {
+          "pl": "konta",
+          "en": "accounts"
+        }
+      ],
+      "estimate": 3,
+      "due": 5,
+      "iteration": true,
+      "repo": "api",
+      "branch": {
+        "pl": "claude/zamowienia-bez-danych",
+        "en": "claude/orders-without-personal-data"
+      },
+      "then": [
+        {
+          "do": "claim",
+          "as": "claude"
+        },
+        {
+          "do": "comment",
+          "as": "claude",
+          "kind": "finding",
+          "minutes": 15,
+          "text": {
+            "pl": "Założenia mówią, że usunięcie konta usuwa dane osobowe, ale nie mówią, co dzieje się z zamówieniami. Księgowość potrzebuje ich przez pięć lat, dlatego proponuję zmianę założeń.",
+            "en": "The assumptions say that deleting an account removes personal data, but not what happens to its orders. Accounting needs them for five years, so I propose a change to the assumptions."
+          }
+        },
+        {
+          "do": "draft",
+          "as": "claude",
+          "reason": {
+            "pl": "Usunięcie konta zostawia zamówienia, ale bez danych osobowych",
+            "en": "Deleting an account keeps its orders, without personal data"
+          },
+          "changes": [
+            {
+              "update": {
+                "pl": "z-dane-po-usunieciu-konta",
+                "en": "a-data-of-deleted-account"
+              },
+              "description": {
+                "pl": "Po usunięciu konta imię, adres i e-mail klienta znikają w ciągu 24 godzin, zarówno z konta, jak i z jego zamówień. Same zamówienia zostają.",
+                "en": "After an account is deleted, the customer's name, address and email are gone within 24 hours, from the account and from its orders. The orders themselves stay."
+              }
+            },
+            {
+              "add": {
+                "id": {
+                  "pl": "z-zamowienia-piec-lat",
+                  "en": "a-orders-five-years"
+                },
+                "group": {
+                  "pl": "zg-zamowienia",
+                  "en": "ag-orders"
+                },
+                "label": {
+                  "pl": "Zamówienia przechowujemy pięć lat",
+                  "en": "Orders are kept for five years"
+                },
+                "description": {
+                  "pl": "Zamówienia nie usuwa się wcześniej niż pięć lat po złożeniu, także gdy konta już nie ma. Bez danych osobowych zostają w nim pozycje, kwoty i daty.",
+                  "en": "An order is not deleted earlier than five years after it was placed, even when its account is gone. Without personal data it keeps its items, amounts and dates."
+                },
+                "rationale": {
+                  "pl": "Prawo podatkowe: dokumenty księgowe przechowuje się pięć lat.",
+                  "en": "Tax law: accounting records are kept for five years."
+                }
+              }
+            }
+          ]
+        },
+        {
+          "do": "comment",
+          "as": "claude",
+          "kind": "progress",
+          "minutes": 5,
+          "text": {
+            "pl": "Szkic założeń wysłany: jedno zmienione, jedno nowe. Z kodem czekam na decyzję.",
+            "en": "The assumptions draft is sent: one changed, one new. I will write the code after the decision."
+          }
+        }
+      ]
+    },
+    {
+      "ref": "log-in-limit",
+      "title": {
+        "pl": "Limit nieudanych logowań",
+        "en": "Limit failed log-in attempts"
+      },
+      "goal": {
+        "pl": "Po pięciu błędnych hasłach konto czeka 15 minut na kolejną próbę.",
+        "en": "After five wrong passwords an account waits 15 minutes before the next attempt."
+      },
+      "scope": [
+        {
+          "pl": "licznik w cache sesji",
+          "en": "the counter lives in the session cache"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "szósta próba dostaje 429",
+          "en": "the sixth attempt gets 429"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-logowanie",
+          "en": "w-log-in"
+        }
+      ],
+      "owner": "Daniel",
+      "priority": "urgent",
+      "labels": [
+        {
+          "pl": "konta",
+          "en": "accounts"
+        }
+      ],
+      "estimate": 2,
+      "due": 1,
+      "iteration": true
+    },
+    {
+      "ref": "discount-in-cart",
+      "title": {
+        "pl": "Rabat widoczny w koszyku",
+        "en": "Show the discount in the cart"
+      },
+      "goal": {
+        "pl": "Koszyk pokazuje kwotę przed rabatem i po nim.",
+        "en": "The cart shows the total before and after the discount."
+      },
+      "scope": [
+        {
+          "pl": "strona koszyka w sklepie",
+          "en": "the cart page of the shop website"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "błędny kod pokazuje komunikat i niczego nie zmienia",
+          "en": "an invalid code shows a message and changes nothing"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-koszyk",
+          "en": "w-add-to-cart"
+        }
+      ],
+      "owner": "claude",
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "zamówienia",
+          "en": "orders"
+        }
+      ],
+      "estimate": 2,
+      "iteration": true,
+      "milestone": "sale"
+    },
+    {
+      "ref": "text-message",
+      "title": {
+        "pl": "SMS po nadaniu paczki",
+        "en": "Text message when a parcel ships"
+      },
+      "goal": {
+        "pl": "Klient dostaje SMS, gdy kurier odbierze paczkę.",
+        "en": "The customer gets a text message when the courier picks up the parcel."
+      },
+      "scope": [
+        {
+          "pl": "wysyła worker zamówień",
+          "en": "sent by the order worker"
+        },
+        {
+          "pl": "z numerem przesyłki",
+          "en": "with the tracking number"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "SMS przychodzi w ciągu minuty od odbioru paczki",
+          "en": "the message arrives within a minute of the pickup"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-wysylka",
+          "en": "w-ship-order"
+        }
+      ],
+      "owner": "Adam",
+      "priority": "low",
+      "labels": [
+        {
+          "pl": "wysyłka",
+          "en": "shipping"
+        }
+      ],
+      "estimate": 3,
+      "iteration": true
+    },
+    {
+      "ref": "csv-export",
+      "title": {
+        "pl": "Eksport zamówień do CSV",
+        "en": "Export orders to CSV"
+      },
+      "goal": {
+        "pl": "Obsługa pobiera zamówienia z miesiąca jako plik CSV.",
+        "en": "The staff downloads a month's orders as a CSV file."
+      },
+      "scope": [
+        {
+          "pl": "przycisk w panelu obsługi",
+          "en": "a button in the staff panel"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "plik otwiera się w arkuszu, jeden wiersz na zamówienie",
+          "en": "the file opens in a spreadsheet, one row per order"
+        }
+      ],
+      "anchors": [
+        "u-panel"
+      ],
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "panel obsługi",
+          "en": "staff panel"
+        }
+      ],
+      "estimate": 3
+    },
+    {
+      "ref": "parcel-lockers",
+      "title": {
+        "pl": "Paczkomaty jako sposób dostawy",
+        "en": "Parcel lockers as a delivery method"
+      },
+      "goal": {
+        "pl": "Klient wybiera paczkomat przy zamówieniu.",
+        "en": "The customer picks a parcel locker at checkout."
+      },
+      "scope": [
+        {
+          "pl": "lista paczkomatów z API kuriera",
+          "en": "the list of lockers from the courier's API"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "etykieta drukuje się z kodem paczkomatu",
+          "en": "the label is printed with the locker's code"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "u-kurier",
+          "en": "u-courier"
+        }
+      ],
+      "owner": "Daniel",
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "wysyłka",
+          "en": "shipping"
+        }
+      ],
+      "estimate": 5,
+      "milestone": "sale",
+      "then": [
+        {
+          "do": "move",
+          "to": "in_progress"
+        },
+        {
+          "do": "move",
+          "to": "blocked"
+        }
+      ]
+    },
+    {
+      "ref": "webhook-test",
+      "title": {
+        "pl": "Test powtórzonego webhooka płatności",
+        "en": "Test the repeated payment webhook"
+      },
+      "goal": {
+        "pl": "Drugi webhook tej samej płatności niczego nie zmienia.",
+        "en": "A second webhook for the same payment changes nothing."
+      },
+      "scope": [
+        {
+          "pl": "test integracyjny PaymentWebhook",
+          "en": "an integration test of PaymentWebhook"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "test przechodzi w CI",
+          "en": "the test passes in CI"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-platnosc",
+          "en": "w-payment-webhook"
+        }
+      ],
+      "owner": "Adam",
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "płatności",
+          "en": "payments"
+        }
+      ],
+      "estimate": 2,
+      "then": [
+        {
+          "do": "move",
+          "to": "in_progress"
+        },
+        {
+          "do": "close",
+          "result": {
+            "pl": "Test przechodzi: drugi webhook dostaje 200 i niczego nie zmienia.",
+            "en": "The test passes: the second webhook gets 200 and changes nothing."
+          }
+        }
+      ]
+    },
+    {
+      "ref": "return-after-shipping",
+      "title": {
+        "pl": "Zwrot zamiast anulowania po wysyłce",
+        "en": "Return instead of canceling after shipping"
+      },
+      "goal": {
+        "pl": "Zamówienie po wysyłce można zwrócić, a nie anulować.",
+        "en": "An order that has shipped can be returned, not canceled."
+      },
+      "scope": [
+        {
+          "pl": "zwrot pieniędzy przez bramkę",
+          "en": "the refund goes through the gateway"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "klient dostaje zwrot po przyjęciu paczki",
+          "en": "the customer gets the refund once the parcel is back"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-anulowanie",
+          "en": "w-cancel-order"
+        }
+      ],
+      "status": "backlog",
+      "priority": "low",
+      "labels": [
+        {
+          "pl": "zamówienia",
+          "en": "orders"
+        }
+      ]
+    },
+    {
+      "ref": "invoice-email",
+      "title": {
+        "pl": "Faktura w e-mailu z potwierdzeniem",
+        "en": "Invoice in the confirmation email"
+      },
+      "goal": {
+        "pl": "Klient dostaje fakturę PDF razem z potwierdzeniem zamówienia.",
+        "en": "The customer gets the invoice as a PDF with the order confirmation."
+      },
+      "scope": [
+        {
+          "pl": "fakturę generuje worker zamówień",
+          "en": "the order worker generates the invoice"
+        },
+        {
+          "pl": "załącznik do e-maila z potwierdzeniem",
+          "en": "attached to the confirmation email"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "e-mail z potwierdzeniem ma fakturę z kwotami zamówienia",
+          "en": "the confirmation email carries an invoice with the order's amounts"
+        }
+      ],
+      "anchors": [
+        "u-worker"
+      ],
+      "owner": "Adam",
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "zamówienia",
+          "en": "orders"
+        }
+      ],
+      "estimate": 3,
+      "due": 6,
+      "iteration": true,
+      "then": [
+        {
+          "do": "move",
+          "to": "in_progress"
+        }
+      ]
+    },
+    {
+      "ref": "pay-again",
+      "title": {
+        "pl": "Brak ponowienia płatności po przekroczeniu czasu bramki",
+        "en": "No way to pay again after the gateway times out"
+      },
+      "goal": {
+        "pl": "Po komunikacie „Spróbuj zapłacić za chwilę” klient może ponownie rozpocząć płatność tego samego zamówienia.",
+        "en": "After “Try paying again in a moment” the customer can start the payment for the same order again."
+      },
+      "scope": [
+        {
+          "pl": "przycisk Zapłać ponownie na stronie zamówienia",
+          "en": "a Pay again button on the order's page"
+        }
+      ],
+      "criteria": [
+        {
+          "pl": "zamówienie ze statusem payment_failed da się opłacić bez składania go od nowa",
+          "en": "an order with the status payment_failed can be paid without placing it again"
+        }
+      ],
+      "anchors": [
+        {
+          "pl": "w-zamowienie",
+          "en": "w-place-order"
+        }
+      ],
+      "created_by": "claude",
+      "priority": "medium",
+      "labels": [
+        {
+          "pl": "płatności",
+          "en": "payments"
+        }
+      ]
+    }
+  ]
+}

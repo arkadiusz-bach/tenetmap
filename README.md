@@ -4,9 +4,9 @@ English · [Polski](README.pl.md)
 
 Tenetmap is a shared map of a software project for people and coding agents. It holds the System as C4 diagrams with the scenarios that run through it, the Logic of each scenario read from the code, the binding assumptions and the tasks. Agents read all of it over MCP, work on tasks and propose changes as drafts. A person reviews each draft and approves it, so the map changes only with a person's decision.
 
-![The System map of the sample shop: people, containers and external systems at the containers level of C4](docs/images/system-map.webp)
+![The System map of the sample shop: people, containers and external systems at the containers level of C4](docs/images/en/system-map.webp)
 
-Tenetmap 0.x runs locally in a Docker container. The screenshots show the sample project **Sklep testowy**, a test shop whose content is in Polish, from [examples/sklep-testowy](examples/sklep-testowy/README.md).
+Tenetmap 0.x runs locally in a Docker container. The screenshots show the sample project **Test shop** from [examples/test-shop](examples/test-shop/README.md), with the demo data of [examples/demo](examples/demo/README.md).
 
 ## What it does
 
@@ -14,31 +14,31 @@ Tenetmap 0.x runs locally in a Docker container. The screenshots show the sample
 
 **Sequences.** The same scenario as a sequence diagram, one column per participant, with the current step highlighted.
 
-![A scenario as a sequence diagram](docs/images/sequence.webp)
+![Placing an order as a sequence diagram at the containers level: the fourth step is highlighted and the panel shows its details](docs/images/en/sequence.webp)
 
 **Logic from the code.** The code level shows the Logic of a scenario: decisions, loops and calls, each tied to the lines of code it comes from. Tenetmap reads it from `@logic` annotations in the project's GitHub repositories ([docs/logic-from-annotations.md](docs/logic-from-annotations.md)). For a task, the view compares the plan with the code on its branch: what is added, removed or changed.
 
-![The Logic of a scenario: the code of a task's branch against its plan](docs/images/logic.webp)
+![The Logic of placing an order at the code level: the code of a task's branch against its plan, with the added step chosen and its lines of code in the panel](docs/images/en/logic.webp)
 
 **Tasks with a plan and drafts.** A task is pinned to an element of the System and names its repository and branch. Its window shows the plan of the Logic, the drafts from its branch and every change waiting for a decision, next to the work log of the agent.
 
-![A task with the Logic from its branch waiting for a decision](docs/images/task-plan.webp)
+![The window of a task: the scenario it is pinned to, its repository and branch, the Logic from the branch waiting for a decision above the plan, and the agent's work log](docs/images/en/task-plan.webp)
 
 **Drafts to approve.** An agent never changes the map directly. It sends a draft, and the task window shows what the draft changes, field by field. A change of an assumption needs a separate confirmation.
 
-![An agent's draft that changes one assumption and adds another](docs/images/draft-review.webp)
+![An agent's draft that changes one assumption and adds another, with the confirmation to tick before approving](docs/images/en/draft-review.webp)
 
 **Assumptions.** The binding decisions of the project, on three levels: project, service and step. Agents get them at the start of each session and check a change against them with `check_change`.
 
-![The assumptions of the project](docs/images/assumptions.webp)
+![The assumptions on three levels: of the project, of a service and of a step](docs/images/en/assumptions.webp)
 
 **Task board.** The tasks as a list or a board, with assignees (people and agents), priorities, labels, iterations and milestones. The order of **To do** is the queue agents take work from.
 
-![The task board](docs/images/task-board.webp)
+![The task board: four columns of cards with assignees, priorities, labels, the iteration and the milestone](docs/images/en/task-board.webp)
 
 **Inbox.** Everything that waits for you in one place: results to accept, drafts, questions from agents and new tasks.
 
-![The inbox with a question from an agent and a result to accept](docs/images/inbox.webp)
+![The inbox with a new task, a draft to decide, a question from an agent and a result to accept](docs/images/en/inbox.webp)
 
 **MCP for agents.** Claude Code, Codex and any other MCP client connect to `http://127.0.0.1:8765/mcp`, each with its own token. Session hooks give an agent the assumptions, the plan and the work waiting for it at the start of every session.
 
@@ -71,11 +71,13 @@ docker compose exec tenetmap claude auth login
 docker compose exec tenetmap codex login --device-auth
 ```
 
-**The sample shop.** To load the project from the screenshots (needs `curl` and `python3`):
+**The sample shop.** To load the project from the screenshots (needs `curl`):
 
 ```sh
-sh examples/sklep-testowy/load.sh http://127.0.0.1:8765
+sh examples/test-shop/load.sh http://127.0.0.1:8765
 ```
+
+That loads the System of the shop. The tasks, assumptions and drafts in the screenshots are demo data: `sh examples/demo/start.sh` starts a separate Tenetmap with them on port 8811 ([examples/demo](examples/demo/README.md)).
 
 ## Install the command line
 
@@ -99,7 +101,7 @@ In the repository your agent works in, connect it to a project. The project ID i
 
 ```sh
 cd path/to/your/repository
-tenetmap connect --project sklep-testowy
+tenetmap connect --project test-shop
 ```
 
 `tenetmap connect` shows every change and asks before it writes. For Claude Code it adds the session hooks to `.claude/settings.json` and the MCP server to `.mcp.json`; for Codex, `.codex/hooks.json` and `.codex/config.toml`. Each client gets its own agent connection in Tenetmap. The tokens stay outside the repository, in `~/.config/tenetmap/headers/`, so the files can go to git. The `.mcp.json` it writes looks like this:
@@ -110,7 +112,7 @@ tenetmap connect --project sklep-testowy
     "tenetmap": {
       "type": "http",
       "url": "http://127.0.0.1:8765/mcp",
-      "headersHelper": "sh -c 'cat \"${XDG_CONFIG_HOME:-$HOME/.config}/tenetmap/headers/sklep-testowy--claude.json\"'"
+      "headersHelper": "sh -c 'cat \"${XDG_CONFIG_HOME:-$HOME/.config}/tenetmap/headers/test-shop--claude.json\"'"
     }
   }
 }

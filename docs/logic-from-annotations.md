@@ -92,6 +92,9 @@ some scenarios.
 
 ### Example (Go, the test shop)
 
+From `examples/sklep-testowy/kod`, whose annotations are in Polish; `examples/test-shop/code` is the same code with
+the annotations in English.
+
 ```go
 // @logic fn OrderService.Create
 func (s *OrderService) Create(ctx context.Context, user UserID, in NewOrderIn) (Order, PaymentLink, error) {

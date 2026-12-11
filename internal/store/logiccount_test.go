@@ -51,3 +51,113 @@ func TestLogicDiffAsTheView(t *testing.T) {
 		}
 	}
 }
+
+// The merge of the logic of tasks (logicAlign in logicmerge.go) pairs the nodes of two lists as LogicDiff does: the
+// cases of testdata/logic-diff.json counted with the pairs of logicAlign in every list give the counts of LogicDiff,
+// the pairs keep the order of both lists, and every new node stands after exactly one place.
+func TestLogicAlignPairsAsLogicDiff(t *testing.T) {
+	raw, err := os.ReadFile("testdata/logic-diff.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := ojson.LoadsPy(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list func(c *LogicDiffCounts, before, after any)
+	node := func(c *LogicDiffCounts, a, b py.Dict) {
+		changed := ownChanged(a, b)
+		_, aDo := a.Value("do").([]any)
+		_, bDo := b.Value("do").([]any)
+		if aDo || bDo {
+			list(c, a.Value("do"), b.Value("do"))
+		}
+		_, aBr := a.Value("br").([]any)
+		_, bBr := b.Value("br").([]any)
+		if aBr || bBr {
+			// branches by their guard, else by their place, as LogicDiff matches them
+			ba, bb := Dicts(asList(a.Value("br"))), Dicts(asList(b.Value("br")))
+			ka, kb := make([]string, len(ba)), make([]string, len(bb))
+			for k, x := range ba {
+				ka[k] = Str(x, "g")
+			}
+			for k, x := range bb {
+				kb[k] = Str(x, "g")
+			}
+			i, j := 0, 0
+			flush := func(ui, uj int) {
+				for ; i < ui && j < uj; i, j = i+1, j+1 {
+					changed = true
+					list(c, ba[i].Value("do"), bb[j].Value("do"))
+				}
+				for ; i < ui; i++ {
+					changed = true
+					list(c, ba[i].Value("do"), nil)
+				}
+				for ; j < uj; j++ {
+					changed = true
+					list(c, nil, bb[j].Value("do"))
+				}
+			}
+			for _, p := range lcsPairs(ka, kb) {
+				flush(p[0], p[1])
+				if !sameJSON(ba[p[0]].Value("v"), bb[p[1]].Value("v")) {
+					changed = true
+				}
+				list(c, ba[p[0]].Value("do"), bb[p[1]].Value("do"))
+				i, j = p[0]+1, p[1]+1
+			}
+			flush(len(ba), len(bb))
+		}
+		switch {
+		case changed:
+			c.Changed++
+		case !sameJSON(a.Value("line"), b.Value("line")) || !sameJSON(a.Value("file"), b.Value("file")):
+			c.Moved++
+		}
+	}
+	list = func(c *LogicDiffCounts, before, after any) {
+		a, b := validNodes(before), validNodes(after)
+		pair, places := logicAlign(a, b)
+		paired := make([]bool, len(b))
+		last := -1
+		for o, k := range pair {
+			if k < 0 {
+				c.mark(a[o], false)
+				continue
+			}
+			if k <= last {
+				t.Errorf("pairs out of order: %v", pair)
+			}
+			last = k
+			paired[k] = true
+			node(c, a[o], b[k])
+		}
+		placed := 0
+		for _, ks := range places {
+			placed += len(ks)
+		}
+		for k, n := range b {
+			if !paired[k] {
+				c.mark(n, true)
+				placed--
+			}
+		}
+		if placed != 0 {
+			t.Errorf("the new nodes and their places differ by %d", placed)
+		}
+	}
+	nodes := func(v any) any {
+		if d, _ := v.(py.Dict); d != nil {
+			return d.Value("nodes")
+		}
+		return nil
+	}
+	for _, c := range Dicts(asList(all)) {
+		var got LogicDiffCounts
+		list(&got, nodes(c.Value("before")), nodes(c.Value("after")))
+		if want := LogicDiff(c.Value("before"), c.Value("after")); got != want {
+			t.Errorf("%s: with logicAlign %+v, LogicDiff %+v", c.Value("name"), got, want)
+		}
+	}
+}
