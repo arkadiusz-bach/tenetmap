@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The table of the two states is one file for the server and for the views: tests/systemStates.test.mjs reads the
@@ -30,7 +30,7 @@ func TestTheTwoStatesFollowTheTable(t *testing.T) {
 		return s
 	}
 	for _, row := range rows {
-		item, _ := row.Value("item").(py.Dict)
+		item, _ := row.Value("item").(jsonval.Dict)
 		life, verification := LifeAndVerification(Str(row, "kind"), item, text(row.Value("above")))
 		if life != text(row.Value("life")) || verification != text(row.Value("verification")) {
 			t.Errorf("%s: %s %s under %q is %q, %q; the table says %v, %v", Str(row, "why"), Str(row, "kind"), JSON(item),
@@ -52,8 +52,8 @@ func TestTheStatesOfElementsInATreeFollowTheSharedModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree := indexUnits(file.(py.Dict).Value("model").(py.Dict))
-	want := file.(py.Dict).Value("states").(py.Dict)
+	tree := indexUnits(file.(jsonval.Dict).Value("model").(jsonval.Dict))
+	want := file.(jsonval.Dict).Value("states").(jsonval.Dict)
 	text := func(v any) string {
 		s, _ := v.(string)
 		return s
@@ -109,7 +109,7 @@ func TestPlannedElementsAreNotLeftToVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if unit := step.Value("unit").(py.Dict); unit.Value("life") != "planned" || unit.Value("verification") != nil {
+	if unit := step.Value("unit").(jsonval.Dict); unit.Value("life") != "planned" || unit.Value("verification") != nil {
 		t.Fatalf("a step of a planned function: %v", JSON(unit))
 	}
 	// A function that starts to be built: its own life state, and now there is something to check.
@@ -119,7 +119,7 @@ func TestPlannedElementsAreNotLeftToVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unit := function.Value("unit").(py.Dict)
+	unit := function.Value("unit").(jsonval.Dict)
 	if unit.Value("life") != "building" || unit.Value("verification") != "not_in_code" {
 		t.Fatalf("a function being built that is not in the code: %v %v", unit.Value("life"), unit.Value("verification"))
 	}

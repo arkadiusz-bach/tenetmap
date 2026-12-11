@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // repos lists repositories for a project as the settings page saves them (package settings, project_repos).
@@ -41,7 +41,7 @@ func refused(t *testing.T, err error, part string) {
 func TestATaskThatChangesCodeHasABranch(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	repos(t, ctx, id, "anna/sklep", "anna/web")
 	for _, key := range []string{"t-1", "t-2", "t-3"} {
 		if _, err := CreateTask(ctx, id, key, "Work "+key, "Owner", NewTask{Anchors: []any{"order"}}); err != nil {
@@ -71,7 +71,7 @@ func TestATaskThatChangesCodeHasABranch(t *testing.T) {
 	// replaces its branch
 	_, err = UpdateTask(ctx, id, "t-1", "agent", nil, nil, CodeGiven{Repo: "anna/web", Branch: "claude/x-web"})
 	refused(t, err, "one repository and one branch")
-	if _, err := TaskCodeRef(ctx, []any{py.NewDict("repo", "anna/sklep", "branch", "a"), py.NewDict("repo", "anna/web", "branch", "b")}); err == nil {
+	if _, err := TaskCodeRef(ctx, []any{jsonval.NewDict("repo", "anna/sklep", "branch", "a"), jsonval.NewDict("repo", "anna/web", "branch", "b")}); err == nil {
 		t.Fatal("two repositories in code_ref")
 	}
 	task, err = UpdateTask(ctx, id, "t-1", "agent", nil, nil, CodeGiven{Repo: "anna/sklep", Branch: "claude/y"})
@@ -82,7 +82,7 @@ func TestATaskThatChangesCodeHasABranch(t *testing.T) {
 		t.Fatalf("code_ref %s", JSON(task.Value("code_ref")))
 	}
 	// the result fills in the commit of its repository
-	task, err = RecordResult(ctx, id, "t-1", "agent", "Done", "r-1", nil, py.NewDict("commits",
+	task, err = RecordResult(ctx, id, "t-1", "agent", "Done", "r-1", nil, jsonval.NewDict("commits",
 		[]any{"anna/web@abc1234 Web part", "anna/sklep@def5678 Api part"}))
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestATaskThatChangesCodeHasABranch(t *testing.T) {
 	if _, err := ClaimTask(ctx, id, "t-2", "agent", CodeGiven{NoCode: true}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = RecordResult(ctx, id, "t-2", "agent", "Done", "r-2", nil, py.NewDict("commits", []any{"abc1234 Fix"}))
+	_, err = RecordResult(ctx, id, "t-2", "agent", "Done", "r-2", nil, jsonval.NewDict("commits", []any{"abc1234 Fix"}))
 	refused(t, err, "has no branch")
 	if _, err := RecordResult(ctx, id, "t-2", "agent", "Decided", "r-3", nil, nil); err != nil {
 		t.Fatal(err)
@@ -117,14 +117,14 @@ func TestATaskThatChangesCodeHasABranch(t *testing.T) {
 func TestOneRepositoryAndNone(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := CreateTask(ctx, id, "t-1", "Work", "Owner", NewTask{Anchors: []any{"order"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ClaimTask(ctx, id, "t-1", "agent"); err != nil {
 		t.Fatalf("no repositories: %v", err)
 	}
-	if _, err := RecordResult(ctx, id, "t-1", "agent", "Done", "r-1", nil, py.NewDict("commits", []any{"abc1234 Fix"})); err != nil {
+	if _, err := RecordResult(ctx, id, "t-1", "agent", "Done", "r-1", nil, jsonval.NewDict("commits", []any{"abc1234 Fix"})); err != nil {
 		t.Fatalf("no repositories, commits: %v", err)
 	}
 	_, err := UpdateTask(ctx, id, "t-1", "agent", nil, nil, CodeGiven{Branch: "x"})
@@ -138,11 +138,11 @@ func TestOneRepositoryAndNone(t *testing.T) {
 	if err != nil || JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/y"}]` {
 		t.Fatalf("one repository: %v %v", err, task)
 	}
-	task, err = RecordResult(ctx, id, "t-2", "agent", "Done", "r-2", nil, py.NewDict("commits", []any{"0123abcd Fix", "fedc4321 Older"}))
+	task, err = RecordResult(ctx, id, "t-2", "agent", "Done", "r-2", nil, jsonval.NewDict("commits", []any{"0123abcd Fix", "fedc4321 Older"}))
 	if err != nil || JSON(task.Value("code_ref")) != `[{"repo":"anna/sklep","branch":"claude/y","commit":"0123abcd"}]` {
 		t.Fatalf("commit: %v %v", err, task)
 	}
-	if _, err := TaskCodeRef(ctx, []any{py.NewDict("repo", "anna/sklep", "branch", "x", "commit", "zzz")}); err == nil {
+	if _, err := TaskCodeRef(ctx, []any{jsonval.NewDict("repo", "anna/sklep", "branch", "x", "commit", "zzz")}); err == nil {
 		t.Fatal("a bad commit was taken")
 	}
 }

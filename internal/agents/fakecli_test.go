@@ -12,8 +12,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The test binary is also the stand-in for the claude and codex programs: started with TENETMAP_FAKECLI=NAME, it
@@ -82,7 +82,7 @@ func fakeCLI(name string, args []string) int {
 		}
 		return nil
 	}
-	calls = append(calls, ojson.NewObject().Set("args", py.Strings(args)).Set("stdin", stdin).Set("cwd", cwd).
+	calls = append(calls, ojson.NewObject().Set("args", jsonval.Strings(args)).Set("stdin", stdin).Set("cwd", cwd).
 		Set("token", optional("TENETMAP_PANEL_TOKEN")).Set("no_color", optional("NO_COLOR")))
 	_ = os.WriteFile(callsFile, []byte(ojson.Dumps(calls, -1)), 0o644)
 	if rule == nil {

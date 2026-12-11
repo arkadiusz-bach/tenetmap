@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -27,7 +27,7 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 	}
 	names := map[string]bool{}
 	for _, item := range list {
-		d := item.(py.Dict)
+		d := item.(jsonval.Dict)
 		names[d.Value("name").(string)] = true
 	}
 	want := []string{"list_branches", "get_repo_map", "find_references", "query_code", "get_artifact", "memory", "wiki"}
@@ -109,7 +109,7 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 	}
 
 	callScoped := func(scope, name string, pairs ...any) (any, error) {
-		args := py.NewDict(pairs...)
+		args := jsonval.NewDict(pairs...)
 		project, _ := args.Value("project_id").(string)
 		res, handled, err := callAtlasTool(ctx, name, args, "tester", project, scope)
 		if !handled {
@@ -126,7 +126,7 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get_repo_map: %v", err)
 	}
-	rm := rmRaw.(py.Dict)
+	rm := rmRaw.(jsonval.Dict)
 	if _, hasDupFiles := rm.Get("files"); hasDupFiles {
 		t.Fatalf("Lean get_repo_map MCP response should not duplicate files array alongside mapText")
 	}
@@ -149,7 +149,7 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("memory anchor: %v", err)
 	}
-	ancID := ancRaw.(py.Dict).Value("id").(string)
+	ancID := ancRaw.(jsonval.Dict).Value("id").(string)
 
 	for _, tc := range []struct {
 		mode string
@@ -168,7 +168,7 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 			t.Fatalf("query_code mode=%s: %v", tc.mode, err)
 		}
 		if tc.mode == "diff" {
-			diffDict := res.(py.Dict)
+			diffDict := res.(jsonval.Dict)
 			imp := diffDict.Value("impactedAnchors").([]any)
 			if len(imp) != 1 {
 				t.Fatalf("expected 1 impacted anchor in diff, got %+v", diffDict)
@@ -181,14 +181,14 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("memory save: %v", err)
 	}
-	if savedRaw.(py.Dict).Value("confidence") != "inferred" {
-		t.Fatalf("expected default confidence=inferred, got %v", savedRaw.(py.Dict).Value("confidence"))
+	if savedRaw.(jsonval.Dict).Value("confidence") != "inferred" {
+		t.Fatalf("expected default confidence=inferred, got %v", savedRaw.(jsonval.Dict).Value("confidence"))
 	}
 	memQRaw, err := callScoped("orders", "memory", "project_id", "orders", "action", "query", "query", "ALPHA_NOTE", "limit", int64(5))
 	if err != nil {
 		t.Fatalf("memory query: %v", err)
 	}
-	if memQRaw.(py.Dict).Value("count").(int64) != 1 {
+	if memQRaw.(jsonval.Dict).Value("count").(int64) != 1 {
 		t.Fatalf("expected 1 matching memory, got %+v", memQRaw)
 	}
 	if _, err := callScoped("orders", "memory", "project_id", "orders", "action", "unanchor", "anchor_id", ancID); err != nil {
@@ -204,7 +204,7 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("knowledge query with omitted project_id should default to scope orders, got err=%v", err)
 	}
-	hits := crossRaw.(py.Dict).Value("hits").([]any)
+	hits := crossRaw.(jsonval.Dict).Value("hits").([]any)
 	if len(hits) != 0 {
 		t.Fatalf("expected 0 cross-project hits for orders token searching BETA_ONLY_MARKER, got %+v", hits)
 	}
@@ -214,13 +214,13 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 		"target_type", "element", "target_id", "el-auth", "path", "app.go", "symbol", "Hello"); err != nil {
 		t.Fatalf("anchor element: %v", err)
 	}
-	brief := py.NewDict("stage", "result", "task", py.NewDict("id", "t-1", "anchors", []any{"el-auth"}))
-	enrichReviewBriefWithAtlas(ctx, "orders", brief, py.NewDict("base_branch", "main", "target_branch", "feat/gov"))
+	brief := jsonval.NewDict("stage", "result", "task", jsonval.NewDict("id", "t-1", "anchors", []any{"el-auth"}))
+	enrichReviewBriefWithAtlas(ctx, "orders", brief, jsonval.NewDict("base_branch", "main", "target_branch", "feat/gov"))
 	evRaw, ok := brief.Get("atlas_evidence")
 	if !ok {
 		t.Fatal("expected atlas_evidence to be attached to review brief")
 	}
-	ev := evRaw.(py.Dict)
+	ev := evRaw.(jsonval.Dict)
 	if len(ev.Value("codeAnchors").([]any)) != 1 {
 		t.Fatalf("expected 1 codeAnchor in atlas_evidence, got %+v", ev)
 	}
@@ -233,13 +233,13 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 		"target_type", "element", "target_id", "u-auth", "path", "app.go", "symbol", "Hello"); err != nil {
 		t.Fatalf("anchor an element of the System: %v", err)
 	}
-	unitBrief := py.NewDict("stage", "result", "task", py.NewDict("id", "t-2", "anchors", []any{"unit:u-auth"}))
-	enrichReviewBriefWithAtlas(ctx, "orders", unitBrief, py.NewDict())
-	unitEv, ok := unitBrief.Value("atlas_evidence").(py.Dict)
+	unitBrief := jsonval.NewDict("stage", "result", "task", jsonval.NewDict("id", "t-2", "anchors", []any{"unit:u-auth"}))
+	enrichReviewBriefWithAtlas(ctx, "orders", unitBrief, jsonval.NewDict())
+	unitEv, ok := unitBrief.Value("atlas_evidence").(jsonval.Dict)
 	if !ok {
 		t.Fatalf("expected atlas_evidence for a task pinned as unit:u-auth, got %v", unitBrief)
 	}
-	if anchors, _ := unitEv.Value("codeAnchors").([]any); len(anchors) != 1 || anchors[0].(py.Dict).Value("targetId") != "u-auth" {
+	if anchors, _ := unitEv.Value("codeAnchors").([]any); len(anchors) != 1 || anchors[0].(jsonval.Dict).Value("targetId") != "u-auth" {
 		t.Fatalf("expected the code anchor of u-auth, got %+v", unitEv)
 	}
 
@@ -248,15 +248,15 @@ func TestAtlasToolsLeanSchemaDispatchAndScopeIsolation(t *testing.T) {
 		"project_id", "orders", "action", "publish",
 		"slug", "demo-page", "kind", "html",
 		"title", "Interactive Demo Page", "summary", "Sandboxed HTML artifact",
-		"content", py.NewDict("html", "<!doctype html><html><body><h1>Hello Artifact</h1></body></html>"))
+		"content", jsonval.NewDict("html", "<!doctype html><html><body><h1>Hello Artifact</h1></body></html>"))
 	if err != nil {
 		t.Fatalf("publish html artifact: %v", err)
 	}
-	if pubRaw.(py.Dict).Value("kind") != "html" {
+	if pubRaw.(jsonval.Dict).Value("kind") != "html" {
 		t.Fatalf("expected kind=html, got %+v", pubRaw)
 	}
 	gotArt, err := callScoped("orders", "get_artifact", "project_id", "orders", "slug", "demo-page")
-	if err != nil || gotArt.(py.Dict).Value("latest") == nil {
+	if err != nil || gotArt.(jsonval.Dict).Value("latest") == nil {
 		t.Fatalf("get html artifact: %+v err=%v", gotArt, err)
 	}
 }

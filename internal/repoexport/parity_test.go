@@ -16,9 +16,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
@@ -78,7 +78,7 @@ func zipListing(contents *ojson.Object, prefix string) ([]any, error) {
 	return out, nil
 }
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	project, _ := arg("project_id").(string)
 	switch fn {
@@ -87,33 +87,33 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "repo_export.document":
 		return Document(ctx, project)
 	case "repo_export.write":
-		return Write(ctx, py.Str(arg("directory")), arg("contents").(py.Dict))
+		return Write(ctx, jsonval.Str(arg("directory")), arg("contents").(jsonval.Dict))
 	case "repo_export.save_to_repository":
-		return SaveToRepository(ctx, arg("project_id"), py.Str(arg("own_checkout")))
+		return SaveToRepository(ctx, arg("project_id"), jsonval.Str(arg("own_checkout")))
 	case "repo_export.preview_and_save":
 		// The preview gives the fingerprint the save must bring back; a stale one stands for a map changed in between.
-		preview, err := PreviewRepository(ctx, arg("project_id"), py.Str(arg("own_checkout")))
+		preview, err := PreviewRepository(ctx, arg("project_id"), jsonval.Str(arg("own_checkout")))
 		if err != nil {
 			return nil, err
 		}
-		fingerprint := py.Str(preview.Value("fingerprint"))
-		if py.Truthy(arg("stale")) {
+		fingerprint := jsonval.Str(preview.Value("fingerprint"))
+		if jsonval.Truthy(arg("stale")) {
 			fingerprint = "0000000000000000"
 		}
-		return SaveToRepositoryAsPreviewed(ctx, arg("project_id"), py.Str(arg("own_checkout")), fingerprint)
+		return SaveToRepositoryAsPreviewed(ctx, arg("project_id"), jsonval.Str(arg("own_checkout")), fingerprint)
 	case "fsctl.path":
-		return testPath(py.Str(arg("name"))), nil
+		return testPath(jsonval.Str(arg("name"))), nil
 	case "fsctl.put":
-		target := testPath(py.Str(arg("name")))
+		target := testPath(jsonval.Str(arg("name")))
 		os.MkdirAll(filepath.Dir(target), 0o777)
-		return nil, os.WriteFile(target, []byte(py.Str(arg("text"))), 0o666)
+		return nil, os.WriteFile(target, []byte(jsonval.Str(arg("text"))), 0o666)
 	case "fsctl.listing":
-		return listing(py.Str(arg("name"))), nil
+		return listing(jsonval.Str(arg("name"))), nil
 	case "fsctl.zip_listing":
 		prefix, _ := arg("prefix").(string)
-		return zipListing(arg("contents").(py.Dict), prefix)
+		return zipListing(arg("contents").(jsonval.Dict), prefix)
 	case "project_settings.save":
-		data, _ := arg("data").(py.Dict)
+		data, _ := arg("data").(jsonval.Dict)
 		return settings.Save(ctx, arg("project_id"), data)
 	case "team.set_owner":
 		return team.SetOwner(ctx, arg("name"))
@@ -163,7 +163,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return store.Propose(ctx, arg("project_id"), arg("base_revision"), arg("operations"), arg("author"), arg("reason"),
 			store.ProposeArgs{})
 	case "store.propose_units":
-		return store.ProposeUnits(ctx, py.Str(arg("project_id")), arg("units"), arg("actor"), arg("reason"), nil, true)
+		return store.ProposeUnits(ctx, jsonval.Str(arg("project_id")), arg("units"), arg("actor"), arg("reason"), nil, true)
 	case "store.decide":
 		return store.Decide(ctx, arg("id"), arg("version"), arg("action"), arg("reviewer"), arg("feedback"), true)
 	}

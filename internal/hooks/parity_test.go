@@ -7,18 +7,18 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	project, _ := arg("project_id").(string)
 	text := func(key string) string { s, _ := arg(key).(string); return s }
-	member, _ := arg("member").(py.Dict)
+	member, _ := arg("member").(jsonval.Dict)
 	switch fn {
 	case "agent_hooks.session_start":
 		return SessionStart(ctx, project, arg("payload"), text("client"), text("base_url"), member)
@@ -28,7 +28,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 		return Stop(ctx, project, arg("payload"), text("client"), member)
 	case "agent_hooks.sessions":
 		limit := 20
-		if n, ok := py.Int(arg("limit")); ok {
+		if n, ok := jsonval.Int(arg("limit")); ok {
 			limit = int(n)
 		}
 		return Sessions(ctx, project, limit)

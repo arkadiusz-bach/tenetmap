@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 func addresses(rows []any) string {
@@ -28,9 +28,9 @@ func TestOneElementReadsWithWhatIsAroundIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unit := read.Value("unit").(py.Dict)
-	fields := unit.Value("fields").(py.Dict)
-	if !py.Equal(read.Value("revision"), revision) || read.Value("source") != "map" || unit.Value("kind") != UnitFunction ||
+	unit := read.Value("unit").(jsonval.Dict)
+	fields := unit.Value("fields").(jsonval.Dict)
+	if !jsonval.Equal(read.Value("revision"), revision) || read.Value("source") != "map" || unit.Value("kind") != UnitFunction ||
 		unit.Value("parent") != "t-srv-http" || fields.Value("n") != "Podjęcie zadania" || Has(fields, "steps") ||
 		Has(fields, "id") || Has(fields, "svc") {
 		t.Fatalf("the function: %v", JSON(read))
@@ -41,14 +41,14 @@ func TestOneElementReadsWithWhatIsAroundIt(t *testing.T) {
 	// The steps come whole one level down, the elements above by name, the assumptions of the service by title.
 	steps := Dicts(List(unit, "children"))
 	if len(steps) != 4 || Str(steps[1], "address") != "k-srv-http-claim-2" ||
-		!strings.Contains(py.Str(steps[1].Value("fields").(py.Dict).Value("d")), "UPDATE") {
+		!strings.Contains(jsonval.Str(steps[1].Value("fields").(jsonval.Dict).Value("d")), "UPDATE") {
 		t.Fatalf("the steps of the function: %v", JSON(unit.Value("children")))
 	}
 	if got := addresses(List(read, "path")); got != "u-srv,p-srv-serve,t-srv-http" {
 		t.Fatalf("the path: %v", got)
 	}
-	around := read.Value("assumptions").(py.Dict)
-	if len(List(around, "service")) != 5 || py.IntOr(around.Value("steps"), 0) < 2 {
+	around := read.Value("assumptions").(jsonval.Dict)
+	if len(List(around, "service")) != 5 || jsonval.IntOr(around.Value("steps"), 0) < 2 {
 		t.Fatalf("the assumptions around the function: %v", JSON(around))
 	}
 	if tasks := Dicts(List(read, "tasks")); len(tasks) != 1 || Str(tasks[0], "id") != "t-step2" {
@@ -60,7 +60,7 @@ func TestOneElementReadsWithWhatIsAroundIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	thread := flat.Value("unit").(py.Dict)
+	thread := flat.Value("unit").(jsonval.Dict)
 	if Has(thread, "children") || len(StrList(thread.Value("child_addresses"))) != 6 {
 		t.Fatalf("a thread without depth: %v", JSON(thread))
 	}
@@ -73,11 +73,11 @@ func TestOneElementReadsWithWhatIsAroundIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := addresses(List(service.Value("unit").(py.Dict), "assumptions")); !strings.HasPrefix(got, "u-srv/U-srv-1,u-srv/U-srv-2") {
+	if got := addresses(List(service.Value("unit").(jsonval.Dict), "assumptions")); !strings.HasPrefix(got, "u-srv/U-srv-1,u-srv/U-srv-2") {
 		t.Fatalf("the assumptions of a service: %v", got)
 	}
 	assumption, err := GetUnit(ctx, id, "u-srv/U-srv-1", nil)
-	if err != nil || assumption.Value("unit").(py.Dict).Value("kind") != UnitAssumption {
+	if err != nil || assumption.Value("unit").(jsonval.Dict).Value("kind") != UnitAssumption {
 		t.Fatalf("an assumption of a service: %v %v", err, JSON(assumption))
 	}
 
@@ -114,7 +114,7 @@ func TestTheWorkAtAnElementIsBounded(t *testing.T) {
 	ctx, id := systemProject(t)
 	_, revision := currentModel(t, ctx, id)
 	steps := []string{"k-srv-http-claim-1", "k-srv-http-claim-2", "k-srv-http-claim-3", "k-srv-http-claim-4"}
-	var own py.Dict
+	var own jsonval.Dict
 	for i := 0; i < UnitWorkMax+3; i++ {
 		step := steps[i%len(steps)]
 		if _, err := CreateTask(ctx, id, "t-below-"+strconv.Itoa(i), "Below the function", "agent-a",
@@ -137,11 +137,11 @@ func TestTheWorkAtAnElementIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	tasks, drafts := Dicts(List(read, "tasks")), Dicts(List(read, "drafts"))
-	if len(tasks) != UnitWorkMax || Str(tasks[0], "id") != "t-at" || py.IntOr(read.Value("tasks_total"), 0) != UnitWorkMax+4 {
+	if len(tasks) != UnitWorkMax || Str(tasks[0], "id") != "t-at" || jsonval.IntOr(read.Value("tasks_total"), 0) != UnitWorkMax+4 {
 		t.Fatalf("the tasks: %d of %v, the first %v", len(tasks), read.Value("tasks_total"), tasks[0].Value("id"))
 	}
-	if len(drafts) != UnitWorkMax || !py.Equal(drafts[0].Value("id"), own.Value("proposal").(py.Dict).Value("id")) ||
-		py.IntOr(read.Value("drafts_total"), 0) != UnitWorkMax+4 {
+	if len(drafts) != UnitWorkMax || !jsonval.Equal(drafts[0].Value("id"), own.Value("proposal").(jsonval.Dict).Value("id")) ||
+		jsonval.IntOr(read.Value("drafts_total"), 0) != UnitWorkMax+4 {
 		t.Fatalf("the drafts: %d of %v, the first %v", len(drafts), read.Value("drafts_total"), JSON(drafts[0]))
 	}
 	// One step has its own few, whole.
@@ -162,14 +162,14 @@ func TestTheWorkAtAnElementIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows := Dicts(List(assumption, "drafts")); len(rows) != 1 || !py.Equal(rows[0].Value("id"), other.Value("proposal").(py.Dict).Value("id")) {
+	if rows := Dicts(List(assumption, "drafts")); len(rows) != 1 || !jsonval.Equal(rows[0].Value("id"), other.Value("proposal").(jsonval.Dict).Value("id")) {
 		t.Fatalf("the drafts of the assumptions of the service: %v", JSON(assumption.Value("drafts")))
 	}
 }
 
 func TestAListOfElementsFiltersAndPages(t *testing.T) {
 	ctx, id := systemProject(t)
-	list := func(q UnitQuery) py.Dict {
+	list := func(q UnitQuery) jsonval.Dict {
 		t.Helper()
 		out, err := ListUnits(ctx, id, q)
 		if err != nil {
@@ -177,14 +177,14 @@ func TestAListOfElementsFiltersAndPages(t *testing.T) {
 		}
 		return out
 	}
-	if out := list(UnitQuery{Kind: "function"}); py.IntOr(out.Value("total"), 0) != 21 || len(List(out, "units")) != 21 {
+	if out := list(UnitQuery{Kind: "function"}); jsonval.IntOr(out.Value("total"), 0) != 21 || len(List(out, "units")) != 21 {
 		t.Fatalf("the functions: %v", out.Value("total"))
 	}
 	steps := list(UnitQuery{Kind: "step", Under: "u-web"})
-	if py.IntOr(steps.Value("total"), 0) != 16 || !strings.HasPrefix(addresses(List(steps, "units")), "k-web-open-1,k-web-open-2") {
+	if jsonval.IntOr(steps.Value("total"), 0) != 16 || !strings.HasPrefix(addresses(List(steps, "units")), "k-web-open-1,k-web-open-2") {
 		t.Fatalf("the steps of a service: %v %v", steps.Value("total"), addresses(List(steps, "units")))
 	}
-	if out := list(UnitQuery{Kind: "assumption"}); py.IntOr(out.Value("total"), 0) != 13 {
+	if out := list(UnitQuery{Kind: "assumption"}); jsonval.IntOr(out.Value("total"), 0) != 13 {
 		t.Fatalf("the assumptions of the services: %v", out.Value("total"))
 	}
 	if out := list(UnitQuery{Kind: "assumption", Under: "u-web"}); addresses(List(out, "units")) != "u-web/U-web-1,u-web/U-web-2,u-web/U-web-3" {
@@ -215,16 +215,16 @@ func TestAListOfElementsFiltersAndPages(t *testing.T) {
 			own++
 		}
 	}
-	if total := py.IntOr(planned.Value("total"), 0); own != 3 || total != 10 {
+	if total := jsonval.IntOr(planned.Value("total"), 0); own != 3 || total != 10 {
 		t.Fatalf("%d planned elements, %d of them not in the code by their own state", total, own)
 	}
 	confirmed := list(UnitQuery{Verification: "confirmed", Kind: "function"})
 	for _, row := range Dicts(List(confirmed, "units")) {
-		if row.Value("v") != "kod" || py.Str(row.Value("ref")) == "" {
+		if row.Value("v") != "kod" || jsonval.Str(row.Value("ref")) == "" {
 			t.Fatalf("a confirmed function: %v", JSON(row))
 		}
 	}
-	if py.IntOr(confirmed.Value("total"), 0) == 0 {
+	if jsonval.IntOr(confirmed.Value("total"), 0) == 0 {
 		t.Fatal("no function is confirmed")
 	}
 	for _, q := range []UnitQuery{{Kind: "node"}, {Life: "gone"}, {Verification: "ok"}, {Limit: int64(0)}, {Cursor: "x"}} {
@@ -251,21 +251,21 @@ func TestTheOutlineIsSmallAndIsNotTheModel(t *testing.T) {
 	if Has(out, "units") || !Has(out, "outline") || len(JSON(out)) > 50_000 || len(JSON(out))*3 > len(JSON(whole)) {
 		t.Fatalf("the outline: %d characters, the model %d", len(JSON(out)), len(JSON(whole)))
 	}
-	outline := out.Value("outline").(py.Dict)
-	counts := outline.Value("counts").(py.Dict)
-	if py.IntOr(counts.Value("service"), 0) != 12 || py.IntOr(counts.Value("function"), 0) != 21 ||
-		py.IntOr(counts.Value("assumption"), 0) != 13 || py.IntOr(counts.Value("scenario"), 0) != 5 {
+	outline := out.Value("outline").(jsonval.Dict)
+	counts := outline.Value("counts").(jsonval.Dict)
+	if jsonval.IntOr(counts.Value("service"), 0) != 12 || jsonval.IntOr(counts.Value("function"), 0) != 21 ||
+		jsonval.IntOr(counts.Value("assumption"), 0) != 13 || jsonval.IntOr(counts.Value("scenario"), 0) != 5 {
 		t.Fatalf("the counts: %v", JSON(counts))
 	}
 	service := byAddress(List(outline, "services"), "u-srv")
 	thread := byAddress(List(service, "threads"), "t-srv-http")
 	function := byAddress(List(thread, "functions"), "f-srv-http-claim")
-	if function == nil || py.IntOr(function.Value("steps"), 0) != 4 || function.Value("life") != "live" {
+	if function == nil || jsonval.IntOr(function.Value("steps"), 0) != 4 || function.Value("life") != "live" {
 		t.Fatalf("a function in the outline: %v", JSON(thread))
 	}
 }
 
-func byAddress(items []any, address string) py.Dict {
+func byAddress(items []any, address string) jsonval.Dict {
 	for _, item := range Dicts(items) {
 		if Str(item, "address") == address {
 			return item

@@ -3,10 +3,10 @@ package store
 import (
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
-func logicOf(t *testing.T, text string) py.Dict {
+func logicOf(t *testing.T, text string) jsonval.Dict {
 	t.Helper()
 	d, err := LoadDict(text)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestDifferentPlacesMergeAndTheSamePlaceConflicts(t *testing.T) {
 	if len(conflicts) != 0 {
 		t.Fatalf("different places should merge, got conflicts %v", conflicts)
 	}
-	nodes := Dicts(List(merged.(py.Dict), "nodes"))
+	nodes := Dicts(List(merged.(jsonval.Dict), "nodes"))
 	var labels []string
 	for _, n := range nodes {
 		labels = append(labels, Str(n, "l"))
@@ -60,7 +60,7 @@ func TestDifferentPlacesMergeAndTheSamePlaceConflicts(t *testing.T) {
 	if JSON(labels) != JSON(want) {
 		t.Fatalf("merged %v, want %v", labels, want)
 	}
-	if py.IntOr(nodes[0].Value("line"), 0) != 11 {
+	if jsonval.IntOr(nodes[0].Value("line"), 0) != 11 {
 		t.Fatalf("an unchanged node takes the line of main, got %v", nodes[0].Value("line"))
 	}
 

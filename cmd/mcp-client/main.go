@@ -21,9 +21,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/mcpclient"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 func main() {
@@ -105,7 +105,7 @@ func run(argv []string) error {
 		if err != nil {
 			return err
 		}
-		arguments, ok := value.(py.Dict)
+		arguments, ok := value.(jsonval.Dict)
 		if !ok {
 			return errors.New("the arguments must be a JSON object")
 		}

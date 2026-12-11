@@ -7,14 +7,14 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	project, _ := arg("project_id").(string)
 	text := func(key string) string { s, _ := arg(key).(string); return s }

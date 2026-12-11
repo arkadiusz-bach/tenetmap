@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // What the open tasks change in the logic of the scenarios, and where they meet (TEN-103): like a pull request on
@@ -36,7 +36,7 @@ type TaskConflict struct {
 }
 
 // draftChange is the logic a draft gives a scenario before and after it, from its changes.
-func draftChange(p py.Dict, scenario string) (before, after any, ok bool) {
+func draftChange(p jsonval.Dict, scenario string) (before, after any, ok bool) {
 	after, ok = PlanLogic(p, scenario)
 	if !ok {
 		return nil, nil, false
@@ -45,7 +45,7 @@ func draftChange(p py.Dict, scenario string) (before, after any, ok bool) {
 }
 
 // scenarioNames are the names of the scenarios of the model, by id.
-func scenarioNames(data py.Dict) map[string]string {
+func scenarioNames(data jsonval.Dict) map[string]string {
 	out := map[string]string{}
 	units := ElementsToUnits(List(data, "nodes"), List(data, "edges"))
 	for _, s := range Dicts(List(units, "scenarios")) {
@@ -59,7 +59,7 @@ func scenarioNames(data py.Dict) map[string]string {
 }
 
 // scenarioLogics are the logic of each scenario in the plan, by id.
-func scenarioLogics(data py.Dict) map[string]any {
+func scenarioLogics(data jsonval.Dict) map[string]any {
 	out := map[string]any{}
 	units := ElementsToUnits(List(data, "nodes"), List(data, "edges"))
 	for _, s := range Dicts(List(units, "scenarios")) {
@@ -70,7 +70,7 @@ func scenarioLogics(data py.Dict) map[string]any {
 
 // livePlan is whether a draft is a task's plan the conflicts look at: waiting for a decision, or approved while the
 // task is open.
-func livePlan(ctx context.Context, data py.Dict, p py.Dict) bool {
+func livePlan(ctx context.Context, data jsonval.Dict, p jsonval.Dict) bool {
 	if !TaskPlan(p) || !taskOpen(ctx, data, p.Value("task_id")) {
 		return false
 	}
@@ -83,7 +83,7 @@ func livePlan(ctx context.Context, data py.Dict, p py.Dict) bool {
 
 // liveCode is whether a draft is the logic of a task's branch the conflicts look at: open, or approved while the task
 // waits for the merge.
-func liveCode(ctx context.Context, data py.Dict, p py.Dict) bool {
+func liveCode(ctx context.Context, data jsonval.Dict, p jsonval.Dict) bool {
 	if !TaskLogic(p) || p.Value("logic_ref") != nil || !taskOpen(ctx, data, p.Value("task_id")) {
 		return false
 	}
@@ -96,7 +96,7 @@ func liveCode(ctx context.Context, data py.Dict, p py.Dict) bool {
 
 // TaskChanges are what the open tasks change, by task: the scenarios with the places their plan and their code touch.
 // The code of a branch is compared with the logic of main's code, the plan with the logic it was made on.
-func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map[string][]*TaskScenario {
+func TaskChanges(ctx context.Context, data jsonval.Dict, all []any, main jsonval.Dict) map[string][]*TaskScenario {
 	names := scenarioNames(data)
 	out := map[string][]*TaskScenario{}
 	at := func(task, scenario string) *TaskScenario {
@@ -116,7 +116,7 @@ func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map
 		if main == nil {
 			return nil, false
 		}
-		code, _ := main.Value("logic").(py.Dict)
+		code, _ := main.Value("logic").(jsonval.Dict)
 		if code == nil {
 			return nil, false
 		}
@@ -128,7 +128,7 @@ func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map
 		if !plan && !code {
 			continue
 		}
-		task := py.Str(p.Value("task_id"))
+		task := jsonval.Str(p.Value("task_id"))
 		kind := "plan"
 		if code {
 			kind = "code"
@@ -156,7 +156,7 @@ func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map
 			if code {
 				// the branch counted from the main it started from, named as on main now
 				base := before
-				if b, _ := p.Value("logic_base").(py.Dict); b != nil {
+				if b, _ := p.Value("logic_base").(jsonval.Dict); b != nil {
 					if v, ok := b.Get(scenario); ok && v != nil {
 						base = v
 					}
@@ -194,7 +194,7 @@ func TaskChanges(ctx context.Context, data py.Dict, all []any, main py.Dict) map
 
 // related is whether two tasks are one change: a task and its subtask, or two subtasks of one task (one repository
 // each, assumption z-zadanie-jedno-repo).
-func related(ctx context.Context, data py.Dict, a, b string) bool {
+func related(ctx context.Context, data jsonval.Dict, a, b string) bool {
 	ta, err := Task(ctx, data, a)
 	if err != nil || ta == nil {
 		return false
@@ -210,7 +210,7 @@ func related(ctx context.Context, data py.Dict, a, b string) bool {
 // PlanConflicts are the places where a task's plan and the System moved apart since the plan was made: an approved
 // plan against main's code (the merge of another task changed the same step), a plan waiting for a decision against
 // the plan of the System now. A plan whose steps nobody else touched moves on by itself and has none.
-func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) []TaskConflict {
+func PlanConflicts(ctx context.Context, data jsonval.Dict, all []any, main jsonval.Dict) []TaskConflict {
 	names := scenarioNames(data)
 	plans := scenarioLogics(data)
 	label := func(scenario string) string {
@@ -221,9 +221,9 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 	}
 	var out []TaskConflict
 	// the approved plans, laid on main's code as the System is built after it: each on the plans made before it
-	var code py.Dict
+	var code jsonval.Dict
 	if main != nil {
-		code, _ = main.Value("logic").(py.Dict)
+		code, _ = main.Value("logic").(jsonval.Dict)
 	}
 	pinned := PinnedPlans(ctx, data, all)
 	if code != nil && len(pinned) > 0 {
@@ -243,7 +243,7 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 				})
 				for _, f := range folds {
 					if len(f.Conflicts) > 0 {
-						out = append(out, TaskConflict{Task: py.Str(f.Proposal.Value("task_id")), Scenario: scenario,
+						out = append(out, TaskConflict{Task: jsonval.Str(f.Proposal.Value("task_id")), Scenario: scenario,
 							ScenarioLabel: label(scenario), Steps: f.Conflicts, Main: true, Proposal: Str(f.Proposal, "id")})
 					}
 				}
@@ -256,7 +256,7 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 		if !livePlan(ctx, data, p) || Str(p, "status") == "approved" {
 			continue
 		}
-		task := py.Str(p.Value("task_id"))
+		task := jsonval.Str(p.Value("task_id"))
 		for _, scenario := range PlanScenarios(p) {
 			if seen[task+"\x00"+scenario] {
 				continue
@@ -276,7 +276,7 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 				mine := TouchesOnto(mainNow, before, after)
 				found := false
 				for _, q := range pinned {
-					other := py.Str(q.Value("task_id"))
+					other := jsonval.Str(q.Value("task_id"))
 					if other == task {
 						continue
 					}
@@ -301,7 +301,7 @@ func PlanConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) [
 }
 
 // taskLabel is the title of a task, empty when it cannot be read.
-func taskLabel(ctx context.Context, data py.Dict, id string) string {
+func taskLabel(ctx context.Context, data jsonval.Dict, id string) string {
 	if t, err := Task(ctx, data, id); err == nil && t != nil {
 		return Str(t, "label")
 	}
@@ -310,7 +310,7 @@ func taskLabel(ctx context.Context, data py.Dict, id string) string {
 
 // ProjectConflicts are what the open tasks of a project change and where they conflict: by task, the scenarios it
 // changes and its conflicts with other open tasks (both ways) and with main.
-func ProjectConflicts(ctx context.Context, projectID string) (py.Dict, error) {
+func ProjectConflicts(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -326,7 +326,7 @@ func ProjectConflicts(ctx context.Context, projectID string) (py.Dict, error) {
 	return projectConflicts(ctx, data, all, main), nil
 }
 
-func projectConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict) py.Dict {
+func projectConflicts(ctx context.Context, data jsonval.Dict, all []any, main jsonval.Dict) jsonval.Dict {
 	changes := TaskChanges(ctx, data, all, main)
 	byTask := map[string][]TaskConflict{}
 	ids := make([]string, 0, len(changes))
@@ -374,7 +374,7 @@ func projectConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict
 			byTask[c.Task] = append(byTask[c.Task], c)
 		}
 	}
-	tasks := py.NewDict()
+	tasks := jsonval.NewDict()
 	keys := map[string]bool{}
 	for id := range changes {
 		keys[id] = true
@@ -390,7 +390,7 @@ func projectConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict
 	for _, id := range sorted {
 		scenarios := []any{}
 		for _, s := range changes[id] {
-			scenarios = append(scenarios, py.NewDict("id", s.Scenario, "label", s.Label, "plan", s.Plan, "code", s.Code,
+			scenarios = append(scenarios, jsonval.NewDict("id", s.Scenario, "label", s.Label, "plan", s.Plan, "code", s.Code,
 				"steps", int64(len(s.Touches))))
 		}
 		conflicts := []any{}
@@ -401,29 +401,29 @@ func projectConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict
 				for _, n := range s.Steps {
 					stepList = append(stepList, n)
 				}
-				step := py.NewDict("label", s.Label, "steps", stepList, "what", s.What)
+				step := jsonval.NewDict("label", s.Label, "steps", stepList, "what", s.What)
 				if s.New != "" {
 					step.Set("new", s.New)
 				}
 				steps = append(steps, step)
 			}
-			entry := py.NewDict("other", c.Other, "other_label", c.OtherLabel, "scenario", c.Scenario,
+			entry := jsonval.NewDict("other", c.Other, "other_label", c.OtherLabel, "scenario", c.Scenario,
 				"scenario_label", c.ScenarioLabel, "main", c.Main, "steps", steps)
 			if c.Proposal != "" {
 				entry.Set("proposal", c.Proposal)
 			}
 			conflicts = append(conflicts, entry)
 		}
-		tasks.Set(id, py.NewDict("scenarios", scenarios, "conflicts", conflicts))
+		tasks.Set(id, jsonval.NewDict("scenarios", scenarios, "conflicts", conflicts))
 	}
-	return py.NewDict("tasks", tasks)
+	return jsonval.NewDict("tasks", tasks)
 }
 
 // MainConflicts are a task's conflicts with main (PlanConflicts of its plans), which hold its drafts back.
-func MainConflicts(ctx context.Context, data py.Dict, all []any, main py.Dict, task any) []TaskConflict {
+func MainConflicts(ctx context.Context, data jsonval.Dict, all []any, main jsonval.Dict, task any) []TaskConflict {
 	var out []TaskConflict
 	for _, c := range PlanConflicts(ctx, data, all, main) {
-		if py.Equal(c.Task, py.Str(task)) {
+		if jsonval.Equal(c.Task, jsonval.Str(task)) {
 			out = append(out, c)
 		}
 	}
@@ -454,7 +454,7 @@ func ConflictSteps(list []TaskConflict) string {
 // laneElements are the elements of the System the lanes of a logic stand for, by lane id.
 func laneElements(logic any) map[string]string {
 	out := map[string]string{}
-	if d, _ := logic.(py.Dict); d != nil {
+	if d, _ := logic.(jsonval.Dict); d != nil {
 		for _, l := range Dicts(List(d, "lanes")) {
 			el := Str(l, "el")
 			if el == "" {
@@ -468,11 +468,11 @@ func laneElements(logic any) map[string]string {
 
 // sharedKey is what a node of the logic does wherever it stands: the element of its lane and what it says, so the
 // same step of shared code is found in every scenario that runs it.
-func sharedKey(n py.Dict, lanes map[string]string) string {
+func sharedKey(n jsonval.Dict, lanes map[string]string) string {
 	return strings.Join([]string{lanes[Str(n, "in")], Str(n, "t"), Str(n, "l"), Str(n, "c"), Str(n, "to"), Str(n, "code")}, "\x1f")
 }
 
-func walkNodes(nodes []py.Dict, fn func(py.Dict)) {
+func walkNodes(nodes []jsonval.Dict, fn func(jsonval.Dict)) {
 	for _, n := range nodes {
 		fn(n)
 		walkNodes(validNodes(n.Value("do")), fn)
@@ -484,7 +484,7 @@ func walkNodes(nodes []py.Dict, fn func(py.Dict)) {
 
 // Elsewhere are the other scenarios of the plan that run a step a change of one scenario's logic touches (shared
 // code): [{id, label, steps: [names]}], so a plan draft says that its change reaches them too (TEN-103).
-func Elsewhere(data py.Dict, scenario string, before, after any) []any {
+func Elsewhere(data jsonval.Dict, scenario string, before, after any) []any {
 	touches := LogicTouches(before, after)
 	if len(touches) == 0 {
 		return nil
@@ -510,14 +510,14 @@ func Elsewhere(data py.Dict, scenario string, before, after any) []any {
 		if id == scenario || logics[id] == nil {
 			continue
 		}
-		d, _ := logics[id].(py.Dict)
+		d, _ := logics[id].(jsonval.Dict)
 		if d == nil {
 			continue
 		}
 		other := laneElements(d)
 		found := map[string]bool{}
 		var steps []any
-		walkNodes(validNodes(d.Value("nodes")), func(n py.Dict) {
+		walkNodes(validNodes(d.Value("nodes")), func(n jsonval.Dict) {
 			if name, ok := wanted[sharedKey(n, other)]; ok && !found[name] {
 				found[name] = true
 				steps = append(steps, name)
@@ -528,7 +528,7 @@ func Elsewhere(data py.Dict, scenario string, before, after any) []any {
 			if label == "" {
 				label = id
 			}
-			out = append(out, py.NewDict("id", id, "label", label, "steps", steps))
+			out = append(out, jsonval.NewDict("id", id, "label", label, "steps", steps))
 		}
 	}
 	return out

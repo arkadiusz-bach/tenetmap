@@ -9,8 +9,8 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -34,13 +34,13 @@ func atlasTestEnv(t *testing.T) (context.Context, *atlas.Store) {
 	return i18n.With(context.Background(), "en"), st
 }
 
-func callAs(ctx context.Context, t *testing.T, actor, name string, pairs ...any) (py.Dict, error) {
+func callAs(ctx context.Context, t *testing.T, actor, name string, pairs ...any) (jsonval.Dict, error) {
 	t.Helper()
-	out, err := CallTool(ctx, name, py.NewDict(pairs...), actor, "http://127.0.0.1:1", "")
+	out, err := CallTool(ctx, name, jsonval.NewDict(pairs...), actor, "http://127.0.0.1:1", "")
 	if err != nil {
 		return nil, err
 	}
-	d, _ := out.(py.Dict)
+	d, _ := out.(jsonval.Dict)
 	return d, nil
 }
 
@@ -111,7 +111,7 @@ func TestMemoryQueryReadsANoteByItsID(t *testing.T) {
 		}
 	}
 	mustSaveOther("Other note")
-	read := func() py.Dict {
+	read := func() jsonval.Dict {
 		t.Helper()
 		got, err := callAs(ctx, t, "agent-a", "memory", "project_id", "orders", "action", "query", "memory_id", note.ID)
 		if err != nil {
@@ -145,11 +145,11 @@ func TestTheMemorySchemaSaysWhatToPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range raw.([]any) {
-		tool := item.(py.Dict)
+		tool := item.(jsonval.Dict)
 		if tool.Value("name") != "memory" {
 			continue
 		}
-		pinned := tool.Value("inputSchema").(py.Dict).Value("properties").(py.Dict).Value("pinned").(py.Dict)
+		pinned := tool.Value("inputSchema").(jsonval.Dict).Value("properties").(jsonval.Dict).Value("pinned").(jsonval.Dict)
 		if text, _ := pinned.Value("description").(string); !strings.Contains(text, "every agent must know") {
 			t.Fatalf("expected pinned to say it is for what every agent must know, got %q", text)
 		}
@@ -165,7 +165,7 @@ func TestKnowledgeWritesRefuseAProjectTheMapDoesNotHave(t *testing.T) {
 		t.Fatalf("expected memory save for an unknown project to be refused, got %v", err)
 	}
 	if _, err := callAs(ctx, t, "agent-a", "get_artifact", "project_id", "ghost", "action", "publish", "slug", "report",
-		"kind", "markdown", "title", "T", "summary", "S", "content", py.NewDict("markdown", "# Hi")); !apperr.Is(err, apperr.NotFound) {
+		"kind", "markdown", "title", "T", "summary", "S", "content", jsonval.NewDict("markdown", "# Hi")); !apperr.Is(err, apperr.NotFound) {
 		t.Fatalf("expected an artifact for an unknown project to be refused, got %v", err)
 	}
 }

@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-func stepNames(t *testing.T, model py.Dict, fn string) []string {
+func stepNames(t *testing.T, model jsonval.Dict, fn string) []string {
 	t.Helper()
 	var names []string
 	for _, step := range Dicts(List(byID(List(model, "functions"), fn), "steps")) {
@@ -32,7 +32,7 @@ func TestANewStepNeverTakesTheAddressOfAnotherStep(t *testing.T) {
 	}
 	model, revision := currentModel(t, ctx, id)
 	before := stepNames(t, model, "srv-http-claim")
-	insert := func(m py.Dict, at int, step py.Dict) {
+	insert := func(m jsonval.Dict, at int, step jsonval.Dict) {
 		fn := byID(List(m, "functions"), "srv-http-claim")
 		steps := List(fn, "steps")
 		list := append(append(append([]any{}, steps[:at]...), step), steps[at:]...)
@@ -41,14 +41,14 @@ func TestANewStepNeverTakesTheAddressOfAnotherStep(t *testing.T) {
 	lane := Dicts(List(byID(List(model, "functions"), "srv-http-claim"), "steps"))[0].Value("lane")
 
 	// A new step without an id between steps that have theirs would take the address of step 2.
-	inserted := ojson.Clone(model).(py.Dict)
-	insert(inserted, 1, py.NewDict("n", "A new step", "lane", lane, "v", "plan"))
+	inserted := ojson.Clone(model).(jsonval.Dict)
+	insert(inserted, 1, jsonval.NewDict("n", "A new step", "lane", lane, "v", "plan"))
 	_, err = ProposeUnits(ctx, id, inserted, "Ola", "A new step", revision, true)
 	if err == nil || !strings.Contains(err.Error(), "k-srv-http-claim-2") || !strings.Contains(err.Error(), "k-srv-http-claim-5") {
 		t.Fatalf("a new step took the address of another: %v", err)
 	}
 	// With its own id it goes in, and step 2 keeps its address, its name and its task.
-	insert(model, 1, py.NewDict("id", "k-srv-http-claim-check", "n", "A new step", "lane", lane, "v", "plan"))
+	insert(model, 1, jsonval.NewDict("id", "k-srv-http-claim-check", "n", "A new step", "lane", lane, "v", "plan"))
 	if _, err := ProposeUnits(ctx, id, model, "Ola", "A new step", revision, true); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestANewStepNeverTakesTheAddressOfAnotherStep(t *testing.T) {
 	}
 
 	// A step without an id in the place of a step of the map with another name would take over its address.
-	renamed := ojson.Clone(after).(py.Dict)
+	renamed := ojson.Clone(after).(jsonval.Dict)
 	step := Dicts(List(byID(List(renamed, "functions"), "srv-http-claim"), "steps"))[0]
 	step.Delete("id")
 	step.Set("n", "Another step")
@@ -71,7 +71,7 @@ func TestANewStepNeverTakesTheAddressOfAnotherStep(t *testing.T) {
 		t.Fatalf("a step without an id took over the address of a step of the map: %v", err)
 	}
 	// An id of another form is no address of a step.
-	odd := ojson.Clone(after).(py.Dict)
+	odd := ojson.Clone(after).(jsonval.Dict)
 	Dicts(List(byID(List(odd, "functions"), "srv-http-claim"), "steps"))[0].Set("id", "claim-first")
 	if _, err := ProposeUnits(ctx, id, odd, "Ola", "x", revision, true); err == nil || !strings.Contains(err.Error(), "claim-first") {
 		t.Fatalf("a step id without k- was accepted: %v", err)
@@ -105,7 +105,7 @@ func TestPartsLeftOutOfTheModelStayAsTheMapHasThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := py.IntOr(out.Value("proposal").(py.Dict).Value("operations"), 0); n != int64(len(List(now, "scenarios"))) {
+	if n := jsonval.IntOr(out.Value("proposal").(jsonval.Dict).Value("operations"), 0); n != int64(len(List(now, "scenarios"))) {
 		t.Fatalf("removing the scenarios: %d operations", n)
 	}
 }
@@ -114,7 +114,7 @@ func TestListsLeftOutOfAnElementStayAsTheMapHasThem(t *testing.T) {
 	ctx, id := systemProject(t)
 	model, revision := currentModel(t, ctx, id)
 	full := JSON(model)
-	sent := ojson.Clone(model).(py.Dict)
+	sent := ojson.Clone(model).(jsonval.Dict)
 	service := byID(List(sent, "services"), "srv")
 	assumptions := len(List(service, "as"))
 	service.Delete("as")
@@ -123,7 +123,7 @@ func TestListsLeftOutOfAnElementStayAsTheMapHasThem(t *testing.T) {
 	start.Delete("steps")
 	start.Set("lanes", nil)
 	Dicts(List(byID(List(sent, "functions"), "srv-http-claim"), "steps"))[0].Delete("as")
-	sent.Value("project").(py.Dict).Delete("earlier_assumptions")
+	sent.Value("project").(jsonval.Dict).Delete("earlier_assumptions")
 	// The writer approves at once: without the lists this write would take the assumptions of the service off the map
 	// with no person in between.
 	out, err := ProposeUnits(ctx, id, sent, "agent-a", "A copy without some lists", revision, true)
@@ -137,7 +137,7 @@ func TestListsLeftOutOfAnElementStayAsTheMapHasThem(t *testing.T) {
 		t.Fatalf("the lists left out were kept and nothing changed: %v kept %v", JSON(out.Value("proposal")), kept)
 	}
 	now, after := currentModel(t, ctx, id)
-	if assumptions == 0 || JSON(now) != full || !py.Equal(after, revision) {
+	if assumptions == 0 || JSON(now) != full || !jsonval.Equal(after, revision) {
 		t.Fatalf("the model changed: revision %v -> %v, %d assumptions of the service before", revision, after, assumptions)
 	}
 	// A list sent empty still removes what it held, as a draft a person reads.
@@ -146,8 +146,8 @@ func TestListsLeftOutOfAnElementStayAsTheMapHasThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proposal, _ := out.Value("proposal").(py.Dict)
-	if proposal == nil || py.IntOr(proposal.Value("operations"), 0) != 1 || proposal.Value("status") != "pending" {
+	proposal, _ := out.Value("proposal").(jsonval.Dict)
+	if proposal == nil || jsonval.IntOr(proposal.Value("operations"), 0) != 1 || proposal.Value("status") != "pending" {
 		t.Fatalf("an empty list of assumptions is one change that waits for a person: %v", JSON(out.Value("proposal")))
 	}
 	kept = StrList(out.Value("kept"))
@@ -165,7 +165,7 @@ func TestAWriteNeedsTheRevisionItWasReadAt(t *testing.T) {
 		!strings.Contains(err.Error(), "expected_revision") {
 		t.Fatalf("a write without the revision was accepted: %v", err)
 	}
-	if _, err := ProposeUnits(ctx, id, model, "agent-a", "x", py.IntOr(revision, 0)-1, false); err == nil {
+	if _, err := ProposeUnits(ctx, id, model, "agent-a", "x", jsonval.IntOr(revision, 0)-1, false); err == nil {
 		t.Fatal("a write from an older revision was accepted")
 	}
 	if _, err := ProposeUnits(ctx, id, model, "agent-a", "x", revision, false); err != nil {
@@ -178,26 +178,26 @@ func TestTheModelHoldsKnownStatesLanesAndCommits(t *testing.T) {
 	model, revision := currentModel(t, ctx, id)
 	cases := []struct {
 		name, want string
-		change     func(m py.Dict)
+		change     func(m jsonval.Dict)
 	}{
-		{"state of a function", "banana", func(m py.Dict) { byID(List(m, "functions"), "srv-main-start").Set("v", "banana") }},
-		{"state of a service assumption", "maybe", func(m py.Dict) {
+		{"state of a function", "banana", func(m jsonval.Dict) { byID(List(m, "functions"), "srv-main-start").Set("v", "banana") }},
+		{"state of a service assumption", "maybe", func(m jsonval.Dict) {
 			Dicts(List(byID(List(m, "services"), "srv"), "as"))[0].Set("v", "maybe")
 		}},
-		{"lane of a step", "no-such-lane", func(m py.Dict) {
+		{"lane of a step", "no-such-lane", func(m jsonval.Dict) {
 			Dicts(List(byID(List(m, "functions"), "srv-main-start"), "steps"))[0].Set("lane", "no-such-lane")
 		}},
-		{"commit", "definitely-not-a-commit", func(m py.Dict) { m.Set("commit", "definitely-not-a-commit") }},
+		{"commit", "definitely-not-a-commit", func(m jsonval.Dict) { m.Set("commit", "definitely-not-a-commit") }},
 	}
 	for _, c := range cases {
-		changed := ojson.Clone(model).(py.Dict)
+		changed := ojson.Clone(model).(jsonval.Dict)
 		c.change(changed)
 		if _, err := ProposeUnits(ctx, id, changed, "agent-a", c.name, revision, false); err == nil ||
 			!strings.Contains(err.Error(), c.want) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 	}
-	good := ojson.Clone(model).(py.Dict)
+	good := ojson.Clone(model).(jsonval.Dict)
 	good.Set("commit", "2a8e183")
 	byID(List(good, "functions"), "srv-main-start").Set("v", "kod")
 	if _, err := ProposeUnits(ctx, id, good, "agent-a", "Checked", revision, false); err != nil {
@@ -207,16 +207,16 @@ func TestTheModelHoldsKnownStatesLanesAndCommits(t *testing.T) {
 
 func TestAStepOnALaneNeedsTheLanesOfItsFunction(t *testing.T) {
 	ctx := unitsDB(t)
-	model := func(lanes, lane any) py.Dict {
-		step := py.NewDict("n", "A step")
+	model := func(lanes, lane any) jsonval.Dict {
+		step := jsonval.NewDict("n", "A step")
 		if lane != nil {
 			step.Set("lane", lane)
 		}
-		f := py.NewDict("id", "one", "steps", []any{step})
+		f := jsonval.NewDict("id", "one", "steps", []any{step})
 		if lanes != nil {
 			f.Set("lanes", lanes)
 		}
-		return py.NewDict("functions", []any{f})
+		return jsonval.NewDict("functions", []any{f})
 	}
 	for _, c := range []struct {
 		name        string
@@ -242,11 +242,11 @@ func TestAStepOnALaneNeedsTheLanesOfItsFunction(t *testing.T) {
 // modelElement is an element of a model, with its kind and the address the answers name it by.
 type modelElement struct {
 	kind, name string
-	item       py.Dict
+	item       jsonval.Dict
 }
 
 // modelElements are the elements of a model that a whole-model write pairs with the map, in the order of the model.
-func modelElements(m py.Dict) []modelElement {
+func modelElements(m jsonval.Dict) []modelElement {
 	var out []modelElement
 	for _, s := range Dicts(List(m, "services")) {
 		sid := Str(s, "id")
@@ -294,10 +294,10 @@ func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
 			first := !tried[element.kind+" "+key]
 			values := []any{"x"}
 			if first {
-				values = append(values, py.NewDict("id", "x"), false, int64(0))
+				values = append(values, jsonval.NewDict("id", "x"), false, int64(0))
 			}
 			for _, value := range values {
-				sent := ojson.Clone(model).(py.Dict)
+				sent := ojson.Clone(model).(jsonval.Dict)
 				modelElements(sent)[n].item.Set(key, value)
 				_, err := ProposeUnits(ctx, id, sent, "agent-a", "No list", revision, true)
 				if err == nil || !strings.Contains(err.Error(), "The list "+key+" of "+element.name+" is "+JSON(value)) {
@@ -311,7 +311,7 @@ func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
 			tried[element.kind+" "+key] = true
 			kinds[element.kind]++
 			for _, left := range []string{"a missing key", "null"} {
-				sent := ojson.Clone(model).(py.Dict)
+				sent := ojson.Clone(model).(jsonval.Dict)
 				if item := modelElements(sent)[n].item; left == "null" {
 					item.Set(key, nil)
 				} else {
@@ -344,8 +344,8 @@ func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
 		kind, others := "", []any{"x", false}
 		switch model.Value(key).(type) {
 		case []any:
-			kind, others = "a list", append(others, py.NewDict())
-		case py.Dict:
+			kind, others = "a list", append(others, jsonval.NewDict())
+		case jsonval.Dict:
 			kind, others = "an object", append(others, []any{})
 		}
 		if kind == "" || key == "features" {
@@ -353,7 +353,7 @@ func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
 		}
 		parts[kind]++
 		for _, value := range others {
-			sent := ojson.Clone(model).(py.Dict)
+			sent := ojson.Clone(model).(jsonval.Dict)
 			sent.Set(key, value)
 			if _, err := ProposeUnits(ctx, id, sent, "agent-a", "Another value", revision, true); err == nil ||
 				!strings.Contains(err.Error(), "The field "+key+" of the model must be "+kind) {
@@ -364,7 +364,7 @@ func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
 	if parts["a list"] != 7 || parts["an object"] != 2 {
 		t.Fatalf("the parts of the model the test tried: %v", parts)
 	}
-	if now, after := currentModel(t, ctx, id); JSON(now) != full || !py.Equal(after, revision) {
+	if now, after := currentModel(t, ctx, id); JSON(now) != full || !jsonval.Equal(after, revision) {
 		t.Fatalf("the model changed: revision %v -> %v", revision, after)
 	}
 }
@@ -375,7 +375,7 @@ func TestAListOfAnElementIsKeptOrRefusedNeverEmptied(t *testing.T) {
 func TestAnElementTheWriterMovedKeepsItsLists(t *testing.T) {
 	ctx, id := systemProject(t)
 	model, revision := currentModel(t, ctx, id)
-	thread := func(m py.Dict) (py.Dict, string) {
+	thread := func(m jsonval.Dict) (jsonval.Dict, string) {
 		for _, p := range Dicts(List(byID(List(m, "services"), "srv"), "procs")) {
 			if th := byID(List(p, "threads"), "main"); th != nil {
 				return th, Str(p, "id")
@@ -384,7 +384,7 @@ func TestAnElementTheWriterMovedKeepsItsLists(t *testing.T) {
 		return nil, ""
 	}
 	// moveThread takes the thread main out of its process and puts it in the process to, a new one when it is not there.
-	moveThread := func(m py.Dict, to string) py.Dict {
+	moveThread := func(m jsonval.Dict, to string) jsonval.Dict {
 		srv := byID(List(m, "services"), "srv")
 		moved, from := thread(m)
 		source := byID(List(srv, "procs"), from)
@@ -392,13 +392,13 @@ func TestAnElementTheWriterMovedKeepsItsLists(t *testing.T) {
 		if target := byID(List(srv, "procs"), to); target != nil {
 			target.Set("threads", append(List(target, "threads"), moved))
 		} else {
-			srv.Set("procs", append(List(srv, "procs"), py.NewDict("id", to, "n", "Start", "threads", []any{moved})))
+			srv.Set("procs", append(List(srv, "procs"), jsonval.NewDict("id", to, "n", "Start", "threads", []any{moved})))
 		}
 		return moved
 	}
 	from, to := byID(List(model, "functions"), "srv-main-start"), byID(List(model, "functions"), "srv-stop")
 	steps := List(from, "steps")
-	step := steps[len(steps)-1].(py.Dict)
+	step := steps[len(steps)-1].(jsonval.Dict)
 	address, assumptions := Str(step, "id"), JSON(step.Value("as"))
 	step.Delete("as")
 	from.Set("steps", steps[:len(steps)-1])
@@ -449,41 +449,41 @@ func TestAnElementTheWriterMovedKeepsItsLists(t *testing.T) {
 // when the map has nothing to compare with; and the elements below an element are objects, not their ids.
 func TestTheListsTheServerReadsAreListsOfObjects(t *testing.T) {
 	ctx := unitsDB(t)
-	model := func(change func(service, process, thread, function, step, scenario py.Dict)) py.Dict {
-		step := py.NewDict("id", "k-one-1", "n", "A step", "as", []any{"An assumption."})
-		function := py.NewDict("id", "one", "n", "A function", "steps", []any{step})
-		thread := py.NewDict("id", "main", "n", "Main", "f", []any{"one"})
-		process := py.NewDict("id", "run", "n", "Run", "threads", []any{thread})
-		service := py.NewDict("id", "srv", "n", "Server", "as", []any{py.NewDict("id", "U1", "t", "An assumption.")},
+	model := func(change func(service, process, thread, function, step, scenario jsonval.Dict)) jsonval.Dict {
+		step := jsonval.NewDict("id", "k-one-1", "n", "A step", "as", []any{"An assumption."})
+		function := jsonval.NewDict("id", "one", "n", "A function", "steps", []any{step})
+		thread := jsonval.NewDict("id", "main", "n", "Main", "f", []any{"one"})
+		process := jsonval.NewDict("id", "run", "n", "Run", "threads", []any{thread})
+		service := jsonval.NewDict("id", "srv", "n", "Server", "as", []any{jsonval.NewDict("id", "U1", "t", "An assumption.")},
 			"procs", []any{process})
-		scenario := py.NewDict("id", "start", "n", "Start", "m", []any{})
+		scenario := jsonval.NewDict("id", "start", "n", "Start", "m", []any{})
 		change(service, process, thread, function, step, scenario)
-		return py.NewDict("services", []any{service}, "functions", []any{function}, "scenarios", []any{scenario})
+		return jsonval.NewDict("services", []any{service}, "functions", []any{function}, "scenarios", []any{scenario})
 	}
-	if err := checkUnitLists(ctx, model(func(_, _, _, _, _, _ py.Dict) {})); err != nil {
+	if err := checkUnitLists(ctx, model(func(_, _, _, _, _, _ jsonval.Dict) {})); err != nil {
 		t.Fatalf("a model with its lists: %v", err)
 	}
 	for _, c := range []struct {
 		name, want string
-		change     func(service, process, thread, function, step, scenario py.Dict)
+		change     func(service, process, thread, function, step, scenario jsonval.Dict)
 	}{
-		{"assumptions of a service as a text", "The list as of u-srv is \"One text.\"", func(s, _, _, _, _, _ py.Dict) { s.Set("as", "One text.") }},
-		{"processes as an object", "The list procs of u-srv is {}", func(s, _, _, _, _, _ py.Dict) { s.Set("procs", py.NewDict()) }},
-		{"processes by their ids", "The list procs of u-srv holds \"run\"", func(s, _, _, _, _, _ py.Dict) { s.Set("procs", []any{"run"}) }},
-		{"threads as a text", "The list threads of p-srv-run is \"main\"", func(_, p, _, _, _, _ py.Dict) { p.Set("threads", "main") }},
-		{"threads by their ids", "The list threads of p-srv-run holds \"main\"", func(_, p, _, _, _, _ py.Dict) { p.Set("threads", []any{"main"}) }},
-		{"functions of a thread as a text", "The list f of t-srv-main is \"one\"", func(_, _, th, _, _, _ py.Dict) { th.Set("f", "one") }},
-		{"steps as a number", "The list steps of f-one is 3", func(_, _, _, f, _, _ py.Dict) { f.Set("steps", int64(3)) }},
-		{"steps by their ids", "The list steps of f-one holds \"k-one-1\"", func(_, _, _, f, _, _ py.Dict) { f.Set("steps", []any{"k-one-1"}) }},
-		{"assumptions of a step as a text", "The list as of k-one-1 is \"One text.\"", func(_, _, _, _, k, _ py.Dict) { k.Set("as", "One text.") }},
-		{"messages of a scenario as false", "The list m of w-start is false", func(_, _, _, _, _, w py.Dict) { w.Set("m", false) }},
+		{"assumptions of a service as a text", "The list as of u-srv is \"One text.\"", func(s, _, _, _, _, _ jsonval.Dict) { s.Set("as", "One text.") }},
+		{"processes as an object", "The list procs of u-srv is {}", func(s, _, _, _, _, _ jsonval.Dict) { s.Set("procs", jsonval.NewDict()) }},
+		{"processes by their ids", "The list procs of u-srv holds \"run\"", func(s, _, _, _, _, _ jsonval.Dict) { s.Set("procs", []any{"run"}) }},
+		{"threads as a text", "The list threads of p-srv-run is \"main\"", func(_, p, _, _, _, _ jsonval.Dict) { p.Set("threads", "main") }},
+		{"threads by their ids", "The list threads of p-srv-run holds \"main\"", func(_, p, _, _, _, _ jsonval.Dict) { p.Set("threads", []any{"main"}) }},
+		{"functions of a thread as a text", "The list f of t-srv-main is \"one\"", func(_, _, th, _, _, _ jsonval.Dict) { th.Set("f", "one") }},
+		{"steps as a number", "The list steps of f-one is 3", func(_, _, _, f, _, _ jsonval.Dict) { f.Set("steps", int64(3)) }},
+		{"steps by their ids", "The list steps of f-one holds \"k-one-1\"", func(_, _, _, f, _, _ jsonval.Dict) { f.Set("steps", []any{"k-one-1"}) }},
+		{"assumptions of a step as a text", "The list as of k-one-1 is \"One text.\"", func(_, _, _, _, k, _ jsonval.Dict) { k.Set("as", "One text.") }},
+		{"messages of a scenario as false", "The list m of w-start is false", func(_, _, _, _, _, w jsonval.Dict) { w.Set("m", false) }},
 	} {
 		if err := checkUnitLists(ctx, model(c.change)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 	}
 	// A long value is named by its start.
-	long := checkUnitLists(ctx, model(func(s, _, _, _, _, _ py.Dict) { s.Set("as", strings.Repeat("Long. ", 100)) }))
+	long := checkUnitLists(ctx, model(func(s, _, _, _, _, _ jsonval.Dict) { s.Set("as", strings.Repeat("Long. ", 100)) }))
 	if long == nil || len(long.Error()) > 400 || !strings.Contains(long.Error(), "…") {
 		t.Fatalf("a long value in the message: %v", long)
 	}
@@ -494,7 +494,7 @@ func TestTheListsTheServerReadsAreListsOfObjects(t *testing.T) {
 	}
 	first := tenetmapUnits(t)
 	byID(List(first, "functions"), "srv-main-start").Set("steps", "k-srv-main-start-1")
-	if _, err := ProposeUnits(ctx, py.Str(projects[0].Value("id")), first, "Ola", "Model", nil, true); err == nil ||
+	if _, err := ProposeUnits(ctx, jsonval.Str(projects[0].Value("id")), first, "Ola", "Model", nil, true); err == nil ||
 		!strings.Contains(err.Error(), "The list steps of f-srv-main-start is") {
 		t.Fatalf("the first model with steps as a text: %v", err)
 	}

@@ -32,8 +32,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -81,7 +81,7 @@ var (
 
 // --- small helpers -----------------------------------------------------------------------------------------------
 
-func get(d py.Dict, key string) any {
+func get(d jsonval.Dict, key string) any {
 	if d == nil {
 		return nil
 	}
@@ -89,8 +89,8 @@ func get(d py.Dict, key string) any {
 }
 
 // dict is value as a dict; anything else (None, a missing field) is an empty one, like `value or {}`.
-func dict(v any) py.Dict {
-	if d, ok := v.(py.Dict); ok && d != nil {
+func dict(v any) jsonval.Dict {
+	if d, ok := v.(jsonval.Dict); ok && d != nil {
 		return d
 	}
 	return ojson.NewObject()
@@ -106,7 +106,7 @@ func str(v any) string {
 	return s
 }
 
-func orDefault(d py.Dict, key string, def any) any {
+func orDefault(d jsonval.Dict, key string, def any) any {
 	if d != nil {
 		if v, ok := d.Get(key); ok {
 			return v
@@ -116,12 +116,12 @@ func orDefault(d py.Dict, key string, def any) any {
 }
 
 func number(v any) float64 {
-	f, _ := py.Number(v)
+	f, _ := jsonval.Number(v)
 	return f
 }
 
 // copyDict is dict(d): a shallow copy.
-func copyDict(d py.Dict) py.Dict {
+func copyDict(d jsonval.Dict) jsonval.Dict {
 	out := ojson.NewObject()
 	if d != nil {
 		for _, k := range d.Keys() {
@@ -131,16 +131,16 @@ func copyDict(d py.Dict) py.Dict {
 	return out
 }
 
-func update(d py.Dict, pairs ...any) py.Dict {
+func update(d jsonval.Dict, pairs ...any) jsonval.Dict {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		d.Set(pairs[i].(string), pairs[i+1])
 	}
 	return d
 }
 
-func setdefaultDict(d py.Dict, key string) py.Dict {
+func setdefaultDict(d jsonval.Dict, key string) jsonval.Dict {
 	if v, ok := d.Get(key); ok {
-		if x, ok := v.(py.Dict); ok && x != nil {
+		if x, ok := v.(jsonval.Dict); ok && x != nil {
 			return x
 		}
 	}
@@ -168,14 +168,14 @@ func firstN(items []any, n int) []any {
 // line is one line of a value: whitespace runs made single spaces, cut at limit characters.
 func line(v any, limit int) string {
 	s := ""
-	if py.Truthy(v) {
-		s = py.Str(v)
+	if jsonval.Truthy(v) {
+		s = jsonval.Str(v)
 	}
-	return py.Slice(strings.Join(py.Split(s), " "), 0, limit)
+	return jsonval.Slice(strings.Join(jsonval.Split(s), " "), 0, limit)
 }
 
 func web(v any) any {
-	if s, ok := v.(string); ok && strings.HasPrefix(s, "https://") && py.Len(s) <= 500 {
+	if s, ok := v.(string); ok && strings.HasPrefix(s, "https://") && jsonval.Len(s) <= 500 {
 		return s
 	}
 	return nil
@@ -188,32 +188,32 @@ func login(user any) any {
 	return nil
 }
 
-func compact(v any) (py.Dict, error) {
+func compact(v any) (jsonval.Dict, error) {
 	item := dict(v)
-	n, ok := py.Int(item.Value("number"))
+	n, ok := jsonval.Int(item.Value("number"))
 	if !ok {
 		return nil, &GitHubError{Status: -1, Detail: "internal"}
 	}
 	head, base, user := dict(item.Value("head")), dict(item.Value("base")), dict(item.Value("user"))
 	state := "open"
 	switch {
-	case py.Truthy(item.Value("merged_at")):
+	case jsonval.Truthy(item.Value("merged_at")):
 		state = "merged"
 	case item.Value("state") == "closed":
 		state = "closed"
-	case py.Truthy(item.Value("draft")):
+	case jsonval.Truthy(item.Value("draft")):
 		state = "draft"
 	}
 	body := ""
-	if py.Truthy(item.Value("body")) {
-		body = py.Str(item.Value("body"))
+	if jsonval.Truthy(item.Value("body")) {
+		body = jsonval.Str(item.Value("body"))
 	}
 	var marks []string
-	for _, m := range mark.FindAllStringSubmatch(py.Slice(body, 0, 20000), -1) {
+	for _, m := range mark.FindAllStringSubmatch(jsonval.Slice(body, 0, 20000), -1) {
 		marks = append(marks, m[1])
 	}
 	var headSHA any
-	if s := head.Value("sha"); py.Truthy(s) && sha.MatchString(py.Str(s)) {
+	if s := head.Value("sha"); jsonval.Truthy(s) && sha.MatchString(jsonval.Str(s)) {
 		headSHA = s
 	}
 	requested := []any{}
@@ -226,16 +226,16 @@ func compact(v any) (py.Dict, error) {
 	for _, t := range list(item.Value("requested_teams")) {
 		team := dict(t)
 		name := team.Value("slug")
-		if !py.Truthy(name) {
+		if !jsonval.Truthy(name) {
 			name = team.Value("name")
 		}
 		teams = append(teams, line(name, 60))
 	}
 	updated := item.Value("updated_at")
-	if !py.Truthy(updated) {
+	if !jsonval.Truthy(updated) {
 		updated = ""
 	}
-	return py.NewDict(
+	return jsonval.NewDict(
 		"number", n, "title", line(item.Value("title"), 300), "url", web(item.Value("html_url")), "state", state,
 		"author", login(user), "bot", user.Value("type") == "Bot", "association", item.Value("author_association"),
 		"branch", line(head.Value("ref"), 250), "head", headSHA, "base", line(base.Value("ref"), 250),
@@ -244,14 +244,14 @@ func compact(v any) (py.Dict, error) {
 		"requested", firstN(requested, 20), "teams", firstN(teams, 20)), nil
 }
 
-func review(v any) py.Dict {
+func review(v any) jsonval.Dict {
 	item := dict(v)
 	user := dict(item.Value("user"))
 	state := ""
-	if py.Truthy(item.Value("state")) {
-		state = py.Lower(py.Str(item.Value("state")))
+	if jsonval.Truthy(item.Value("state")) {
+		state = jsonval.Lower(jsonval.Str(item.Value("state")))
 	}
-	return py.NewDict("reviewer", login(user), "bot", user.Value("type") == "Bot", "state", state,
+	return jsonval.NewDict("reviewer", login(user), "bot", user.Value("type") == "Bot", "state", state,
 		"at", item.Value("submitted_at"), "commit", item.Value("commit_id"), "url", web(item.Value("html_url")),
 		"association", item.Value("author_association"))
 }
@@ -270,17 +270,17 @@ func firstLine(s string) string {
 	return s
 }
 
-func commit(v any) py.Dict {
+func commit(v any) jsonval.Dict {
 	item := dict(v)
 	c := dict(item.Value("commit"))
 	author := dict(c.Value("author"))
 	message := ""
-	if py.Truthy(c.Value("message")) {
-		message = py.Str(c.Value("message"))
+	if jsonval.Truthy(c.Value("message")) {
+		message = jsonval.Str(c.Value("message"))
 	}
 	s := ""
-	if py.Truthy(item.Value("sha")) {
-		s = py.Str(item.Value("sha"))
+	if jsonval.Truthy(item.Value("sha")) {
+		s = jsonval.Str(item.Value("sha"))
 	}
 	who := login(item.Value("author"))
 	if who == nil {
@@ -288,7 +288,7 @@ func commit(v any) py.Dict {
 			who = name
 		}
 	}
-	return py.NewDict("sha", s, "subject", line(firstLine(message), 200), "author", who, "at", author.Value("date"))
+	return jsonval.NewDict("sha", s, "subject", line(firstLine(message), 200), "author", who, "at", author.Value("date"))
 }
 
 func runState(status, conclusion any) string {
@@ -304,7 +304,7 @@ func runState(status, conclusion any) string {
 	return "failure" // failure, timed_out, cancelled, action_required, startup_failure
 }
 
-func run(v any) py.Dict {
+func run(v any) jsonval.Dict {
 	item := dict(v)
 	name := line(item.Value("name"), 100)
 	if name == "" {
@@ -314,10 +314,10 @@ func run(v any) py.Dict {
 	if u == nil {
 		u = web(item.Value("details_url"))
 	}
-	return py.NewDict("name", name, "state", runState(item.Value("status"), item.Value("conclusion")), "url", u)
+	return jsonval.NewDict("name", name, "state", runState(item.Value("status"), item.Value("conclusion")), "url", u)
 }
 
-func status(v any) py.Dict {
+func status(v any) jsonval.Dict {
 	item := dict(v)
 	name := line(item.Value("context"), 100)
 	if name == "" {
@@ -330,7 +330,7 @@ func status(v any) py.Dict {
 	case "pending":
 		state = "pending"
 	}
-	return py.NewDict("name", name, "url", web(item.Value("target_url")), "state", state)
+	return jsonval.NewDict("name", name, "url", web(item.Value("target_url")), "state", state)
 }
 
 // --- which pull request belongs to which task ----------------------------------------------------------------------
@@ -344,12 +344,12 @@ type pullKey struct {
 // cache is {(repository, number): pull request} in the order it was read.
 type cache struct {
 	keys []pullKey
-	m    map[pullKey]py.Dict
+	m    map[pullKey]jsonval.Dict
 }
 
-func newCache() *cache { return &cache{m: map[pullKey]py.Dict{}} }
+func newCache() *cache { return &cache{m: map[pullKey]jsonval.Dict{}} }
 
-func (c *cache) set(k pullKey, v py.Dict) {
+func (c *cache) set(k pullKey, v jsonval.Dict) {
 	if _, ok := c.m[k]; !ok {
 		c.keys = append(c.keys, k)
 	}
@@ -364,8 +364,8 @@ func isIDChar(r rune) bool {
 func idFinder(taskIDs []string) func(text string) []string {
 	byFold := ojson.NewObject()
 	for _, id := range taskIDs {
-		if py.Len(id) >= 3 && matchable.MatchString(id) {
-			k := py.Casefold(id)
+		if jsonval.Len(id) >= 3 && matchable.MatchString(id) {
+			k := jsonval.Casefold(id)
 			same, _ := byFold.Value(k).([]string)
 			byFold.Set(k, append(same, id))
 		}
@@ -375,7 +375,7 @@ func idFinder(taskIDs []string) func(text string) []string {
 	}
 	// The longest ID first: "t-12-b" must not be read as "t-12".
 	names := byFold.Keys()
-	sort.SliceStable(names, func(i, j int) bool { return py.Len(names[i]) > py.Len(names[j]) })
+	sort.SliceStable(names, func(i, j int) bool { return jsonval.Len(names[i]) > jsonval.Len(names[j]) })
 	runeNames := make([][]rune, len(names))
 	for i, n := range names {
 		runeNames[i] = []rune(n)
@@ -401,7 +401,7 @@ func idFinder(taskIDs []string) func(text string) []string {
 			}
 			text := string(r[i : i+matched])
 			i += matched
-			same, _ := byFold.Value(py.Casefold(text)).([]string)
+			same, _ := byFold.Value(jsonval.Casefold(text)).([]string)
 			ids := same
 			for _, id := range same {
 				if id == text {
@@ -430,29 +430,29 @@ func containsString(list []string, s string) bool {
 
 // trusted: in a private repository everyone who writes there was let in. In a public one only people who may push
 // count.
-func trusted(item py.Dict, private any) bool {
-	return py.Truthy(private) || Trusted[str(get(item, "association"))]
+func trusted(item jsonval.Dict, private any) bool {
+	return jsonval.Truthy(private) || Trusted[str(get(item, "association"))]
 }
 
 // code is what the result of a task says about its code. An imported project may hold anything here.
-func code(task py.Dict) py.Dict {
-	if d, ok := get(task, "code").(py.Dict); ok && d != nil {
+func code(task jsonval.Dict) jsonval.Dict {
+	if d, ok := get(task, "code").(jsonval.Dict); ok && d != nil {
 		return d
 	}
 	return ojson.NewObject()
 }
 
 // resultSHAs are the commits a task's result names, as the beginnings of their hashes.
-func resultSHAs(task py.Dict) []string {
+func resultSHAs(task jsonval.Dict) []string {
 	var shas []string
 	for _, l := range list(code(task).Value("commits")) {
 		s, ok := l.(string)
 		if !ok {
 			continue
 		}
-		words := py.Split(s)
+		words := jsonval.Split(s)
 		if len(words) > 0 {
-			if first := py.Lower(words[0]); sha.MatchString(first) {
+			if first := jsonval.Lower(words[0]); sha.MatchString(first) {
 				shas = append(shas, first)
 			}
 		}
@@ -467,7 +467,7 @@ type named struct {
 }
 
 // namedPulls are the pull requests a task names itself, pinned ones first.
-func namedPulls(task py.Dict) []named {
+func namedPulls(task jsonval.Dict) []named {
 	var refs []named
 	for _, p := range list(get(task, "pulls")) {
 		if repo, n, ok := store.PullRefOf(p); ok {
@@ -505,13 +505,13 @@ func (l *links) add(taskID, key string, n int64, reason string) {
 	l.m[taskID] = append(items, link{key, n, reason})
 }
 
-func taskID(task py.Dict) string { return py.Str(get(task, "id")) }
+func taskID(task jsonval.Dict) string { return jsonval.Str(get(task, "id")) }
 
-func findLinks(tasks []py.Dict, cached *cache, states *ojson.Object) *links {
+func findLinks(tasks []jsonval.Dict, cached *cache, states *ojson.Object) *links {
 	result := &links{m: map[string][]link{}}
 	for _, task := range tasks {
 		for _, n := range namedPulls(task) {
-			result.add(taskID(task), py.Casefold(n.repo), n.number, n.reason)
+			result.add(taskID(task), jsonval.Casefold(n.repo), n.number, n.reason)
 		}
 	}
 	ids := make([]string, len(tasks))
@@ -532,22 +532,22 @@ func findLinks(tasks []py.Dict, cached *cache, states *ojson.Object) *links {
 	newest := append([]pullKey(nil), cached.keys...)
 	updated := func(k pullKey) string {
 		v := cached.m[k].Value("updated_at")
-		if !py.Truthy(v) {
+		if !jsonval.Truthy(v) {
 			return ""
 		}
-		return py.Str(v)
+		return jsonval.Str(v)
 	}
 	sort.SliceStable(newest, func(i, j int) bool { return updated(newest[i]) > updated(newest[j]) })
 	for _, k := range newest {
 		pull := cached.m[k]
-		state, _ := states.Value(k.repo).(py.Dict)
-		if py.Truthy(pull.Value("missing")) || !trusted(pull, get(state, "private")) {
+		state, _ := states.Value(k.repo).(jsonval.Dict)
+		if jsonval.Truthy(pull.Value("missing")) || !trusted(pull, get(state, "private")) {
 			continue
 		}
 		for _, reason := range []string{"title", "branch", "marks"} {
 			text := ""
-			if py.Truthy(pull.Value(reason)) {
-				text = py.Str(pull.Value(reason))
+			if jsonval.Truthy(pull.Value(reason)) {
+				text = jsonval.Str(pull.Value(reason))
 			}
 			shown := reason
 			if reason == "marks" {
@@ -578,7 +578,7 @@ func findLinks(tasks []py.Dict, cached *cache, states *ojson.Object) *links {
 // The copy of GitHub is written in quiet transactions: the worker's bookkeeping does not make every open browser
 // reload; a look that changed what people see moves the generation itself (store.Notify).
 
-func accessRow(tx *store.Tx, projectID string) (py.Dict, error) {
+func accessRow(tx *store.Tx, projectID string) (jsonval.Dict, error) {
 	return store.Row(tx, "SELECT token,login,scopes,saved_at FROM github_access WHERE project_id=?", projectID)
 }
 
@@ -598,14 +598,14 @@ func readStates(tx *store.Tx, projectID string) (*ojson.Object, error) {
 	return states, nil
 }
 
-func stateOf(states *ojson.Object, key string) py.Dict {
-	if d, ok := states.Value(key).(py.Dict); ok && d != nil {
+func stateOf(states *ojson.Object, key string) jsonval.Dict {
+	if d, ok := states.Value(key).(jsonval.Dict); ok && d != nil {
 		return d
 	}
 	return ojson.NewObject()
 }
 
-func saveState(tx *store.Tx, projectID, key string, state py.Dict) error {
+func saveState(tx *store.Tx, projectID, key string, state jsonval.Dict) error {
 	_, err := tx.Exec(`INSERT INTO github_repos(project_id,repo,state) VALUES(?,?,?)
                ON CONFLICT(project_id,repo) DO UPDATE SET state=excluded.state`, projectID, key, store.JSON(state))
 	return err
@@ -628,7 +628,7 @@ func readCache(tx *store.Tx, projectID, key string) (*cache, error) {
 		if err != nil {
 			return nil, err
 		}
-		n, _ := py.Int(row.Value("number"))
+		n, _ := jsonval.Int(row.Value("number"))
 		c.set(pullKey{store.Str(row, "repo"), n}, pull)
 	}
 	return c, nil
@@ -637,7 +637,7 @@ func readCache(tx *store.Tx, projectID, key string) (*cache, error) {
 // ask rewrites the state of every repository of a project: the ones in keys (those on its list, read or not) and
 // the ones that have a state. Each gets "asked" moved: a look that runs right now started before this request, so
 // it sees the move and leaves the state alone (SyncProject).
-func ask(tx *store.Tx, projectID string, keys []string, change func(py.Dict) py.Dict) error {
+func ask(tx *store.Tx, projectID string, keys []string, change func(jsonval.Dict) jsonval.Dict) error {
 	states, err := readStates(tx, projectID)
 	if err != nil {
 		return err
@@ -651,7 +651,7 @@ func ask(tx *store.Tx, projectID string, keys []string, change func(py.Dict) py.
 	for _, key := range all {
 		state := stateOf(states, key)
 		next := change(state)
-		next.Set("asked", py.IntOr(orDefault(state, "asked", int64(0)), 0)+1)
+		next.Set("asked", jsonval.IntOr(orDefault(state, "asked", int64(0)), 0)+1)
 		if err := saveState(tx, projectID, key, next); err != nil {
 			return err
 		}
@@ -673,7 +673,7 @@ func gone(tx *store.Tx, projectID string) (bool, error) {
 	return true, nil
 }
 
-func savePull(tx *store.Tx, projectID, key string, pull py.Dict) error {
+func savePull(tx *store.Tx, projectID, key string, pull jsonval.Dict) error {
 	_, err := tx.Exec(`INSERT INTO github_pulls(project_id,repo,number,data) VALUES(?,?,?,?)
                ON CONFLICT(project_id,repo,number) DO UPDATE SET data=excluded.data`,
 		projectID, key, pull.Value("number"), store.JSON(pull))
@@ -708,7 +708,7 @@ func repoNames(ctx context.Context, projectID string) ([]string, error) {
 	}
 	var repos []string
 	for _, e := range entries {
-		repos = append(repos, py.Str(get(dict(e), "repo")))
+		repos = append(repos, jsonval.Str(get(dict(e), "repo")))
 	}
 	return repos, nil
 }
@@ -716,11 +716,11 @@ func repoNames(ctx context.Context, projectID string) ([]string, error) {
 func keysOf(repos []string) []string {
 	keys := make([]string, len(repos))
 	for i, r := range repos {
-		keys[i] = py.Casefold(r)
+		keys[i] = jsonval.Casefold(r)
 	}
 	return keys
 }
 
-func taskDicts(tasks any) []py.Dict { return store.Dicts(list(tasks)) }
+func taskDicts(tasks any) []jsonval.Dict { return store.Dicts(list(tasks)) }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

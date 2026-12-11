@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // Steps that changes of a scenario's logic touch, and the merge of two such changes made on the same logic (TEN-103).
@@ -17,17 +17,17 @@ import (
 // new nodes after. Key names the place in the logic it was made on (the keys of the nodes above it and the node's),
 // so two changes made on the same logic, or on two logics that share that place, name it alike.
 type LogicTouch struct {
-	Key   string   `json:"key"`
-	Label string   `json:"label"`
-	Steps []string `json:"steps,omitempty"`
-	What  string   `json:"what"`          // changed, removed, added
-	New   string   `json:"new,omitempty"` // added: the first new node; Label then names the node it follows
-	node  py.Dict  // the node of the logic it was made on: the one changed or removed, or the one new nodes follow
-	gives string   // what the change leaves at the place, without lines: two sides that give the same agree
+	Key   string       `json:"key"`
+	Label string       `json:"label"`
+	Steps []string     `json:"steps,omitempty"`
+	What  string       `json:"what"`          // changed, removed, added
+	New   string       `json:"new,omitempty"` // added: the first new node; Label then names the node it follows
+	node  jsonval.Dict // the node of the logic it was made on: the one changed or removed, or the one new nodes follow
+	gives string       // what the change leaves at the place, without lines: two sides that give the same agree
 }
 
 // nodeLabel is what a node is called in a message: its label, else its condition, else its kind.
-func nodeLabel(n py.Dict) string {
+func nodeLabel(n jsonval.Dict) string {
 	if n == nil {
 		return ""
 	}
@@ -41,22 +41,22 @@ func nodeLabel(n py.Dict) string {
 }
 
 // nodeSteps are the numbers of the steps of the scenario a node belongs to, as text.
-func nodeSteps(n py.Dict) []string {
+func nodeSteps(n jsonval.Dict) []string {
 	var out []string
 	switch v := n.Value("s").(type) {
 	case []any:
 		for _, x := range v {
-			out = append(out, py.Str(x))
+			out = append(out, jsonval.Str(x))
 		}
 	case nil:
 	default:
-		out = append(out, py.Str(v))
+		out = append(out, jsonval.Str(v))
 	}
 	return out
 }
 
 // logicPath names each node of a list by the path above it and its key, with a count for nodes of the same key.
-func logicPath(parent string, nodes []py.Dict) []string {
+func logicPath(parent string, nodes []jsonval.Dict) []string {
 	seen := map[string]int{}
 	out := make([]string, len(nodes))
 	for i, n := range nodes {
@@ -70,7 +70,7 @@ func logicPath(parent string, nodes []py.Dict) []string {
 // logicAlign lays two lists of nodes over each other as LogicDiff does: nodes with the same key in place, between them
 // a node of the same kind in the same lane, else of the same kind and label. pair[i] is the node of b that node i of
 // a became (-1: removed); after[k] are the nodes of b new after node k of a (-1: before the first).
-func logicAlign(a, b []py.Dict) (pair []int, after map[int][]int) {
+func logicAlign(a, b []jsonval.Dict) (pair []int, after map[int][]int) {
 	pair = make([]int, len(a))
 	for i := range pair {
 		pair[i] = -1
@@ -83,7 +83,7 @@ func logicAlign(a, b []py.Dict) (pair []int, after map[int][]int) {
 	for i, n := range b {
 		kb[i] = logicKey(n)
 	}
-	label := func(x py.Dict) string {
+	label := func(x jsonval.Dict) string {
 		if l := Str(x, "l"); l != "" {
 			return l
 		}
@@ -93,9 +93,9 @@ func logicAlign(a, b []py.Dict) (pair []int, after map[int][]int) {
 	i, j := 0, 0
 	gap := func(ui, uj int) {
 		used := map[int]bool{}
-		wants := []func(x, y py.Dict) bool{
-			func(x, y py.Dict) bool { return Str(x, "t") == Str(y, "t") && Str(x, "in") == Str(y, "in") },
-			func(x, y py.Dict) bool { return Str(x, "t") == Str(y, "t") && label(x) == label(y) },
+		wants := []func(x, y jsonval.Dict) bool{
+			func(x, y jsonval.Dict) bool { return Str(x, "t") == Str(y, "t") && Str(x, "in") == Str(y, "in") },
+			func(x, y jsonval.Dict) bool { return Str(x, "t") == Str(y, "t") && label(x) == label(y) },
 		}
 		for _, want := range wants {
 			from := i
@@ -146,7 +146,7 @@ func logicAlign(a, b []py.Dict) (pair []int, after map[int][]int) {
 }
 
 // ownChanged is whether a node's own fields changed, apart from the nodes under it and its line.
-func ownChanged(a, b py.Dict) bool {
+func ownChanged(a, b jsonval.Dict) bool {
 	for _, f := range logicFields {
 		if !sameJSON(a.Value(f), b.Value(f)) {
 			return true
@@ -156,7 +156,7 @@ func ownChanged(a, b py.Dict) bool {
 }
 
 // branchKeys are the guards of a node's branches, in order.
-func branchKeys(n py.Dict) []string {
+func branchKeys(n jsonval.Dict) []string {
 	var out []string
 	for _, b := range Dicts(asList(n.Value("br"))) {
 		out = append(out, Str(b, "g")+"\x1f"+JSON(b.Value("v")))
@@ -165,7 +165,7 @@ func branchKeys(n py.Dict) []string {
 }
 
 // branchesChanged is whether the branches of a node came, went, changed their guard or their order.
-func branchesChanged(a, b py.Dict) bool {
+func branchesChanged(a, b jsonval.Dict) bool {
 	return strings.Join(branchKeys(a), "\x1e") != strings.Join(branchKeys(b), "\x1e")
 }
 
@@ -173,8 +173,8 @@ func branchesChanged(a, b py.Dict) bool {
 // whose branches changed, touches every node under it too.
 func LogicTouches(before, after any) map[string]LogicTouch {
 	out := map[string]LogicTouch{}
-	nodes := func(v any) []py.Dict {
-		if d, _ := v.(py.Dict); d != nil {
+	nodes := func(v any) []jsonval.Dict {
+		if d, _ := v.(jsonval.Dict); d != nil {
 			return validNodes(d.Value("nodes"))
 		}
 		return nil
@@ -183,7 +183,7 @@ func LogicTouches(before, after any) map[string]LogicTouch {
 	return out
 }
 
-func touchAll(path string, n py.Dict, what string, out map[string]LogicTouch, gives ...string) {
+func touchAll(path string, n jsonval.Dict, what string, out map[string]LogicTouch, gives ...string) {
 	g := what
 	if len(gives) > 0 {
 		g = gives[0]
@@ -191,7 +191,7 @@ func touchAll(path string, n py.Dict, what string, out map[string]LogicTouch, gi
 	touch := LogicTouch{Key: path, Label: nodeLabel(n), Steps: nodeSteps(n), What: what, node: n, gives: g}
 	out[path] = touch
 	// the places inside the node too: an addition the other side makes in it meets this change
-	lists := map[string][]py.Dict{path + "/do": validNodes(n.Value("do"))}
+	lists := map[string][]jsonval.Dict{path + "/do": validNodes(n.Value("do"))}
 	for bi, br := range Dicts(asList(n.Value("br"))) {
 		lists[path+"/br"+strconv.Itoa(bi)] = validNodes(br.Value("do"))
 	}
@@ -212,8 +212,8 @@ func touchAll(path string, n py.Dict, what string, out map[string]LogicTouch, gi
 func givesOf(v any) string { return JSON(withoutLines(v)) }
 
 // ownOf is a node's own fields, without the nodes under it.
-func ownOf(n py.Dict) py.Dict {
-	out := py.NewDict()
+func ownOf(n jsonval.Dict) jsonval.Dict {
+	out := jsonval.NewDict()
 	for _, k := range n.Keys() {
 		if k != "do" && k != "br" {
 			out.Set(k, n.Value(k))
@@ -222,7 +222,7 @@ func ownOf(n py.Dict) py.Dict {
 	return out
 }
 
-func touchList(parent string, owner py.Dict, a, b []py.Dict, out map[string]LogicTouch) {
+func touchList(parent string, owner jsonval.Dict, a, b []jsonval.Dict, out map[string]LogicTouch) {
 	paths := logicPath(parent, a)
 	pair, after := logicAlign(a, b)
 	for anchor, news := range after {
@@ -287,8 +287,8 @@ func sortTouches(list []LogicTouch) {
 // withoutLines is a logic with the lines and files of its nodes taken out, to compare two logics by what they say.
 func withoutLines(v any) any {
 	switch x := v.(type) {
-	case py.Dict:
-		out := py.NewDict()
+	case jsonval.Dict:
+		out := jsonval.NewDict()
 		for _, k := range x.Keys() {
 			if k == "line" || k == "file" {
 				continue
@@ -329,14 +329,14 @@ func MergeLogic(base, ours, theirs any) (any, []LogicTouch) {
 	if len(conflicts) > 0 {
 		return nil, conflicts
 	}
-	b, _ := base.(py.Dict)
-	o, _ := ours.(py.Dict)
-	t, _ := theirs.(py.Dict)
+	b, _ := base.(jsonval.Dict)
+	o, _ := ours.(jsonval.Dict)
+	t, _ := theirs.(jsonval.Dict)
 	if b == nil || o == nil || t == nil {
 		// a scenario one side gives logic first and the other changes: nothing to lay over each other
 		return nil, []LogicTouch{{Key: "/", Label: "", What: "changed"}}
 	}
-	out := ojson.Clone(t).(py.Dict)
+	out := ojson.Clone(t).(jsonval.Dict)
 	out.Set("nodes", mergeList(validNodes(b.Value("nodes")), validNodes(o.Value("nodes")), validNodes(t.Value("nodes"))))
 	// the lanes of both: those ours added stay
 	lanes := asList(ojson.Clone(t.Value("lanes")))
@@ -356,7 +356,7 @@ func MergeLogic(base, ours, theirs any) (any, []LogicTouch) {
 }
 
 // mergeList merges two changes of a list of nodes that touch different places (LogicTouches found no conflict).
-func mergeList(base, ours, theirs []py.Dict) []any {
+func mergeList(base, ours, theirs []jsonval.Dict) []any {
 	po, ao := logicAlign(base, ours)
 	pt, at := logicAlign(base, theirs)
 	out := []any{}
@@ -389,14 +389,14 @@ func mergeList(base, ours, theirs []py.Dict) []any {
 
 // mergeNode merges one node both changes keep: its own fields from the side that changed them (theirs, with its line,
 // when neither did), the nodes under it merged in turn.
-func mergeNode(base, ours, theirs py.Dict) py.Dict {
+func mergeNode(base, ours, theirs jsonval.Dict) jsonval.Dict {
 	if branchesChanged(base, ours) {
-		return ojson.Clone(ours).(py.Dict)
+		return ojson.Clone(ours).(jsonval.Dict)
 	}
 	if branchesChanged(base, theirs) {
-		return ojson.Clone(theirs).(py.Dict)
+		return ojson.Clone(theirs).(jsonval.Dict)
 	}
-	out := ojson.Clone(theirs).(py.Dict)
+	out := ojson.Clone(theirs).(jsonval.Dict)
 	if ownChanged(base, ours) {
 		for _, f := range append(append([]string{}, logicFields...), "line", "file") {
 			if v, ok := ours.Get(f); ok {
@@ -413,7 +413,7 @@ func mergeNode(base, ours, theirs py.Dict) py.Dict {
 		ob, tb := Dicts(asList(ours.Value("br"))), Dicts(asList(theirs.Value("br")))
 		list := []any{}
 		for i, b := range br {
-			x := ojson.Clone(tb[i]).(py.Dict)
+			x := ojson.Clone(tb[i]).(jsonval.Dict)
 			x.Set("do", mergeList(validNodes(b.Value("do")), validNodes(ob[i].Value("do")), validNodes(tb[i].Value("do"))))
 			list = append(list, x)
 		}

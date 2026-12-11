@@ -13,8 +13,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 func openDemo(t *testing.T) context.Context {
@@ -25,7 +25,7 @@ func openDemo(t *testing.T) context.Context {
 }
 
 // changeProject edits the stored document of the demo project directly, as an owner's earlier actions would have.
-func changeProject(t *testing.T, ctx context.Context, fn func(data py.Dict)) {
+func changeProject(t *testing.T, ctx context.Context, fn func(data jsonval.Dict)) {
 	t.Helper()
 	err := Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, "orders")
@@ -42,8 +42,8 @@ func changeProject(t *testing.T, ctx context.Context, fn func(data py.Dict)) {
 
 func setOptions(t *testing.T, ctx context.Context, pairs ...any) {
 	t.Helper()
-	changeProject(t, ctx, func(data py.Dict) {
-		board := py.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil)
+	changeProject(t, ctx, func(data jsonval.Dict) {
+		board := jsonval.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil)
 		for i := 0; i+1 < len(pairs); i += 2 {
 			board.Set(pairs[i].(string), pairs[i+1])
 		}
@@ -53,12 +53,12 @@ func setOptions(t *testing.T, ctx context.Context, pairs ...any) {
 
 func setStatus(t *testing.T, ctx context.Context, taskID, status string) {
 	t.Helper()
-	changeProject(t, ctx, func(data py.Dict) {
+	changeProject(t, ctx, func(data jsonval.Dict) {
 		Item(Index(List(data, "tasks")), taskID).Set("status", status)
 	})
 }
 
-func storedTask(t *testing.T, ctx context.Context, taskID string) py.Dict {
+func storedTask(t *testing.T, ctx context.Context, taskID string) jsonval.Dict {
 	t.Helper()
 	data, err := MapData(ctx, "orders")
 	if err != nil {
@@ -114,11 +114,11 @@ func TestTaskStatusOrderListsEveryStatusOnce(t *testing.T) {
 
 func TestTaskKeyComesFromTheBoardOrTheProjectID(t *testing.T) {
 	for id, want := range map[string]string{"orders": "ORD", "a1": "A1", "x-y.z": "XYZ", "1abc": "T", "_-": "T", "ab": "AB"} {
-		if got := TaskKey(py.NewDict("id", id)); got != want {
+		if got := TaskKey(jsonval.NewDict("id", id)); got != want {
 			t.Errorf("TaskKey of %q is %q, want %q", id, got, want)
 		}
 	}
-	data := py.NewDict("id", "orders", "board", py.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil, "key", "SHOP"))
+	data := jsonval.NewDict("id", "orders", "board", jsonval.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil, "key", "SHOP"))
 	if got := TaskKey(data); got != "SHOP" {
 		t.Fatalf("TaskKey with a key on the board is %q", got)
 	}
@@ -127,10 +127,10 @@ func TestTaskKeyComesFromTheBoardOrTheProjectID(t *testing.T) {
 func TestNumberTaskSeedsTheCounterOnlyFromOldBoardIDs(t *testing.T) {
 	// The old board gave T-<n>; agents choose any ID, and gh-4521 or fix-20261206 must not push the numbers into the
 	// thousands. The counter starts from the highest T-<n> in the tasks, the trash or the history.
-	data := py.NewDict("id", "orders",
-		"tasks", []any{py.NewDict("id", "gh-4521"), py.NewDict("id", "fix-20261206"), py.NewDict("id", "t-retry")},
-		"trash", []any{py.NewDict("id", "T-7")},
-		"history", []any{py.NewDict("event", "task_created", "task_id", "pr-1234")})
+	data := jsonval.NewDict("id", "orders",
+		"tasks", []any{jsonval.NewDict("id", "gh-4521"), jsonval.NewDict("id", "fix-20261206"), jsonval.NewDict("id", "t-retry")},
+		"trash", []any{jsonval.NewDict("id", "T-7")},
+		"history", []any{jsonval.NewDict("event", "task_created", "task_id", "pr-1234")})
 	if got := NumberTask(data); got != "ORD-8" {
 		t.Fatalf("after T-7 in the trash the next ID is %q", got)
 	}
@@ -143,8 +143,8 @@ func TestNumberTaskSeedsTheCounterOnlyFromOldBoardIDs(t *testing.T) {
 	if got := ojson.DumpsCompact(BoardSettings(data)); got != `{"wip":{},"wip_per_owner":null}` {
 		t.Fatalf("the board settings leave the counter out: %s", got)
 	}
-	empty := py.NewDict("id", "orders", "tasks", []any{py.NewDict("id", "gh-4521")},
-		"history", []any{py.NewDict("event", "task_created", "task_id", "T-x")})
+	empty := jsonval.NewDict("id", "orders", "tasks", []any{jsonval.NewDict("id", "gh-4521")},
+		"history", []any{jsonval.NewDict("event", "task_created", "task_id", "T-x")})
 	if got := NumberTask(empty); got != "ORD-1" {
 		t.Fatalf("without an old board ID the count starts at 1, got %q", got)
 	}
@@ -153,26 +153,26 @@ func TestNumberTaskSeedsTheCounterOnlyFromOldBoardIDs(t *testing.T) {
 func TestNumberTaskSkipsTakenIDsWithoutCountingFromThem(t *testing.T) {
 	// An agent took ORD-3, and a map element has ORD-5; the interface names new nodes n-<8 hex digits>, which are
 	// sometimes all digits. The app skips a taken ID and never counts from one.
-	data := py.NewDict("id", "orders", "tasks", []any{py.NewDict("id", "ORD-3")},
-		"nodes", []any{py.NewDict("id", "n-12345678"), py.NewDict("id", "ORD-5")},
-		"edges", []any{py.NewDict("id", "e-87654321")})
+	data := jsonval.NewDict("id", "orders", "tasks", []any{jsonval.NewDict("id", "ORD-3")},
+		"nodes", []any{jsonval.NewDict("id", "n-12345678"), jsonval.NewDict("id", "ORD-5")},
+		"edges", []any{jsonval.NewDict("id", "e-87654321")})
 	var got []string
 	for range 4 {
 		id := NumberTask(data)
-		data.Set("tasks", append(List(data, "tasks"), py.NewDict("id", id)))
+		data.Set("tasks", append(List(data, "tasks"), jsonval.NewDict("id", id)))
 		got = append(got, id)
 	}
 	if strings.Join(got, ",") != "ORD-1,ORD-2,ORD-4,ORD-6" {
 		t.Fatalf("the app gave %v", got)
 	}
-	if n := Get(data.Value("board").(py.Dict), "last_number"); n != int64(6) {
+	if n := Get(data.Value("board").(jsonval.Dict), "last_number"); n != int64(6) {
 		t.Fatalf("the counter is %v", n)
 	}
 }
 
 func TestNumberTaskGoesOnFromTheCounterWhateverTheKey(t *testing.T) {
-	data := py.NewDict("id", "orders", "board", py.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil, "key", "SHOP",
-		"last_number", int64(8)), "tasks", []any{py.NewDict("id", "T-20")})
+	data := jsonval.NewDict("id", "orders", "board", jsonval.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil, "key", "SHOP",
+		"last_number", int64(8)), "tasks", []any{jsonval.NewDict("id", "T-20")})
 	if got := NumberTask(data); got != "SHOP-9" {
 		t.Fatalf("a set counter is never seeded again, got %q", got)
 	}
@@ -198,11 +198,11 @@ func TestAnIDAnAgentChoosesNeverMovesTheCount(t *testing.T) {
 }
 
 func TestBoardSettingsOfAnOldDocumentAreUnchanged(t *testing.T) {
-	got := BoardSettings(py.NewDict("id", "orders"))
+	got := BoardSettings(jsonval.NewDict("id", "orders"))
 	if ojson.DumpsCompact(got) != `{"wip":{},"wip_per_owner":null}` {
 		t.Fatalf("board settings without a board: %s", ojson.DumpsCompact(got))
 	}
-	data := py.NewDict("board", py.NewDict("wip", py.NewDict("todo", int64(3)), "wip_per_owner", int64(2),
+	data := jsonval.NewDict("board", jsonval.NewDict("wip", jsonval.NewDict("todo", int64(3)), "wip_per_owner", int64(2),
 		"triage", true, "key", "SHOP", "free_tasks", true))
 	if got := ojson.DumpsCompact(BoardSettings(data)); got !=
 		`{"wip":{"todo":3},"wip_per_owner":2,"key":"SHOP","free_tasks":true,"triage":true}` {
@@ -272,7 +272,7 @@ func TestOnlyASubtaskOfTheCreatorsOwnOpenWorkSkipsTriage(t *testing.T) {
 	setOptions(t, ctx, "triage", true)
 	// The demo's t-auth is in progress and t-ship blocked, assigned to Codex and Marek; t-copy waits in review with
 	// Claude; t-retry is in todo without an assignee.
-	changeProject(t, ctx, func(data py.Dict) {
+	changeProject(t, ctx, func(data jsonval.Dict) {
 		tasks := Index(List(data, "tasks"))
 		Item(tasks, "t-cart").Set("owner", "Codex") // done
 		Item(tasks, "t-retry").Set("status", "triage").Set("owner", "Codex")
@@ -299,7 +299,7 @@ func TestOnlyASubtaskOfTheCreatorsOwnOpenWorkSkipsTriage(t *testing.T) {
 			t.Fatalf("a subtask under %s: status %v, want %s", c.why, sub.Value("status"), c.want)
 		}
 	}
-	changeProject(t, ctx, func(data py.Dict) {
+	changeProject(t, ctx, func(data jsonval.Dict) {
 		Item(Index(List(data, "tasks")), "t-retry").Set("status", "todo").Set("owner", nil)
 	})
 	sub := must(CreateTask(ctx, "orders", "sub-nobody", "Part", "Codex", NewTask{Parent: "t-retry"}))(t)
@@ -397,12 +397,12 @@ func TestListWorkFiltersByCycleAndMilestone(t *testing.T) {
 	ctx := openDemo(t)
 	today := time.Now()
 	day := func(offset int) string { return today.AddDate(0, 0, offset).Format("2006-01-02") }
-	changeProject(t, ctx, func(data py.Dict) {
+	changeProject(t, ctx, func(data jsonval.Dict) {
 		data.Set("cycles", []any{
-			py.NewDict("id", "cy-past0001", "number", int64(1), "start", day(-20), "end", day(-6)),
-			py.NewDict("id", "cy-now00002", "number", int64(2), "start", day(-5), "end", day(5)),
+			jsonval.NewDict("id", "cy-past0001", "number", int64(1), "start", day(-20), "end", day(-6)),
+			jsonval.NewDict("id", "cy-now00002", "number", int64(2), "start", day(-5), "end", day(5)),
 		})
-		data.Set("milestones", []any{py.NewDict("id", "ms-beta0001", "name", "Beta")})
+		data.Set("milestones", []any{jsonval.NewDict("id", "ms-beta0001", "name", "Beta")})
 		tasks := Index(List(data, "tasks"))
 		Item(tasks, "t-retry").Set("cycle", "cy-past0001")
 		Item(tasks, "t-auth").Set("cycle", "cy-now00002").Set("milestone", "ms-beta0001")
@@ -432,7 +432,7 @@ func TestListWorkFiltersByCycleAndMilestone(t *testing.T) {
 	wantError(t, err, apperr.Invalid, "Iteration cy-missing1 not found.")
 	_, err = FilterWork(ctx, "orders", WorkFilter{Milestone: "ms-missing1"})
 	wantError(t, err, apperr.Invalid, "Milestone ms-missing1 not found.")
-	changeProject(t, ctx, func(data py.Dict) { data.Delete("cycles") })
+	changeProject(t, ctx, func(data jsonval.Dict) { data.Delete("cycles") })
 	if got := must(FilterWork(ctx, "orders", WorkFilter{Cycle: "current"}))(t); len(got) != 0 {
 		t.Fatalf("without a current cycle list_work lists %s", ids(got))
 	}
@@ -441,7 +441,7 @@ func TestListWorkFiltersByCycleAndMilestone(t *testing.T) {
 func TestAnAgentCannotTakeOrMoveTasksTheOwnerHasNotPlanned(t *testing.T) {
 	ctx := openDemo(t)
 	for _, status := range []string{"triage", "backlog", "canceled"} {
-		changeProject(t, ctx, func(data py.Dict) {
+		changeProject(t, ctx, func(data jsonval.Dict) {
 			task := Item(Index(List(data, "tasks")), "t-retry")
 			task.Set("status", status)
 			task.Set("owner", nil)
@@ -449,7 +449,7 @@ func TestAnAgentCannotTakeOrMoveTasksTheOwnerHasNotPlanned(t *testing.T) {
 		_, err := ClaimTask(ctx, "orders", "t-retry", "Codex")
 		wantError(t, err, apperr.Conflict, "The task is not available to claim.")
 
-		changeProject(t, ctx, func(data py.Dict) { Item(Index(List(data, "tasks")), "t-retry").Set("owner", "Codex") })
+		changeProject(t, ctx, func(data jsonval.Dict) { Item(Index(List(data, "tasks")), "t-retry").Set("owner", "Codex") })
 		for _, target := range []any{"todo", "in_progress", "blocked", nil} {
 			_, err := UpdateTask(ctx, "orders", "t-retry", "Codex", target, "On it.")
 			if status == "canceled" {
@@ -479,7 +479,7 @@ func TestRecordResultSaysWhyATaskTakesNoResult(t *testing.T) {
 		"done":     "A person has already accepted the result of this task.",
 		"todo":     "Claim the task before you submit a result.",
 	} {
-		changeProject(t, ctx, func(data py.Dict) {
+		changeProject(t, ctx, func(data jsonval.Dict) {
 			Item(Index(List(data, "tasks")), "t-retry").Set("status", status).Set("owner", "Codex")
 		})
 		_, err := RecordResult(ctx, "orders", "t-retry", "Codex", "Done.", "r-"+status, nil, nil)
@@ -503,20 +503,20 @@ func TestPrerequisitesCountACanceledTaskAsFinished(t *testing.T) {
 
 func TestMapChangesLeaveClosedAndFreeTasksWithoutAnchors(t *testing.T) {
 	ctx := openDemo(t)
-	document := func(status string, free bool) py.Dict {
-		data := py.NewDict("id", "orders", "nodes", []any{
-			py.NewDict("id", "a", "label", "A", "type", "action", "x", int64(0), "y", int64(0)),
-			py.NewDict("id", "b", "label", "B", "type", "action", "x", int64(0), "y", int64(0))},
-			"edges", []any{}, "tasks", []any{py.NewDict("id", "t1", "label", "T", "status", status, "anchors", []any{"a"})})
+	document := func(status string, free bool) jsonval.Dict {
+		data := jsonval.NewDict("id", "orders", "nodes", []any{
+			jsonval.NewDict("id", "a", "label", "A", "type", "action", "x", int64(0), "y", int64(0)),
+			jsonval.NewDict("id", "b", "label", "B", "type", "action", "x", int64(0), "y", int64(0))},
+			"edges", []any{}, "tasks", []any{jsonval.NewDict("id", "t1", "label", "T", "status", status, "anchors", []any{"a"})})
 		if free {
-			data.Set("board", py.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil, "free_tasks", true))
+			data.Set("board", jsonval.NewDict("wip", ojson.NewObject(), "wip_per_owner", nil, "free_tasks", true))
 		}
 		return data
 	}
-	remove := []any{py.NewDict("kind", "node", "id", "a", "op", "remove")}
+	remove := []any{jsonval.NewDict("kind", "node", "id", "a", "op", "remove")}
 	_, err := Apply(ctx, document("todo", false), remove)
 	wantError(t, err, apperr.Invalid, "Tasks t1 would lose their System element.")
-	for _, data := range []py.Dict{document("canceled", false), document("done", false), document("todo", true)} {
+	for _, data := range []jsonval.Dict{document("canceled", false), document("done", false), document("todo", true)} {
 		if _, err := Apply(ctx, data, remove); err != nil {
 			t.Fatalf("status %v: %v", Item(Index(List(data, "tasks")), "t1").Value("status"), err)
 		}

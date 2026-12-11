@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The approved plans of open tasks stand in the System one on another: the plan of a task approved second was made
@@ -19,7 +19,7 @@ import (
 // code with the plans under it), the conflicts with that (then it is left out), whether it moved (it stood on
 // something else), and the logic after it.
 type PlanFold struct {
-	Proposal  py.Dict
+	Proposal  jsonval.Dict
 	On        any
 	Before    any
 	After     any
@@ -32,21 +32,21 @@ type PlanFold struct {
 // FoldPlans lays the plans of a scenario on its code, the newest plan of each task, oldest first. pinned is newest
 // first, as Proposals lists them. The answer is the logic with every plan that fits, and each plan's fold. A plan of
 // a task whose code is main's code now (landed: its branch is merged) is neither laid nor held: main has it.
-func FoldPlans(code any, pinned []py.Dict, scenario string, landed func(task string) bool) (any, []PlanFold) {
-	var plans []py.Dict
+func FoldPlans(code any, pinned []jsonval.Dict, scenario string, landed func(task string) bool) (any, []PlanFold) {
+	var plans []jsonval.Dict
 	seen := map[string]bool{}
 	for _, d := range pinned {
-		task := py.Str(d.Value("task_id"))
+		task := jsonval.Str(d.Value("task_id"))
 		if _, ok := PlanLogic(d, scenario); !ok || seen[task] {
 			continue
 		}
 		seen[task] = true
-		plans = append([]py.Dict{d}, plans...)
+		plans = append([]jsonval.Dict{d}, plans...)
 	}
 	cur := ojson.Clone(code)
 	var out []PlanFold
 	for _, d := range plans {
-		if landed != nil && landed(py.Str(d.Value("task_id"))) {
+		if landed != nil && landed(jsonval.Str(d.Value("task_id"))) {
 			out = append(out, PlanFold{Proposal: d, Landed: true})
 			continue
 		}
@@ -69,7 +69,7 @@ var branchList = regexp.MustCompile(`/br[0-9]+$`)
 // pathsOnto maps the paths of the nodes of a logic (b) to the paths of the same nodes in another logic (a), as
 // logicAlign lays them over each other. A node b has and a does not maps to the place a new node takes in a: the
 // anchor of an addition ("<path>/+", or "<list>/^" at the start of a list), with all the nodes under it.
-func pathsOnto(parentA, parentB string, a, b []py.Dict, same, added map[string]string, nodes map[string]py.Dict) {
+func pathsOnto(parentA, parentB string, a, b []jsonval.Dict, same, added map[string]string, nodes map[string]jsonval.Dict) {
 	pathsA, pathsB := logicPath(parentA, a), logicPath(parentB, b)
 	pair, after := logicAlign(a, b)
 	for i, j := range pair {
@@ -107,13 +107,13 @@ func TouchesOnto(onto, before, after any) map[string]LogicTouch {
 	if onto == nil || before == nil || SameLogic(onto, before) {
 		return touches
 	}
-	nodes := func(v any) []py.Dict {
-		if d, _ := v.(py.Dict); d != nil {
+	nodes := func(v any) []jsonval.Dict {
+		if d, _ := v.(jsonval.Dict); d != nil {
 			return validNodes(d.Value("nodes"))
 		}
 		return nil
 	}
-	same, added, named := map[string]string{}, map[string]string{}, map[string]py.Dict{}
+	same, added, named := map[string]string{}, map[string]string{}, map[string]jsonval.Dict{}
 	pathsOnto("", "", nodes(onto), nodes(before), same, added, named)
 	node := func(p string) (string, bool) {
 		if m, ok := same[p]; ok {
@@ -177,12 +177,12 @@ func TouchesOnto(onto, before, after any) map[string]LogicTouch {
 
 // CodeLanded is whether main's code now holds every change the newest logic of a task's branch makes in a scenario,
 // counted from the main the branch started from: the branch is merged, and main's change in its steps is the task's.
-func CodeLanded(ctx context.Context, data py.Dict, all []any, task, scenario string, code any) bool {
+func CodeLanded(ctx context.Context, data jsonval.Dict, all []any, task, scenario string, code any) bool {
 	if code == nil {
 		return false
 	}
 	for _, p := range Dicts(all) {
-		if !liveCode(ctx, data, p) || py.Str(p.Value("task_id")) != task {
+		if !liveCode(ctx, data, p) || jsonval.Str(p.Value("task_id")) != task {
 			continue
 		}
 		after, ok := PlanLogic(p, scenario)
@@ -190,7 +190,7 @@ func CodeLanded(ctx context.Context, data py.Dict, all []any, task, scenario str
 			return false
 		}
 		base := PlanBefore(p, scenario)
-		if b, _ := p.Value("logic_base").(py.Dict); b != nil {
+		if b, _ := p.Value("logic_base").(jsonval.Dict); b != nil {
 			if v, has := b.Get(scenario); has && v != nil {
 				base = v
 			}

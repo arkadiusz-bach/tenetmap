@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -23,8 +23,8 @@ func fixToday(t *testing.T, day string) {
 }
 
 // planned is the answer of a planning call that must succeed: planned(team.SaveCycle(...))(t).
-func planned(value py.Dict, err error) func(t *testing.T) py.Dict {
-	return func(t *testing.T) py.Dict {
+func planned(value jsonval.Dict, err error) func(t *testing.T) jsonval.Dict {
+	return func(t *testing.T) jsonval.Dict {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
@@ -38,7 +38,7 @@ func TestTheToolDescriptionsPointAgentsAtThePlan(t *testing.T) {
 		"get_inbox": "plan tells what the project works towards now: its current iteration, next milestone and latest status update.",
 		"list_work": `cycle: "current" lists the current iteration's tasks.`,
 	} {
-		if description := py.Str(byName[name].Value("description")); !strings.HasSuffix(description, " "+sentence) {
+		if description := jsonval.Str(byName[name].Value("description")); !strings.HasSuffix(description, " "+sentence) {
 			t.Errorf("%s does not end with %q: %s", name, sentence, description)
 		}
 		if words := len(strings.Fields(sentence)); words >= 25 {
@@ -54,23 +54,23 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := ojson.Dumps(py.NewDict("items", items, "instructions", inbox.WorkQueue), -1)
+	before := ojson.Dumps(jsonval.NewDict("items", items, "instructions", inbox.WorkQueue), -1)
 	if text, _ := tool(t, ctx, "Codex", "get_inbox"); text != before {
 		t.Fatalf("without a plan get_inbox changed:\n%s", text)
 	}
 	// An about card without a summary is no plan either.
-	planned(team.SaveAbout(ctx, "orders", owner, py.NewDict("status", "started")))(t)
+	planned(team.SaveAbout(ctx, "orders", owner, jsonval.NewDict("status", "started")))(t)
 	if text, _ := tool(t, ctx, "Codex", "get_inbox"); text != before {
 		t.Fatalf("an about card without a summary changed get_inbox:\n%s", text)
 	}
 
-	planned(team.SaveAbout(ctx, "orders", owner, py.NewDict("summary", "Orders and payments")))(t)
-	cycle := planned(team.SaveCycle(ctx, "orders", owner, py.NewDict("name", "Payments hardening",
+	planned(team.SaveAbout(ctx, "orders", owner, jsonval.NewDict("summary", "Orders and payments")))(t)
+	cycle := planned(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("name", "Payments hardening",
 		"start", "2026-11-30", "end", "2026-12-13")))(t)
-	milestone := planned(team.SaveMilestone(ctx, "orders", owner, py.NewDict("name", "Payments MVP",
+	milestone := planned(team.SaveMilestone(ctx, "orders", owner, jsonval.NewDict("name", "Payments MVP",
 		"target", "2026-12-15")))(t)
 	for _, id := range []string{"t-retry", "t-cart"} {
-		planned(team.EditTask(ctx, "orders", id, owner, py.NewDict("cycle", cycle.Value("id"),
+		planned(team.EditTask(ctx, "orders", id, owner, jsonval.NewDict("cycle", cycle.Value("id"),
 			"milestone", milestone.Value("id")), nil))(t)
 	}
 	update := planned(team.PostUpdate(ctx, "orders", owner, "at_risk", "The payment provider changed its retry rules."))(t)
@@ -80,12 +80,12 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 		t.Fatalf("keys of get_inbox: %s", got)
 	}
 	want := `{"summary":"Orders and payments",` +
-		`"current_cycle":{"id":"` + py.Str(cycle.Value("id")) + `","number":1,"name":"Payments hardening",` +
+		`"current_cycle":{"id":"` + jsonval.Str(cycle.Value("id")) + `","number":1,"name":"Payments hardening",` +
 		`"start":"2026-11-30","end":"2026-12-13","days_left":7,"open":1,"done":1},` +
-		`"next_milestone":{"id":"` + py.Str(milestone.Value("id")) + `","name":"Payments MVP","target":"2026-12-15",` +
+		`"next_milestone":{"id":"` + jsonval.Str(milestone.Value("id")) + `","name":"Payments MVP","target":"2026-12-15",` +
 		`"open":1,"done":1},` +
 		`"latest_update":{"health":"at_risk","text":"The payment provider changed its retry rules.",` +
-		`"author":"Local reviewer","time":"` + py.Str(update.Value("time")) + `"}}`
+		`"author":"Local reviewer","time":"` + jsonval.Str(update.Value("time")) + `"}}`
 	if got := ojson.DumpsCompact(inboxAnswer.Value("plan")); got != want {
 		t.Fatalf("plan:\n%s\nwant\n%s", got, want)
 	}
@@ -93,10 +93,10 @@ func TestGetInboxCarriesThePlanOnlyWhenThereIsOne(t *testing.T) {
 
 func TestGetTaskAndClaimTaskShowWhereTheTaskStandsInThePlan(t *testing.T) {
 	ctx := openDemo(t)
-	cycle := planned(team.SaveCycle(ctx, "orders", owner, py.NewDict("name", "Polish", "start", "2026-11-30",
+	cycle := planned(team.SaveCycle(ctx, "orders", owner, jsonval.NewDict("name", "Polish", "start", "2026-11-30",
 		"end", "2026-12-13")))(t)
-	milestone := planned(team.SaveMilestone(ctx, "orders", owner, py.NewDict("name", "Beta")))(t)
-	planned(team.EditTask(ctx, "orders", "t-retry", owner, py.NewDict("cycle", cycle.Value("id"),
+	milestone := planned(team.SaveMilestone(ctx, "orders", owner, jsonval.NewDict("name", "Beta")))(t)
+	planned(team.EditTask(ctx, "orders", "t-retry", owner, jsonval.NewDict("cycle", cycle.Value("id"),
 		"milestone", milestone.Value("id")), nil))(t)
 	// A milestone deleted by hand (an edited import) leaves its ID on t-auth; DeleteMilestone would take it off.
 	err := store.Transaction(ctx, true, func(tx *store.Tx) error {
@@ -110,8 +110,8 @@ func TestGetTaskAndClaimTaskShowWhereTheTaskStandsInThePlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCycle := `{"id":"` + py.Str(cycle.Value("id")) + `","number":1,"name":"Polish","start":"2026-11-30","end":"2026-12-13"}`
-	wantPlan := `{"cycle":` + wantCycle + `,"milestone":{"id":"` + py.Str(milestone.Value("id")) + `","name":"Beta"}}`
+	wantCycle := `{"id":"` + jsonval.Str(cycle.Value("id")) + `","number":1,"name":"Polish","start":"2026-11-30","end":"2026-12-13"}`
+	wantPlan := `{"cycle":` + wantCycle + `,"milestone":{"id":"` + jsonval.Str(milestone.Value("id")) + `","name":"Beta"}}`
 
 	got := answer(t, ctx, "Codex", "get_task", "task_id", "t-retry")
 	if plan := ojson.DumpsCompact(got.Value("plan")); plan != wantPlan {

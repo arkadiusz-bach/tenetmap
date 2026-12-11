@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // The product functions of the map (productFeatures: the groups and steps of the old map, linked to the System by
@@ -34,12 +34,12 @@ var featureIDCleaner = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
 // functions (the product functions that became steps), groups (the top groups that became scenarios), frames,
 // skipped (a top group with no linked function, with the labels it holds), existing (scenario ids already in the
 // model, left alone) and unresolved (functions whose links lead to no element; they took a neighbour's element).
-func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
-	services := map[string]py.Dict{}
+func FeatureScenarios(units jsonval.Dict, features []any) ([]any, jsonval.Dict) {
+	services := map[string]jsonval.Dict{}
 	for _, s := range Dicts(List(units, "services")) {
 		services[Str(s, "id")] = s
 	}
-	functions := map[string]py.Dict{}
+	functions := map[string]jsonval.Dict{}
 	stepFunction := map[string]string{}
 	for _, f := range Dicts(List(units, "functions")) {
 		functions[Str(f, "id")] = f
@@ -113,7 +113,7 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 	}
 
 	type item struct {
-		f        py.Dict
+		f        jsonval.Dict
 		sub      string // the group below the top one it is in, "" for none
 		el       string
 		fns      []string
@@ -121,7 +121,7 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 		resolved bool
 	}
 	type group struct {
-		node  py.Dict
+		node  jsonval.Dict
 		items []*item
 	}
 	var order []string
@@ -136,7 +136,7 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 			parents[p] = true
 		}
 	}
-	report := py.NewDict("functions", int64(0), "groups", int64(0), "frames", int64(0), "skipped", []any{}, "existing", []any{},
+	report := jsonval.NewDict("functions", int64(0), "groups", int64(0), "frames", int64(0), "skipped", []any{}, "existing", []any{},
 		"unresolved", []any{})
 	for _, f := range Dicts(features) {
 		path := List(f, "path")
@@ -155,9 +155,9 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 		case len(path) == 0:
 			top = Str(f, "label") // a linked function at the top: a scenario of its own
 		default:
-			top = py.Str(path[0])
+			top = jsonval.Str(path[0])
 			if len(path) > 1 {
-				sub = py.Str(path[1])
+				sub = jsonval.Str(path[1])
 			}
 		}
 		if len(links) == 0 && parents[Str(f, "id")] {
@@ -198,7 +198,7 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 			for _, it := range g.items {
 				labels = append(labels, Str(it.f, "label"))
 			}
-			report.Set("skipped", append(List(report, "skipped"), py.NewDict("group", key, "functions", labels)))
+			report.Set("skipped", append(List(report, "skipped"), jsonval.NewDict("group", key, "functions", labels)))
 			continue
 		}
 		// A function without an element takes the one before it, or the first one after it.
@@ -245,7 +245,7 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 			} else {
 				d += " Bez powiązania z Systemem: stoi przy elemencie sąsiedniego kroku."
 			}
-			steps = append(steps, py.NewDict("a", it.el, "b", it.el, "k", "self", "l", Str(it.f, "label"), "d", d))
+			steps = append(steps, jsonval.NewDict("a", it.el, "b", it.el, "k", "self", "l", Str(it.f, "label"), "d", d))
 			for _, fn := range it.fns {
 				for _, sc := range runs[fn] {
 					if !contains(also, sc) {
@@ -266,7 +266,7 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 					end++
 				}
 				if it.sub != key {
-					frames = append(frames, py.NewDict("t", "bg", "c", it.sub, "a", i+1, "b", end+1))
+					frames = append(frames, jsonval.NewDict("t", "bg", "c", it.sub, "a", i+1, "b", end+1))
 				}
 			}
 		}
@@ -286,20 +286,20 @@ func FeatureScenarios(units py.Dict, features []any) ([]any, py.Dict) {
 		if allCode {
 			v = "kod"
 		}
-		sc := py.NewDict("id", id, "n", title, "g", FeatureScenarioGroup, "d", d, "v", v, "steps", steps)
+		sc := jsonval.NewDict("id", id, "n", title, "g", FeatureScenarioGroup, "d", d, "v", v, "steps", steps)
 		if len(frames) > 0 {
 			sc.Set("frames", frames)
 		}
 		out = append(out, sc)
-		report.Set("groups", py.IntOr(report.Value("groups"), 0)+1)
-		report.Set("functions", py.IntOr(report.Value("functions"), 0)+int64(len(g.items)))
-		report.Set("frames", py.IntOr(report.Value("frames"), 0)+int64(len(frames)))
+		report.Set("groups", jsonval.IntOr(report.Value("groups"), 0)+1)
+		report.Set("functions", jsonval.IntOr(report.Value("functions"), 0)+int64(len(g.items)))
+		report.Set("frames", jsonval.IntOr(report.Value("frames"), 0)+int64(len(frames)))
 	}
 	return out, report
 }
 
 // partOf is the service, or its part whose file holds one of the files of a function's ref ("a.go:Sym; b.go").
-func partOf(service py.Dict, ref string) string {
+func partOf(service jsonval.Dict, ref string) string {
 	id := Str(service, "id")
 	for _, entry := range strings.Split(ref, ";") {
 		file, _, _ := strings.Cut(strings.TrimSpace(entry), ":")
@@ -321,7 +321,7 @@ func partOf(service py.Dict, ref string) string {
 // accepts the change at once as a draft of the actor, so the history keeps it. dryRun answers the report and the
 // scenarios without writing. A project without product functions, or whose scenarios are there already, is left as
 // it is.
-func MigrateFeatures(ctx context.Context, projectID, actor string, dryRun bool) (py.Dict, error) {
+func MigrateFeatures(ctx context.Context, projectID, actor string, dryRun bool) (jsonval.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err

@@ -9,8 +9,8 @@ import (
 	"unicode"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // checkStopwords carry no meaning for matching rules: Polish and English function words and the verbs people use
@@ -25,7 +25,7 @@ usuń usunąć popraw poprawić napisz sprawdź ustaw zobacz daj niech
 the and or for with of to in on is are be this that it as at by from an please add change make fix remove
 `
 
-var checkStopwords = set(py.Split(checkStopwordsText)...)
+var checkStopwords = set(jsonval.Split(checkStopwordsText)...)
 
 const checkMaxTerms = 80
 
@@ -62,7 +62,7 @@ func wordSpans(text string) []span {
 
 func words(text string) []string {
 	var out []string
-	for _, s := range wordSpans(py.Casefold(text)) {
+	for _, s := range wordSpans(jsonval.Casefold(text)) {
 		out = append(out, s.text)
 	}
 	return out
@@ -71,7 +71,7 @@ func words(text string) []string {
 func contentWords(text string) []string {
 	var out []string
 	for _, w := range words(text) {
-		if !checkStopwords[w] && (py.Len(w) >= 3 || py.IsDigit(w)) {
+		if !checkStopwords[w] && (jsonval.Len(w) >= 3 || jsonval.IsDigit(w)) {
 			out = append(out, w)
 		}
 	}
@@ -91,15 +91,15 @@ func sameWord(a, b string) bool {
 	if a == b {
 		return true
 	}
-	shorter := min(py.Len(a), py.Len(b))
-	if shorter < 4 || py.IsDigit(a) || py.IsDigit(b) {
+	shorter := min(jsonval.Len(a), jsonval.Len(b))
+	if shorter < 4 || jsonval.IsDigit(a) || jsonval.IsDigit(b) {
 		return false
 	}
 	need := 4
 	if shorter > 6 {
 		need = min(shorter-2, 8)
 	}
-	return py.Slice(a, 0, need) == py.Slice(b, 0, need)
+	return jsonval.Slice(a, 0, need) == jsonval.Slice(b, 0, need)
 }
 
 // splitSentences is re.split(r"(?<=[.!?])\s+|\n+", text).
@@ -108,9 +108,9 @@ func splitSentences(text string) []string {
 	var out []string
 	start := 0
 	for i := 0; i < len(runes); {
-		if i > 0 && strings.ContainsRune(".!?", runes[i-1]) && py.IsSpace(runes[i]) {
+		if i > 0 && strings.ContainsRune(".!?", runes[i-1]) && jsonval.IsSpace(runes[i]) {
 			j := i
-			for j < len(runes) && py.IsSpace(runes[j]) {
+			for j < len(runes) && jsonval.IsSpace(runes[j]) {
 				j++
 			}
 			out = append(out, string(runes[start:i]))
@@ -132,12 +132,12 @@ func splitSentences(text string) []string {
 }
 
 // rulePassages are the description sentences and assumption items: the fragments check_change quotes.
-func rulePassages(node py.Dict) []string {
-	texts := splitSentences(py.Str(getOr(node, "description", "")))
+func rulePassages(node jsonval.Dict) []string {
+	texts := splitSentences(jsonval.Str(getOr(node, "description", "")))
 	texts = append(texts, StrList(getOr(node, "assumptions", []any{}))...)
 	var out []string
 	for _, text := range texts {
-		if s := py.Strip(text); s != "" {
+		if s := jsonval.Strip(text); s != "" {
 			out = append(out, s)
 		}
 	}
@@ -164,7 +164,7 @@ func excerpt(text string, terms []string, width int) string {
 	}
 	var found []span
 	for _, m := range wordSpans(text) {
-		w := py.Casefold(m.text)
+		w := jsonval.Casefold(m.text)
 		if checkStopwords[w] {
 			continue
 		}
@@ -193,14 +193,14 @@ func excerpt(text string, terms []string, width int) string {
 	if start > 0 {
 		out = "…"
 	}
-	out += py.Strip(string(runes[start:end]))
+	out += jsonval.Strip(string(runes[start:end]))
 	if end < len(runes) {
 		out += "…"
 	}
 	return out
 }
 
-func snippets(node py.Dict, terms []string, count int) []any {
+func snippets(node jsonval.Dict, terms []string, count int) []any {
 	type ranked struct {
 		hits, order int
 		passage     string
@@ -252,7 +252,7 @@ type CheckArgs struct {
 // it does not judge whether the change complies with them. Scores are divided by the weight of a word found in a
 // single rule, so 1.0 is roughly one rare word and thresholds do not depend on the number of rules. Hooks that run
 // on every prompt raise MinScore and MinTerms to stay quiet when nothing clearly matches.
-func CheckChange(ctx context.Context, projectID string, description any, args CheckArgs) (py.Dict, error) {
+func CheckChange(ctx context.Context, projectID string, description any, args CheckArgs) (jsonval.Dict, error) {
 	text, err := Text(ctx, description, "description", true)
 	if err != nil {
 		return nil, err
@@ -302,7 +302,7 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 	direct := ojson.NewObject()
 	notes := []any{}
 	elementIDs := args.ElementIDs
-	if !py.Truthy(elementIDs) {
+	if !jsonval.Truthy(elementIDs) {
 		elementIDs = []any{}
 	}
 	ids, err := IDs(ctx, elementIDs)
@@ -335,13 +335,13 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 		}
 		for _, itemID := range chain {
 			item := Item(elements, itemID)
-			if py.Truthy(item.Value("assumptions")) && !noted[itemID] {
+			if jsonval.Truthy(item.Value("assumptions")) && !noted[itemID] {
 				noted[itemID] = true
 				label := item.Value("label")
-				if !py.Truthy(label) {
+				if !jsonval.Truthy(label) {
 					label = itemID
 				}
-				notes = append(notes, py.NewDict("id", itemID, "label", label, "assumptions", item.Value("assumptions")))
+				notes = append(notes, jsonval.NewDict("id", itemID, "label", label, "assumptions", item.Value("assumptions")))
 			}
 		}
 	}
@@ -368,7 +368,7 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 			add(b, w, 3)
 		}
 		for _, parent := range paths[key] {
-			for _, w := range contentWords(py.Str(Get(Item(nodes, parent), "label"))) {
+			for _, w := range contentWords(jsonval.Str(Get(Item(nodes, parent), "label"))) {
 				add(b, w, 1)
 			}
 		}
@@ -408,8 +408,8 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 	}
 	stems := map[string][]string{}
 	for _, word := range vocabularyOrder {
-		if py.Len(word) >= 4 && !py.IsDigit(word) {
-			stem := py.Slice(word, 0, 4)
+		if jsonval.Len(word) >= 4 && !jsonval.IsDigit(word) {
+			stem := jsonval.Slice(word, 0, 4)
 			stems[stem] = append(stems[stem], word)
 		}
 	}
@@ -423,12 +423,12 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 	}
 	for _, term := range queryTerms(text) {
 		var ws []string
-		if py.Len(term) < 4 || py.IsDigit(term) {
+		if jsonval.Len(term) < 4 || jsonval.IsDigit(term) {
 			if _, ok := vocabulary[term]; ok {
 				ws = []string{term}
 			}
 		} else {
-			for _, word := range stems[py.Slice(term, 0, 4)] {
+			for _, word := range stems[jsonval.Slice(term, 0, 4)] {
 				if sameWord(term, word) {
 					ws = append(ws, word)
 				}
@@ -507,11 +507,11 @@ func CheckChange(ctx context.Context, projectID string, description any, args Ch
 		if reason == nil {
 			reason = "text"
 		}
-		result = append(result, py.NewDict("id", key, "label", node.Value("label"), "group_id", group, "path", path,
-			"reason", reason, "score", py.Round(scores[key], 2), "matched", terms,
+		result = append(result, jsonval.NewDict("id", key, "label", node.Value("label"), "group_id", group, "path", path,
+			"reason", reason, "score", jsonval.Round(scores[key], 2), "matched", terms,
 			"snippets", snippets(node, StrList(terms), 3)))
 	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "total", len(binding),
+	return jsonval.NewDict("project_id", projectID, "revision", data.Value("revision"), "total", len(binding),
 		"rules", result, "element_assumptions", notes), nil
 }
 
@@ -523,7 +523,7 @@ func pyInt(v any) (int64, bool) {
 		}
 		return 0, true
 	}
-	return py.Int(v)
+	return jsonval.Int(v)
 }
 
 // pyNumber is isinstance(value, (int, float)) with its value.
@@ -534,17 +534,17 @@ func pyNumber(v any) (float64, bool) {
 		}
 		return 0, true
 	}
-	return py.Number(v)
+	return jsonval.Number(v)
 }
 
 // CheckMarkdown renders CheckChange for a hook or a terminal. limit (0: none) caps the text.
-func CheckMarkdown(ctx context.Context, result py.Dict, url string, limit int) string {
+func CheckMarkdown(ctx context.Context, result jsonval.Dict, url string, limit int) string {
 	fetch := baseURL(url)
-	project := py.Str(result.Value("project_id"))
+	project := jsonval.Str(result.Value("project_id"))
 	rules := Dicts(List(result, "rules"))
 	var ids []string
 	for _, rule := range rules {
-		ids = append(ids, py.Str(rule.Value("id")))
+		ids = append(ids, jsonval.Str(rule.Value("id")))
 	}
 	lines := []string{
 		"# " + t(ctx, "Assumptions this change may touch · revision {revision}", i18n.P{"revision": result.Value("revision")}),
@@ -567,10 +567,10 @@ func CheckMarkdown(ctx context.Context, result py.Dict, url string, limit int) s
 		}
 		var parts []string
 		for _, p := range path {
-			parts = append(parts, py.Str(p))
+			parts = append(parts, jsonval.Str(p))
 		}
 		where := strings.Join(parts, " › ")
-		head := "- `" + py.Str(rule.Value("id")) + "` **" + py.Str(rule.Value("label")) + "**"
+		head := "- `" + jsonval.Str(rule.Value("id")) + "` **" + jsonval.Str(rule.Value("label")) + "**"
 		if where != "" {
 			head += " (" + where + ")"
 		}
@@ -585,18 +585,18 @@ func CheckMarkdown(ctx context.Context, result py.Dict, url string, limit int) s
 		}
 		lines = append(lines, head)
 		for _, snippet := range anyList(rule.Value("snippets")) {
-			lines = append(lines, "  > "+py.Str(snippet))
+			lines = append(lines, "  > "+jsonval.Str(snippet))
 		}
 	}
 	for _, item := range notes {
 		lines = append(lines, "- "+t(ctx, "Assumptions of the element {element}:",
-			i18n.P{"element": "`" + py.Str(item.Value("id")) + "` " + py.Str(item.Value("label"))}))
+			i18n.P{"element": "`" + jsonval.Str(item.Value("id")) + "` " + jsonval.Str(item.Value("label"))}))
 		for _, text := range anyList(item.Value("assumptions")) {
-			lines = append(lines, "  - "+py.Str(text))
+			lines = append(lines, "  - "+jsonval.Str(text))
 		}
 	}
-	text := strings.TrimRightFunc(strings.Join(lines, "\n"), py.IsSpace) + "\n"
-	if limit <= 0 || py.Len(text) <= limit {
+	text := strings.TrimRightFunc(strings.Join(lines, "\n"), jsonval.IsSpace) + "\n"
+	if limit <= 0 || jsonval.Len(text) <= limit {
 		return text
 	}
 	return shorten(ctx, text, limit)

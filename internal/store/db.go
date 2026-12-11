@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 
 	_ "modernc.org/sqlite"
 )
@@ -202,7 +202,7 @@ func initialize(ctx context.Context, db *sql.DB, path string) error {
 		if err != nil {
 			return err
 		}
-		data := v.(py.Dict)
+		data := v.(jsonval.Dict)
 		if _, ok := data.Get("history"); !ok {
 			data.Set("history", []any{})
 		}
@@ -350,12 +350,12 @@ func JSON(v any) string { return ojson.DumpsCompact(v) }
 func Load(text string) (any, error) { return ojson.LoadsPy([]byte(text)) }
 
 // LoadDict parses a stored JSON object.
-func LoadDict(text string) (py.Dict, error) {
+func LoadDict(text string) (jsonval.Dict, error) {
 	v, err := Load(text)
 	if err != nil {
 		return nil, err
 	}
-	d, ok := v.(py.Dict)
+	d, ok := v.(jsonval.Dict)
 	if !ok {
 		return nil, errors.New("not a JSON object")
 	}
@@ -364,7 +364,7 @@ func LoadDict(text string) (py.Dict, error) {
 
 func saveTx(tx interface {
 	Exec(string, ...any) (sql.Result, error)
-}, data py.Dict) error {
+}, data jsonval.Dict) error {
 	_, err := tx.Exec(`INSERT INTO projects(id,name,revision,body) VALUES(?,?,?,?)
            ON CONFLICT(id) DO UPDATE SET name=excluded.name,revision=excluded.revision,body=excluded.body`,
 		data.Value("id"), data.Value("name"), data.Value("revision"), JSON(data))
@@ -372,10 +372,10 @@ func saveTx(tx interface {
 }
 
 // Save stores a project document.
-func Save(tx *Tx, data py.Dict) error { return saveTx(tx, data) }
+func Save(tx *Tx, data jsonval.Dict) error { return saveTx(tx, data) }
 
 // Rows reads every row of a query as dicts keyed by column name, with SQLite's types.
-func Rows(tx *Tx, query string, args ...any) ([]py.Dict, error) {
+func Rows(tx *Tx, query string, args ...any) ([]jsonval.Dict, error) {
 	rows, err := tx.Query(query, args...)
 	if err != nil {
 		return nil, err
@@ -385,7 +385,7 @@ func Rows(tx *Tx, query string, args ...any) ([]py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []py.Dict
+	var out []jsonval.Dict
 	for rows.Next() {
 		values := make([]any, len(columns))
 		pointers := make([]any, len(columns))
@@ -412,7 +412,7 @@ func Rows(tx *Tx, query string, args ...any) ([]py.Dict, error) {
 }
 
 // Row reads the first row of a query, or nil.
-func Row(tx *Tx, query string, args ...any) (py.Dict, error) {
+func Row(tx *Tx, query string, args ...any) (jsonval.Dict, error) {
 	rows, err := Rows(tx, query, args...)
 	if err != nil || len(rows) == 0 {
 		return nil, err

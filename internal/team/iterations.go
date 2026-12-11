@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -40,7 +40,7 @@ var closerOnce sync.Once
 // and leaves alone a task that is no unfinished task of the iteration (any more). A destination is never the
 // iteration itself, a completed one or one the project does not have. It answers {cycle, moved, update}: the
 // completed iteration, the IDs of the tasks that moved and the summary.
-func CompleteCycle(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+func CompleteCycle(ctx context.Context, projectID string, actor any, values jsonval.Dict) (jsonval.Dict, error) {
 	by, err := store.Text(ctx, actor, "actor", true)
 	if err != nil {
 		return nil, err
@@ -60,7 +60,7 @@ func CompleteCycle(ctx context.Context, projectID string, actor any, values py.D
 	}
 	moves := ojson.NewObject()
 	if given := values.Value("moves"); given != nil {
-		tasks, ok := given.(py.Dict)
+		tasks, ok := given.(jsonval.Dict)
 		if !ok {
 			return nil, invalid(ctx, "Expected a JSON object.")
 		}
@@ -72,8 +72,8 @@ func CompleteCycle(ctx context.Context, projectID string, actor any, values py.D
 			moves.Set(task, target)
 		}
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		cycles := store.Dicts(store.List(data, "cycles"))
 		at := indexOf(cycles, key)
 		if at < 0 {
@@ -109,7 +109,7 @@ func CompleteCycle(ctx context.Context, projectID string, actor any, values py.D
 		if err != nil {
 			return err
 		}
-		result = py.NewDict("cycle", cycle, "moved", moved, "update", update)
+		result = jsonval.NewDict("cycle", cycle, "moved", moved, "update", update)
 		return store.Save(tx, data)
 	})
 	return result, err
@@ -144,12 +144,12 @@ func CloseEndedIterations(ctx context.Context, today string) (int, error) {
 // closeEnded is CloseEndedIterations for one project, in one write; it returns how many iterations it completed.
 func closeEnded(ctx context.Context, projectID, today string) (int, error) {
 	count := 0
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		if store.KeepIterationsOpen(data) {
 			return nil
 		}
 		cycles := store.Dicts(store.List(data, "cycles"))
-		oldestFirst := append([]py.Dict{}, cycles...)
+		oldestFirst := append([]jsonval.Dict{}, cycles...)
 		sort.SliceStable(oldestFirst, func(i, j int) bool {
 			return store.Str(oldestFirst[i], "start") < store.Str(oldestFirst[j], "start")
 		})
@@ -216,9 +216,9 @@ func logFailures(w io.Writer, err error) {
 // nextIteration is the iteration that follows cycle: the one not completed with the earliest start after cycle's
 // end, or nil. The owner's default destination and the server's both follow this rule. An iteration without an ID
 // (a hand-edited database) is never one.
-func nextIteration(cycles []py.Dict, cycle py.Dict) py.Dict {
+func nextIteration(cycles []jsonval.Dict, cycle jsonval.Dict) jsonval.Dict {
 	end := store.Str(cycle, "end")
-	var next py.Dict
+	var next jsonval.Dict
 	for _, other := range cycles {
 		start := store.Str(other, "start")
 		if store.Str(other, "id") != "" && start > end && !store.CycleClosed(other) &&
@@ -243,7 +243,7 @@ func destination(ctx context.Context, value any) (any, error) {
 
 // checkDestination refuses to carry the tasks of the iteration from to itself, to an iteration the project does not
 // have or to a completed one. Leaving tasks without an iteration (nil) is always possible.
-func checkDestination(ctx context.Context, data py.Dict, from string, to any) error {
+func checkDestination(ctx context.Context, data jsonval.Dict, from string, to any) error {
 	id, _ := to.(string)
 	if id == "" {
 		return nil
@@ -252,7 +252,7 @@ func checkDestination(ctx context.Context, data py.Dict, from string, to any) er
 		return invalid(ctx,
 			"An iteration carries its unfinished tasks to another iteration or leaves them without an iteration.")
 	}
-	return checkPlan(ctx, data, nil, py.NewDict("cycle", id))
+	return checkPlan(ctx, data, nil, jsonval.NewDict("cycle", id))
 }
 
 // complete completes cycle, an iteration of data that is not completed yet. Each of its unfinished tasks, in the order
@@ -262,7 +262,7 @@ func checkDestination(ctx context.Context, data py.Dict, from string, to any) er
 // count its finished tasks, done_points sums the estimates of the done ones. The project gets a status update by
 // author that sums the close up (closeUpdate). One time stamps all of it. It returns the IDs of the moved tasks and the
 // update; the caller saves the document.
-func complete(ctx context.Context, data, cycle py.Dict, by, author string, auto bool, to any, moves py.Dict) ([]any, py.Dict, error) {
+func complete(ctx context.Context, data, cycle jsonval.Dict, by, author string, auto bool, to any, moves jsonval.Dict) ([]any, jsonval.Dict, error) {
 	now := store.Now()
 	id := store.Str(cycle, "id")
 	var done, points, canceled int64
@@ -277,27 +277,27 @@ func complete(ctx context.Context, data, cycle py.Dict, by, author string, auto 
 			if taskID := store.Str(task, "id"); store.Has(moves, taskID) {
 				target = moves.Value(taskID)
 			}
-			changed, err := applyEdit(ctx, data, task, by, py.NewDict("cycle", target), "carried_from", id)
+			changed, err := applyEdit(ctx, data, task, by, jsonval.NewDict("cycle", target), "carried_from", id)
 			if err != nil {
 				return nil, nil, err
 			}
 			if len(changed) > 0 { // the edit and its event take the time of the close
 				task.Set("updated_at", now)
 				history := store.List(data, "history")
-				history[len(history)-1].(py.Dict).Set("time", now)
+				history[len(history)-1].(jsonval.Dict).Set("time", now)
 			}
-			carried = append(carried, py.NewDict("task", task.Value("id"), "to", target))
+			carried = append(carried, jsonval.NewDict("task", task.Value("id"), "to", target))
 			moved = append(moved, task.Value("id"))
 		case status == "canceled":
 			canceled++
 		default: // done
 			done++
-			if estimate, ok := py.Int(task.Value("estimate")); ok {
+			if estimate, ok := jsonval.Int(task.Value("estimate")); ok {
 				points += estimate
 			}
 		}
 	}
-	cycle.Set("closed", py.NewDict("at", now, "by", by, "auto", auto, "done", done, "done_points", points,
+	cycle.Set("closed", jsonval.NewDict("at", now, "by", by, "auto", auto, "done", done, "done_points", points,
 		"canceled", canceled, "carried", carried))
 	update := closeUpdate(ctx, data, cycle, author, now)
 	setList(data, "updates", append(store.Dicts(store.List(data, "updates")), update))
@@ -309,13 +309,13 @@ func complete(ctx context.Context, data, cycle py.Dict, by, author string, auto 
 // where carried counts the moved tasks and to says how many went where: [{cycle, count}], the iterations in the order
 // of their numbers and none (cycle null) last. Health is on_track when nothing was carried over, off_track when
 // more than half of the iteration's tasks were, at_risk otherwise. The text is in the language of ctx (closeText).
-func closeUpdate(ctx context.Context, data, cycle py.Dict, author, now string) py.Dict {
-	closed := cycle.Value("closed").(py.Dict)
+func closeUpdate(ctx context.Context, data, cycle jsonval.Dict, author, now string) jsonval.Dict {
+	closed := cycle.Value("closed").(jsonval.Dict)
 	carried := store.Dicts(store.List(closed, "carried"))
 	cycles := store.Dicts(store.List(data, "cycles"))
 	number := func(id string) int64 {
 		if at := indexOf(cycles, id); at >= 0 {
-			n, _ := py.Int(cycles[at].Value("number"))
+			n, _ := jsonval.Int(cycles[at].Value("number"))
 			return n
 		}
 		return 0
@@ -341,9 +341,9 @@ func closeUpdate(ctx context.Context, data, cycle py.Dict, author, now string) p
 		if place != "" {
 			target = place
 		}
-		to = append(to, py.NewDict("cycle", target, "count", counts[place]))
+		to = append(to, jsonval.NewDict("cycle", target, "count", counts[place]))
 	}
-	record := py.NewDict("cycle", cycle.Value("id"), "number", cycle.Value("number"))
+	record := jsonval.NewDict("cycle", cycle.Value("id"), "number", cycle.Value("number"))
 	if name := store.Str(cycle, "name"); name != "" {
 		record.Set("name", name)
 	}
@@ -351,15 +351,15 @@ func closeUpdate(ctx context.Context, data, cycle py.Dict, author, now string) p
 		record.Set(field, closed.Value(field))
 	}
 	record.Set("carried", int64(len(carried))).Set("to", to).Set("auto", closed.Value("auto"))
-	done, _ := py.Int(closed.Value("done"))
-	canceled, _ := py.Int(closed.Value("canceled"))
+	done, _ := jsonval.Int(closed.Value("done"))
+	canceled, _ := jsonval.Int(closed.Value("canceled"))
 	health := "at_risk"
 	if total := done + canceled + int64(len(carried)); len(carried) == 0 {
 		health = "on_track"
 	} else if 2*int64(len(carried)) > total {
 		health = "off_track"
 	}
-	return py.NewDict("id", planningID("up"), "health", health, "text", closeText(ctx, record, number),
+	return jsonval.NewDict("id", planningID("up"), "health", health, "text", closeText(ctx, record, number),
 		"author", author, "time", now, "iteration", record)
 }
 
@@ -369,11 +369,11 @@ func closeUpdate(ctx context.Context, data, cycle py.Dict, author, now string) p
 // iteration are "left without an iteration", never "to the backlog": Backlog is a task status, which the close does
 // not change. When the destinations would make the line longer than agents read of it (maxSummaryText), it leaves
 // them out. number gives an iteration's number by ID.
-func closeText(ctx context.Context, record py.Dict, number func(id string) int64) string {
-	done, _ := py.Int(record.Value("done"))
-	points, _ := py.Int(record.Value("done_points"))
-	canceled, _ := py.Int(record.Value("canceled"))
-	carried, _ := py.Int(record.Value("carried"))
+func closeText(ctx context.Context, record jsonval.Dict, number func(id string) int64) string {
+	done, _ := jsonval.Int(record.Value("done"))
+	points, _ := jsonval.Int(record.Value("done_points"))
+	canceled, _ := jsonval.Int(record.Value("canceled"))
+	carried, _ := jsonval.Int(record.Value("carried"))
 	to := store.Dicts(store.List(record, "to"))
 	var parts []string
 	if points > 0 {
@@ -414,7 +414,7 @@ func closeText(ctx context.Context, record py.Dict, number func(id string) int64
 	}
 	text := line(i18n.T(ctx, "{carried} carried over — {destinations}", i18n.P{"carried": carried,
 		"destinations": strings.Join(places, ", ")}))
-	if py.Len(text) > maxSummaryText {
+	if jsonval.Len(text) > maxSummaryText {
 		text = line(i18n.T(ctx, "{carried} carried over", i18n.P{"carried": carried}))
 	}
 	return text

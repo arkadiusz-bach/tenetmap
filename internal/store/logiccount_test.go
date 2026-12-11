@@ -4,19 +4,19 @@ import (
 	"os"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // A renamed call in the same lane is one changed node, a new action is added, a node only moved to another line is
 // unchanged, and a node of another kind that went is removed (TEN-72).
 func TestLogicCounts(t *testing.T) {
-	node := func(kind, lane, label string, line int) py.Dict {
-		return py.NewDict("t", kind, "in", lane, "l", label, "line", line)
+	node := func(kind, lane, label string, line int) jsonval.Dict {
+		return jsonval.NewDict("t", kind, "in", lane, "l", label, "line", line)
 	}
-	before := py.NewDict("nodes", []any{node("call", "svc", "Rozpocznij płatność", 10), node("act", "svc", "Zapisz", 12),
+	before := jsonval.NewDict("nodes", []any{node("call", "svc", "Rozpocznij płatność", 10), node("act", "svc", "Zapisz", 12),
 		node("if", "svc", "Czy jest?", 14)})
-	after := py.NewDict("nodes", []any{node("call", "svc", "Rozpocznij płatność odroczoną", 10), node("act", "svc", "Zapisz", 20),
+	after := jsonval.NewDict("nodes", []any{node("call", "svc", "Rozpocznij płatność odroczoną", 10), node("act", "svc", "Zapisz", 20),
 		node("act", "svc", "Zapisz w logu", 21)})
 	a, c, r := LogicCounts(before, after)
 	if a != 1 || c != 1 || r != 1 {
@@ -43,10 +43,10 @@ func TestLogicDiffAsTheView(t *testing.T) {
 		t.Fatalf("cases: %d", len(cases))
 	}
 	for _, c := range cases {
-		want, _ := c.Value("counts").(py.Dict)
+		want, _ := c.Value("counts").(jsonval.Dict)
 		got := LogicDiff(c.Value("before"), c.Value("after"))
-		if got.Added != py.IntOr(want.Value("added"), -1) || got.Removed != py.IntOr(want.Value("removed"), -1) ||
-			got.Changed != py.IntOr(want.Value("changed"), -1) || got.Moved != py.IntOr(want.Value("moved"), -1) {
+		if got.Added != jsonval.IntOr(want.Value("added"), -1) || got.Removed != jsonval.IntOr(want.Value("removed"), -1) ||
+			got.Changed != jsonval.IntOr(want.Value("changed"), -1) || got.Moved != jsonval.IntOr(want.Value("moved"), -1) {
 			t.Errorf("%s: got %+v, the view counts %s", c.Value("name"), got, JSON(want))
 		}
 	}

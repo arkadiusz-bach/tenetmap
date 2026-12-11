@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
-func artifact(pairs ...any) py.Dict {
-	return py.NewDict(append([]any{"slug", "report", "kind", "markdown", "title", "Report", "summary", "What we found.",
-		"content", py.NewDict("markdown", "# Found")}, pairs...)...)
+func artifact(pairs ...any) jsonval.Dict {
+	return jsonval.NewDict(append([]any{"slug", "report", "kind", "markdown", "title", "Report", "summary", "What we found.",
+		"content", jsonval.NewDict("markdown", "# Found")}, pairs...)...)
 }
 
-func anchor(pairs ...any) py.Dict {
-	return py.NewDict(append([]any{"targetType", "element", "targetId", "payment", "path", "internal/pay.go"},
+func anchor(pairs ...any) jsonval.Dict {
+	return jsonval.NewDict(append([]any{"targetType", "element", "targetId", "payment", "path", "internal/pay.go"},
 		pairs...)...)
 }
 
@@ -25,7 +25,7 @@ func TestOwnerArtifactsAndAnchorsNeedAProjectOfTheMap(t *testing.T) {
 	c := newOwnerClient(t)
 	for _, tc := range []struct {
 		path string
-		body py.Dict
+		body jsonval.Dict
 	}{
 		{"/api/atlas/artifacts", artifact("projectId", "ghost")},
 		{"/api/atlas/artifacts", artifact("projectId", "  ghost ")},
@@ -36,7 +36,7 @@ func TestOwnerArtifactsAndAnchorsNeedAProjectOfTheMap(t *testing.T) {
 		{"/api/atlas/anchors", anchor("projectId", "ghost\t")},
 		{"/api/atlas/anchors", anchor("projectID", "ghost")},
 		{"/api/atlas/anchors", anchor("projectId", " ", "Projectid", "ghost")},
-		{"/api/atlas/memories", py.NewDict("ProjectId", "ghost", "scope", "long_term", "title", "T", "content", "C")},
+		{"/api/atlas/memories", jsonval.NewDict("ProjectId", "ghost", "scope", "long_term", "title", "T", "content", "C")},
 	} {
 		status, value := c.do("POST", tc.path, tc.body)
 		if status != 404 || !strings.Contains(ojson.Dumps(value, -1), "Project ghost not found.") {
@@ -47,7 +47,7 @@ func TestOwnerArtifactsAndAnchorsNeedAProjectOfTheMap(t *testing.T) {
 	// An empty or blank project is refused by the route itself, as is a key the decoder does not take for projectId.
 	for _, tc := range []struct {
 		path string
-		body py.Dict
+		body jsonval.Dict
 	}{
 		{"/api/atlas/artifacts", artifact("projectId", "")},
 		{"/api/atlas/artifacts", artifact("projectId", "   ")},
@@ -70,8 +70,8 @@ func TestOwnerArtifactsAndAnchorsNeedAProjectOfTheMap(t *testing.T) {
 	}
 
 	// A project of the map takes them, its padded name too, and keeps them under its own ID.
-	saved := c.ok("POST", "/api/atlas/artifacts", artifact("projectId", " orders ")).(py.Dict)
-	pinned := c.ok("POST", "/api/atlas/anchors", anchor("projectId", "orders")).(py.Dict)
+	saved := c.ok("POST", "/api/atlas/artifacts", artifact("projectId", " orders ")).(jsonval.Dict)
+	pinned := c.ok("POST", "/api/atlas/anchors", anchor("projectId", "orders")).(jsonval.Dict)
 	if saved.Value("projectId") != "orders" || pinned.Value("projectId") != "orders" {
 		t.Fatalf("expected both kept for orders, got %v and %v", saved, pinned)
 	}

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // lockedProject is a project with the System and tasks, each claimed by an agent of its own.
@@ -61,7 +61,7 @@ func (p *lockedProject) revision() int64 {
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	return py.IntOr(data.Value("revision"), 0)
+	return jsonval.IntOr(data.Value("revision"), 0)
 }
 
 // binding is the set of assumptions that binds a task now, as an agent reads it: get_rules with each anchor of the
@@ -90,14 +90,14 @@ func (p *lockedProject) binding(task string) string {
 }
 
 // model sends the model by services with a change, approved at once by the owner.
-func (p *lockedProject) model(name string, change func(m py.Dict)) {
+func (p *lockedProject) model(name string, change func(m jsonval.Dict)) {
 	p.t.Helper()
 	model, revision := currentModel(p.t, p.ctx, p.id)
 	change(model)
 	if _, err := ProposeUnits(p.ctx, p.id, model, "Ola", name, revision, true); err != nil {
 		p.t.Fatalf("%s: %v", name, err)
 	}
-	if now := p.revision(); now != py.IntOr(revision, 0)+1 {
+	if now := p.revision(); now != jsonval.IntOr(revision, 0)+1 {
 		p.t.Fatalf("%s: the map is at revision %d after revision %v", name, now, revision)
 	}
 }
@@ -114,7 +114,7 @@ func (p *lockedProject) draft(name string, operations ...any) {
 	}
 }
 
-func (p *lockedProject) entries(task string) []py.Dict {
+func (p *lockedProject) entries(task string) []jsonval.Dict {
 	p.t.Helper()
 	data, err := MapData(p.ctx, p.id)
 	if err != nil {
@@ -133,7 +133,7 @@ func (p *lockedProject) drift(task string) string {
 	p.t.Helper()
 	var out []string
 	for _, d := range p.entries(task) {
-		s := Str(d, "id") + "@" + py.Str(d.Value("changed_revision"))
+		s := Str(d, "id") + "@" + jsonval.Str(d.Value("changed_revision"))
 		switch {
 		case d.Value("removed") == true:
 			s += " removed"
@@ -143,7 +143,7 @@ func (p *lockedProject) drift(task string) string {
 			s += " in"
 		}
 		if d.Value("scope") != "element" {
-			s += " (" + py.Str(d.Value("scope")) + ")"
+			s += " (" + jsonval.Str(d.Value("scope")) + ")"
 		}
 		out = append(out, s)
 	}
@@ -200,7 +200,7 @@ func (p *lockedProject) check(when string, want map[string]string) {
 		}
 		for _, d := range p.entries(task) {
 			if revision, listed := gone[Str(d, "id")]; listed != (d.Value("removed") == true) ||
-				(listed && !py.Equal(revision, d.Value("changed_revision"))) {
+				(listed && !jsonval.Equal(revision, d.Value("changed_revision"))) {
 				p.t.Errorf("%s: %s: %s is removed in rules_drift: %v, and get_rules lists it as removed: %v in r%v", when, task,
 					Str(d, "id"), d.Value("removed") == true, listed, revision)
 			}
@@ -220,14 +220,14 @@ func (p *lockedProject) checked(task string) {
 	}
 }
 
-func function(m py.Dict, id string) py.Dict {
+func function(m jsonval.Dict, id string) jsonval.Dict {
 	return byID(List(m, "functions"), id)
 }
 
 // moveStep takes a step out of one function and puts it at the end of another; the step keeps its address and its
 // assumptions, and runs on a lane the new function has.
-func moveStep(t *testing.T, step, from, to string) func(m py.Dict) {
-	return func(m py.Dict) {
+func moveStep(t *testing.T, step, from, to string) func(m jsonval.Dict) {
+	return func(m jsonval.Dict) {
 		source, target := function(m, from), function(m, to)
 		moved := byID(List(source, "steps"), step)
 		if moved == nil || len(anyList(moved.Value("as"))) == 0 {
@@ -243,8 +243,8 @@ func moveStep(t *testing.T, step, from, to string) func(m py.Dict) {
 }
 
 // removeFunction takes a function out of the model with its steps and out of the thread that runs it.
-func removeFunction(id string) func(m py.Dict) {
-	return func(m py.Dict) {
+func removeFunction(id string) func(m jsonval.Dict) {
+	return func(m jsonval.Dict) {
 		m.Set("functions", drop(List(m, "functions"), isItem(function(m, id))))
 		for _, service := range Dicts(List(m, "services")) {
 			for _, process := range Dicts(List(service, "procs")) {
@@ -263,10 +263,10 @@ func removeFunction(id string) func(m py.Dict) {
 }
 
 // lastStep is the last step of the start of the server, which has an assumption.
-func lastStep(t *testing.T, m py.Dict) (py.Dict, []any) {
+func lastStep(t *testing.T, m jsonval.Dict) (jsonval.Dict, []any) {
 	f := function(m, "srv-main-start")
 	steps := List(f, "steps")
-	last := steps[len(steps)-1].(py.Dict)
+	last := steps[len(steps)-1].(jsonval.Dict)
 	if Str(last, "id") != "k-srv-main-start-5" {
 		t.Fatalf("the model of the test changed: the last step is %s", JSON(last))
 	}
@@ -297,7 +297,7 @@ func TestAResultWaitsWhenAnElementWithAssumptionsMoves(t *testing.T) {
 		}
 	}
 	// Another change of the map leaves the entries at the revision of the move.
-	p.model("an unrelated rename", func(m py.Dict) { function(m, "web-open").Set("n", "Renamed") })
+	p.model("an unrelated rename", func(m jsonval.Dict) { function(m, "web-open").Set("n", "Renamed") })
 	p.check("after an unrelated change", moved)
 	// The step moves on. The function it only passed through is bound by what bound it at the claim; the first one
 	// lost the step in revision 3 and the third one got it in revision 5.
@@ -321,7 +321,7 @@ func TestAResultWaitsWhenAnElementWithAssumptionsMoves(t *testing.T) {
 	p = lockedAt(t, []string{"t-function", "unit:f-hdr-start"}, []string{"t-step", "unit:k-hdr-start-2"},
 		[]string{"t-old-service", "unit:u-hdr"}, []string{"t-new-service", "unit:u-cli"}, []string{"t-root", "system"},
 		[]string{"t-elsewhere", "unit:u-srv"})
-	p.model("a function moves to another service", func(m py.Dict) {
+	p.model("a function moves to another service", func(m jsonval.Dict) {
 		f := function(m, "hdr-start")
 		f.Set("svc", "cli")
 		f.Set("th", "cli")
@@ -371,27 +371,27 @@ func TestAResultWaitsWhenItsTaskLosesAnAnchor(t *testing.T) {
 		t.Fatalf("the refusal names the service that no longer binds the task and the removed step: %v", err)
 	}
 	// The same for an element of the map outside the System.
-	p.draft("a plain element goes", py.NewDict("op", "remove", "kind", "node", "id", "cart"))
+	p.draft("a plain element goes", jsonval.NewDict("op", "remove", "kind", "node", "id", "cart"))
 	lost["t-plain"] = "cart@4 removed"
 	p.check("a plain element with assumptions removed", lost)
 
 	// A draft of the map can also pin a task elsewhere: the steps of the old function bind it no more, those of the
 	// new one do, and the service above both stays.
 	p = lockedAt(t, []string{"t-moved", "unit:f-srv-main-start"}, []string{"t-kept", "unit:f-srv-main-start"})
-	p.draft("a task is pinned to another function", py.NewDict("op", "update", "kind", "task", "id", "t-moved",
-		"values", py.NewDict("anchors", []any{"unit:f-srv-http-wiki"})))
+	p.draft("a task is pinned to another function", jsonval.NewDict("op", "update", "kind", "task", "id", "t-moved",
+		"values", jsonval.NewDict("anchors", []any{"unit:f-srv-http-wiki"})))
 	p.check("a draft pinned the task to another function", map[string]string{"t-moved": "k-srv-main-start-1@3 out, " +
 		"k-srv-main-start-2@3 out, k-srv-main-start-5@3 out, k-srv-http-wiki-1@3 in, k-srv-http-wiki-2@3 in"})
 
 	// An arrow with an assumption goes like a node: the task that keeps another anchor waits, and get_rules tells
 	// what the arrow said.
 	p = lockedAt(t)
-	p.draft("an arrow gets an assumption", py.NewDict("op", "update", "kind", "edge", "id", "e-method",
-		"values", py.NewDict("assumptions", []any{"Three."})))
+	p.draft("an arrow gets an assumption", jsonval.NewDict("op", "update", "kind", "edge", "id", "e-method",
+		"values", jsonval.NewDict("assumptions", []any{"Three."})))
 	p.claim("t-arrow", "e-method", "authorize")
 	p.claim("t-kept", "authorize")
-	p.draft("the arrow goes", py.NewDict("op", "remove", "kind", "edge", "id", "e-method"))
-	p.draft("an unrelated change", py.NewDict("op", "update", "kind", "node", "id", "done", "values", py.NewDict("label", "Finished")))
+	p.draft("the arrow goes", jsonval.NewDict("op", "remove", "kind", "edge", "id", "e-method"))
+	p.draft("an unrelated change", jsonval.NewDict("op", "update", "kind", "node", "id", "done", "values", jsonval.NewDict("label", "Finished")))
 	p.check("an arrow with an assumption removed", map[string]string{"t-arrow": "e-method@4 removed"})
 	read, err := ProjectRules(p.ctx, p.id, RulesQuery{IDs: []any{"e-method"}})
 	if want := `[{"id":"e-method","label":"","removed_revision":4,"assumptions":["Three."]}]`; err != nil ||
@@ -403,15 +403,15 @@ func TestAResultWaitsWhenItsTaskLosesAnAnchor(t *testing.T) {
 func TestAResultWaitsWhenAStepIsRemovedAfterItsAssumptionsWereCleared(t *testing.T) {
 	p := lockedAt(t, []string{"t-function", "unit:f-srv-main-start"}, []string{"t-service", "unit:u-srv"},
 		[]string{"t-checked", "unit:f-srv-main-start"}, []string{"t-sibling", "unit:k-srv-main-start-2"})
-	p.model("the assumptions of a step are cleared", func(m py.Dict) {
+	p.model("the assumptions of a step are cleared", func(m jsonval.Dict) {
 		_, steps := lastStep(t, m)
-		steps[len(steps)-1].(py.Dict).Set("as", []any{})
+		steps[len(steps)-1].(jsonval.Dict).Set("as", []any{})
 	})
 	cleared := "k-srv-main-start-5@3"
 	p.check("the assumptions of a step cleared", map[string]string{"t-function": cleared, "t-service": cleared,
 		"t-checked": cleared})
 	p.checked("t-checked") // its assignee checked the result against the map without that assumption
-	p.model("the step is removed", func(m py.Dict) {
+	p.model("the step is removed", func(m jsonval.Dict) {
 		f, steps := lastStep(t, m)
 		f.Set("steps", steps[:len(steps)-1])
 	})
@@ -424,7 +424,7 @@ func TestAResultWaitsWhenAStepIsRemovedAfterItsAssumptionsWereCleared(t *testing
 
 func TestAResultOfATaskAtTheRootOfTheSystemWaits(t *testing.T) {
 	p := lockedAt(t, []string{"t-root", "system"}, []string{"t-service", "unit:u-srv"}, []string{"t-other", "unit:u-web"})
-	p.model("a step with an assumption is removed", func(m py.Dict) {
+	p.model("a step with an assumption is removed", func(m jsonval.Dict) {
 		f, steps := lastStep(t, m)
 		f.Set("steps", steps[:len(steps)-1])
 	})
@@ -434,13 +434,13 @@ func TestAResultOfATaskAtTheRootOfTheSystemWaits(t *testing.T) {
 		t.Fatalf("the refusal for the task at the root: %v", err)
 	}
 	// The step comes back as it was and goes again: the entry and get_rules name the revision that removed it last.
-	back := func(m py.Dict) {
+	back := func(m jsonval.Dict) {
 		f := function(m, "srv-main-start")
-		f.Set("steps", append(List(f, "steps"), py.NewDict("id", "k-srv-main-start-5", "n", "Nasłuchuj", "lane", "api",
+		f.Set("steps", append(List(f, "steps"), jsonval.NewDict("id", "k-srv-main-start-5", "n", "Nasłuchuj", "lane", "api",
 			"d", "x", "as", []any{"The same rule."}, "v", "plan")))
 	}
 	p.model("the step comes back", back)
-	p.model("the step is removed again", func(m py.Dict) {
+	p.model("the step is removed again", func(m jsonval.Dict) {
 		f, steps := lastStep(t, m)
 		f.Set("steps", steps[:len(steps)-1])
 	})
@@ -448,9 +448,9 @@ func TestAResultOfATaskAtTheRootOfTheSystemWaits(t *testing.T) {
 	p.check("a step with an assumption removed for the second time", map[string]string{"t-root": removed, "t-service": removed})
 	p.checked("t-root")
 	// A step that comes with an assumption binds the task at the root like every task above it.
-	p.model("a step with an assumption comes", func(m py.Dict) {
+	p.model("a step with an assumption comes", func(m jsonval.Dict) {
 		f := function(m, "web-open")
-		f.Set("steps", append(List(f, "steps"), py.NewDict("id", "k-web-open-new", "n", "New", "lane", "web", "d", "x",
+		f.Set("steps", append(List(f, "steps"), jsonval.NewDict("id", "k-web-open-new", "n", "New", "lane", "web", "d", "x",
 			"as", []any{"A rule of the browser."}, "v", "plan")))
 	})
 	p.check("a step with an assumption added", map[string]string{"t-root": "k-web-open-new@6", "t-service": removed,
@@ -465,24 +465,24 @@ func TestEveryElementARefusalNamesCanBeRead(t *testing.T) {
 	// gone is a step as get_rules tells it once it is removed: what it was called and what it last said.
 	gone := func(id string, revision int64) string {
 		step := Item(nodes, id)
-		if len(anyList(step.Value("assumptions"))) == 0 || !py.Truthy(step.Value("description")) {
+		if len(anyList(step.Value("assumptions"))) == 0 || !jsonval.Truthy(step.Value("description")) {
 			t.Fatalf("the model of the test changed: the step %s is %s", id, JSON(step))
 		}
-		return JSON([]any{py.NewDict("id", id, "label", step.Value("label"), "description", step.Value("description"),
+		return JSON([]any{jsonval.NewDict("id", id, "label", step.Value("label"), "description", step.Value("description"),
 			"removed_revision", revision, "assumptions", step.Value("assumptions"))})
 	}
-	p.model("a step with an assumption comes", func(m py.Dict) {
+	p.model("a step with an assumption comes", func(m jsonval.Dict) {
 		f := function(m, "srv-main-start")
-		f.Set("steps", append(List(f, "steps"), py.NewDict("id", "k-srv-main-start-new", "n", "New", "lane", "main", "d", "x",
+		f.Set("steps", append(List(f, "steps"), jsonval.NewDict("id", "k-srv-main-start-new", "n", "New", "lane", "main", "d", "x",
 			"as", []any{"A rule."}, "v", "plan")))
 	})
-	p.model("the first step is removed", func(m py.Dict) {
+	p.model("the first step is removed", func(m jsonval.Dict) {
 		f := function(m, "srv-main-start")
 		f.Set("steps", List(f, "steps")[1:])
 	})
 	p.draft("the assumptions of a plain element and of an arrow change",
-		py.NewDict("op", "update", "kind", "node", "id", "payment", "values", py.NewDict("assumptions", []any{"One."})),
-		py.NewDict("op", "update", "kind", "edge", "id", "e-accepted", "values", py.NewDict("assumptions", []any{"Two."})))
+		jsonval.NewDict("op", "update", "kind", "node", "id", "payment", "values", jsonval.NewDict("assumptions", []any{"One."})),
+		jsonval.NewDict("op", "update", "kind", "edge", "id", "e-accepted", "values", jsonval.NewDict("assumptions", []any{"Two."})))
 	p.check("a step came, a step went, a plain element and an arrow changed", map[string]string{
 		"t-function": "k-srv-main-start-new@3, k-srv-main-start-1@4 removed", "t-plain": "payment@5", "t-edge": "e-accepted@5"})
 
@@ -510,7 +510,7 @@ func TestEveryElementARefusalNamesCanBeRead(t *testing.T) {
 	read, _ := ProjectRules(p.ctx, p.id, RulesQuery{IDs: []any{"k-srv-main-start-1"}})
 	text := RulesMarkdown(p.ctx, read, "", 0)
 	if !strings.Contains(text, "- REMOVED in revision 4: `k-srv-main-start-1` Wczytaj ustawienia\n  - "+
-		py.Str(anyList(Item(nodes, "k-srv-main-start-1").Value("assumptions"))[0])) {
+		jsonval.Str(anyList(Item(nodes, "k-srv-main-start-1").Value("assumptions"))[0])) {
 		t.Fatalf("the removed element as text:\n%s", text)
 	}
 	// A plain element of the map and an arrow come under elements with what is written on them.
@@ -528,10 +528,10 @@ func TestEveryElementARefusalNamesCanBeRead(t *testing.T) {
 	}
 	// A step whose assumptions were cleared before it went: removed says what it took out of the set.
 	p.checked("t-function")
-	p.model("the assumptions of the last step are cleared", func(m py.Dict) {
+	p.model("the assumptions of the last step are cleared", func(m jsonval.Dict) {
 		byID(List(function(m, "srv-main-start"), "steps"), "k-srv-main-start-5").Set("as", []any{})
 	})
-	p.model("the last step is removed", func(m py.Dict) {
+	p.model("the last step is removed", func(m jsonval.Dict) {
 		f := function(m, "srv-main-start")
 		f.Set("steps", drop(List(f, "steps"), isItem(byID(List(f, "steps"), "k-srv-main-start-5"))))
 	})
@@ -544,7 +544,7 @@ func TestEveryElementARefusalNamesCanBeRead(t *testing.T) {
 	// An id that no element has or had is refused by name, also beside ids that can be read.
 	for _, ids := range [][]any{{"k-no-such-step"}, {"k-srv-main-start-1", "unit:k-no-such-step"}} {
 		if _, err := ProjectRules(p.ctx, p.id, RulesQuery{IDs: ids}); err == nil ||
-			!strings.Contains(err.Error(), py.Str(ids[len(ids)-1])) {
+			!strings.Contains(err.Error(), jsonval.Str(ids[len(ids)-1])) {
 			t.Fatalf("get_rules with %v: %v", ids, err)
 		}
 	}
@@ -556,11 +556,11 @@ func TestEveryElementARefusalNamesCanBeRead(t *testing.T) {
 func TestTheLockWithoutTheChangesOfTheMapInItsHistory(t *testing.T) {
 	p := lockedAt(t, []string{"t-from", "unit:f-srv-main-start"}, []string{"t-service", "unit:u-srv"})
 	p.model("a step with an assumption moves", moveStep(t, "k-srv-main-start-5", "srv-main-start", "srv-stop"))
-	p.model("an assumption of the service changes", func(m py.Dict) {
+	p.model("an assumption of the service changes", func(m jsonval.Dict) {
 		Dicts(List(byID(List(m, "services"), "srv"), "as"))[0].Set("t", "The owner changed this service assumption.")
 	})
 	// without is the project as the store reads it, less what cut takes from its history.
-	without := func(cut func(event py.Dict) (drop, strip bool)) py.Dict {
+	without := func(cut func(event jsonval.Dict) (drop, strip bool)) jsonval.Dict {
 		data, err := MapData(p.ctx, p.id)
 		if err != nil {
 			t.Fatal(err)
@@ -578,26 +578,26 @@ func TestTheLockWithoutTheChangesOfTheMapInItsHistory(t *testing.T) {
 		data.Set("history", kept)
 		return data
 	}
-	approved := func(event py.Dict, revision int64) bool {
-		return event.Value("event") == "approved" && py.Equal(event.Value("revision"), revision)
+	approved := func(event jsonval.Dict, revision int64) bool {
+		return event.Value("event") == "approved" && jsonval.Equal(event.Value("revision"), revision)
 	}
-	drift := func(data py.Dict) string {
+	drift := func(data jsonval.Dict) string {
 		list, err := TaskDrift(p.ctx, data, readTask(t, p.ctx, p.id, "t-from"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var out []string
 		for _, d := range Dicts(list) {
-			out = append(out, Str(d, "id")+"@"+py.Str(d.Value("changed_revision")))
+			out = append(out, Str(d, "id")+"@"+jsonval.Str(d.Value("changed_revision")))
 		}
 		return strings.Join(out, ", ")
 	}
-	whole := without(func(py.Dict) (bool, bool) { return false, false })
+	whole := without(func(jsonval.Dict) (bool, bool) { return false, false })
 	if got := drift(whole); got != "u-srv@4, k-srv-main-start-5@3" {
 		t.Fatalf("with the whole history: %s", got)
 	}
 	// The move is no longer told: the lock sees the assumption of the service, which the map still tells.
-	if got := drift(without(func(event py.Dict) (bool, bool) { return false, approved(event, 3) })); got != "u-srv@4" {
+	if got := drift(without(func(event jsonval.Dict) (bool, bool) { return false, approved(event, 3) })); got != "u-srv@4" {
 		t.Fatalf("without the changes of revision 3: %s", got)
 	}
 
@@ -606,11 +606,11 @@ func TestTheLockWithoutTheChangesOfTheMapInItsHistory(t *testing.T) {
 	p = lockedAt(t, []string{"t-from", "unit:f-srv-main-start"})
 	p.model("a step with an assumption moves", moveStep(t, "k-srv-main-start-5", "srv-main-start", "srv-stop"))
 	p.model("the step moves back", moveStep(t, "k-srv-main-start-5", "srv-stop", "srv-main-start"))
-	for name, cut := range map[string]func(event py.Dict) (bool, bool){
-		"the whole history":                   func(py.Dict) (bool, bool) { return false, false },
-		"without the changes of revision 3":   func(event py.Dict) (bool, bool) { return false, approved(event, 3) },
-		"without the event of revision 3":     func(event py.Dict) (bool, bool) { return approved(event, 3), false },
-		"a history that begins at revision 4": func(event py.Dict) (bool, bool) { return !approved(event, 4), false },
+	for name, cut := range map[string]func(event jsonval.Dict) (bool, bool){
+		"the whole history":                   func(jsonval.Dict) (bool, bool) { return false, false },
+		"without the changes of revision 3":   func(event jsonval.Dict) (bool, bool) { return false, approved(event, 3) },
+		"without the event of revision 3":     func(event jsonval.Dict) (bool, bool) { return approved(event, 3), false },
+		"a history that begins at revision 4": func(event jsonval.Dict) (bool, bool) { return !approved(event, 4), false },
 	} {
 		if got := drift(without(cut)); got != "" {
 			t.Fatalf("%s: a step that moved away and back: %s", name, got)

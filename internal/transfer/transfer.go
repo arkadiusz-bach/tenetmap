@@ -12,8 +12,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -31,8 +31,8 @@ func invalid(ctx context.Context, text string, params ...i18n.P) error {
 }
 
 // Export is the project as a document that Import accepts.
-func Export(ctx context.Context, projectID string) (py.Dict, error) {
-	var project py.Dict
+func Export(ctx context.Context, projectID string) (jsonval.Dict, error) {
+	var project jsonval.Dict
 	drafts, results := []any{}, []any{}
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
 		var err error
@@ -56,7 +56,7 @@ func Export(ctx context.Context, projectID string) (py.Dict, error) {
 				if err != nil {
 					return err
 				}
-				versions = append(versions, py.NewDict("number", v.Value("number"), "body", body))
+				versions = append(versions, jsonval.NewDict("number", v.Value("number"), "body", body))
 			}
 			decisionRows, err := store.Rows(tx, "SELECT number,action,reviewer,feedback,at,revision FROM decisions "+
 				"WHERE proposal_id=? ORDER BY rowid", row.Value("id"))
@@ -79,7 +79,7 @@ func Export(ctx context.Context, projectID string) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	return py.NewDict("format", Format, "format_version", int64(FormatVersion), "exported_at", store.Now(),
+	return jsonval.NewDict("format", Format, "format_version", int64(FormatVersion), "exported_at", store.Now(),
 		"schema", int64(store.SchemaVersion), "project", project, "drafts", drafts, "results", results), nil
 }
 
@@ -88,12 +88,12 @@ func Export(ctx context.Context, projectID string) (py.Dict, error) {
 // projectID (nil: the document's own) imports a copy under another id. Its drafts then get new ids, so the copy can
 // sit next to the original in one database. name (nil: keep) renames the imported project. dryRun only checks the
 // document.
-func Import(ctx context.Context, document any, projectID, name any, dryRun bool) (py.Dict, error) {
+func Import(ctx context.Context, document any, projectID, name any, dryRun bool) (jsonval.Dict, error) {
 	project, drafts, results, err := checked(ctx, ojson.Clone(document))
 	if err != nil {
 		return nil, err
 	}
-	source := py.Str(project.Value("id"))
+	source := jsonval.Str(project.Value("id"))
 	target := source
 	if projectID != nil {
 		if target, err = store.ID(ctx, projectID); err != nil {
@@ -105,22 +105,22 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 		if err != nil {
 			return nil, err
 		}
-		project.Set("name", py.Strip(text))
+		project.Set("name", jsonval.Strip(text))
 	}
 	if target != source {
 		// Draft ids are global. History and questions refer to them, so every reference moves with the draft.
 		renames := map[string]string{}
 		for _, d := range drafts {
-			renames[py.Str(d.Value("id"))] = store.UUIDHex()
+			renames[jsonval.Str(d.Value("id"))] = store.UUIDHex()
 		}
-		project = replace(project, renames).(py.Dict)
+		project = replace(project, renames).(jsonval.Dict)
 		for i, d := range drafts {
-			drafts[i] = replace(d, renames).(py.Dict)
+			drafts[i] = replace(d, renames).(jsonval.Dict)
 		}
 		project.Set("id", target)
 		for _, d := range drafts {
 			for _, v := range d.Value("versions").([]any) {
-				v.(py.Dict).Value("body").(py.Dict).Set("project_id", target)
+				v.(jsonval.Dict).Value("body").(jsonval.Dict).Set("project_id", target)
 			}
 		}
 	}
@@ -161,14 +161,14 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 				return err
 			}
 			for _, v := range d.Value("versions").([]any) {
-				version := v.(py.Dict)
+				version := v.(jsonval.Dict)
 				if _, err := tx.Exec("INSERT INTO versions VALUES(?,?,?)", d.Value("id"), version.Value("number"),
 					store.JSON(version.Value("body"))); err != nil {
 					return err
 				}
 			}
 			for _, x := range d.Value("decisions").([]any) {
-				decision := x.(py.Dict)
+				decision := x.(jsonval.Dict)
 				if _, err := tx.Exec("INSERT INTO decisions VALUES(?,?,?,?,?,?,?)", d.Value("id"), decision.Value("number"),
 					decision.Value("action"), decision.Value("reviewer"), decision.Value("feedback"), decision.Value("at"),
 					decision.Value("revision")); err != nil {
@@ -191,7 +191,7 @@ func Import(ctx context.Context, document any, projectID, name any, dryRun bool)
 }
 
 // Summary are the counts that tell the owner what a document holds.
-func Summary(project py.Dict, drafts, results []py.Dict) py.Dict {
+func Summary(project jsonval.Dict, drafts, results []jsonval.Dict) jsonval.Dict {
 	var pending int64
 	for _, d := range drafts {
 		if d.Value("status") == "pending" {
@@ -199,7 +199,7 @@ func Summary(project py.Dict, drafts, results []py.Dict) py.Dict {
 		}
 	}
 	count := func(field string) int64 { return int64(len(store.List(project, field))) }
-	return py.NewDict("project_id", project.Value("id"), "name", project.Value("name"), "revision", project.Value("revision"),
+	return jsonval.NewDict("project_id", project.Value("id"), "name", project.Value("name"), "revision", project.Value("revision"),
 		"nodes", count("nodes"), "edges", count("edges"), "tasks", count("tasks"), "history", count("history"),
 		"drafts", int64(len(drafts)), "pending", pending, "results", int64(len(results)))
 }
@@ -217,7 +217,7 @@ func replace(value any, renames map[string]string) any {
 			out[i] = replace(x, renames)
 		}
 		return out
-	case py.Dict:
+	case jsonval.Dict:
 		out := ojson.NewObject()
 		for _, k := range v.Keys() {
 			out.Set(k, replace(v.Value(k), renames))
@@ -236,7 +236,7 @@ type broken struct{}
 func (m missing) Error() string { return "missing " + string(m) }
 func (broken) Error() string    { return "broken" }
 
-func field(d py.Dict, key string) any {
+func field(d jsonval.Dict, key string) any {
 	v, ok := d.Get(key)
 	if !ok {
 		panic(missing(key))
@@ -247,14 +247,14 @@ func field(d py.Dict, key string) any {
 // hashable is a value Python can look up in a set; a list or a dict raises TypeError.
 func hashable(v any) any {
 	switch v.(type) {
-	case []any, py.Dict:
+	case []any, jsonval.Dict:
 		panic(broken{})
 	}
 	return v
 }
 
-func checked(ctx context.Context, value any) (project py.Dict, drafts, results []py.Dict, err error) {
-	document, ok := value.(py.Dict)
+func checked(ctx context.Context, value any) (project jsonval.Dict, drafts, results []jsonval.Dict, err error) {
+	document, ok := value.(jsonval.Dict)
 	if !ok || document == nil || document.Value("format") != Format {
 		return nil, nil, nil, invalid(ctx, "This is not a Tenetmap project export.")
 	}
@@ -271,7 +271,7 @@ func checked(ctx context.Context, value any) (project py.Dict, drafts, results [
 		switch x := r.(type) {
 		case nil:
 		case missing:
-			err = invalid(ctx, "The export file lacks the field {field}.", i18n.P{"field": py.Repr(string(x))})
+			err = invalid(ctx, "The export file lacks the field {field}.", i18n.P{"field": jsonval.Repr(string(x))})
 		case broken:
 			err = invalid(ctx, "The export file has an invalid structure.")
 		default:
@@ -286,7 +286,7 @@ func checked(ctx context.Context, value any) (project py.Dict, drafts, results [
 		return nil, nil, nil, err
 	}
 	for _, item := range list {
-		d, err := draft(ctx, item, py.Str(project.Value("id")))
+		d, err := draft(ctx, item, jsonval.Str(project.Value("id")))
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -304,26 +304,26 @@ func checked(ctx context.Context, value any) (project py.Dict, drafts, results [
 	}
 	seen := map[string]bool{}
 	for _, d := range drafts {
-		if seen[py.Str(d.Value("id"))] {
+		if seen[jsonval.Str(d.Value("id"))] {
 			return nil, nil, nil, invalid(ctx, "The export file repeats draft IDs.")
 		}
-		seen[py.Str(d.Value("id"))] = true
+		seen[jsonval.Str(d.Value("id"))] = true
 	}
 	return project, drafts, results, nil
 }
 
-func orDefault(d py.Dict, key string, def any) any {
+func orDefault(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
 	return def
 }
 
-func objects(ctx context.Context, value any, label string) ([]py.Dict, error) {
+func objects(ctx context.Context, value any, label string) ([]jsonval.Dict, error) {
 	list, ok := value.([]any)
-	out := []py.Dict{}
+	out := []jsonval.Dict{}
 	for _, item := range list {
-		d, isDict := item.(py.Dict)
+		d, isDict := item.(jsonval.Dict)
 		if !isDict || d == nil {
 			ok = false
 			break
@@ -355,8 +355,8 @@ func indexed(ctx context.Context, items any, label string) (*ojson.Object, error
 	return table, nil
 }
 
-func checkProject(ctx context.Context, value any) (py.Dict, error) {
-	project, ok := value.(py.Dict)
+func checkProject(ctx context.Context, value any) (jsonval.Dict, error) {
+	project, ok := value.(jsonval.Dict)
 	if !ok || project == nil {
 		return nil, invalid(ctx, "The export file holds no project.")
 	}
@@ -386,7 +386,7 @@ func checkProject(ctx context.Context, value any) (py.Dict, error) {
 		return nil, err
 	}
 	for _, k := range tables[2].Keys() {
-		task := tables[2].Value(k).(py.Dict)
+		task := tables[2].Value(k).(jsonval.Dict)
 		if _, err := store.Text(ctx, field(task, "label"), "label", true); err != nil {
 			return nil, err
 		}
@@ -414,12 +414,12 @@ func checkProject(ctx context.Context, value any) (py.Dict, error) {
 // an option the server does not apply: key matches store.ProjectKey, stale_hours is a whole number of hours from 1
 // to store.MaxStaleHours, the other store.ProjectOptions are true or false, and each of store.BoardCounters is a whole number of at least 0. A document without a board, or without one
 // of them, passes.
-func checkBoard(ctx context.Context, project py.Dict) error {
+func checkBoard(ctx context.Context, project jsonval.Dict) error {
 	value, ok := project.Get("board")
 	if !ok {
 		return nil
 	}
-	board, isObject := value.(py.Dict)
+	board, isObject := value.(jsonval.Dict)
 	if !isObject || board == nil {
 		return invalid(ctx, "The export file has an invalid structure.")
 	}
@@ -446,7 +446,7 @@ func checkBoard(ctx context.Context, project py.Dict) error {
 	}
 	for _, counter := range store.BoardCounters {
 		if v, ok := board.Get(counter); ok {
-			if n, whole := py.Int(v); !whole || n < 0 {
+			if n, whole := jsonval.Int(v); !whole || n < 0 {
 				return invalid(ctx, "The board counter {name} is a whole number of at least 0.", i18n.P{"name": counter})
 			}
 		}
@@ -458,14 +458,14 @@ func checkBoard(ctx context.Context, project py.Dict) error {
 // views. Each is optional, so a document from before they existed passes unchanged. A completed cycle's closed record
 // is an object that tells at least when the cycle was completed (at), since the app reads any closed record as a
 // completed cycle.
-func checkPlanning(ctx context.Context, project py.Dict) error {
+func checkPlanning(ctx context.Context, project jsonval.Dict) error {
 	date := func(v any) bool {
 		_, err := store.TaskDate(ctx, v, "date")
 		return err == nil
 	}
 	text := func(v any) bool {
 		s, ok := v.(string)
-		return ok && py.Strip(s) != ""
+		return ok && jsonval.Strip(s) != ""
 	}
 	oneOf := func(v any, options []string) bool {
 		s, ok := v.(string)
@@ -473,20 +473,22 @@ func checkPlanning(ctx context.Context, project py.Dict) error {
 	}
 	lists := []struct {
 		field string
-		valid func(item py.Dict) bool
+		valid func(item jsonval.Dict) bool
 	}{
-		{"cycles", func(c py.Dict) bool {
+		{"cycles", func(c jsonval.Dict) bool {
 			_, numbered := c.Value("number").(int64)
 			if closed, ok := c.Get("closed"); ok {
-				if record, isObject := closed.(py.Dict); !isObject || !text(record.Value("at")) {
+				if record, isObject := closed.(jsonval.Dict); !isObject || !text(record.Value("at")) {
 					return false
 				}
 			}
 			return numbered && date(c.Value("start")) && date(c.Value("end"))
 		}},
-		{"milestones", func(m py.Dict) bool { return text(m.Value("name")) }},
-		{"updates", func(u py.Dict) bool { return oneOf(u.Value("health"), store.UpdateHealth) && text(u.Value("text")) }},
-		{"views", func(v py.Dict) bool { return text(v.Value("name")) && oneOf(v.Value("layout"), store.ViewLayouts) }},
+		{"milestones", func(m jsonval.Dict) bool { return text(m.Value("name")) }},
+		{"updates", func(u jsonval.Dict) bool {
+			return oneOf(u.Value("health"), store.UpdateHealth) && text(u.Value("text"))
+		}},
+		{"views", func(v jsonval.Dict) bool { return text(v.Value("name")) && oneOf(v.Value("layout"), store.ViewLayouts) }},
 	}
 	for _, l := range lists {
 		value, ok := project.Get(l.field)
@@ -498,20 +500,20 @@ func checkPlanning(ctx context.Context, project py.Dict) error {
 			return err
 		}
 		for _, k := range items.Keys() {
-			if !l.valid(items.Value(k).(py.Dict)) {
+			if !l.valid(items.Value(k).(jsonval.Dict)) {
 				return invalid(ctx, "The export file has an invalid structure.")
 			}
 		}
 	}
 	if about, ok := project.Get("about"); ok {
-		if _, isObject := about.(py.Dict); !isObject {
+		if _, isObject := about.(jsonval.Dict); !isObject {
 			return invalid(ctx, "The export file has an invalid structure.")
 		}
 	}
 	return nil
 }
 
-func draft(ctx context.Context, d py.Dict, projectID string) (py.Dict, error) {
+func draft(ctx context.Context, d jsonval.Dict, projectID string) (jsonval.Dict, error) {
 	key, err := store.ID(ctx, field(d, "id"))
 	if err != nil {
 		return nil, err
@@ -540,9 +542,9 @@ func draft(ctx context.Context, d py.Dict, projectID string) (py.Dict, error) {
 		if err != nil {
 			return nil, err
 		}
-		b, ok := body.(py.Dict)
-		if !ok || b == nil || !py.Equal(b.Value("id"), key) || !py.Equal(b.Value("project_id"), projectID) ||
-			!py.Equal(b.Value("version"), number) {
+		b, ok := body.(jsonval.Dict)
+		if !ok || b == nil || !jsonval.Equal(b.Value("id"), key) || !jsonval.Equal(b.Value("project_id"), projectID) ||
+			!jsonval.Equal(b.Value("version"), number) {
 			return nil, invalid(ctx, "Version {number} of draft {id} does not match the draft or the project.",
 				i18n.P{"number": number, "id": key})
 		}
@@ -558,7 +560,7 @@ func draft(ctx context.Context, d py.Dict, projectID string) (py.Dict, error) {
 			}
 			seen[n] = true
 		}
-		v, _ := py.Int(version)
+		v, _ := jsonval.Int(version)
 		complete = complete && lowest >= 1 && highest == v
 	}
 	if !complete {
@@ -591,15 +593,15 @@ func draft(ctx context.Context, d py.Dict, projectID string) (py.Dict, error) {
 		}
 		_, atText := field(decision, "at").(string)
 		revision := field(decision, "revision")
-		if !atText || (revision != nil && !py.IsInt(revision)) {
+		if !atText || (revision != nil && !jsonval.IsInt(revision)) {
 			return nil, invalid(ctx, "A decision on draft {id} has an invalid date or revision.", i18n.P{"id": key})
 		}
 	}
-	return py.NewDict("id", key, "version", version, "status", d.Value("status"), "feedback", d.Value("feedback"),
+	return jsonval.NewDict("id", key, "version", version, "status", d.Value("status"), "feedback", d.Value("feedback"),
 		"updated", d.Value("updated"), "versions", d.Value("versions"), "decisions", d.Value("decisions")), nil
 }
 
-func result(ctx context.Context, r py.Dict) (py.Dict, error) {
+func result(ctx context.Context, r jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.ID(ctx, field(r, "request_id")); err != nil {
 		return nil, err
 	}
@@ -611,6 +613,6 @@ func result(ctx context.Context, r py.Dict) (py.Dict, error) {
 			return nil, invalid(ctx, "A task result in the export file has empty fields.")
 		}
 	}
-	return py.NewDict("actor", r.Value("actor"), "request_id", r.Value("request_id"), "task_id", r.Value("task_id"),
+	return jsonval.NewDict("actor", r.Value("actor"), "request_id", r.Value("request_id"), "task_id", r.Value("task_id"),
 		"result", r.Value("result")), nil
 }

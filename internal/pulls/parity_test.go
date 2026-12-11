@@ -13,9 +13,9 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
@@ -23,7 +23,7 @@ import (
 
 var fakeURL string
 
-func control(op string, args py.Dict) (any, error) {
+func control(op string, args jsonval.Dict) (any, error) {
 	q := ojson.NewObject().Set("op", op).Set("args", args)
 	resp, err := http.Get(fakeURL + "/_control?q=" + url.QueryEscape(ojson.DumpsCompact(q)))
 	if err != nil {
@@ -38,13 +38,13 @@ func control(op string, args py.Dict) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return v.(py.Dict).Value("ok"), nil
+	return v.(jsonval.Dict).Value("ok"), nil
 }
 
 // steady is the stored copy without the times this machine's clock wrote.
 func steady(v any) any {
 	switch x := v.(type) {
-	case py.Dict:
+	case jsonval.Dict:
 		out := ojson.NewObject()
 		for _, k := range x.Keys() {
 			switch k {
@@ -82,10 +82,10 @@ func storedCopy(ctx context.Context, projectID string) (any, error) {
 	for _, k := range cached.keys {
 		pulls = append(pulls, []any{k.repo, k.number, steady(cached.m[k])})
 	}
-	return py.NewDict("states", steady(states), "pulls", pulls), nil
+	return jsonval.NewDict("states", steady(states), "pulls", pulls), nil
 }
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	project, _ := arg("project_id").(string)
 	switch fn {
@@ -96,7 +96,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 				args.Set(k, a.Value(k))
 			}
 		}
-		return control(py.Str(arg("op")), args)
+		return control(jsonval.Str(arg("op")), args)
 	case "fakectl.summary":
 		data, err := store.MapData(ctx, project)
 		if err != nil {
@@ -116,23 +116,23 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "fakectl.copy":
 		return storedCopy(ctx, project)
 	case "github_pulls.sync_project":
-		n, err := SyncProject(ctx, project, py.Truthy(arg("force")))
+		n, err := SyncProject(ctx, project, jsonval.Truthy(arg("force")))
 		return int64(n), err
 	case "github_pulls.view":
 		return View(ctx, project)
 	case "github_pulls.set_token":
 		return SetToken(ctx, project, arg("token"))
 	case "github_pulls.look":
-		return nil, Look(ctx, project, py.Truthy(arg("retry_denied")))
+		return nil, Look(ctx, project, jsonval.Truthy(arg("retry_denied")))
 	case "github_pulls.refresh":
 		return Refresh(ctx, project)
 	case "github_pulls.configure":
-		data, _ := arg("data").(py.Dict)
+		data, _ := arg("data").(jsonval.Dict)
 		return Configure(ctx, project, data)
 	case "github_pulls.forget":
 		return nil, Forget(ctx, project)
 	case "project_settings.save":
-		data, _ := arg("data").(py.Dict)
+		data, _ := arg("data").(jsonval.Dict)
 		return settings.Save(ctx, arg("project_id"), data)
 	case "team.set_owner":
 		return team.SetOwner(ctx, arg("name"))

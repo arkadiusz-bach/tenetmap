@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The model of the test shop, built by examples/sklep-testowy/build_units.py: the pattern lives in the code of the
@@ -28,7 +28,7 @@ var unitSchema []byte
 // the ends of steps and logic, and with the services it fits the read budget.
 const ExampleScenario = "platnosc"
 
-func loadExample() (py.Dict, py.Dict) {
+func loadExample() (jsonval.Dict, jsonval.Dict) {
 	model, err := ojson.Loads(shopUnits)
 	if err != nil {
 		panic(err)
@@ -37,23 +37,23 @@ func loadExample() (py.Dict, py.Dict) {
 	if err != nil {
 		panic(err)
 	}
-	return model.(py.Dict), schema.(py.Dict)
+	return model.(jsonval.Dict), schema.(jsonval.Dict)
 }
 
 // UnitsExample answers the example. Without a scenario: the checklist, the schema, the systems and services of the
 // shop and one scenario; with one: that scenario alone, the rest is in the first answer.
-func UnitsExample(ctx context.Context, scenario any) (py.Dict, error) {
+func UnitsExample(ctx context.Context, scenario any) (jsonval.Dict, error) {
 	model, schema := loadExample()
 	name := ExampleScenario
 	asked := scenario != nil && scenario != ""
 	if asked {
-		name = py.Str(scenario)
+		name = jsonval.Str(scenario)
 	}
-	var chosen py.Dict
+	var chosen jsonval.Dict
 	var list []any
 	for _, sc := range Dicts(List(model, "scenarios")) {
 		steps := List(sc, "steps")
-		list = append(list, py.NewDict("id", Str(sc, "id"), "n", Str(sc, "n"), "steps", int64(len(steps)),
+		list = append(list, jsonval.NewDict("id", Str(sc, "id"), "n", Str(sc, "n"), "steps", int64(len(steps)),
 			"logic", Has(sc, "logic")))
 		if Str(sc, "id") == name {
 			chosen = sc
@@ -62,19 +62,19 @@ func UnitsExample(ctx context.Context, scenario any) (py.Dict, error) {
 	if chosen == nil {
 		ids := []string{}
 		for _, item := range list {
-			ids = append(ids, Str(item.(py.Dict), "id"))
+			ids = append(ids, Str(item.(jsonval.Dict), "id"))
 		}
 		return nil, invalid(ctx, "The example has no scenario {scenario}; it has: {scenarios}.",
 			i18n.P{"scenario": name, "scenarios": strings.Join(ids, ", ")})
 	}
 	if asked {
-		return py.NewDict("scenario", chosen, "scenarios", list,
+		return jsonval.NewDict("scenario", chosen, "scenarios", list,
 			"note", t(ctx, "One scenario of the test shop. get_units_example without a scenario gives the checklist, "+
 				"the schema and the services it runs through.")), nil
 	}
-	example := py.NewDict("format", model.Value("format"), "project", model.Value("project"),
+	example := jsonval.NewDict("format", model.Value("format"), "project", model.Value("project"),
 		"systems", model.Value("systems"), "services", model.Value("services"), "scenarios", []any{chosen})
-	return py.NewDict(
+	return jsonval.NewDict(
 		"about", t(ctx, "The style of the System diagrams in Tenetmap, on the model of the test shop (Sklep "+
 			"testowy). Write a model the same way: put_units checks these rules and refuses a model that breaks "+
 			"them; check_only: true checks without writing."),

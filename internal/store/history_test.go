@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
-func historyOf(t *testing.T, ctx context.Context, id, address string) []py.Dict {
+func historyOf(t *testing.T, ctx context.Context, id, address string) []jsonval.Dict {
 	t.Helper()
 	history, err := UnitHistory(ctx, id, address)
 	if err != nil {
@@ -19,7 +19,7 @@ func historyOf(t *testing.T, ctx context.Context, id, address string) []py.Dict 
 }
 
 // removals are the addresses an accepted history names as removed, sorted.
-func removals(entries []py.Dict) string {
+func removals(entries []jsonval.Dict) string {
 	var out []string
 	for _, entry := range entries {
 		if Str(entry, "change") == "removed" {
@@ -31,13 +31,13 @@ func removals(entries []py.Dict) string {
 }
 
 // approveAs proposes a model as an agent and approves the draft as a person.
-func approveAs(t *testing.T, ctx context.Context, id string, model py.Dict, revision any, author, reviewer, reason string) {
+func approveAs(t *testing.T, ctx context.Context, id string, model jsonval.Dict, revision any, author, reviewer, reason string) {
 	t.Helper()
 	out, err := ProposeUnits(ctx, id, model, author, reason, revision, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := out.Value("proposal").(py.Dict)
+	draft := out.Value("proposal").(jsonval.Dict)
 	if _, err := Decide(ctx, draft.Value("id"), draft.Value("version"), "approve", reviewer, "", true); err != nil {
 		t.Fatal(err)
 	}

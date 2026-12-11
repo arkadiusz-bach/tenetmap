@@ -10,15 +10,15 @@ import (
 	"time"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 // withoutID is an object as JSON with its random id replaced by its prefix, so a test can compare it whole.
-func withoutID(t *testing.T, item py.Dict, prefix string) string {
+func withoutID(t *testing.T, item jsonval.Dict, prefix string) string {
 	t.Helper()
-	id := py.Str(item.Value("id"))
+	id := jsonval.Str(item.Value("id"))
 	if !regexp.MustCompile(`^` + prefix + `-[0-9a-f]{8}$`).MatchString(id) {
 		t.Fatalf("id %q is not %s-<8 hex digits>", id, prefix)
 	}
@@ -70,14 +70,14 @@ func TestADeletedCycleNeverGivesItsNumberBack(t *testing.T) {
 	if third.Value("number") != int64(3) {
 		t.Fatalf("after deleting cycle 2 the next cycle is %v", third.Value("number"))
 	}
-	must(SetBoard(ctx, "orders", me, py.NewDict("todo", int64(4)), nil))(t)
+	must(SetBoard(ctx, "orders", me, jsonval.NewDict("todo", int64(4)), nil))(t)
 	if got := ojson.DumpsCompact(document(t, ctx).Value("board")); got != `{"wip":{"todo":4},"wip_per_owner":null,"last_cycle":3}` {
 		t.Fatalf("stored board: %s", got)
 	}
 	// A document from before the counter starts it from its highest cycle.
-	changeDocument(t, ctx, func(data py.Dict) {
+	changeDocument(t, ctx, func(data jsonval.Dict) {
 		data.Delete("board")
-		data.Value("cycles").([]any)[1].(py.Dict).Set("number", int64(7))
+		data.Value("cycles").([]any)[1].(jsonval.Dict).Set("number", int64(7))
 	})
 	next := must(SaveCycle(ctx, "orders", me, values("start", "2026-02-02", "end", "2026-02-15")))(t)
 	if next.Value("number") != int64(8) {
@@ -90,8 +90,8 @@ func TestANewCycleIsNumberedAboveEveryCycleEvenWithALowCounter(t *testing.T) {
 	ctx := openDemo(t)
 	must(SaveCycle(ctx, "orders", me, values("start", "2026-01-05", "end", "2026-01-18")))(t)
 	must(SaveCycle(ctx, "orders", me, values("start", "2026-01-19", "end", "2026-02-01")))(t)
-	changeDocument(t, ctx, func(data py.Dict) {
-		data.Value("cycles").([]any)[1].(py.Dict).Set("number", int64(5))
+	changeDocument(t, ctx, func(data jsonval.Dict) {
+		data.Value("cycles").([]any)[1].(jsonval.Dict).Set("number", int64(5))
 		store.SetCounter(data, "last_cycle", 1)
 	})
 	next := must(SaveCycle(ctx, "orders", me, values("start", "2026-02-02", "end", "2026-02-15")))(t)
@@ -102,7 +102,7 @@ func TestANewCycleIsNumberedAboveEveryCycleEvenWithALowCounter(t *testing.T) {
 		t.Fatalf("the counter after cycle 6 is %d", n)
 	}
 	// A counter above every cycle (a deleted cycle's number) still wins.
-	changeDocument(t, ctx, func(data py.Dict) { store.SetCounter(data, "last_cycle", 9) })
+	changeDocument(t, ctx, func(data jsonval.Dict) { store.SetCounter(data, "last_cycle", 9) })
 	if again := must(SaveCycle(ctx, "orders", me, values("start", "2026-02-16", "end", "2026-03-01")))(t); again.Value("number") != int64(10) {
 		t.Fatalf("after a counter of 9 the next cycle is %v", again.Value("number"))
 	}
@@ -127,8 +127,8 @@ func TestDeletingACycleOrMilestoneLeavesNoTaskPointingAtIt(t *testing.T) {
 	must(DeleteTask(ctx, "orders", trashed.Value("id"), me, nil))(t)
 
 	result := must(DeleteCycle(ctx, "orders", me, cycle.Value("id")))(t)
-	if got := ojson.DumpsCompact(result); got != `{"deleted":"`+py.Str(cycle.Value("id"))+`","tasks":["t-retry","`+
-		py.Str(added.Value("id"))+`"]}` {
+	if got := ojson.DumpsCompact(result); got != `{"deleted":"`+jsonval.Str(cycle.Value("id"))+`","tasks":["t-retry","`+
+		jsonval.Str(added.Value("id"))+`"]}` {
 		t.Fatalf("delete cycle: %s", got)
 	}
 	must(DeleteMilestone(ctx, "orders", me, milestone.Value("id")))(t)
@@ -153,7 +153,7 @@ func TestDeletingACycleOrMilestoneLeavesNoTaskPointingAtIt(t *testing.T) {
 func TestARestoredTaskLeavesACompletedIterationUnlessItIsFinished(t *testing.T) {
 	ctx := openDemo(t)
 	ids := iterations(t, ctx, "2026-11-30", "2026-12-13", "2026-12-14", "2026-12-27")
-	unfinished := py.Str(must(AddTask(ctx, "orders", me, "Deleted for now", []any{"cart"}, nil,
+	unfinished := jsonval.Str(must(AddTask(ctx, "orders", me, "Deleted for now", []any{"cart"}, nil,
 		values("cycle", ids[0])))(t).Value("id"))
 	inIteration(t, ctx, ids[0], "t-cart") // a done task
 	for _, id := range []string{unfinished, "t-cart"} {
@@ -187,7 +187,7 @@ func TestARestoredTaskLeavesACompletedIterationUnlessItIsFinished(t *testing.T) 
 		t.Fatalf("the done task came back as %s", ojson.DumpsCompact(restored))
 	}
 	if got := restoreEvents(1); got != `{"event":"task_restored","actor":"`+me+`","task_id":"t-cart","label":"`+
-		py.Str(task(t, ctx, "t-cart").Value("label"))+`"}` {
+		jsonval.Str(task(t, ctx, "t-cart").Value("label"))+`"}` {
 		t.Fatalf("the restore of the done task wrote %s", got)
 	}
 }
@@ -198,16 +198,16 @@ func TestARestoredTaskLeavesACompletedIterationUnlessItIsFinished(t *testing.T) 
 func TestTheHistoryKeepsTheIterationAndEstimateOfADeletedTaskPastTheTrash(t *testing.T) {
 	ctx := openDemo(t)
 	ids := iterations(t, ctx, "2026-11-30", "2026-12-13")
-	planned := py.Str(must(AddTask(ctx, "orders", me, "Planned work", []any{"cart"}, nil,
+	planned := jsonval.Str(must(AddTask(ctx, "orders", me, "Planned work", []any{"cart"}, nil,
 		values("cycle", ids[0], "estimate", int64(5))))(t).Value("id"))
-	unplanned := py.Str(must(AddTask(ctx, "orders", me, "Loose end", []any{"cart"}, nil, nil))(t).Value("id"))
+	unplanned := jsonval.Str(must(AddTask(ctx, "orders", me, "Loose end", []any{"cart"}, nil, nil))(t).Value("id"))
 	for _, id := range []string{planned, unplanned} {
 		must(DeleteTask(ctx, "orders", id, me, nil))(t)
 	}
 	// The task_deleted event of a task, without the time and the revision of the write.
 	deleted := func(id string) string {
 		t.Helper()
-		var found py.Dict
+		var found jsonval.Dict
 		for _, event := range store.Dicts(store.List(document(t, ctx), "history")) {
 			if event.Value("event") == "task_deleted" && event.Value("task_id") == id {
 				found = store.CopyDict(event)
@@ -231,7 +231,7 @@ func TestTheHistoryKeepsTheIterationAndEstimateOfADeletedTaskPastTheTrash(t *tes
 	}
 
 	// Past TrashDays the next delete lets the planned task go from the trash; its event stays as it was.
-	changeDocument(t, ctx, func(data py.Dict) {
+	changeDocument(t, ctx, func(data jsonval.Dict) {
 		long := time.Now().UTC().AddDate(0, 0, -TrashDays-1).Format("2006-01-02T15:04:05.000") + "+00:00"
 		for _, item := range store.Dicts(store.List(data, "trash")) {
 			if item.Value("id") == planned {
@@ -280,7 +280,7 @@ func TestAboutTakesOnlyItsKeysAndAMemberAsLead(t *testing.T) {
 		t.Fatalf("about: %s", got)
 	}
 	for _, c := range []struct {
-		values py.Dict
+		values jsonval.Dict
 		text   string
 	}{
 		{values("mission", "x"), "The about card has the fields summary, description, lead, status, start, target, icon and color."},
@@ -327,7 +327,7 @@ func TestUpdatesKeepHealthTextAuthorAndTime(t *testing.T) {
 	wantError(t, err, apperr.Invalid, "Invalid field “text”.")
 	must(DeleteUpdate(ctx, "orders", me, update.Value("id")))(t)
 	_, err = DeleteUpdate(ctx, "orders", me, update.Value("id"))
-	wantError(t, err, apperr.NotFound, "Update "+py.Str(update.Value("id"))+" not found.")
+	wantError(t, err, apperr.NotFound, "Update "+jsonval.Str(update.Value("id"))+" not found.")
 }
 
 func TestViewsAreSmallObjectsOfSimpleValues(t *testing.T) {
@@ -339,7 +339,7 @@ func TestViewsAreSmallObjectsOfSimpleValues(t *testing.T) {
 		t.Fatalf("view: %s", got)
 	}
 	for _, c := range []struct {
-		values py.Dict
+		values jsonval.Dict
 		text   string
 	}{
 		{values("name", "Big", "layout", "list", "filters", values("q", strings.Repeat("x", 5*1024))),
@@ -366,13 +366,13 @@ func TestViewsAreSmallObjectsOfSimpleValues(t *testing.T) {
 	}
 	must(DeleteView(ctx, "orders", me, view.Value("id")))(t)
 	_, err = DeleteView(ctx, "orders", me, view.Value("id"))
-	wantError(t, err, apperr.NotFound, "View "+py.Str(view.Value("id"))+" not found.")
+	wantError(t, err, apperr.NotFound, "View "+jsonval.Str(view.Value("id"))+" not found.")
 }
 
 func TestWorkAcrossProjectsComesByPriorityThenNewestFirst(t *testing.T) {
 	ctx := openDemo(t)
 	err := store.Transaction(ctx, true, func(tx *store.Tx) error {
-		return store.Save(tx, py.NewDict("id", "shop", "name", "Shop", "revision", int64(1), "nodes", []any{},
+		return store.Save(tx, jsonval.NewDict("id", "shop", "name", "Shop", "revision", int64(1), "nodes", []any{},
 			"edges", []any{}, "board", values("key", "SHP"), "tasks", []any{
 				values("id", "SHP-1", "label", "Urgent fix", "status", "todo", "owner", "Codex", "priority", "urgent",
 					"created_by", "Anna", "updated_at", "2026-01-01T10:00:00.000+00:00"),
@@ -383,18 +383,18 @@ func TestWorkAcrossProjectsComesByPriorityThenNewestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changeDocument(t, ctx, func(data py.Dict) {
+	changeDocument(t, ctx, func(data jsonval.Dict) {
 		for _, item := range store.Dicts(store.List(data, "tasks")) {
 			item.Set("updated_at", "2026-01-0"+map[string]string{"t-retry": "1", "t-auth": "5", "t-copy": "3",
-				"t-cart": "4", "t-ship": "2"}[py.Str(item.Value("id"))]+"T10:00:00.000+00:00")
+				"t-cart": "4", "t-ship": "2"}[jsonval.Str(item.Value("id"))]+"T10:00:00.000+00:00")
 		}
 		store.Item(store.Index(store.List(data, "tasks")), "t-ship").Set("priority", "high")
 	})
-	ids := func(result py.Dict) string {
+	ids := func(result jsonval.Dict) string {
 		var out []string
 		for _, item := range store.Dicts(store.List(result, "items")) {
-			out = append(out, py.Str(item.Value("project").(py.Dict).Value("id"))+"/"+
-				py.Str(item.Value("task").(py.Dict).Value("id")))
+			out = append(out, jsonval.Str(item.Value("project").(jsonval.Dict).Value("id"))+"/"+
+				jsonval.Str(item.Value("task").(jsonval.Dict).Value("id")))
 		}
 		return strings.Join(out, " ")
 	}

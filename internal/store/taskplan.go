@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The plan of a task (TEN-72): a draft of the plan or the model sent for a task stays pinned to it once approved,
@@ -14,20 +14,20 @@ import (
 // task's logic, TaskLogic); the merge brings it into main, which writes itself; a canceled task takes its plan back.
 
 // TaskPlan is whether a draft is a task's plan: sent for a task, not generated from code.
-func TaskPlan(item py.Dict) bool {
+func TaskPlan(item jsonval.Dict) bool {
 	// an assumption from the answer to a question is never a task's plan (it has no task; older ones may name one)
-	return item.Value("logic_source") == nil && item.Value("from_question") == nil && py.Truthy(item.Value("task_id"))
+	return item.Value("logic_source") == nil && item.Value("from_question") == nil && jsonval.Truthy(item.Value("task_id"))
 }
 
 // taskOpen is whether a task of the map is still open: not done, canceled or deleted.
-func taskOpen(ctx context.Context, data py.Dict, id any) bool {
+func taskOpen(ctx context.Context, data jsonval.Dict, id any) bool {
 	t, err := Task(ctx, data, id)
-	return err == nil && t != nil && !TaskClosed(t.Value("status")) && !py.Truthy(t.Value("deleted_at"))
+	return err == nil && t != nil && !TaskClosed(t.Value("status")) && !jsonval.Truthy(t.Value("deleted_at"))
 }
 
 // PinnedPlans are the approved plans of the open tasks among the drafts, newest first.
-func PinnedPlans(ctx context.Context, data py.Dict, all []any) []py.Dict {
-	var out []py.Dict
+func PinnedPlans(ctx context.Context, data jsonval.Dict, all []any) []jsonval.Dict {
+	var out []jsonval.Dict
 	for _, p := range Dicts(all) {
 		if p.Value("status") == "approved" && TaskPlan(p) && taskOpen(ctx, data, p.Value("task_id")) {
 			out = append(out, p)
@@ -38,18 +38,18 @@ func PinnedPlans(ctx context.Context, data py.Dict, all []any) []py.Dict {
 
 // rebasedOf is the plan of a scenario moved onto a newer main by the server (MoveTaskPlans, TEN-103): the logic it was
 // moved onto (before) and the plan on it (after), kept with the approved draft.
-func rebasedOf(p py.Dict, scenario string) py.Dict {
-	all, _ := p.Value("rebased").(py.Dict)
+func rebasedOf(p jsonval.Dict, scenario string) jsonval.Dict {
+	all, _ := p.Value("rebased").(jsonval.Dict)
 	if all == nil {
 		return nil
 	}
-	one, _ := all.Value(scenario).(py.Dict)
+	one, _ := all.Value(scenario).(jsonval.Dict)
 	return one
 }
 
 // PlanLogic is the logic a task's plan gives a scenario, when it changes it: the scenario's logic after the draft, or
 // after the plan moved onto a newer main.
-func PlanLogic(p py.Dict, scenario string) (any, bool) {
+func PlanLogic(p jsonval.Dict, scenario string) (any, bool) {
 	if r := rebasedOf(p, scenario); r != nil {
 		return ojson.Clone(r.Value("after")), true
 	}
@@ -58,11 +58,11 @@ func PlanLogic(p py.Dict, scenario string) (any, bool) {
 			continue
 		}
 		logicOf := func(key string) any {
-			node, _ := c.Value(key).(py.Dict)
+			node, _ := c.Value(key).(jsonval.Dict)
 			if node == nil {
 				return nil
 			}
-			unit, _ := node.Value("unit").(py.Dict)
+			unit, _ := node.Value("unit").(jsonval.Dict)
 			if unit == nil {
 				return nil
 			}
@@ -80,7 +80,7 @@ func PlanLogic(p py.Dict, scenario string) (any, bool) {
 // PlanBefore is the logic of a scenario a task's plan was made on (the "before" of its change), nil for a scenario
 // the plan gives logic first. The view Code counts and marks a plan against it, so a task shows its own change and
 // not another task's plan approved before it (TEN-72).
-func PlanBefore(p py.Dict, scenario string) any {
+func PlanBefore(p jsonval.Dict, scenario string) any {
 	if r := rebasedOf(p, scenario); r != nil {
 		return ojson.Clone(r.Value("before"))
 	}
@@ -88,11 +88,11 @@ func PlanBefore(p py.Dict, scenario string) any {
 		if Str(c, "kind") != "node" || Str(c, "id") != "w-"+scenario {
 			continue
 		}
-		node, _ := c.Value("before").(py.Dict)
+		node, _ := c.Value("before").(jsonval.Dict)
 		if node == nil {
 			return nil
 		}
-		unit, _ := node.Value("unit").(py.Dict)
+		unit, _ := node.Value("unit").(jsonval.Dict)
 		if unit == nil {
 			return nil
 		}
@@ -102,7 +102,7 @@ func PlanBefore(p py.Dict, scenario string) any {
 }
 
 // PlanScenarios are the scenarios whose logic a task's plan changes.
-func PlanScenarios(p py.Dict) []string {
+func PlanScenarios(p jsonval.Dict) []string {
 	var out []string
 	for _, c := range Dicts(List(p, "changes")) {
 		id := Str(c, "id")
@@ -118,10 +118,10 @@ func PlanScenarios(p py.Dict) []string {
 // revertChanges is the map as it was before a draft's changes, where they still stand: each element the draft
 // changed that is now as the draft left it goes back to how it was before. It returns the map so turned back and the
 // operations that turn it back; an element someone changed since keeps its newer state.
-func revertChanges(ctx context.Context, data py.Dict, changes []py.Dict) (py.Dict, []any) {
+func revertChanges(ctx context.Context, data jsonval.Dict, changes []jsonval.Dict) (jsonval.Dict, []any) {
 	base := CopyDict(data)
 	var adds, updates, removes []any
-	tables := map[string]py.Dict{}
+	tables := map[string]jsonval.Dict{}
 	fields := map[string]string{"node": "nodes", "edge": "edges"}
 	for kind, field := range fields {
 		tables[kind] = Index(List(base, field))
@@ -133,17 +133,17 @@ func revertChanges(ctx context.Context, data py.Dict, changes []py.Dict) (py.Dic
 			continue // a task's anchors are not part of the plan
 		}
 		id := Str(c, "id")
-		before, _ := c.Value("before").(py.Dict)
-		after, _ := c.Value("after").(py.Dict)
-		var now py.Dict
+		before, _ := c.Value("before").(jsonval.Dict)
+		after, _ := c.Value("after").(jsonval.Dict)
+		var now jsonval.Dict
 		if Has(table, id) {
 			now = Item(table, id)
 		}
 		if !sameJSON(now, after) {
 			continue
 		}
-		values := func() py.Dict {
-			out := py.NewDict()
+		values := func() jsonval.Dict {
+			out := jsonval.NewDict()
 			allowed := allowedFields(kind)
 			for _, k := range before.Keys() {
 				if k != "id" && allowed[k] {
@@ -162,12 +162,12 @@ func revertChanges(ctx context.Context, data py.Dict, changes []py.Dict) (py.Dic
 		switch {
 		case before == nil:
 			table.Delete(id)
-			removes = append([]any{py.NewDict("op", "remove", "kind", kind, "id", id)}, removes...)
+			removes = append([]any{jsonval.NewDict("op", "remove", "kind", kind, "id", id)}, removes...)
 		case now == nil:
 			table.Set(id, ojson.Clone(before))
-			adds = append(adds, py.NewDict("op", "add", "kind", kind, "id", id, "values", values()))
+			adds = append(adds, jsonval.NewDict("op", "add", "kind", kind, "id", id, "values", values()))
 		default:
-			updates = append(updates, py.NewDict("op", "update", "kind", kind, "id", id, "values", values()))
+			updates = append(updates, jsonval.NewDict("op", "update", "kind", kind, "id", id, "values", values()))
 			table.Set(id, ojson.Clone(before))
 		}
 	}
@@ -191,7 +191,7 @@ func RevertTaskPlans(ctx context.Context, projectID string, taskID any, actor st
 		return nil, nil, err
 	}
 	for _, p := range Dicts(all) {
-		if p.Value("status") != "approved" || !TaskPlan(p) || !py.Equal(p.Value("task_id"), taskID) {
+		if p.Value("status") != "approved" || !TaskPlan(p) || !jsonval.Equal(p.Value("task_id"), taskID) {
 			continue
 		}
 		data, err := MapData(ctx, projectID)
@@ -222,11 +222,11 @@ func RevertTaskPlans(ctx context.Context, projectID string, taskID any, actor st
 // version keeps it beside what was decided; nothing in the System changes.
 func MarkPlan(ctx context.Context, proposalID any, key, scenario string, value any) error {
 	return Quiet(ctx, true, func(tx *Tx) error {
-		row, err := Row(tx, "SELECT version FROM proposals WHERE id=?", py.Str(proposalID))
+		row, err := Row(tx, "SELECT version FROM proposals WHERE id=?", jsonval.Str(proposalID))
 		if err != nil || row == nil {
 			return err
 		}
-		body, err := Row(tx, "SELECT body FROM versions WHERE proposal_id=? AND number=?", py.Str(proposalID), sqlArg(row.Value("version")))
+		body, err := Row(tx, "SELECT body FROM versions WHERE proposal_id=? AND number=?", jsonval.Str(proposalID), sqlArg(row.Value("version")))
 		if err != nil || body == nil {
 			return err
 		}
@@ -234,23 +234,23 @@ func MarkPlan(ctx context.Context, proposalID any, key, scenario string, value a
 		if err != nil {
 			return err
 		}
-		all, _ := item.Value(key).(py.Dict)
+		all, _ := item.Value(key).(jsonval.Dict)
 		if all == nil {
-			all = py.NewDict()
+			all = jsonval.NewDict()
 		}
 		all.Set(scenario, value)
 		item.Set(key, all)
-		_, err = tx.Exec("UPDATE versions SET body=? WHERE proposal_id=? AND number=?", JSON(item), py.Str(proposalID),
+		_, err = tx.Exec("UPDATE versions SET body=? WHERE proposal_id=? AND number=?", JSON(item), jsonval.Str(proposalID),
 			sqlArg(row.Value("version")))
 		return err
 	})
 }
 
 // ConflictNoted is the main a task's plan of a scenario was last told it conflicts with ("" when never).
-func ConflictNoted(p py.Dict, scenario string) string {
-	all, _ := p.Value("conflict_noted").(py.Dict)
+func ConflictNoted(p jsonval.Dict, scenario string) string {
+	all, _ := p.Value("conflict_noted").(jsonval.Dict)
 	if all == nil {
 		return ""
 	}
-	return py.Str(all.Value(scenario))
+	return jsonval.Str(all.Value(scenario))
 }

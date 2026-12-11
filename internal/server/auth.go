@@ -15,7 +15,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -570,7 +570,7 @@ func (s *Server) routeAuth(ctx context.Context, r *http.Request, path string, q 
 		}
 		byTenant := map[string][]map[string]any{}
 		for _, proj := range allProjects {
-			pid := py.Str(proj.Value("id"))
+			pid := jsonval.Str(proj.Value("id"))
 			tid := s.Auth.ProjectTenant(ctx, pid)
 			canRead, ok := accessMap[tid]
 			if !ok || !canRead(pid) {
@@ -578,7 +578,7 @@ func (s *Server) routeAuth(ctx context.Context, r *http.Request, path string, q 
 			}
 			byTenant[tid] = append(byTenant[tid], map[string]any{
 				"id":       pid,
-				"name":     py.Str(proj.Value("name")),
+				"name":     jsonval.Str(proj.Value("name")),
 				"revision": proj.Value("revision"),
 			})
 		}
@@ -611,10 +611,10 @@ func (s *Server) routeAuth(ctx context.Context, r *http.Request, path string, q 
 		}
 		items := make([]map[string]any, 0, len(allProjects))
 		for _, proj := range allProjects {
-			pid := py.Str(proj.Value("id"))
+			pid := jsonval.Str(proj.Value("id"))
 			items = append(items, map[string]any{
 				"id":        pid,
-				"name":      py.Str(proj.Value("name")),
+				"name":      jsonval.Str(proj.Value("name")),
 				"revision":  proj.Value("revision"),
 				"tenant_id": s.Auth.ProjectTenant(ctx, pid),
 			})
@@ -1017,13 +1017,13 @@ func (s *Server) filterProjectsList(ctx context.Context, p *auth.Principal, item
 	}
 	out := make([]any, 0, len(items))
 	for _, item := range items {
-		d, ok := item.(py.Dict)
+		d, ok := item.(jsonval.Dict)
 		if !ok {
 			continue
 		}
-		pid := py.Str(d.Value("id"))
+		pid := jsonval.Str(d.Value("id"))
 		if pid == "" {
-			pid = py.Str(d.Value("project_id"))
+			pid = jsonval.Str(d.Value("project_id"))
 		}
 		if s.Auth.ProjectBelongsToActiveTenant(ctx, p, pid) {
 			out = append(out, item)
@@ -1072,7 +1072,7 @@ func (s *Server) checkMCPToolAccess(ctx context.Context, p *auth.Principal, mess
 	if !s.authEnabled() || p == nil {
 		return nil
 	}
-	d, ok := message.(py.Dict)
+	d, ok := message.(jsonval.Dict)
 	if !ok {
 		return nil
 	}
@@ -1080,13 +1080,13 @@ func (s *Server) checkMCPToolAccess(ctx context.Context, p *auth.Principal, mess
 	if method != "tools/call" {
 		return nil
 	}
-	params, ok := d.Value("params").(py.Dict)
+	params, ok := d.Value("params").(jsonval.Dict)
 	if !ok {
 		return nil
 	}
 	toolName, _ := params.Value("name").(string)
 	var projectID string
-	if args, ok := params.Value("arguments").(py.Dict); ok {
+	if args, ok := params.Value("arguments").(jsonval.Dict); ok {
 		projectID, _ = args.Value("project_id").(string)
 	}
 	if !auth.CanCallMCPTool(p, toolName, projectID) {

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 func TestALateStartGetsThePlanAndTheKnowledge(t *testing.T) {
@@ -20,7 +20,7 @@ func TestALateStartGetsThePlanAndTheKnowledge(t *testing.T) {
 	Knowledge = func(ctx context.Context, projectID string) string { return handoff }
 	prompt := func(session string) string {
 		t.Helper()
-		out, err := Prompt(ctx, "orders", py.NewDict("session_id", session), "claude", "http://127.0.0.1:1", int64(0), nil)
+		out, err := Prompt(ctx, "orders", jsonval.NewDict("session_id", session), "claude", "http://127.0.0.1:1", int64(0), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +32,7 @@ func TestALateStartGetsThePlanAndTheKnowledge(t *testing.T) {
 	started := start("s-started")
 	late := prompt("s-late")
 	if !strings.HasPrefix(late, intro) {
-		t.Fatalf("expected the late start's intro first, got:\n%s", py.Slice(late, 0, 400))
+		t.Fatalf("expected the late start's intro first, got:\n%s", jsonval.Slice(late, 0, 400))
 	}
 	if !strings.HasSuffix(late, "\n\n"+block+"\n\n"+handoff) {
 		t.Fatalf("expected the plan and the knowledge after the index of a late start, got:\n%s", late)
@@ -47,11 +47,11 @@ func TestALateStartGetsThePlanAndTheKnowledge(t *testing.T) {
 
 	// Knowledge that leaves the index half the room it needs: the index shrinks, the plan and the knowledge stay
 	// whole, and the whole stays within the hook's limit.
-	long := strings.Repeat("k", IndexChars-py.Len(started)/2-py.Len(block)-4)
+	long := strings.Repeat("k", IndexChars-jsonval.Len(started)/2-jsonval.Len(block)-4)
 	Knowledge = func(ctx context.Context, projectID string) string { return long }
 	got := prompt("s-late-long")
-	if !strings.HasSuffix(got, "\n\n"+block+"\n\n"+long) || py.Len(got) > IndexChars {
+	if !strings.HasSuffix(got, "\n\n"+block+"\n\n"+long) || jsonval.Len(got) > IndexChars {
 		t.Fatalf("expected the plan and the knowledge whole within %d characters, got %d:\n%s", IndexChars,
-			py.Len(got), py.Slice(got, 0, 1500))
+			jsonval.Len(got), jsonval.Slice(got, 0, 1500))
 	}
 }

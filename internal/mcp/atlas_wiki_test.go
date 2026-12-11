@@ -7,8 +7,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -65,7 +65,7 @@ func TestWikiToolSavesReadsSearchesAndLogsPages(t *testing.T) {
 	if err != nil || index.Value("count") != int64(1) {
 		t.Fatalf("expected one page in the index, got %v err=%v", index, err)
 	}
-	if pages := index.Value("pages").([]any); pages[0].(py.Dict).Value("slug") != "payments/retries" {
+	if pages := index.Value("pages").([]any); pages[0].(jsonval.Dict).Value("slug") != "payments/retries" {
 		t.Fatalf("unexpected index: %v", index)
 	}
 	none, _ := callAs(ctx, t, "agent-a", "wiki", "project_id", "orders", "action", "index", "kind", "doc")
@@ -77,7 +77,7 @@ func TestWikiToolSavesReadsSearchesAndLogsPages(t *testing.T) {
 	if err != nil || found.Value("count") != int64(1) {
 		t.Fatalf("expected the search to find the appended text, got %v err=%v", found, err)
 	}
-	hit := found.Value("hits").([]any)[0].(py.Dict)
+	hit := found.Value("hits").([]any)[0].(jsonval.Dict)
 	if hit.Value("entityType") != "page" || hit.Value("entityId") != "payments/retries" {
 		t.Fatalf("expected a page hit, got %v", hit)
 	}
@@ -86,7 +86,7 @@ func TestWikiToolSavesReadsSearchesAndLogsPages(t *testing.T) {
 	if err != nil || log.Value("count") != int64(2) {
 		t.Fatalf("expected the two newest changes, got %v err=%v", log, err)
 	}
-	if first := log.Value("changes").([]any)[0].(py.Dict); first.Value("version") != int64(3) || first.Value("note") != "Nightly job" {
+	if first := log.Value("changes").([]any)[0].(jsonval.Dict); first.Value("version") != int64(3) || first.Value("note") != "Nightly job" {
 		t.Fatalf("expected the newest change first, got %v", first)
 	}
 
@@ -137,7 +137,7 @@ func TestWikiIndexKeepsToItsLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	index := func(pairs ...any) py.Dict {
+	index := func(pairs ...any) jsonval.Dict {
 		t.Helper()
 		got, err := callAs(ctx, t, "agent-a", "wiki", append([]any{"project_id", "orders", "action", "index"}, pairs...)...)
 		if err != nil {
@@ -146,7 +146,7 @@ func TestWikiIndexKeepsToItsLimit(t *testing.T) {
 		return got
 	}
 	for _, c := range []struct {
-		got       py.Dict
+		got       jsonval.Dict
 		count     int64
 		truncated bool
 		last      string
@@ -171,7 +171,7 @@ func TestWikiToolDescriptionIsShort(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range raw.([]any) {
-		tool := item.(py.Dict)
+		tool := item.(jsonval.Dict)
 		if tool.Value("name") == "wiki" {
 			if words := len(strings.Fields(tool.Value("description").(string))); words > 60 {
 				t.Fatalf("the wiki description has %d words, at most 60", words)

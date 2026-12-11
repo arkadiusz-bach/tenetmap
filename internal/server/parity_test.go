@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -87,7 +87,7 @@ func fill(t *testing.T, s side, text string, results []result) string {
 			fmt.Sscan(inner[len("ref-body:"):], &n)
 			return results[n].body
 		}
-		return py.Str(lookup(results, inner))
+		return jsonval.Str(lookup(results, inner))
 	})
 }
 
@@ -112,7 +112,7 @@ func lookup(results []result, ref string) any {
 			value = list[i]
 			continue
 		}
-		d, _ := value.(py.Dict)
+		d, _ := value.(jsonval.Dict)
 		if d == nil {
 			return "MISSING"
 		}
@@ -125,14 +125,14 @@ func lookup(results []result, ref string) any {
 // the plural forms of one (one, few, many…, each a text). A step marked "catalog" records only that, so a new text
 // in locales/pl.json does not change the recorded answer.
 func isCatalog(value any) bool {
-	d, ok := value.(py.Dict)
+	d, ok := value.(jsonval.Dict)
 	if !ok || d.Len() == 0 {
 		return false
 	}
 	for _, k := range d.Keys() {
 		switch text := d.Value(k).(type) {
 		case string:
-		case py.Dict:
+		case jsonval.Dict:
 			if text.Len() == 0 {
 				return false
 			}
@@ -156,11 +156,11 @@ func run(t *testing.T, s side, script []any) []string {
 	var records []string
 	var results []result
 	for _, raw := range script {
-		step := raw.(py.Dict)
+		step := raw.(jsonval.Dict)
 		var body io.Reader
 		if b := step.Value("body"); b != nil {
 			text := ""
-			if d, ok := b.(py.Dict); ok && d.Len() == 1 && d.Value("raw") != nil {
+			if d, ok := b.(jsonval.Dict); ok && d.Len() == 1 && d.Value("raw") != nil {
 				text = d.Value("raw").(string)
 			} else {
 				text = ojson.Dumps(b, -1)
@@ -175,7 +175,7 @@ func run(t *testing.T, s side, script []any) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		headers := step.Value("headers").(py.Dict)
+		headers := step.Value("headers").(jsonval.Dict)
 		for _, k := range headers.Keys() {
 			v := fill(t, s, headers.Value(k).(string), results)
 			if k == "Host" {
@@ -291,14 +291,14 @@ func TestServerParity(t *testing.T) {
 	if os.Getenv("SERVER_PARITY_SHOW") != "" {
 		for i, record := range expected {
 			first := strings.SplitN(record, "\n", 3)
-			t.Logf("%d %s %s %s", i, script[i].(py.Dict).Value("path"), strings.TrimSpace(first[1]),
+			t.Logf("%d %s %s %s", i, script[i].(jsonval.Dict).Value("path"), strings.TrimSpace(first[1]),
 				strings.Join(strings.Fields(record[strings.Index(record, `"body"`):]), " "))
 		}
 	}
 	failures := 0
 	for i := range min(len(expected), len(got)) {
 		if expected[i] != got[i] {
-			step := script[i].(py.Dict)
+			step := script[i].(jsonval.Dict)
 			if dump := os.Getenv("PARITY_DUMP"); dump != "" {
 				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.want.json", i)), []byte(expected[i]), 0o666)
 				os.WriteFile(filepath.Join(dump, fmt.Sprintf("%d.go.json", i)), []byte(got[i]), 0o666)

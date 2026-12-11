@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -17,7 +17,7 @@ func TestSessionStartEndsWithTheProjectKnowledge(t *testing.T) {
 	ctx := i18n.With(context.Background(), "en")
 	start := func(session string) string {
 		t.Helper()
-		out, err := SessionStart(ctx, "orders", py.NewDict("session_id", session), "claude", "http://127.0.0.1:1", nil)
+		out, err := SessionStart(ctx, "orders", jsonval.NewDict("session_id", session), "claude", "http://127.0.0.1:1", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,14 +39,14 @@ func TestSessionStartEndsWithTheProjectKnowledge(t *testing.T) {
 	}
 
 	// Knowledge that leaves the index half the room it needs: the index is shortened, and the whole stays in bounds.
-	long := strings.Repeat("k", IndexChars-py.Len(plain)/2-2)
+	long := strings.Repeat("k", IndexChars-jsonval.Len(plain)/2-2)
 	Knowledge = func(ctx context.Context, projectID string) string { return long }
 	got = start("s-4")
 	if !strings.HasSuffix(got, "\n\n"+long) {
-		t.Fatalf("expected the knowledge whole at the end, got %d characters", py.Len(got))
+		t.Fatalf("expected the knowledge whole at the end, got %d characters", jsonval.Len(got))
 	}
-	if rules := strings.TrimSuffix(got, "\n\n"+long); py.Len(rules) >= py.Len(plain) || py.Len(got) > IndexChars {
+	if rules := strings.TrimSuffix(got, "\n\n"+long); jsonval.Len(rules) >= jsonval.Len(plain) || jsonval.Len(got) > IndexChars {
 		t.Fatalf("expected the index shortened from %d characters to fit %d in all, got %d (index %d)",
-			py.Len(plain), IndexChars, py.Len(got), py.Len(rules))
+			jsonval.Len(plain), IndexChars, jsonval.Len(got), jsonval.Len(rules))
 	}
 }

@@ -7,19 +7,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 // planned is a project document with these tasks and planning data (key, value pairs).
-func planned(tasks []any, pairs ...any) py.Dict {
+func planned(tasks []any, pairs ...any) jsonval.Dict {
 	return values(append([]any{"id", "shop", "name", "Shop", "revision", int64(3), "nodes", []any{}, "edges", []any{},
 		"tasks", tasks}, pairs...)...)
 }
 
 // planOf is Plan as compact JSON, checking that it left the document as it was.
-func planOf(t *testing.T, data py.Dict, today string) string {
+func planOf(t *testing.T, data jsonval.Dict, today string) string {
 	t.Helper()
 	before := ojson.DumpsCompact(data)
 	got := ojson.DumpsCompact(Plan(data, today))
@@ -30,7 +30,7 @@ func planOf(t *testing.T, data py.Dict, today string) string {
 }
 
 func TestAProjectWithoutAPlanHasAnEmptyPlan(t *testing.T) {
-	for name, data := range map[string]py.Dict{
+	for name, data := range map[string]jsonval.Dict{
 		"nothing planned":                 planned([]any{values("id", "SHP-1", "status", "todo")}),
 		"an about card without a summary": planned([]any{}, "about", values("status", "started", "lead", "Anna")),
 		"tasks pointing at plans the project no longer has": planned([]any{
@@ -156,14 +156,14 @@ func TestTheLatestUpdateIsCutTo400Characters(t *testing.T) {
 		values("id", "up-2", "health", "at_risk", "text", long, "author", "Local reviewer",
 			"time", "2026-12-06T09:30:00.000+00:00"),
 	})
-	update := Plan(data, "2026-12-06").Value("latest_update").(py.Dict)
-	text := py.Str(update.Value("text"))
+	update := Plan(data, "2026-12-06").Value("latest_update").(jsonval.Dict)
+	text := jsonval.Str(update.Value("text"))
 	if strings.Join(update.Keys(), ",") != "health,text,author,time" || update.Value("health") != "at_risk" ||
 		update.Value("author") != "Local reviewer" || update.Value("time") != "2026-12-06T09:30:00.000+00:00" {
 		t.Fatalf("latest update: %s", ojson.DumpsCompact(update))
 	}
-	if py.Len(text) != 400 || text != strings.Repeat("ż", 399)+"…" {
-		t.Fatalf("expected 399 characters and an ellipsis, got %d characters ending %q", py.Len(text), py.Slice(text, 390, 400))
+	if jsonval.Len(text) != 400 || text != strings.Repeat("ż", 399)+"…" {
+		t.Fatalf("expected 399 characters and an ellipsis, got %d characters ending %q", jsonval.Len(text), jsonval.Slice(text, 390, 400))
 	}
 	short := planned([]any{}, "updates", []any{values("id", "up-1", "health", "off_track", "text", "Blocked by the bank.",
 		"author", "Anna", "time", "2026-12-01T10:00:00.000+00:00")})
@@ -173,7 +173,7 @@ func TestTheLatestUpdateIsCutTo400Characters(t *testing.T) {
 	}
 	exact := strings.Repeat("x", 400)
 	if got := Plan(planned([]any{}, "updates", []any{values("health", "on_track", "text", exact)}), "2026-12-06").
-		Value("latest_update").(py.Dict).Value("text"); got != exact {
+		Value("latest_update").(jsonval.Dict).Value("text"); got != exact {
 		t.Fatalf("a text of exactly 400 characters was cut: %v", got)
 	}
 }
@@ -201,7 +201,7 @@ func TestATaskPlanNamesTheCycleAndMilestoneTheProjectStillHas(t *testing.T) {
 			values("id", "ms-2", "name", "Someday")})
 	before := ojson.DumpsCompact(data)
 	for _, c := range []struct {
-		task py.Dict
+		task jsonval.Dict
 		want string
 	}{
 		{values("id", "SHP-1", "cycle", "cy-2", "milestone", "ms-1"), `{"cycle":{"id":"cy-2","number":2,"name":"Polish",` +

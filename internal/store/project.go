@@ -7,11 +7,11 @@ import (
 	"strconv"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // Project reads a project document in a transaction.
-func Project(tx *Tx, key string) (py.Dict, error) {
+func Project(tx *Tx, key string) (jsonval.Dict, error) {
 	if _, err := ID(tx.Ctx, key); err != nil {
 		return nil, err
 	}
@@ -27,8 +27,8 @@ func Project(tx *Tx, key string) (py.Dict, error) {
 }
 
 // Projects lists id, name and revision of every project.
-func Projects(ctx context.Context) ([]py.Dict, error) {
-	var out []py.Dict
+func Projects(ctx context.Context) ([]jsonval.Dict, error) {
+	var out []jsonval.Dict
 	err := Transaction(ctx, false, func(tx *Tx) error {
 		var err error
 		out, err = Rows(tx, "SELECT id,name,revision FROM projects ORDER BY rowid")
@@ -38,7 +38,7 @@ func Projects(ctx context.Context) ([]py.Dict, error) {
 }
 
 // DeleteProject removes a project with its drafts, results and connections, after the owner confirmed its name.
-func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedName any) (py.Dict, error) {
+func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedName any) (jsonval.Dict, error) {
 	key, err := ID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		row, err := Row(tx, "SELECT name,revision FROM projects WHERE id=?", key)
 		if err != nil {
@@ -60,7 +60,7 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 		if row == nil {
 			return notFound(ctx, "Project {project} not found.", i18n.P{"project": key})
 		}
-		if py.IntOr(row.Value("revision"), -1) != expected {
+		if jsonval.IntOr(row.Value("revision"), -1) != expected {
 			return conflict(ctx, "The project changed after you confirmed. Refresh it before you delete it.")
 		}
 		if row.Value("name") != name {
@@ -78,7 +78,7 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 				return err
 			}
 		}
-		result = py.NewDict("deleted_id", key)
+		result = jsonval.NewDict("deleted_id", key)
 		return nil
 	})
 	return result, err
@@ -90,7 +90,7 @@ var AssumptionCollectionNames = []string{"assumptions", "project assumptions", "
 	"założenia", "założenia projektu", "założenia ogólne"}
 
 // IsAssumptionCollection tells whether a node collects the project's assumptions.
-func IsAssumptionCollection(node py.Dict) bool {
+func IsAssumptionCollection(node jsonval.Dict) bool {
 	if node == nil {
 		return false
 	}
@@ -98,11 +98,11 @@ func IsAssumptionCollection(node py.Dict) bool {
 		return node.Value("diagram_kind") == "assumptions"
 	}
 	label, _ := node.Value("label").(string)
-	return contains(AssumptionCollectionNames, py.Casefold(py.Strip(label)))
+	return contains(AssumptionCollectionNames, jsonval.Casefold(jsonval.Strip(label)))
 }
 
-func diagramDirectory(ctx context.Context, project py.Dict) py.Dict {
-	diagrams := []any{py.NewDict("id", nil, "label", t(ctx, "Main map"), "kind", "flow", "parent_id", nil,
+func diagramDirectory(ctx context.Context, project jsonval.Dict) jsonval.Dict {
+	diagrams := []any{jsonval.NewDict("id", nil, "label", t(ctx, "Main map"), "kind", "flow", "parent_id", nil,
 		"tags", []any{}, "actors", []any{})}
 	parents := map[any]bool{}
 	for _, node := range Dicts(List(project, "nodes")) {
@@ -112,7 +112,7 @@ func diagramDirectory(ctx context.Context, project py.Dict) py.Dict {
 		hub := IsAssumptionCollection(node)
 		if node.Value("type") == "diagram" || hub || parents[node.Value("id")] {
 			kind := node.Value("diagram_kind")
-			if !py.Truthy(kind) {
+			if !jsonval.Truthy(kind) {
 				kind = "flow"
 				if hub {
 					kind = "assumptions"
@@ -126,16 +126,16 @@ func diagramDirectory(ctx context.Context, project py.Dict) py.Dict {
 			if !ok {
 				actors = []any{}
 			}
-			diagrams = append(diagrams, py.NewDict("id", node.Value("id"), "label", node.Value("label"), "kind", kind,
+			diagrams = append(diagrams, jsonval.NewDict("id", node.Value("id"), "label", node.Value("label"), "kind", kind,
 				"parent_id", node.Value("parent"), "tags", tags, "actors", actors))
 		}
 	}
-	return py.NewDict("project_id", project.Value("id"), "main_diagram_id", nil, "diagrams", diagrams)
+	return jsonval.NewDict("project_id", project.Value("id"), "main_diagram_id", nil, "diagrams", diagrams)
 }
 
 // ListProjectDiagrams lists the main map, named diagrams, parents and assumption collections.
-func ListProjectDiagrams(ctx context.Context, projectID string) (py.Dict, error) {
-	var out py.Dict
+func ListProjectDiagrams(ctx context.Context, projectID string) (jsonval.Dict, error) {
+	var out jsonval.Dict
 	err := Transaction(ctx, false, func(tx *Tx) error {
 		project, err := Project(tx, projectID)
 		if err != nil {
@@ -191,26 +191,26 @@ func ProjectAssumptions(nodes, edges []any) []any {
 		}
 	}
 	for _, e := range Dicts(edges) {
-		if e.Value("relation") == "assumption" && !py.Equal(e.Value("source"), e.Value("target")) {
+		if e.Value("relation") == "assumption" && !jsonval.Equal(e.Value("source"), e.Value("target")) {
 			if s, ok := e.Value("source").(string); ok && hubs[s] {
-				included[py.Str(e.Value("target"))] = true
+				included[jsonval.Str(e.Value("target"))] = true
 			}
 			if t, ok := e.Value("target").(string); ok && hubs[t] {
-				included[py.Str(e.Value("source"))] = true
+				included[jsonval.Str(e.Value("source"))] = true
 			}
 		}
 	}
 	out := []any{}
 	for _, n := range Dicts(nodes) {
-		if !included[py.Str(n.Value("id"))] {
+		if !included[jsonval.Str(n.Value("id"))] {
 			continue
 		}
 		description, ok := n.Get("description")
 		if !ok {
 			description = ""
 		}
-		item := py.NewDict("id", n.Value("id"), "label", n.Value("label"), "description", description)
-		if py.Truthy(n.Value("status")) {
+		item := jsonval.NewDict("id", n.Value("id"), "label", n.Value("label"), "description", description)
+		if jsonval.Truthy(n.Value("status")) {
 			item.Set("status", n.Value("status"))
 		}
 		out = append(out, item)
@@ -219,13 +219,13 @@ func ProjectAssumptions(nodes, edges []any) []any {
 }
 
 // Binding tells whether an assumption binds agents: accepted, or without a status.
-func Binding(node py.Dict) bool {
+func Binding(node jsonval.Dict) bool {
 	status := node.Value("status")
 	return status == nil || status == "accepted"
 }
 
 // MapDataTx is the accepted map with its diagram directory and project assumptions.
-func MapDataTx(tx *Tx, projectID string) (py.Dict, error) {
+func MapDataTx(tx *Tx, projectID string) (jsonval.Dict, error) {
 	project, err := Project(tx, projectID)
 	if err != nil {
 		return nil, err
@@ -233,7 +233,7 @@ func MapDataTx(tx *Tx, projectID string) (py.Dict, error) {
 	return withDirectory(tx.Ctx, project), nil
 }
 
-func withDirectory(ctx context.Context, project py.Dict) py.Dict {
+func withDirectory(ctx context.Context, project jsonval.Dict) jsonval.Dict {
 	directory := diagramDirectory(ctx, project)
 	for _, k := range directory.Keys() {
 		project.Set(k, directory.Value(k))
@@ -243,8 +243,8 @@ func withDirectory(ctx context.Context, project py.Dict) py.Dict {
 }
 
 // MapData reads the accepted map of a project.
-func MapData(ctx context.Context, projectID string) (py.Dict, error) {
-	var project py.Dict
+func MapData(ctx context.Context, projectID string) (jsonval.Dict, error) {
+	var project jsonval.Dict
 	err := Transaction(ctx, false, func(tx *Tx) error {
 		var err error
 		project, err = Project(tx, projectID)
@@ -257,22 +257,22 @@ func MapData(ctx context.Context, projectID string) (py.Dict, error) {
 }
 
 // UISnapshot reads one consistent generation for the browser, sending draft details only for the open project.
-func UISnapshot(ctx context.Context, projectID, since string, hasSince bool) (py.Dict, error) {
-	var result py.Dict
+func UISnapshot(ctx context.Context, projectID, since string, hasSince bool) (jsonval.Dict, error) {
+	var result jsonval.Dict
 	err := Transaction(ctx, false, func(tx *Tx) error {
 		var generation int64
 		if err := tx.QueryRow("SELECT value FROM generation WHERE id=1").Scan(&generation); err != nil {
 			return err
 		}
 		if hasSince && strconv.FormatInt(generation, 10) == since {
-			result = py.NewDict("unchanged", true, "generation", generation)
+			result = jsonval.NewDict("unchanged", true, "generation", generation)
 			return nil
 		}
 		projects, err := Rows(tx, "SELECT id,name,revision FROM projects ORDER BY rowid")
 		if err != nil {
 			return err
 		}
-		var project py.Dict
+		var project jsonval.Dict
 		for _, p := range projects {
 			if p.Value("id") == projectID {
 				if project, err = Project(tx, projectID); err != nil {
@@ -311,7 +311,7 @@ func UISnapshot(ctx context.Context, projectID, since string, hasSince bool) (py
 				if err != nil {
 					return err
 				}
-				item.Set("elements", py.Strings(elements))
+				item.Set("elements", jsonval.Strings(elements))
 			}
 			items = append(items, item)
 		}
@@ -323,7 +323,7 @@ func UISnapshot(ctx context.Context, projectID, since string, hasSince bool) (py
 		if project != nil {
 			projectValue = project
 		}
-		result = py.NewDict("projects", listed, "project", projectValue, "proposals", items, "generation", generation,
+		result = jsonval.NewDict("projects", listed, "project", projectValue, "proposals", items, "generation", generation,
 			"requested_id", projectID)
 		return nil
 	})
@@ -353,7 +353,7 @@ func draftElements(tx *Tx, proposalID string, number any) ([]string, error) {
 				}
 				list, _ := Load(text)
 				for _, x := range anyList(list) {
-					out[py.Str(x)] = true
+					out[jsonval.Str(x)] = true
 				}
 				return out
 			}
@@ -371,11 +371,11 @@ func draftElements(tx *Tx, proposalID string, number any) ([]string, error) {
 			}
 			elements = append(elements, sortedKeys(diff)...)
 		} else {
-			elements = append(elements, py.Str(row.Value("id")))
-			if py.Truthy(row.Value("added")) {
+			elements = append(elements, jsonval.Str(row.Value("id")))
+			if jsonval.Truthy(row.Value("added")) {
 				for _, key := range []string{"source", "target", "parent"} {
-					if py.Truthy(row.Value(key)) {
-						elements = append(elements, py.Str(row.Value(key)))
+					if jsonval.Truthy(row.Value(key)) {
+						elements = append(elements, jsonval.Str(row.Value(key)))
 					}
 				}
 			}

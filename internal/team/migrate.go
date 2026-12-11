@@ -8,15 +8,15 @@ package team
 import (
 	"context"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
 // MigrateToSystem moves a project into the System. units nil takes the model the project has; links names, for
 // elements of the map, the System addresses that carry them out.
 func MigrateToSystem(ctx context.Context, projectID string, units any, links map[string][]string, actor, reason any,
-	approve bool) (py.Dict, error) {
-	model, ok := units.(py.Dict)
+	approve bool) (jsonval.Dict, error) {
+	model, ok := units.(jsonval.Dict)
 	if !ok || model == nil {
 		current, err := store.Units(ctx, projectID)
 		if err != nil {
@@ -25,7 +25,7 @@ func MigrateToSystem(ctx context.Context, projectID string, units any, links map
 		if current.Value("source") == "map" {
 			return nil, conflict(ctx, "The project is already in the System.")
 		}
-		model, _ = current.Value("units").(py.Dict)
+		model, _ = current.Value("units").(jsonval.Dict)
 	}
 	before, err := counts(ctx, projectID)
 	if err != nil {
@@ -37,7 +37,7 @@ func MigrateToSystem(ctx context.Context, projectID string, units any, links map
 	}
 	pinned := int64(0)
 	if draft.Value("status") == "approved" {
-		err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 			for _, task := range store.Dicts(store.List(data, "tasks")) {
 				anchors := store.StrList(task.Value("anchors"))
 				have := map[string]bool{}
@@ -78,11 +78,11 @@ func MigrateToSystem(ctx context.Context, projectID string, units any, links map
 	if err != nil {
 		return nil, err
 	}
-	return py.NewDict("project_id", projectID, "proposal", draft, "tasks_pinned", pinned, "before", before,
+	return jsonval.NewDict("project_id", projectID, "proposal", draft, "tasks_pinned", pinned, "before", before,
 		"after", after), nil
 }
 
-func counts(ctx context.Context, projectID string) (py.Dict, error) {
+func counts(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	out, err := store.AssumptionCounts(ctx, projectID)
 	if err != nil {
 		return nil, err

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -27,7 +27,7 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	taskID := py.Str(task.Value("id"))
+	taskID := jsonval.Str(task.Value("id"))
 	// main read already, the branch not pushed yet: nothing to do
 	if done, err := Watch(ctx, id); err != nil || len(done) != 0 {
 		t.Fatalf("before a push: %v %v", done, err)
@@ -54,7 +54,7 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if err != nil || out.Value("status") != "proposed" {
 		t.Fatalf("branch: %v %v", out, err)
 	}
-	draft := out.Value("proposal").(py.Dict)
+	draft := out.Value("proposal").(jsonval.Dict)
 	// the branch has a commit main has not: the first push moves the task in To do to In progress (TEN-103)
 	if done, _ := Watch(ctx, id); len(done) != 1 || done[0] != "started "+taskID {
 		t.Fatalf("the first push starts the task: %v", done)
@@ -65,10 +65,10 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	}
 	// the note keeps its template, so the interface shows it in the reader's language (TEN-103)
 	for _, e := range store.Dicts(store.List(data, "history")) {
-		if e.Value("event") == "task_updated" && py.Equal(e.Value("task_id"), taskID) {
-			local, _ := e.Value("i18n").(py.Dict)
-			if local == nil || !strings.Contains(py.Str(local.Value("text")), "{branch}") ||
-				!strings.Contains(py.Str(e.Value("note")), "claude/rabat") {
+		if e.Value("event") == "task_updated" && jsonval.Equal(e.Value("task_id"), taskID) {
+			local, _ := e.Value("i18n").(jsonval.Dict)
+			if local == nil || !strings.Contains(jsonval.Str(local.Value("text")), "{branch}") ||
+				!strings.Contains(jsonval.Str(e.Value("note")), "claude/rabat") {
 				t.Fatalf("the note of the first push: %s", store.JSON(e))
 			}
 		}
@@ -94,7 +94,7 @@ func TestWatchFollowsThePushes(t *testing.T) {
 		t.Fatalf("after a push: %v %v", done, err)
 	}
 	p, err := store.Proposal(ctx, draft.Value("id"), nil, false)
-	if err != nil || !py.Equal(p.Value("version"), int64(2)) || p.Value("status") != "pending" {
+	if err != nil || !jsonval.Equal(p.Value("version"), int64(2)) || p.Value("status") != "pending" {
 		t.Fatalf("not the same draft revised: %v %v", p, err)
 	}
 	if !strings.Contains(store.JSON(p.Value("logic_source")), sha('c')) {

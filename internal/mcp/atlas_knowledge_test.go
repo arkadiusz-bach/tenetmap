@@ -11,14 +11,14 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
-func knowledgeOf(t *testing.T, answer py.Dict) py.Dict {
+func knowledgeOf(t *testing.T, answer jsonval.Dict) jsonval.Dict {
 	t.Helper()
-	k, ok := answer.Value("knowledge").(py.Dict)
+	k, ok := answer.Value("knowledge").(jsonval.Dict)
 	if !ok {
 		t.Fatalf("expected a knowledge key, got %v", answer.Keys())
 	}
@@ -29,7 +29,7 @@ func titlesIn(list any, key string) []string {
 	var out []string
 	items, _ := list.([]any)
 	for _, item := range items {
-		out = append(out, py.Str(item.(py.Dict).Value(key)))
+		out = append(out, jsonval.Str(item.(jsonval.Dict).Value(key)))
 	}
 	return out
 }
@@ -74,7 +74,7 @@ func TestTaskAnswersCarryWhatIsKnownAboutTheTask(t *testing.T) {
 	if _, ok := k.Get("artifacts"); ok {
 		t.Fatalf("expected no empty artifacts list, got %v", k)
 	}
-	if got.Value("task").(py.Dict).Value("id") != "t-retry" {
+	if got.Value("task").(jsonval.Dict).Value("id") != "t-retry" {
 		t.Fatalf("expected the task answer to stay whole, got %v", got)
 	}
 
@@ -129,8 +129,8 @@ func TestASubtaskIsHandedTheNotesOfItsParent(t *testing.T) {
 	}
 	k := knowledgeOf(t, got)
 	notes, _ := k.Value("notes").([]any)
-	if len(notes) != 1 || notes[0].(py.Dict).Value("title") != "Retry budget" ||
-		notes[0].(py.Dict).Value("taskId") != "t-retry" {
+	if len(notes) != 1 || notes[0].(jsonval.Dict).Value("title") != "Retry budget" ||
+		notes[0].(jsonval.Dict).Value("taskId") != "t-retry" {
 		t.Fatalf("expected the note of the parent task, got %v", k)
 	}
 }
@@ -148,7 +148,7 @@ func TestAHandoffIsSavedOnceAsANoteOfTheTask(t *testing.T) {
 		t.Fatalf("expected a handoff over 8000 characters to be refused, got %v", err)
 	}
 	task, _ := callAs(ctx, t, "agent-a", "get_task", "project_id", "orders", "task_id", "t-retry")
-	if status := task.Value("task").(py.Dict).Value("status"); status != "in_progress" {
+	if status := task.Value("task").(jsonval.Dict).Value("status"); status != "in_progress" {
 		t.Fatalf("expected a refused handoff to record nothing, got status %v", status)
 	}
 
@@ -223,7 +223,7 @@ func TestAUnitPinConcernsTheElementOfItsAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := st.GetMemory(ctx, "orders", py.Str(done.Value("handoff_memory_id")))
+	m, err := st.GetMemory(ctx, "orders", jsonval.Str(done.Value("handoff_memory_id")))
 	if err != nil || m.ElementID != "u-x" {
 		t.Fatalf("expected the handoff under the element's id u-x, got %+v (err %v)", m, err)
 	}
@@ -254,7 +254,7 @@ func TestTwoAgentsWithOneRequestIDKeepTwoHandoffs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return py.Str(out.Value("handoff_memory_id"))
+		return jsonval.Str(out.Value("handoff_memory_id"))
 	}
 	first := result("agent-a", "A: retries are in place.")
 	// The owner sends the task back to be picked up again, and another agent takes it.
@@ -324,34 +324,34 @@ func TestABrokenAtlasStoreDoesNotFailTheTaskTools(t *testing.T) {
 }
 
 func TestRecordResultTakesAHandoffOnlyWithAtlas(t *testing.T) {
-	fresh := func() map[string]py.Dict {
+	fresh := func() map[string]jsonval.Dict {
 		v, err := ojson.LoadsPy(specJSON)
 		if err != nil {
 			t.Fatal(err)
 		}
-		tools := map[string]py.Dict{}
-		for _, item := range v.(py.Dict).Value("tools").([]any) {
-			tools[item.(py.Dict).Value("name").(string)] = item.(py.Dict)
+		tools := map[string]jsonval.Dict{}
+		for _, item := range v.(jsonval.Dict).Value("tools").([]any) {
+			tools[item.(jsonval.Dict).Value("name").(string)] = item.(jsonval.Dict)
 		}
 		return tools
 	}
-	args := py.NewDict("project_id", "orders", "task_id", "t-retry", "result", "Done.", "request_id", "r-1",
+	args := jsonval.NewDict("project_id", "orders", "task_id", "t-retry", "result", "Done.", "request_id", "r-1",
 		"handoff", "Notes.")
 	plain := fresh()
-	if err := CheckArguments(args, plain["record_result"].Value("inputSchema").(py.Dict), "arguments"); err == nil {
+	if err := CheckArguments(args, plain["record_result"].Value("inputSchema").(jsonval.Dict), "arguments"); err == nil {
 		t.Fatal("expected record_result without Atlas to refuse a handoff")
 	}
 	extended := fresh()
 	extendToolsForAtlas(extended)
-	schema := extended["record_result"].Value("inputSchema").(py.Dict)
+	schema := extended["record_result"].Value("inputSchema").(jsonval.Dict)
 	if err := CheckArguments(args, schema, "arguments"); err != nil {
 		t.Fatalf("expected record_result with Atlas to take a handoff, got %v", err)
 	}
-	handoff := schema.Value("properties").(py.Dict).Value("handoff").(py.Dict)
+	handoff := schema.Value("properties").(jsonval.Dict).Value("handoff").(jsonval.Dict)
 	if handoff.Value("maxLength") != int64(MaxHandoffChars) {
 		t.Fatalf("expected the handoff to declare its maximum, got %v", handoff)
 	}
-	if _, ok := byName["record_result"].Value("inputSchema").(py.Dict).Value("properties").(py.Dict).Get("handoff"); ok && !atlasEnabled {
+	if _, ok := byName["record_result"].Value("inputSchema").(jsonval.Dict).Value("properties").(jsonval.Dict).Get("handoff"); ok && !atlasEnabled {
 		t.Fatal("the test changed the shared tool list")
 	}
 }

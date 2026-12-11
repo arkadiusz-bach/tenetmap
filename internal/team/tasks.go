@@ -11,8 +11,8 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -21,11 +21,11 @@ import (
 // review is a person's decision on a result: accept it or ask for changes. With logging in on, an agent's API key may
 // write through the API, but never decides on a result, neither with action review nor by a move on the board
 // (TEN-89). Without logging in there is no principal: writes come only from the local browser.
-func review(ctx context.Context, tx *store.Tx, data, task py.Dict, actor any, decision string, feedback string) error {
+func review(ctx context.Context, tx *store.Tx, data, task jsonval.Dict, actor any, decision string, feedback string) error {
 	if p := auth.FromContext(ctx); p != nil && p.IsAgent {
 		return apperr.Forbiddenf(i18n.T(ctx, "Only a person accepts a result or asks for changes."))
 	}
-	feedback = py.Strip(feedback)
+	feedback = jsonval.Strip(feedback)
 	if decision != "accept" && decision != "request_changes" {
 		return invalid(ctx, "Unknown decision on a result.")
 	}
@@ -64,7 +64,7 @@ func review(ctx context.Context, tx *store.Tx, data, task py.Dict, actor any, de
 
 // noWaitingDrafts refuses to close a task, or accept its result, while a draft of it (a change of the plan, the model
 // or its Logic) waits for a decision: the task window shows it, and it is approved or rejected first (TEN-72).
-func noWaitingDrafts(ctx context.Context, tx *store.Tx, data, task py.Dict) error {
+func noWaitingDrafts(ctx context.Context, tx *store.Tx, data, task jsonval.Dict) error {
 	waiting, err := store.WaitingTaskDrafts(tx, store.Str(data, "id"), task.Value("id"))
 	if err != nil || len(waiting) == 0 {
 		return err
@@ -81,15 +81,15 @@ func noWaitingDrafts(ctx context.Context, tx *store.Tx, data, task py.Dict) erro
 		"task window before the task is closed.", i18n.P{"drafts": strings.Join(ids, ", ")})
 }
 
-func expected(task py.Dict, expectedUpdatedAt any, err error) error {
-	if expectedUpdatedAt != nil && !py.Equal(task.Value("updated_at"), expectedUpdatedAt) {
+func expected(task jsonval.Dict, expectedUpdatedAt any, err error) error {
+	if expectedUpdatedAt != nil && !jsonval.Equal(task.Value("updated_at"), expectedUpdatedAt) {
 		return err
 	}
 	return nil
 }
 
 // write runs fn on a project document in a write transaction; fn saves the document when it changed it.
-func write(ctx context.Context, projectID string, fn func(tx *store.Tx, data py.Dict) error) error {
+func write(ctx context.Context, projectID string, fn func(tx *store.Tx, data jsonval.Dict) error) error {
 	return store.Transaction(ctx, true, func(tx *store.Tx) error {
 		data, err := store.Project(tx, projectID)
 		if err != nil {
@@ -103,7 +103,7 @@ func write(ctx context.Context, projectID string, fn func(tx *store.Tx, data py.
 //
 // accept closes the task as done. request_changes returns it to its assignee with the feedback, which an agent
 // reads in list_work, get_task and get_element_context before a new record_result.
-func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, feedback, expectedUpdatedAt any) (py.Dict, error) {
+func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, feedback, expectedUpdatedAt any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -111,8 +111,8 @@ func ReviewTask(ctx context.Context, projectID string, taskID, actor, decision, 
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -159,7 +159,7 @@ func person(ctx context.Context, value any, kind string) (any, error) {
 	return MemberName(ctx, value, kind)
 }
 
-func checkDepends(ctx context.Context, data py.Dict, taskID string, depends []string) error {
+func checkDepends(ctx context.Context, data jsonval.Dict, taskID string, depends []string) error {
 	tasks := store.Index(store.List(data, "tasks"))
 	for _, d := range depends {
 		if d == taskID {
@@ -194,7 +194,7 @@ func checkDepends(ctx context.Context, data py.Dict, taskID string, depends []st
 
 // checkParent keeps a subtask under an existing task and its chain of parents free of cycles: setting this task
 // as the parent of one of its own ancestors would make a loop.
-func checkParent(ctx context.Context, data py.Dict, taskID, parentID string) error {
+func checkParent(ctx context.Context, data jsonval.Dict, taskID, parentID string) error {
 	tasks := store.Index(store.List(data, "tasks"))
 	if parentID == taskID {
 		return invalid(ctx, "A task cannot be its own parent.")
@@ -214,13 +214,13 @@ func checkParent(ctx context.Context, data py.Dict, taskID, parentID string) err
 	return nil
 }
 
-func elementsOf(data py.Dict) *ojson.Object {
+func elementsOf(data jsonval.Dict) *ojson.Object {
 	return store.Index(append(append([]any{}, store.List(data, "nodes")...), store.List(data, "edges")...))
 }
 
 // checkAnchors keeps a task on existing elements of the map, and on at least one unless the project allows free
 // tasks.
-func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
+func checkAnchors(ctx context.Context, data jsonval.Dict, anchors []string) error {
 	if len(anchors) == 0 && !store.FreeTasks(data) {
 		return invalid(ctx, "Pin the task to at least one System element.")
 	}
@@ -238,7 +238,7 @@ func checkAnchors(ctx context.Context, data py.Dict, anchors []string) error {
 }
 
 func orEmptyList(v any) any {
-	if !py.Truthy(v) {
+	if !jsonval.Truthy(v) {
 		return []any{}
 	}
 	return v
@@ -252,8 +252,8 @@ func nilIfEmpty(v []any) any {
 }
 
 // taskValues checks the fields of a task as the owner edits them; nil or an empty value clears an optional field.
-func taskValues(ctx context.Context, values any) (py.Dict, error) {
-	d, ok := values.(py.Dict)
+func taskValues(ctx context.Context, values any) (jsonval.Dict, error) {
+	d, ok := values.(jsonval.Dict)
 	if ok {
 		for _, k := range d.Keys() {
 			if !containsString(TaskEditFields, k) {
@@ -273,14 +273,14 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 		case "label":
 			var s string
 			s, err = store.Text(ctx, value, "label", true)
-			out = py.Strip(s)
+			out = jsonval.Strip(s)
 		case "description", "criteria":
-			if !py.Truthy(value) {
+			if !jsonval.Truthy(value) {
 				value = ""
 			}
 			var s string
 			s, err = store.Text(ctx, value, field, false)
-			if s = py.Strip(s); s != "" {
+			if s = jsonval.Strip(s); s != "" {
 				out = s
 			}
 		case "owner":
@@ -290,9 +290,9 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 		case "anchors", "depends":
 			var ids []string
 			ids, err = store.IDs(ctx, orEmptyList(value))
-			out = py.Strings(ids)
+			out = jsonval.Strings(ids)
 		case "priority":
-			if py.Truthy(value) {
+			if jsonval.Truthy(value) {
 				out, err = store.TaskPriority(ctx, value)
 			}
 		case "labels":
@@ -304,13 +304,13 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 			l, err = store.TaskChecklist(ctx, orEmptyList(value))
 			out = nilIfEmpty(l)
 		case "parent", "cycle", "milestone":
-			if py.Truthy(value) {
+			if jsonval.Truthy(value) {
 				var id string
 				id, err = store.ID(ctx, value)
 				out = id
 			}
 		case "start", "due":
-			if py.Truthy(value) {
+			if jsonval.Truthy(value) {
 				out, err = store.TaskDate(ctx, value, field)
 			}
 		case "pulls":
@@ -346,8 +346,8 @@ func taskValues(ctx context.Context, values any) (py.Dict, error) {
 }
 
 // place puts a task right before another one in the board's order, or at the end of its column.
-func place(ctx context.Context, data, task py.Dict, before any) error {
-	var order []py.Dict
+func place(ctx context.Context, data, task jsonval.Dict, before any) error {
+	var order []jsonval.Dict
 	for _, item := range store.Dicts(store.TaskQueue(store.List(data, "tasks"))) {
 		if item != task {
 			order = append(order, item)
@@ -356,7 +356,7 @@ func place(ctx context.Context, data, task py.Dict, before any) error {
 	index := -1
 	if before != nil {
 		for i, item := range order {
-			if py.Equal(item.Value("id"), before) {
+			if jsonval.Equal(item.Value("id"), before) {
 				index = i
 				break
 			}
@@ -367,7 +367,7 @@ func place(ctx context.Context, data, task py.Dict, before any) error {
 	} else {
 		last := -1
 		for i, item := range order {
-			if py.Equal(item.Value("status"), task.Value("status")) {
+			if jsonval.Equal(item.Value("status"), task.Value("status")) {
 				last = i
 			}
 		}
@@ -377,7 +377,7 @@ func place(ctx context.Context, data, task py.Dict, before any) error {
 			index = len(order)
 		}
 	}
-	order = append(order[:index], append([]py.Dict{task}, order[index:]...)...)
+	order = append(order[:index], append([]jsonval.Dict{task}, order[index:]...)...)
 	for rank, item := range order {
 		item.Set("rank", int64(rank+1))
 	}
@@ -386,14 +386,14 @@ func place(ctx context.Context, data, task py.Dict, before any) error {
 
 // SetBoard stores the owner's work-in-progress limits. wip maps a column to its limit, which the board shows;
 // wipPerOwner caps the tasks one assignee has in progress, and claim_task refuses one more.
-func SetBoard(ctx context.Context, projectID string, actor, wip, wipPerOwner any) (py.Dict, error) {
+func SetBoard(ctx context.Context, projectID string, actor, wip, wipPerOwner any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	if !py.Truthy(wip) {
+	if !jsonval.Truthy(wip) {
 		wip = ojson.NewObject()
 	}
-	limits, ok := wip.(py.Dict)
+	limits, ok := wip.(jsonval.Dict)
 	if ok {
 		for _, k := range limits.Keys() {
 			if !store.TaskStates[k] {
@@ -412,15 +412,15 @@ func SetBoard(ctx context.Context, projectID string, actor, wip, wipPerOwner any
 		if value == nil {
 			continue
 		}
-		if n, ok := py.Int(value); !ok || n < 1 || n > 99 {
+		if n, ok := jsonval.Int(value); !ok || n < 1 || n > 99 {
 			return nil, invalid(ctx, "A limit is a whole number from 1 to 99.")
 		}
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		kept := ojson.NewObject()
 		for _, k := range limits.Keys() {
-			if py.Truthy(limits.Value(k)) {
+			if jsonval.Truthy(limits.Value(k)) {
 				kept.Set(k, limits.Value(k))
 			}
 		}
@@ -433,9 +433,9 @@ func SetBoard(ctx context.Context, projectID string, actor, wip, wipPerOwner any
 
 // board is the project's body.board with these limits, and its project options changed by options (nil: kept). An
 // option set to null or false is left out. The counters (store.BoardCounters) stay as they were.
-func board(data py.Dict, wip, wipPerOwner any, options py.Dict) py.Dict {
+func board(data jsonval.Dict, wip, wipPerOwner any, options jsonval.Dict) jsonval.Dict {
 	current := store.BoardSettings(data)
-	result := py.NewDict("wip", wip, "wip_per_owner", wipPerOwner)
+	result := jsonval.NewDict("wip", wip, "wip_per_owner", wipPerOwner)
 	for _, option := range store.ProjectOptions {
 		value := current.Value(option)
 		if store.Has(options, option) {
@@ -458,7 +458,7 @@ func board(data py.Dict, wip, wipPerOwner any, options py.Dict) py.Dict {
 // triage for the owner's decision, keep_iterations_open stops the server from completing ended iterations
 // (CloseEndedIterations), and stale_hours is the number of hours after which the board marks a task in progress
 // without movement. null or false removes an option. It returns the board settings.
-func SetProjectOptions(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
+func SetProjectOptions(ctx context.Context, projectID string, actor any, values jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -486,8 +486,8 @@ func SetProjectOptions(ctx context.Context, projectID string, actor any, values 
 			return nil, invalid(ctx, "The option {name} is true or false.", i18n.P{"name": k})
 		}
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		settings := store.BoardSettings(data)
 		data.Set("board", board(data, settings.Value("wip"), settings.Value("wip_per_owner"), values))
 		result = store.BoardSettings(data)
@@ -499,11 +499,11 @@ func SetProjectOptions(ctx context.Context, projectID string, actor any, values 
 // AddTask adds a task the owner made on the board. It gets the next free ID <key>-<n> (store.NumberTask) and joins
 // the end of its column, or the place before another task. values holds the other fields of TaskEditFields, in the
 // order given, and the status it starts in (store.NewTaskStatuses; todo when not given).
-func AddTask(ctx context.Context, projectID string, actor, label, anchors, before any, values py.Dict) (py.Dict, error) {
+func AddTask(ctx context.Context, projectID string, actor, label, anchors, before any, values jsonval.Dict) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	all := py.NewDict("label", label, "anchors", anchors)
+	all := jsonval.NewDict("label", label, "anchors", anchors)
 	var status any
 	if values != nil {
 		for _, k := range values.Keys() {
@@ -522,8 +522,8 @@ func AddTask(ctx context.Context, projectID string, actor, label, anchors, befor
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		taskID := store.NumberTask(data)
 		parent := store.Str(checked, "parent")
 		if parent != "" {
@@ -535,7 +535,7 @@ func AddTask(ctx context.Context, projectID string, actor, label, anchors, befor
 		if len(anchorIDs) == 0 && parent != "" {
 			// A subtask without its own anchors takes the parent's place on the map.
 			anchorIDs = store.StrList(store.Get(store.Item(store.Index(store.List(data, "tasks")), parent), "anchors"))
-			checked.Set("anchors", py.Strings(anchorIDs))
+			checked.Set("anchors", jsonval.Strings(anchorIDs))
 		}
 		if err := checkAnchors(ctx, data, anchorIDs); err != nil {
 			return err
@@ -550,7 +550,7 @@ func AddTask(ctx context.Context, projectID string, actor, label, anchors, befor
 		if err := checkPlan(ctx, data, nil, checked); err != nil {
 			return err
 		}
-		task := py.NewDict("id", taskID, "label", checked.Value("label"), "status", initial, "owner", checked.Value("owner"),
+		task := jsonval.NewDict("id", taskID, "label", checked.Value("label"), "status", initial, "owner", checked.Value("owner"),
 			"depends", depends, "anchors", checked.Value("anchors"), "created_by", actor, "updated_at", store.Now())
 		for _, k := range checked.Keys() {
 			if !store.Has(task, k) && checked.Value(k) != nil {
@@ -569,7 +569,7 @@ func AddTask(ctx context.Context, projectID string, actor, label, anchors, befor
 }
 
 // applyEdit writes checked values to a task, with a task_edited event, and returns the names of the changed fields.
-func applyEdit(ctx context.Context, data, task py.Dict, actor any, values py.Dict, extra ...any) ([]string, error) {
+func applyEdit(ctx context.Context, data, task jsonval.Dict, actor any, values jsonval.Dict, extra ...any) ([]string, error) {
 	if store.Has(values, "anchors") {
 		if err := checkAnchors(ctx, data, store.StrList(values.Value("anchors"))); err != nil {
 			return nil, err
@@ -592,7 +592,7 @@ func applyEdit(ctx context.Context, data, task py.Dict, actor any, values py.Dic
 		return nil, err
 	}
 	status := task.Value("status")
-	if store.Has(values, "owner") && !py.Truthy(values.Value("owner")) && (status == "in_progress" || status == "review") {
+	if store.Has(values, "owner") && !jsonval.Truthy(values.Value("owner")) && (status == "in_progress" || status == "review") {
 		return nil, conflict(ctx, "A task in progress needs an assignee. Move it back to To do first.")
 	}
 	start, due := task.Value("start"), task.Value("due")
@@ -602,12 +602,12 @@ func applyEdit(ctx context.Context, data, task py.Dict, actor any, values py.Dic
 	if v, ok := values.Get("due"); ok {
 		due = v
 	}
-	if py.Truthy(start) && py.Truthy(due) && py.Str(start) > py.Str(due) {
+	if jsonval.Truthy(start) && jsonval.Truthy(due) && jsonval.Str(start) > jsonval.Str(due) {
 		return nil, invalid(ctx, "The start cannot come after the due date.")
 	}
 	var changed []string
 	for _, field := range TaskEditFields {
-		if v, ok := values.Get(field); ok && !py.Equal(v, task.Value(field)) {
+		if v, ok := values.Get(field); ok && !jsonval.Equal(v, task.Value(field)) {
 			changed = append(changed, field)
 		}
 	}
@@ -641,7 +641,7 @@ func applyEdit(ctx context.Context, data, task py.Dict, actor any, values py.Dic
 	if containsString(changed, "owner") {
 		extra = append(extra, "owner", task.Value("owner"))
 	}
-	fields := append([]any{"task_id", task.Value("id"), "label", task.Value("label"), "fields", py.Strings(changed),
+	fields := append([]any{"task_id", task.Value("id"), "label", task.Value("label"), "fields", jsonval.Strings(changed),
 		"before_after", beforeAfter}, extra...)
 	store.History(data, "task_edited", actor, fields...)
 	return changed, nil
@@ -649,7 +649,7 @@ func applyEdit(ctx context.Context, data, task py.Dict, actor any, values py.Dic
 
 // EditTask lets the owner change what a task says, who does and accepts it, where it sits on the map and what it
 // waits for.
-func EditTask(ctx context.Context, projectID string, taskID, actor, values, expectedUpdatedAt any) (py.Dict, error) {
+func EditTask(ctx context.Context, projectID string, taskID, actor, values, expectedUpdatedAt any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -657,8 +657,8 @@ func EditTask(ctx context.Context, projectID string, taskID, actor, values, expe
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -696,13 +696,13 @@ const MaxPendingProposals = 20
 
 // LinkPull lets the assignee pin a pull request to their task, so its state shows there while the work goes on. The
 // task history keeps it as an edit of the field pulls.
-func LinkPull(ctx context.Context, projectID string, taskID, actor, pullRequest any) (py.Dict, error) {
+func LinkPull(ctx context.Context, projectID string, taskID, actor, pullRequest any) (jsonval.Dict, error) {
 	if _, _, ok := store.PullRefOf(pullRequest); !ok {
 		return nil, invalid(ctx, "“{value}” is not a pull request. Give its address on GitHub or owner/name#number.",
-			i18n.P{"value": py.Slice(py.Str(pullRequest), 0, 120)})
+			i18n.P{"value": jsonval.Slice(jsonval.Str(pullRequest), 0, 120)})
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.OwnedTask(ctx, data, taskID, actor)
 		if err != nil {
 			return err
@@ -715,7 +715,7 @@ func LinkPull(ctx context.Context, projectID string, taskID, actor, pullRequest 
 		if err != nil {
 			return err
 		}
-		changed, err := applyEdit(ctx, data, task, actor, py.NewDict("pulls", pulls))
+		changed, err := applyEdit(ctx, data, task, actor, jsonval.NewDict("pulls", pulls))
 		if err != nil {
 			return err
 		}
@@ -728,9 +728,9 @@ func LinkPull(ctx context.Context, projectID string, taskID, actor, pullRequest 
 	return result, err
 }
 
-func taskProposal(ctx context.Context, task py.Dict, proposalID any) (py.Dict, error) {
+func taskProposal(ctx context.Context, task jsonval.Dict, proposalID any) (jsonval.Dict, error) {
 	for _, item := range store.Dicts(store.List(task, "proposals")) {
-		if py.Equal(item.Value("id"), proposalID) {
+		if jsonval.Equal(item.Value("id"), proposalID) {
 			return item, nil
 		}
 	}
@@ -738,19 +738,19 @@ func taskProposal(ctx context.Context, task py.Dict, proposalID any) (py.Dict, e
 }
 
 func limitedText(ctx context.Context, value any, label string, limit int) (string, error) {
-	if !py.Truthy(value) {
+	if !jsonval.Truthy(value) {
 		value = ""
 	}
 	s, err := store.Text(ctx, value, label, false)
 	if err != nil {
 		return "", err
 	}
-	return py.Slice(py.Strip(s), 0, limit), nil
+	return jsonval.Slice(jsonval.Strip(s), 0, limit), nil
 }
 
 // ProposeTaskChange lets a member, usually an agent, propose new values of a task's fields. Nothing changes until
 // the owner accepts; the proposal keeps the values it replaces, so a field changed in the meantime makes it outdated.
-func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, values, reason any) (py.Dict, error) {
+func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, values, reason any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -758,7 +758,7 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 	if err != nil {
 		return nil, err
 	}
-	d, ok := values.(py.Dict)
+	d, ok := values.(jsonval.Dict)
 	if ok {
 		ok = d.Len() > 0
 		for _, k := range d.Keys() {
@@ -775,8 +775,8 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -802,7 +802,7 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 		}
 		changes := ojson.NewObject()
 		for _, field := range checked.Keys() {
-			if v := checked.Value(field); !py.Equal(v, task.Value(field)) {
+			if v := checked.Value(field); !jsonval.Equal(v, task.Value(field)) {
 				changes.Set(field, []any{task.Value(field), v})
 			}
 		}
@@ -819,7 +819,7 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 		if pending >= MaxPendingProposals {
 			return conflict(ctx, "This task already has {count} proposals waiting for the owner.", i18n.P{"count": pending})
 		}
-		proposal := py.NewDict("id", "tp-"+store.UUIDHex()[:10], "author", actor, "time", store.Now(), "changes", changes,
+		proposal := jsonval.NewDict("id", "tp-"+store.UUIDHex()[:10], "author", actor, "time", store.Now(), "changes", changes,
 			"state", "pending")
 		if why != "" {
 			proposal.Set("reason", why)
@@ -829,7 +829,7 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 		}
 		task.Set("proposals", append(store.List(task, "proposals"), proposal))
 		fields := []any{"task_id", task.Value("id"), "label", task.Value("label"), "proposal_id", proposal.Value("id"),
-			"fields", py.Strings(changes.Keys())}
+			"fields", jsonval.Strings(changes.Keys())}
 		if why != "" {
 			fields = append(fields, "reason", why)
 		}
@@ -842,7 +842,7 @@ func ProposeTaskChange(ctx context.Context, projectID string, taskID, actor, val
 
 // DecideTaskChange lets the owner accept a proposal (its values are written as an edit by the owner, naming the
 // author) or reject it with an optional note. A proposal whose fields changed since it was made cannot be accepted.
-func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID, actor any, accept bool, note any) (py.Dict, error) {
+func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID, actor any, accept bool, note any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -850,8 +850,8 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -863,7 +863,7 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 		if proposal.Value("state") != "pending" {
 			return conflict(ctx, "This proposal was already decided.")
 		}
-		changes, _ := proposal.Value("changes").(py.Dict)
+		changes, _ := proposal.Value("changes").(jsonval.Dict)
 		if changes == nil {
 			changes = ojson.NewObject()
 		}
@@ -876,7 +876,7 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 				if len(pair) == 2 {
 					before, after = pair[0], pair[1]
 				}
-				if !py.Equal(task.Value(field), before) {
+				if !jsonval.Equal(task.Value(field), before) {
 					stale = append(stale, field)
 				}
 				values.Set(field, after)
@@ -924,11 +924,11 @@ func DecideTaskChange(ctx context.Context, projectID string, taskID, proposalID,
 //
 // Any open task but one waiting for review can be canceled: work that will not be done. The feedback is the reason,
 // and duplicateOf names the task that does the same work. A canceled task reopens into any open column but To review.
-func MoveTask(ctx context.Context, projectID string, taskID, actor, status, before, feedback, duplicateOf, expectedUpdatedAt any) (py.Dict, error) {
+func MoveTask(ctx context.Context, projectID string, taskID, actor, status, before, feedback, duplicateOf, expectedUpdatedAt any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	if !py.Truthy(feedback) {
+	if !jsonval.Truthy(feedback) {
 		feedback = ""
 	}
 	text, err := store.Text(ctx, feedback, "feedback", false)
@@ -952,8 +952,8 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 		}
 	}
 	canceled := false
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -961,12 +961,12 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 		if err := expected(task, expectedUpdatedAt, conflict(ctx, changedElsewhere)); err != nil {
 			return err
 		}
-		if py.Equal(before, task.Value("id")) {
+		if jsonval.Equal(before, task.Value("id")) {
 			before = nil
 		}
 		previous := task.Value("status")
 		target := status
-		if !py.Truthy(target) {
+		if !jsonval.Truthy(target) {
 			target = previous
 		}
 		if duplicate != "" {
@@ -980,7 +980,7 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 				return invalid(ctx, "The task it duplicates does not exist: {id}.", i18n.P{"id": duplicate})
 			}
 		}
-		if !py.Equal(target, previous) {
+		if !jsonval.Equal(target, previous) {
 			switch {
 			case previous == "review":
 				if target != "done" && target != "in_progress" {
@@ -1011,14 +1011,14 @@ func MoveTask(ctx context.Context, projectID string, taskID, actor, status, befo
 					task.Set("duplicate_of", duplicate)
 					fields = append(fields, "duplicate_of", duplicate)
 				}
-				if reason := py.Strip(text); reason != "" {
+				if reason := jsonval.Strip(text); reason != "" {
 					fields = append(fields, "reason", reason)
 				}
 				store.History(data, "task_canceled", actor, fields...)
 				canceled = true
 			default:
 				if target == "in_progress" {
-					if !py.Truthy(task.Value("owner")) {
+					if !jsonval.Truthy(task.Value("owner")) {
 						return conflict(ctx, "Assign the task to someone before it moves to In progress.")
 					}
 					if err := store.Prerequisites(ctx, data, task); err != nil {
@@ -1083,7 +1083,7 @@ func takeBackPlan(ctx context.Context, projectID string, taskID any, deleted boo
 	text := strings.Join(notes, " ")
 	var err error
 	if deleted {
-		err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+		err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 			store.History(data, "task_comment", "Tenetmap", "task_id", taskID, "comment", text, "kind", "decision",
 				"comment_id", "c-"+store.UUIDHex()[:12])
 			return store.Save(tx, data)
@@ -1100,23 +1100,23 @@ func takeBackPlan(ctx context.Context, projectID string, taskID any, deleted boo
 // by an agent that no longer runs. The result is required and replaces the task's result; the task_accepted event
 // carries it with closed_by_owner, the status before and who closed it. Only a person's request from the app reaches
 // it: the server refuses an agent's key before this (Server.task), and MCP has no tool for it.
-func CloseTask(ctx context.Context, projectID string, taskID, actor, result, expectedUpdatedAt any) (py.Dict, error) {
+func CloseTask(ctx context.Context, projectID string, taskID, actor, result, expectedUpdatedAt any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	if !py.Truthy(result) {
+	if !jsonval.Truthy(result) {
 		result = ""
 	}
 	text, err := store.Text(ctx, result, "result", false)
 	if err != nil {
 		return nil, err
 	}
-	text = py.Strip(text)
+	text = jsonval.Strip(text)
 	if text == "" {
 		return nil, invalid(ctx, "Write the result the task closes with.")
 	}
-	var out py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var out jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -1148,12 +1148,12 @@ func CloseTask(ctx context.Context, projectID string, taskID, actor, result, exp
 }
 
 // DeleteTask removes a task the owner no longer wants. Tasks that require it must drop it first.
-func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUpdatedAt any) (py.Dict, error) {
+func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUpdatedAt any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
@@ -1197,7 +1197,7 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 		cutoff := time.Now().UTC().Add(-TrashDays*24*time.Hour).Format("2006-01-02T15:04:05.000") + "+00:00"
 		trash := []any{}
 		for _, item := range store.Dicts(store.List(data, "trash")) {
-			if py.Str(getOr(item, "deleted_at", "")) >= cutoff {
+			if jsonval.Str(getOr(item, "deleted_at", "")) >= cutoff {
 				trash = append(trash, item)
 			}
 		}
@@ -1214,7 +1214,7 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 			}
 		}
 		store.History(data, "task_deleted", actor, fields...)
-		result = py.NewDict("deleted", id)
+		result = jsonval.NewDict("deleted", id)
 		return store.Save(tx, data)
 	})
 	if err == nil {
@@ -1225,7 +1225,7 @@ func DeleteTask(ctx context.Context, projectID string, taskID, actor, expectedUp
 }
 
 // keepRelated keeps the related tasks of a task for which keep is true, and leaves the field out when none is left.
-func keepRelated(task py.Dict, keep func(id string) bool) {
+func keepRelated(task jsonval.Dict, keep func(id string) bool) {
 	if !store.Has(task, "related") {
 		return
 	}
@@ -1242,7 +1242,7 @@ func keepRelated(task py.Dict, keep func(id string) bool) {
 	}
 }
 
-func getOr(d py.Dict, key string, def any) any {
+func getOr(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
@@ -1253,16 +1253,16 @@ func getOr(d py.Dict, key string, def any) any {
 // milestone that are gone meanwhile are left out, and so is its iteration when that was completed meanwhile and the
 // task is not finished (with a task_edited event of the cycle after the task_restored one); a task with no element
 // left on the map cannot come back, unless the project allows free tasks.
-func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.Dict, error) {
+func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		trash := store.Dicts(anyList(getOr(data, "trash", []any{})))
-		var found py.Dict
+		var found jsonval.Dict
 		for _, item := range trash {
-			if py.Equal(item.Value("id"), taskID) {
+			if jsonval.Equal(item.Value("id"), taskID) {
 				found = item
 			}
 		}
@@ -1272,7 +1272,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		task := store.CopyDict(found)
 		for _, field := range []string{"tasks", "nodes", "edges"} {
 			for _, item := range store.Dicts(store.List(data, field)) {
-				if py.Equal(item.Value("id"), taskID) {
+				if jsonval.Equal(item.Value("id"), taskID) {
 					return conflict(ctx, "Another task or System element has this ID now.")
 				}
 			}
@@ -1327,7 +1327,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 		task.Set("updated_at", store.Now())
 		rest := []any{}
 		for _, item := range trash {
-			if !py.Equal(item.Value("id"), taskID) {
+			if !jsonval.Equal(item.Value("id"), taskID) {
 				rest = append(rest, item)
 			}
 		}
@@ -1340,7 +1340,7 @@ func RestoreTask(ctx context.Context, projectID string, taskID, actor any) (py.D
 			"status", task.Value("status"))
 		if left != "" {
 			store.History(data, "task_edited", actor, "task_id", task.Value("id"), "label", task.Value("label"),
-				"fields", []any{"cycle"}, "before_after", py.NewDict("cycle", []any{left, nil}))
+				"fields", []any{"cycle"}, "before_after", jsonval.NewDict("cycle", []any{left, nil}))
 		}
 		result = task
 		return store.Save(tx, data)
@@ -1357,7 +1357,7 @@ func anyList(v any) []any {
 
 // AddComment adds a comment to a task's log, as a reply to another comment when replyTo names it. @Name mentions
 // members.
-func AddComment(ctx context.Context, projectID string, taskID, actor, comment, kind, minutes, replyTo any) (py.Dict, error) {
+func AddComment(ctx context.Context, projectID string, taskID, actor, comment, kind, minutes, replyTo any) (jsonval.Dict, error) {
 	text, err := store.Text(ctx, comment, "comment", true)
 	if err != nil {
 		return nil, err
@@ -1370,7 +1370,7 @@ func AddComment(ctx context.Context, projectID string, taskID, actor, comment, k
 		ReplyTo: replyTo, Mentions: mentions})
 }
 
-func ownComment(ctx context.Context, data py.Dict, taskID, commentID, actor any) (py.Dict, error) {
+func ownComment(ctx context.Context, data jsonval.Dict, taskID, commentID, actor any) (jsonval.Dict, error) {
 	task, err := store.Task(ctx, data, taskID)
 	if err != nil {
 		return nil, err
@@ -1379,17 +1379,17 @@ func ownComment(ctx context.Context, data py.Dict, taskID, commentID, actor any)
 	if err != nil {
 		return nil, err
 	}
-	if !py.Equal(event.Value("actor"), actor) {
+	if !jsonval.Equal(event.Value("actor"), actor) {
 		return nil, forbidden(ctx, "Only the author of a comment can change it.")
 	}
-	if py.Truthy(event.Value("deleted_at")) {
+	if jsonval.Truthy(event.Value("deleted_at")) {
 		return nil, conflict(ctx, "This comment was deleted.")
 	}
 	return event, nil
 }
 
 // EditComment lets the author correct a comment.
-func EditComment(ctx context.Context, projectID string, taskID, commentID, actor, comment any) (py.Dict, error) {
+func EditComment(ctx context.Context, projectID string, taskID, commentID, actor, comment any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -1401,16 +1401,16 @@ func EditComment(ctx context.Context, projectID string, taskID, commentID, actor
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err = write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err = write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		event, err := ownComment(ctx, data, taskID, commentID, actor)
 		if err != nil {
 			return err
 		}
-		event.Set("comment", py.Strip(text))
+		event.Set("comment", jsonval.Strip(text))
 		event.Set("edited_at", store.Now())
 		if len(mentions) > 0 {
-			event.Set("mentions", py.Strings(mentions))
+			event.Set("mentions", jsonval.Strings(mentions))
 		} else {
 			event.Delete("mentions")
 		}
@@ -1421,12 +1421,12 @@ func EditComment(ctx context.Context, projectID string, taskID, commentID, actor
 }
 
 // DeleteComment removes the text of a comment; the entry stays as “deleted”, so replies keep their place.
-func DeleteComment(ctx context.Context, projectID string, taskID, commentID, actor any) (py.Dict, error) {
+func DeleteComment(ctx context.Context, projectID string, taskID, commentID, actor any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		event, err := ownComment(ctx, data, taskID, commentID, actor)
 		if err != nil {
 			return err
@@ -1446,32 +1446,32 @@ func DeleteComment(ctx context.Context, projectID string, taskID, commentID, act
 var MentionStates = []string{"seen", "done"}
 
 // MentionState is where the mention of a member in history[index] stands.
-func MentionState(history []py.Dict, index int, memberName string) string {
+func MentionState(history []jsonval.Dict, index int, memberName string) string {
 	event := history[index]
 	root := event.Value("reply_to")
-	if !py.Truthy(root) {
+	if !jsonval.Truthy(root) {
 		root = event.Value("comment_id")
 	}
 	for _, later := range history[index+1:] {
-		if later.Value("event") == "task_comment" && later.Value("actor") == memberName && !py.Truthy(later.Value("deleted_at")) &&
-			py.Equal(later.Value("task_id"), event.Value("task_id")) && py.Truthy(root) && py.Equal(later.Value("reply_to"), root) {
+		if later.Value("event") == "task_comment" && later.Value("actor") == memberName && !jsonval.Truthy(later.Value("deleted_at")) &&
+			jsonval.Equal(later.Value("task_id"), event.Value("task_id")) && jsonval.Truthy(root) && jsonval.Equal(later.Value("reply_to"), root) {
 			return "answered"
 		}
 	}
-	states, _ := event.Value("mention_states").(py.Dict)
-	entry, _ := store.Get(states, memberName).(py.Dict)
+	states, _ := event.Value("mention_states").(jsonval.Dict)
+	entry, _ := store.Get(states, memberName).(jsonval.Dict)
 	if s, ok := store.Get(entry, "state").(string); ok && s != "" {
 		return s
 	}
 	return "open"
 }
 
-func mentions(data py.Dict, names map[string]bool, openOnly bool) []any {
+func mentions(data jsonval.Dict, names map[string]bool, openOnly bool) []any {
 	tasks := store.Index(store.List(data, "tasks"))
 	history := store.Dicts(store.List(data, "history"))
 	out := []any{}
 	for index, event := range history {
-		if event.Value("event") != "task_comment" || py.Truthy(event.Value("deleted_at")) {
+		if event.Value("event") != "task_comment" || jsonval.Truthy(event.Value("deleted_at")) {
 			continue
 		}
 		for _, n := range store.StrList(getOr(event, "mentions", []any{})) {
@@ -1482,13 +1482,13 @@ func mentions(data py.Dict, names map[string]bool, openOnly bool) []any {
 			if openOnly && state != "open" && state != "seen" {
 				continue
 			}
-			task := store.Item(tasks, py.Str(event.Value("task_id")))
+			task := store.Item(tasks, jsonval.Str(event.Value("task_id")))
 			var label, owner any
 			status := any("deleted")
 			if task != nil {
 				label, status, owner = task.Value("label"), task.Value("status"), task.Value("owner")
 			}
-			out = append(out, py.NewDict("project_id", data.Value("id"), "task_id", event.Value("task_id"),
+			out = append(out, jsonval.NewDict("project_id", data.Value("id"), "task_id", event.Value("task_id"),
 				"task_label", label, "task_status", status, "task_owner", owner, "comment_id", event.Value("comment_id"),
 				"reply_to", event.Value("reply_to"), "actor", event.Value("actor"), "time", event.Value("time"),
 				"comment", event.Value("comment"), "member", n, "state", state, "answered", state == "answered"))
@@ -1499,7 +1499,7 @@ func mentions(data py.Dict, names map[string]bool, openOnly bool) []any {
 
 func newestFirst(items []any) {
 	sort.SliceStable(items, func(i, j int) bool {
-		return py.Str(items[i].(py.Dict).Value("time")) > py.Str(items[j].(py.Dict).Value("time"))
+		return jsonval.Str(items[i].(jsonval.Dict).Value("time")) > jsonval.Str(items[j].(jsonval.Dict).Value("time"))
 	})
 }
 
@@ -1555,40 +1555,40 @@ func OpenAgentMentions(ctx context.Context, projectID string) ([]any, error) {
 }
 
 // AckMention lets the mentioned member mark a mention as seen (they are on it) or done (handled without a reply).
-func AckMention(ctx context.Context, projectID string, taskID, commentID, actor, state any) (py.Dict, error) {
+func AckMention(ctx context.Context, projectID string, taskID, commentID, actor, state any) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
 	if s, ok := state.(string); !ok || !containsString(MentionStates, s) {
 		return nil, invalid(ctx, "A mention is marked as seen or done.")
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		if _, err := store.Task(ctx, data, taskID); err != nil {
 			return err
 		}
-		event, err := store.TaskComment(ctx, data, py.Str(taskID), commentID)
+		event, err := store.TaskComment(ctx, data, jsonval.Str(taskID), commentID)
 		if err != nil {
 			return err
 		}
 		mentioned := false
 		for _, m := range anyList(getOr(event, "mentions", []any{})) {
-			if py.Equal(m, actor) {
+			if jsonval.Equal(m, actor) {
 				mentioned = true
 			}
 		}
 		if !mentioned {
 			return forbidden(ctx, "This comment does not mention you.")
 		}
-		states, ok := event.Value("mention_states").(py.Dict)
+		states, ok := event.Value("mention_states").(jsonval.Dict)
 		if !store.Has(event, "mention_states") {
 			states, ok = ojson.NewObject(), true
 			event.Set("mention_states", states)
 		}
 		if ok {
-			states.Set(py.Str(actor), py.NewDict("state", state, "time", store.Now()))
+			states.Set(jsonval.Str(actor), jsonval.NewDict("state", state, "time", store.Now()))
 		}
-		result = py.NewDict("comment_id", commentID, "member", actor, "state", state)
+		result = jsonval.NewDict("comment_id", commentID, "member", actor, "state", state)
 		return store.Save(tx, data)
 	})
 	return result, err
@@ -1596,7 +1596,7 @@ func AckMention(ctx context.Context, projectID string, taskID, commentID, actor,
 
 // AddChecklistItems appends items to a task's checklist: the owner in the app, or the task's assignee while the
 // work goes on (an agent breaking the work into steps it can tick with check_item).
-func AddChecklistItems(ctx context.Context, projectID string, taskID, actor, items any, owner bool) (py.Dict, error) {
+func AddChecklistItems(ctx context.Context, projectID string, taskID, actor, items any, owner bool) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -1612,9 +1612,9 @@ func AddChecklistItems(ctx context.Context, projectID string, taskID, actor, ite
 	if len(list) == 0 {
 		return nil, invalid(ctx, "Give the texts of the checklist items to add.")
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
-		var task py.Dict
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
+		var task jsonval.Dict
 		var err error
 		if owner {
 			task, err = store.Task(ctx, data, taskID)
@@ -1643,7 +1643,7 @@ func AddChecklistItems(ctx context.Context, projectID string, taskID, actor, ite
 }
 
 // CheckItem ticks or unticks one item of a task's checklist: the owner (owner true), or the task's assignee.
-func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, done any, owner bool) (py.Dict, error) {
+func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, done any, owner bool) (jsonval.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
@@ -1651,21 +1651,21 @@ func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, don
 	if !ok {
 		return nil, invalid(ctx, "done is true or false.")
 	}
-	var result py.Dict
-	err := write(ctx, projectID, func(tx *store.Tx, data py.Dict) error {
+	var result jsonval.Dict
+	err := write(ctx, projectID, func(tx *store.Tx, data jsonval.Dict) error {
 		task, err := store.Task(ctx, data, taskID)
 		if err != nil {
 			return err
 		}
-		if !owner && !py.Equal(task.Value("owner"), actor) {
+		if !owner && !jsonval.Equal(task.Value("owner"), actor) {
 			return forbidden(ctx, "Only the assignee can update this task.")
 		}
 		if task.Value("status") == "done" && !owner {
 			return conflict(ctx, "A person has already accepted the result of this task.")
 		}
-		var item py.Dict
+		var item jsonval.Dict
 		for _, x := range store.Dicts(anyList(getOr(task, "checklist", []any{}))) {
-			if py.Equal(x.Value("id"), itemID) {
+			if jsonval.Equal(x.Value("id"), itemID) {
 				item = x
 				break
 			}
@@ -1674,7 +1674,7 @@ func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, don
 			return notFound(ctx, "Checklist item {id} not found.", i18n.P{"id": itemID})
 		}
 		result = task
-		if py.Equal(item.Value("done"), flag) {
+		if jsonval.Equal(item.Value("done"), flag) {
 			return nil
 		}
 		item.Set("done", flag)
@@ -1687,23 +1687,23 @@ func CheckItem(ctx context.Context, projectID string, taskID, actor, itemID, don
 }
 
 // taskBrief names another task: its ID, label (the ID when it has none) and status.
-func taskBrief(task py.Dict) py.Dict {
+func taskBrief(task jsonval.Dict) jsonval.Dict {
 	label := task.Value("label")
-	if !py.Truthy(label) {
+	if !jsonval.Truthy(label) {
 		label = task.Value("id")
 	}
-	return py.NewDict("id", task.Value("id"), "label", label, "status", task.Value("status"))
+	return jsonval.NewDict("id", task.Value("id"), "label", label, "status", task.Value("status"))
 }
 
 // taskRelations are the tasks linked to a task: blocks (the tasks that depend on it), related (the tasks it names
 // and the tasks that name it, each once) and duplicated_by (tasks canceled as its duplicates), each only when it is
 // not empty.
-func taskRelations(data, task py.Dict) py.Dict {
+func taskRelations(data, task jsonval.Dict) jsonval.Dict {
 	id := store.Str(task, "id")
 	index := store.Index(store.List(data, "tasks"))
 	var blocks, related, duplicatedBy []any
 	seen := map[string]bool{id: true}
-	relate := func(other py.Dict) {
+	relate := func(other jsonval.Dict) {
 		if other != nil && !seen[store.Str(other, "id")] {
 			seen[store.Str(other, "id")] = true
 			related = append(related, taskBrief(other))
@@ -1736,7 +1736,7 @@ func taskRelations(data, task py.Dict) py.Dict {
 }
 
 // GetTask is one task with the map elements it is pinned to, its history and any rules changed under it.
-func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error) {
+func GetTask(ctx context.Context, projectID string, taskID any) (jsonval.Dict, error) {
 	data, err := store.MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -1749,9 +1749,9 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 	anchors := []any{}
 	for _, k := range store.StrList(getOr(task, "anchors", []any{})) {
 		key := store.AnchorElement(elements, k) // an element of the System also by its anchor unit:<address>
-		entry := py.NewDict("id", k, "label", k)
+		entry := jsonval.NewDict("id", k, "label", k)
 		if element := store.Item(elements, key); key != "" && element != nil {
-			if label := element.Value("label"); py.Truthy(label) {
+			if label := element.Value("label"); jsonval.Truthy(label) {
 				entry.Set("label", label)
 			}
 		} else if !store.IsUnitAnchor(k) {
@@ -1764,11 +1764,11 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 	}
 	history := []any{}
 	for _, event := range store.Dicts(store.List(data, "history")) {
-		if py.Equal(event.Value("task_id"), task.Value("id")) {
+		if jsonval.Equal(event.Value("task_id"), task.Value("id")) {
 			history = append(history, event)
 		}
 	}
-	result := py.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", task, "anchors", anchors,
+	result := jsonval.NewDict("project_id", projectID, "revision", data.Value("revision"), "task", task, "anchors", anchors,
 		"history", history)
 	tasks := store.Index(store.List(data, "tasks"))
 	if parent := store.Item(tasks, store.Str(task, "parent")); parent != nil {
@@ -1780,10 +1780,10 @@ func GetTask(ctx context.Context, projectID string, taskID any) (py.Dict, error)
 			continue
 		}
 		label := t.Value("label")
-		if !py.Truthy(label) {
+		if !jsonval.Truthy(label) {
 			label = t.Value("id")
 		}
-		subtasks = append(subtasks, py.NewDict("id", t.Value("id"), "label", label, "status", t.Value("status"),
+		subtasks = append(subtasks, jsonval.NewDict("id", t.Value("id"), "label", label, "status", t.Value("status"),
 			"owner", t.Value("owner")))
 	}
 	if len(subtasks) > 0 {

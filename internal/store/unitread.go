@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // The limits of a list of elements, of the depth of one element, and of the drafts and the tasks one element lists.
@@ -23,7 +23,7 @@ const (
 
 // systemModel reads the model of a project and the document it lives in: the map once the project moved into the
 // System (source "map"), else the table of models (source "table", no document).
-func systemModel(ctx context.Context, projectID string) (data, model py.Dict, revision any, source string, err error) {
+func systemModel(ctx context.Context, projectID string) (data, model jsonval.Dict, revision any, source string, err error) {
 	if data, err = MapData(ctx, projectID); err != nil {
 		return nil, nil, nil, "", err
 	}
@@ -34,7 +34,7 @@ func systemModel(ctx context.Context, projectID string) (data, model py.Dict, re
 	if err != nil {
 		return nil, nil, nil, "", err
 	}
-	model, _ = read.Value("units").(py.Dict)
+	model, _ = read.Value("units").(jsonval.Dict)
 	if model == nil {
 		model = ojson.NewObject()
 	}
@@ -42,13 +42,13 @@ func systemModel(ctx context.Context, projectID string) (data, model py.Dict, re
 }
 
 // lastChanges are the elements of the map with the newest revision an approved draft changed each of them in.
-func lastChanges(data py.Dict) map[string]int64 {
+func lastChanges(data jsonval.Dict) map[string]int64 {
 	out := map[string]int64{}
 	for _, event := range Dicts(List(data, "history")) {
 		if event.Value("event") != "approved" {
 			continue
 		}
-		revision := py.IntOr(event.Value("revision"), 0)
+		revision := jsonval.IntOr(event.Value("revision"), 0)
 		for _, change := range Dicts(anyList(event.Value("changes"))) {
 			out[Str(change, "id")] = revision
 		}
@@ -58,10 +58,10 @@ func lastChanges(data py.Dict) map[string]int64 {
 
 // unitFields are the own fields of an element, as a change of it names them: without the elements below it and
 // without what says where it stands.
-func unitFields(ref *unitRef) py.Dict {
+func unitFields(ref *unitRef) jsonval.Dict {
 	fields := without(ref.item, unitStructure[ref.kind]...)
 	if ref.kind == UnitSystem {
-		if project, ok := fields.Value("project").(py.Dict); ok {
+		if project, ok := fields.Value("project").(jsonval.Dict); ok {
 			project.Delete("assumptions") // those of the map, lent to the model
 		}
 	}
@@ -69,7 +69,7 @@ func unitFields(ref *unitRef) py.Dict {
 }
 
 // setStates adds the life state and the verification state of an element to a row.
-func (tree *unitTree) setStates(ref *unitRef, row py.Dict) {
+func (tree *unitTree) setStates(ref *unitRef, row jsonval.Dict) {
 	life, verification := tree.states(ref)
 	if life == "" {
 		return
@@ -83,8 +83,8 @@ func (tree *unitTree) setStates(ref *unitRef, row py.Dict) {
 }
 
 // unitRow is what a list shows of an element.
-func unitRow(tree *unitTree, ref *unitRef) py.Dict {
-	row := py.NewDict("address", ref.address, "kind", ref.kind, "title", ref.title(), "parent", ref.parent)
+func unitRow(tree *unitTree, ref *unitRef) jsonval.Dict {
+	row := jsonval.NewDict("address", ref.address, "kind", ref.kind, "title", ref.title(), "parent", ref.parent)
 	tree.setStates(ref, row)
 	// What tells elements apart in a list: the state, the place in the code, the entry of a function and the source
 	// of an assumption.
@@ -107,8 +107,8 @@ func unitRow(tree *unitTree, ref *unitRef) py.Dict {
 
 // unitView is an element with its own fields and the elements below it down to depth levels; deeper ones only by
 // address.
-func unitView(tree *unitTree, ref *unitRef, depth int, changed map[string]int64) py.Dict {
-	view := py.NewDict("address", ref.address, "kind", ref.kind, "parent", ref.parent)
+func unitView(tree *unitTree, ref *unitRef, depth int, changed map[string]int64) jsonval.Dict {
+	view := jsonval.NewDict("address", ref.address, "kind", ref.kind, "parent", ref.parent)
 	if ref.parent == "" {
 		view.Set("parent", nil)
 	}
@@ -130,7 +130,7 @@ func unitView(tree *unitTree, ref *unitRef, depth int, changed map[string]int64)
 		return view
 	}
 	if depth <= 0 {
-		view.Set("child_addresses", py.Strings(ref.children))
+		view.Set("child_addresses", jsonval.Strings(ref.children))
 		return view
 	}
 	children := []any{}
@@ -152,14 +152,14 @@ func noSystem(ctx context.Context, address string) error {
 // UnitWorkMax, those at the element itself first, with drafts_total and tasks_total when a list is cut. An
 // assumption of a service lives on its service: its drafts are those that change the assumptions of the service,
 // its tasks those pinned to the service itself. The address may carry the prefix unit:.
-func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict, error) {
+func GetUnit(ctx context.Context, projectID string, address, depth any) (jsonval.Dict, error) {
 	given, ok := address.(string)
 	if !ok || given == "" {
 		return nil, invalid(ctx, "Give the address of an element of the System, for example f-<function>.")
 	}
 	levels := int64(1)
 	if depth != nil {
-		n, isNumber := py.Int(depth)
+		n, isNumber := jsonval.Int(depth)
 		if !isNumber || n < 0 || n > UnitDepthMax {
 			return nil, invalid(ctx, "The depth is a whole number from 0 to {max}.", i18n.P{"max": UnitDepthMax})
 		}
@@ -180,14 +180,14 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 	}
 	path := []any{}
 	for _, above := range tree.path(ref.address) {
-		path = append(path, py.NewDict("address", above.address, "kind", above.kind, "title", above.title()))
+		path = append(path, jsonval.NewDict("address", above.address, "kind", above.kind, "title", above.title()))
 	}
-	out := py.NewDict("project_id", projectID, "revision", revision, "source", source,
+	out := jsonval.NewDict("project_id", projectID, "revision", revision, "source", source,
 		"unit", unitView(tree, ref, int(levels), changed), "path", path)
 
 	// The assumptions that bind work here: those of the project by number, those of the service by title, and the
 	// number of those written on the steps at and below the element. get_rules returns their text.
-	around := py.NewDict()
+	around := jsonval.NewDict()
 	if data != nil {
 		nodes := Index(List(data, "nodes"))
 		binding := int64(0)
@@ -234,7 +234,7 @@ func GetUnit(ctx context.Context, projectID string, address, depth any) (py.Dict
 			if task.Value("status") == "done" {
 				continue
 			}
-			row := py.NewDict("id", task.Value("id"), "label", task.Value("label"), "status", task.Value("status"),
+			row := jsonval.NewDict("id", task.Value("id"), "label", task.Value("label"), "status", task.Value("status"),
 				"owner", task.Value("owner"), "anchors", task.Value("anchors"))
 			at, under := false, false
 			for _, anchor := range StrList(getOr(task, "anchors", []any{})) {
@@ -276,20 +276,20 @@ func unitDrafts(ctx context.Context, projectID string, tree *unitTree, at string
 	}
 	first, rest := []any{}, []any{}
 	for _, p := range Dicts(all) {
-		if !openStates[py.Str(p.Value("status"))] {
+		if !openStates[jsonval.Str(p.Value("status"))] {
 			continue
 		}
 		parents := map[string]string{} // an element a draft adds, by the parent the draft gives it
 		for _, change := range Dicts(List(p, "changes")) {
-			if after, ok := change.Value("after").(py.Dict); ok {
+			if after, ok := change.Value("after").(jsonval.Dict); ok {
 				parents[Str(change, "id")] = Str(after, "parent")
 			}
 		}
-		touches := func(change py.Dict) bool {
+		touches := func(change jsonval.Dict) bool {
 			id := Str(change, "id")
 			if own {
-				before, _ := change.Value("before").(py.Dict)
-				after, _ := change.Value("after").(py.Dict)
+				before, _ := change.Value("before").(jsonval.Dict)
+				after, _ := change.Value("after").(jsonval.Dict)
 				if id != at || before == nil || after == nil {
 					return id == at
 				}
@@ -323,7 +323,7 @@ func unitDrafts(ctx context.Context, projectID string, tree *unitTree, at string
 		if len(addresses) == 0 {
 			continue
 		}
-		draft := py.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
+		draft := jsonval.NewDict("id", p.Value("id"), "version", p.Value("version"), "status", p.Value("status"),
 			"author", p.Value("author"), "reason", p.Value("reason"), "base_revision", p.Value("base_revision"),
 			"addresses", addresses)
 		if task := p.Value("task_id"); task != nil {
@@ -374,7 +374,7 @@ func unitText(ref *unitRef) string {
 // ListUnits lists the elements of the model by services as rows, in the order of the tree: services with their
 // processes, threads, functions and steps, then exchanges, meeting points and scenarios. The assumptions of services
 // come only when the kind asks for them. The answer holds up to Limit rows and next_cursor when more follow.
-func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, error) {
+func ListUnits(ctx context.Context, projectID string, q UnitQuery) (jsonval.Dict, error) {
 	kind, err := choice(ctx, q.Kind, "kind", UnitKinds)
 	if err != nil {
 		return nil, err
@@ -389,7 +389,7 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 	}
 	limit := int64(UnitsListLimit)
 	if q.Limit != nil {
-		n, ok := py.Int(q.Limit)
+		n, ok := jsonval.Int(q.Limit)
 		if !ok || n < 1 || n > UnitsListMax {
 			return nil, invalid(ctx, "The limit is a whole number from 1 to {max}.", i18n.P{"max": UnitsListMax})
 		}
@@ -397,7 +397,7 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 	}
 	start := 0
 	if q.Cursor != nil && q.Cursor != "" {
-		n, err := strconv.Atoi(py.Str(q.Cursor))
+		n, err := strconv.Atoi(jsonval.Str(q.Cursor))
 		if _, isText := q.Cursor.(string); !isText || err != nil || n < 0 {
 			return nil, invalid(ctx, "The cursor is the next_cursor of the answer before.")
 		}
@@ -469,7 +469,7 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 		}
 		total++
 	}
-	out := py.NewDict("project_id", projectID, "revision", revision, "source", source, "total", int64(total),
+	out := jsonval.NewDict("project_id", projectID, "revision", revision, "source", source, "total", int64(total),
 		"count", int64(len(rows)), "units", rows)
 	if next := start + len(rows); next < total {
 		out.Set("next_cursor", strconv.Itoa(next))
@@ -480,23 +480,23 @@ func ListUnits(ctx context.Context, projectID string, q UnitQuery) (py.Dict, err
 // UnitsOutline is the model by services without its texts: the services with their threads and functions, the
 // exchanges, the meeting points and the scenarios, each with its address, name and states, and the numbers of the
 // rest. It is what get_units answers with outline, for a model too large to read whole.
-func UnitsOutline(ctx context.Context, projectID string) (py.Dict, error) {
+func UnitsOutline(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	_, model, revision, source, err := systemModel(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	tree := indexUnits(model)
-	counts := py.NewDict()
+	counts := jsonval.NewDict()
 	for _, kind := range UnitKinds {
 		counts.Set(kind, int64(0))
 	}
 	for _, ref := range tree.refs {
 		if ref.kind != UnitSystem {
-			counts.Set(ref.kind, py.IntOr(counts.Value(ref.kind), 0)+1)
+			counts.Set(ref.kind, jsonval.IntOr(counts.Value(ref.kind), 0)+1)
 		}
 	}
-	brief := func(ref *unitRef, fields ...string) py.Dict {
-		row := py.NewDict("address", ref.address, "title", ref.title())
+	brief := func(ref *unitRef, fields ...string) jsonval.Dict {
+		row := jsonval.NewDict("address", ref.address, "title", ref.title())
 		tree.setStates(ref, row)
 		for _, field := range fields {
 			if v, has := ref.item.Get(field); has && v != nil && v != "" {
@@ -542,12 +542,12 @@ func UnitsOutline(ctx context.Context, projectID string) (py.Dict, error) {
 			scenarios = append(scenarios, brief(ref))
 		}
 	}
-	outline := py.NewDict("counts", counts, "services", services, "exchanges", exchanges, "meetings", meetings,
+	outline := jsonval.NewDict("counts", counts, "services", services, "exchanges", exchanges, "meetings", meetings,
 		"scenarios", scenarios)
 	if commit := model.Value("commit"); commit != nil && commit != "" {
 		outline.Set("commit", commit)
 	}
-	return py.NewDict("project_id", projectID, "revision", revision, "source", source, "outline", outline,
+	return jsonval.NewDict("project_id", projectID, "revision", revision, "source", source, "outline", outline,
 		"note", t(ctx, "This is the outline, not the model. Read one element with get_unit, search with list_units and "+
 			"change elements with propose_unit_change; get_units without outline returns the whole model.")), nil
 }

@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 const (
@@ -27,7 +27,9 @@ const (
 	meta   = "io.modelcontextprotocol/"
 )
 
-func clientInfo() py.Dict { return py.NewDict("name", "tenetmap-demo-client", "version", "0.1.0") }
+func clientInfo() jsonval.Dict {
+	return jsonval.NewDict("name", "tenetmap-demo-client", "version", "0.1.0")
+}
 
 var plainHeader = regexp.MustCompile(`^[A-Za-z0-9_.:/-]+$`)
 
@@ -59,14 +61,14 @@ func New(url, token, protocol string) *Client {
 }
 
 // Send sends one JSON-RPC request (or a notification) and returns its result.
-func (c *Client) Send(method string, params py.Dict, notify bool) (py.Dict, error) {
+func (c *Client) Send(method string, params jsonval.Dict, notify bool) (jsonval.Dict, error) {
 	if params == nil {
 		params = ojson.NewObject()
 	}
 	headers := map[string]string{"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
 		"Authorization": "Bearer " + c.token}
 	if c.protocol == Modern {
-		m, _ := params.Value("_meta").(py.Dict)
+		m, _ := params.Value("_meta").(jsonval.Dict)
 		withMeta := ojson.NewObject()
 		if m != nil {
 			for _, k := range m.Keys() {
@@ -83,7 +85,7 @@ func (c *Client) Send(method string, params py.Dict, notify bool) (py.Dict, erro
 		headers["MCP-Protocol-Version"] = Modern
 		headers["Mcp-Method"] = method
 		if method == "tools/call" {
-			headers["Mcp-Name"] = headerValue(py.Str(params.Value("name")))
+			headers["Mcp-Name"] = headerValue(jsonval.Str(params.Value("name")))
 		}
 	} else if c.version != "" {
 		headers["MCP-Protocol-Version"] = c.version
@@ -91,7 +93,7 @@ func (c *Client) Send(method string, params py.Dict, notify bool) (py.Dict, erro
 	if c.session != "" {
 		headers["Mcp-Session-Id"] = c.session
 	}
-	message := py.NewDict("jsonrpc", "2.0", "method", method, "params", params)
+	message := jsonval.NewDict("jsonrpc", "2.0", "method", method, "params", params)
 	if !notify {
 		c.sequence++
 		message.Set("id", c.sequence)
@@ -129,14 +131,14 @@ func (c *Client) Send(method string, params py.Dict, notify bool) (py.Dict, erro
 	if err != nil {
 		return nil, err
 	}
-	reply, _ := value.(py.Dict)
-	if reply == nil || !py.Equal(reply.Value("id"), c.sequence) || reply.Value("jsonrpc") != "2.0" {
+	reply, _ := value.(jsonval.Dict)
+	if reply == nil || !jsonval.Equal(reply.Value("id"), c.sequence) || reply.Value("jsonrpc") != "2.0" {
 		return nil, errors.New("invalid MCP response id or JSON-RPC version")
 	}
-	if e, ok := reply.Value("error").(py.Dict); ok {
-		return nil, errors.New(py.Str(e.Value("message")))
+	if e, ok := reply.Value("error").(jsonval.Dict); ok {
+		return nil, errors.New(jsonval.Str(e.Value("message")))
 	}
-	result, _ := reply.Value("result").(py.Dict)
+	result, _ := reply.Value("result").(jsonval.Dict)
 	return result, nil
 }
 
@@ -154,12 +156,12 @@ func (c *Client) Connect() error {
 		c.version = Modern
 		return nil
 	}
-	info, err := c.Send("initialize", py.NewDict("protocolVersion", Legacy, "capabilities", ojson.NewObject(),
+	info, err := c.Send("initialize", jsonval.NewDict("protocolVersion", Legacy, "capabilities", ojson.NewObject(),
 		"clientInfo", clientInfo()), false)
 	if err != nil {
 		return err
 	}
-	version := py.Str(info.Value("protocolVersion"))
+	version := jsonval.Str(info.Value("protocolVersion"))
 	if !slices.Contains([]string{"2025-11-25", "2025-06-18", "2025-03-26"}, version) {
 		return fmt.Errorf("unsupported protocol version %s", version)
 	}
@@ -169,11 +171,11 @@ func (c *Client) Connect() error {
 }
 
 // Call calls a tool and returns the JSON it answered.
-func (c *Client) Call(name string, arguments py.Dict) (any, error) {
+func (c *Client) Call(name string, arguments jsonval.Dict) (any, error) {
 	if arguments == nil {
 		arguments = ojson.NewObject()
 	}
-	result, err := c.Send("tools/call", py.NewDict("name", name, "arguments", arguments), false)
+	result, err := c.Send("tools/call", jsonval.NewDict("name", name, "arguments", arguments), false)
 	if err != nil {
 		return nil, err
 	}
@@ -181,8 +183,8 @@ func (c *Client) Call(name string, arguments py.Dict) (any, error) {
 	if len(content) == 0 {
 		return nil, fmt.Errorf("%s: no content", name)
 	}
-	text := py.Str(content[0].(py.Dict).Value("text"))
-	if py.Truthy(result.Value("isError")) {
+	text := jsonval.Str(content[0].(jsonval.Dict).Value("text"))
+	if jsonval.Truthy(result.Value("isError")) {
 		return nil, fmt.Errorf("%s: %s", name, text)
 	}
 	return ojson.LoadsPy([]byte(text))
@@ -204,18 +206,18 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-func addNode(id, label, kind string, x int64) py.Dict {
-	return py.NewDict("op", "add", "kind", "node", "id", id,
-		"values", py.NewDict("label", label, "type", kind, "x", x, "y", int64(120)))
+func addNode(id, label, kind string, x int64) jsonval.Dict {
+	return jsonval.NewDict("op", "add", "kind", "node", "id", id,
+		"values", jsonval.NewDict("label", label, "type", kind, "x", x, "y", int64(120)))
 }
 
-func addEdge(id, source, target, label string) py.Dict {
-	return py.NewDict("op", "add", "kind", "edge", "id", id,
-		"values", py.NewDict("source", source, "target", target, "label", label))
+func addEdge(id, source, target, label string) jsonval.Dict {
+	return jsonval.NewDict("op", "add", "kind", "edge", "id", id,
+		"values", jsonval.NewDict("source", source, "target", target, "label", label))
 }
 
-func dict(v any) py.Dict {
-	d, _ := v.(py.Dict)
+func dict(v any) jsonval.Dict {
+	d, _ := v.(jsonval.Dict)
 	if d == nil {
 		return ojson.NewObject()
 	}
@@ -237,7 +239,7 @@ func (c *Client) Demo() ([]string, error) {
 	lines := []string{fmt.Sprintf("Connected over MCP. Tools available: %d.", len(tools))}
 	operations := []any{addNode("start", "New request", "start", 60), addNode("finish", "Closed", "end", 660),
 		addEdge("handle", "start", "finish", "Finish handling")}
-	firstValue, err := c.Call("propose_map_change", py.NewDict("project_id", projectID,
+	firstValue, err := c.Call("propose_map_change", jsonval.NewDict("project_id", projectID,
 		"project_name", "Request handling · "+suffix, "base_revision", int64(0),
 		"reason", "Create a diagram of request handling.", "operations", operations))
 	if err != nil {
@@ -246,7 +248,7 @@ func (c *Client) Demo() ([]string, error) {
 	first := dict(firstValue)
 	revised := []any{operations[0], addNode("handling", "Review", "action", 360), operations[1],
 		addEdge("handle", "start", "handling", "Accept"), addEdge("close", "handling", "finish", "Finish handling")}
-	secondValue, err := c.Call("propose_map_change", py.NewDict("project_id", projectID,
+	secondValue, err := c.Call("propose_map_change", jsonval.NewDict("project_id", projectID,
 		"project_name", first.Value("project_name"), "base_revision", int64(0),
 		"reason", "Show the review as a step before closing.", "proposal_id", first.Value("id"),
 		"expected_version", first.Value("version"), "operations", revised))
@@ -254,19 +256,19 @@ func (c *Client) Demo() ([]string, error) {
 		return nil, err
 	}
 	second := dict(secondValue)
-	lines = append(lines, fmt.Sprintf("New diagram, draft v%s → v%s: %s", py.Str(first.Value("version")),
-		py.Str(second.Value("version")), py.Str(second.Value("review_url"))))
+	lines = append(lines, fmt.Sprintf("New diagram, draft v%s → v%s: %s", jsonval.Str(first.Value("version")),
+		jsonval.Str(second.Value("version")), jsonval.Str(second.Value("review_url"))))
 
-	acceptedValue, err := c.Call("get_project_map", py.NewDict("project_id", "orders"))
+	acceptedValue, err := c.Call("get_project_map", jsonval.NewDict("project_id", "orders"))
 	if err != nil {
 		return nil, err
 	}
 	accepted := dict(acceptedValue)
-	context, err := c.Call("get_element_context", py.NewDict("project_id", "orders", "element_id", "e-declined"))
+	context, err := c.Call("get_element_context", jsonval.NewDict("project_id", "orders", "element_id", "e-declined"))
 	if err != nil {
 		return nil, err
 	}
-	var edge py.Dict
+	var edge jsonval.Dict
 	for _, e := range accepted.List("edges") {
 		if dict(e).Value("id") == "e-declined" {
 			edge = dict(e)
@@ -277,48 +279,48 @@ func (c *Client) Demo() ([]string, error) {
 	}
 	condition := ""
 	if v, ok := edge.Get("condition"); ok && v != nil {
-		condition = py.Str(v)
+		condition = jsonval.Str(v)
 	}
 	// A draft of an existing map belongs to an open task, so the change of the arrow gets its own.
 	taskID := "demo-declined-" + suffix
-	if _, err := c.Call("create_task", py.NewDict("project_id", "orders", "task_id", taskID,
+	if _, err := c.Call("create_task", jsonval.NewDict("project_id", "orders", "task_id", taskID,
 		"label", "Make the condition for a declined payment precise", "anchors", []any{edge.Value("id")},
 		"description", "Name what the operator gives when a payment is declined.",
 		"criteria", "The condition of the arrow names the reason for the refusal.")); err != nil {
 		return nil, err
 	}
-	changeValue, err := c.Call("propose_map_change", py.NewDict("project_id", "orders", "task_id", taskID,
+	changeValue, err := c.Call("propose_map_change", jsonval.NewDict("project_id", "orders", "task_id", taskID,
 		"base_revision", accepted.Value("revision"), "reason", "Make the condition for a declined payment precise.",
-		"operations", []any{py.NewDict("op", "update", "kind", "edge", "id", edge.Value("id"),
-			"values", py.NewDict("condition", condition+Condition))}))
+		"operations", []any{jsonval.NewDict("op", "update", "kind", "edge", "id", edge.Value("id"),
+			"values", jsonval.NewDict("condition", condition+Condition))}))
 	if err != nil {
 		return nil, err
 	}
-	readbackValue, err := c.Call("get_change_proposal", py.NewDict("proposal_id", dict(changeValue).Value("id")))
+	readbackValue, err := c.Call("get_change_proposal", jsonval.NewDict("proposal_id", dict(changeValue).Value("id")))
 	if err != nil {
 		return nil, err
 	}
 	readback := dict(readbackValue)
-	if !py.Truthy(context) || readback.Value("status") != "pending" {
+	if !jsonval.Truthy(context) || readback.Value("status") != "pending" {
 		return nil, errors.New("unexpected result of the MCP check")
 	}
-	lines = append(lines, fmt.Sprintf("Change to the map %s: %s", py.Str(accepted.Value("name")),
-		py.Str(readback.Value("review_url"))))
+	lines = append(lines, fmt.Sprintf("Change to the map %s: %s", jsonval.Str(accepted.Value("name")),
+		jsonval.Str(readback.Value("review_url"))))
 	return lines, nil
 }
 
 // DemoWork claims a task and records its result twice with one request ID, which the server keeps once.
-func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
+func (c *Client) DemoWork(projectID, taskID string) (jsonval.Dict, error) {
 	tools, err := c.Tools()
 	if err != nil {
 		return nil, err
 	}
-	listValue, err := c.Call("list_work", py.NewDict("project_id", projectID))
+	listValue, err := c.Call("list_work", jsonval.NewDict("project_id", projectID))
 	if err != nil {
 		return nil, err
 	}
 	list, _ := listValue.([]any)
-	var target py.Dict
+	var target jsonval.Dict
 	for _, task := range list {
 		if dict(task).Value("id") == taskID {
 			target = dict(task)
@@ -329,16 +331,16 @@ func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
 	}
 	contexts := 0
 	for _, anchor := range target.List("anchors") {
-		if _, err := c.Call("get_element_context", py.NewDict("project_id", projectID, "element_id", anchor)); err != nil {
+		if _, err := c.Call("get_element_context", jsonval.NewDict("project_id", projectID, "element_id", anchor)); err != nil {
 			return nil, err
 		}
 		contexts++
 	}
-	claimed, err := c.Call("claim_task", py.NewDict("project_id", projectID, "task_id", taskID))
+	claimed, err := c.Call("claim_task", jsonval.NewDict("project_id", projectID, "task_id", taskID))
 	if err != nil {
 		return nil, err
 	}
-	payload := py.NewDict("project_id", projectID, "task_id", taskID,
+	payload := jsonval.NewDict("project_id", projectID, "task_id", taskID,
 		"result", "The test client read the context of the task and checked its anchors.", "request_id", randomHex(16))
 	result, err := c.Call("record_result", payload)
 	if err != nil {
@@ -347,7 +349,7 @@ func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
 	if _, err := c.Call("record_result", payload); err != nil {
 		return nil, err
 	}
-	return py.NewDict("tools", int64(len(tools)), "context_count", int64(contexts),
+	return jsonval.NewDict("tools", int64(len(tools)), "context_count", int64(contexts),
 		"owner", dict(claimed).Value("owner"), "result", result), nil
 }
 
@@ -356,8 +358,8 @@ func (c *Client) DemoWork(projectID, taskID string) (py.Dict, error) {
 func LargeMapOperations() []any {
 	ops := []any{}
 	node := func(key, label, kind string, x, y int64, parent any) {
-		ops = append(ops, py.NewDict("op", "add", "kind", "node", "id", key,
-			"values", py.NewDict("label", label, "type", kind, "x", x, "y", y, "parent", parent)))
+		ops = append(ops, jsonval.NewDict("op", "add", "kind", "node", "id", key,
+			"values", jsonval.NewDict("label", label, "type", kind, "x", x, "y", y, "parent", parent)))
 	}
 	previous := ""
 	for area := int64(0); area < 10; area++ {
@@ -381,8 +383,8 @@ func LargeMapOperations() []any {
 				}
 				node(itemID, fmt.Sprintf("Step %03d", number), kind, 26+column*250, 50+step/5*145, flowID)
 				if previous != "" {
-					ops = append(ops, py.NewDict("op", "add", "kind", "edge", "id", fmt.Sprintf("next-%03d", number),
-						"values", py.NewDict("source", previous, "target", itemID, "label", "")))
+					ops = append(ops, jsonval.NewDict("op", "add", "kind", "edge", "id", fmt.Sprintf("next-%03d", number),
+						"values", jsonval.NewDict("source", previous, "target", itemID, "label", "")))
 				}
 				previous = itemID
 			}
@@ -394,13 +396,13 @@ func LargeMapOperations() []any {
 // LargeMap sends a draft of the large test map as a new project and returns the lines it would print.
 func (c *Client) LargeMap() ([]string, error) {
 	suffix := randomHex(4)
-	value, err := c.Call("propose_map_change", py.NewDict("project_id", "large-map-"+suffix,
+	value, err := c.Call("propose_map_change", jsonval.NewDict("project_id", "large-map-"+suffix,
 		"project_name", "Map of 1000 nodes · "+suffix, "base_revision", int64(0),
 		"reason", "Test collapsing, search and deep links on a map of 1000 nodes.", "operations", LargeMapOperations()))
 	if err != nil {
 		return nil, err
 	}
 	proposal := dict(value)
-	return []string{fmt.Sprintf("Draft of the test map · %s · version %s", py.Str(proposal.Value("project_id")),
-		py.Str(proposal.Value("version"))), py.Str(proposal.Value("review_url"))}, nil
+	return []string{fmt.Sprintf("Draft of the test map · %s · version %s", jsonval.Str(proposal.Value("project_id")),
+		jsonval.Str(proposal.Value("version"))), jsonval.Str(proposal.Value("review_url"))}, nil
 }

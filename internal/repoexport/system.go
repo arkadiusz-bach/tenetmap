@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -22,7 +22,7 @@ var stateName = map[string]string{"kod": "in the code", "plan": "from the plan",
 
 // systemModel is the model by services stored in the project's map, or nil when the project has no System or the
 // System has no services yet.
-func systemModel(project py.Dict) py.Dict {
+func systemModel(project jsonval.Dict) jsonval.Dict {
 	units := store.ElementsToUnits(list(project.Value("nodes")), list(project.Value("edges")))
 	if units == nil || len(list(units.Value("services"))) == 0 {
 		return nil
@@ -34,7 +34,7 @@ func systemModel(project py.Dict) py.Dict {
 // entity codes, and a text keeps one line.
 func mermaidText(s string, message bool) string {
 	var b strings.Builder
-	for _, r := range strings.Join(py.Split(s), " ") {
+	for _, r := range strings.Join(jsonval.Split(s), " ") {
 		switch {
 		case r == '#':
 			b.WriteString("#35;")
@@ -53,19 +53,19 @@ func mermaidText(s string, message bool) string {
 	return b.String()
 }
 
-func servicesOf(units py.Dict) []py.Dict { return store.Dicts(list(units.Value("services"))) }
+func servicesOf(units jsonval.Dict) []jsonval.Dict { return store.Dicts(list(units.Value("services"))) }
 
 // functionsOf are the functions of a service in the order of its processes and threads.
-func functionsOf(units py.Dict, service py.Dict) []py.Dict {
-	byID := map[string]py.Dict{}
+func functionsOf(units jsonval.Dict, service jsonval.Dict) []jsonval.Dict {
+	byID := map[string]jsonval.Dict{}
 	for _, f := range store.Dicts(list(units.Value("functions"))) {
-		byID[py.Str(f.Value("id"))] = f
+		byID[jsonval.Str(f.Value("id"))] = f
 	}
-	var out []py.Dict
+	var out []jsonval.Dict
 	for _, p := range store.Dicts(list(service.Value("procs"))) {
 		for _, th := range store.Dicts(list(p.Value("threads"))) {
 			for _, id := range list(th.Value("f")) {
-				if f, ok := byID[py.Str(id)]; ok {
+				if f, ok := byID[jsonval.Str(id)]; ok {
 					out = append(out, f)
 				}
 			}
@@ -74,18 +74,18 @@ func functionsOf(units py.Dict, service py.Dict) []py.Dict {
 	return out
 }
 
-func serviceFile(service py.Dict) string { return "system/" + fileID(service.Value("id")) + ".md" }
+func serviceFile(service jsonval.Dict) string { return "system/" + fileID(service.Value("id")) + ".md" }
 
 // overviewChart is the flowchart of the services and the exchanges between them.
-func overviewChart(units py.Dict) []string {
+func overviewChart(units jsonval.Dict) []string {
 	lines := []string{"```mermaid", "flowchart LR"}
 	ids := map[string]string{}
 	for i, s := range servicesOf(units) {
 		id := fmt.Sprintf("s%d", i)
-		ids[py.Str(s.Value("id"))] = id
+		ids[jsonval.Str(s.Value("id"))] = id
 		name := mermaidText(text(s.Value("n")), false)
 		shape := `["` + name + `"]`
-		switch py.Str(s.Value("k")) {
+		switch jsonval.Str(s.Value("k")) {
 		case "zewn":
 			shape = `(["` + name + `"])`
 		case "dane":
@@ -96,7 +96,7 @@ func overviewChart(units py.Dict) []string {
 		lines = append(lines, "  "+id+shape)
 	}
 	for _, x := range store.Dicts(list(units.Value("exchanges"))) {
-		a, b := ids[py.Str(x.Value("a"))], ids[py.Str(x.Value("b"))]
+		a, b := ids[jsonval.Str(x.Value("a"))], ids[jsonval.Str(x.Value("b"))]
 		if a == "" || b == "" {
 			continue
 		}
@@ -118,11 +118,11 @@ type message struct {
 
 // sequenceChart is a sequence diagram of the messages, with the lanes in the given order first and a note where
 // each step starts.
-func sequenceChart(units py.Dict, order []any, messages []message) []string {
+func sequenceChart(units jsonval.Dict, order []any, messages []message) []string {
 	participants := dict(units.Value("participants"))
 	services := map[string]string{}
 	for _, s := range servicesOf(units) {
-		services[py.Str(s.Value("id"))] = text(s.Value("n"))
+		services[jsonval.Str(s.Value("id"))] = text(s.Value("n"))
 	}
 	var lanes []string
 	seen := map[string]bool{}
@@ -137,7 +137,7 @@ func sequenceChart(units py.Dict, order []any, messages []message) []string {
 		}
 	}
 	for _, l := range order {
-		add(py.Str(l))
+		add(jsonval.Str(l))
 	}
 	for _, m := range messages {
 		add(m.from)
@@ -180,7 +180,7 @@ func sequenceChart(units py.Dict, order []any, messages []message) []string {
 }
 
 // stepMessages are the calls of the steps of a function, each in the group of its step.
-func stepMessages(f py.Dict) []message {
+func stepMessages(f jsonval.Dict) []message {
 	var out []message
 	for i, s := range store.Dicts(list(f.Value("steps"))) {
 		for _, q := range list(s.Value("seq")) {
@@ -192,18 +192,18 @@ func stepMessages(f py.Dict) []message {
 			if len(call) > 4 && call[4] == "alt" {
 				label = "(alternative) " + label
 			}
-			out = append(out, message{from: py.Str(call[0]), to: py.Str(call[1]), label: label,
-				reply: len(call) > 3 && py.IntOr(call[3], 0) == 1, group: fmt.Sprintf("%d. %s", i+1, text(s.Value("n")))})
+			out = append(out, message{from: jsonval.Str(call[0]), to: jsonval.Str(call[1]), label: label,
+				reply: len(call) > 3 && jsonval.IntOr(call[3], 0) == 1, group: fmt.Sprintf("%d. %s", i+1, text(s.Value("n")))})
 		}
 	}
 	return out
 }
 
 // scenarioMessages are the calls of an exchange, each in the group of the function and step that handle it.
-func scenarioMessages(units py.Dict, scenario py.Dict) []message {
-	fns := map[string]py.Dict{}
+func scenarioMessages(units jsonval.Dict, scenario jsonval.Dict) []message {
+	fns := map[string]jsonval.Dict{}
 	for _, f := range store.Dicts(list(units.Value("functions"))) {
-		fns[py.Str(f.Value("id"))] = f
+		fns[jsonval.Str(f.Value("id"))] = f
 	}
 	var out []message
 	for _, q := range list(scenario.Value("m")) {
@@ -211,15 +211,15 @@ func scenarioMessages(units py.Dict, scenario py.Dict) []message {
 		if !ok || len(call) < 3 {
 			continue
 		}
-		m := message{from: py.Str(call[0]), to: py.Str(call[1]), label: text(call[2]), reply: len(call) > 5 && py.IntOr(call[5], 0) == 1}
+		m := message{from: jsonval.Str(call[0]), to: jsonval.Str(call[1]), label: text(call[2]), reply: len(call) > 5 && jsonval.IntOr(call[5], 0) == 1}
 		if len(call) > 4 {
-			if f := fns[py.Str(call[3])]; f != nil {
+			if f := fns[jsonval.Str(call[3])]; f != nil {
 				m.group = text(f.Value("n"))
-				if steps, n := list(f.Value("steps")), int(py.IntOr(call[4], 0)); n >= 1 && n <= len(steps) {
+				if steps, n := list(f.Value("steps")), int(jsonval.IntOr(call[4], 0)); n >= 1 && n <= len(steps) {
 					m.group += fmt.Sprintf(", %d. %s", n, text(dict(steps[n-1]).Value("n")))
 				}
 			} else {
-				m.group = py.Str(call[3])
+				m.group = jsonval.Str(call[3])
 			}
 		}
 		out = append(out, m)
@@ -228,9 +228,9 @@ func scenarioMessages(units py.Dict, scenario py.Dict) []message {
 }
 
 // systemOverview is system.md: the services, the exchanges between them and every exchange step by step.
-func systemOverview(project py.Dict, units py.Dict) string {
-	lines := []string{"# System of " + py.Str(project.Value("name")), "",
-		"The model of the project by services, at map revision " + py.Str(project.Value("revision")) + ": the services " +
+func systemOverview(project jsonval.Dict, units jsonval.Dict) string {
+	lines := []string{"# System of " + jsonval.Str(project.Value("name")), "",
+		"The model of the project by services, at map revision " + jsonval.Str(project.Value("revision")) + ": the services " +
 			"of the code and what flows between them, then each exchange step by step. A program links to the page of " +
 			"its functions. GitHub draws the diagrams; the tables say the same.", "",
 		"## Architecture", ""}
@@ -242,24 +242,24 @@ func systemOverview(project py.Dict, units py.Dict) string {
 		if len(fns) > 0 {
 			name = "[" + name + "](" + serviceFile(s) + ")"
 		}
-		lines = append(lines, "| "+name+" `"+py.Str(s.Value("id"))+"` | "+lookup(serviceKind, s.Value("k"))+" | "+
+		lines = append(lines, "| "+name+" `"+jsonval.Str(s.Value("id"))+"` | "+lookup(serviceKind, s.Value("k"))+" | "+
 			cell(s.Value("tech"))+" | "+fmt.Sprint(len(fns))+" | "+lookup(stateName, or(s, "v", "zal"))+" |")
 	}
 	if exchanges := store.Dicts(list(units.Value("exchanges"))); len(exchanges) > 0 {
 		names := map[string]string{}
 		for _, s := range servicesOf(units) {
-			names[py.Str(s.Value("id"))] = cell(s.Value("n"))
+			names[jsonval.Str(s.Value("id"))] = cell(s.Value("n"))
 		}
 		lines = append(lines, "", "### Exchanges", "", "| From | To | How | What |", "|---|---|---|---|")
 		for _, x := range exchanges {
-			lines = append(lines, "| "+names[py.Str(x.Value("a"))]+" | "+names[py.Str(x.Value("b"))]+" | "+cell(x.Value("pr"))+
+			lines = append(lines, "| "+names[jsonval.Str(x.Value("a"))]+" | "+names[jsonval.Str(x.Value("b"))]+" | "+cell(x.Value("pr"))+
 				" | "+cell(x.Value("w"))+" |")
 		}
 	}
 	if scenarios := store.Dicts(list(units.Value("scenarios"))); len(scenarios) > 0 {
 		lines = append(lines, "", "## Exchanges step by step")
 		for _, w := range scenarios {
-			lines = append(lines, "", `<a id="w-`+py.Str(w.Value("id"))+`"></a>`, "### "+text(w.Value("n")), "")
+			lines = append(lines, "", `<a id="w-`+jsonval.Str(w.Value("id"))+`"></a>`, "### "+text(w.Value("n")), "")
 			if d := block(w.Value("d")); d != "" {
 				lines = append(lines, d, "")
 			}
@@ -273,10 +273,10 @@ func systemOverview(project py.Dict, units py.Dict) string {
 
 // servicePage is system/<service>.md: a program with its threads and functions, each function a sequence diagram of
 // its steps followed by the steps as a list.
-func servicePage(project py.Dict, units py.Dict, s py.Dict) string {
+func servicePage(project jsonval.Dict, units jsonval.Dict, s jsonval.Dict) string {
 	lines := []string{"# " + text(s.Value("n")), "",
-		"`u-" + py.Str(s.Value("id")) + "` · " + lookup(serviceKind, s.Value("k")) + " · " + lookup(stateName, or(s, "v", "zal")) +
-			" · [System of " + py.Str(project.Value("name")) + "](../system.md)", ""}
+		"`u-" + jsonval.Str(s.Value("id")) + "` · " + lookup(serviceKind, s.Value("k")) + " · " + lookup(stateName, or(s, "v", "zal")) +
+			" · [System of " + jsonval.Str(project.Value("name")) + "](../system.md)", ""}
 	for _, f := range []string{"tech", "run", "where"} {
 		if v := cell(s.Value(f)); v != "" {
 			lines = append(lines, "- "+map[string]string{"tech": "Technology", "run": "Runs as", "where": "Where"}[f]+": "+v)
@@ -285,23 +285,23 @@ func servicePage(project py.Dict, units py.Dict, s py.Dict) string {
 	if lines[len(lines)-1] != "" {
 		lines = append(lines, "")
 	}
-	fns := map[string]py.Dict{}
+	fns := map[string]jsonval.Dict{}
 	for _, f := range store.Dicts(list(units.Value("functions"))) {
-		fns[py.Str(f.Value("id"))] = f
+		fns[jsonval.Str(f.Value("id"))] = f
 	}
 	for _, p := range store.Dicts(list(s.Value("procs"))) {
 		for _, th := range store.Dicts(list(p.Value("threads"))) {
-			lines = append(lines, "## "+text(th.Value("n")), "", "`t-"+py.Str(s.Value("id"))+"-"+py.Str(th.Value("id"))+"` · "+
+			lines = append(lines, "## "+text(th.Value("n")), "", "`t-"+jsonval.Str(s.Value("id"))+"-"+jsonval.Str(th.Value("id"))+"` · "+
 				text(p.Value("n"))+" · "+lookup(stateName, or(th, "v", "zal")), "")
 			if d := block(th.Value("d")); d != "" {
 				lines = append(lines, d, "")
 			}
 			for _, id := range list(th.Value("f")) {
-				f := fns[py.Str(id)]
+				f := fns[jsonval.Str(id)]
 				if f == nil {
 					continue
 				}
-				fid := py.Str(f.Value("id"))
+				fid := jsonval.Str(f.Value("id"))
 				lines = append(lines, `<a id="f-`+fid+`"></a>`, "### "+text(f.Value("n")), "")
 				facts := []string{"`f-" + fid + "`", lookup(stateName, or(f, "v", "zal"))}
 				if e := cell(f.Value("entry")); e != "" {
@@ -331,7 +331,7 @@ func servicePage(project py.Dict, units py.Dict, s py.Dict) string {
 
 // systemFiles adds the files of the System to an export, in a fixed order: system.md, then one page per service
 // that has functions.
-func systemFiles(out *ojson.Object, project py.Dict) {
+func systemFiles(out *ojson.Object, project jsonval.Dict) {
 	units := systemModel(project)
 	if units == nil {
 		return

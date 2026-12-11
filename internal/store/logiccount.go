@@ -3,7 +3,7 @@ package store
 import (
 	"strings"
 
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 )
 
 // LogicDiffCounts are the nodes a change of a scenario's logic adds, removes, changes, and those only on another line.
@@ -12,7 +12,7 @@ type LogicDiffCounts struct {
 }
 
 // logicKey is what a node says: two nodes with the same key are the same node, perhaps on another line.
-func logicKey(n py.Dict) string {
+func logicKey(n jsonval.Dict) string {
 	return strings.Join([]string{Str(n, "t"), Str(n, "in"), Str(n, "l"), Str(n, "c"), Str(n, "to"), Str(n, "k")}, "\x1f")
 }
 
@@ -22,8 +22,8 @@ var logicFields = []string{"t", "in", "l", "c", "to", "k", "v", "s", "code", "jo
 func sameJSON(a, b any) bool { return JSON(a) == JSON(b) }
 
 // validNodes are the nodes of a list: objects with a kind.
-func validNodes(v any) []py.Dict {
-	var out []py.Dict
+func validNodes(v any) []jsonval.Dict {
+	var out []jsonval.Dict
 	for _, n := range Dicts(asList(v)) {
 		if _, ok := n.Value("t").(string); ok {
 			out = append(out, n)
@@ -76,7 +76,7 @@ func lcsPairs(ka, kb []string) [][2]int {
 func LogicDiff(before, after any) LogicDiffCounts {
 	var c LogicDiffCounts
 	nodes := func(v any) any {
-		if d, _ := v.(py.Dict); d != nil {
+		if d, _ := v.(jsonval.Dict); d != nil {
 			return d.Value("nodes")
 		}
 		return nil
@@ -91,7 +91,7 @@ func LogicCounts(before, after any) (added, changed, removed int64) {
 	return c.Added, c.Changed, c.Removed
 }
 
-func (c *LogicDiffCounts) mark(n py.Dict, added bool) {
+func (c *LogicDiffCounts) mark(n jsonval.Dict, added bool) {
 	if added {
 		c.Added++
 	} else {
@@ -118,7 +118,7 @@ func (c *LogicDiffCounts) list(before, after any) {
 		kb[i] = logicKey(n)
 	}
 	i, j := 0, 0
-	label := func(x py.Dict) string {
+	label := func(x jsonval.Dict) string {
 		if l := Str(x, "l"); l != "" {
 			return l
 		}
@@ -128,9 +128,9 @@ func (c *LogicDiffCounts) list(before, after any) {
 		olds, news := a[i:ui], b[j:uj]
 		used := map[int]bool{}
 		match := map[int]int{}
-		wants := []func(x, y py.Dict) bool{
-			func(x, y py.Dict) bool { return Str(x, "t") == Str(y, "t") && Str(x, "in") == Str(y, "in") },
-			func(x, y py.Dict) bool { return Str(x, "t") == Str(y, "t") && label(x) == label(y) },
+		wants := []func(x, y jsonval.Dict) bool{
+			func(x, y jsonval.Dict) bool { return Str(x, "t") == Str(y, "t") && Str(x, "in") == Str(y, "in") },
+			func(x, y jsonval.Dict) bool { return Str(x, "t") == Str(y, "t") && label(x) == label(y) },
 		}
 		for _, want := range wants {
 			from := 0
@@ -170,7 +170,7 @@ func (c *LogicDiffCounts) list(before, after any) {
 	gap(len(a), len(b))
 }
 
-func (c *LogicDiffCounts) pair(a, b py.Dict) {
+func (c *LogicDiffCounts) pair(a, b jsonval.Dict) {
 	changed := false
 	for _, f := range logicFields {
 		if !sameJSON(a.Value(f), b.Value(f)) {
@@ -200,14 +200,14 @@ func (c *LogicDiffCounts) pair(a, b py.Dict) {
 // branches lays the branches of a decision or a fork over each other, matched by their guard, else by their place,
 // and says whether the node changed by them (a guard, an error branch, a branch that came or went).
 func (c *LogicDiffCounts) branches(before, after []any) bool {
-	var a, b []py.Dict
+	var a, b []jsonval.Dict
 	for _, x := range before {
-		if d, ok := x.(py.Dict); ok {
+		if d, ok := x.(jsonval.Dict); ok {
 			a = append(a, d)
 		}
 	}
 	for _, x := range after {
-		if d, ok := x.(py.Dict); ok {
+		if d, ok := x.(jsonval.Dict); ok {
 			b = append(b, d)
 		}
 	}

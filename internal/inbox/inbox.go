@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -22,15 +22,15 @@ import (
 // Limit is the number of items in the owner's list; the counts cover everything.
 const Limit = 200
 
-func taskLabel(task py.Dict) any {
-	if label := task.Value("label"); py.Truthy(label) {
+func taskLabel(task jsonval.Dict) any {
+	if label := task.Value("label"); jsonval.Truthy(label) {
 		return label
 	}
 	return task.Value("id")
 }
 
 func or(v, def any) any {
-	if py.Truthy(v) {
+	if jsonval.Truthy(v) {
 		return v
 	}
 	return def
@@ -39,9 +39,9 @@ func or(v, def any) any {
 // project is a project as the inbox reads it: its row in the project list (id, name and revision) and its document.
 type project struct {
 	id        string
-	row       py.Dict
-	data      py.Dict
-	conflicts py.Dict // task id -> {scenarios, conflicts}: what the open tasks change and where they meet (TEN-103)
+	row       jsonval.Dict
+	data      jsonval.Dict
+	conflicts jsonval.Dict // task id -> {scenarios, conflicts}: what the open tasks change and where they meet (TEN-103)
 }
 
 // withConflicts reads, after the transaction, where the open tasks of each project conflict (store.ProjectConflicts).
@@ -49,13 +49,13 @@ type project struct {
 func withConflicts(ctx context.Context, projects []project) {
 	for i := range projects {
 		if out, err := store.ProjectConflicts(ctx, projects[i].id); err == nil {
-			projects[i].conflicts, _ = out.Value("tasks").(py.Dict)
+			projects[i].conflicts, _ = out.Value("tasks").(jsonval.Dict)
 		}
 	}
 }
 
 // workspace reads every project, in the order of the project list, and the drafts that wait for a decision.
-func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
+func workspace(tx *store.Tx) (projects []project, drafts []jsonval.Dict, err error) {
 	rows, err := store.Rows(tx, "SELECT id,name,revision,body FROM projects ORDER BY rowid")
 	if err != nil {
 		return nil, nil, err
@@ -66,7 +66,7 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
 			return nil, nil, err
 		}
 		projects = append(projects, project{id: store.Str(row, "id"),
-			row: py.NewDict("id", row.Value("id"), "name", row.Value("name"), "revision", row.Value("revision")), data: data})
+			row: jsonval.NewDict("id", row.Value("id"), "name", row.Value("name"), "revision", row.Value("revision")), data: data})
 	}
 	drafts, err = store.Rows(tx, `
             SELECT p.id,p.project_id,p.updated,json_extract(v.body,'$.reason') AS reason,
@@ -89,9 +89,9 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
 
 // Waiting is what waits for the owner, newest first, and the number of items per project. A task in triage waits
 // for the owner's decision from the time it was filed, until the owner accepts it into to do or backlog or cancels it.
-func Waiting(ctx context.Context, owner string) (py.Dict, error) {
+func Waiting(ctx context.Context, owner string) (jsonval.Dict, error) {
 	var projects []project
-	var drafts []py.Dict
+	var drafts []jsonval.Dict
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
 		var err error
 		projects, drafts, err = workspace(tx)
@@ -103,7 +103,7 @@ func Waiting(ctx context.Context, owner string) (py.Dict, error) {
 	withConflicts(ctx, projects)
 	items, counts := waitingItems(projects, drafts, owner)
 	sort.SliceStable(items, func(i, j int) bool {
-		return py.Str(or(items[i].(py.Dict).Value("at"), "")) > py.Str(or(items[j].(py.Dict).Value("at"), ""))
+		return jsonval.Str(or(items[i].(jsonval.Dict).Value("at"), "")) > jsonval.Str(or(items[j].(jsonval.Dict).Value("at"), ""))
 	})
 	total := int64(0)
 	for _, k := range counts.Keys() {
@@ -112,15 +112,15 @@ func Waiting(ctx context.Context, owner string) (py.Dict, error) {
 	if len(items) > Limit {
 		items = items[:Limit]
 	}
-	return py.NewDict("items", items, "counts", counts, "total", total), nil
+	return jsonval.NewDict("items", items, "counts", counts, "total", total), nil
 }
 
 // Projects is the workspace list for the Projects page: {"items": [team.Summary of each project]}, in the order of
 // the project list, each with the number of items it has in the owner's inbox. It reads everything in one
 // transaction and writes nothing.
-func Projects(ctx context.Context) (py.Dict, error) {
+func Projects(ctx context.Context) (jsonval.Dict, error) {
 	var projects []project
-	var drafts []py.Dict
+	var drafts []jsonval.Dict
 	var owner string
 	err := store.Transaction(ctx, false, func(tx *store.Tx) error {
 		var err error
@@ -141,11 +141,11 @@ func Projects(ctx context.Context) (py.Dict, error) {
 		waiting, _ := counts.Value(p.id).(int64)
 		items = append(items, team.Summary(p.row, p.data, waiting, today))
 	}
-	return py.NewDict("items", items), nil
+	return jsonval.NewDict("items", items), nil
 }
 
 // waitingItems is everything that waits for the owner, in the order found, and the number of items per project.
-func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *ojson.Object) {
+func waitingItems(projects []project, drafts []jsonval.Dict, owner string) ([]any, *ojson.Object) {
 	names := map[string]string{}
 	for _, p := range projects {
 		names[p.id] = store.Str(p.row, "name")
@@ -159,7 +159,7 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 		if !ok {
 			name = projectID
 		}
-		item := py.NewDict(append([]any{"project_id", projectID, "project_name", name}, fields...)...)
+		item := jsonval.NewDict(append([]any{"project_id", projectID, "project_name", name}, fields...)...)
 		items = append(items, item)
 	}
 	byID := map[string]project{}
@@ -184,7 +184,7 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 			}
 		}
 		for _, task := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
-			if py.Truthy(task.Value("deleted_at")) {
+			if jsonval.Truthy(task.Value("deleted_at")) {
 				continue
 			}
 			// A new task in triage carries its version: the inbox's Accept and Decline send it back, so a row one
@@ -195,13 +195,13 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 					"updated_at", task.Value("updated_at"))
 			}
 			reviewer := task.Value("reviewer")
-			if task.Value("status") == "review" && (!py.Truthy(reviewer) || reviewer == owner) {
+			if task.Value("status") == "review" && (!jsonval.Truthy(reviewer) || reviewer == owner) {
 				add(p.id, "kind", "result", "id", task.Value("id"), "task_id", task.Value("id"), "label", taskLabel(task),
 					"actor", task.Value("owner"), "at", or(task.Value("updated_at"), ""))
 			}
 			// an open task that changes the same step as another open task, or whose plan main overtook (TEN-103)
 			if p.conflicts != nil && !store.TaskClosed(task.Value("status")) {
-				if work, _ := p.conflicts.Value(store.Str(task, "id")).(py.Dict); work != nil {
+				if work, _ := p.conflicts.Value(store.Str(task, "id")).(jsonval.Dict); work != nil {
 					if list := anyList(work.Value("conflicts")); len(list) > 0 {
 						add(p.id, "kind", "conflict", "id", "conflict-"+store.Str(task, "id"), "task_id", task.Value("id"),
 							"label", taskLabel(task), "conflicts", list, "at", or(task.Value("updated_at"), ""))
@@ -235,17 +235,17 @@ var foldPriority = map[any]int{"result": 0, "conflict": 1, "triage": 2, "task_ch
 // urgent of them, with the rest in also [{kind, id, label, actor, at, ...}] and the drafts in drafts [{id,
 // draft_kinds}], which keep its result from being accepted. at is the newest of them, and the task counts once.
 func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
-	key := func(item py.Dict) string {
+	key := func(item jsonval.Dict) string {
 		task := item.Value("task_id")
-		if task == nil || py.Str(task) == "" {
+		if task == nil || jsonval.Str(task) == "" {
 			return ""
 		}
 		if item.Value("kind") == "draft" && item.Value("in_task") != true {
 			return "" // a draft of a deleted task is decided on its own page
 		}
-		return store.Str(item, "project_id") + "\x00" + py.Str(task)
+		return store.Str(item, "project_id") + "\x00" + jsonval.Str(task)
 	}
-	groups := map[string][]py.Dict{}
+	groups := map[string][]jsonval.Dict{}
 	for _, it := range store.Dicts(items) {
 		if k := key(it); k != "" {
 			groups[k] = append(groups[k], it)
@@ -273,11 +273,11 @@ func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
 			continue
 		}
 		also, drafts := []any{}, anyList(head.Value("drafts"))
-		newest := py.Str(or(head.Value("at"), ""))
+		newest := jsonval.Str(or(head.Value("at"), ""))
 		for _, other := range group[1:] {
 			also = append(also, other)
 			if other.Value("kind") == "draft" {
-				d := py.NewDict("id", other.Value("id"), "draft_kinds", other.Value("draft_kinds"), "reason", other.Value("label"))
+				d := jsonval.NewDict("id", other.Value("id"), "draft_kinds", other.Value("draft_kinds"), "reason", other.Value("label"))
 				// what tells it apart from the other drafts of the task (TEN-125)
 				for _, k := range []string{"title", "subjects", "base_revision", "revision"} {
 					if v := other.Value(k); v != nil {
@@ -286,7 +286,7 @@ func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
 				}
 				drafts = append(drafts, d)
 			}
-			if at := py.Str(or(other.Value("at"), "")); at > newest {
+			if at := jsonval.Str(or(other.Value("at"), "")); at > newest {
 				newest = at
 			}
 		}
@@ -327,21 +327,21 @@ func TaskTimeline(ctx context.Context, projectID string, taskID any) ([]any, err
 	if _, err := store.Task(ctx, data, taskID); err != nil {
 		return nil, err
 	}
-	out := []py.Dict{}
+	out := []jsonval.Dict{}
 	history := store.Dicts(store.List(data, "history"))
 	for i := len(history) - 1; i >= 0; i-- { // newest first also within the same moment
 		e := history[i]
-		if !py.Equal(e.Value("task_id"), taskID) {
+		if !jsonval.Equal(e.Value("task_id"), taskID) {
 			continue
 		}
 		text := ""
 		for _, k := range []string{"comment", "feedback", "note", "answer", "result", "summary", "label"} {
-			if v := py.Str(or(e.Value(k), "")); v != "" {
+			if v := jsonval.Str(or(e.Value(k), "")); v != "" {
 				text = v
 				break
 			}
 		}
-		entry := py.NewDict("at", e.Value("time"), "event", e.Value("event"), "actor", e.Value("actor"), "text", short(text, 600))
+		entry := jsonval.NewDict("at", e.Value("time"), "event", e.Value("event"), "actor", e.Value("actor"), "text", short(text, 600))
 		for _, k := range []string{"kind", "status", "question_id", "proposal_id", "comment_id"} {
 			if v := e.Value(k); v != nil {
 				entry.Set(k, v)
@@ -354,16 +354,16 @@ func TaskTimeline(ctx context.Context, projectID string, taskID any) ([]any, err
             SELECT p.id,p.status,p.updated,p.version,json_extract(v.body,'$.reason') AS reason,
                    json_extract(v.body,'$.author') AS author,json_type(v.body,'$.logic_source') IS NOT NULL AS logic
             FROM proposals p JOIN versions v ON v.proposal_id=p.id AND v.number=p.version
-            WHERE p.project_id=? AND CAST(json_extract(v.body,'$.task_id') AS TEXT)=?`, projectID, py.Str(taskID))
+            WHERE p.project_id=? AND CAST(json_extract(v.body,'$.task_id') AS TEXT)=?`, projectID, jsonval.Str(taskID))
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
 			kind := "plan"
-			if py.Truthy(r.Value("logic")) {
+			if jsonval.Truthy(r.Value("logic")) {
 				kind = "logic"
 			}
-			out = append(out, py.NewDict("at", r.Value("updated"), "event", "draft",
+			out = append(out, jsonval.NewDict("at", r.Value("updated"), "event", "draft",
 				"actor", r.Value("author"), "text", short(or(r.Value("reason"), ""), 600), "id", r.Value("id"),
 				"status", r.Value("status"), "kind", kind, "version", r.Value("version")))
 		}
@@ -373,7 +373,7 @@ func TaskTimeline(ctx context.Context, projectID string, taskID any) ([]any, err
 		return nil, err
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		return py.Str(or(out[i].Value("at"), "")) > py.Str(or(out[j].Value("at"), ""))
+		return jsonval.Str(or(out[i].Value("at"), "")) > jsonval.Str(or(out[j].Value("at"), ""))
 	})
 	list := make([]any, 0, len(out))
 	for _, e := range out {
@@ -387,7 +387,7 @@ func anyList(v any) []any {
 	return l
 }
 
-func getOr(d py.Dict, key string, def any) any {
+func getOr(d jsonval.Dict, key string, def any) any {
 	if v, ok := d.Get(key); ok {
 		return v
 	}
@@ -418,10 +418,10 @@ that knows nothing but the task. The description, criteria, work log, result and
 on. Before you stop or pause, add a comment_task entry with where you stopped and what comes next, with the
 branch and commits.`
 
-func last(history []py.Dict, taskID any, events ...string) py.Dict {
+func last(history []jsonval.Dict, taskID any, events ...string) jsonval.Dict {
 	for i := len(history) - 1; i >= 0; i-- {
 		event := history[i]
-		if py.Equal(event.Value("task_id"), taskID) {
+		if jsonval.Equal(event.Value("task_id"), taskID) {
 			for _, e := range events {
 				if event.Value("event") == e {
 					return event
@@ -445,14 +445,14 @@ func Agent(ctx context.Context, projectID, name string) ([]any, error) {
 			continue
 		}
 		switch {
-		case task.Value("status") == "in_progress" && py.Truthy(task.Value("review_feedback")):
+		case task.Value("status") == "in_progress" && jsonval.Truthy(task.Value("review_feedback")):
 			event := last(history, task.Value("id"), "task_changes_requested")
 			var by any
 			at := task.Value("updated_at")
 			if event != nil {
 				by, at = event.Value("actor"), event.Value("time")
 			}
-			items = append(items, py.NewDict("kind", "changes", "task_id", task.Value("id"), "label", task.Value("label"),
+			items = append(items, jsonval.NewDict("kind", "changes", "task_id", task.Value("id"), "label", task.Value("label"),
 				"feedback", task.Value("review_feedback"), "by", by, "time", at))
 		case task.Value("status") == "todo":
 			event := last(history, task.Value("id"), "task_created", "task_edited", "task_reopened", "task_updated")
@@ -460,7 +460,7 @@ func Agent(ctx context.Context, projectID, name string) ([]any, error) {
 			if event != nil {
 				at = event.Value("time")
 			}
-			items = append(items, py.NewDict("kind", "assigned", "task_id", task.Value("id"), "label", task.Value("label"),
+			items = append(items, jsonval.NewDict("kind", "assigned", "task_id", task.Value("id"), "label", task.Value("label"),
 				"priority", task.Value("priority"), "due", task.Value("due"), "time", at))
 		}
 	}
@@ -469,11 +469,11 @@ func Agent(ctx context.Context, projectID, name string) ([]any, error) {
 		return nil, err
 	}
 	for _, m := range store.Dicts(mentions) {
-		items = append(items, py.NewDict("kind", "mention", "task_id", m.Value("task_id"), "label", m.Value("task_label"),
+		items = append(items, jsonval.NewDict("kind", "mention", "task_id", m.Value("task_id"), "label", m.Value("task_label"),
 			"comment_id", m.Value("comment_id"), "by", m.Value("actor"), "comment", m.Value("comment"), "time", m.Value("time")))
 	}
 	rank := func(item any) int {
-		kind := item.(py.Dict).Value("kind")
+		kind := item.(jsonval.Dict).Value("kind")
 		for i, k := range Kinds {
 			if k == kind {
 				return i
@@ -486,26 +486,26 @@ func Agent(ctx context.Context, projectID, name string) ([]any, error) {
 }
 
 func short(text any, size int) string {
-	s := strings.Join(py.Split(py.Str(or(text, ""))), " ")
-	if py.Len(s) <= size {
+	s := strings.Join(jsonval.Split(jsonval.Str(or(text, ""))), " ")
+	if jsonval.Len(s) <= size {
 		return s
 	}
-	return py.Slice(s, 0, size-1) + "…"
+	return jsonval.Slice(s, 0, size-1) + "…"
 }
 
-func line(item py.Dict) string {
-	v := func(key string) string { return py.Str(item.Value(key)) }
+func line(item jsonval.Dict) string {
+	v := func(key string) string { return jsonval.Str(item.Value(key)) }
 	switch item.Value("kind") {
 	case "changes":
-		return "- CHANGES REQUESTED on " + v("task_id") + " „" + v("label") + "” by " + py.Str(or(item.Value("by"), "the owner")) +
+		return "- CHANGES REQUESTED on " + v("task_id") + " „" + v("label") + "” by " + jsonval.Str(or(item.Value("by"), "the owner")) +
 			": " + short(item.Value("feedback"), 200)
 	case "mention":
-		return "- MENTION on " + v("task_id") + " „" + py.Str(or(item.Value("label"), "")) + "” by " + v("by") +
+		return "- MENTION on " + v("task_id") + " „" + jsonval.Str(or(item.Value("label"), "")) + "” by " + v("by") +
 			" (comment_id " + v("comment_id") + "): " + short(item.Value("comment"), 200)
 	}
 	extra := ""
 	for _, key := range []string{"priority", "due"} {
-		if py.Truthy(item.Value(key)) {
+		if jsonval.Truthy(item.Value(key)) {
 			extra += ", " + key + " " + v(key)
 		}
 	}
@@ -528,21 +528,21 @@ func AgentMarkdown(items []any, name, intro string) string {
 		lines = append(lines, line(item))
 	}
 	if len(items) > AgentLimit {
-		lines = append(lines, "- … and "+py.Str(len(items)-AgentLimit)+" more (get_inbox).")
+		lines = append(lines, "- … and "+jsonval.Str(len(items)-AgentLimit)+" more (get_inbox).")
 	}
 	lines = append(lines, "", "Handle it before other work unless the user asks otherwise: requested changes first (get_task shows "+
 		"the feedback, your result and log), then mentions, then claim assigned tasks. The prompt work_queue "+
 		"has the steps.")
-	return py.Slice(strings.Join(lines, "\n"), 0, Chars)
+	return jsonval.Slice(strings.Join(lines, "\n"), 0, Chars)
 }
 
 // draftFacts is what the inbox says of a draft beside its title (TEN-72): what it changes (logic of the code,
 // assumptions, elements of the map), how many changes it has, its version and the task it was made for.
-func draftFacts(row py.Dict, p project) []any {
+func draftFacts(row jsonval.Dict, p project) []any {
 	kinds := []any{}
-	logic := py.Truthy(row.Value("logic"))
-	changes := py.IntOr(row.Value("changes"), 0)
-	rules := py.IntOr(row.Value("rules"), 0)
+	logic := jsonval.Truthy(row.Value("logic"))
+	changes := jsonval.IntOr(row.Value("changes"), 0)
+	rules := jsonval.IntOr(row.Value("rules"), 0)
 	if logic {
 		kinds = append(kinds, "logic")
 	}
@@ -555,7 +555,7 @@ func draftFacts(row py.Dict, p project) []any {
 	out := []any{"draft_kinds", kinds, "changes", changes + rules, "version", row.Value("version")}
 	// what tells drafts of one task apart without opening them (TEN-125): the short title the author gave, and the
 	// names of the first elements or assumptions it changes
-	if title := py.Str(or(row.Value("title"), "")); title != "" {
+	if title := jsonval.Str(or(row.Value("title"), "")); title != "" {
 		out = append(out, "title", title)
 	}
 	if subjects := draftSubjects(row, rules); len(subjects) > 0 {
@@ -570,16 +570,16 @@ func draftFacts(row py.Dict, p project) []any {
 	if raw, ok := row.Value("from_question").(string); ok && raw != "" {
 		// an assumption from the answer to a question, said in words: the assumption, its group, the question and answer
 		if from, err := store.LoadDict(raw); err == nil {
-			out = append(out, "assumption", py.NewDict("text", from.Value("assumption"), "group", from.Value("group"),
+			out = append(out, "assumption", jsonval.NewDict("text", from.Value("assumption"), "group", from.Value("group"),
 				"question", from.Value("question"), "answer", from.Value("answer")))
 		}
 	}
 	if task := row.Value("task_id"); task != nil {
 		out = append(out, "task_id", task)
 		for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
-			if py.Equal(t.Value("id"), task) {
+			if jsonval.Equal(t.Value("id"), task) {
 				out = append(out, "task_label", taskLabel(t))
-				if !py.Truthy(t.Value("deleted_at")) {
+				if !jsonval.Truthy(t.Value("deleted_at")) {
 					// every draft of a task is decided in the task's window (TEN-72, assumption z-plan-z-zadania)
 					out = append(out, "in_task", true)
 				} else {
@@ -590,7 +590,7 @@ func draftFacts(row py.Dict, p project) []any {
 		}
 		// a deleted task waits in the trash of the project (team.DeleteTask): its draft says so (TEN-125)
 		for _, t := range store.Dicts(anyList(getOr(p.data, "trash", []any{}))) {
-			if py.Equal(t.Value("id"), task) {
+			if jsonval.Equal(t.Value("id"), task) {
 				out = append(out, "task_label", taskLabel(t), "task_deleted", true)
 				break
 			}
@@ -601,8 +601,8 @@ func draftFacts(row py.Dict, p project) []any {
 
 // draftSubjects are the names of the first elements a draft changes, its assumptions when it changes some: at most
 // three, and "+N" for the rest (changes counts them all).
-func draftSubjects(row py.Dict, rules int64) []any {
-	key, total := "change_labels", py.IntOr(row.Value("changes"), 0)
+func draftSubjects(row jsonval.Dict, rules int64) []any {
+	key, total := "change_labels", jsonval.IntOr(row.Value("changes"), 0)
 	if rules > 0 {
 		key, total = "rule_labels", rules
 	}
@@ -617,12 +617,12 @@ func draftSubjects(row py.Dict, rules int64) []any {
 	}
 	out := []any{}
 	for _, v := range list {
-		if s := py.Str(or(v, "")); s != "" && len(out) < 3 {
+		if s := jsonval.Str(or(v, "")); s != "" && len(out) < 3 {
 			out = append(out, s)
 		}
 	}
 	if more := total - int64(len(out)); more > 0 && len(out) > 0 {
-		out = append(out, "+"+py.Str(more))
+		out = append(out, "+"+jsonval.Str(more))
 	}
 	return out
 }
@@ -630,15 +630,15 @@ func draftSubjects(row py.Dict, rules int64) []any {
 // decidable says whether a draft waits for the owner now. The logic a task's branch gives (logic_generate with the
 // task) is a preview while the work goes on, refreshed after each push: it waits for a decision once the task waits
 // for review (TEN-72). Other drafts wait from the time they are sent.
-func decidable(row py.Dict, p project) bool {
+func decidable(row jsonval.Dict, p project) bool {
 	task := row.Value("task_id")
-	if task == nil || !py.Truthy(row.Value("logic")) {
+	if task == nil || !jsonval.Truthy(row.Value("logic")) {
 		return true
 	}
 	for _, t := range store.Dicts(anyList(getOr(p.data, "tasks", []any{}))) {
-		if py.Equal(t.Value("id"), task) {
+		if jsonval.Equal(t.Value("id"), task) {
 			// a closed or deleted task leaves its draft to the owner too, when no watcher closed it
-			return t.Value("status") == "review" || store.TaskClosed(t.Value("status")) || py.Truthy(t.Value("deleted_at"))
+			return t.Value("status") == "review" || store.TaskClosed(t.Value("status")) || jsonval.Truthy(t.Value("deleted_at"))
 		}
 	}
 	return true

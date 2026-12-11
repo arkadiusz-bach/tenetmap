@@ -8,8 +8,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // Kinds of map elements and the project fields that hold them, in order.
@@ -126,7 +126,7 @@ func forbidden(ctx context.Context, text string, params ...i18n.P) error {
 // Text checks a text field: a string of up to 16000 characters, not blank when required.
 func Text(ctx context.Context, value any, label string, required bool) (string, error) {
 	s, ok := value.(string)
-	if !ok || py.Len(s) > 16000 || (required && py.Strip(s) == "") {
+	if !ok || jsonval.Len(s) > 16000 || (required && jsonval.Strip(s) == "") {
 		return "", invalid(ctx, "Invalid field “{field}”.", i18n.P{"field": label})
 	}
 	return s, nil
@@ -142,7 +142,7 @@ func ID(ctx context.Context, value any) (string, error) {
 }
 
 func number(ctx context.Context, value any, label string) error {
-	f, ok := py.Number(value)
+	f, ok := jsonval.Number(value)
 	if !ok || math.Abs(f) > 10000000 || math.IsInf(f, 0) || math.IsNaN(f) {
 		return invalid(ctx, "Invalid coordinate {name}.", i18n.P{"name": label})
 	}
@@ -151,7 +151,7 @@ func number(ctx context.Context, value any, label string) error {
 
 // Revision checks a revision or version number: a whole number of at least 0.
 func Revision(ctx context.Context, value any) (int64, error) {
-	i, ok := py.Int(value)
+	i, ok := jsonval.Int(value)
 	if !ok || i < 0 {
 		return 0, invalid(ctx, "A revision or version number must be a whole number of at least 0.")
 	}
@@ -163,7 +163,7 @@ func IDs(ctx context.Context, value any) ([]string, error) {
 	list, ok := value.([]any)
 	if !ok {
 		if s, ok := value.([]string); ok {
-			list = py.Strings(s)
+			list = jsonval.Strings(s)
 		} else {
 			return nil, invalid(ctx, "Expected a list of IDs.")
 		}
@@ -184,8 +184,8 @@ func IDs(ctx context.Context, value any) ([]string, error) {
 	return result, nil
 }
 
-func blank(key, name string) py.Dict {
-	return py.NewDict("id", key, "name", name, "revision", int64(0), "nodes", []any{}, "edges", []any{},
+func blank(key, name string) jsonval.Dict {
+	return jsonval.NewDict("id", key, "name", name, "revision", int64(0), "nodes", []any{}, "edges", []any{},
 		"tasks", []any{}, "history", []any{})
 }
 
@@ -193,16 +193,16 @@ func blank(key, name string) py.Dict {
 func Index(items []any) *ojson.Object {
 	index := ojson.NewObject()
 	for _, item := range items {
-		if d, ok := item.(py.Dict); ok {
-			index.Set(py.Str(d.Value("id")), d)
+		if d, ok := item.(jsonval.Dict); ok {
+			index.Set(jsonval.Str(d.Value("id")), d)
 		}
 	}
 	return index
 }
 
 // Item is index[key] as a dict, or nil.
-func Item(index *ojson.Object, key string) py.Dict {
-	d, _ := index.Value(key).(py.Dict)
+func Item(index *ojson.Object, key string) jsonval.Dict {
+	d, _ := index.Value(key).(jsonval.Dict)
 	return d
 }
 
@@ -216,7 +216,7 @@ func Values(index *ojson.Object) []any {
 }
 
 // List is data[field] as a list.
-func List(d py.Dict, field string) []any {
+func List(d jsonval.Dict, field string) []any {
 	if d == nil {
 		return nil
 	}
@@ -225,10 +225,10 @@ func List(d py.Dict, field string) []any {
 }
 
 // Dicts is the dicts of a list.
-func Dicts(items []any) []py.Dict {
-	out := make([]py.Dict, 0, len(items))
+func Dicts(items []any) []jsonval.Dict {
+	out := make([]jsonval.Dict, 0, len(items))
 	for _, x := range items {
-		if d, ok := x.(py.Dict); ok {
+		if d, ok := x.(jsonval.Dict); ok {
 			out = append(out, d)
 		}
 	}
@@ -236,7 +236,7 @@ func Dicts(items []any) []py.Dict {
 }
 
 // Str is d[key] as a string, or "".
-func Str(d py.Dict, key string) string {
+func Str(d jsonval.Dict, key string) string {
 	if d == nil {
 		return ""
 	}
@@ -245,7 +245,7 @@ func Str(d py.Dict, key string) string {
 }
 
 // Get is d.get(key) for a dict that may be nil.
-func Get(d py.Dict, key string) any {
+func Get(d jsonval.Dict, key string) any {
 	if d == nil {
 		return nil
 	}
@@ -253,7 +253,7 @@ func Get(d py.Dict, key string) any {
 }
 
 // Has is key in d.
-func Has(d py.Dict, key string) bool {
+func Has(d jsonval.Dict, key string) bool {
 	if d == nil {
 		return false
 	}
@@ -277,7 +277,7 @@ func anyList(v any) []any {
 	case []any:
 		return t
 	case []string:
-		return py.Strings(t)
+		return jsonval.Strings(t)
 	}
 	return nil
 }
@@ -286,11 +286,11 @@ func anyList(v any) []any {
 func Copy(v any) any { return ojson.Clone(v) }
 
 // CopyDict is a deep copy of a dict.
-func CopyDict(d py.Dict) py.Dict {
+func CopyDict(d jsonval.Dict) jsonval.Dict {
 	if d == nil {
 		return nil
 	}
-	return ojson.Clone(d).(py.Dict)
+	return ojson.Clone(d).(jsonval.Dict)
 }
 
 func sortedKeys(m map[string]bool) []string {

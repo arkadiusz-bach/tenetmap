@@ -15,8 +15,8 @@ import (
 	"regexp"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // UnitsMaxBytes limits the size of one model.
@@ -38,15 +38,15 @@ func IsUnitAnchor(anchor string) bool { return unitAddress.MatchString(anchor) }
 // Units is the model of a project with its revision. Once the map holds the System, the model is read from it
 // (source "map", the revision of the map); until then from the table of models (source "table"). A project without
 // a model answers revision 0 and an empty model.
-func Units(ctx context.Context, projectID string) (py.Dict, error) {
+func Units(ctx context.Context, projectID string) (jsonval.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	if units := ElementsToUnits(List(data, "nodes"), List(data, "edges")); units != nil {
-		return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "source", "map", "units", units), nil
+		return jsonval.NewDict("project_id", projectID, "revision", data.Value("revision"), "source", "map", "units", units), nil
 	}
-	var out py.Dict
+	var out jsonval.Dict
 	err = Transaction(ctx, false, func(tx *Tx) error {
 		if _, err := Project(tx, projectID); err != nil {
 			return err
@@ -55,12 +55,12 @@ func Units(ctx context.Context, projectID string) (py.Dict, error) {
 		if err != nil {
 			return err
 		}
-		out = py.NewDict("project_id", projectID, "revision", int64(0), "updated_by", nil, "updated_at", nil,
-			"source", "table", "units", py.NewDict())
+		out = jsonval.NewDict("project_id", projectID, "revision", int64(0), "updated_by", nil, "updated_at", nil,
+			"source", "table", "units", jsonval.NewDict())
 		if row == nil {
 			return nil
 		}
-		body, err := LoadDict(py.Str(row.Value("body")))
+		body, err := LoadDict(jsonval.Str(row.Value("body")))
 		if err != nil {
 			return err
 		}
@@ -75,11 +75,11 @@ func Units(ctx context.Context, projectID string) (py.Dict, error) {
 
 // PutUnits replaces the model of a project. expected is the revision the writer read (0 for a project without a
 // model); a model saved by someone else in the meantime is a conflict. nil skips the check.
-func PutUnits(ctx context.Context, projectID string, units, actor, expected any) (py.Dict, error) {
+func PutUnits(ctx context.Context, projectID string, units, actor, expected any) (jsonval.Dict, error) {
 	if _, err := Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
 	}
-	body, ok := units.(py.Dict)
+	body, ok := units.(jsonval.Dict)
 	if !ok {
 		return nil, invalid(ctx, "The model of services must be a JSON object.")
 	}
@@ -111,7 +111,7 @@ func PutUnits(ctx context.Context, projectID string, units, actor, expected any)
 		}
 		current := int64(0)
 		if row != nil {
-			current = py.IntOr(row.Value("revision"), 0)
+			current = jsonval.IntOr(row.Value("revision"), 0)
 		}
 		if want >= 0 && want != current {
 			return conflict(ctx, "The model of services is at revision {current}, not {expected}. Read it again and "+
@@ -129,7 +129,7 @@ func PutUnits(ctx context.Context, projectID string, units, actor, expected any)
 }
 
 // checkUnits checks the shape the views rely on: the lists are lists, and every element in them has an id.
-func checkUnits(ctx context.Context, body py.Dict) error {
+func checkUnits(ctx context.Context, body jsonval.Dict) error {
 	for _, field := range []string{"services", "functions", "exchanges", "scenarios", "sync"} {
 		value, ok := body.Get(field)
 		if !ok || value == nil {
@@ -141,7 +141,7 @@ func checkUnits(ctx context.Context, body py.Dict) error {
 		}
 		seen := map[string]bool{}
 		for _, item := range items {
-			d, isDict := item.(py.Dict)
+			d, isDict := item.(jsonval.Dict)
 			id := ""
 			if isDict {
 				id, _ = d.Value("id").(string)
@@ -188,12 +188,12 @@ func productFeatures(list []any) []any {
 			continue
 		}
 		var system any
-		if unit, ok := node.Value("unit").(py.Dict); ok {
+		if unit, ok := node.Value("unit").(jsonval.Dict); ok {
 			if links, has := unit.Get("system"); has {
 				system = ojson.Clone(links)
 			}
 		}
-		out = append(out, py.NewDict("id", id, "label", node.Value("label"), "type", typ, "parent", node.Value("parent"),
+		out = append(out, jsonval.NewDict("id", id, "label", node.Value("label"), "type", typ, "parent", node.Value("parent"),
 			"path", path, "system", system, "d", Str(node, "description")))
 	}
 	return out

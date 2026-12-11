@@ -17,8 +17,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // UnitChangeMax limits the operations of one change.
@@ -63,18 +63,18 @@ var placedKinds = set(UnitFunction, UnitStep, UnitAssumption)
 // recentChanges is what approved drafts changed on the map after a revision.
 type recentChanges struct {
 	since     int64
-	element   map[string]int64   // element -> the newest revision that changed its own fields or its parent
-	children  map[string]int64   // element -> the newest revision that added, removed or moved an element directly below it
-	known     map[string]bool    // every id the map has or had
-	revisions map[int64]bool     // the revisions after since the history tells about
-	first     map[string]py.Dict // element -> what it was at since: the "before" of the first change after since
+	element   map[string]int64        // element -> the newest revision that changed its own fields or its parent
+	children  map[string]int64        // element -> the newest revision that added, removed or moved an element directly below it
+	known     map[string]bool         // every id the map has or had
+	revisions map[int64]bool          // the revisions after since the history tells about
+	first     map[string]jsonval.Dict // element -> what it was at since: the "before" of the first change after since
 }
 
 // ownFields are the fields of a map element without the places the server keeps in its unit (i, o): those change
 // when a neighbour comes or goes, and the element itself stays what it was.
-func ownFields(d py.Dict) py.Dict {
+func ownFields(d jsonval.Dict) jsonval.Dict {
 	out := without(d)
-	if unit, ok := out.Value("unit").(py.Dict); ok {
+	if unit, ok := out.Value("unit").(jsonval.Dict); ok {
 		unit.Delete("i")
 		unit.Delete("o")
 	}
@@ -82,29 +82,29 @@ func ownFields(d py.Dict) py.Dict {
 }
 
 // placeOnly: a change of a map element that only moves it among its siblings.
-func placeOnly(change py.Dict) bool {
-	before, _ := change.Value("before").(py.Dict)
-	after, _ := change.Value("after").(py.Dict)
-	return before != nil && after != nil && py.Equal(ownFields(before), ownFields(after))
+func placeOnly(change jsonval.Dict) bool {
+	before, _ := change.Value("before").(jsonval.Dict)
+	after, _ := change.Value("after").(jsonval.Dict)
+	return before != nil && after != nil && jsonval.Equal(ownFields(before), ownFields(after))
 }
 
-func changesAfter(data py.Dict, since int64) *recentChanges {
+func changesAfter(data jsonval.Dict, since int64) *recentChanges {
 	out := &recentChanges{since: since, element: map[string]int64{}, children: map[string]int64{}, known: map[string]bool{},
-		revisions: map[int64]bool{}, first: map[string]py.Dict{}}
+		revisions: map[int64]bool{}, first: map[string]jsonval.Dict{}}
 	for _, table := range []string{"nodes", "edges"} {
 		for _, item := range Dicts(List(data, table)) {
 			out.known[Str(item, "id")] = true
 		}
 	}
-	place := func(d py.Dict) any {
-		unit, _ := Get(d, "unit").(py.Dict)
+	place := func(d jsonval.Dict) any {
+		unit, _ := Get(d, "unit").(jsonval.Dict)
 		return Get(unit, "i")
 	}
 	for _, event := range Dicts(List(data, "history")) {
 		if event.Value("event") != "approved" {
 			continue
 		}
-		revision := py.IntOr(event.Value("revision"), 0)
+		revision := jsonval.IntOr(event.Value("revision"), 0)
 		if revision > since {
 			out.revisions[revision] = true
 		}
@@ -117,8 +117,8 @@ func changesAfter(data py.Dict, since int64) *recentChanges {
 			if revision <= since {
 				continue
 			}
-			before, _ := change.Value("before").(py.Dict)
-			after, _ := change.Value("after").(py.Dict)
+			before, _ := change.Value("before").(jsonval.Dict)
+			after, _ := change.Value("after").(jsonval.Dict)
 			if _, ok := out.first[id]; !ok {
 				out.first[id] = before
 			}
@@ -126,7 +126,7 @@ func changesAfter(data py.Dict, since int64) *recentChanges {
 			if !placeOnly(change) {
 				out.element[id] = revision
 			}
-			if before == nil || after == nil || was != is || !py.Equal(place(before), place(after)) {
+			if before == nil || after == nil || was != is || !jsonval.Equal(place(before), place(after)) {
 				for _, parent := range []string{was, is} {
 					if parent != "" {
 						out.children[parent] = revision
@@ -141,7 +141,7 @@ func changesAfter(data py.Dict, since int64) *recentChanges {
 // unitEdit carries the operations of one change out on the model.
 type unitEdit struct {
 	ctx       context.Context
-	model     py.Dict
+	model     jsonval.Dict
 	tree      *unitTree
 	recent    *recentChanges
 	n         int             // the operation at work, from 1
@@ -170,7 +170,7 @@ func opNotFound(e *unitEdit, text string, params ...i18n.P) error {
 }
 
 // given: the operation names the field, with a value.
-func given(op py.Dict, field string) bool {
+func given(op jsonval.Dict, field string) bool {
 	v, has := op.Get(field)
 	return has && v != nil
 }
@@ -206,7 +206,7 @@ func (e *unitEdit) stale(node string, below bool) error {
 // place is where an operation puts an element among the given siblings under parent: after one of them, at a number
 // from 1, or at the end. A place by number relies on the elements under the parent being those the writer read:
 // counted says the map tells about them, so the place is refused when they changed since.
-func (e *unitEdit) place(op py.Dict, siblings []string, parent *unitRef, counted bool) (int, error) {
+func (e *unitEdit) place(op jsonval.Dict, siblings []string, parent *unitRef, counted bool) (int, error) {
 	switch {
 	case given(op, "after") && given(op, "position"):
 		return 0, opInvalid(e, "Give after or position, not both.")
@@ -219,7 +219,7 @@ func (e *unitEdit) place(op py.Dict, siblings []string, parent *unitRef, counted
 		}
 		return 0, opInvalid(e, "{after} is not under {id}.", i18n.P{"after": JSON(op.Value("after")), "id": parent.address})
 	case given(op, "position"):
-		n, ok := py.Int(op.Value("position"))
+		n, ok := jsonval.Int(op.Value("position"))
 		if !ok || n < 1 || int(n) > len(siblings)+1 {
 			return 0, opInvalid(e, "The position is a place from 1 to {max} under {id}.",
 				i18n.P{"max": len(siblings) + 1, "id": parent.address})
@@ -264,11 +264,11 @@ func (e *unitEdit) meetingEnd(value any) ([]any, bool) {
 
 // setFields writes the values of an operation into an element: a field with null goes, any other is replaced whole.
 // own are the fields the server set itself for a new element, which the values may repeat but not change.
-func (e *unitEdit) setFields(ref *unitRef, values py.Dict, own map[string]bool) error {
+func (e *unitEdit) setFields(ref *unitRef, values jsonval.Dict, own map[string]bool) error {
 	structure := set(unitStructure[ref.kind]...)
 	for _, key := range values.Keys() {
 		value := values.Value(key)
-		if own[key] && py.Equal(value, ref.item.Value(key)) {
+		if own[key] && jsonval.Equal(value, ref.item.Value(key)) {
 			continue
 		}
 		if own != nil && ref.kind == UnitFunction && key == "steps" {
@@ -304,7 +304,7 @@ func (e *unitEdit) check(ref *unitRef) error {
 		if has && !isText {
 			return opInvalid(e, "The field {field} of {id} is a text.", i18n.P{"field": field, "id": ref.address})
 		}
-		if i == 0 && namedKinds[ref.kind] && py.Strip(text) == "" {
+		if i == 0 && namedKinds[ref.kind] && jsonval.Strip(text) == "" {
 			return opInvalid(e, "{id} needs its name, the field {field}.", i18n.P{"field": field, "id": ref.address})
 		}
 	}
@@ -313,7 +313,7 @@ func (e *unitEdit) check(ref *unitRef) error {
 		if as, has := ref.item.Get("as"); has {
 			list, isList := as.([]any)
 			for _, text := range list {
-				if s, ok := text.(string); !ok || py.Strip(s) == "" {
+				if s, ok := text.(string); !ok || jsonval.Strip(s) == "" {
 					isList = false
 				}
 			}
@@ -359,11 +359,11 @@ func (e *unitEdit) check(ref *unitRef) error {
 
 // setProject merges the given fields into the project of the root. Its assumptions live on the map.
 func (e *unitEdit) setProject(value any) error {
-	fields, ok := value.(py.Dict)
+	fields, ok := value.(jsonval.Dict)
 	if !ok {
 		return opInvalid(e, "The field project of the System is an object; give the fields of it that change.")
 	}
-	project, _ := e.model.Value("project").(py.Dict)
+	project, _ := e.model.Value("project").(jsonval.Dict)
 	if project == nil {
 		project = ojson.NewObject()
 		e.model.Set("project", project)
@@ -399,23 +399,23 @@ func drop(list []any, match func(any) bool) []any {
 	return out
 }
 
-func isItem(d py.Dict) func(any) bool {
+func isItem(d jsonval.Dict) func(any) bool {
 	return func(item any) bool {
-		other, _ := item.(py.Dict)
+		other, _ := item.(jsonval.Dict)
 		return other == d
 	}
 }
 
 // values are the values of an operation: an object with at least one field.
-func (e *unitEdit) values(op py.Dict) (py.Dict, error) {
-	values, ok := op.Value("values").(py.Dict)
+func (e *unitEdit) values(op jsonval.Dict) (jsonval.Dict, error) {
+	values, ok := op.Value("values").(jsonval.Dict)
 	if !ok || values.Len() == 0 {
 		return nil, opInvalid(e, "Give values: an object with the fields of the element.")
 	}
 	return values, nil
 }
 
-func (e *unitEdit) update(op py.Dict) error {
+func (e *unitEdit) update(op jsonval.Dict) error {
 	ref, err := e.find(op.Value("address"), "address")
 	if err != nil {
 		return err
@@ -431,7 +431,7 @@ func (e *unitEdit) update(op py.Dict) error {
 		// Only the logic of a scenario, which changed since: like git, the change is laid over what changed since
 		// when the two touch different steps; where they touch the same, it is refused naming them (TEN-103).
 		before := e.recent.first[ref.node()]
-		unit, _ := Get(before, "unit").(py.Dict)
+		unit, _ := Get(before, "unit").(jsonval.Dict)
 		if unit == nil {
 			return err
 		}
@@ -441,7 +441,7 @@ func (e *unitEdit) update(op py.Dict) error {
 				"Read the scenario again (get_unit) and build the change on its logic now.", i18n.P{"id": ref.address,
 				"expected": e.recent.since, "steps": ConflictSteps([]TaskConflict{{ScenarioLabel: ref.title(), Steps: conflicts}})})
 		}
-		return e.setFields(ref, py.NewDict("logic", merged), nil)
+		return e.setFields(ref, jsonval.NewDict("logic", merged), nil)
 	}
 	values, err := e.values(op)
 	if err != nil {
@@ -459,7 +459,7 @@ func (e *unitEdit) freeStep(function string) string {
 	return address
 }
 
-func (e *unitEdit) add(op py.Dict) error {
+func (e *unitEdit) add(op jsonval.Dict) error {
 	values, err := e.values(op)
 	if err != nil {
 		return err
@@ -578,7 +578,7 @@ func (e *unitEdit) add(op py.Dict) error {
 			for _, step := range Dicts(list) {
 				if own, _ := step.Value("id").(string); own == "" {
 					step.Set("id", e.freeStep(id))
-					e.assigned = append(e.assigned, py.NewDict("operation", int64(e.n), "address", step.Value("id"),
+					e.assigned = append(e.assigned, jsonval.NewDict("operation", int64(e.n), "address", step.Value("id"),
 						"title", getOr(step, "n", "")))
 				}
 			}
@@ -612,7 +612,7 @@ func (e *unitEdit) add(op py.Dict) error {
 			address = e.freeStep(Str(parent.item, "id"))
 			ref.address = address
 			op.Set("address", address)
-			e.assigned = append(e.assigned, py.NewDict("operation", int64(e.n), "address", address,
+			e.assigned = append(e.assigned, jsonval.NewDict("operation", int64(e.n), "address", address,
 				"title", getOr(values, "n", "")))
 		}
 		item.Set("id", address)
@@ -675,7 +675,7 @@ func (e *unitEdit) add(op py.Dict) error {
 	return nil
 }
 
-func (e *unitEdit) remove(op py.Dict) error {
+func (e *unitEdit) remove(op jsonval.Dict) error {
 	ref, err := e.find(op.Value("address"), "address")
 	if err != nil {
 		return err
@@ -699,7 +699,7 @@ func (e *unitEdit) remove(op py.Dict) error {
 		}
 	}
 	e.model.Set("functions", drop(List(e.model, "functions"), func(item any) bool {
-		d, _ := item.(py.Dict)
+		d, _ := item.(jsonval.Dict)
 		return functions[Str(d, "id")]
 	}))
 	parent := e.tree.refs[ref.parent]
@@ -709,7 +709,7 @@ func (e *unitEdit) remove(op py.Dict) error {
 		e.model.Set("services", drop(List(e.model, "services"), isItem(ref.item)))
 		// An exchange goes with either of its services, as an arrow of the map goes with its ends.
 		e.model.Set("exchanges", drop(List(e.model, "exchanges"), func(item any) bool {
-			x, _ := item.(py.Dict)
+			x, _ := item.(jsonval.Dict)
 			return Str(x, "a") == id || Str(x, "b") == id
 		}))
 	case UnitProcess:
@@ -732,7 +732,7 @@ func (e *unitEdit) remove(op py.Dict) error {
 	return nil
 }
 
-func (e *unitEdit) move(op py.Dict) error {
+func (e *unitEdit) move(op jsonval.Dict) error {
 	ref, err := e.find(op.Value("address"), "address")
 	if err != nil {
 		return err
@@ -800,7 +800,7 @@ func (e *unitEdit) move(op py.Dict) error {
 }
 
 // stepsByAddress are the steps of the model with their function and their number in it, from 1.
-func stepsByAddress(model py.Dict) map[string][2]any {
+func stepsByAddress(model jsonval.Dict) map[string][2]any {
 	out := map[string][2]any{}
 	for _, f := range Dicts(List(model, "functions")) {
 		for i, step := range Dicts(List(f, "steps")) {
@@ -830,8 +830,8 @@ func (e *unitEdit) nameSteps() {
 		messages := []any{}
 		for _, m := range anyList(w.Value("m")) {
 			if q, ok := m.([]any); ok && len(q) > 4 {
-				if n, isNumber := py.Int(q[4]); isNumber {
-					if address, found := numbered[py.Str(q[3])][n]; found {
+				if n, isNumber := jsonval.Int(q[4]); isNumber {
+					if address, found := numbered[jsonval.Str(q[3])][n]; found {
 						q = append([]any{}, q...)
 						q[4] = address
 						m = q
@@ -875,12 +875,12 @@ func (e *unitEdit) numberSteps() error {
 				} else {
 					missing = written
 				}
-			} else if n, isNumber := py.Int(q[4]); written && q[4] != nil && (!isNumber || n < 1 || n > lengths[py.Str(q[3])]) {
+			} else if n, isNumber := jsonval.Int(q[4]); written && q[4] != nil && (!isNumber || n < 1 || n > lengths[jsonval.Str(q[3])]) {
 				missing = true
 			}
 			if missing {
 				return invalid(e.ctx, "Scenario {scenario} names step {step} in message {message}, and there is no such "+
-					"step.", i18n.P{"scenario": address, "step": py.Str(q[3]) + " / " + py.Str(q[4]), "message": i + 1})
+					"step.", i18n.P{"scenario": address, "step": jsonval.Str(q[3]) + " / " + jsonval.Str(q[4]), "message": i + 1})
 			}
 			messages = append(messages, q)
 		}
@@ -894,7 +894,7 @@ func (e *unitEdit) numberSteps() error {
 func (e *unitEdit) dropBrokenMeetings() {
 	tree := indexUnits(e.model)
 	e.model.Set("sync", drop(List(e.model, "sync"), func(item any) bool {
-		y, _ := item.(py.Dict)
+		y, _ := item.(jsonval.Dict)
 		for _, end := range []string{"a", "b"} {
 			pair := StrList(Get(y, end))
 			if len(pair) < 2 {
@@ -926,7 +926,7 @@ func (e *unitEdit) dropBrokenMeetings() {
 // operation on an element that an approved draft changed after it is refused, with the element and the revision.
 // Beside the operations of the map it returns the element operations as the draft keeps them, with the addresses
 // the server gave filled in, and those addresses as rows (operation, address, title).
-func unitChangeOperations(ctx context.Context, data py.Dict, operations any, since int64) ([]any, []any, []any, error) {
+func unitChangeOperations(ctx context.Context, data jsonval.Dict, operations any, since int64) ([]any, []any, []any, error) {
 	list, ok := operations.([]any)
 	if !ok || len(list) < 1 || len(list) > UnitChangeMax {
 		return nil, nil, nil, invalid(ctx, "Give 1 to {max} operations on elements.", i18n.P{"max": UnitChangeMax})
@@ -935,7 +935,7 @@ func unitChangeOperations(ctx context.Context, data py.Dict, operations any, sin
 	if model == nil {
 		return nil, nil, nil, invalid(ctx, "This project has no System in its map yet: send the whole model with put_units first.")
 	}
-	current := py.IntOr(data.Value("revision"), 0)
+	current := jsonval.IntOr(data.Value("revision"), 0)
 	if since > current {
 		return nil, nil, nil, invalid(ctx, "The map is at revision {revision}; expected_revision {expected} is newer than that.",
 			i18n.P{"revision": current, "expected": since})
@@ -953,7 +953,7 @@ func unitChangeOperations(ctx context.Context, data py.Dict, operations any, sin
 	for i, raw := range kept {
 		e.n = i + 1
 		e.tree = indexUnits(e.model)
-		op, _ := raw.(py.Dict)
+		op, _ := raw.(jsonval.Dict)
 		var err error
 		switch Get(op, "op") {
 		case "update":
@@ -993,7 +993,7 @@ func unitChangeOperations(ctx context.Context, data py.Dict, operations any, sin
 // approves: a person decides the draft in the app. The answer names the draft, what it changes on the map and the
 // addresses given to new steps, and lists the other open drafts that change the same elements.
 // @logic fn ProposeUnitChange start=model:2 partial
-func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitChange) (py.Dict, error) {
+func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitChange) (jsonval.Dict, error) {
 	// @logic from agent "POST /mcp propose_unit_change → callTool" s=21,22,23
 	// @logic if "jest expected_revision?" then=nie else=tak v="Bez expected_revision"
 	if c.Expected == nil {
@@ -1013,8 +1013,8 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	// @logic call "Propose(Build: operacje z bieżącej mapy)" -> Propose into=none s=24,25
 	draft, err := Propose(ctx, projectID, since, nil, actor, c.Reason, ProposeArgs{ProposalID: c.ProposalID,
 		ExpectedVersion: c.ExpectedVersion, UI: c.UI, TaskID: c.TaskID, NeedTask: c.NeedTask, Title: c.Title,
-		Build: func(data py.Dict) ([]any, py.Dict, error) {
-			fields := py.NewDict()
+		Build: func(data jsonval.Dict) ([]any, jsonval.Dict, error) {
+			fields := jsonval.NewDict()
 			if c.TaskID != nil {
 				task, err := Task(ctx, data, c.TaskID)
 				if err != nil {
@@ -1046,10 +1046,10 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	changed := []any{}
 	touched := map[string]bool{}
 	for _, change := range Dicts(List(draft, "changes")) {
-		before, _ := change.Value("before").(py.Dict)
-		after, _ := change.Value("after").(py.Dict)
+		before, _ := change.Value("before").(jsonval.Dict)
+		after, _ := change.Value("after").(jsonval.Dict)
 		id := Str(change, "id")
-		row := py.NewDict("address", id)
+		row := jsonval.NewDict("address", id)
 		switch {
 		case before == nil:
 			row.Set("change", "added")
@@ -1067,12 +1067,12 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 		touched[id] = true
 		changed = append(changed, row)
 	}
-	out := py.NewDict("project_id", projectID, "revision", draft.Value("base_revision"),
-		"proposal", py.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
+	out := jsonval.NewDict("project_id", projectID, "revision", draft.Value("base_revision"),
+		"proposal", jsonval.NewDict("id", draft.Value("id"), "version", draft.Value("version"),
 			"status", draft.Value("status"), "operations", int64(count)),
 		"changed", changed)
 	if title := draft.Value("title"); title != nil {
-		out.Value("proposal").(py.Dict).Set("title", title)
+		out.Value("proposal").(jsonval.Dict).Set("title", title)
 	}
 	if len(assigned) > 0 {
 		out.Set("assigned", assigned)
@@ -1083,7 +1083,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 	}
 	overlaps := []any{}
 	for _, other := range Dicts(all) {
-		if !openStates[py.Str(other.Value("status"))] || py.Equal(other.Value("id"), draft.Value("id")) {
+		if !openStates[jsonval.Str(other.Value("status"))] || jsonval.Equal(other.Value("id"), draft.Value("id")) {
 			continue
 		}
 		shared := []any{}
@@ -1093,7 +1093,7 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 			}
 		}
 		if len(shared) > 0 {
-			overlaps = append(overlaps, py.NewDict("id", other.Value("id"), "author", other.Value("author"),
+			overlaps = append(overlaps, jsonval.NewDict("id", other.Value("id"), "author", other.Value("author"),
 				"reason", other.Value("reason"), "addresses", shared))
 		}
 	}
@@ -1107,18 +1107,18 @@ func ProposeUnitChange(ctx context.Context, projectID string, actor any, c UnitC
 
 // changedFields are the fields of a map element a change touches; those kept in its unit object come as unit.<key>,
 // without the places the server keeps there (i, o).
-func changedFields(before, after py.Dict) []any {
+func changedFields(before, after jsonval.Dict) []any {
 	out := []any{}
 	for _, key := range unionKeys(before, after) {
-		if py.Equal(before.Value(key), after.Value(key)) {
+		if jsonval.Equal(before.Value(key), after.Value(key)) {
 			continue
 		}
 		if key != "unit" {
 			out = append(out, key)
 			continue
 		}
-		was, _ := before.Value("unit").(py.Dict)
-		is, _ := after.Value("unit").(py.Dict)
+		was, _ := before.Value("unit").(jsonval.Dict)
+		is, _ := after.Value("unit").(jsonval.Dict)
 		if was == nil {
 			was = ojson.NewObject()
 		}
@@ -1126,7 +1126,7 @@ func changedFields(before, after py.Dict) []any {
 			is = ojson.NewObject()
 		}
 		for _, k := range unionKeys(was, is) {
-			if k != "i" && k != "o" && !py.Equal(was.Value(k), is.Value(k)) {
+			if k != "i" && k != "o" && !jsonval.Equal(was.Value(k), is.Value(k)) {
 				out = append(out, "unit."+k)
 			}
 		}

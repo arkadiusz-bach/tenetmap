@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // tenetmapUnits is the model by services of Tenetmap itself, as the System view read it before it moved into the map.
-func tenetmapUnits(t *testing.T) py.Dict {
+func tenetmapUnits(t *testing.T) jsonval.Dict {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/units-tenetmap.json")
 	if err != nil {
@@ -24,7 +24,7 @@ func tenetmapUnits(t *testing.T) py.Dict {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v.(py.Dict)
+	return v.(jsonval.Dict)
 }
 
 // plain is a value without the order of keys, for comparing two models.
@@ -39,10 +39,10 @@ func plain(t *testing.T, v any) any {
 
 // withStepIDs is the model as it comes back from the map: every step has its id, k-<function>-<n> at first, and
 // the assumptions of the project are those of the map, with the model's own kept as earlier_assumptions.
-func withStepIDs(t *testing.T, units py.Dict, project ...any) any {
+func withStepIDs(t *testing.T, units jsonval.Dict, project ...any) any {
 	t.Helper()
-	copied := ojson.Clone(units).(py.Dict)
-	if p, ok := copied.Value("project").(py.Dict); ok {
+	copied := ojson.Clone(units).(jsonval.Dict)
+	if p, ok := copied.Value("project").(jsonval.Dict); ok {
 		if own := anyList(p.Value("assumptions")); len(own) > 0 {
 			p.Set("earlier_assumptions", own)
 		}
@@ -66,7 +66,7 @@ func TestUnitsBecomeElementsAndBackWithoutLoss(t *testing.T) {
 	for _, n := range nodes {
 		if Str(n, "type") == "diagram" {
 			for _, m := range anyList(Get(unitOf(n), "m")) {
-				if q, ok := m.([]any); ok && len(q) > 4 && !strings.HasPrefix(py.Str(q[4]), "k-") {
+				if q, ok := m.([]any); ok && len(q) > 4 && !strings.HasPrefix(jsonval.Str(q[4]), "k-") {
 					t.Fatalf("a message of %s names its step by number, not by id: %v", Str(n, "id"), q)
 				}
 			}
@@ -78,7 +78,7 @@ func TestUnitsBecomeElementsAndBackWithoutLoss(t *testing.T) {
 	}
 }
 
-func dictsToAny(items []py.Dict) []any {
+func dictsToAny(items []jsonval.Dict) []any {
 	out := make([]any, len(items))
 	for i, d := range items {
 		out[i] = d
@@ -92,14 +92,14 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	units := tenetmapUnits(t)
 
 	draft, err := ProposeUnits(ctx, id, units, "agent-a", "", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	proposal := draft.Value("proposal").(py.Dict)
+	proposal := draft.Value("proposal").(jsonval.Dict)
 	if proposal.Value("status") != "pending" {
 		t.Fatalf("a draft without approve waits for review: %v", proposal)
 	}
@@ -115,7 +115,7 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st := approved.Value("proposal").(py.Dict).Value("status"); st != "approved" {
+	if st := approved.Value("proposal").(jsonval.Dict).Value("status"); st != "approved" {
 		t.Fatalf("approve accepts the draft at once: %v", st)
 	}
 	read, err := Units(ctx, id)
@@ -125,7 +125,7 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 	if read.Value("source") != "map" {
 		t.Fatalf("the model is read from the map: %v", read.Value("source"))
 	}
-	model := ojson.Clone(read.Value("units")).(py.Dict)
+	model := ojson.Clone(read.Value("units")).(jsonval.Dict)
 	if Has(model, "features") {
 		t.Fatal("the product functions are scenarios of the System map now (TEN-77), the model lends none")
 	}
@@ -138,11 +138,11 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 	if err != nil || same.Value("proposal") != nil {
 		t.Fatalf("an unchanged model: %v %v", same, err)
 	}
-	changed := ojson.Clone(read.Value("units")).(py.Dict)
+	changed := ojson.Clone(read.Value("units")).(jsonval.Dict)
 	step := Dicts(List(Dicts(List(changed, "functions"))[0], "steps"))[0]
 	step.Set("v", "kod")
 	step.Set("ref", "main.go:29")
-	stale := py.IntOr(read.Value("revision"), 0) - 1
+	stale := jsonval.IntOr(read.Value("revision"), 0) - 1
 	if _, err := ProposeUnits(ctx, id, changed, "agent-a", "", stale, true); err == nil || !strings.Contains(err.Error(), "revision") {
 		t.Fatalf("a model read at an older revision is rejected: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ops := next.Value("proposal").(py.Dict).Value("operations"); ops != int64(1) {
+	if ops := next.Value("proposal").(jsonval.Dict).Value("operations"); ops != int64(1) {
 		t.Fatalf("one changed step is one operation: %v", ops)
 	}
 }
@@ -158,11 +158,11 @@ func TestProposeUnitsDraftsTheSystemAndApprovesOnRequest(t *testing.T) {
 func TestSystemElementsKeepTheirPlaces(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	units := tenetmapUnits(t)
 	// A function that is in no thread cannot be placed.
-	broken := ojson.Clone(units).(py.Dict)
-	broken.Set("functions", append(List(broken, "functions"), py.NewDict("id", "lost", "n", "Lost", "steps", []any{})))
+	broken := ojson.Clone(units).(jsonval.Dict)
+	broken.Set("functions", append(List(broken, "functions"), jsonval.NewDict("id", "lost", "n", "Lost", "steps", []any{})))
 	if _, err := ProposeUnits(ctx, id, broken, "agent-a", "", nil, false); err == nil {
 		t.Fatal("a function outside every thread is rejected")
 	}
@@ -175,7 +175,7 @@ func TestSystemElementsKeepTheirPlaces(t *testing.T) {
 	}
 	nodes := Index(List(data, "nodes"))
 	// A thread put straight under a service breaks the order service, process, thread, function.
-	bad := ojson.Clone(Item(nodes, "t-srv-main")).(py.Dict)
+	bad := ojson.Clone(Item(nodes, "t-srv-main")).(jsonval.Dict)
 	bad.Set("parent", "u-srv")
 	err = ValidateElements(ctx, replaced(t, data, "nodes", bad), Index(List(data, "edges")), Index(List(data, "tasks")))
 	if err == nil {
@@ -183,7 +183,7 @@ func TestSystemElementsKeepTheirPlaces(t *testing.T) {
 	}
 }
 
-func replaced(t *testing.T, data py.Dict, table string, item py.Dict) *ojson.Object {
+func replaced(t *testing.T, data jsonval.Dict, table string, item jsonval.Dict) *ojson.Object {
 	t.Helper()
 	index := Index(ojson.Clone(List(data, table)).([]any))
 	index.Set(Str(item, "id"), item)
@@ -233,7 +233,7 @@ func firstDifference(path string, a, b any) string {
 func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	units := tenetmapUnits(t)
 	if _, err := ProposeUnits(ctx, id, units, "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
@@ -243,13 +243,13 @@ func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
 		t.Fatalf("no open drafts: %v %v", none, err)
 	}
 	read, _ := Units(ctx, id)
-	changed := ojson.Clone(read.Value("units")).(py.Dict)
+	changed := ojson.Clone(read.Value("units")).(jsonval.Dict)
 	fn := Dicts(List(changed, "functions"))[0]
 	step := Dicts(List(fn, "steps"))[0]
 	step.Set("n", "Renamed step")
 	fn.Set("steps", List(fn, "steps")[1:]) // the first step goes away...
 	fn.Set("steps", append([]any{step}, List(fn, "steps")...))
-	step2 := ojson.Clone(step).(py.Dict)
+	step2 := ojson.Clone(step).(jsonval.Dict)
 	step2.Delete("id")
 	step2.Set("n", "A new step")
 	fn.Set("steps", append(List(fn, "steps"), step2))
@@ -257,7 +257,7 @@ func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pid := draft.Value("proposal").(py.Dict).Value("id")
+	pid := draft.Value("proposal").(jsonval.Dict).Value("id")
 	list, err := UnitsDrafts(ctx, id)
 	if err != nil || len(List(list, "drafts")) != 1 {
 		t.Fatalf("one open draft of the System: %v %v", list, err)
@@ -274,13 +274,13 @@ func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
 	if what[first] != "changed" || len(what) != 2 {
 		t.Fatalf("one changed and one added step: %v", what)
 	}
-	fns := Dicts(List(preview.Value("units").(py.Dict), "functions"))
+	fns := Dicts(List(preview.Value("units").(jsonval.Dict), "functions"))
 	steps := Dicts(List(fns[0], "steps"))
 	if Str(steps[0], "n") != "Renamed step" || Str(steps[len(steps)-1], "n") != "A new step" {
 		t.Fatalf("the preview shows the model of the draft: %v", JSON(steps))
 	}
 	now, _ := Units(ctx, id)
-	if Str(Dicts(List(Dicts(List(now.Value("units").(py.Dict), "functions"))[0], "steps"))[0], "n") == "Renamed step" {
+	if Str(Dicts(List(Dicts(List(now.Value("units").(jsonval.Dict), "functions"))[0], "steps"))[0], "n") == "Renamed step" {
 		t.Fatal("a preview does not change the map")
 	}
 }
@@ -288,7 +288,7 @@ func TestDraftsOfTheSystemShowTheModelTheyWouldLeave(t *testing.T) {
 func TestRulesReadTheAssumptionsOfTheSystemByAddress(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestRulesReadTheAssumptionsOfTheSystemByAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if py.IntOr(all.Value("system_assumptions"), 0) < 10 {
+	if jsonval.IntOr(all.Value("system_assumptions"), 0) < 10 {
 		t.Fatalf("the index counts the assumptions of the System: %v", all.Value("system_assumptions"))
 	}
 	if md := RulesMarkdown(ctx, all, "http://127.0.0.1:8765/", 0); !strings.Contains(md, "u-srv") {
@@ -337,12 +337,12 @@ func TestRulesReadTheAssumptionsOfTheSystemByAddress(t *testing.T) {
 func TestTheHistoryOfAnElementNamesEachChange(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "Model of Tenetmap", nil, true); err != nil {
 		t.Fatal(err)
 	}
 	read, _ := Units(ctx, id)
-	changed := ojson.Clone(read.Value("units")).(py.Dict)
+	changed := ojson.Clone(read.Value("units")).(jsonval.Dict)
 	step := Dicts(List(Dicts(List(changed, "functions"))[0], "steps"))[0]
 	address := Str(step, "id")
 	step.Set("v", "brak")
@@ -350,7 +350,7 @@ func TestTheHistoryOfAnElementNamesEachChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	read, _ = Units(ctx, id)
-	again := ojson.Clone(read.Value("units")).(py.Dict)
+	again := ojson.Clone(read.Value("units")).(jsonval.Dict)
 	Dicts(List(Dicts(List(again, "functions"))[0], "steps"))[0].Set("n", "Waiting")
 	if _, err := ProposeUnits(ctx, id, again, "agent-b", "Rename", read.Value("revision"), false); err != nil {
 		t.Fatal(err)
@@ -369,7 +369,7 @@ func TestTheHistoryOfAnElementNamesEachChange(t *testing.T) {
 	if open := Dicts(List(history, "open")); len(open) != 1 || Str(open[0], "author") != "agent-b" {
 		t.Fatalf("the open draft that would rename the step: %v", JSON(open))
 	}
-	function := "f-" + Str(Dicts(List(read.Value("units").(py.Dict), "functions"))[0], "id")
+	function := "f-" + Str(Dicts(List(read.Value("units").(jsonval.Dict), "functions"))[0], "id")
 	whole, _ := UnitHistory(ctx, id, function)
 	if len(List(whole, "entries")) <= len(entries) {
 		t.Fatal("the history of a function holds that of its steps")
@@ -379,7 +379,7 @@ func TestTheHistoryOfAnElementNamesEachChange(t *testing.T) {
 func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -389,8 +389,8 @@ func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 	}
 	rule := "z-test"
 	setup := []any{
-		py.NewDict("op", "add", "kind", "node", "id", "z-set", "values", py.NewDict("label", "Założenia", "type", "group", "x", 900, "y", 0)),
-		py.NewDict("op", "add", "kind", "node", "id", rule, "values", py.NewDict("label", "A rule", "type", "assumption",
+		jsonval.NewDict("op", "add", "kind", "node", "id", "z-set", "values", jsonval.NewDict("label", "Założenia", "type", "group", "x", 900, "y", 0)),
+		jsonval.NewDict("op", "add", "kind", "node", "id", rule, "values", jsonval.NewDict("label", "A rule", "type", "assumption",
 			"parent", "z-set", "description", "Text.", "x", 920, "y", 40)),
 	}
 	first, err := Propose(ctx, id, data.Value("revision"), setup, "Ola", "Rules", ProposeArgs{UI: true})
@@ -403,7 +403,7 @@ func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 	if data, err = MapData(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	ops := []any{py.NewDict("op", "update", "kind", "node", "id", rule, "values", py.NewDict("rationale", "Because of the docs."))}
+	ops := []any{jsonval.NewDict("op", "update", "kind", "node", "id", rule, "values", jsonval.NewDict("rationale", "Because of the docs."))}
 	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "Reasons", ProposeArgs{UI: true})
 	if err != nil {
 		t.Fatal(err)
@@ -421,7 +421,7 @@ func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 		t.Fatalf("one changed assumption: %v", JSON(changes))
 	}
 	found := false
-	for _, a := range Dicts(List(preview.Value("units").(py.Dict).Value("project").(py.Dict), "assumptions")) {
+	for _, a := range Dicts(List(preview.Value("units").(jsonval.Dict).Value("project").(jsonval.Dict), "assumptions")) {
 		if Str(a, "id") == rule {
 			found = Str(a, "why") == "Because of the docs."
 		}
@@ -434,7 +434,7 @@ func TestADraftOfAProjectAssumptionIsADraftOfTheSystem(t *testing.T) {
 func TestTheProductFunctionsMoveIntoScenariosOnce(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -454,8 +454,8 @@ func TestTheProductFunctionsMoveIntoScenariosOnce(t *testing.T) {
 		t.Fatal("the project has a product function")
 	}
 	service := Str(Dicts(List(tenetmapUnits(t), "services"))[0], "id")
-	ops := []any{py.NewDict("op", "update", "kind", "node", "id", feature,
-		"values", py.NewDict("unit", py.NewDict("system", []any{"u-" + service})))}
+	ops := []any{jsonval.NewDict("op", "update", "kind", "node", "id", feature,
+		"values", jsonval.NewDict("unit", jsonval.NewDict("system", []any{"u-" + service})))}
 	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "Link", ProposeArgs{UI: true})
 	if err != nil {
 		t.Fatal(err)
@@ -476,28 +476,28 @@ func TestTheProductFunctionsMoveIntoScenariosOnce(t *testing.T) {
 		t.Fatal("the project has a linked product function")
 	}
 	dry, err := MigrateFeatures(ctx, id, "Ola", true)
-	if err != nil || py.IntOr(dry.Value("functions"), 0) == 0 || Has(dry, "answer") {
+	if err != nil || jsonval.IntOr(dry.Value("functions"), 0) == 0 || Has(dry, "answer") {
 		t.Fatalf("a dry run writes nothing: %v %v", dry, err)
 	}
 	report, err := MigrateFeatures(ctx, id, "Ola", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if py.IntOr(report.Value("functions"), 0) < int64(linked) {
-		t.Fatalf("every linked function is a step: %d of %d", py.IntOr(report.Value("functions"), 0), linked)
+	if jsonval.IntOr(report.Value("functions"), 0) < int64(linked) {
+		t.Fatalf("every linked function is a step: %d of %d", jsonval.IntOr(report.Value("functions"), 0), linked)
 	}
 	read, err := Units(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	units := read.Value("units").(py.Dict)
+	units := read.Value("units").(jsonval.Dict)
 	moved := 0
 	for _, sc := range Dicts(List(units, "scenarios")) {
 		if Str(sc, "g") == FeatureScenarioGroup {
 			moved += len(List(sc, "steps"))
 		}
 	}
-	if int64(moved) != py.IntOr(report.Value("functions"), 0) || Has(units, "features") {
+	if int64(moved) != jsonval.IntOr(report.Value("functions"), 0) || Has(units, "features") {
 		t.Fatalf("the scenarios hold %d steps, the report %v", moved, report.Value("functions"))
 	}
 	again, err := MigrateFeatures(ctx, id, "Ola", false)
@@ -509,7 +509,7 @@ func TestTheProductFunctionsMoveIntoScenariosOnce(t *testing.T) {
 func TestADraftOfAProductFunctionIsADraftOfTheSystem(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -518,8 +518,8 @@ func TestADraftOfAProductFunctionIsADraftOfTheSystem(t *testing.T) {
 		t.Fatal(err)
 	}
 	ops := []any{
-		py.NewDict("op", "add", "kind", "node", "id", "pf-group", "values", py.NewDict("label", "Sharing", "type", "group", "x", 1200, "y", 0)),
-		py.NewDict("op", "add", "kind", "node", "id", "pf-link", "values", py.NewDict("label", "Share a link", "type", "action",
+		jsonval.NewDict("op", "add", "kind", "node", "id", "pf-group", "values", jsonval.NewDict("label", "Sharing", "type", "group", "x", 1200, "y", 0)),
+		jsonval.NewDict("op", "add", "kind", "node", "id", "pf-link", "values", jsonval.NewDict("label", "Share a link", "type", "action",
 			"parent", "pf-group", "description", "", "x", 1220, "y", 40)),
 	}
 	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "A new product function", ProposeArgs{UI: true})
@@ -539,7 +539,7 @@ func TestADraftOfAProductFunctionIsADraftOfTheSystem(t *testing.T) {
 func TestTheOwnerEditsTheAssumptionsOfAServiceThroughADraft(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -549,10 +549,10 @@ func TestTheOwnerEditsTheAssumptionsOfAServiceThroughADraft(t *testing.T) {
 	}
 	service := Str(Dicts(List(tenetmapUnits(t), "services"))[0], "id")
 	node := Item(Index(List(data, "nodes")), "u-"+service)
-	unit := ojson.Clone(node.Value("unit")).(py.Dict)
-	unit.Set("as_meta", []any{py.NewDict("v", "plan", "src", "docs/plan.md")})
-	ops := []any{py.NewDict("op", "update", "kind", "node", "id", "u-"+service, "values",
-		py.NewDict("assumptions", []any{"Only one writer at a time."}, "unit", unit))}
+	unit := ojson.Clone(node.Value("unit")).(jsonval.Dict)
+	unit.Set("as_meta", []any{jsonval.NewDict("v", "plan", "src", "docs/plan.md")})
+	ops := []any{jsonval.NewDict("op", "update", "kind", "node", "id", "u-"+service, "values",
+		jsonval.NewDict("assumptions", []any{"Only one writer at a time."}, "unit", unit))}
 	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "Assumptions", ProposeArgs{UI: true})
 	if err != nil {
 		t.Fatal(err)
@@ -564,7 +564,7 @@ func TestTheOwnerEditsTheAssumptionsOfAServiceThroughADraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range Dicts(List(read.Value("units").(py.Dict), "services")) {
+	for _, s := range Dicts(List(read.Value("units").(jsonval.Dict), "services")) {
 		if Str(s, "id") == service {
 			if got := JSON(s.Value("as")); got != `[{"v":"plan","src":"docs/plan.md","t":"Only one writer at a time."}]` {
 				t.Fatalf("the service carries the new assumption with its state and source: %s", got)
@@ -578,7 +578,7 @@ func TestTheOwnerEditsTheAssumptionsOfAServiceThroughADraft(t *testing.T) {
 func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
 	ctx := unitsDB(t)
 	projects, _ := Projects(ctx)
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, tenetmapUnits(t), "Ola", "The model", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -586,7 +586,7 @@ func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ops := []any{py.NewDict("op", "add", "kind", "node", "id", "h-new", "values", py.NewDict("label", "Export a report",
+	ops := []any{jsonval.NewDict("op", "add", "kind", "node", "id", "h-new", "values", jsonval.NewDict("label", "Export a report",
 		"type", "action", "x", 1400, "y", 0))}
 	draft, err := Propose(ctx, id, data.Value("revision"), ops, "Ola", "A report", ProposeArgs{UI: true})
 	if err != nil {
@@ -607,7 +607,7 @@ func TestTheProjectHistoryListsApprovedDraftsWithTheirElements(t *testing.T) {
 	if len(changes) != 1 || Str(changes[0], "address") != "h-new" || Str(changes[0], "change") != "added" || changes[0].Value("after") != nil {
 		t.Fatalf("the list names the changed element without its differences: %v", JSON(changes))
 	}
-	one, err := ProjectHistory(ctx, id, py.IntOr(revisions[0].Value("revision"), 0))
+	one, err := ProjectHistory(ctx, id, jsonval.IntOr(revisions[0].Value("revision"), 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -628,7 +628,7 @@ func TestScenarioMapFieldsSurviveTheMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	units := v.(py.Dict)
+	units := v.(jsonval.Dict)
 	nodes, edges, err := UnitsToElements(ctx, units)
 	if err != nil {
 		t.Fatal(err)

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
@@ -18,18 +18,18 @@ func TestProjectsListsEveryProjectWithWhatWaitsInIt(t *testing.T) {
 	day := func(offset int) string { return time.Now().AddDate(0, 0, offset).Format("2006-01-02") }
 	// A project saved after the demo comes after it, as in the project list.
 	err := store.Transaction(ctx, true, func(tx *store.Tx) error {
-		return store.Save(tx, py.NewDict("id", "shop", "name", "Shop", "revision", int64(2), "nodes", []any{},
+		return store.Save(tx, jsonval.NewDict("id", "shop", "name", "Shop", "revision", int64(2), "nodes", []any{},
 			"edges", []any{}, "history", []any{}, "tasks", []any{
-				py.NewDict("id", "SHP-1", "label", "Check the basket", "status", "review", "owner", "Codex",
+				jsonval.NewDict("id", "SHP-1", "label", "Check the basket", "status", "review", "owner", "Codex",
 					"created_by", "Anna"),
 			},
-			"cycles", []any{py.NewDict("id", "cy-1", "number", int64(1), "start", day(-3), "end", day(3))},
-			"milestones", []any{py.NewDict("id", "ms-1", "name", "Launch", "target", day(10))}))
+			"cycles", []any{jsonval.NewDict("id", "cy-1", "number", int64(1), "start", day(-3), "end", day(3))},
+			"milestones", []any{jsonval.NewDict("id", "ms-1", "name", "Launch", "target", day(10))}))
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(team.SetProjectOptions(ctx, "orders", owner, py.NewDict("triage", true)))(t)
+	must(team.SetProjectOptions(ctx, "orders", owner, jsonval.NewDict("triage", true)))(t)
 	triageTask(t, ctx, "Mirror the issue", "r-1")
 
 	waiting := must(Waiting(ctx, owner))(t)
@@ -38,7 +38,7 @@ func TestProjectsListsEveryProjectWithWhatWaitsInIt(t *testing.T) {
 		t.Fatalf("projects: %d items", len(items))
 	}
 	orders := items[0]
-	if got := orders.Keys(); ojson.DumpsCompact(py.Strings(got)) != `["id","name","key","revision","counts","open","waiting"]` {
+	if got := orders.Keys(); ojson.DumpsCompact(jsonval.Strings(got)) != `["id","name","key","revision","counts","open","waiting"]` {
 		t.Fatalf("a project with nothing planned: %s", ojson.DumpsCompact(orders))
 	}
 	if orders.Value("waiting") != count(waiting, "orders") || orders.Value("waiting") != int64(2) {

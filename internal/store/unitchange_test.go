@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // op is one operation on an element; values come as pairs.
-func op(kind, address string, more ...any) py.Dict {
-	out := py.NewDict("op", kind)
+func op(kind, address string, more ...any) jsonval.Dict {
+	out := jsonval.NewDict("op", kind)
 	if address != "" {
 		out.Set("address", address)
 	}
@@ -23,15 +23,15 @@ func op(kind, address string, more ...any) py.Dict {
 	return out
 }
 
-func values(pairs ...any) py.Dict { return py.NewDict(pairs...) }
+func values(pairs ...any) jsonval.Dict { return jsonval.NewDict(pairs...) }
 
 // proposeChange sends operations on elements as a writer who read the model at a revision.
-func proposeChange(ctx context.Context, id, author string, revision any, ops ...py.Dict) (py.Dict, error) {
+func proposeChange(ctx context.Context, id, author string, revision any, ops ...jsonval.Dict) (jsonval.Dict, error) {
 	return ProposeUnitChange(ctx, id, author, UnitChange{Operations: dictsToAny(ops), Reason: "A change of elements",
 		Expected: revision})
 }
 
-func mustChange(t *testing.T, ctx context.Context, id, author string, revision any, ops ...py.Dict) py.Dict {
+func mustChange(t *testing.T, ctx context.Context, id, author string, revision any, ops ...jsonval.Dict) jsonval.Dict {
 	t.Helper()
 	out, err := proposeChange(ctx, id, author, revision, ops...)
 	if err != nil {
@@ -41,19 +41,19 @@ func mustChange(t *testing.T, ctx context.Context, id, author string, revision a
 }
 
 // decide records a person's decision on the draft an answer names and returns the draft after it.
-func decide(ctx context.Context, answer py.Dict, action string) (py.Dict, error) {
-	draft := answer.Value("proposal").(py.Dict)
+func decide(ctx context.Context, answer jsonval.Dict, action string) (jsonval.Dict, error) {
+	draft := answer.Value("proposal").(jsonval.Dict)
 	return Decide(ctx, draft.Value("id"), draft.Value("version"), action, "Ola", "", true)
 }
 
-func mustApprove(t *testing.T, ctx context.Context, answer py.Dict) {
+func mustApprove(t *testing.T, ctx context.Context, answer jsonval.Dict) {
 	t.Helper()
 	if _, err := decide(ctx, answer, "approve"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func stepOf(t *testing.T, model py.Dict, fn, address string) py.Dict {
+func stepOf(t *testing.T, model jsonval.Dict, fn, address string) jsonval.Dict {
 	t.Helper()
 	step := byID(List(byID(List(model, "functions"), fn), "steps"), address)
 	if step == nil {
@@ -62,7 +62,7 @@ func stepOf(t *testing.T, model py.Dict, fn, address string) py.Dict {
 	return step
 }
 
-func stepIDs(model py.Dict, fn string) string {
+func stepIDs(model jsonval.Dict, fn string) string {
 	var out []string
 	for _, step := range Dicts(List(byID(List(model, "functions"), fn), "steps")) {
 		out = append(out, Str(step, "id"))
@@ -80,7 +80,7 @@ func TestAStepChangesThroughASmallDraft(t *testing.T) {
 	text := "One UPDATE with the condition that nobody has claimed the task; of two agents exactly one wins."
 	operations := []any{op("update", "k-srv-http-claim-2", "values", values("d", text))}
 	// What the agent sends for one step is a fraction of the model.
-	sent := py.NewDict("project_id", id, "expected_revision", revision, "reason", "A clearer description of the step",
+	sent := jsonval.NewDict("project_id", id, "expected_revision", revision, "reason", "A clearer description of the step",
 		"task_id", "t-step2", "operations", operations)
 	if n := len(JSON(sent)); n > 2000 {
 		t.Fatalf("the change of one step takes %d characters", n)
@@ -90,9 +90,9 @@ func TestAStepChangesThroughASmallDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proposal := out.Value("proposal").(py.Dict)
+	proposal := out.Value("proposal").(jsonval.Dict)
 	changed := Dicts(List(out, "changed"))
-	if proposal.Value("status") != "pending" || py.IntOr(proposal.Value("operations"), 0) != 1 || len(changed) != 1 ||
+	if proposal.Value("status") != "pending" || jsonval.IntOr(proposal.Value("operations"), 0) != 1 || len(changed) != 1 ||
 		Str(changed[0], "address") != "k-srv-http-claim-2" || JSON(changed[0].Value("fields")) != `["description"]` {
 		t.Fatalf("the answer: %v", JSON(out))
 	}
@@ -109,12 +109,12 @@ func TestAStepChangesThroughASmallDraft(t *testing.T) {
 		t.Fatalf("the draft: task %v, element operations %v", draft.Value("task_id"), JSON(draft.Value("unit_operations")))
 	}
 	// Nothing changes until a person approves; then only this step does.
-	if now, at := currentModel(t, ctx, id); !py.Equal(at, revision) || JSON(now) != JSON(before) {
+	if now, at := currentModel(t, ctx, id); !jsonval.Equal(at, revision) || JSON(now) != JSON(before) {
 		t.Fatal("the model changed before the approval")
 	}
 	mustApprove(t, ctx, out)
 	after, next := currentModel(t, ctx, id)
-	if py.IntOr(next, 0) != py.IntOr(revision, 0)+1 || stepOf(t, after, "srv-http-claim", "k-srv-http-claim-2").Value("d") != text {
+	if jsonval.IntOr(next, 0) != jsonval.IntOr(revision, 0)+1 || stepOf(t, after, "srv-http-claim", "k-srv-http-claim-2").Value("d") != text {
 		t.Fatalf("the step after the approval: %v", JSON(stepOf(t, after, "srv-http-claim", "k-srv-http-claim-2")))
 	}
 	stepOf(t, after, "srv-http-claim", "k-srv-http-claim-2").Set("d", stepOf(t, before, "srv-http-claim", "k-srv-http-claim-2").Value("d"))
@@ -138,7 +138,7 @@ func TestAStepChangesThroughASmallDraft(t *testing.T) {
 		!strings.Contains(err.Error(), "nothing to propose") {
 		t.Fatalf("a change that changes nothing: %v", err)
 	}
-	if _, err := proposeChange(ctx, id, "agent-a", py.IntOr(next, 0)+1, operations[0].(py.Dict)); !apperr.Is(err, apperr.Invalid) {
+	if _, err := proposeChange(ctx, id, "agent-a", jsonval.IntOr(next, 0)+1, operations[0].(jsonval.Dict)); !apperr.Is(err, apperr.Invalid) {
 		t.Fatalf("a revision the map has not reached: %v", err)
 	}
 }
@@ -147,16 +147,16 @@ func TestAStepChangesThroughASmallDraft(t *testing.T) {
 // a project entry or with an empty one: the reader lends the assumptions of the map through that entry, and the
 // writer must not store it back as a change of the root.
 func TestAChangeOfOneElementLeavesTheRootAlone(t *testing.T) {
-	small := func() py.Dict {
-		step := func(name string) py.Dict { return py.NewDict("n", name, "d", "What it does.", "v", "kod") }
-		return py.NewDict(
-			"services", []any{py.NewDict("id", "srv", "n", "Server", "k", "usluga", "v", "kod", "procs", []any{
-				py.NewDict("id", "run", "n", "process", "threads", []any{
-					py.NewDict("id", "main", "n", "Main", "f", []any{"srv-start"})})})},
-			"functions", []any{py.NewDict("id", "srv-start", "svc", "srv", "th", "main", "n", "Start", "entry", "main()",
+	small := func() jsonval.Dict {
+		step := func(name string) jsonval.Dict { return jsonval.NewDict("n", name, "d", "What it does.", "v", "kod") }
+		return jsonval.NewDict(
+			"services", []any{jsonval.NewDict("id", "srv", "n", "Server", "k", "usluga", "v", "kod", "procs", []any{
+				jsonval.NewDict("id", "run", "n", "process", "threads", []any{
+					jsonval.NewDict("id", "main", "n", "Main", "f", []any{"srv-start"})})})},
+			"functions", []any{jsonval.NewDict("id", "srv-start", "svc", "srv", "th", "main", "n", "Start", "entry", "main()",
 				"v", "kod", "goal", "Ready.", "steps", []any{step("Read"), step("Listen")})})
 	}
-	root := func(ctx context.Context, id string) py.Dict {
+	root := func(ctx context.Context, id string) jsonval.Dict {
 		data, err := MapData(ctx, id)
 		if err != nil {
 			t.Fatal(err)
@@ -168,7 +168,7 @@ func TestAChangeOfOneElementLeavesTheRootAlone(t *testing.T) {
 		_, revision := currentModel(t, ctx, id)
 		out := mustChange(t, ctx, id, "agent-a", revision, op("update", "k-srv-start-1", "values", values("d", "Reads the flags: "+name+".")))
 		changed := Dicts(List(out, "changed"))
-		if py.IntOr(out.Value("proposal").(py.Dict).Value("operations"), 0) != 1 || len(changed) != 1 || Str(changed[0], "address") != "k-srv-start-1" {
+		if jsonval.IntOr(out.Value("proposal").(jsonval.Dict).Value("operations"), 0) != 1 || len(changed) != 1 || Str(changed[0], "address") != "k-srv-start-1" {
 			t.Fatalf("%s: a change of one step changes %v", name, JSON(out.Value("changed")))
 		}
 		mustApprove(t, ctx, out)
@@ -180,18 +180,18 @@ func TestAChangeOfOneElementLeavesTheRootAlone(t *testing.T) {
 	if err != nil || len(projects) == 0 {
 		t.Fatalf("projects: %v %v", projects, err)
 	}
-	id := py.Str(projects[0].Value("id"))
+	id := jsonval.Str(projects[0].Value("id"))
 	if _, err := ProposeUnits(ctx, id, small(), "Ola", "Model", nil, true); err != nil {
 		t.Fatal(err)
 	}
-	if unit, _ := root(ctx, id).Value("unit").(py.Dict); Has(unit, "project") {
+	if unit, _ := root(ctx, id).Value("unit").(jsonval.Dict); Has(unit, "project") {
 		t.Fatalf("the root of a model without a project entry: %v", JSON(unit))
 	}
 	check(ctx, id, "no project entry")
 
 	// A model sent back the way get_units gives it, with the assumptions the map lent: the root still keeps none.
 	read, revision := currentModel(t, ctx, id)
-	if _, lent := read.Value("project").(py.Dict); !lent {
+	if _, lent := read.Value("project").(jsonval.Dict); !lent {
 		t.Fatalf("the model read back has no project entry: %v", JSON(read.Keys()))
 	}
 	stepOf(t, read, "srv-start", "k-srv-start-2").Set("d", "Opens the port.")
@@ -199,7 +199,7 @@ func TestAChangeOfOneElementLeavesTheRootAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft, err := Proposal(ctx, whole.Value("proposal").(py.Dict).Value("id"), nil, false)
+	draft, err := Proposal(ctx, whole.Value("proposal").(jsonval.Dict).Value("id"), nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,18 +208,18 @@ func TestAChangeOfOneElementLeavesTheRootAlone(t *testing.T) {
 	}
 
 	// A root written earlier with an empty project entry: it is no difference, so the root stays as it is.
-	unit := ojson.Clone(root(ctx, id).Value("unit")).(py.Dict)
-	unit.Set("project", py.NewDict())
+	unit := ojson.Clone(root(ctx, id).Value("unit")).(jsonval.Dict)
+	unit.Set("project", jsonval.NewDict())
 	_, revision = currentModel(t, ctx, id)
-	earlier, err := Propose(ctx, id, revision, []any{py.NewDict("op", "update", "kind", "node", "id", SystemRoot,
-		"values", py.NewDict("unit", unit))}, "Ola", "A root as it was written earlier", ProposeArgs{UI: true})
+	earlier, err := Propose(ctx, id, revision, []any{jsonval.NewDict("op", "update", "kind", "node", "id", SystemRoot,
+		"values", jsonval.NewDict("unit", unit))}, "Ola", "A root as it was written earlier", ProposeArgs{UI: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Decide(ctx, earlier.Value("id"), earlier.Value("version"), "approve", "Ola", "", true); err != nil {
 		t.Fatal(err)
 	}
-	if unit, _ := root(ctx, id).Value("unit").(py.Dict); !Has(unit, "project") {
+	if unit, _ := root(ctx, id).Value("unit").(jsonval.Dict); !Has(unit, "project") {
 		t.Fatalf("the root with an empty project entry: %v", JSON(unit))
 	}
 	check(ctx, id, "an empty project entry")
@@ -240,7 +240,7 @@ func TestTwoWritersChangeTwoFunctionsFromTheSameRevision(t *testing.T) {
 		t.Fatalf("what the second draft changes: %v", got)
 	}
 	if assigned := Dicts(List(first, "assigned")); len(assigned) != 1 || Str(assigned[0], "address") != "k-srv-http-claim-5" ||
-		py.IntOr(assigned[0].Value("operation"), 0) != 2 {
+		jsonval.IntOr(assigned[0].Value("operation"), 0) != 2 {
 		t.Fatalf("the address of the new step: %v", JSON(first.Value("assigned")))
 	}
 	if Has(first, "overlaps") || Has(second, "overlaps") {
@@ -255,7 +255,7 @@ func TestTwoWritersChangeTwoFunctionsFromTheSameRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if py.IntOr(rebased.Value("version"), 0) != 2 || py.IntOr(rebased.Value("base_revision"), 0) != py.IntOr(revision, 0)+1 {
+	if jsonval.IntOr(rebased.Value("version"), 0) != 2 || jsonval.IntOr(rebased.Value("base_revision"), 0) != jsonval.IntOr(revision, 0)+1 {
 		t.Fatalf("the draft after the comparison: version %v on revision %v", rebased.Value("version"), rebased.Value("base_revision"))
 	}
 	if _, err := Decide(ctx, rebased.Value("id"), rebased.Value("version"), "approve", "Ola", "", true); err != nil {
@@ -275,7 +275,7 @@ func TestTwoWritersChangeTwoFunctionsFromTheSameRevision(t *testing.T) {
 
 	// A third writer who still holds the first revision changes another function: nothing it touches changed since.
 	third := mustChange(t, ctx, id, "agent-c", revision, op("update", "k-web-tasks-2", "values", values("d", "The third writer's text.")))
-	if !py.Equal(third.Value("revision"), now) {
+	if !jsonval.Equal(third.Value("revision"), now) {
 		t.Fatalf("the draft stands on revision %v, the map is at %v", third.Value("revision"), now)
 	}
 	mustApprove(t, ctx, third)
@@ -293,7 +293,7 @@ func TestAChangeOfAnElementChangedSinceIsRefused(t *testing.T) {
 	// and the revision that changed it.
 	_, err := proposeChange(ctx, id, "agent-b", revision, op("update", "k-srv-http-claim-2", "values", values("d", "The second writer's text.")))
 	if !apperr.Is(err, apperr.Conflict) || !strings.Contains(err.Error(), "k-srv-http-claim-2") ||
-		!strings.Contains(err.Error(), "revision "+py.Str(next)) || !strings.HasPrefix(err.Error(), "Operation 1: ") {
+		!strings.Contains(err.Error(), "revision "+jsonval.Str(next)) || !strings.HasPrefix(err.Error(), "Operation 1: ") {
 		t.Fatalf("a change of a step changed since: %v", err)
 	}
 	// The steps beside it did not change, though their place did: they take a change written for the older revision.
@@ -363,14 +363,14 @@ func TestADraftTheMapMovedUnderIsWrittenAgainFromItsOperations(t *testing.T) {
 	}
 	// The author sends a new version for the step as it is now.
 	_, now := currentModel(t, ctx, id)
-	draft := slow.Value("proposal").(py.Dict)
+	draft := slow.Value("proposal").(jsonval.Dict)
 	revised, err := ProposeUnitChange(ctx, id, "agent-a", UnitChange{Reason: "After the other change", Expected: now,
 		ProposalID: draft.Value("id"), ExpectedVersion: draft.Value("version"),
 		Operations: []any{op("update", "k-srv-http-wiki-1", "values", values("d", "Both texts."))}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if py.IntOr(revised.Value("proposal").(py.Dict).Value("version"), 0) != 2 {
+	if jsonval.IntOr(revised.Value("proposal").(jsonval.Dict).Value("version"), 0) != 2 {
 		t.Fatalf("the revised draft: %v", JSON(revised.Value("proposal")))
 	}
 	mustApprove(t, ctx, revised)
@@ -400,7 +400,7 @@ func TestElementsAreAddedMovedAndRemoved(t *testing.T) {
 		op("update", "k-srv-http-result-6", "values", values("sync", "mail1")))
 	assigned := Dicts(List(out, "assigned"))
 	if len(assigned) != 2 || Str(assigned[0], "address") != "k-mail-notify-1" || Str(assigned[1], "address") != "k-mail-notify-2" ||
-		py.IntOr(assigned[1].Value("operation"), 0) != 5 {
+		jsonval.IntOr(assigned[1].Value("operation"), 0) != 5 {
 		t.Fatalf("the addresses of the new steps: %v", JSON(out.Value("assigned")))
 	}
 	mustApprove(t, ctx, out)
@@ -438,7 +438,7 @@ func TestElementsAreAddedMovedAndRemoved(t *testing.T) {
 		t.Fatalf("the steps after the move: %v | %v", stepIDs(model, "srv-http-claim"), stepIDs(model, "srv-http-result"))
 	}
 	for _, m := range List(byID(List(model, "scenarios"), "zadanie"), "m") {
-		if q := m.([]any); q[2] == "claim_task" && (q[3] != "srv-http-result" || !py.Equal(q[4], int64(2))) {
+		if q := m.([]any); q[2] == "claim_task" && (q[3] != "srv-http-result" || !jsonval.Equal(q[4], int64(2))) {
 			t.Fatalf("the message of the moved step: %v", JSON(q))
 		}
 	}
@@ -467,7 +467,7 @@ func TestElementsAreAddedMovedAndRemoved(t *testing.T) {
 		t.Fatalf("what is left of the removed service: %v", JSON(stepOf(t, model, "srv-http-result", "k-srv-http-result-6")))
 	}
 	// An address a step had is not given again.
-	again := mustChange(t, ctx, id, "agent-a", py.IntOr(revision, 0)+1,
+	again := mustChange(t, ctx, id, "agent-a", jsonval.IntOr(revision, 0)+1,
 		op("add", "f-mail-notify", "parent", "t-srv-gh", "values", values("n", "Notify again", "steps", []any{values("n", "A step")})))
 	if got := Str(Dicts(List(again, "assigned"))[0], "address"); got != "k-mail-notify-3" {
 		t.Fatalf("the address of a step of a function that was there before: %v", got)
@@ -502,8 +502,8 @@ func TestABrokenOperationIsRefusedWithItsNumber(t *testing.T) {
 	ctx, id := systemProject(t)
 	_, revision := currentModel(t, ctx, id)
 	good := op("update", "k-web-open-1", "values", values("d", "A text."))
-	for name, bad := range map[string]py.Dict{
-		"no op":                          py.NewDict("address", "k-web-open-2"),
+	for name, bad := range map[string]jsonval.Dict{
+		"no op":                          jsonval.NewDict("address", "k-web-open-2"),
 		"an unknown op":                  op("rename", "k-web-open-2"),
 		"an unknown element":             op("update", "k-web-open-9", "values", values("d", "x")),
 		"no values":                      op("update", "k-web-open-2"),
@@ -601,14 +601,14 @@ func TestADraftBelongsToAnOpenTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := out.Value("proposal").(py.Dict)
+	first := out.Value("proposal").(jsonval.Dict)
 	again, err := ProposeUnitChange(ctx, id, "agent-a", UnitChange{Operations: ops, Reason: "r2", Expected: revision,
 		ProposalID: first.Value("id"), ExpectedVersion: first.Value("version"), NeedTask: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := Proposal(ctx, again.Value("proposal").(py.Dict).Value("id"), nil, false)
-	if err != nil || p.Value("task_id") != "t-open" || !py.Equal(p.Value("version"), int64(2)) {
+	p, err := Proposal(ctx, again.Value("proposal").(jsonval.Dict).Value("id"), nil, false)
+	if err != nil || p.Value("task_id") != "t-open" || !jsonval.Equal(p.Value("version"), int64(2)) {
 		t.Fatalf("the new version lost its task: %v %v", p, err)
 	}
 }

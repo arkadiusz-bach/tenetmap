@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 func TestAMemoryWithoutItsFieldsIsRefusedInTheReadersLanguage(t *testing.T) {
 	c := newOwnerClient(t)
-	post := func(lang string, body py.Dict) (int, string) {
+	post := func(lang string, body jsonval.Dict) (int, string) {
 		t.Helper()
 		req := httptest.NewRequest("POST", "http://127.0.0.1:8899/api/atlas/memories", strings.NewReader(ojson.Dumps(body, -1)))
 		req.Host = "127.0.0.1:8899"
@@ -25,21 +25,21 @@ func TestAMemoryWithoutItsFieldsIsRefusedInTheReadersLanguage(t *testing.T) {
 		return rec.Code, rec.Body.String()
 	}
 	for _, tc := range []struct {
-		body   py.Dict
+		body   jsonval.Dict
 		en, pl string
 	}{
-		{py.NewDict("projectId", "orders", "scope", "long_term", "title", " ", "content", ""),
+		{jsonval.NewDict("projectId", "orders", "scope", "long_term", "title", " ", "content", ""),
 			"Missing fields of the memory: title, content.", "Brak pól notatki: title, content."},
-		{py.NewDict("scope", "long_term", "title", "Kept", "content", "Kept."),
+		{jsonval.NewDict("scope", "long_term", "title", "Kept", "content", "Kept."),
 			"Missing fields of the memory: projectId.", "Brak pól notatki: projectId."},
-		{py.NewDict("projectId", "orders", "scope", "long_term", "title", "Kept"),
+		{jsonval.NewDict("projectId", "orders", "scope", "long_term", "title", "Kept"),
 			"Missing fields of the memory: content.", "Brak pól notatki: content."},
-		{py.NewDict(), "Missing fields of the memory: projectId, title, content.",
+		{jsonval.NewDict(), "Missing fields of the memory: projectId, title, content.",
 			"Brak pól notatki: projectId, title, content."},
 	} {
 		for lang, want := range map[string]string{"en": tc.en, "pl": tc.pl} {
 			status, body := post(lang, tc.body)
-			if status != 400 || body != ojson.Dumps(py.NewDict("error", want), -1) {
+			if status != 400 || body != ojson.Dumps(jsonval.NewDict("error", want), -1) {
 				t.Errorf("%s %s: expected 400 %q, got %d %s", lang, ojson.DumpsCompact(tc.body), want, status, body)
 			}
 		}

@@ -21,30 +21,30 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // Call runs one step in Go.
-type Call func(ctx context.Context, fn string, args py.Dict) (any, error)
+type Call func(ctx context.Context, fn string, args jsonval.Dict) (any, error)
 
-func resolve(v any, results []py.Dict) any {
+func resolve(v any, results []jsonval.Dict) any {
 	switch x := v.(type) {
-	case py.Dict:
+	case jsonval.Dict:
 		if x.Len() == 1 {
 			if path, ok := x.Value("$ref").([]any); ok {
-				step, _ := py.Int(path[0])
+				step, _ := jsonval.Int(path[0])
 				var item any = results[step].Value("ok")
 				for _, key := range path[1:] {
 					switch k := key.(type) {
 					case string:
-						d, _ := item.(py.Dict)
+						d, _ := item.(jsonval.Dict)
 						if d == nil {
 							return nil
 						}
 						item = d.Value(k)
 					default:
-						i, _ := py.Int(k)
+						i, _ := jsonval.Int(k)
 						list, _ := item.([]any)
 						if i < 0 {
 							i += int64(len(list))
@@ -153,15 +153,15 @@ func RunWith(t *testing.T, stepsFile string, call Call, opts Options) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var results []py.Dict
+	var results []jsonval.Dict
 	for i, raw := range stepsValue.([]any) {
-		step := raw.(py.Dict)
+		step := raw.(jsonval.Dict)
 		lang, _ := step.Value("lang").(string)
 		if lang == "" {
 			lang = "en"
 		}
 		ctx := i18n.With(context.Background(), lang)
-		args, _ := resolve(step.Value("args"), results).(py.Dict)
+		args, _ := resolve(step.Value("args"), results).(jsonval.Dict)
 		if args == nil {
 			args = ojson.NewObject()
 		}
@@ -169,19 +169,19 @@ func RunWith(t *testing.T, stepsFile string, call Call, opts Options) {
 		var value any
 		err = nil
 		if fn == "sleep" { // steps that compare times need them to differ
-			seconds, _ := py.Number(args.Value("seconds"))
+			seconds, _ := jsonval.Number(args.Value("seconds"))
 			time.Sleep(time.Duration(seconds * float64(time.Second)))
 		} else {
 			value, err = call(ctx, fn, args)
 		}
-		var result py.Dict
+		var result jsonval.Dict
 		if err != nil {
-			result = py.NewDict("error", kindName(err), "message", err.Error())
+			result = jsonval.NewDict("error", kindName(err), "message", err.Error())
 		} else {
-			if d, ok := value.(py.Dict); ok && d == nil {
+			if d, ok := value.(jsonval.Dict); ok && d == nil {
 				value = nil
 			}
-			result = py.NewDict("ok", value)
+			result = jsonval.NewDict("ok", value)
 		}
 		results = append(results, result)
 		got := opts.Normalize(normalize(ojson.Dumps(result, 1)))

@@ -12,7 +12,7 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -37,15 +37,15 @@ func invalid(ctx context.Context, text string, params ...i18n.P) error {
 }
 
 func or(v any) string {
-	if !py.Truthy(v) {
+	if !jsonval.Truthy(v) {
 		return ""
 	}
-	return py.Str(v)
+	return jsonval.Str(v)
 }
 
 // RepoName is owner/name from a name or from the address in the browser.
 func RepoName(value any) string {
-	text := py.Strip(or(value))
+	text := jsonval.Strip(or(value))
 	text = hostRe.ReplaceAllString(text, "")
 	// re.sub replaces the match at the end and, as Python does, the empty match after it.
 	if loc := suffixRe.FindStringIndex(text); loc != nil {
@@ -54,27 +54,27 @@ func RepoName(value any) string {
 	return text
 }
 
-func clean(ctx context.Context, raw any) (py.Dict, error) {
-	entry, ok := raw.(py.Dict)
+func clean(ctx context.Context, raw any) (jsonval.Dict, error) {
+	entry, ok := raw.(jsonval.Dict)
 	if !ok {
 		return nil, invalid(ctx, "Each repository is an object with repo, purpose and branch.")
 	}
 	repo := RepoName(entry.Value("repo"))
 	if !repoRe.MatchString(repo) {
 		return nil, invalid(ctx, "“{repo}” is not a GitHub repository. Give owner/name or the address from the browser.",
-			i18n.P{"repo": py.Slice(or(entry.Value("repo")), 0, 120)})
+			i18n.P{"repo": jsonval.Slice(or(entry.Value("repo")), 0, 120)})
 	}
-	purpose := strings.Join(py.Split(or(entry.Value("purpose"))), " ")
-	if py.Len(purpose) > MaxPurpose {
+	purpose := strings.Join(jsonval.Split(or(entry.Value("purpose"))), " ")
+	if jsonval.Len(purpose) > MaxPurpose {
 		return nil, invalid(ctx, "The purpose of {repo} is longer than {limit} characters.",
 			i18n.P{"repo": repo, "limit": MaxPurpose})
 	}
-	branch := py.Strip(or(entry.Value("branch")))
+	branch := jsonval.Strip(or(entry.Value("branch")))
 	if branch != "" && (!refRe.MatchString(branch) || strings.Contains(branch, "..") || strings.HasSuffix(branch, "/") ||
 		strings.HasSuffix(branch, ".")) {
-		return nil, invalid(ctx, "“{branch}” is not a branch name.", i18n.P{"branch": py.Slice(branch, 0, 120)})
+		return nil, invalid(ctx, "“{branch}” is not a branch name.", i18n.P{"branch": jsonval.Slice(branch, 0, 120)})
 	}
-	return py.NewDict("repo", repo, "purpose", purpose, "branch", branch), nil
+	return jsonval.NewDict("repo", repo, "purpose", purpose, "branch", branch), nil
 }
 
 func rows(tx *store.Tx, projectID string) ([]any, error) {
@@ -90,7 +90,7 @@ func rows(tx *store.Tx, projectID string) ([]any, error) {
 }
 
 // View is the settings of a project as the settings page shows them.
-func View(ctx context.Context, projectID any) (py.Dict, error) {
+func View(ctx context.Context, projectID any) (jsonval.Dict, error) {
 	id, err := store.ID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -98,10 +98,10 @@ func View(ctx context.Context, projectID any) (py.Dict, error) {
 	if _, err := store.MapData(ctx, id); err != nil { // NotFound for a project that does not exist
 		return nil, err
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = store.Transaction(ctx, false, func(tx *store.Tx) error {
 		repos, err := rows(tx, id)
-		result = py.NewDict("project_id", id, "repos", repos)
+		result = jsonval.NewDict("project_id", id, "repos", repos)
 		return err
 	})
 	return result, err
@@ -119,7 +119,7 @@ func Repos(ctx context.Context, projectID string) ([]any, error) {
 }
 
 // Save replaces the list of repositories of a project. The order of the list is the order on the page.
-func Save(ctx context.Context, projectID any, data py.Dict) (py.Dict, error) {
+func Save(ctx context.Context, projectID any, data jsonval.Dict) (jsonval.Dict, error) {
 	id, err := store.ID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -134,21 +134,21 @@ func Save(ctx context.Context, projectID any, data py.Dict) (py.Dict, error) {
 	if len(entries) > MaxRepos {
 		return nil, invalid(ctx, "A project can list at most {limit} repositories.", i18n.P{"limit": MaxRepos})
 	}
-	var cleaned []py.Dict
+	var cleaned []jsonval.Dict
 	seen := map[string]bool{}
 	for _, raw := range entries {
 		entry, err := clean(ctx, raw)
 		if err != nil {
 			return nil, err
 		}
-		k := py.Casefold(store.Str(entry, "repo"))
+		k := jsonval.Casefold(store.Str(entry, "repo"))
 		if seen[k] {
 			return nil, invalid(ctx, "{repo} is on the list twice.", i18n.P{"repo": entry.Value("repo")})
 		}
 		seen[k] = true
 		cleaned = append(cleaned, entry)
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	err = store.Transaction(ctx, true, func(tx *store.Tx) error {
 		if _, err := tx.Exec(schema); err != nil {
 			return err
@@ -163,7 +163,7 @@ func Save(ctx context.Context, projectID any, data py.Dict) (py.Dict, error) {
 			}
 		}
 		repos, err := rows(tx, id)
-		result = py.NewDict("project_id", id, "repos", repos)
+		result = jsonval.NewDict("project_id", id, "repos", repos)
 		return err
 	})
 	return result, err

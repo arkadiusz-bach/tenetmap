@@ -8,15 +8,15 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
 	"github.com/arkadiusz-bach/tenetmap/internal/paritytest"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/settings"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 	"github.com/arkadiusz-bach/tenetmap/internal/team"
 )
 
-func call(ctx context.Context, fn string, a py.Dict) (any, error) {
+func call(ctx context.Context, fn string, a jsonval.Dict) (any, error) {
 	arg := a.Value
 	project, _ := arg("project_id").(string)
 	text := func(key string) string { s, _ := arg(key).(string); return s }
@@ -33,7 +33,7 @@ func call(ctx context.Context, fn string, a py.Dict) (any, error) {
 	case "project_settings.repos":
 		return settings.Repos(ctx, project)
 	case "project_settings.save":
-		data, _ := arg("data").(py.Dict)
+		data, _ := arg("data").(jsonval.Dict)
 		return settings.Save(ctx, arg("project_id"), data)
 	case "project_settings.forget":
 		return nil, settings.Forget(ctx, project)

@@ -11,8 +11,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -45,12 +45,12 @@ func wantError(t *testing.T, err error, kind apperr.Kind, text string) {
 	}
 }
 
-func document(t *testing.T, ctx context.Context) py.Dict {
+func document(t *testing.T, ctx context.Context) jsonval.Dict {
 	t.Helper()
 	return must(store.MapData(ctx, "orders"))(t)
 }
 
-func task(t *testing.T, ctx context.Context, id string) py.Dict {
+func task(t *testing.T, ctx context.Context, id string) jsonval.Dict {
 	t.Helper()
 	found := store.Item(store.Index(store.List(document(t, ctx), "tasks")), id)
 	if found == nil {
@@ -59,15 +59,15 @@ func task(t *testing.T, ctx context.Context, id string) py.Dict {
 	return found
 }
 
-func lastEvent(t *testing.T, ctx context.Context) py.Dict {
+func lastEvent(t *testing.T, ctx context.Context) jsonval.Dict {
 	t.Helper()
 	history := store.Dicts(store.List(document(t, ctx), "history"))
 	return history[len(history)-1]
 }
 
-func values(pairs ...any) py.Dict { return py.NewDict(pairs...) }
+func values(pairs ...any) jsonval.Dict { return jsonval.NewDict(pairs...) }
 
-func move(ctx context.Context, taskID, status string, duplicateOf any, feedback string) (py.Dict, error) {
+func move(ctx context.Context, taskID, status string, duplicateOf any, feedback string) (jsonval.Dict, error) {
 	return MoveTask(ctx, "orders", taskID, me, status, nil, feedback, duplicateOf, nil)
 }
 
@@ -77,7 +77,7 @@ func TestSetProjectOptionsKeepsOnlyWhatIsSet(t *testing.T) {
 	if got := ojson.DumpsCompact(settings); got != `{"wip":{},"wip_per_owner":null,"key":"SHOP","free_tasks":true,"triage":true}` {
 		t.Fatalf("settings: %s", got)
 	}
-	limits := must(SetBoard(ctx, "orders", me, py.NewDict("todo", int64(4)), int64(2)))(t)
+	limits := must(SetBoard(ctx, "orders", me, jsonval.NewDict("todo", int64(4)), int64(2)))(t)
 	if got := ojson.DumpsCompact(limits); got != `{"wip":{"todo":4},"wip_per_owner":2,"key":"SHOP","free_tasks":true,"triage":true}` {
 		t.Fatalf("saving the limits dropped the options: %s", got)
 	}
@@ -97,7 +97,7 @@ func TestSetProjectOptionsKeepsOnlyWhatIsSet(t *testing.T) {
 		t.Fatalf("null removes stale_hours, so the default applies again: %s", got)
 	}
 	for _, bad := range []struct {
-		values  py.Dict
+		values  jsonval.Dict
 		message string
 	}{
 		{values("key", "shop"), "A project key has 1 to 7 capital letters or digits and starts with a letter."},
@@ -119,12 +119,12 @@ func TestSetProjectOptionsKeepsOnlyWhatIsSet(t *testing.T) {
 
 func TestSetBoardOnAnOldDocumentWritesOnlyTheLimits(t *testing.T) {
 	ctx := openDemo(t)
-	must(SetBoard(ctx, "orders", me, py.NewDict("review", int64(3)), nil))(t)
+	must(SetBoard(ctx, "orders", me, jsonval.NewDict("review", int64(3)), nil))(t)
 	if got := ojson.DumpsCompact(document(t, ctx).Value("board")); got != `{"wip":{"review":3},"wip_per_owner":null}` {
 		t.Fatalf("stored board: %s", got)
 	}
 	for _, status := range store.TaskStatusOrder {
-		must(SetBoard(ctx, "orders", me, py.NewDict(status, int64(3)), nil))(t)
+		must(SetBoard(ctx, "orders", me, jsonval.NewDict(status, int64(3)), nil))(t)
 	}
 }
 
@@ -132,7 +132,7 @@ func TestBoardNumbersTasksWithTheProjectKeyAndNeverReusesAnID(t *testing.T) {
 	ctx := openDemo(t)
 	add := func(label string) string {
 		t.Helper()
-		return py.Str(must(AddTask(ctx, "orders", me, label, []any{"payment"}, nil, nil))(t).Value("id"))
+		return jsonval.Str(must(AddTask(ctx, "orders", me, label, []any{"payment"}, nil, nil))(t).Value("id"))
 	}
 	must(store.CreateTask(ctx, "orders", "T-7", "Made by an agent", "Codex", store.NewTask{Anchors: []any{"payment"}}))(t)
 	if id := add("First"); id != "ORD-8" {
@@ -152,7 +152,7 @@ func TestBoardNumbersTasksWithTheProjectKeyAndNeverReusesAnID(t *testing.T) {
 		t.Fatalf("going back to an old key never reuses ORD-8, got %s", id)
 	}
 	// Once the trash forgets a task, the history still names it.
-	changeDocument(t, ctx, func(data py.Dict) { data.Set("trash", []any{}) })
+	changeDocument(t, ctx, func(data jsonval.Dict) { data.Set("trash", []any{}) })
 	if id := add("Fifth"); id != "ORD-12" {
 		t.Fatalf("the history keeps the IDs taken, got %s", id)
 	}
@@ -162,7 +162,7 @@ func TestTheBoardNumbersFromItsCounterNotFromAgentIDs(t *testing.T) {
 	ctx := openDemo(t)
 	add := func(label string) string {
 		t.Helper()
-		return py.Str(must(AddTask(ctx, "orders", me, label, []any{"payment"}, nil, nil))(t).Value("id"))
+		return jsonval.Str(must(AddTask(ctx, "orders", me, label, []any{"payment"}, nil, nil))(t).Value("id"))
 	}
 	must(store.CreateTask(ctx, "orders", "gh-4521", "Mirror the issue", "Codex", store.NewTask{Anchors: []any{"payment"}}))(t)
 	if id := add("First"); id != "ORD-1" {
@@ -173,7 +173,7 @@ func TestTheBoardNumbersFromItsCounterNotFromAgentIDs(t *testing.T) {
 	}
 	// Deleting the newest numbered task never gives its number out again, even once nothing else names it.
 	must(DeleteTask(ctx, "orders", "ORD-2", me, nil))(t)
-	changeDocument(t, ctx, func(data py.Dict) {
+	changeDocument(t, ctx, func(data jsonval.Dict) {
 		data.Set("trash", []any{})
 		data.Set("history", []any{})
 	})
@@ -185,7 +185,7 @@ func TestTheBoardNumbersFromItsCounterNotFromAgentIDs(t *testing.T) {
 func TestTheBoardKeepsItsCounterThroughLimitsAndOptions(t *testing.T) {
 	ctx := openDemo(t)
 	must(AddTask(ctx, "orders", me, "First", []any{"payment"}, nil, nil))(t)
-	settings := must(SetBoard(ctx, "orders", me, py.NewDict("todo", int64(4)), nil))(t)
+	settings := must(SetBoard(ctx, "orders", me, jsonval.NewDict("todo", int64(4)), nil))(t)
 	if store.Has(settings, "last_number") {
 		t.Fatalf("the settings show the counter: %s", ojson.DumpsCompact(settings))
 	}
@@ -194,14 +194,14 @@ func TestTheBoardKeepsItsCounterThroughLimitsAndOptions(t *testing.T) {
 		`{"wip":{"todo":4},"wip_per_owner":null,"key":"SHOP","last_number":1}` {
 		t.Fatalf("stored board: %s", got)
 	}
-	if id := py.Str(must(AddTask(ctx, "orders", me, "Second", []any{"payment"}, nil, nil))(t).Value("id")); id != "SHOP-2" {
+	if id := jsonval.Str(must(AddTask(ctx, "orders", me, "Second", []any{"payment"}, nil, nil))(t).Value("id")); id != "SHOP-2" {
 		t.Fatalf("the key changed and the count goes on, got %s", id)
 	}
 }
 
-func changeDocument(t *testing.T, ctx context.Context, fn func(data py.Dict)) {
+func changeDocument(t *testing.T, ctx context.Context, fn func(data jsonval.Dict)) {
 	t.Helper()
-	err := write(ctx, "orders", func(tx *store.Tx, data py.Dict) error {
+	err := write(ctx, "orders", func(tx *store.Tx, data jsonval.Dict) error {
 		fn(data)
 		return store.Save(tx, data)
 	})
@@ -228,7 +228,7 @@ func TestAddTaskStartsInTheChosenStatus(t *testing.T) {
 func TestMoveIntoCanceledAndBack(t *testing.T) {
 	ctx := openDemo(t)
 	canceled := must(move(ctx, "t-retry", "canceled", "t-auth", "Already handled by the authorization."))(t)
-	if canceled.Value("status") != "canceled" || canceled.Value("canceled_by") != me || !py.Truthy(canceled.Value("canceled_at")) ||
+	if canceled.Value("status") != "canceled" || canceled.Value("canceled_by") != me || !jsonval.Truthy(canceled.Value("canceled_at")) ||
 		canceled.Value("duplicate_of") != "t-auth" {
 		t.Fatalf("a canceled task: %s", ojson.DumpsCompact(canceled))
 	}
@@ -452,7 +452,7 @@ func TestTheOwnerClosesAnOpenTaskInAnyStateWithAResultOfTheirOwn(t *testing.T) {
 	ctx := openDemo(t)
 	closed := must(CloseTask(ctx, "orders", "t-retry", me, "  Done outside MCP: commit abc123.  ", nil))(t)
 	if closed.Value("status") != "done" || closed.Value("result") != "Done outside MCP: commit abc123." ||
-		closed.Value("accepted_by") != me || !py.Truthy(closed.Value("accepted_at")) || closed.Value("closed_by_owner") != true {
+		closed.Value("accepted_by") != me || !jsonval.Truthy(closed.Value("accepted_at")) || closed.Value("closed_by_owner") != true {
 		t.Fatalf("a task without an assignee closed by the owner: %s", ojson.DumpsCompact(closed))
 	}
 	event := lastEvent(t, ctx)

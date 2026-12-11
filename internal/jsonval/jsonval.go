@@ -1,8 +1,8 @@
-// Package py gives Go code the semantics of the Python values the server used to keep its data in: JSON
-// values (nil, bool, int64, float64, string, []any, *ojson.Object) compared, tested and printed the way
-// Python compares, tests and prints them. The map, drafts and tasks are stored as JSON documents whose
-// fields change between versions, so the server works on these values rather than on fixed structs.
-package py
+// Package jsonval gives the server its JSON values (nil, bool, int64, float64, string, []any, *ojson.Object),
+// compared, tested and printed the way the Python server did until 2026-12-05, so stored data and answers stayed
+// the same. The map, drafts and tasks are stored as JSON documents whose fields change between versions, so the
+// server works on these values rather than on fixed structs.
+package jsonval
 
 import (
 	"encoding/json"

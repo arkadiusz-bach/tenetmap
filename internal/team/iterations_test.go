@@ -15,8 +15,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 	"github.com/arkadiusz-bach/tenetmap/internal/store"
 )
 
@@ -37,7 +37,7 @@ func iterations(t *testing.T, ctx context.Context, days ...string) []string {
 	var ids []string
 	for i := 0; i+1 < len(days); i += 2 {
 		cycle := must(SaveCycle(ctx, "orders", me, values("start", days[i], "end", days[i+1])))(t)
-		ids = append(ids, py.Str(cycle.Value("id")))
+		ids = append(ids, jsonval.Str(cycle.Value("id")))
 	}
 	return ids
 }
@@ -51,7 +51,7 @@ func inIteration(t *testing.T, ctx context.Context, cycleID any, taskIDs ...stri
 }
 
 // storedCycle is the iteration with this ID as the project document holds it.
-func storedCycle(t *testing.T, ctx context.Context, id string) py.Dict {
+func storedCycle(t *testing.T, ctx context.Context, id string) jsonval.Dict {
 	t.Helper()
 	cycles := store.Dicts(store.List(document(t, ctx), "cycles"))
 	at := indexOf(cycles, id)
@@ -62,9 +62,9 @@ func storedCycle(t *testing.T, ctx context.Context, id string) py.Dict {
 }
 
 // closedAt is when a completed iteration was completed, checked to be a stored time.
-func closedAt(t *testing.T, cycle py.Dict) string {
+func closedAt(t *testing.T, cycle jsonval.Dict) string {
 	t.Helper()
-	closed, _ := cycle.Value("closed").(py.Dict)
+	closed, _ := cycle.Value("closed").(jsonval.Dict)
 	at := store.Str(closed, "at")
 	if !storedTime.MatchString(at) {
 		t.Fatalf("the closed record of iteration %v: %s", cycle.Value("number"), ojson.DumpsCompact(closed))
@@ -97,7 +97,7 @@ func carryEvent(actor, at, from string, to any) string {
 }
 
 // saveProject stores a project document as it is, past the checks of the operations.
-func saveProject(t *testing.T, ctx context.Context, project py.Dict) {
+func saveProject(t *testing.T, ctx context.Context, project jsonval.Dict) {
 	t.Helper()
 	if err := store.Transaction(ctx, true, func(tx *store.Tx) error { return store.Save(tx, project) }); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func saveProject(t *testing.T, ctx context.Context, project py.Dict) {
 }
 
 // latestUpdates are the newest status updates of the demo project, the newest last.
-func latestUpdates(t *testing.T, ctx context.Context, count int) []py.Dict {
+func latestUpdates(t *testing.T, ctx context.Context, count int) []jsonval.Dict {
 	t.Helper()
 	updates := store.Dicts(store.List(document(t, ctx), "updates"))
 	if len(updates) < count {
@@ -125,7 +125,7 @@ func TestCompletingAnIterationCarriesItsUnfinishedTasksIntoTheNextOne(t *testing
 	// Iteration 2 holds two done tasks (8 and 5 points), a canceled one and two unfinished ones; t-ship is in 3.
 	inIteration(t, ctx, id2, "t-retry", "t-auth", "t-copy", "t-cart")
 	inIteration(t, ctx, id3, "t-ship")
-	dropped := py.Str(must(AddTask(ctx, "orders", me, "Old idea", []any{"cart"}, nil, values("cycle", id2)))(t).Value("id"))
+	dropped := jsonval.Str(must(AddTask(ctx, "orders", me, "Old idea", []any{"cart"}, nil, values("cycle", id2)))(t).Value("id"))
 	must(move(ctx, dropped, "canceled", nil, ""))(t)
 	must(move(ctx, "t-copy", "done", nil, ""))(t) // the owner accepts its result
 	before := document(t, ctx)
@@ -203,14 +203,14 @@ func TestTheOwnerChoosesWhereTheUnfinishedTasksGo(t *testing.T) {
 	if got := carriedOver(t, ctx, "t-retry"); len(got) != 1 || got[0] != carryEvent(me, closedAt(t, storedCycle(t, ctx, id2)), id2, nil) {
 		t.Fatalf("the carry-over out of any iteration: %v", got)
 	}
-	if got := ojson.DumpsCompact(storedCycle(t, ctx, id2).Value("closed").(py.Dict).Value("carried")); got !=
+	if got := ojson.DumpsCompact(storedCycle(t, ctx, id2).Value("closed").(jsonval.Dict).Value("carried")); got !=
 		`[{"task":"t-retry","to":null},{"task":"t-auth","to":"`+id3+`"},{"task":"t-ship","to":null}]` {
 		t.Fatalf("carried: %s", got)
 	}
-	update := second.Value("update").(py.Dict)
+	update := second.Value("update").(jsonval.Dict)
 	if update.Value("health") != "off_track" || update.Value("text") !=
 		"Iteration 2 completed: 0 done, 3 carried over — 1 to Iteration 3, 2 left without an iteration." ||
-		ojson.DumpsCompact(update.Value("iteration").(py.Dict).Value("to")) !=
+		ojson.DumpsCompact(update.Value("iteration").(jsonval.Dict).Value("to")) !=
 			`[{"cycle":"`+id3+`","count":1},{"cycle":null,"count":2}]` {
 		t.Fatalf("the summary of moves to several places: %s", ojson.DumpsCompact(update))
 	}
@@ -220,7 +220,7 @@ func TestTheOwnerChoosesWhereTheUnfinishedTasksGo(t *testing.T) {
 	if got := ojson.DumpsCompact(first.Value("moved")); got != `["t-copy"]` || task(t, ctx, "t-copy").Value("cycle") != id3 {
 		t.Fatalf("the default destination skips a completed iteration: %s", got)
 	}
-	if update := first.Value("update").(py.Dict); update.Value("health") != "at_risk" ||
+	if update := first.Value("update").(jsonval.Dict); update.Value("health") != "at_risk" ||
 		update.Value("text") != "Iteration 1 completed: 1 done, 1 carried over to Iteration 3." {
 		t.Fatalf("half of the work carried over: %s", ojson.DumpsCompact(update))
 	}
@@ -229,7 +229,7 @@ func TestTheOwnerChoosesWhereTheUnfinishedTasksGo(t *testing.T) {
 	must(DeleteCycle(ctx, "orders", me, id4))(t)
 	fixToday(t, "2026-12-27")
 	third := must(CompleteCycle(ctx, "orders", me, values("cycle_id", id3)))(t)
-	if update := third.Value("update").(py.Dict); update.Value("health") != "off_track" ||
+	if update := third.Value("update").(jsonval.Dict); update.Value("health") != "off_track" ||
 		update.Value("text") != "Iteration 3 completed: 0 done, 2 left without an iteration." {
 		t.Fatalf("no next iteration: %s", ojson.DumpsCompact(update))
 	}
@@ -244,10 +244,10 @@ func TestTheOwnerChoosesWhereTheUnfinishedTasksGo(t *testing.T) {
 	inIteration(t, ctx, fifth, "t-cart")
 	fixToday(t, "2027-01-31")
 	last := must(CompleteCycle(ctx, "orders", me, values("cycle_id", fifth)))(t)
-	if update := last.Value("update").(py.Dict); update.Value("health") != "on_track" ||
+	if update := last.Value("update").(jsonval.Dict); update.Value("health") != "on_track" ||
 		update.Value("text") != "Iteration 5 completed: 1 done, nothing carried over." ||
 		ojson.DumpsCompact(last.Value("moved")) != `[]` ||
-		ojson.DumpsCompact(storedCycle(t, ctx, fifth).Value("closed").(py.Dict).Value("carried")) != `[]` {
+		ojson.DumpsCompact(storedCycle(t, ctx, fifth).Value("closed").(jsonval.Dict).Value("carried")) != `[]` {
 		t.Fatalf("nothing carried: %s", ojson.DumpsCompact(last))
 	}
 }
@@ -267,7 +267,7 @@ func TestCompletingRefusesWhatCannotBeDone(t *testing.T) {
 	itself := "An iteration carries its unfinished tasks to another iteration or leaves them without an iteration."
 	badID := "An ID needs 1–120 ASCII letters, digits or the characters . _ : -."
 	for _, c := range []struct {
-		values py.Dict
+		values jsonval.Dict
 		kind   apperr.Kind
 		text   string
 	}{
@@ -304,8 +304,8 @@ func TestTheSummaryNamesTheIterationsInOrderAndTheTasksLeftWithoutOneLast(t *tes
 	if got := ojson.DumpsCompact(result.Value("moved")); got != `["t-retry","t-auth","t-ship"]` {
 		t.Fatalf("moved: %s", got)
 	}
-	update := result.Value("update").(py.Dict)
-	if got := ojson.DumpsCompact(update.Value("iteration").(py.Dict).Value("to")); got != `[{"cycle":"`+ids[1]+
+	update := result.Value("update").(jsonval.Dict)
+	if got := ojson.DumpsCompact(update.Value("iteration").(jsonval.Dict).Value("to")); got != `[{"cycle":"`+ids[1]+
 		`","count":1},{"cycle":"`+ids[2]+`","count":1},{"cycle":null,"count":1}]` {
 		t.Fatalf("to: %s", got)
 	}
@@ -330,7 +330,7 @@ func TestASummaryLeavesOutTheDestinationsWhenTheyWouldNotFit(t *testing.T) {
 		"canceled", int64(1), "carried", int64(len(to)), "to", to, "auto", false)
 	got := closeText(context.Background(), record, func(id string) int64 { return numbers[id] })
 	if want := "Iteration 2 completed: 7 done (29 points), 1 canceled, 13 carried over."; got != want {
-		t.Fatalf("got %q (%d characters)", got, py.Len(got))
+		t.Fatalf("got %q (%d characters)", got, jsonval.Len(got))
 	}
 	// Two destinations fit.
 	record.Set("carried", int64(2)).Set("to", to[len(to)-2:])
@@ -487,7 +487,7 @@ func TestTheServerCompletesTheOldestIterationFirstWhateverOrderTheyWerePlannedIn
 		got[1] != carryEvent(me, at2, later, begun) {
 		t.Fatalf("the steps of t-retry: %v", got)
 	}
-	if got := ojson.DumpsCompact(storedCycle(t, ctx, later).Value("closed").(py.Dict).Value("carried")); got !=
+	if got := ojson.DumpsCompact(storedCycle(t, ctx, later).Value("closed").(jsonval.Dict).Value("carried")); got !=
 		`[{"task":"t-retry","to":"`+begun+`"}]` {
 		t.Fatalf("iteration 1 carried %s", got)
 	}
@@ -564,7 +564,7 @@ func TestATaskWindowOpenBeforeTheCloseCannotUndoTheCarryOver(t *testing.T) {
 	ids := iterations(t, ctx, "2026-11-30", "2026-12-13", "2026-12-14", "2026-12-27")
 	inIteration(t, ctx, ids[0], "t-retry")
 	const opened = "2026-12-12T09:00:00.000+00:00" // the version of the task the window shows
-	changeDocument(t, ctx, func(data py.Dict) {
+	changeDocument(t, ctx, func(data jsonval.Dict) {
 		store.Item(store.Index(store.List(data, "tasks")), "t-retry").Set("updated_at", opened)
 	})
 	fixToday(t, "2026-12-13")

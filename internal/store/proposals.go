@@ -8,8 +8,8 @@ import (
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
+	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
 	"github.com/arkadiusz-bach/tenetmap/internal/ojson"
-	"github.com/arkadiusz-bach/tenetmap/internal/py"
 )
 
 // UUIDHex is uuid.uuid4().hex: 32 random hex digits.
@@ -36,10 +36,10 @@ func sqlArg(v any) any {
 		}
 		return int64(0)
 	}
-	return py.Str(v)
+	return jsonval.Str(v)
 }
 
-func proposalTx(tx *Tx, key any, version any) (py.Dict, error) {
+func proposalTx(tx *Tx, key any, version any) (jsonval.Dict, error) {
 	ctx := tx.Ctx
 	id, err := ID(ctx, key)
 	if err != nil {
@@ -80,7 +80,7 @@ func proposalTx(tx *Tx, key any, version any) (py.Dict, error) {
 		data.Set("review", decision)
 		data.Set("feedback", decision.Value("feedback"))
 	}
-	if py.Equal(number, row.Value("version")) {
+	if jsonval.Equal(number, row.Value("version")) {
 		data.Set("status", row.Value("status"))
 		data.Set("feedback", row.Value("feedback"))
 		data.Set("updated_at", row.Value("updated"))
@@ -92,14 +92,14 @@ func proposalTx(tx *Tx, key any, version any) (py.Dict, error) {
 }
 
 // movementReviewBase recovers the diagram an older move proposal was drawn on, including its unchanged parents.
-func movementReviewBase(tx *Tx, item py.Dict) (py.Dict, error) {
+func movementReviewBase(tx *Tx, item jsonval.Dict) (jsonval.Dict, error) {
 	moved := false
 	for _, change := range Dicts(List(item, "changes")) {
-		before, _ := change.Value("before").(py.Dict)
-		after, _ := change.Value("after").(py.Dict)
-		if change.Value("kind") == "node" && py.Truthy(before) && py.Truthy(after) {
+		before, _ := change.Value("before").(jsonval.Dict)
+		after, _ := change.Value("after").(jsonval.Dict)
+		if change.Value("kind") == "node" && jsonval.Truthy(before) && jsonval.Truthy(after) {
 			for _, key := range []string{"x", "y", "parent"} {
-				if !py.Equal(before.Value(key), after.Value(key)) {
+				if !jsonval.Equal(before.Value(key), after.Value(key)) {
 					moved = true
 				}
 			}
@@ -115,13 +115,13 @@ func movementReviewBase(tx *Tx, item py.Dict) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	revision := py.IntOr(project.Value("revision"), 0)
+	revision := jsonval.IntOr(project.Value("revision"), 0)
 	target := item.Value("base_revision")
 	status := item.Value("status")
-	if py.Equal(revision, target) && (status == "pending" || status == "changes_requested") {
+	if jsonval.Equal(revision, target) && (status == "pending" || status == "changes_requested") {
 		return nil, nil
 	}
-	targetNumber, _ := py.Number(target)
+	targetNumber, _ := jsonval.Number(target)
 	tables := map[string]*ojson.Object{}
 	for _, k := range Kinds {
 		tables[k.Field] = Index(List(project, k.Field))
@@ -135,7 +135,7 @@ func movementReviewBase(tx *Tx, item py.Dict) (py.Dict, error) {
 		if event.Value("event") != "approved" {
 			continue
 		}
-		if !py.Equal(event.Value("revision"), revision) || !Has(event, "changes") {
+		if !jsonval.Equal(event.Value("revision"), revision) || !Has(event, "changes") {
 			return nil, nil
 		}
 		changes := Dicts(List(event, "changes"))
@@ -150,7 +150,7 @@ func movementReviewBase(tx *Tx, item py.Dict) (py.Dict, error) {
 		}
 		revision--
 	}
-	if !py.Equal(revision, target) {
+	if !jsonval.Equal(revision, target) {
 		return nil, nil
 	}
 	result := blank(Str(project, "id"), Str(project, "name"))
@@ -164,8 +164,8 @@ func movementReviewBase(tx *Tx, item py.Dict) (py.Dict, error) {
 
 // Proposal reads a draft, the current version or the given one. includeDiagram adds the map an older move
 // proposal was drawn on.
-func Proposal(ctx context.Context, id any, version any, includeDiagram bool) (py.Dict, error) {
-	var item py.Dict
+func Proposal(ctx context.Context, id any, version any, includeDiagram bool) (jsonval.Dict, error) {
+	var item jsonval.Dict
 	err := Transaction(ctx, false, func(tx *Tx) error {
 		var err error
 		if item, err = proposalTx(tx, id, version); err != nil {
@@ -215,11 +215,11 @@ func Proposals(ctx context.Context, projectID any) ([]any, error) {
 	return out, err
 }
 
-func checkVersion(ctx context.Context, old py.Dict, version any) error {
+func checkVersion(ctx context.Context, old jsonval.Dict, version any) error {
 	if _, err := Revision(ctx, version); err != nil {
 		return err
 	}
-	if !py.Equal(version, old.Value("version")) {
+	if !jsonval.Equal(version, old.Value("version")) {
 		return conflict(ctx, "A newer version of the draft exists. Open the current comparison.")
 	}
 	if s, _ := old.Value("status").(string); FinalStates[s] {
@@ -229,7 +229,7 @@ func checkVersion(ctx context.Context, old py.Dict, version any) error {
 }
 
 // base is the project a draft applies to, or a blank one for a draft that creates the project.
-func base(tx *Tx, key, name any) (py.Dict, error) {
+func base(tx *Tx, key, name any) (jsonval.Dict, error) {
 	id, err := ID(tx.Ctx, key)
 	if err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func base(tx *Tx, key, name any) (py.Dict, error) {
 	if err == nil || !apperr.Is(err, apperr.NotFound) {
 		return project, err
 	}
-	if !py.Truthy(name) {
+	if !jsonval.Truthy(name) {
 		return nil, err
 	}
 	text, terr := Text(tx.Ctx, name, "project_name", true)
@@ -249,7 +249,7 @@ func base(tx *Tx, key, name any) (py.Dict, error) {
 }
 
 // @logic fn storeVersion partial
-func storeVersion(tx *Tx, item py.Dict) (py.Dict, error) {
+func storeVersion(tx *Tx, item jsonval.Dict) (jsonval.Dict, error) {
 	// @logic act "INSERT versions" s=7
 	if _, err := tx.Exec("INSERT INTO versions VALUES(?,?,?)", item.Value("id"), sqlArg(item.Value("version")), JSON(item)); err != nil {
 		return nil, err
@@ -275,9 +275,9 @@ type ProposeArgs struct {
 	// Build writes the operations of the draft from the map as it is inside the transaction, and returns fields to
 	// keep with the version beside them. With it the draft stands on the current revision whatever baseRevision
 	// says: the builder itself refuses what the map moved under (ProposeUnitChange).
-	Build func(data py.Dict) (operations []any, fields py.Dict, err error)
+	Build func(data jsonval.Dict) (operations []any, fields jsonval.Dict, err error)
 	// Fields are kept with the version beside the operations, as those Build returns (e.g. task_id, logic_source).
-	Fields py.Dict
+	Fields jsonval.Dict
 	// Refresh revises a draft whoever wrote it: the logic of the same code read again (logic_generate, and the
 	// server after a push), which belongs to its branch rather than to the one who generated it first.
 	Refresh bool
@@ -303,7 +303,7 @@ func draftTitle(ctx context.Context, value any) (string, error) {
 	}
 	s, ok := value.(string)
 	s = strings.TrimSpace(s)
-	if !ok || strings.ContainsAny(s, "\r\n") || py.Len(s) > TitleMax {
+	if !ok || strings.ContainsAny(s, "\r\n") || jsonval.Len(s) > TitleMax {
 		return "", invalid(ctx, "The title of a draft is one line of at most {limit} characters.", i18n.P{"limit": TitleMax})
 	}
 	return s, nil
@@ -311,7 +311,7 @@ func draftTitle(ctx context.Context, value any) (string, error) {
 
 // Propose stores a draft for review.
 // @logic fn Propose partial
-func Propose(ctx context.Context, projectID, baseRevision, operations, author, reason any, opts ProposeArgs) (py.Dict, error) {
+func Propose(ctx context.Context, projectID, baseRevision, operations, author, reason any, opts ProposeArgs) (jsonval.Dict, error) {
 	// @logic act "Rewizja bazowa" only=szkic
 	baseNumber, err := Revision(ctx, baseRevision)
 	if err != nil {
@@ -327,12 +327,12 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 	if err != nil {
 		return nil, err
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	// @logic tx "transakcja zapisu (BEGIN IMMEDIATE)"
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		number := int64(1)
 		projectName := opts.ProjectName
-		var previous py.Dict
+		var previous jsonval.Dict
 		if opts.ProposalID != nil {
 			old, err := proposalTx(tx, opts.ProposalID, nil)
 			previous = old
@@ -342,31 +342,31 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			if err := checkVersion(ctx, old, opts.ExpectedVersion); err != nil {
 				return err
 			}
-			own := py.Equal(old.Value("author"), author) || (opts.UI && fromUI(old)) || opts.Refresh
-			if !own || !py.Equal(old.Value("project_id"), projectID) {
+			own := jsonval.Equal(old.Value("author"), author) || (opts.UI && fromUI(old)) || opts.Refresh
+			if !own || !jsonval.Equal(old.Value("project_id"), projectID) {
 				return forbidden(ctx, "Only its author can revise a draft, in the same project.")
 			}
 			projectName = old.Value("project_name")
-			number = py.IntOr(old.Value("version"), 0) + 1
+			number = jsonval.IntOr(old.Value("version"), 0) + 1
 		}
 		// @logic act "Wczytaj mapę" s=5 only=szkic
 		data, err := base(tx, projectID, projectName)
 		if err != nil {
 			return err
 		}
-		var fields py.Dict
+		var fields jsonval.Dict
 		if opts.Build != nil {
 			built, more, err := opts.Build(data)
 			if err != nil {
 				return err
 			}
 			operations, fields, baseRevision = built, more, data.Value("revision")
-		} else if !py.Equal(data.Value("revision"), baseNumber) { // @logic if "mapa nowsza niż base_revision?" v="Mapa nowsza" only=szkic
+		} else if !jsonval.Equal(data.Value("revision"), baseNumber) { // @logic if "mapa nowsza niż base_revision?" v="Mapa nowsza" only=szkic
 			// @logic end err "conflict: mapa jest już na nowszej rewizji" s=25,26
 			return conflict(ctx, "The map is already at revision {revision}. Get the current map and compare the changes.",
 				i18n.P{"revision": data.Value("revision")})
 		}
-		task, err := draftTask(ctx, data, py.IntOr(data.Value("revision"), 0), opts, previous)
+		task, err := draftTask(ctx, data, jsonval.IntOr(data.Value("revision"), 0), opts, previous)
 		if err != nil {
 			return err
 		}
@@ -376,10 +376,10 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 			return err
 		}
 		id := opts.ProposalID
-		if !py.Truthy(id) {
+		if !jsonval.Truthy(id) {
 			id = UUIDHex() // @logic act "Nowy id szkicu" only=szkic
 		}
-		item := py.NewDict("id", id, "project_id", projectID, "project_name", data.Value("name"),
+		item := jsonval.NewDict("id", id, "project_id", projectID, "project_name", data.Value("name"),
 			"base_revision", baseRevision, "version", number, "author", author, "reason", reason,
 			"operations", operations, "changes", changes, "rule_changes", ruleChanges, "feedback", "",
 			"created_at", Now())
@@ -392,7 +392,7 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 		if title != "" {
 			item.Set("title", title)
 		}
-		for _, more := range []py.Dict{opts.Fields, fields} {
+		for _, more := range []jsonval.Dict{opts.Fields, fields} {
 			if more != nil {
 				for _, k := range more.Keys() {
 					item.Set(k, more.Value(k))
@@ -412,21 +412,21 @@ func Propose(ctx context.Context, projectID, baseRevision, operations, author, r
 
 // TaskLogic is whether a draft is a task's logic generated from a branch (logic_generate with task_id), which is
 // approved for the merge and decided in the task's window: the plan takes logic only from main's code.
-func TaskLogic(item py.Dict) bool {
-	return item.Value("logic_source") != nil && py.Truthy(item.Value("task_id"))
+func TaskLogic(item jsonval.Dict) bool {
+	return item.Value("logic_source") != nil && jsonval.Truthy(item.Value("task_id"))
 }
 
 // draftTask is the task a draft belongs to: the one given (TaskID, or task_id among the fields), else the task of
 // the version before. With NeedTask a draft of an existing project without one is refused.
-func draftTask(ctx context.Context, data py.Dict, base int64, opts ProposeArgs, previous py.Dict) (any, error) {
+func draftTask(ctx context.Context, data jsonval.Dict, base int64, opts ProposeArgs, previous jsonval.Dict) (any, error) {
 	given := opts.TaskID
-	if !py.Truthy(given) && opts.Fields != nil {
+	if !jsonval.Truthy(given) && opts.Fields != nil {
 		given = opts.Fields.Value("task_id")
 	}
-	if !py.Truthy(given) && previous != nil {
+	if !jsonval.Truthy(given) && previous != nil {
 		given = previous.Value("task_id")
 	}
-	if !py.Truthy(given) {
+	if !jsonval.Truthy(given) {
 		if !opts.NeedTask || base == 0 {
 			return nil, nil
 		}
@@ -437,19 +437,19 @@ func draftTask(ctx context.Context, data py.Dict, base int64, opts ProposeArgs, 
 	if err != nil {
 		return nil, err
 	}
-	if py.Truthy(task.Value("deleted_at")) || TaskClosed(task.Value("status")) {
+	if jsonval.Truthy(task.Value("deleted_at")) || TaskClosed(task.Value("status")) {
 		return nil, invalid(ctx, "Task {id} is closed: a draft belongs to an open task.", i18n.P{"id": task.Value("id")})
 	}
 	return task.Value("id"), nil
 }
 
 // fromUI tells a draft from the local map editor, including drafts saved before drafts recorded a source.
-func fromUI(item py.Dict) bool {
+func fromUI(item jsonval.Dict) bool {
 	author := item.Value("author")
 	return item.Value("source") == "ui" || author == LocalReviewer || author == FormerLocalReviewer
 }
 
-func applyWithImpact(ctx context.Context, data py.Dict, operations any) ([]any, []any, error) {
+func applyWithImpact(ctx context.Context, data jsonval.Dict, operations any) ([]any, []any, error) {
 	beforeNodes, beforeEdges := Copy(List(data, "nodes")).([]any), Copy(List(data, "edges")).([]any)
 	changes, err := Apply(ctx, data, operations)
 	if err != nil {
@@ -459,8 +459,8 @@ func applyWithImpact(ctx context.Context, data py.Dict, operations any) ([]any, 
 }
 
 // History appends an event to the project history.
-func History(data py.Dict, event string, actor any, fields ...any) {
-	entry := py.NewDict("event", event, "actor", actor, "time", Now(), "revision", data.Value("revision"))
+func History(data jsonval.Dict, event string, actor any, fields ...any) {
+	entry := jsonval.NewDict("event", event, "actor", actor, "time", Now(), "revision", data.Value("revision"))
 	for i := 0; i+1 < len(fields); i += 2 {
 		entry.Set(fields[i].(string), fields[i+1])
 	}
@@ -472,7 +472,7 @@ func History(data py.Dict, event string, actor any, fields ...any) {
 // confirmRules: the reviewer explicitly accepted that this version changes binding assumptions. The browser API
 // passes the reviewer's checkbox; approving such a version without it is refused.
 // @logic fn Decide partial
-func Decide(ctx context.Context, id, version, action, reviewer, feedback any, confirmRules bool) (py.Dict, error) {
+func Decide(ctx context.Context, id, version, action, reviewer, feedback any, confirmRules bool) (jsonval.Dict, error) {
 	if _, err := Text(ctx, reviewer, "reviewer", true); err != nil {
 		return nil, err
 	}
@@ -484,7 +484,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			return nil, err
 		}
 	}
-	var result py.Dict
+	var result jsonval.Dict
 	// @logic tx "transakcja zapisu"
 	err := Transaction(ctx, true, func(tx *Tx) error {
 		// @logic act "Wczytaj szkic i sprawdź wersję" s=17
@@ -496,14 +496,14 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			return err
 		}
 		key := Str(item, "id")
-		number, _ := py.Int(version)
+		number, _ := jsonval.Int(version)
 		if action == "rebase" {
 			// Never reinterpret a new project proposal against another project with the same ID.
 			data, err := base(tx, item.Value("project_id"), item.Value("project_name"))
 			if err != nil {
 				return err
 			}
-			if py.Equal(item.Value("base_revision"), int64(0)) && !py.Equal(data.Value("revision"), int64(0)) {
+			if jsonval.Equal(item.Value("base_revision"), int64(0)) && !jsonval.Equal(data.Value("revision"), int64(0)) {
 				return conflict(ctx, "The ID of the new map is already taken. Create the draft with another ID.")
 			}
 			if item.Value("status") != "pending" {
@@ -513,15 +513,15 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 			// it is now, so it keeps what others changed in the same elements' neighbours; an element that changed
 			// under it since its base is refused, and its author sends a new version.
 			if unitOps, has := item.Get("unit_operations"); has && unitOps != nil {
-				ops, _, _, err := unitChangeOperations(ctx, data, unitOps, py.IntOr(item.Value("base_revision"), 0))
+				ops, _, _, err := unitChangeOperations(ctx, data, unitOps, jsonval.IntOr(item.Value("base_revision"), 0))
 				if err != nil {
 					return err
 				}
 				item.Set("operations", ops)
-			} else if !py.Equal(item.Value("base_revision"), data.Value("revision")) {
+			} else if !jsonval.Equal(item.Value("base_revision"), data.Value("revision")) {
 				// a draft of the whole model: an element changed since its base keeps its newer state and is named as
 				// a conflict, never overwritten by the refresh (TEN-103)
-				ops, conflicts := withoutNewer(data, anyList(item.Value("operations")), py.IntOr(item.Value("base_revision"), 0))
+				ops, conflicts := withoutNewer(data, anyList(item.Value("operations")), jsonval.IntOr(item.Value("base_revision"), 0))
 				if ops == nil {
 					ops = []any{}
 				}
@@ -575,7 +575,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 					return err
 				}
 				// @logic if "mapa zmieniła się od base_revision?" v="Mapa zmieniona"
-				if !py.Equal(data.Value("revision"), item.Value("base_revision")) {
+				if !jsonval.Equal(data.Value("revision"), item.Value("base_revision")) {
 					// @logic end err "conflict: mapa się zmieniła, odśwież porównanie" s=29,30
 					return conflict(ctx, "The System has changed since the draft. Refresh the comparison before you approve.")
 				}
@@ -584,15 +584,15 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 				if err != nil {
 					return err
 				}
-				if !py.Equal(changes, item.Value("changes")) {
+				if !jsonval.Equal(changes, item.Value("changes")) {
 					return conflict(ctx, "Related data has changed. Refresh the comparison before you approve.")
 				}
-				next := py.IntOr(data.Value("revision"), 0) + 1
+				next := jsonval.IntOr(data.Value("revision"), 0) + 1
 				data.Set("revision", next) // @logic act "Rewizja + 1"
 				revision = next
 				summary := make([]any, 0, len(ruleChanges))
 				for _, c := range Dicts(ruleChanges) {
-					summary = append(summary, py.NewDict("id", c.Value("id"), "label", c.Value("label"),
+					summary = append(summary, jsonval.NewDict("id", c.Value("id"), "label", c.Value("label"),
 						"scope", c.Value("scope"), "action", c.Value("action")))
 				}
 				// @logic act "Historia: approved"
@@ -621,7 +621,7 @@ func Decide(ctx context.Context, id, version, action, reviewer, feedback any, co
 }
 
 // elementAssumptions are the assumptions written on an element and the last revision that changed them.
-func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
+func elementAssumptions(data jsonval.Dict, key string, item jsonval.Dict) jsonval.Dict {
 	var version any = int64(1)
 	rules := getOr(item, "assumptions", []any{})
 	for _, event := range Dicts(List(data, "history")) {
@@ -631,12 +631,12 @@ func elementAssumptions(data py.Dict, key string, item py.Dict) py.Dict {
 			}
 		}
 	}
-	return py.NewDict("revision", version, "values", rules)
+	return jsonval.NewDict("revision", version, "values", rules)
 }
 
 // ElementContext is an element of the map with its neighbourhood: its groups, the elements it connects to, its
 // assumptions and the tasks pinned to it.
-func ElementContext(ctx context.Context, projectID string, elementID any) (py.Dict, error) {
+func ElementContext(ctx context.Context, projectID string, elementID any) (jsonval.Dict, error) {
 	data, err := MapData(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -661,12 +661,12 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 		return nil, notFound(ctx, "Element {id} not found.", i18n.P{"id": given})
 	}
 	var connected, neighbors []any
-	var groupNodes []py.Dict
+	var groupNodes []jsonval.Dict
 	if kind == "edge" {
 		connected = []any{item}
 		source, target := Item(nodes, Str(item, "source")), Item(nodes, Str(item, "target"))
 		neighbors = []any{source, target}
-		groupNodes = []py.Dict{source, target}
+		groupNodes = []jsonval.Dict{source, target}
 	} else {
 		connected = []any{}
 		var adjacent []string
@@ -685,11 +685,11 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 		for _, n := range unique(adjacent) {
 			neighbors = append(neighbors, Item(nodes, n))
 		}
-		groupNodes = []py.Dict{item}
+		groupNodes = []jsonval.Dict{item}
 	}
 	paths := ojson.NewObject()
 	for _, node := range groupNodes {
-		paths.Set(Str(node, "id"), py.Strings(ancestors(nodes, Str(node, "id"))))
+		paths.Set(Str(node, "id"), jsonval.Strings(ancestors(nodes, Str(node, "id"))))
 	}
 	tasks := []any{}
 	for _, task := range Dicts(List(data, "tasks")) {
@@ -700,7 +700,7 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 			}
 		}
 	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "kind", kind, "element", item,
+	return jsonval.NewDict("project_id", projectID, "revision", data.Value("revision"), "kind", kind, "element", item,
 		"group_paths", paths, "neighbors", neighbors, "edges", connected,
 		"assumptions", elementAssumptions(data, key, item), "project_assumptions", data.Value("project_assumptions"),
 		"tasks", tasks), nil
@@ -710,8 +710,8 @@ func ElementContext(ctx context.Context, projectID string, elementID any) (py.Di
 func ancestors(nodes *ojson.Object, key string) []string {
 	var path []string
 	parent := Get(Item(nodes, key), "parent")
-	for py.Truthy(parent) {
-		p := py.Str(parent)
+	for jsonval.Truthy(parent) {
+		p := jsonval.Str(parent)
 		path = append(path, p)
 		parent = Get(Item(nodes, p), "parent")
 	}
@@ -724,18 +724,18 @@ func ancestors(nodes *ojson.Object, key string) []string {
 // WaitingTaskDrafts are the drafts of a task that still wait for a decision (pending or with changes asked), read in
 // the transaction that is about to close the task: a task with a change of its diagrams waiting is not closed nor its
 // result accepted until that change is approved or rejected (TEN-72).
-func WaitingTaskDrafts(tx *Tx, projectID string, taskID any) ([]py.Dict, error) {
+func WaitingTaskDrafts(tx *Tx, projectID string, taskID any) ([]jsonval.Dict, error) {
 	rows, err := Rows(tx, "SELECT id FROM proposals WHERE project_id=? AND status IN ('pending','changes_requested')", projectID)
 	if err != nil {
 		return nil, err
 	}
-	var out []py.Dict
+	var out []jsonval.Dict
 	for _, row := range rows {
 		item, err := proposalTx(tx, row.Value("id"), nil)
 		if err != nil {
 			return nil, err
 		}
-		if py.Truthy(taskID) && py.Equal(item.Value("task_id"), taskID) && item.Value("from_question") == nil {
+		if jsonval.Truthy(taskID) && jsonval.Equal(item.Value("task_id"), taskID) && item.Value("from_question") == nil {
 			out = append(out, item)
 		}
 	}
