@@ -455,8 +455,9 @@ func board(data py.Dict, wip, wipPerOwner any, options py.Dict) py.Dict {
 
 // SetProjectOptions changes the project options (store.ProjectOptions): key is the prefix of the IDs the app gives
 // new tasks, free_tasks lets a task go without a place on the map, triage makes a task an agent creates wait in
-// triage for the owner's decision, and keep_iterations_open stops the server from completing ended iterations
-// (CloseEndedIterations). null or false removes an option. It returns the board settings.
+// triage for the owner's decision, keep_iterations_open stops the server from completing ended iterations
+// (CloseEndedIterations), and stale_hours is the number of hours after which the board marks a task in progress
+// without movement. null or false removes an option. It returns the board settings.
 func SetProjectOptions(ctx context.Context, projectID string, actor any, values py.Dict) (py.Dict, error) {
 	if _, err := store.Text(ctx, actor, "actor", true); err != nil {
 		return nil, err
@@ -468,7 +469,7 @@ func SetProjectOptions(ctx context.Context, projectID string, actor any, values 
 		}
 	}
 	if !ok {
-		return nil, invalid(ctx, "The project options are key, free_tasks, triage and keep_iterations_open.")
+		return nil, invalid(ctx, "The project options are key, free_tasks, triage, keep_iterations_open and stale_hours.")
 	}
 	for _, k := range values.Keys() {
 		switch v := values.Value(k); {
@@ -476,6 +477,10 @@ func SetProjectOptions(ctx context.Context, projectID string, actor any, values 
 		case k == "key":
 			if s, isString := v.(string); !isString || !store.ProjectKey.MatchString(s) {
 				return nil, invalid(ctx, "A project key has 1 to 7 capital letters or digits and starts with a letter.")
+			}
+		case k == "stale_hours":
+			if !store.ValidStaleHours(v) {
+				return nil, invalid(ctx, "The option stale_hours is a whole number of hours from 1 to {max}.", i18n.P{"max": store.MaxStaleHours})
 			}
 		case v != true:
 			return nil, invalid(ctx, "The option {name} is true or false.", i18n.P{"name": k})

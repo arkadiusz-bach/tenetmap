@@ -159,10 +159,13 @@ func TestImportChecksTheProjectOptionsAndCounters(t *testing.T) {
 		return copied
 	}
 	good := py.NewDict("wip", py.NewDict("todo", int64(3)), "wip_per_owner", nil, "key", "SHOP", "free_tasks", true,
-		"triage", false, "keep_iterations_open", true, "last_number", int64(12), "last_cycle", int64(0))
+		"triage", false, "keep_iterations_open", true, "stale_hours", int64(72), "last_number", int64(12), "last_cycle", int64(0))
 	must(Import(ctx, withBoard(good), "orders-good", nil, false))(t)
 	if !store.KeepIterationsOpen(must(store.MapData(ctx, "orders-good"))(t)) {
 		t.Fatal("the import dropped keep_iterations_open")
+	}
+	if got := store.BoardSettings(must(store.MapData(ctx, "orders-good"))(t)).Value("stale_hours"); got != int64(72) {
+		t.Fatalf("the import dropped stale_hours: %v", got)
 	}
 	for _, bad := range []struct {
 		board   any
@@ -174,6 +177,8 @@ func TestImportChecksTheProjectOptionsAndCounters(t *testing.T) {
 		{py.NewDict("triage", "yes"), "The option triage is true or false."},
 		{py.NewDict("free_tasks", int64(1)), "The option free_tasks is true or false."},
 		{py.NewDict("keep_iterations_open", "yes"), "The option keep_iterations_open is true or false."},
+		{py.NewDict("stale_hours", int64(0)), "The option stale_hours is a whole number of hours from 1 to 8760."},
+		{py.NewDict("stale_hours", 1.5), "The option stale_hours is a whole number of hours from 1 to 8760."},
 		{py.NewDict("last_number", int64(-1)), "The board counter last_number is a whole number of at least 0."},
 		{py.NewDict("last_cycle", 2.5), "The board counter last_cycle is a whole number of at least 0."},
 		{py.NewDict("last_number", "12"), "The board counter last_number is a whole number of at least 0."},

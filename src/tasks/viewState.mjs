@@ -20,6 +20,7 @@ import {
   boardColumns,
   matchesQuick,
   projectLabels,
+  staleHours,
   today,
 } from '../taskBoard.mjs';
 import { anchorAddress } from '../system.mjs';
@@ -36,9 +37,9 @@ export const PROPERTIES = ['id', 'status', 'assignee', 'priority', 'labels', 'du
 export const DEFAULT_PROPERTIES = ['id', 'status', 'assignee', 'priority', 'labels', 'due', 'estimate', 'cycle', 'milestone'];
 export const FILTER_KEYS = ['status', 'assignee', 'priority', 'label', 'cycle', 'milestone', 'creator', 'element', 'due', 'quick'];
 export const DUE_FILTERS = ['overdue', 'week', 'none'];
-// The quick filters of the old board: a result waiting for my review, my open work, open work of agents, open work
-// nobody took.
-export const QUICK = ['waiting', 'mine', 'agents', 'unassigned'];
+// The quick filters: a result waiting for my review, my open work, open work of agents, open work nobody took, and
+// work in progress without movement for longer than the project's threshold (staleFor in src/taskBoard.mjs).
+export const QUICK = ['waiting', 'mine', 'agents', 'unassigned', 'stale'];
 // The groups of the list by status: the work that needs a look first (a result to review, work under way, work that
 // is stuck), then what is planned, then what waits for planning or a decision, the closed work last. A status the
 // app does not know (a newer server's) gets a group after them, named with its word.
@@ -95,7 +96,13 @@ export const FILTER_NAMES = {
   quick: t('Quick filters'),
 };
 export const DUE_NAMES = { overdue: t('Overdue'), week: t('Due this week'), none: t('No due date') };
-export const QUICK_NAMES = { waiting: t('Waiting for me'), mine: t('Mine'), agents: t('Agents'), unassigned: t('Unassigned') };
+export const QUICK_NAMES = {
+  waiting: t('Waiting for me'),
+  mine: t('Mine'),
+  agents: t('Agents'),
+  unassigned: t('Unassigned'),
+  stale: t('No movement'),
+};
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const lower = (text) => String(text ?? '').toLocaleLowerCase(language);
@@ -258,7 +265,13 @@ function matcher(key, values, ctx) {
       return (task) => values.some((value) => (value === 'none' ? !task.due : matchesQuick(task, value, options)));
     }
     case 'quick': {
-      const options = { me: ctx.me, members: ctx.members || [], day: ctx.day || today() };
+      const options = {
+        me: ctx.me,
+        members: ctx.members || [],
+        day: ctx.day || today(),
+        now: ctx.now ?? Date.now(),
+        hours: staleHours(ctx.project),
+      };
       return (task) => values.some((value) => matchesQuick(task, value, options));
     }
     default:
@@ -280,7 +293,8 @@ function filterWith(tasks, state, ctx) {
 }
 
 // The tasks the tab, the filters and the text search (ctx.query) leave, in the order given. ctx: {me, members, day
-// (today as YYYY-MM-DD by default), query}.
+// (today as YYYY-MM-DD by default), now (the time in milliseconds, Date.now() by default), project (its threshold
+// of work without movement), query}.
 export function filterTasks(tasks, state, ctx = {}) {
   return filterWith(tasks || [], readState(state), ctx);
 }

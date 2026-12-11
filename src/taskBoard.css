@@ -22,6 +22,10 @@
   background: var(--warnbg);
   color: var(--warnink);
 }
+.board-chip.stale {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
 .board-chip.ask {
   background: var(--accentbg);
   color: var(--accent);
