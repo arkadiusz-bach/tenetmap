@@ -725,7 +725,7 @@ func CreateTask(ctx context.Context, projectID string, taskID, label, author any
 			}
 		}
 		if len(unknown) > 0 {
-			return invalid(ctx, "These elements are not in the project: {ids}. Read the project with get_project_map and give "+
+			return invalid(ctx, "These elements are not in the project: {ids}. Read the project with get_project and give "+
 				"existing IDs.", i18n.P{"ids": strings.Join(unknown, ", ")})
 		}
 		if boardOption(data, "triage") && !f.Internal && !ownOpenWork(Item(tasks, parentKey), author) {

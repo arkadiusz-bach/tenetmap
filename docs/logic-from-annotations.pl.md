@@ -184,7 +184,7 @@ swojego elementu, bez wiersza.
 
 Scenariusz, który toczy się dalej później z innego wejścia, zaczyna się w kilku funkcjach: `start=ID:2` rysuje drugą
 część po pierwszej, w tych samych torach. Tak jest ze szkicem założenia (`szkic`): `Server.mcp start=szkic` z
-`from agent "POST /mcp propose_map_change"` daje szkic agenta (Propose, storeVersion), a `Server.post start=szkic:2`
+`from agent "POST /mcp propose_change"` daje szkic agenta (Propose, storeVersion), a `Server.post start=szkic:2`
 z `from owner "Zatwierdź; potwierdź zmianę założeń"` decyzję właściciela (Decide); odpytywanie strony pomiędzy nimi nie
 jest kodem serwera i zostaje tylko w sekwencji.
 

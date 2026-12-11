@@ -790,7 +790,7 @@ func body(ctx context.Context, r *http.Request, limit int64) (any, error) {
 func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, error) {
 	// @logic from agent "POST /mcp claim_task" s=1 only=podjecie
 	// @logic from agent "POST /mcp put_units" s=1,10 only=model
-	// @logic from agent "POST /mcp propose_map_change" s=1 only=szkic
+	// @logic from agent "POST /mcp propose_change" s=1 only=szkic
 	if !post { // @logic ignore: 405 for a GET
 		return raw(405, nil, "application/json", [2]string{"Allow", "POST"}), nil
 	}
@@ -862,7 +862,7 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 	// The version check is in HandleHTTP: an unknown version gets the JSON-RPC error of 2026-07-28.
 	// @logic call "JSON-RPC tools/call" -> HandleHTTP into=callTool s=6 only=podjecie
 	// @logic call "callTool(put_units)" -> HandleHTTP into=callTool s=2,11 only=model
-	// @logic call "callTool(propose_map_change)" -> HandleHTTP into=callTool s=3 only=szkic
+	// @logic call "callTool(propose_change)" -> HandleHTTP into=callTool s=3 only=szkic
 	code, reply, err := mcp.HandleHTTP(ctx, message, r.Header, actorName, s.Origin, scope)
 	if err != nil {
 		return nil, err

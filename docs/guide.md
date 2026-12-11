@@ -333,13 +333,13 @@ Instead of the variable, `.mcp.json` can read the token with a `headersHelper` c
 
 | Tool | What it returns or saves |
 |---|---|
-| `list_projects`, `get_project_map` | Approved projects and revisions, nodes, edges, tasks. `max_depth` limits the nesting depth, and level 0 is the main nodes. |
+| `list_projects`, `get_project` | Approved projects and revisions, nodes, edges, tasks. `max_depth` limits the nesting depth, and level 0 is the main nodes. |
 | `list_project_diagrams` | The catalog of the project's main map and subdiagrams: their IDs, types, parents and labels. |
-| `get_submap` | One level of the approved map. Give `project_id`. The optional `parent_id` names the node whose direct children you want. By default you get the main level. |
+| `get_project_level` | One level of the approved project. Give `project_id`. The optional `parent_id` names the node whose direct children you want. By default you get the main level. |
 | `get_rules` | The project's binding assumptions: a compact index, the full text for `ids` (assumptions, groups or elements of the project, also removed ones), search with `query`, changes and removals since `since_revision`. Proposals and superseded assumptions are listed separately in `not_binding`. `GET /api/rules?project=<id>&format=md` gives the same list as text. [docs/agents.md](agents.md) describes the agents' hooks. |
 | `check_change` | Binding assumptions that a described change may concern: words matching the description, assumption IDs written in it and the assumptions of the given elements. The result quotes fragments of their text. `GET /api/check?project=<id>&text=…&format=md` gives the same result as text. Over MCP, `paths`, or `base_branch` with `target_branch`, add `code_anchors_impact`: the rules, map elements and tasks anchored to the code the change touches, directly or through imports. |
 | `get_element_context` | The element, its neighbors, connections, the paths of parent nodes, assumptions with their version, pinned tasks and the questions at the element. `knowledge` adds the notes, wiki pages and artifacts about the element when there are any. |
-| `propose_map_change` | A versioned draft of operations, the values before and after the change, and a `review_url`. |
+| `propose_change` | A versioned draft of operations, the values before and after the change, and a `review_url`. |
 | `list_change_proposals`, `get_change_proposal` | Drafts, reviewer feedback and the current decisions. |
 | `list_work` | The tasks of the project in the order the owner set, without canceled ones unless `status` asks for them. It filters by `status` (one of the eight statuses), `owner`, `mine` (the tasks of this agent), `cycle` (the ID of an iteration, or `current` for the iteration that holds today and is not completed) and `milestone`. |
 | `get_task` | One task with its anchors, history and `rules_drift`, the assumptions changed after the work started. `relations` lists the tasks that wait for it, the related ones and its duplicates, `plan` its iteration and milestone, `pull_requests` its pull requests on GitHub with their state, the result of CI and the review, and `knowledge` the notes, wiki pages and artifacts about the task, its parent and its elements. |
@@ -369,7 +369,7 @@ An example change of an existing arrow. First read the current revision with `li
 
 ```sh
 docker compose exec -T tenetmap mcp-client call list_projects
-docker compose exec -T tenetmap mcp-client call propose_map_change - <<'JSON'
+docker compose exec -T tenetmap mcp-client call propose_change - <<'JSON'
 {
   "project_id": "orders",
   "task_id": "t-retry",
@@ -389,12 +389,12 @@ The original author submits a revision by passing `proposal_id`, `expected_versi
 ### Reading a level and changing a sequence over MCP
 
 ```sh
-docker compose exec -T tenetmap mcp-client call get_submap '{"project_id":"orders","parent_id":"authorize"}'
+docker compose exec -T tenetmap mcp-client call get_project_level '{"project_id":"orders","parent_id":"authorize"}'
 ```
 
-In the response, `nodes` holds the direct children, and `child_counts` gives how many children each of them has. `breadcrumbs` gives the path from the main level. `edges` holds the transitions between the nodes of this level, and `boundary_edges` the connections that lead to other levels. To nest a map with `propose_map_change`, add nodes with `values.parent` set to the ID of the parent. The coordinates `x` and `y` are relative to that parent.
+In the response, `nodes` holds the direct children, and `child_counts` gives how many children each of them has. `breadcrumbs` gives the path from the main level. `edges` holds the transitions between the nodes of this level, and `boundary_edges` the connections that lead to other levels. To nest a map with `propose_change`, add nodes with `values.parent` set to the ID of the parent. The coordinates `x` and `y` are relative to that parent.
 
-The operation below for `propose_map_change` embeds a sequence in a node. The `participants` list sets the order of the lanes. The order of `messages` is the order of the messages. `from` and `to` give the exact names of participants, also when a participant sends a message to itself.
+The operation below for `propose_change` embeds a sequence in a node. The `participants` list sets the order of the lanes. The order of `messages` is the order of the messages. `from` and `to` give the exact names of participants, also when a participant sends a message to itself.
 
 ```json
 {
