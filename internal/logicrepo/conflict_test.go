@@ -170,11 +170,13 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := out.Value("proposal").(py.Dict); p != nil {
-		_, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true)
-		if !apperr.Is(err, apperr.Conflict) || !strings.Contains(err.Error(), "Conflict with main") {
-			t.Fatalf("the code of a held task was approved: %v", err)
-		}
+	p, _ := out.Value("proposal").(py.Dict)
+	if p == nil {
+		t.Fatalf("the held task's branch gave no draft: %s", store.JSON(out))
+	}
+	if _, err := store.Decide(ctx, p.Value("id"), p.Value("version"), "approve", "Owner", "", true); !apperr.Is(err, apperr.Conflict) ||
+		!strings.Contains(err.Error(), "Conflict with main") {
+		t.Fatalf("the code of a held task was approved: %v", err)
 	}
 	// the next generation of the same main tells the task nothing new
 	before := 0
@@ -233,12 +235,24 @@ func TestTwoTasksChangingTheSameStepConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	tasks := work.Value("tasks").(py.Dict)
+	// both put their step at the start of the steps of "Utwórz zamówienie" (before "Wczytaj koszyk"): the conflict
+	// names that step, and the step each adds there
+	labels := map[string]string{py.Str(a.Value("id")): "Sprawdź kupon", py.Str(b.Value("id")): "Sprawdź limit"}
 	for _, pair := range [][2]py.Dict{{a, b}, {b, a}} {
 		entry, _ := tasks.Value(py.Str(pair[0].Value("id"))).(py.Dict)
 		text := store.JSON(entry)
-		if entry == nil || !strings.Contains(text, `"other":"`+py.Str(pair[1].Value("id"))+`"`) || !strings.Contains(text, "Wczytaj koszyk") &&
-			!strings.Contains(text, "Sprawdź") {
+		var conflicts []py.Dict
+		if entry != nil {
+			conflicts = store.Dicts(store.List(entry, "conflicts"))
+		}
+		if len(conflicts) != 1 || store.Str(conflicts[0], "other") != py.Str(pair[1].Value("id")) ||
+			store.Str(conflicts[0], "scenario") != "zamowienie" || conflicts[0].Value("main") != false {
 			t.Fatalf("task %v does not show its conflict with %v: %s", pair[0].Value("id"), pair[1].Value("id"), text)
+		}
+		steps := store.Dicts(store.List(conflicts[0], "steps"))
+		if len(steps) != 1 || store.Str(steps[0], "label") != "Utwórz zamówienie" || store.Str(steps[0], "what") != "added" ||
+			store.Str(steps[0], "new") != labels[py.Str(pair[0].Value("id"))] {
+			t.Fatalf("the conflict of task %v does not name the step both change: %s", pair[0].Value("id"), text)
 		}
 	}
 	// the drafts list carries the same, for the cards
@@ -520,6 +534,9 @@ func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, _ := out.Value("proposal").(py.Dict)
+	if code == nil {
+		t.Fatalf("the task's branch gave no draft: %s", store.JSON(out))
+	}
 	// the branch is merged: main is the branch's code
 	f.add("anna/sklep", "main", sha('e'), tarball(t, dirEntries(t, shopCode, "anna-sklep-eee", edit)))
 	if _, err := Generate(ctx, Request{ProjectID: id, Actor: "Claude"}, false); err != nil {
@@ -529,11 +546,8 @@ func TestAMergedTaskIsNotHeldByItsOwnCode(t *testing.T) {
 	if strings.Contains(store.JSON(work), `"main":true`) {
 		t.Fatalf("a merged task conflicts with its own code: %s", store.JSON(work))
 	}
-	if code != nil {
-		if _, err := store.Decide(ctx, code.Value("id"), code.Value("version"), "approve", "Owner", "", true); err != nil &&
-			strings.Contains(err.Error(), "Conflict with main") {
-			t.Fatalf("the merged task's code waits: %v", err)
-		}
+	if _, err := store.Decide(ctx, code.Value("id"), code.Value("version"), "approve", "Owner", "", true); err != nil {
+		t.Fatalf("the merged task's code cannot be approved: %v", err)
 	}
 }
 
