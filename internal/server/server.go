@@ -23,6 +23,7 @@ import (
 	"github.com/arkadiusz-bach/tenetmap/internal/agents"
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
 	"github.com/arkadiusz-bach/tenetmap/internal/atlas"
+	"github.com/arkadiusz-bach/tenetmap/internal/attachments"
 	"github.com/arkadiusz-bach/tenetmap/internal/auth"
 	"github.com/arkadiusz-bach/tenetmap/internal/hooks"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
@@ -77,6 +78,7 @@ func New(root string, port int) *Server {
 	}
 	store.Root = root
 	atlas.SetStateDir(state)
+	attachments.Configure(state)
 	return &Server{Root: root, State: state, Port: port, Origin: fmt.Sprintf("http://127.0.0.1:%d", port)}
 }
 
@@ -104,6 +106,9 @@ func (s *Server) secret(name string) (string, error) {
 // Init makes the state directory and the tokens of the built-in agents, and registers them.
 func (s *Server) Init(ctx context.Context) error {
 	if err := os.MkdirAll(s.State, 0o700); err != nil {
+		return err
+	}
+	if err := attachments.CheckWritable(attachments.Dir()); err != nil {
 		return err
 	}
 	for _, agent := range Agents {
@@ -489,6 +494,9 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 		}
 		ctx = auth.WithPrincipal(ctx, principal)
 	}
+	if isAttachmentsPath(path) {
+		return s.attachments(ctx, r, path, q, post)
+	}
 	if m := unitsPath.FindStringSubmatch(path); m != nil {
 		return s.units(ctx, r, m[1], q)
 	}
@@ -581,23 +589,8 @@ func (s *Server) route(ctx context.Context, r *http.Request, post bool) (*answer
 	if path == "/api/hook/session-start" || path == "/api/hook/prompt" || path == "/api/hook/stop" {
 		return s.hook(ctx, r, path, q, d)
 	}
-	if s.authEnabled() {
-		p := auth.FromContext(ctx)
-		if p == nil {
-			return failure(401, i18n.T(ctx, "Authentication is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
-		}
-		if p.AuthType == "cookie" && !s.validOrigin(r) {
-			return nil, denied{i18n.T(ctx, "Invalid request origin.")}
-		}
-		if p.IsAgent && !p.HasScope("api") {
-			return nil, denied{i18n.T(ctx, "This API key does not include API write access.")}
-		}
-	} else {
-		// The loopback UI belongs to the local user. Browser writes must originate from that UI. MCP credentials
-		// authorize only /mcp.
-		if !owner(r) || r.Header.Get("Origin") != "http://"+r.Host {
-			return nil, denied{i18n.T(ctx, "This operation is available from the local app.")}
-		}
+	if a, err := s.writeGate(ctx, r); a != nil || err != nil {
+		return a, err
 	}
 	return s.post(ctx, path, q, d)
 }
@@ -845,7 +838,7 @@ func (s *Server) mcp(ctx context.Context, r *http.Request, post bool) (*answer, 
 		// @logic end err "401 An agent token is required" s=15,16
 		return failure(401, i18n.T(ctx, "An agent token is required."), [2]string{"WWW-Authenticate", "Bearer"}), nil
 	}
-	message, err := body(ctx, r, 4_000_000)
+	message, err := body(ctx, r, mcpBodyLimit())
 	if err != nil { // @logic ignore: a body that is no JSON gets 400 Parse error
 		if apperr.Is(err, apperr.Invalid) { // @logic ignore
 			return data(400, jsonval.NewDict("jsonrpc", "2.0", "id", nil,
@@ -1113,7 +1106,7 @@ func (s *Server) get(ctx context.Context, r *http.Request, path string, q query)
 		if err := s.checkProjectAccess(ctx, pid, false); err != nil {
 			return nil, err
 		}
-		document, err := transfer.Export(ctx, pid)
+		document, err := transfer.ExportWithFiles(ctx, pid)
 		if notFound(err) {
 			return failure(404, err.Error()), nil
 		}

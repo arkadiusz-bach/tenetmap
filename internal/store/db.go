@@ -30,10 +30,10 @@ var Root = "."
 
 // Migrations[n] upgrades a database from schema n - 1 to n, inside the initialization transaction.
 var Migrations = map[int]func(*sql.Tx) error{2: membersTable, 3: hookSessionsTable, 4: dropGitHubMirror, 5: githubPullsTables,
-	6: projectUnitsTable}
+	6: projectUnitsTable, 7: attachmentsTable}
 
 // SchemaVersion is the newest schema.
-const SchemaVersion = 6
+const SchemaVersion = 7
 
 func exec(tx *sql.Tx, statements ...string) error {
 	for _, s := range statements {
@@ -93,6 +93,16 @@ func projectUnitsTable(tx *sql.Tx) error {
 	return exec(tx, `CREATE TABLE IF NOT EXISTS project_units(
                project_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,updated_by TEXT,updated_at TEXT,
                body TEXT NOT NULL)`)
+}
+
+// attachmentsTable is schema 7: the files attached to tasks (internal/attachments). The bytes are in the attachments
+// folder under the id; the row keeps the name, which is only a label, and the rest.
+func attachmentsTable(tx *sql.Tx) error {
+	return exec(tx, `CREATE TABLE IF NOT EXISTS attachments(
+               id TEXT PRIMARY KEY,project_id TEXT NOT NULL,task_id TEXT NOT NULL,name TEXT NOT NULL,
+               mime TEXT NOT NULL,size INTEGER NOT NULL,sha256 TEXT NOT NULL,author TEXT NOT NULL,
+               created TEXT NOT NULL)`,
+		"CREATE INDEX IF NOT EXISTS attachments_task ON attachments(project_id,task_id)")
 }
 
 type handles struct {

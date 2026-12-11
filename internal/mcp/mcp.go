@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/arkadiusz-bach/tenetmap/internal/apperr"
+	"github.com/arkadiusz-bach/tenetmap/internal/attachments"
 	"github.com/arkadiusz-bach/tenetmap/internal/i18n"
 	"github.com/arkadiusz-bach/tenetmap/internal/inbox"
 	"github.com/arkadiusz-bach/tenetmap/internal/jsonval"
@@ -445,6 +446,13 @@ func callTool(ctx context.Context, name string, a jsonval.Dict, actor, baseURL, 
 		if len(found) > 0 {
 			result.Set("pull_requests", found)
 		}
+		files, err := attachments.List(ctx, project, jsonval.Str(result.Value("task").(jsonval.Dict).Value("id")))
+		if err != nil {
+			return nil, err
+		}
+		if len(files) > 0 {
+			result.Set("attachments", files)
+		}
 		drafts, err := store.TaskDrafts(ctx, project, result.Value("task").(jsonval.Dict).Value("id"))
 		if err != nil {
 			return nil, err
@@ -493,6 +501,8 @@ func callTool(ctx context.Context, name string, a jsonval.Dict, actor, baseURL, 
 		return withTaskPlan(ctx, project, task, task)
 	case "update_task":
 		return store.UpdateTask(ctx, project, arg("task_id"), actor, arg("status"), arg("note"), codeGiven(arg))
+	case "list_attachments", "get_attachment", "add_attachment":
+		return attachmentTool(ctx, name, a, actor, project)
 	case "comment_task":
 		return team.AddComment(ctx, project, arg("task_id"), actor, arg("comment"), or(a, "kind", "progress"),
 			arg("minutes"), arg("reply_to"))
@@ -738,6 +748,10 @@ func Handle(ctx context.Context, message any, actor, baseURL, scope string) (int
 		var bad argError
 		switch {
 		case err == nil:
+			if blocks, ok := payload.(Content); ok {
+				result = jsonval.NewDict("content", []any(blocks))
+				break
+			}
 			result = jsonval.NewDict("content", []any{jsonval.NewDict("type", "text", "text", ojson.Dumps(payload, -1))})
 		case errors.As(err, &ae) || errors.As(err, &bad):
 			result = jsonval.NewDict("content", []any{jsonval.NewDict("type", "text", "text", err.Error())}, "isError", true)

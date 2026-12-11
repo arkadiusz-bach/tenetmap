@@ -37,7 +37,12 @@ func Projects(ctx context.Context) ([]jsonval.Dict, error) {
 	return out, err
 }
 
-// DeleteProject removes a project with its drafts, results and connections, after the owner confirmed its name.
+// DiscardAttachments removes the stored files of attachments whose rows are gone (set by internal/attachments, which
+// this package cannot import).
+var DiscardAttachments func(ids []string)
+
+// DeleteProject removes a project with its drafts, results, connections and attachments, after the owner confirmed
+// its name.
 func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedName any) (jsonval.Dict, error) {
 	key, err := ID(ctx, projectID)
 	if err != nil {
@@ -51,6 +56,7 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 	if err != nil {
 		return nil, err
 	}
+	var attached []string
 	var result jsonval.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
 		row, err := Row(tx, "SELECT name,revision FROM projects WHERE id=?", key)
@@ -66,12 +72,20 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 		if row.Value("name") != name {
 			return invalid(ctx, "The name in the confirmation differs from the name of the project.")
 		}
+		files, err := Rows(tx, "SELECT id FROM attachments WHERE project_id=?", key)
+		if err != nil {
+			return err
+		}
+		for _, f := range files {
+			attached = append(attached, Str(f, "id"))
+		}
 		for _, q := range []string{
 			"DELETE FROM decisions WHERE proposal_id IN (SELECT id FROM proposals WHERE project_id=?)",
 			"DELETE FROM versions WHERE proposal_id IN (SELECT id FROM proposals WHERE project_id=?)",
 			"DELETE FROM proposals WHERE project_id=?",
 			"DELETE FROM results WHERE project_id=?",
 			"DELETE FROM members WHERE project_id=?",
+			"DELETE FROM attachments WHERE project_id=?",
 			"DELETE FROM projects WHERE id=?",
 		} {
 			if _, err := tx.Exec(q, key); err != nil {
@@ -81,6 +95,9 @@ func DeleteProject(ctx context.Context, projectID, expectedRevision, confirmedNa
 		result = jsonval.NewDict("deleted_id", key)
 		return nil
 	})
+	if err == nil && DiscardAttachments != nil {
+		DiscardAttachments(attached)
+	}
 	return result, err
 }
 

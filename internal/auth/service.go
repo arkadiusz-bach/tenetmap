@@ -1619,6 +1619,8 @@ var readOnlyMCPTools = map[string]bool{
 	"get_unit":              true,
 	"list_work":             true,
 	"get_task":              true,
+	"list_attachments":      true,
+	"get_attachment":        true,
 	"get_inbox":             true,
 	"list_proposals":        true,
 	"get_proposal":          true,

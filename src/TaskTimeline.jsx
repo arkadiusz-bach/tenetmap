@@ -100,7 +100,7 @@ function Entry({ e, ctx, taskLabel, onTask, me, actions, replies = [], mentions 
         ) : editing ? (
           <InlineEditor className="tl-edit" onCancel={() => setEditing(false)} returnTo={editButton}
             dirty={draft.trim() !== (e.comment || '').trim()}>
-            <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} />
+            <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} onAttach={actions?.attach} />
             <div className="tl-actions">
               <button type="button" className="btn small primary" disabled={!draft.trim()} onClick={save}>{t('Save')}</button>
               <button type="button" className="btn small" onClick={() => setEditing(false)}>{t('Cancel')}</button>
@@ -193,7 +193,7 @@ function ChatEntry({ e, ctx, me, members, actions, replies = [], mentions, isRep
       ) : editing ? (
         <InlineEditor className="tl-edit" onCancel={() => setEditing(false)} returnTo={editButton}
           dirty={draft.trim() !== (e.comment || '').trim()}>
-          <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} />
+          <MarkdownEditor label={t('Edit the comment')} value={draft} onChange={setDraft} onSubmit={save} onAttach={actions?.attach} />
           <div className="tl-actions">
             <button type="button" className="btn small primary" disabled={!draft.trim()} onClick={save}>{t('Save')}</button>
             <button type="button" className="btn small" onClick={() => setEditing(false)}>{t('Cancel')}</button>
@@ -237,7 +237,7 @@ function ChatEntry({ e, ctx, me, members, actions, replies = [], mentions, isRep
 
 // The work log: changes of state and comments of agents, the newest on top (or oldest-to-newest in chat variant).
 // taskLabel shows which task an entry belongs to (the view of a map element with many tasks).
-// me and actions ({reply, edit, remove}) turn on replies and corrections of one's own comments; replies show
+// me and actions ({reply, edit, remove, attach}: attach sends a file pasted into a comment being corrected) turn on replies and corrections of one's own comments; replies show
 // under the comment they answer, oldest first. project names the cycles, milestones, tasks and map elements in the
 // texts of the entries (src/tasks/eventText.mjs); the page's project (usePage) when not given.
 export default function TaskTimeline({ events, taskLabel, onTask, limit = 20, me = null, actions = null, variant = 'default', members = [], project = null }) {

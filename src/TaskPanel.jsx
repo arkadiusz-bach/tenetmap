@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import {
   ArrowUpRight,
   AtSign,
+  Paperclip,
   Bot,
   CalendarDays,
   Check,
@@ -30,6 +31,8 @@ import { WarnIcon } from './RuleStatus.jsx';
 import { QuestionList } from './Questions.jsx';
 import Markdown from './Markdown.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
+import TaskAttachments, { dropTarget, useAttachments } from './TaskAttachments.jsx';
+import { attachFiles, filesOf, fileName, uploadingInto } from './attachments.mjs';
 import TaskTimeline, { duration, workTime } from './TaskTimeline.jsx';
 import TaskProposals from './TaskProposals.jsx';
 import { TaskDrafts, useWaitingDrafts } from './SystemPage.jsx';
@@ -323,6 +326,26 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
   // window of its own (the key of TaskModal), which reads the task's draft when it opens.
   const draft = useMemo(() => commentDraft(tabStorage(), project.id, task.id), [project.id, task.id]);
   const [comment, setComment] = useState(() => draft.read());
+  // The files of the task (TEN-132): pasted or dropped into the description, a comment or the window.
+  const files = useAttachments(project.id, task.id, project.revision);
+  // A screenshot pasted or a file dropped into the comment box goes in as GitHub puts it: a place holder at the caret
+  // at once, then the Markdown of the file (src/attachments.mjs).
+  const commentPicker = useRef(null);
+  const [commentRefusal, setCommentRefusal] = useState('');
+  function attachToComment(list) {
+    setCommentRefusal('');
+    const area = commentRef.current;
+    attachFiles(list, {
+      upload: files.upload,
+      update: setComment,
+      selection: () => (area ? { start: area.selectionStart, end: area.selectionEnd } : {}),
+      onCaret: (caret) => requestAnimationFrame(() => {
+        area?.focus();
+        area?.setSelectionRange(caret, caret);
+      }),
+      onError: (err, file) => setCommentRefusal(t('{name} was not attached: {reason}', { name: fileName(file), reason: err.message })),
+    });
+  }
   useEffect(() => {
     draft.keep(comment);
   }, [draft, comment]);
@@ -409,7 +432,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
   async function sendComment(e) {
     e?.preventDefault();
     const text = comment.trim();
-    if (!text || busy) return;
+    if (!text || busy || uploadingInto(text)) return;
     const saved = await onComment(text, replyTo?.comment_id);
     if (saved) {
       draft.clear();
@@ -517,6 +540,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
       commentRef.current?.focus();
     },
     edit: (e, text) => request({ action: 'edit_comment', task_id: task.id, comment_id: e.comment_id, comment: text }),
+    attach: files.upload,
     async remove(e) {
       const yes = await askToConfirm({
         title: t('Delete this comment? Replies to it stay.'),
@@ -549,7 +573,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
 
   return (
     <div className="taskdetail tasksplit">
-      <div className="taskmain">
+      <div className="taskmain" {...dropTarget(files, Boolean(request))}>
         <div className="cu-toprow">
           {request ? (
             <StatusMenu task={task} tasks={project.tasks} busy={busy} buttonRef={statusButton} onChoose={chooseStatus} />
@@ -789,7 +813,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
           {editingDesc ? (
             <InlineEditor className="cu-inline-edit" onCancel={() => setEditingDesc(false)} returnTo={descOpener}
               dirty={descDraft.trim() !== (task.description || '').trim()}>
-              <MarkdownEditor label={t('Description')} rows={5} value={descDraft} onChange={setDescDraft}
+              <MarkdownEditor label={t('Description')} rows={5} value={descDraft} onChange={setDescDraft} onAttach={files.upload}
                 disabled={busy} placeholder={t('What to do. Agents read it before they start.')} />
               <div className="cu-inline-actions">
                 <button type="button" className="btn small primary" disabled={busy} onClick={saveDesc}>{t('Save')}</button>
@@ -820,7 +844,7 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
             <InlineEditor className="cu-inline-edit cu-criteria-edit" onCancel={() => setEditingCriteria(false)}
               returnTo={criteriaOpener} dirty={criteriaDraft.trim() !== (task.criteria || '').trim()}>
               <label className="cu-sublabel">{t('Acceptance criterion')}</label>
-              <MarkdownEditor label={t('Acceptance criterion')} rows={3} value={criteriaDraft} onChange={setCriteriaDraft}
+              <MarkdownEditor label={t('Acceptance criterion')} rows={3} value={criteriaDraft} onChange={setCriteriaDraft} onAttach={files.upload}
                 disabled={busy} placeholder={t('When the result is good enough to accept.')} />
               <div className="cu-inline-actions">
                 <button type="button" className="btn small primary" disabled={busy} onClick={saveCriteria}>{t('Save')}</button>
@@ -848,6 +872,8 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
             </button>
           ) : null}
         </section>
+
+        <TaskAttachments files={files} canEdit={Boolean(request)} busy={busy} />
 
         {(subtasks.length > 0 || request) && (
           <section className="cu-card">
@@ -1053,6 +1079,18 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
               names={activeMembers(members).map((m) => m.name)}
               members={members}
               onChange={setComment}
+              onPaste={(e) => {
+                const list = filesOf(e.clipboardData);
+                if (!list.length || !request) return;
+                e.preventDefault();
+                attachToComment(list);
+              }}
+              onDrop={(e) => {
+                const list = filesOf(e.dataTransfer);
+                if (!list.length || !request) return;
+                e.preventDefault();
+                attachToComment(list);
+              }}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                   e.preventDefault();
@@ -1081,12 +1119,31 @@ function TaskDetail({ task, project, members, me, busy, onEdit, editRef, onRevie
                   onSelect={(item) => mention(item.value)}
                   onClose={() => setMentioning(false)} />
               )}
+              {request && (
+                <>
+                  <button type="button" className="cu-mention-btn" disabled={busy}
+                    aria-label={t('Attach a file or a screenshot (you can also paste or drop one)')}
+                    title={t('Attach a file or a screenshot (you can also paste or drop one)')}
+                    onClick={() => commentPicker.current?.click()}>
+                    <Paperclip size={13} aria-hidden="true" /> {t('Attach')}
+                  </button>
+                  <input ref={commentPicker} type="file" multiple hidden tabIndex={-1} aria-hidden="true"
+                    accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.md,.log,.json,.csv,.yaml,.yml,.diff,.patch"
+                    onChange={(e) => {
+                      const list = Array.from(e.target.files || []);
+                      e.target.value = '';
+                      if (list.length) attachToComment(list);
+                    }} />
+                </>
+              )}
               <span className="cu-composer-hint">Ctrl+Enter</span>
-              <button type="submit" className="cu-send-btn" disabled={busy || !comment.trim()}>
+              <button type="submit" className="cu-send-btn" disabled={busy || !comment.trim() || uploadingInto(comment)}
+                title={uploadingInto(comment) ? t('Wait until the files are attached') : undefined}>
                 <Send size={13} aria-hidden="true" /> {replyTo ? t('Reply') : t('Send')}
               </button>
             </div>
           </div>
+          {commentRefusal && <p className="cu-composer-refusal" role="alert">{commentRefusal}</p>}
         </form>
       </aside>
       {confirmDialog}

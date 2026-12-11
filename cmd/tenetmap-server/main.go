@@ -1,6 +1,6 @@
 // Command tenetmap-server is Tenetmap's local server: the map interface, its API and the MCP endpoint for agents.
 //
-//	tenetmap-server [--port 8765] [--host 127.0.0.1|0.0.0.0] [--root DIR]
+//	tenetmap-server [--port 8765] [--host 127.0.0.1|0.0.0.0] [--root DIR] [--attachments DIR]
 //	tenetmap-server health [PORT]     exit code 0 when the server on this machine answers /healthz
 //	tenetmap-server backup [DIR]      the state folder (MAP_STATE_DIR) as a tar.gz on stdout, databases consistent
 //	tenetmap-server migrate-features [--dry-run] PROJECT...
@@ -9,7 +9,8 @@
 //
 // --root is the folder with web/ and scripts/ (the repository, or /app in the image); the current folder by
 // default. MAP_STATE_DIR names the folder of the tokens and the database (ROOT/.local by default), MAP_DB the
-// database itself.
+// database itself. MAP_ATTACHMENTS_DIR (or --attachments) names the folder of the files attached to tasks, the folder
+// attachments in the state folder by default; the backup takes it also when it lies outside.
 package main
 
 import (
@@ -67,6 +68,7 @@ func main() {
 	authMode := flag.String("auth-mode", "", "authentication mode(s): none, database, google, clerk, oidc, ldap (comma-separated)")
 	multitenant := flag.Bool("multitenant", false, "enable multi-tenant workspace isolation")
 	publicURL := flag.String("public-url", "", "public URL of the server (for OAuth callbacks and CORS)")
+	attachmentsDir := flag.String("attachments", "", "folder of the attachments (default: MAP_ATTACHMENTS_DIR or the folder attachments in MAP_STATE_DIR)")
 	flag.Parse()
 	if *authMode != "" {
 		os.Setenv("TENETMAP_AUTH_MODE", *authMode)
@@ -76,6 +78,9 @@ func main() {
 	}
 	if *publicURL != "" {
 		os.Setenv("TENETMAP_PUBLIC_URL", *publicURL)
+	}
+	if *attachmentsDir != "" {
+		os.Setenv("MAP_ATTACHMENTS_DIR", *attachmentsDir)
 	}
 	if *host != "127.0.0.1" && *host != "0.0.0.0" {
 		fmt.Fprintf(os.Stderr, "tenetmap-server: --host must be 127.0.0.1 or 0.0.0.0, not %q\n", *host)

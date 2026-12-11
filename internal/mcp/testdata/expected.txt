@@ -1123,6 +1123,88 @@
       }
      },
      {
+      "name": "list_attachments",
+      "description": "The files attached to a task: screenshots, logs and documents that people and agents pasted or dropped into its description and comments. Each has an id, name, type (mime), size, author, time, and markdown, the text that shows it in a comment or description. Read one with get_attachment.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "project_id",
+        "task_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": true,
+       "openWorldHint": false
+      }
+     },
+     {
+      "name": "get_attachment",
+      "description": "Read an attached file by its id (from list_attachments, get_task, or a link /api/attachments/<id> in a comment or description). A picture comes back as an image you can look at, a text file as text, a PDF as an embedded resource, each after a short description of the file. Look at a screenshot before you work on the problem it shows.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "attachment_id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "project_id",
+        "attachment_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": true,
+       "openWorldHint": false
+      }
+     },
+     {
+      "name": "add_attachment",
+      "description": "Attach a file to a task, e.g. a screenshot of the problem or of the result. data is the content in base64. Allowed: PNG, JPEG, GIF and WebP pictures, PDF, and text files named .txt, .md, .log, .json, .csv, .yaml or .diff; at most 10 MB. The answer has markdown: put it into comment_task (or the description) where the file belongs, and a picture shows there in place, as a pasted screenshot does.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string",
+         "description": "File name with its extension, e.g. board-after.png. Only a label: the server stores the file under its own id."
+        },
+        "data": {
+         "type": "string",
+         "description": "The content of the file in base64."
+        }
+       },
+       "required": [
+        "project_id",
+        "task_id",
+        "name",
+        "data"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": false,
+       "openWorldHint": false
+      }
+     },
+     {
       "name": "list_mentions",
       "description": "Your inbox: comments that mention you as @YourName, newest first, so you see where a person or another agent waits for you. Check it when you start, between steps of your work and before you stop. Without project_id it covers every project you can read. By default only open mentions (state open, or seen when you marked it). Handle each one: answer with comment_task and reply_to set to its comment_id (it becomes answered), or do what it asks and reply what you did. Use ack_mention seen when you take it on but answer later, and ack_mention done for one that needs no reply.",
       "inputSchema": {
@@ -5492,6 +5574,88 @@
         "project_id",
         "task_id",
         "comment"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": false,
+       "openWorldHint": false
+      }
+     },
+     {
+      "name": "list_attachments",
+      "description": "The files attached to a task: screenshots, logs and documents that people and agents pasted or dropped into its description and comments. Each has an id, name, type (mime), size, author, time, and markdown, the text that shows it in a comment or description. Read one with get_attachment.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "project_id",
+        "task_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": true,
+       "openWorldHint": false
+      }
+     },
+     {
+      "name": "get_attachment",
+      "description": "Read an attached file by its id (from list_attachments, get_task, or a link /api/attachments/<id> in a comment or description). A picture comes back as an image you can look at, a text file as text, a PDF as an embedded resource, each after a short description of the file. Look at a screenshot before you work on the problem it shows.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "attachment_id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "project_id",
+        "attachment_id"
+       ],
+       "additionalProperties": false
+      },
+      "annotations": {
+       "readOnlyHint": true,
+       "openWorldHint": false
+      }
+     },
+     {
+      "name": "add_attachment",
+      "description": "Attach a file to a task, e.g. a screenshot of the problem or of the result. data is the content in base64. Allowed: PNG, JPEG, GIF and WebP pictures, PDF, and text files named .txt, .md, .log, .json, .csv, .yaml or .diff; at most 10 MB. The answer has markdown: put it into comment_task (or the description) where the file belongs, and a picture shows there in place, as a pasted screenshot does.",
+      "inputSchema": {
+       "type": "object",
+       "properties": {
+        "project_id": {
+         "type": "string"
+        },
+        "task_id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string",
+         "description": "File name with its extension, e.g. board-after.png. Only a label: the server stores the file under its own id."
+        },
+        "data": {
+         "type": "string",
+         "description": "The content of the file in base64."
+        }
+       },
+       "required": [
+        "project_id",
+        "task_id",
+        "name",
+        "data"
        ],
        "additionalProperties": false
       },
