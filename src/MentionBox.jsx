@@ -18,6 +18,7 @@ export default function MentionBox({ textareaRef, value, onChange, onKeyDown, pe
   const ref = textareaRef || own;
   const layer = useRef(null);
   const typing = useRef(null);
+  const popup = useRef(null);
   const pending = useRef(null);
   const id = useId();
   const [caret, setCaret] = useState(null);
@@ -69,7 +70,10 @@ export default function MentionBox({ textareaRef, value, onChange, onKeyDown, pe
     const mark = typing.current;
     if (!mark) return;
     const box = mark.getBoundingClientRect();
-    const height = Math.min(shown.length, 8) * 30 + 10;
+    // The list's own height, measured while it is hidden or where it stood, as the anchored menu does.
+    const menu = popup.current;
+    const items = menu?.firstChild;
+    const height = menu && items ? menu.offsetHeight - items.clientHeight + items.scrollHeight : shown.length * 30 + 10;
     const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
     setPlace(placeMenu(box, { width: 240, height }, viewport));
   }, [listed, open?.start, open?.query, shown.length, value]);
@@ -165,7 +169,7 @@ export default function MentionBox({ textareaRef, value, onChange, onKeyDown, pe
         onBlur={() => setFocused(false)}
       />
       {listed && createPortal(
-        <div className="sh-menu cu-mention-list" data-shell-menu="" data-placement={place?.placement}
+        <div ref={popup} className="sh-menu cu-mention-list" data-shell-menu="" data-placement={place?.placement}
           style={{
             left: place?.left ?? 0,
             top: place?.top ?? 0,
