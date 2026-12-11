@@ -164,12 +164,17 @@ func (c *mcp) mustFail(name string, args map[string]any) string {
 
 // The tools agents rely on. A new tool may appear; none of these may disappear.
 var requiredTools = []string{
-	"list_projects", "list_project_diagrams", "get_project_map", "get_submap", "get_rules", "check_change",
+	"list_projects", "list_project_diagrams", "get_project", "get_project_level", "get_rules", "check_change",
 	"get_element_context", "list_work", "get_task", "create_task", "claim_task", "update_task", "comment_task",
 	"list_mentions", "ack_mention", "check_item", "record_result", "link_pull_request", "propose_task_change",
 	"get_inbox", "list_reviews", "get_review_brief", "submit_review", "ask_owner", "get_question",
-	"list_questions", "propose_map_change", "get_change_proposal", "list_change_proposals",
+	"list_questions", "propose_change", "get_change_proposal", "list_change_proposals",
 }
+
+// The former names of tools (assumption z-mcp): agents with older instructions still call them, so tools/call
+// takes them, while tools/list shows only the current names.
+var formerTools = map[string]string{"get_project_map": "get_project", "get_submap": "get_project_level",
+	"propose_map_change": "propose_change"}
 
 func TestMCPBothProtocolsListTheTools(t *testing.T) {
 	for _, protocol := range []string{legacy, modern} {
@@ -189,6 +194,17 @@ func TestMCPBothProtocolsListTheTools(t *testing.T) {
 				schema := obj(tool["inputSchema"])
 				if schema["type"] != "object" || tool["description"] == "" {
 					t.Errorf("tool %s has no object schema or description", want)
+				}
+			}
+			for former, current := range formerTools {
+				if _, listed := names[former]; listed {
+					t.Errorf("tools/list shows the former name %s of %s", former, current)
+				}
+			}
+			args := map[string]any{"project_id": "orders"}
+			for _, pair := range [][2]string{{"get_project_map", "get_project"}, {"get_submap", "get_project_level"}} {
+				if a, b := mustJSON(c.must(pair[0], args)), mustJSON(c.must(pair[1], args)); a != b {
+					t.Errorf("%s and %s answer differently:\n%s\n%s", pair[0], pair[1], a, b)
 				}
 			}
 			projects := c.must("list_projects", map[string]any{})
