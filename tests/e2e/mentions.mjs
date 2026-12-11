@@ -26,7 +26,9 @@ async function state() {
 }
 
 const before = await state();
-const task = before.project.tasks.find((item) => item.status !== 'done') || before.project.tasks[0];
+// TASK names the task to comment on; else the first one not done.
+const task = before.project.tasks.find((item) => item.id === process.env.TASK)
+  || before.project.tasks.find((item) => item.status !== 'done') || before.project.tasks[0];
 check(task, `no task in ${project}`);
 const people = before.members.filter((m) => !m.revoked && !m.internal && m.name !== before.me);
 const agent = people.find((m) => m.kind === 'agent');
@@ -57,6 +59,13 @@ try {
   await page.keyboard.press('Escape');
   await options.first().waitFor({ state: 'detached' });
   check(await box.isVisible(), 'Escape closed the task window instead of the list');
+  // More letters after Escape keep it closed; the @ typed again opens it.
+  await box.pressSequentially('x');
+  check(await options.count() === 0, 'the list stays closed after Escape');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await box.pressSequentially('@');
+  await options.first().waitFor();
 
   // Each letter narrows the list; the start of the agent's name leaves only the agent.
   await box.pressSequentially(query.slice(0, 1));

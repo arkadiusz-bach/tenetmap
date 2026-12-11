@@ -40,7 +40,7 @@
 .md-mention {
   padding: 0 2px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  background: var(--info-bg);
+  color: var(--info-ink);
   font-weight: 600;
 }

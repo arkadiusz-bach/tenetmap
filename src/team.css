@@ -1621,12 +1621,12 @@ dialog.wide .taskeditor {
 }
 .cu-mention-mark {
   border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: var(--info-bg);
   color: transparent;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--info-ink) 25%, transparent);
 }
 .cu-mention-typing {
-  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-bottom: 1px dashed var(--info-ink);
 }
 .cu-composer-bar {
   display: flex;
