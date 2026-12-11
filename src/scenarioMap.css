@@ -1525,6 +1525,9 @@ details.scm-sec > summary {
   fill: var(--sys-plan);
   font-weight: 600;
 }
+.scm-ttag .scm-tadd.conflict {
+  fill: var(--sys-red);
+}
 .scm-ln.adds rect {
   stroke: var(--sys-plan);
 }

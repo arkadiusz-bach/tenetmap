@@ -2275,6 +2275,7 @@
   "Settings": "Ustawienia",
   "Settings sections": "Sekcje ustawień",
   "Setup token": "Token konfiguracji",
+  "Several tasks add nodes here": "Kilka zadań dodaje tu węzły",
   "Shared part": "Część wspólna",
   "Short name": "Krótka nazwa",
   "Short-term": "Krótkoterminowe",

@@ -380,8 +380,10 @@ function methodLines(before, after) {
  * The changes of the chosen tasks laid over the logic of main: {logic, counts, changes, conflicts}. tasks are
  * [{id, logic}]. With one task it is that task's diff (its added nodes in their places); with several, main's tree
  * with each node a task changes or removes marked (_d, and _tasks: [{task, d, fields}]), a node more than one task
- * touches marked _conflict, and the nodes a task adds after a node of main counted on it (_adds: [{task, count,
- * labels}]) rather than drawn, since the order of several tasks' new nodes is only known when they are merged.
+ * touches marked _conflict, and the nodes a task adds drawn in their places, marked added with the task (TEN-103).
+ * Where more than one task adds nodes at the same place (after the same node of main, or at the start of the same
+ * list) the order of them is only known when they are merged: they are counted on that node (_adds: [{task, count,
+ * labels}], with _addsConflict) rather than drawn.
  */
 export function overlayTasks(main, tasks) {
   const list = (tasks || []).filter((x) => x && x.logic);
@@ -397,26 +399,28 @@ export function overlayTasks(main, tasks) {
     tag(d.logic.nodes);
     return { ...d, conflicts: 0 };
   }
+  const ROOT = {}; // the owner of main's own list of nodes
   const touched = new Map(); // node of main → [{task, d, fields}]
-  const adds = new Map(); // node of main → [{task, count, labels}]
-  const firstOf = (items) => (items || []).find(valid) || null;
+  const after = new Map(); // node of main → [{task, nodes}]: what a task adds right after it
+  const start = new Map(); // owner of a list of main (ROOT, a node for its do, a branch) → [{task, nodes}]
+  const inBranches = new Map(); // node of main → [{task, nodes}]: the nodes of branches a task gives it, counted on it
   const size = (n) => 1 + (n.do || []).reduce((k, c) => k + size(c), 0) + (n.br || []).reduce((k, b) => k + (b.do || []).reduce((j, c) => j + size(c), 0), 0);
-  const addTo = (anchor, task, n) => {
-    if (!anchor) return;
-    const all = adds.get(anchor) || [];
+  const addTo = (map, key, task, n) => {
+    const all = map.get(key) || [];
     let one = all.find((x) => x.task === task);
-    if (!one) all.push((one = { task, count: 0, labels: [] }));
-    one.count += size(n);
-    if (n.l || n.c) one.labels.push(n.l || n.c);
-    adds.set(anchor, all);
+    if (!one) all.push((one = { task, nodes: [] }));
+    one.nodes.push(n);
+    map.set(key, all);
   };
   for (const { id, logic } of list) {
     const d = diffLogic(main, logic);
-    const walk = (items, parent) => {
+    const walk = (items, owner) => {
       let before = null; // the last node of main met in this list
       for (const n of items || []) {
-        if (n._d === 'added') addTo(before || parent || firstOf(main?.nodes), id, n);
-        else if (n._was) {
+        if (n._d === 'added') {
+          if (before) addTo(after, before, id, n);
+          else addTo(start, owner, id, n);
+        } else if (n._was) {
           if (n._d === 'changed' || n._d === 'removed') {
             const all = touched.get(n._was) || [];
             all.push({ task: id, d: n._d, fields: n._fields || [] });
@@ -426,22 +430,54 @@ export function overlayTasks(main, tasks) {
           if (n._d !== 'removed') {
             walk(n.do, n._was);
             for (const b of n.br || []) {
-              if (b._d === 'added') for (const c of b.do || []) addTo(n._was, id, c);
-              else walk(b.do, n._was);
+              if (b._d === 'added') for (const c of b.do || []) addTo(inBranches, n._was, id, c);
+              else if (b._was) walk(b.do, b._was);
             }
           }
         }
       }
     };
-    walk(d.logic.nodes, null);
+    walk(d.logic.nodes, ROOT);
   }
   const counts = { added: 0, removed: 0, changed: 0, moved: 0 };
   const changes = [];
   let conflicts = 0;
-  const copy = (n) => {
+  // the nodes one task adds at a place, drawn and marked with the task; several tasks at one place are counted on
+  // the node next to it (anchor), with ⚠
+  const placed = (entries, anchor) => {
+    if (!entries) return [];
+    if (entries.length === 1) {
+      const { task, nodes } = entries[0];
+      const tag = (n) => {
+        n._tasks = [{ task, d: 'added', fields: [] }];
+        counts.added++;
+        changes.push(n);
+        for (const c of n.do || []) tag(c);
+        for (const b of n.br || []) for (const c of b.do || []) tag(c);
+      };
+      nodes.forEach(tag);
+      return nodes;
+    }
+    if (anchor) {
+      anchor._adds = [...(anchor._adds || []), ...entries.map(({ task, nodes }) => ({
+        task, count: nodes.reduce((k, n) => k + size(n), 0), labels: nodes.map((n) => n.l || n.c).filter(Boolean),
+      }))];
+      anchor._addsConflict = true;
+      conflicts++;
+      counts.added += entries.reduce((k, x) => k + x.nodes.reduce((j, n) => j + size(n), 0), 0);
+      if (!changes.includes(anchor)) changes.push(anchor);
+    }
+    return [];
+  };
+  const kids = (owner, items, parent) => {
+    const nodes = (items || []).filter(valid);
+    const copies = nodes.map(copy);
+    const out = placed(start.get(owner), parent || copies[0] || null);
+    copies.forEach((c, i) => out.push(c, ...placed(after.get(nodes[i]), c)));
+    return out;
+  };
+  function copy(n) {
     const out = { ...n };
-    if (Array.isArray(n.do)) out.do = n.do.filter(valid).map(copy);
-    if (Array.isArray(n.br)) out.br = n.br.map((b) => ({ ...b, do: (b?.do || []).filter(valid).map(copy) }));
     const hits = touched.get(n);
     if (hits) {
       out._tasks = hits;
@@ -454,16 +490,31 @@ export function overlayTasks(main, tasks) {
       counts[out._d]++;
       changes.push(out);
     }
-    const more = adds.get(n);
-    if (more) {
-      out._adds = more;
-      counts.added += more.reduce((k, x) => k + x.count, 0);
+    const branchAdds = inBranches.get(n);
+    if (branchAdds) {
+      out._adds = branchAdds.map(({ task, nodes }) => ({
+        task, count: nodes.reduce((k, c) => k + size(c), 0), labels: nodes.map((c) => c.l || c.c).filter(Boolean),
+      }));
+      counts.added += out._adds.reduce((k, a) => k + a.count, 0);
       if (!hits) changes.push(out);
     }
+    if (Array.isArray(n.do)) out.do = kids(n, n.do, out);
+    if (Array.isArray(n.br)) out.br = n.br.map((b) => ({ ...b, do: kids(b, b?.do || [], out) }));
     return out;
+  }
+  const nodes = kids(ROOT, main?.nodes || [], null);
+  // the changes in the order of the tree, as the view steps through them
+  const order = [];
+  const marked = new Set(changes);
+  const walk = (items) => {
+    for (const n of items || []) {
+      if (marked.has(n)) order.push(n);
+      walk(n.do);
+      for (const b of n.br || []) walk(b.do);
+    }
   };
-  const nodes = (main?.nodes || []).filter(valid).map(copy);
-  return { logic: { ...(main || {}), nodes }, counts, changes, conflicts };
+  walk(nodes);
+  return { logic: { ...(main || {}), nodes }, counts, changes: order, conflicts };
 }
 
 // ---- where a task's change is: planned, or in the code of its branch (TEN-72)

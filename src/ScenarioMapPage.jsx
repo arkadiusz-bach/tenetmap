@@ -2149,8 +2149,8 @@ export function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onE
               <g key={'t' + n.id} className={'scm-ttag' + (n.src._conflict ? ' conflict' : '')} aria-hidden="true">
                 {tags.length > 0 && <text x={at.x} y={at.top}>{(n.src._conflict ? '⚠ ' : '') + tags.join(', ')}</text>}
                 {(n.src._adds || []).map((a, i) => (
-                  <text key={a.task} className="scm-tadd" x={at.x} y={at.under + i * 12}>
-                    {tn('+{count} node from {task}', '+{count} nodes from {task}', a.count, { task: a.task })}
+                  <text key={a.task} className={'scm-tadd' + (n.src._addsConflict ? ' conflict' : '')} x={at.x} y={at.under + i * 12}>
+                    {(n.src._addsConflict ? '⚠ ' : '') + tn('+{count} node from {task}', '+{count} nodes from {task}', a.count, { task: a.task })}
                   </text>
                 ))}
               </g>
@@ -2264,8 +2264,8 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
         </section>
       )}
       {taskSources && (src._tasks?.length > 0 || src._adds) && (
-        <section className={'scm-sec scm-tsec' + (src._conflict ? ' conflict' : '')}>
-          <h4>{src._conflict ? '⚠ ' + t('Changed by several tasks') : t('Tasks')}</h4>
+        <section className={'scm-sec scm-tsec' + (src._conflict || src._addsConflict ? ' conflict' : '')}>
+          <h4>{src._conflict ? '⚠ ' + t('Changed by several tasks') : src._addsConflict ? '⚠ ' + t('Several tasks add nodes here') : t('Tasks')}</h4>
           <ul className="scm-methods">
             {(src._tasks || []).map((x, i) => (
               <li key={x.task + i}>

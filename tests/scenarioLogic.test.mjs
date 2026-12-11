@@ -134,26 +134,36 @@ test('a step a node names opens in its own variant; the address keeps the view L
   assert.equal(readState('?scenario=platnosc&view=logic&level=code').view, 'logic');
 });
 
-// Two tasks laid over main: what a task adds right after the transaction is counted on the transaction, drawn as its
-// frame, so its tag stands beside the frame and is not lost (TEN-103: "Zapisz w logu" of SKL-2 vanished).
-test('an addition after a transaction is tagged beside its frame when several tasks are chosen', () => {
+// Two tasks laid over main (TEN-103: "Zapisz w logu" of SKL-2 vanished): a node one task adds right after the
+// transaction is drawn there; when two tasks add there, the count goes beside the frame, as the transaction's head is
+// drawn as its frame.
+test('an addition after a transaction is drawn, and additions of two tasks there are tagged beside its frame', () => {
   const main = scenario('zamowienie').logic;
   const at = main.nodes.findIndex((n) => n.t === 'tx');
   assert.ok(at >= 0);
-  const withLog = structuredClone(main);
-  withLog.nodes.splice(at + 1, 0, { t: 'act', in: main.nodes[at].in, l: 'Zapisz w logu' });
+  const adding = (label) => {
+    const out = structuredClone(main);
+    out.nodes.splice(at + 1, 0, { t: 'act', in: main.nodes[at].in, l: label });
+    return out;
+  };
   const discount = structuredClone(main);
   discount.nodes.splice(1, 0, { t: 'act', in: main.nodes[1].in, l: 'Policz rabat' });
-  const o = overlayTasks(main, [{ id: 'SKL-1', logic: discount }, { id: 'SKL-2', logic: withLog }]);
+  const o = overlayTasks(main, [{ id: 'SKL-1', logic: discount }, { id: 'SKL-2', logic: adding('Zapisz w logu') }]);
   const lay = logicLayout(ix, o.logic);
-  const head = lay.nodes.find((n) => n.src?._adds?.some((a) => a.task === 'SKL-2'));
-  assert.equal(head?.kind, 'frame', 'the log line is counted on the transaction');
-  const spot = tagSpot(lay, head);
-  const frame = lay.frames.find((f) => f.head === head.id);
+  const log = lay.nodes.find((n) => n.src?.l === 'Zapisz w logu');
+  assert.ok(log && log.w > 0, 'the log line of SKL-2 is drawn');
+  assert.deepEqual(log.src._tasks.map((x) => x.task), ['SKL-2']);
+  assert.ok(lay.nodes.find((n) => n.src?.l === 'Policz rabat'), 'the discount of SKL-1 is drawn');
+
+  const two = overlayTasks(main, [{ id: 'SKL-1', logic: adding('Policz rabat') }, { id: 'SKL-2', logic: adding('Zapisz w logu') }]);
+  const lay2 = logicLayout(ix, two.logic);
+  const head = lay2.nodes.find((n) => n.src?._adds?.some((a) => a.task === 'SKL-2'));
+  assert.equal(head?.kind, 'frame', 'both are counted on the transaction');
+  assert.ok(head.src._addsConflict);
+  const spot = tagSpot(lay2, head);
+  const frame = lay2.frames.find((f) => f.head === head.id);
   assert.ok(spot, 'the tag of a frame has a place');
   assert.equal(spot.x, frame.x + frame.w + 6);
   assert.ok(spot.under >= frame.y + frame.h);
-  const plain = lay.nodes.find((n) => n.src?._adds?.some((a) => a.task === 'SKL-1'));
-  assert.ok(plain.w > 0 && tagSpot(lay, plain).x === plain.x + plain.w / 2 + 6);
-  assert.equal(tagSpot(lay, null), null);
+  assert.equal(tagSpot(lay2, null), null);
 });
