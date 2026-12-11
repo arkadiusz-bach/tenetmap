@@ -36,3 +36,11 @@
 .md table { border-collapse: collapse; font-size: 12px; }
 .md th, .md td { padding: 3px 7px; border: 1px solid var(--line); text-align: left; }
 .md a { color: var(--accent); }
+/* A mention of a member (@Name), as GitHub and Slack mark one. */
+.md-mention {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}

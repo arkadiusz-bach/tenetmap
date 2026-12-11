@@ -1679,6 +1679,7 @@
   "Payment retry": "Ponowienie płatności",
   "People": "Osoby",
   "People an agent can give a task or the acceptance of a result to, by their name in {tool}. In local mode, you make the decisions in the browser.": "Osoby, którym agent może przypisać zadanie albo odbiór wyniku, podając ich nazwę w {tool}. W trybie lokalnym decyzje w przeglądarce podejmujesz Ty.",
+  "People to mention": "Osoby do wzmianki",
   "Person": "Osoba",
   "Personal interface preferences stored in this browser.": "Osobiste ustawienia interfejsu zapisywane w tej przeglądarce.",
   "Pin": "Podepnij",

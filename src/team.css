@@ -1595,6 +1595,39 @@ dialog.wide .taskeditor {
 .cu-composer-box textarea:focus {
   outline: none;
 }
+/* The text area over a layer with the same text, where only the mentions show (src/MentionBox.jsx). */
+.cu-mention-box {
+  position: relative;
+  display: flex;
+}
+.cu-mention-box textarea {
+  position: relative;
+  z-index: 1;
+}
+.cu-mention-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 10px 12px 6px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+}
+.cu-mention-mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: transparent;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.cu-mention-typing {
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+}
 .cu-composer-bar {
   display: flex;
   align-items: center;
