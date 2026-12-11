@@ -19,15 +19,15 @@
     "@xyflow/react": "12.12.1",
     "diff": "^8.0.4",
     "highlight.js": "^11.12.0",
-    "lucide-react": "1.25.0",
+    "lucide-react": "1.88.0",
     "material-file-icons": "^2.4.0",
     "mermaid": "^12.4.1",
-    "react": "19.2.7",
-    "react-dom": "19.2.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.28.2"
   }
 }
