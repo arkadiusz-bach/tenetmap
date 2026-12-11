@@ -103,7 +103,14 @@ func Equal(a, b any) bool {
 		return Equal(Strings(x), b)
 	case *ojson.Object:
 		y, ok := b.(*ojson.Object)
-		if !ok || x.Len() != y.Len() {
+		if !ok {
+			return false
+		}
+		if x == nil || y == nil {
+			// A typed nil object (e.g. ruleFields of an element added without a "before") equals only another nil.
+			return x == y
+		}
+		if x.Len() != y.Len() {
 			return false
 		}
 		for _, k := range x.Keys() {
