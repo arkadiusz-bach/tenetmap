@@ -129,6 +129,15 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	if !comments(near, "Conflict with main") {
 		t.Error("the task whose plan meets main is not asked to build it again")
 	}
+	// the server's comments keep their template for the reader's language (TEN-103)
+	data, _ := store.MapData(ctx, id)
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_comment" && e.Value("actor") == WatchActor {
+			if local, _ := e.Value("i18n").(py.Dict); local == nil || !strings.Contains(py.Str(local.Value("text")), "{") {
+				t.Fatalf("a comment of the server without its template: %s", store.JSON(e))
+			}
+		}
+	}
 	// the moved plan stands on main now: the view counts it against main's code
 	all, _ := store.Proposals(ctx, id)
 	for _, p := range store.Dicts(all) {
@@ -169,7 +178,7 @@ func TestPlansMoveOrWaitAfterAMerge(t *testing.T) {
 	}
 	// the next generation of the same main tells the task nothing new
 	before := 0
-	data, _ := store.MapData(ctx, id)
+	data, _ = store.MapData(ctx, id)
 	for _, e := range store.Dicts(store.List(data, "history")) {
 		if e.Value("event") == "task_comment" && strings.Contains(py.Str(e.Value("comment")), "Conflict with main") {
 			before++

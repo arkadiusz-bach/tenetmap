@@ -1002,6 +1002,24 @@ type Comment struct {
 	Minutes  any
 	ReplyTo  any
 	Mentions []string
+	Local    *Local // a comment the server writes: its English text again, for the interface to show in its language
+}
+
+// Local is a text the server writes on its own (no person's request gives it a language), kept as its English
+// template and parameters with the event, so the interface shows it in the reader's language (TEN-103). The text of
+// the event itself stays English, as agents read it.
+type Local struct {
+	Text   string
+	Params i18n.P
+}
+
+// Dict is the record of a local text in an event.
+func (l *Local) Dict() py.Dict {
+	params := ojson.NewObject()
+	for k, v := range l.Params {
+		params.Set(k, v)
+	}
+	return py.NewDict("text", l.Text, "params", params)
 }
 
 // CommentTask adds an entry to a task's work log: what the agent did, found or decided while working. Minutes is
@@ -1033,6 +1051,9 @@ func CommentTask(ctx context.Context, projectID string, taskID, actor, comment a
 	}
 	if len(c.Mentions) > 0 {
 		extra.Set("mentions", py.Strings(c.Mentions))
+	}
+	if c.Local != nil {
+		extra.Set("i18n", c.Local.Dict())
 	}
 	var result py.Dict
 	err = Transaction(ctx, true, func(tx *Tx) error {
@@ -1333,7 +1354,7 @@ func RecordResult(ctx context.Context, projectID string, taskID, actor, result, 
 // StartPushedTask moves a task in To do to In progress after the first push to its branch (TEN-103), with the
 // reason in its history. A task elsewhere, or one whose prerequisites are not done, stays as it is; it says whether
 // the task moved.
-func StartPushedTask(ctx context.Context, projectID string, taskID any, actor, note string) (bool, error) {
+func StartPushedTask(ctx context.Context, projectID string, taskID any, actor string, note *Local) (bool, error) {
 	moved := false
 	err := Transaction(ctx, true, func(tx *Tx) error {
 		data, err := Project(tx, projectID)
@@ -1350,7 +1371,7 @@ func StartPushedTask(ctx context.Context, projectID string, taskID any, actor, n
 		task.Set("status", "in_progress")
 		task.Set("updated_at", Now())
 		History(data, "task_updated", actor, "task_id", task.Value("id"), "before", "todo", "after", "in_progress",
-			"note", note)
+			"note", i18n.T(i18n.With(ctx, "en"), note.Text, note.Params), "i18n", note.Dict())
 		moved = true
 		return Save(tx, data)
 	})

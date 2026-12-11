@@ -63,6 +63,16 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if started, _ := store.Task(ctx, data, taskID); started.Value("status") != "in_progress" {
 		t.Fatalf("the task after its first push: %v", started.Value("status"))
 	}
+	// the note keeps its template, so the interface shows it in the reader's language (TEN-103)
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_updated" && py.Equal(e.Value("task_id"), taskID) {
+			local, _ := e.Value("i18n").(py.Dict)
+			if local == nil || !strings.Contains(py.Str(local.Value("text")), "{branch}") ||
+				!strings.Contains(py.Str(e.Value("note")), "claude/rabat") {
+				t.Fatalf("the note of the first push: %s", store.JSON(e))
+			}
+		}
+	}
 	if done, _ := Watch(ctx, id); len(done) != 0 {
 		t.Fatalf("no push, yet: %v", done)
 	}

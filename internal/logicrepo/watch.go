@@ -393,8 +393,8 @@ func startPushed(ctx context.Context, projectID string, reader Reader, heads com
 		if len(short) > 7 {
 			short = short[:7]
 		}
-		note := i18n.T(ctx, "The first push to the branch {branch} ({repo} @ {commit}) started the work.", i18n.P{
-			"branch": s.Ref, "repo": s.Repo, "commit": short})
+		note := &store.Local{Text: i18n.N_("The first push to the branch {branch} ({repo} @ {commit}) started the work."),
+			Params: i18n.P{"branch": s.Ref, "repo": s.Repo, "commit": short}}
 		return store.StartPushedTask(ctx, projectID, task.Value("id"), WatchActor, note)
 	}
 	return false, nil

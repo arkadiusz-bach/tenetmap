@@ -174,7 +174,13 @@ function excerpt(text, max = 80) {
 // What the activity of the task window shows under an event: the text of a comment, a result or feedback, the
 // changed fields of an edit, what a canceled task duplicates and why. Markdown unless plain (the one-line events of
 // the activity show plain text).
+/** A text the server wrote on its own (TEN-103), in the reader's language: its English template and parameters. */
+export function serverText(e) {
+  return t(e.i18n.text, e.i18n.params || {});
+}
+
 export function eventDetail(e, ctx, { plain = false } = {}) {
+  if (e.i18n?.text && !e.edited_at) return serverText(e);
   switch (e.event) {
     case 'task_checked':
       return (e.done ? '☑ ' : '☐ ') + (e.text || '');
@@ -206,7 +212,7 @@ function historyDetail(e, ctx) {
     case 'task_created':
       return e.status ? statusName(e.status) : '';
     case 'task_updated':
-      return [statusChangeText(e), excerpt(e.note)].filter(Boolean).join(' · ');
+      return [statusChangeText(e), excerpt(e.i18n?.text ? serverText(e) : e.note)].filter(Boolean).join(' · ');
     case 'task_reopened':
       return statusChangeText(e);
     case 'task_canceled':

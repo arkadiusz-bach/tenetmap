@@ -560,6 +560,7 @@
   "Approve": "Zatwierdź",
   "Approve version {version}": "Zatwierdź wersję {version}",
   "Approve waits until the task builds its plan again on the logic of main.": "Zatwierdzenie czeka, aż zadanie zbuduje plan od nowa na logice main.",
+  "Approve waits until the task builds its plan again: the conflict is described above.": "Zatwierdzenie czeka, aż zadanie zbuduje plan od nowa: konflikt jest opisany wyżej.",
   "Approved": "Przyjęta",
   "Approved at once while the System replaces the map.": "Zatwierdzone od razu, póki System zastępuje mapę.",
   "Approved in the task, no code on its branch yet": "Zatwierdzone w zadaniu, na jego gałęzi nie ma jeszcze kodu",
@@ -894,6 +895,7 @@
   "Conflict with main in {scenario}: {steps}.": "Konflikt z main w scenariuszu „{scenario}”: {steps}.",
   "Conflict with main: {steps} ({scenario})": "Konflikt z main: {steps} ({scenario})",
   "Conflict with main: {steps}. Main changed the same steps since the plan of task {task} was made. The task builds its plan again on the logic of main and sends it as a new draft; then it can be approved.": "Konflikt z main: {steps}. Main zmienił te same kroki, odkąd powstał plan zadania {task}. Zadanie buduje plan od nowa na Logice main i wysyła go jako nowy szkic; wtedy da się go zatwierdzić.",
+  "Conflict with {other}: {steps}. The approved plan of {other} changed the same steps since this draft was written. The task builds its plan again on the System now and sends it as a new draft; then it can be approved.": "Konflikt z {other}: {steps}. Zatwierdzony plan {other} zmienił te same kroki, odkąd powstał ten szkic. Zadanie buduje plan od nowa na obecnym Systemie i wysyła go jako nowy szkic; wtedy da się go zatwierdzić.",
   "Conflict with {tasks}": "Konflikt z {tasks}",
   "Conflict with {task} in {scenario}: {steps}.": "Konflikt z {task} w scenariuszu „{scenario}”: {steps}.",
   "Conflict with {task}: {steps} ({scenario})": "Konflikt z {task}: {steps} ({scenario})",
@@ -2504,6 +2506,7 @@
    "many": "Zatwierdzone plany zadań",
    "one": "Zatwierdzony plan zadania"
   },
+  "The approved plan of {task} changed the same steps since this draft was written. Approve waits until the task builds its plan again on the System now.": "Zatwierdzony plan {task} zmienił te same kroki, odkąd powstał ten szkic. Zatwierdzenie czeka, aż zadanie zbuduje plan od nowa na obecnym Systemie.",
   "The assignee changed the result in the meantime. Read it again before you decide.": "Wykonawca zmienił wynik w międzyczasie. Przeczytaj go ponownie przed decyzją.",
   "The assignee does not review their own task.": "Wykonawca nie recenzuje własnego zadania.",
   "The assignee worked with the assumptions of revision r{revision}. Changed since then:": "Wykonawca pracował na założeniach z rewizji r{revision}. Potem zmieniono:",

@@ -233,10 +233,9 @@ func notePlans(ctx context.Context, projectID string, srcs []Source, moves []pla
 			fmt.Fprintf(os.Stderr, "keeping the moved plan %v: %v\n", mv.proposal.Value("id"), err)
 			continue
 		}
-		text := i18n.T(ctx, "The plan of the scenario {scenario} moved onto the new code of main ({source}) by itself: main "+
-			"changed no step it changes.", i18n.P{"scenario": mv.label, "source": sig})
-		if _, err := store.CommentTask(ctx, projectID, mv.proposal.Value("task_id"), WatchActor, text,
-			store.Comment{Kind: "decision"}); err != nil {
+		if err := serverComment(ctx, projectID, mv.proposal.Value("task_id"), "decision", nil,
+			i18n.N_("The plan of the scenario {scenario} moved onto the new code of main ({source}) by itself: main "+
+				"changed no step it changes."), i18n.P{"scenario": mv.label, "source": sig}); err != nil {
 			fmt.Fprintf(os.Stderr, "telling task %v of its moved plan: %v\n", mv.proposal.Value("task_id"), err)
 		}
 	}
@@ -251,12 +250,11 @@ func notePlans(ctx context.Context, projectID string, srcs []Source, moves []pla
 				mentions = []string{store.Str(t, "owner")}
 			}
 		}
-		text := i18n.T(ctx, "⚠ Conflict with main after a merge ({source}): {steps}. Main changed the same steps as the "+
-			"plan of this task, so the scenario takes main's code for now and the drafts of this task wait. Build the plan "+
-			"again on the logic of main and send it as a new draft for this task.", i18n.P{"source": sig,
-			"steps": store.ConflictSteps(h.steps)})
-		if _, err := store.CommentTask(ctx, projectID, h.proposal.Value("task_id"), WatchActor, text,
-			store.Comment{Kind: "finding", Mentions: mentions}); err != nil {
+		if err := serverComment(ctx, projectID, h.proposal.Value("task_id"), "finding", mentions,
+			i18n.N_("⚠ Conflict with main after a merge ({source}): {steps}. Main changed the same steps as the "+
+				"plan of this task, so the scenario takes main's code for now and the drafts of this task wait. Build the plan "+
+				"again on the logic of main and send it as a new draft for this task."), i18n.P{"source": sig,
+				"steps": store.ConflictSteps(h.steps)}); err != nil {
 			fmt.Fprintf(os.Stderr, "telling task %v of its conflict: %v\n", h.proposal.Value("task_id"), err)
 			continue
 		}
@@ -264,6 +262,16 @@ func notePlans(ctx context.Context, projectID string, srcs []Source, moves []pla
 			fmt.Fprintf(os.Stderr, "keeping the conflict of %v: %v\n", h.proposal.Value("id"), err)
 		}
 	}
+}
+
+// serverComment writes the server's comment on a task: its text in English, as agents read it, and its template and
+// parameters for the interface to show in the reader's language (TEN-103).
+func serverComment(ctx context.Context, projectID string, task any, kind string, mentions []string, text string,
+	params i18n.P) error {
+	english := i18n.T(i18n.With(ctx, "en"), text, params)
+	_, err := store.CommentTask(ctx, projectID, task, WatchActor, english, store.Comment{Kind: kind, Mentions: mentions,
+		Local: &store.Local{Text: text, Params: params}})
+	return err
 }
 
 // closeMainDrafts rejects the open drafts of main's logic made before main refreshed itself.
@@ -337,10 +345,9 @@ func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) erro
 			continue
 		}
 		if err == nil {
-			text := i18n.T(ctx, "The draft of the plan {draft} was written again on the System after main's new code by "+
-				"itself: main changed no step it changes.", i18n.P{"draft": short})
-			if _, err := store.CommentTask(ctx, projectID, p.Value("task_id"), WatchActor, text,
-				store.Comment{Kind: "decision"}); err != nil {
+			if err := serverComment(ctx, projectID, p.Value("task_id"), "decision", nil,
+				i18n.N_("The draft of the plan {draft} was written again on the System after main's new code by "+
+					"itself: main changed no step it changes."), i18n.P{"draft": short}); err != nil {
 				fmt.Fprintf(os.Stderr, "telling task %v of its moved draft: %v\n", p.Value("task_id"), err)
 			}
 			continue
@@ -357,11 +364,10 @@ func moveWaitingPlans(ctx context.Context, projectID string, srcs []Source) erro
 		if t, err := store.Task(ctx, data, p.Value("task_id")); err == nil && store.Str(t, "owner") != "" {
 			mentions = []string{store.Str(t, "owner")}
 		}
-		text := i18n.T(ctx, "⚠ The draft of the plan {draft} conflicts with the System after main's new code: {error} "+
-			"Its approval waits until the task sends the plan again, built on the logic now.", i18n.P{"draft": short,
-			"error": err.Error()})
-		if _, err := store.CommentTask(ctx, projectID, p.Value("task_id"), WatchActor, text,
-			store.Comment{Kind: "finding", Mentions: mentions}); err == nil {
+		if err := serverComment(ctx, projectID, p.Value("task_id"), "finding", mentions,
+			i18n.N_("⚠ The draft of the plan {draft} conflicts with the System after main's new code: {error} "+
+				"Its approval waits until the task sends the plan again, built on the logic now."), i18n.P{"draft": short,
+				"error": err.Error()}); err == nil {
 			_ = store.MarkPlan(ctx, p.Value("id"), "conflict_noted", "*", sig)
 		}
 	}

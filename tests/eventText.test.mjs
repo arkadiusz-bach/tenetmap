@@ -196,3 +196,19 @@ test('the events of the map keep their own line', () => {
   assert.equal(historyLine({ event: 'approved', proposal_id: 'p1' }, ctx), 'Draft approved');
   assert.equal(historyLine({ event: 'something_new' }, ctx), 'something_new');
 });
+
+test('a text the server wrote on its own shows from its template, in the reader language', () => {
+  const text = 'The first push to the branch {branch} ({repo} @ {commit}) started the work.';
+  const params = { branch: 'claude/limit', repo: 'shop/api', commit: '1dc82b8' };
+  const e = { event: 'task_updated', before: 'todo', after: 'in_progress', note: 'stale English', i18n: { text, params } };
+  assert.equal(eventDetail(e, ctx), 'The first push to the branch claude/limit (shop/api @ 1dc82b8) started the work.');
+  assert.ok(historyLine(e, ctx).includes('claude/limit'));
+  // the catalog has each template the server writes this way, so the Polish reader gets it in Polish
+  const pl = translator('pl');
+  for (const key of [text,
+    'The plan of the scenario {scenario} moved onto the new code of main ({source}) by itself: main changed no step it changes.',
+    "⚠ Conflict with main after a merge ({source}): {steps}. Main changed the same steps as the plan of this task, so the scenario takes main's code for now and the drafts of this task wait. Build the plan again on the logic of main and send it as a new draft for this task.",
+  ]) assert.notEqual(pl.t(key, params), key.replace('{branch}', 'claude/limit').replace('{repo}', 'shop/api').replace('{commit}', '1dc82b8'));
+  // an edited comment is the person's text, not the template
+  assert.equal(eventDetail({ event: 'task_comment', comment: 'Mine', edited_at: 'x', i18n: { text, params } }, ctx), 'Mine');
+});
