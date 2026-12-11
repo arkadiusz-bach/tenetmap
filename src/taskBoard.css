@@ -360,3 +360,12 @@
 .board-limits-grid input {
   width: 90px;
 }
+/* a task that changes the same step as another open task, or whose plan main overtook (TEN-103) */
+.board-chip.conflict {
+  background: var(--warnbg);
+  color: var(--warnink);
+}
+.board-chip.conflict.main {
+  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
+  color: var(--danger-ink);
+}

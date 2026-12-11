@@ -156,6 +156,9 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 		}
 		out.Set("addresses", addresses)
 	}
+	if list := modelConflicts(p); len(list) > 0 {
+		out.Set("conflicts", ojson.Clone(list)) // elements changed since its base, kept newer (TEN-103)
+	}
 	if from, ok := p.Value("from_question").(py.Dict); ok {
 		out.Set("from_question", ojson.Clone(from)) // an assumption from the answer to a question, in words
 	}
@@ -185,6 +188,12 @@ func draftSummary(p py.Dict, changes []any, main py.Dict) py.Dict {
 					before = nil // a scenario main's code does not open: everything of the task is new
 					if code, _ := main.Value("logic").(py.Dict); code != nil {
 						before = code.Value(strings.TrimPrefix(id, "w-"))
+					}
+				}
+				// the branch counted from the main it started from: what main got since is not the task's (TEN-103)
+				if base, _ := p.Value("logic_base").(py.Dict); base != nil {
+					if v, ok := base.Get(strings.TrimPrefix(id, "w-")); ok && v != nil {
+						before = v
 					}
 				}
 				n := LogicDiff(before, logicOf("after"))
@@ -255,13 +264,39 @@ func UnitsDrafts(ctx context.Context, projectID string) (py.Dict, error) {
 		// a task's draft is decided in its window, so it is listed there even when it changes nothing of the System
 		if len(touched) > 0 || py.Truthy(full.Value("task_id")) {
 			summary := draftSummary(full, touched, main)
+			if TaskPlan(full) {
+				// the other scenarios that run a step the plan changes (shared code), named in the draft (TEN-103)
+				elsewhere := []any{}
+				seen := map[string]bool{}
+				for _, scenario := range PlanScenarios(full) {
+					before, after, _ := draftChange(full, scenario)
+					for _, e := range Elsewhere(data, scenario, before, after) {
+						if id := Str(e.(py.Dict), "id"); !seen[id] && !planChanges(full, id) {
+							seen[id] = true
+							elsewhere = append(elsewhere, e)
+						}
+					}
+				}
+				if len(elsewhere) > 0 {
+					summary.Set("elsewhere", elsewhere)
+				}
+			}
 			if pinned {
 				summary.Set("pinned", true) // "Planned · task" until the task closes
 			}
 			drafts = append(drafts, summary)
 		}
 	}
-	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "drafts", drafts), nil
+	// what each open task changes and where it meets another task or main (TEN-103)
+	work := projectConflicts(ctx, data, all, main)
+	return py.NewDict("project_id", projectID, "revision", data.Value("revision"), "drafts", drafts,
+		"tasks", work.Value("tasks")), nil
+}
+
+// planChanges is whether a draft changes the logic of a scenario itself.
+func planChanges(p py.Dict, scenario string) bool {
+	_, ok := PlanLogic(p, scenario)
+	return ok
 }
 
 // UnitsDraft is the model by services as a version of a draft (nil: the newest) would leave it, with the changes

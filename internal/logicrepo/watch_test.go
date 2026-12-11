@@ -32,6 +32,13 @@ func TestWatchFollowsThePushes(t *testing.T) {
 	if done, err := Watch(ctx, id); err != nil || len(done) != 0 {
 		t.Fatalf("before a push: %v %v", done, err)
 	}
+	// a branch made at an older commit of main, nothing pushed: main holds it, so the task stays in To do
+	f.refs["anna/sklep@claude/rabat"] = sha('0')
+	f.holds[f.refs["anna/sklep@main"]+"..."+sha('0')] = true
+	if done, _ := Watch(ctx, id); len(done) != 0 {
+		t.Fatalf("a branch main holds started the task: %v", done)
+	}
+	delete(f.refs, "anna/sklep@claude/rabat")
 	edit := func(c string) func(string, string) string {
 		return func(path, text string) string {
 			if path != "api/orders/service.go" {
@@ -48,6 +55,24 @@ func TestWatchFollowsThePushes(t *testing.T) {
 		t.Fatalf("branch: %v %v", out, err)
 	}
 	draft := out.Value("proposal").(py.Dict)
+	// the branch has a commit main has not: the first push moves the task in To do to In progress (TEN-103)
+	if done, _ := Watch(ctx, id); len(done) != 1 || done[0] != "started "+taskID {
+		t.Fatalf("the first push starts the task: %v", done)
+	}
+	data, _ := store.MapData(ctx, id)
+	if started, _ := store.Task(ctx, data, taskID); started.Value("status") != "in_progress" {
+		t.Fatalf("the task after its first push: %v", started.Value("status"))
+	}
+	// the note keeps its template, so the interface shows it in the reader's language (TEN-103)
+	for _, e := range store.Dicts(store.List(data, "history")) {
+		if e.Value("event") == "task_updated" && py.Equal(e.Value("task_id"), taskID) {
+			local, _ := e.Value("i18n").(py.Dict)
+			if local == nil || !strings.Contains(py.Str(local.Value("text")), "{branch}") ||
+				!strings.Contains(py.Str(e.Value("note")), "claude/rabat") {
+				t.Fatalf("the note of the first push: %s", store.JSON(e))
+			}
+		}
+	}
 	if done, _ := Watch(ctx, id); len(done) != 0 {
 		t.Fatalf("no push, yet: %v", done)
 	}

@@ -8,10 +8,10 @@ let parts;
 const load = async () => (parts ??= await bundle(`
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { logicChanges, logicTotals } from './src/logicSignals.mjs';
+import { conflictSteps, logicChanges, logicTotals, stepName } from './src/logicSignals.mjs';
 import TaskSignals from './src/tasks/TaskSignals.jsx';
 import { ChangedBy } from './src/ScenarioMapPage.jsx';
-export { React, renderToStaticMarkup, logicChanges, logicTotals, TaskSignals, ChangedBy };
+export { React, renderToStaticMarkup, conflictSteps, logicChanges, logicTotals, stepName, TaskSignals, ChangedBy };
 `));
 
 const drafts = [
@@ -45,6 +45,39 @@ test('the dot by a scenario names the tasks, and main', async () => {
   const { React, renderToStaticMarkup, ChangedBy } = await load();
   const html = renderToStaticMarkup(React.createElement(ChangedBy, { tasks: ['TEN-2', ''], words: true }));
   assert.ok(html.includes('scm-changed-dot') && html.includes('changed by TEN-2, main'));
+});
+
+// What the open tasks change and where they meet (TEN-103), as the drafts list gives it in tasks.
+const tasks = {
+  'TEN-1': {
+    scenarios: [{ id: 'zam', label: 'Zamówienie', plan: true, code: true }],
+    conflicts: [
+      { other: 'TEN-2', other_label: 'Rabat', scenario: 'zam', scenario_label: 'Zamówienie', steps: [{ label: 'Policz sumę', steps: [2], what: 'added', new: 'Policz rabat' }] },
+    ],
+  },
+  'TEN-5': {
+    scenarios: [{ id: 'pl', label: 'Płatność', plan: true }],
+    conflicts: [{ main: true, scenario: 'pl', scenario_label: 'Płatność', steps: [{ label: 'Zapisz', steps: [4], what: 'changed' }] }],
+  },
+};
+
+test('a step of a conflict reads with its number, and a new step names the one it follows', async () => {
+  const { stepName, conflictSteps } = await load();
+  assert.equal(stepName({ label: 'Zapisz', steps: [4], what: 'changed' }), '4. Zapisz');
+  assert.equal(stepName({ label: 'Policz sumę', steps: [2], what: 'added', new: 'Policz rabat' }), '2. Policz sumę → +Policz rabat');
+  assert.equal(stepName({ what: 'added', new: 'Start' }), '+Start');
+  assert.equal(conflictSteps({ steps: [{ label: 'A', steps: [1] }, { label: 'B' }] }), '1. A, B');
+});
+
+test('a task card shows ⚠ with the other task, and a conflict with main apart', async () => {
+  const { React, renderToStaticMarkup, logicChanges, TaskSignals } = await load();
+  const { byTask, work } = logicChanges([], tasks);
+  const ctx = { me: 'Arek', logic: byTask, work, project: { id: 'tenetmap' } };
+  const html = renderToStaticMarkup(React.createElement(TaskSignals, { task: { id: 'TEN-1', status: 'in_progress' }, ctx }));
+  assert.ok(html.includes('board-chip conflict') && html.includes('Conflict with TEN-2') && !html.includes('conflict main'));
+  assert.ok(html.includes('2. Policz sumę → +Policz rabat (Zamówienie)'));
+  const main = renderToStaticMarkup(React.createElement(TaskSignals, { task: { id: 'TEN-5', status: 'in_progress' }, ctx }));
+  assert.ok(main.includes('board-chip conflict main') && main.includes('Conflict with main'));
 });
 
 test('a card of work in progress without movement says for how long, after the project\'s threshold (t-jakosc-zadan)', async () => {

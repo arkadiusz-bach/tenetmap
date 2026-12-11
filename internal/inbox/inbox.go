@@ -38,9 +38,20 @@ func or(v, def any) any {
 
 // project is a project as the inbox reads it: its row in the project list (id, name and revision) and its document.
 type project struct {
-	id   string
-	row  py.Dict
-	data py.Dict
+	id        string
+	row       py.Dict
+	data      py.Dict
+	conflicts py.Dict // task id -> {scenarios, conflicts}: what the open tasks change and where they meet (TEN-103)
+}
+
+// withConflicts reads, after the transaction, where the open tasks of each project conflict (store.ProjectConflicts).
+// A project whose conflicts cannot be read shows none.
+func withConflicts(ctx context.Context, projects []project) {
+	for i := range projects {
+		if out, err := store.ProjectConflicts(ctx, projects[i].id); err == nil {
+			projects[i].conflicts, _ = out.Value("tasks").(py.Dict)
+		}
+	}
 }
 
 // workspace reads every project, in the order of the project list, and the drafts that wait for a decision.
@@ -54,8 +65,8 @@ func workspace(tx *store.Tx) (projects []project, drafts []py.Dict, err error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		projects = append(projects, project{store.Str(row, "id"),
-			py.NewDict("id", row.Value("id"), "name", row.Value("name"), "revision", row.Value("revision")), data})
+		projects = append(projects, project{id: store.Str(row, "id"),
+			row: py.NewDict("id", row.Value("id"), "name", row.Value("name"), "revision", row.Value("revision")), data: data})
 	}
 	drafts, err = store.Rows(tx, `
             SELECT p.id,p.project_id,p.updated,json_extract(v.body,'$.reason') AS reason,
@@ -83,6 +94,7 @@ func Waiting(ctx context.Context, owner string) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
+	withConflicts(ctx, projects)
 	items, counts := waitingItems(projects, drafts, owner)
 	sort.SliceStable(items, func(i, j int) bool {
 		return py.Str(or(items[i].(py.Dict).Value("at"), "")) > py.Str(or(items[j].(py.Dict).Value("at"), ""))
@@ -115,6 +127,7 @@ func Projects(ctx context.Context) (py.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
+	withConflicts(ctx, projects)
 	_, counts := waitingItems(projects, drafts, owner)
 	today := team.Today() // the day agents' plans and list_work's current cycle are measured from, too
 	items := make([]any, 0, len(projects))
@@ -180,6 +193,15 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 				add(p.id, "kind", "result", "id", task.Value("id"), "task_id", task.Value("id"), "label", taskLabel(task),
 					"actor", task.Value("owner"), "at", or(task.Value("updated_at"), ""))
 			}
+			// an open task that changes the same step as another open task, or whose plan main overtook (TEN-103)
+			if p.conflicts != nil && !store.TaskClosed(task.Value("status")) {
+				if work, _ := p.conflicts.Value(store.Str(task, "id")).(py.Dict); work != nil {
+					if list := anyList(work.Value("conflicts")); len(list) > 0 {
+						add(p.id, "kind", "conflict", "id", "conflict-"+store.Str(task, "id"), "task_id", task.Value("id"),
+							"label", taskLabel(task), "conflicts", list, "at", or(task.Value("updated_at"), ""))
+					}
+				}
+			}
 			for _, proposal := range store.Dicts(anyList(task.Value("proposals"))) {
 				if proposal.Value("state") == "pending" {
 					add(p.id, "kind", "task_change", "id", proposal.Value("id"), "task_id", task.Value("id"),
@@ -199,8 +221,8 @@ func waitingItems(projects []project, drafts []py.Dict, owner string) ([]any, *o
 }
 
 // foldPriority is which entry of a task stands for it when several wait (TEN-72): the result to accept first, then a
-// new task in Triage, a proposed change of the task, a question, and a draft.
-var foldPriority = map[any]int{"result": 0, "triage": 1, "task_change": 2, "question": 3, "draft": 4}
+// conflict with another task or main (TEN-103), a new task in Triage, a proposed change of the task, a question, and a draft.
+var foldPriority = map[any]int{"result": 0, "conflict": 1, "triage": 2, "task_change": 3, "question": 4, "draft": 5}
 
 // foldTasks keeps one entry for a task (TEN-72): whatever of a task waits — its result, drafts decided in its window,
 // proposed changes, questions — goes into one entry, also while the task is in progress. The entry is the most
@@ -236,7 +258,9 @@ func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
 		}
 		done[k] = true
 		group := groups[k]
-		sort.SliceStable(group, func(i, j int) bool { return foldPriority[group[i].Value("kind")] < foldPriority[group[j].Value("kind")] })
+		sort.SliceStable(group, func(i, j int) bool {
+			return foldPriority[group[i].Value("kind")] < foldPriority[group[j].Value("kind")]
+		})
 		head := group[0]
 		if len(group) == 1 {
 			out = append(out, head)
@@ -251,6 +275,11 @@ func foldTasks(items []any, counts *ojson.Object) ([]any, *ojson.Object) {
 			}
 			if at := py.Str(or(other.Value("at"), "")); at > newest {
 				newest = at
+			}
+		}
+		for _, other := range group {
+			if other.Value("kind") == "conflict" {
+				head.Set("conflicts", other.Value("conflicts")) // the ⚠ of the task, whichever entry stands for it
 			}
 		}
 		head.Set("also", also)

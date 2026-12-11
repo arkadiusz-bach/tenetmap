@@ -1,11 +1,11 @@
 import React from 'react';
-import { AtSign, FilePen, GitBranch, Hourglass, ListChecks, MessageCircleQuestion, ShieldCheck, Workflow } from 'lucide-react';
+import { AtSign, FilePen, GitBranch, Hourglass, ListChecks, MessageCircleQuestion, ShieldCheck, TriangleAlert, Workflow } from 'lucide-react';
 import { language, t, tn } from '../i18n.mjs';
 import { pendingProposals, staleFor, staleHours } from '../taskBoard.mjs';
 import { VERDICTS, currentReview, waitsFor } from '../team.mjs';
 import { PullChip } from '../PullRequests.jsx';
 import { logicHref } from '../logicDiff.mjs';
-import { logicTotals } from '../logicSignals.mjs';
+import { conflictSteps, logicTotals } from '../logicSignals.mjs';
 import { unfinishedPrerequisites } from './status.mjs';
 import { ageText } from './triage.mjs';
 
@@ -49,8 +49,8 @@ export function LogicCounts({ counts }) {
 // unfinished prerequisites of a task in To do, the checklist, news since this browser last opened the task, agents
 // asked by name and open questions. Most tasks have none, so a row or a card stays quiet. ctx: {me, byId, pulls,
 // news (newsIndex), seen, mentioned (task_id -> names), asked (task_id -> open questions), logic (task_id -> the
-// scenarios whose logic the task's branch changes, src/logicSignals.mjs), project, now (the time in milliseconds,
-// Date.now() by default)}.
+// scenarios whose logic the task's branch changes, src/logicSignals.mjs), work (task_id -> its scenarios and
+// conflicts, TEN-103), project, now (the time in milliseconds, Date.now() by default)}.
 export default function TaskSignals({ task, ctx, checklist = false }) {
   const items = [];
   if (waitsFor(task, ctx.me)) items.push(<span key="you" className="board-chip you">{t('Waits for you')}</span>);
@@ -80,6 +80,19 @@ export default function TaskSignals({ task, ctx, checklist = false }) {
       <span key="review" className={'board-chip review ' + review.verdict}
         title={t('Agent review by {name}: {summary}', { name: review.reviewer, summary: review.summary })}>
         <ShieldCheck size={11} aria-hidden="true" /> {VERDICTS[review.verdict]}
+      </span>,
+    );
+  }
+  const conflicts = ctx.work?.get(String(task.id))?.conflicts || EMPTY;
+  if (conflicts.length) {
+    const lines = conflicts.map((c) => (c.main
+      ? t('Conflict with main: {steps} ({scenario})', { steps: conflictSteps(c), scenario: c.scenario_label })
+      : t('Conflict with {task}: {steps} ({scenario})', { task: c.other, steps: conflictSteps(c), scenario: c.scenario_label })));
+    items.push(
+      <span key="conflict" className={'board-chip conflict' + (conflicts.some((c) => c.main) ? ' main' : '')} title={lines.join('\n')}>
+        <TriangleAlert size={11} aria-hidden="true" /> {conflicts.some((c) => c.main)
+          ? t('Conflict with main')
+          : t('Conflict with {tasks}', { tasks: [...new Set(conflicts.map((c) => c.other))].join(', ') })}
       </span>,
     );
   }

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
  * its branch changes ([{id, label, added, changed, removed}], the nodes of each); byScenario maps a scenario id to the
  * tasks that change it, with '' for main.
  */
-export function logicChanges(drafts = []) {
+export function logicChanges(drafts = [], tasks = {}) {
   const byTask = new Map();
   const byScenario = new Map();
   for (const d of drafts) {
@@ -27,7 +27,32 @@ export function logicChanges(drafts = []) {
       byScenario.set(s.id, tasks);
     }
   }
-  return { byTask, byScenario };
+  return { byTask, byScenario, work: taskWork(tasks) };
+}
+
+/**
+ * What each open task changes and where it meets another task or main (TEN-103), from the drafts list's tasks:
+ * a Map of task id → {scenarios: [{id, label, plan, code, steps}], conflicts: [{other, other_label, scenario,
+ * scenario_label, main, steps: [{label, steps, what, new}], proposal}]}.
+ */
+export function taskWork(tasks = {}) {
+  const out = new Map();
+  for (const [id, w] of Object.entries(tasks || {})) {
+    out.set(String(id), { scenarios: w?.scenarios || [], conflicts: w?.conflicts || [] });
+  }
+  return out;
+}
+
+/** A step of a conflict in words: "5. Wczytaj koszyk", a new step after another "5. Wczytaj koszyk → +Sprawdź limit". */
+export function stepName(s) {
+  let name = s.what === 'added' ? (s.label ? s.label + ' → +' + (s.new || '') : '+' + (s.new || '')) : s.label || '';
+  if (s.steps?.length) name = s.steps[0] + '. ' + name;
+  return name;
+}
+
+/** The steps of a conflict in words, joined. */
+export function conflictSteps(c) {
+  return (c.steps || []).map(stepName).join(', ');
 }
 
 /** The nodes all the scenarios of a task add, change and remove: {added, changed, removed}. */
@@ -37,7 +62,7 @@ export function logicTotals(scenarios = []) {
   return out;
 }
 
-const EMPTY = { byTask: new Map(), byScenario: new Map() };
+const EMPTY = { byTask: new Map(), byScenario: new Map(), work: new Map() };
 const known = new Map(); // pid -> the last answer, shared by every user of the hook
 const readers = new Map(); // pid -> the reads of the hooks in use, to read again at once after a decision
 
@@ -57,7 +82,7 @@ export function useLogicChanges(pid) {
         const res = await fetch('/api/projects/' + encodeURIComponent(pid) + '/units/drafts');
         if (!res.ok) return;
         const data = await res.json();
-        const next = logicChanges(data.drafts || []);
+        const next = logicChanges(data.drafts || [], data.tasks || {});
         known.set(pid, next);
         if (alive) setValue(next);
       } catch {

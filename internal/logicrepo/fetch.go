@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -140,6 +141,29 @@ func (g *GitHub) Commit(ctx context.Context, repo, ref string) (string, error) {
 		return "", fetchErr("GitHub gave no commit for %s@%s.", repo, ref)
 	}
 	return sha, nil
+}
+
+// Ahead is how many commits head has that base does not (GitHub's compare): 0 when base holds head.
+func (g *GitHub) Ahead(ctx context.Context, repo, base, head string) (int, error) {
+	if !repoRe.MatchString(repo) || !shaRe.MatchString(base) || !shaRe.MatchString(head) {
+		return 0, fetchErr("“%s” %s...%s cannot be compared.", repo, base, head)
+	}
+	address := g.API + "/repos/" + repo + "/compare/" + base + "..." + head
+	resp, err := g.request(ctx, address, "application/vnd.github+json", true)
+	if err != nil {
+		return 0, fetchErr("GitHub cannot be reached: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 0, refusal(resp, repo+" "+base+"..."+head)
+	}
+	var out struct {
+		AheadBy *int `json:"ahead_by"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&out); err != nil || out.AheadBy == nil {
+		return 0, fetchErr("GitHub gave no comparison for %s %s...%s.", repo, base, head)
+	}
+	return *out.AheadBy, nil
 }
 
 // DefaultBranch is the branch GitHub opens a repository on.

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, CircleHelp, FilePen, GitPullRequest, History, ListChecks, ListFilter, Send, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleHelp, FilePen, GitPullRequest, History, ListChecks, ListFilter, Send, TriangleAlert, X } from 'lucide-react';
+import { conflictSteps } from './logicSignals.mjs';
 import { t, tn } from './i18n.mjs';
 import { alsoCounts, draftKindText, draftOfTask, inboxKinds, inboxRowKey, inboxTime, timelineName, triageMove } from './inbox.mjs';
 import { useConfirm } from './shell/ConfirmDialog.jsx';
@@ -12,6 +13,7 @@ import { api } from './request.mjs';
 const KINDS = {
   draft: { icon: GitPullRequest, name: () => t('Draft to decide') },
   result: { icon: ListChecks, name: () => t('Result to accept') },
+  conflict: { icon: TriangleAlert, name: () => t('Conflict between tasks') },
   task_change: { icon: FilePen, name: () => t('Proposed change of a task') },
   question: { icon: CircleHelp, name: () => t('Question from an agent') },
   triage: { icon: ListFilter, name: () => t('New task in Triage') },
@@ -42,6 +44,7 @@ export function DraftFacts({ item }) {
 // The rest of what waits in the task of an entry, counted (TEN-72: one entry per task).
 const ALSO_NAMES = {
   result: (n) => tn('{count} result', '{count} results', n),
+  conflict: (n) => tn('{count} conflict', '{count} conflicts', n),
   triage: (n) => tn('{count} task in Triage', '{count} tasks in Triage', n),
   task_change: (n) => tn('{count} proposed change', '{count} proposed changes', n),
   question: (n) => tn('{count} question', '{count} questions', n),
@@ -90,6 +93,22 @@ const FILTER_NAMES = {
   question: () => t('Questions'),
   triage: () => t('Triage'),
 };
+
+// Where the task of an entry meets main or another open task on the same step (TEN-103), one line each.
+function InboxConflicts({ list }) {
+  return (
+    <span className="inbox-conflicts">
+      {list.map((c, i) => (
+        <small key={i} className={'inbox-conflict' + (c.main ? ' main' : '')}>
+          <TriangleAlert size={13} aria-hidden="true" />{' '}
+          {c.main
+            ? t('Conflict with main in {scenario}: {steps}.', { scenario: c.scenario_label || c.scenario, steps: conflictSteps(c) })
+            : t('Conflict with {task} in {scenario}: {steps}.', { task: c.other, scenario: c.scenario_label || c.scenario, steps: conflictSteps(c) })}
+        </small>
+      ))}
+    </span>
+  );
+}
 
 // A refusal with an optional note, asked in place: the reason a new task in Triage is declined with, or the note a
 // proposed change of a task is rejected with. Escape closes it, after a question when a note is typed.
@@ -152,6 +171,7 @@ function InboxRow({ item, busy, request, onOpen }) {
             <span className="inbox-chip task" title={item.task_label || ''}>{t('Task')} {item.task_id}</span>
           </span>
         )}
+        {item.conflicts?.length > 0 && <InboxConflicts list={item.conflicts} />}
         {also.length > 0 && (
           <small className="inbox-also">
             {t('Also waiting in this task:')} {also.map((a) => ALSO_NAMES[a.kind](a.count)).join(', ')}

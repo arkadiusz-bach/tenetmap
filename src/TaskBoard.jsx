@@ -409,9 +409,10 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
   }, [project?.questions]);
   const wip = project?.board?.wip || NO_LIMITS;
   const show = current.display.show;
-  const logic = useLogicChanges(pid).byTask;
+  const { byTask: logic, work } = useLogicChanges(pid);
   const ctx = useMemo(() => ({
     logic,
+    work,
     tasks,
     byId,
     members,
@@ -434,7 +435,7 @@ function TasksPage({ tasks: given, project, members: people, me, pid, busy, onOp
     menuFor: (task, anchor) => latest.current.showMenu('actions', latest.current.targetIds(task), anchor),
     drop: (task, from, to) => latest.current.drop(task, from, to),
     notify: (text) => latest.current.notify(text),
-  }), [logic, tasks, byId, members, me, project, elements, day, show, pulls, news, seen, mentioned, asked, wip, totals]);
+  }), [logic, work, tasks, byId, members, me, project, elements, day, show, pulls, news, seen, mentioned, asked, wip, totals]);
   const filterCtx = useMemo(() => ({ me, members, project, elements }), [me, members, project, elements]);
 
   // --- notices, focus and selection ------------------------------------------------------------------------------

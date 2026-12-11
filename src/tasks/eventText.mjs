@@ -2,7 +2,10 @@
 // an event leads to, the detail of an event and the one line of the project's History page. One module for the
 // activity of the task window (src/TaskTimeline.jsx) and the History page (src/app.jsx), so the two never disagree.
 // Tested in tests/eventText.test.mjs.
-import { t, tn } from '../i18n.mjs';
+import { language, t, tn, translator } from '../i18n.mjs';
+
+// Texts the server sends as templates: its catalog holds them, so they are translated as they come (no literal here).
+const { t: translateSent } = translator(language);
 import { PRIORITY_NAMES } from '../taskBoard.mjs';
 import { anchorAddress } from '../system.mjs';
 import { REVIEW_STAGES, TASK_EVENTS, VERDICTS, elementName } from '../team.mjs';
@@ -174,7 +177,13 @@ function excerpt(text, max = 80) {
 // What the activity of the task window shows under an event: the text of a comment, a result or feedback, the
 // changed fields of an edit, what a canceled task duplicates and why. Markdown unless plain (the one-line events of
 // the activity show plain text).
+/** A text the server wrote on its own (TEN-103), in the reader's language: its English template and parameters. */
+export function serverText(e) {
+  return translateSent(e.i18n.text, e.i18n.params || {});
+}
+
 export function eventDetail(e, ctx, { plain = false } = {}) {
+  if (e.i18n?.text && !e.edited_at) return serverText(e);
   switch (e.event) {
     case 'task_checked':
       return (e.done ? '☑ ' : '☐ ') + (e.text || '');
@@ -206,7 +215,7 @@ function historyDetail(e, ctx) {
     case 'task_created':
       return e.status ? statusName(e.status) : '';
     case 'task_updated':
-      return [statusChangeText(e), excerpt(e.note)].filter(Boolean).join(' · ');
+      return [statusChangeText(e), excerpt(e.i18n?.text ? serverText(e) : e.note)].filter(Boolean).join(' · ');
     case 'task_reopened':
       return statusChangeText(e);
     case 'task_canceled':

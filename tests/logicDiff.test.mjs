@@ -171,7 +171,7 @@ function second() {
   return after;
 }
 
-test('one task is its own diff; several are laid over main with the nodes both change marked and the new ones counted', () => {
+test('one task is its own diff; several are laid over main with the nodes both change marked and the new ones in place', () => {
   const one = overlayTasks(order, [{ id: 'TEN-7', logic: branch() }]);
   assert.deepEqual(one.counts, diffLogic(order, branch()).counts);
   assert.ok(one.changes.filter((n) => n._d !== 'moved').every((n) => n._tasks?.[0]?.task === 'TEN-7'));
@@ -186,13 +186,47 @@ test('one task is its own diff; several are laid over main with the nodes both c
   assert.ok(pay._conflict, 'both tasks rename the payment');
   assert.deepEqual(pay._tasks.map((x) => x.task).sort(), ['TEN-7', 'TEN-9']);
   assert.equal(both.conflicts, 1);
-  const cart = flat.find((n) => n.l === 'Wczytaj koszyk');
-  assert.deepEqual(cart._adds, [{ task: 'TEN-9', count: 1, labels: ['Zapisz w logu'] }], 'the new log line is counted after the cart');
-  assert.ok(!flat.some((n) => n.l === 'Zapisz w logu' || n.l === 'Policz rabat'), 'new nodes of several tasks are not drawn');
+  // TEN-103: what each task adds at a place no other task adds to is drawn there, marked with the task
+  const at = (l) => flat.findIndex((n) => n.l === l);
+  const log = flat[at('Zapisz w logu')];
+  assert.equal(log?._d, 'added', 'the log line of TEN-9 is drawn');
+  assert.deepEqual(log._tasks.map((x) => x.task), ['TEN-9']);
+  assert.equal(at('Zapisz w logu'), at('Wczytaj koszyk') + 1, 'right after the cart, where TEN-9 puts it');
+  const discount = flat[at('Policz rabat')];
+  assert.equal(discount?._d, 'added', 'the discount of TEN-7 is drawn');
+  assert.deepEqual(discount._tasks.map((x) => x.task), ['TEN-7']);
+  assert.equal(at('Policz rabat'), at('Wczytaj koszyk') - 1, 'right before the cart, where TEN-7 puts it');
+  assert.ok(!flat.find((n) => n.l === 'Wczytaj koszyk')._adds, 'nothing is counted where one task adds');
+  assert.ok(both.changes.includes(log) && both.changes.includes(discount), 'the view steps through them');
+  // a new branch of a decision is counted on it, not drawn outside the branch
+  assert.ok(!flat.some((n) => n.l === '413 Too Large'));
+  assert.deepEqual(flat.find((n) => n.c === 'ciało poprawne?')._adds, [{ task: 'TEN-7', count: 1, labels: ['413 Too Large'] }]);
   const select = flat.find((n) => n.l === 'SELECT items FROM carts');
   assert.equal(select._d, 'removed');
   assert.deepEqual(select._tasks.map((x) => x.task), ['TEN-7']);
   assert.ok(both.counts.added >= 2 && both.counts.removed === 1);
+});
+
+// Two tasks adding nodes at the same place: their order is only known when they are merged, so they are counted on
+// the node with ⚠ and the names of the tasks, not drawn (TEN-103).
+test('two tasks adding after the same node are counted there as a conflict', () => {
+  const log = (label) => {
+    const after = clone(order);
+    const at = after.nodes.findIndex((n) => n.l === 'Wczytaj koszyk');
+    after.nodes.splice(at + 1, 0, { t: 'act', in: 'OrderService', l: label, line: 40, s: [5] });
+    return after;
+  };
+  const o = overlayTasks(order, [{ id: 'TEN-7', logic: log('Zapisz w logu') }, { id: 'TEN-9', logic: log('Wyślij zdarzenie') }]);
+  const flat = [];
+  const walk = (items) => { for (const n of items || []) { flat.push(n); walk(n.do); for (const b of n.br || []) walk(b.do); } };
+  walk(o.logic.nodes);
+  assert.ok(!flat.some((n) => n.l === 'Zapisz w logu' || n.l === 'Wyślij zdarzenie'), 'neither is drawn');
+  const cart = flat.find((n) => n.l === 'Wczytaj koszyk');
+  assert.ok(cart._addsConflict);
+  assert.deepEqual(cart._adds, [{ task: 'TEN-7', count: 1, labels: ['Zapisz w logu'] }, { task: 'TEN-9', count: 1, labels: ['Wyślij zdarzenie'] }]);
+  assert.equal(o.conflicts, 1);
+  assert.equal(o.counts.added, 2);
+  assert.deepEqual(o.changes, [cart]);
 });
 
 test('the code items of a service a draft changes: lines that moved, fields that changed, added and removed', () => {

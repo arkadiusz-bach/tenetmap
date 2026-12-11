@@ -14,7 +14,7 @@ import {
   tasksAt, touched, variantFrames,
   variantSteps, variantsOf, writeState, codeSteps, isCode,
 } from './scenarioMap.mjs';
-import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt } from './scenarioLogic.mjs';
+import { CODE_W, hasLogic, logicLayout, logicMarks, pageMode, stepAt, tagSpot } from './scenarioLogic.mjs';
 import { StageChip } from './StageChip.jsx';
 import { chosenLogic, commitURL, diffLogic, draftStage, hasChanges, lineURL, taskStage, overlayTasks, pickerRows, readSource, sourceOf, sourceQuery, toggleParent, writeSource } from './logicDiff.mjs';
 import { api } from './request.mjs';
@@ -2140,14 +2140,17 @@ export function LogicCanvas({ ix, lay, sc, variant, current, picked, onNode, onE
               <text x={n.x - n.w / 2} y={n.y + 4} textAnchor="middle">{DIFF_SIGN[n.src._d]}</text>
             </g>
           ))}
-          {multi && lay.nodes.filter((n) => (n.src?._tasks || n.src?._adds) && n.w > 0).map((n) => {
+          {multi && lay.nodes.filter((n) => n.src?._tasks || n.src?._adds).map((n) => {
+            // a loop or a transaction is drawn as its frame: its tags and what tasks add after it go beside the frame
+            const at = tagSpot(lay, n);
+            if (!at) return null;
             const tags = [...new Set((n.src._tasks || []).map((x) => x.task))];
             return (
               <g key={'t' + n.id} className={'scm-ttag' + (n.src._conflict ? ' conflict' : '')} aria-hidden="true">
-                {tags.length > 0 && <text x={n.x + n.w / 2 + 6} y={n.y + 11}>{(n.src._conflict ? '⚠ ' : '') + tags.join(', ')}</text>}
+                {tags.length > 0 && <text x={at.x} y={at.top}>{(n.src._conflict ? '⚠ ' : '') + tags.join(', ')}</text>}
                 {(n.src._adds || []).map((a, i) => (
-                  <text key={a.task} className="scm-tadd" x={n.x + n.w / 2 + 6} y={n.y + n.h + 2 + i * 12}>
-                    {tn('+{count} node from {task}', '+{count} nodes from {task}', a.count, { task: a.task })}
+                  <text key={a.task} className={'scm-tadd' + (n.src._addsConflict ? ' conflict' : '')} x={at.x} y={at.under + i * 12}>
+                    {(n.src._addsConflict ? '⚠ ' : '') + tn('+{count} node from {task}', '+{count} nodes from {task}', a.count, { task: a.task })}
                   </text>
                 ))}
               </g>
@@ -2261,8 +2264,8 @@ export function LogicPanel({ ix, sc, lay, id, onStep, onElement, sources = [], b
         </section>
       )}
       {taskSources && (src._tasks?.length > 0 || src._adds) && (
-        <section className={'scm-sec scm-tsec' + (src._conflict ? ' conflict' : '')}>
-          <h4>{src._conflict ? '⚠ ' + t('Changed by several tasks') : t('Tasks')}</h4>
+        <section className={'scm-sec scm-tsec' + (src._conflict || src._addsConflict ? ' conflict' : '')}>
+          <h4>{src._conflict ? '⚠ ' + t('Changed by several tasks') : src._addsConflict ? '⚠ ' + t('Several tasks add nodes here') : t('Tasks')}</h4>
           <ul className="scm-methods">
             {(src._tasks || []).map((x, i) => (
               <li key={x.task + i}>

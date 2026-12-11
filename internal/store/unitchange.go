@@ -62,10 +62,11 @@ var placedKinds = set(UnitFunction, UnitStep, UnitAssumption)
 // recentChanges is what approved drafts changed on the map after a revision.
 type recentChanges struct {
 	since     int64
-	element   map[string]int64 // element -> the newest revision that changed its own fields or its parent
-	children  map[string]int64 // element -> the newest revision that added, removed or moved an element directly below it
-	known     map[string]bool  // every id the map has or had
-	revisions map[int64]bool   // the revisions after since the history tells about
+	element   map[string]int64   // element -> the newest revision that changed its own fields or its parent
+	children  map[string]int64   // element -> the newest revision that added, removed or moved an element directly below it
+	known     map[string]bool    // every id the map has or had
+	revisions map[int64]bool     // the revisions after since the history tells about
+	first     map[string]py.Dict // element -> what it was at since: the "before" of the first change after since
 }
 
 // ownFields are the fields of a map element without the places the server keeps in its unit (i, o): those change
@@ -88,7 +89,7 @@ func placeOnly(change py.Dict) bool {
 
 func changesAfter(data py.Dict, since int64) *recentChanges {
 	out := &recentChanges{since: since, element: map[string]int64{}, children: map[string]int64{}, known: map[string]bool{},
-		revisions: map[int64]bool{}}
+		revisions: map[int64]bool{}, first: map[string]py.Dict{}}
 	for _, table := range []string{"nodes", "edges"} {
 		for _, item := range Dicts(List(data, table)) {
 			out.known[Str(item, "id")] = true
@@ -117,6 +118,9 @@ func changesAfter(data py.Dict, since int64) *recentChanges {
 			}
 			before, _ := change.Value("before").(py.Dict)
 			after, _ := change.Value("after").(py.Dict)
+			if _, ok := out.first[id]; !ok {
+				out.first[id] = before
+			}
 			was, is := Str(before, "parent"), Str(after, "parent")
 			if !placeOnly(change) {
 				out.element[id] = revision
@@ -419,7 +423,24 @@ func (e *unitEdit) update(op py.Dict) error {
 		return opInvalid(e, "update changes the fields of an element; use move for its place.")
 	}
 	if err := e.stale(ref.node(), false); err != nil {
-		return err
+		values, verr := e.values(op)
+		if verr != nil || ref.kind != UnitScenario || values.Len() != 1 || !Has(values, "logic") {
+			return err
+		}
+		// Only the logic of a scenario, which changed since: like git, the change is laid over what changed since
+		// when the two touch different steps; where they touch the same, it is refused naming them (TEN-103).
+		before := e.recent.first[ref.node()]
+		unit, _ := Get(before, "unit").(py.Dict)
+		if unit == nil {
+			return err
+		}
+		merged, conflicts := MergeLogic(unit.Value("logic"), values.Value("logic"), ref.item.Value("logic"))
+		if len(conflicts) > 0 {
+			return opConflict(e, "The logic of scenario {id} changed in the same steps since revision {expected}: {steps}. "+
+				"Read the scenario again (get_unit) and build the change on its logic now.", i18n.P{"id": ref.address,
+				"expected": e.recent.since, "steps": ConflictSteps([]TaskConflict{{ScenarioLabel: ref.title(), Steps: conflicts}})})
+		}
+		return e.setFields(ref, py.NewDict("logic", merged), nil)
 	}
 	values, err := e.values(op)
 	if err != nil {
