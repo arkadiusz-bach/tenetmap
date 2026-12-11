@@ -150,7 +150,6 @@ export default function MentionBox({ textareaRef, value, onChange, onKeyDown, pe
         disabled={disabled}
         aria-autocomplete="list"
         aria-controls={listed ? listId : undefined}
-        aria-expanded={listed ? 'true' : 'false'}
         aria-activedescendant={listed ? id + 'o' + current : undefined}
         onChange={(event) => {
           setCaret(event.target.selectionEnd);
