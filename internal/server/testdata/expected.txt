@@ -1702,7 +1702,7 @@
   "No milestone": "Bez kamienia milowego",
   "No milestones yet. A milestone is a goal with a date; the tasks that carry it show its progress.": "Nie ma jeszcze kamieni milowych. Kamień milowy to cel z datą; przypisane do niego zadania pokazują postęp.",
   "No movement": "Bez ruchu",
-  "No movement for {time}": "Bez ruchu od {time}",
+  "No movement for {time}": "Bez ruchu {time}",
   "No node added, removed or changed.": "Żaden węzeł nie został dodany, usunięty ani zmieniony.",
   "No notes match the filter": "Żadna notatka nie pasuje do filtra",
   "No open task: create one on the board first.": "Brak otwartego zadania: najpierw utwórz je na tablicy.",
