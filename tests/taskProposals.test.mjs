@@ -57,3 +57,17 @@ test('an iteration the project no longer has reads "(deleted)", as in the histor
   const alone = await render({ id: 'ORD-5', status: 'todo', proposals: [proposed({ cycle: [null, 'cy-3'] })] }, null);
   assert.deepEqual(fields(alone), [['iteration', 'No iteration', 'cy-3']]);
 });
+
+test('a proposed text of the task shows as a diff: the description side by side, the title inline, words marked (TEN-133)', async () => {
+  const before = ['## Goal', 'The server is in Go.', 'Keep the API.', 'One more line.', 'Last line.'].join('\n');
+  const after = ['## Goal', 'The server is in Go and Python is gone.', 'Keep the API.', 'One more line.', 'Last line.'].join('\n');
+  const html = await render({
+    id: 'T-10', status: 'todo', label: 'Roadmap', description: before,
+    proposals: [proposed({ label: ['Roadmap', 'Roadmap: server in Go'], description: [before, after] })],
+  });
+  assert.match(html, /<table class="td-table td-split">/, 'the description is a side-by-side diff');
+  assert.match(html, /class="td-word td-ins-word">and Python is gone<\/span>/, 'the added words are marked');
+  assert.match(html, /class="td-inline"/, 'the short title shows inline');
+  assert.match(html, /class="td-word td-ins-word">: server in Go<\/span>/);
+  assert.doesNotMatch(html, /line-through|<s>/, 'nothing struck through');
+});

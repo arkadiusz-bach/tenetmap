@@ -645,7 +645,14 @@
     "task_id": "t-retry",
     "label": "Handle a payment retry",
     "actor": "Codex",
-    "at": "TIME"
+    "at": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry"
+     ]
+    },
+    "reason": ""
    },
    {
     "project_id": "orders",
@@ -694,7 +701,14 @@
     "task_id": "t-retry",
     "label": "Handle a payment retry",
     "actor": "Codex",
-    "at": "TIME"
+    "at": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry"
+     ]
+    },
+    "reason": ""
    },
    {
     "project_id": "orders",
@@ -1077,7 +1091,14 @@
     "task_id": "t-retry",
     "label": "Handle a payment retry",
     "actor": "Codex",
-    "at": "TIME"
+    "at": "TIME",
+    "changes": {
+     "label": [
+      "Handle a payment retry",
+      "Retry"
+     ]
+    },
+    "reason": ""
    },
    {
     "project_id": "orders",
