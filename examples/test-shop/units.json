@@ -1,0 +1,3604 @@
+{
+ "format": "units/1",
+ "about": "Test shop: an example of the scenario map (C4 from the big picture down to the details, and sequences).",
+ "project": {
+  "n": "Test shop",
+  "d": "An online shop: accounts, cart, orders, payments and shipping."
+ },
+ "systems": [
+  {
+   "id": "shop",
+   "n": "Online shop",
+   "d": "Everything we built ourselves: the apps, the API, the database, the queue and the worker processes."
+  }
+ ],
+ "participants": [],
+ "services": [
+  {
+   "id": "customer",
+   "n": "Customer",
+   "k": "zewn",
+   "c4": "person",
+   "tech": "Person",
+   "d": "Buys from the shop: signs up, fills the cart, pays and tracks their orders.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "staff",
+   "n": "Shop staff",
+   "k": "zewn",
+   "c4": "person",
+   "tech": "Person",
+   "d": "A shop employee: goes through the orders, ships parcels and answers customers.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "web",
+   "n": "Shop website",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "React, SPA",
+   "d": "The shop's pages in the customer's browser.",
+   "as": [],
+   "procs": [],
+   "sys": "shop",
+   "parts": [
+    {
+     "id": "sign-up",
+     "n": "RegisterPage",
+     "k": "comp",
+     "d": "The sign-up form, with validation of the email address and password.",
+     "file": "web/src/pages/RegisterPage.tsx",
+     "test": "web/src/pages/RegisterPage.test.tsx"
+    },
+    {
+     "id": "log-in",
+     "n": "LoginPage",
+     "k": "comp",
+     "d": "Log-in with email and password; handles wrong credentials.",
+     "file": "web/src/pages/LoginPage.tsx"
+    },
+    {
+     "id": "account",
+     "n": "AccountPage",
+     "k": "comp",
+     "d": "Account settings and deleting the account.",
+     "file": "web/src/pages/AccountPage.tsx"
+    },
+    {
+     "id": "cart",
+     "n": "CartPage",
+     "k": "comp",
+     "d": "The cart with its items and the total.",
+     "file": "web/src/pages/CartPage.tsx",
+     "test": "web/src/pages/CartPage.test.tsx"
+    },
+    {
+     "id": "checkout",
+     "n": "CheckoutPage",
+     "k": "comp",
+     "d": "Address, delivery method and proceeding to payment.",
+     "code": [
+      {
+       "id": "CheckoutPage",
+       "n": "CheckoutPage",
+       "k": "func",
+       "d": "The checkout page: the address and delivery form, the order, the redirect to the gateway.",
+       "line": 12,
+       "m": [
+        {
+         "n": "CheckoutPage",
+         "sig": "CheckoutPage(): JSX.Element",
+         "line": 12
+        },
+        {
+         "n": "submit",
+         "sig": "submit(e: FormEvent): Promise<void>",
+         "line": 18
+        }
+       ]
+      }
+     ],
+     "file": "web/src/pages/CheckoutPage.tsx"
+    },
+    {
+     "id": "orders",
+     "n": "OrdersPage",
+     "k": "comp",
+     "d": "The customer's order history; changing and canceling orders.",
+     "file": "web/src/pages/OrdersPage.tsx"
+    },
+    {
+     "id": "api-client",
+     "n": "apiClient",
+     "k": "comp",
+     "d": "The shared HTTP client: adds the session token and turns errors into messages.",
+     "code": [
+      {
+       "id": "createOrder",
+       "n": "createOrder",
+       "k": "func",
+       "d": "POST /orders with the session token; an error response becomes an ApiError.",
+       "line": 18,
+       "m": [
+        {
+         "n": "createOrder",
+         "sig": "createOrder(body: NewOrder): Promise<Created>",
+         "line": 18
+        }
+       ]
+      }
+     ],
+     "file": "web/src/api/client.ts"
+    }
+   ]
+  },
+  {
+   "id": "panel",
+   "n": "Staff panel",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "React, SPA",
+   "d": "The internal app for the shop staff.",
+   "as": [],
+   "procs": [],
+   "sys": "shop",
+   "parts": [
+    {
+     "id": "order-list",
+     "n": "OrdersAdminPage",
+     "k": "comp",
+     "d": "The list of orders to ship, with filters.",
+     "file": "admin/src/pages/OrdersAdminPage.tsx"
+    },
+    {
+     "id": "shipping",
+     "n": "ShippingForm",
+     "k": "comp",
+     "d": "The form for shipping a parcel: size, weight, courier.",
+     "file": "admin/src/pages/ShippingForm.tsx"
+    }
+   ]
+  },
+  {
+   "id": "api",
+   "n": "Shop API",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "Go, REST",
+   "d": "The only way into the shop's data: accounts, carts, orders and payments.",
+   "as": [],
+   "procs": [],
+   "sys": "shop",
+   "parts": [
+    {
+     "id": "auth-ctl",
+     "n": "AuthController",
+     "k": "comp",
+     "d": "POST /auth/register, /auth/login, /auth/logout.",
+     "file": "api/http/auth.go",
+     "api": "POST /auth/*",
+     "test": "api/http/auth_test.go"
+    },
+    {
+     "id": "account-ctl",
+     "n": "AccountController",
+     "k": "comp",
+     "d": "DELETE /account.",
+     "file": "api/http/account.go",
+     "api": "DELETE /account"
+    },
+    {
+     "id": "cart-ctl",
+     "n": "CartController",
+     "k": "comp",
+     "d": "POST /cart/items, GET /cart.",
+     "file": "api/http/cart.go",
+     "api": "/cart"
+    },
+    {
+     "id": "order-ctl",
+     "n": "OrderController",
+     "k": "comp",
+     "d": "POST /orders, PATCH /orders/{id}, POST /orders/{id}/cancel, POST /orders/{id}/shipment.",
+     "code": [
+      {
+       "id": "OrderHandler",
+       "n": "OrderHandler",
+       "k": "class",
+       "d": "Serves /orders: decodes the request, calls the service, encodes the response.",
+       "line": 17,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(w http.ResponseWriter, r *http.Request)",
+         "line": 22
+        },
+        {
+         "n": "Update",
+         "sig": "Update(w http.ResponseWriter, r *http.Request)",
+         "line": 64
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(w http.ResponseWriter, r *http.Request)",
+         "line": 92
+        }
+       ]
+      },
+      {
+       "id": "decodeOrder",
+       "n": "decodeOrder",
+       "k": "func",
+       "d": "Reads and checks the body of POST /orders.",
+       "line": 43,
+       "m": [
+        {
+         "n": "decodeOrder",
+         "sig": "decodeOrder(r *http.Request) (NewOrder, error)",
+         "line": 43
+        }
+       ]
+      },
+      {
+       "id": "writeError",
+       "n": "writeError",
+       "k": "func",
+       "d": "Turns the service's errors into HTTP codes (422, 409, 502).",
+       "line": 55,
+       "m": [
+        {
+         "n": "writeError",
+         "sig": "writeError(w http.ResponseWriter, err error)",
+         "line": 55
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "OrderHandler",
+       "b": "decodeOrder",
+       "k": "calls"
+      },
+      {
+       "a": "OrderHandler",
+       "b": "writeError",
+       "k": "calls"
+      }
+     ],
+     "file": "api/http/orders.go",
+     "api": "/orders",
+     "test": "api/http/orders_test.go"
+    },
+    {
+     "id": "webhook-ctl",
+     "n": "PaymentWebhook",
+     "k": "comp",
+     "d": "POST /payments/webhook: takes the gateway's events and checks the signature.",
+     "code": [
+      {
+       "id": "WebhookHandler",
+       "n": "WebhookHandler",
+       "k": "class",
+       "d": "Receives the payment gateway's events.",
+       "line": 15,
+       "m": [
+        {
+         "n": "ServeHTTP",
+         "sig": "ServeHTTP(w http.ResponseWriter, r *http.Request)",
+         "line": 22
+        }
+       ]
+      },
+      {
+       "id": "verifySignature",
+       "n": "verifySignature",
+       "k": "func",
+       "d": "HMAC-SHA256 of the body against the X-Signature header, within a 5-minute window.",
+       "line": 58,
+       "m": [
+        {
+         "n": "verifySignature",
+         "sig": "verifySignature(body []byte, header string) error",
+         "line": 58
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "WebhookHandler",
+       "b": "verifySignature",
+       "k": "calls"
+      }
+     ],
+     "file": "api/http/webhook.go",
+     "api": "POST /payments/webhook",
+     "test": "api/http/webhook_test.go"
+    },
+    {
+     "id": "auth-svc",
+     "n": "AuthService",
+     "k": "comp",
+     "d": "Passwords (argon2), sessions, tokens.",
+     "file": "api/auth/service.go"
+    },
+    {
+     "id": "cart-svc",
+     "n": "CartService",
+     "k": "comp",
+     "d": "Cart rules: availability, limits, prices.",
+     "file": "api/cart/service.go"
+    },
+    {
+     "id": "order-svc",
+     "n": "OrderService",
+     "k": "comp",
+     "d": "Order states: new → paid → shipped; changing and canceling.",
+     "code": [
+      {
+       "id": "Orders",
+       "n": "Orders",
+       "k": "iface",
+       "d": "What the controller can do with an order.",
+       "line": 6,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
+         "line": 7
+        },
+        {
+         "n": "Update",
+         "sig": "Update(ctx, id OrderID, in Change, version int) (Order, error)",
+         "line": 14
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(ctx, id OrderID) error",
+         "line": 15
+        }
+       ]
+      },
+      {
+       "id": "OrderService",
+       "n": "OrderService",
+       "k": "class",
+       "d": "Order rules and states.",
+       "line": 25,
+       "m": [
+        {
+         "n": "Create",
+         "sig": "Create(ctx, user UserID, in NewOrder) (Order, PaymentLink, error)",
+         "line": 32
+        },
+        {
+         "n": "Update",
+         "sig": "Update(ctx, id OrderID, in Change, version int) (Order, error)",
+         "line": 88
+        },
+        {
+         "n": "Cancel",
+         "sig": "Cancel(ctx, id OrderID) error",
+         "line": 121
+        }
+       ]
+      },
+      {
+       "id": "Order",
+       "n": "Order",
+       "k": "entity",
+       "d": "An order: items, address, state, version.",
+       "line": 39,
+       "m": [
+        {
+         "n": "Total",
+         "sig": "Total() Money",
+         "line": 56
+        },
+        {
+         "n": "CanChange",
+         "sig": "CanChange() bool",
+         "line": 39
+        }
+       ],
+       "file": "api/orders/order.go"
+      }
+     ],
+     "links": [
+      {
+       "a": "OrderService",
+       "b": "Orders",
+       "k": "implements"
+      },
+      {
+       "a": "OrderService",
+       "b": "Order",
+       "k": "uses"
+      }
+     ],
+     "file": "api/orders/service.go",
+     "test": "api/orders/service_test.go"
+    },
+    {
+     "id": "payment-svc",
+     "n": "PaymentService",
+     "k": "comp",
+     "d": "Talks to the payment gateway; refunds.",
+     "code": [
+      {
+       "id": "PaymentService",
+       "n": "PaymentService",
+       "k": "class",
+       "d": "Order payments: start, confirmation from the webhook, refund.",
+       "line": 29,
+       "m": [
+        {
+         "n": "Start",
+         "sig": "Start(ctx, o Order) (PaymentLink, error)",
+         "line": 35
+        },
+        {
+         "n": "Handle",
+         "sig": "Handle(ctx, ev Event) error",
+         "line": 71
+        },
+        {
+         "n": "Refund",
+         "sig": "Refund(ctx, id OrderID) error",
+         "line": 104
+        }
+       ]
+      },
+      {
+       "id": "Gateway",
+       "n": "Gateway",
+       "k": "iface",
+       "d": "The payment gateway as the service sees it.",
+       "line": 18,
+       "m": [
+        {
+         "n": "CreatePayment",
+         "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
+         "line": 19
+        }
+       ]
+      },
+      {
+       "id": "PayClient",
+       "n": "PayClient",
+       "k": "class",
+       "d": "The gateway's HTTP client, with a 10 s limit.",
+       "line": 15,
+       "m": [
+        {
+         "n": "CreatePayment",
+         "sig": "CreatePayment(ctx, amount Money, returnURL string) (Payment, error)",
+         "line": 25
+        }
+       ],
+       "file": "api/payments/client.go"
+      }
+     ],
+     "links": [
+      {
+       "a": "PaymentService",
+       "b": "Gateway",
+       "k": "uses"
+      },
+      {
+       "a": "PayClient",
+       "b": "Gateway",
+       "k": "implements"
+      }
+     ],
+     "file": "api/payments/service.go"
+    },
+    {
+     "id": "repo",
+     "n": "Repository",
+     "k": "comp",
+     "d": "SQL queries to the database; transactions.",
+     "code": [
+      {
+       "id": "Repository",
+       "n": "Repository",
+       "k": "class",
+       "d": "SQL queries to the shop's database.",
+       "line": 22,
+       "m": [
+        {
+         "n": "LoadCart",
+         "sig": "LoadCart(ctx, user UserID) ([]Item, error)",
+         "line": 27
+        },
+        {
+         "n": "LoadOrder",
+         "sig": "LoadOrder(ctx, id OrderID) (Order, error)",
+         "line": 44
+        },
+        {
+         "n": "InsertOrder",
+         "sig": "InsertOrder(ctx, tx Tx, o Order) (OrderID, error)",
+         "line": 39
+        },
+        {
+         "n": "UpdateOrder",
+         "sig": "UpdateOrder(ctx, o Order, version int) (bool, error)",
+         "line": 66
+        },
+        {
+         "n": "InsertPayment",
+         "sig": "InsertPayment(ctx, p Payment) error",
+         "line": 58
+        },
+        {
+         "n": "MarkPaid",
+         "sig": "MarkPaid(ctx, providerID string) (bool, error)",
+         "line": 98
+        }
+       ]
+      },
+      {
+       "id": "withTx",
+       "n": "withTx",
+       "k": "func",
+       "d": "One transaction, retried on a conflict.",
+       "line": 140,
+       "m": [
+        {
+         "n": "withTx",
+         "sig": "withTx(ctx, fn func(Tx) error) error",
+         "line": 140
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "a": "Repository",
+       "b": "withTx",
+       "k": "calls"
+      }
+     ],
+     "file": "api/store/repository.go"
+    },
+    {
+     "id": "events",
+     "n": "EventPublisher",
+     "k": "comp",
+     "d": "Publishes domain events to the queue (outbox).",
+     "file": "api/events/publisher.go"
+    }
+   ]
+  },
+  {
+   "id": "cache",
+   "n": "Session cache",
+   "k": "baza",
+   "c4": "cont",
+   "tech": "Redis",
+   "d": "Sessions of logged-in customers and limits on log-in attempts.",
+   "as": [],
+   "procs": [],
+   "sys": "shop"
+  },
+  {
+   "id": "db",
+   "n": "Database",
+   "k": "baza",
+   "c4": "cont",
+   "tech": "PostgreSQL",
+   "d": "Accounts, carts, orders and payments.",
+   "as": [],
+   "procs": [],
+   "sys": "shop",
+   "parts": [
+    {
+     "id": "users",
+     "n": "users",
+     "k": "table",
+     "d": "Customer accounts.",
+     "sql": "id, email UNIQUE, password_hash, deleted_at",
+     "file": "db/migrations/users.sql"
+    },
+    {
+     "id": "carts",
+     "n": "carts",
+     "k": "table",
+     "d": "Carts with their items.",
+     "sql": "id, user_id, items JSONB, updated_at",
+     "file": "db/migrations/carts.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "user_id",
+       "t": "bigint",
+       "fk": "users.id"
+      },
+      {
+       "n": "items",
+       "t": "jsonb"
+      },
+      {
+       "n": "updated_at",
+       "t": "timestamptz"
+      }
+     ]
+    },
+    {
+     "id": "orders",
+     "n": "orders",
+     "k": "table",
+     "d": "Orders and their state.",
+     "sql": "id, user_id, status, total, address, version",
+     "file": "db/migrations/orders.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "user_id",
+       "t": "bigint",
+       "fk": "users.id"
+      },
+      {
+       "n": "status",
+       "t": "text"
+      },
+      {
+       "n": "total",
+       "t": "numeric(10,2)"
+      },
+      {
+       "n": "address",
+       "t": "jsonb"
+      },
+      {
+       "n": "version",
+       "t": "int"
+      }
+     ]
+    },
+    {
+     "id": "order_items",
+     "n": "order_items",
+     "k": "table",
+     "d": "Order items.",
+     "sql": "order_id, product_id, qty, price",
+     "file": "db/migrations/order_items.sql",
+     "cols": [
+      {
+       "n": "order_id",
+       "t": "bigint",
+       "pk": true,
+       "fk": "orders.id"
+      },
+      {
+       "n": "product_id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "qty",
+       "t": "int"
+      },
+      {
+       "n": "price",
+       "t": "numeric(10,2)"
+      }
+     ]
+    },
+    {
+     "id": "payments",
+     "n": "payments",
+     "k": "table",
+     "d": "Payments and refunds.",
+     "sql": "id, order_id, provider_id UNIQUE, status, amount",
+     "file": "db/migrations/payments.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "order_id",
+       "t": "bigint",
+       "fk": "orders.id"
+      },
+      {
+       "n": "provider_id",
+       "t": "text UNIQUE"
+      },
+      {
+       "n": "status",
+       "t": "text"
+      },
+      {
+       "n": "amount",
+       "t": "numeric(10,2)"
+      }
+     ]
+    },
+    {
+     "id": "outbox",
+     "n": "outbox",
+     "k": "table",
+     "d": "Events to send, written in the same transaction.",
+     "sql": "id, topic, payload, sent_at",
+     "file": "db/migrations/outbox.sql",
+     "cols": [
+      {
+       "n": "id",
+       "t": "bigint",
+       "pk": true
+      },
+      {
+       "n": "topic",
+       "t": "text"
+      },
+      {
+       "n": "payload",
+       "t": "jsonb"
+      },
+      {
+       "n": "sent_at",
+       "t": "timestamptz"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queue",
+   "n": "Event queue",
+   "k": "baza",
+   "c4": "cont",
+   "tech": "RabbitMQ",
+   "d": "Order events for the worker processes.",
+   "as": [],
+   "procs": [],
+   "sys": "shop",
+   "parts": [
+    {
+     "id": "topic",
+     "n": "order-events",
+     "k": "comp",
+     "d": "The event topic: OrderPaid, OrderCancelled, OrderShipped, AccountDeleted."
+    }
+   ]
+  },
+  {
+   "id": "worker",
+   "n": "Order worker",
+   "k": "usluga",
+   "c4": "cont",
+   "tech": "Go, worker process",
+   "d": "Sends emails, books the courier, issues refunds.",
+   "as": [],
+   "procs": [],
+   "sys": "shop",
+   "parts": [
+    {
+     "id": "consumer",
+     "n": "OrderEventsConsumer",
+     "k": "comp",
+     "d": "Reads order-events and routes the events.",
+     "file": "worker/consumer.go",
+     "test": "worker/consumer_test.go"
+    },
+    {
+     "id": "mailer",
+     "n": "MailSender",
+     "k": "comp",
+     "d": "Email templates and sending.",
+     "file": "worker/mail.go"
+    },
+    {
+     "id": "shipping-svc",
+     "n": "ShippingService",
+     "k": "comp",
+     "d": "Books a parcel pickup with the courier.",
+     "file": "worker/shipping.go"
+    }
+   ]
+  },
+  {
+   "id": "gateway",
+   "n": "Payment gateway",
+   "k": "zewn",
+   "c4": "ext",
+   "tech": "External system",
+   "d": "Takes card and bank transfer payments, sends webhooks.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "email",
+   "n": "Email provider",
+   "k": "zewn",
+   "c4": "ext",
+   "tech": "External system",
+   "d": "Sends transactional emails.",
+   "as": [],
+   "procs": []
+  },
+  {
+   "id": "courier",
+   "n": "Courier",
+   "k": "zewn",
+   "c4": "ext",
+   "tech": "External system",
+   "d": "The carrier's API: parcel pickup and the tracking number.",
+   "as": [],
+   "procs": []
+  }
+ ],
+ "functions": [],
+ "sync": [],
+ "exchanges": [],
+ "scenarios": [
+  {
+   "id": "sign-up",
+   "n": "Sign-up",
+   "g": "Accounts",
+   "d": "The customer creates an account; an email that is already taken ends with a 409.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/sign-up",
+     "l": "Fills out the form",
+     "k": "call",
+     "d": "The customer enters an email and a password and gives the consents."
+    },
+    {
+     "a": "web/sign-up",
+     "b": "web/sign-up",
+     "l": "Field validation",
+     "k": "self",
+     "d": "Email format, password length, consents."
+    },
+    {
+     "a": "web/sign-up",
+     "b": "web/api-client",
+     "l": "register(data)",
+     "k": "call",
+     "d": "The page calls the shared HTTP client."
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/auth-ctl",
+     "l": "POST /auth/register",
+     "k": "call",
+     "d": "The request to create an account.",
+     "http": "POST /auth/register\n{\"email\": \"emma@example.com\", \"password\": \"…\"}"
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "api/auth-svc",
+     "l": "register()",
+     "k": "call",
+     "d": "The controller passes the data to the account service."
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "findUserByEmail()",
+     "k": "call",
+     "d": "Is the email available?"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "SELECT users",
+     "k": "call",
+     "d": "We look for an account with this email (a deleted one too).",
+     "sql": "SELECT id FROM users WHERE lower(email) = lower($1)"
+    },
+    {
+     "a": "db/users",
+     "b": "api/repo",
+     "l": "0 rows",
+     "k": "ret",
+     "d": "The email is available."
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "no account",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-svc",
+     "l": "Hash the password (argon2)",
+     "k": "self",
+     "d": "The password never reaches the database in plain text."
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "insertUser()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "INSERT users",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO users(email, password_hash) VALUES ($1, $2) RETURNING id"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "account id",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/events",
+     "l": "AccountCreated",
+     "k": "async",
+     "d": "An event for the outbox: the welcome email."
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/api-client",
+     "l": "201 Created",
+     "k": "ret",
+     "d": "The account is created.",
+     "http": "201 Created\n{\"id\": \"u_812\"}"
+    },
+    {
+     "a": "web/api-client",
+     "b": "web/sign-up",
+     "l": "account",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "web/sign-up",
+     "b": "customer",
+     "l": "The “Check your inbox” screen",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/users",
+     "b": "api/repo",
+     "l": "1 row",
+     "k": "ret",
+     "d": "The email is already in the database.",
+     "err": "Email taken",
+     "after": 7
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-ctl",
+     "l": "EmailTaken",
+     "k": "ret",
+     "d": "",
+     "err": "Email taken"
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/api-client",
+     "l": "409 Conflict",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"email_taken\"}",
+     "err": "Email taken"
+    },
+    {
+     "a": "web/sign-up",
+     "b": "customer",
+     "l": "The message “This email is taken”",
+     "k": "ret",
+     "d": "",
+     "err": "Email taken"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "email available",
+     "a": 8,
+     "b": 17
+    },
+    {
+     "t": "alt",
+     "c": "email taken",
+     "a": 18,
+     "b": 21
+    },
+    {
+     "t": "bg",
+     "c": "welcome email",
+     "a": 14,
+     "b": 14
+    }
+   ]
+  },
+  {
+   "id": "log-in",
+   "n": "Log-in",
+   "g": "Accounts",
+   "d": "The customer logs in; too many attempts lock the account for 15 minutes.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/log-in",
+     "l": "Enters email and password",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/log-in",
+     "b": "web/api-client",
+     "l": "login(data)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/auth-ctl",
+     "l": "POST /auth/login",
+     "k": "call",
+     "d": "",
+     "http": "POST /auth/login\n{\"email\": \"emma@example.com\", \"password\": \"…\"}"
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "api/auth-svc",
+     "l": "login()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "cache",
+     "l": "INCR attempts",
+     "k": "call",
+     "d": "A limit of 5 attempts in 15 minutes for one email."
+    },
+    {
+     "a": "cache",
+     "b": "api/auth-svc",
+     "l": "number of attempts",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "findUserByEmail()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "SELECT users",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT id, password_hash FROM users WHERE email = $1 AND deleted_at IS NULL"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "account",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-svc",
+     "l": "Check the hash",
+     "k": "self",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "cache",
+     "l": "SET session",
+     "k": "call",
+     "d": "A session for 30 days; the key is a random token."
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/api-client",
+     "l": "200 + cookie",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK\nSet-Cookie: sid=…; HttpOnly; Secure"
+    },
+    {
+     "a": "web/log-in",
+     "b": "customer",
+     "l": "Account page",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-ctl",
+     "l": "Wrong password",
+     "k": "ret",
+     "d": "",
+     "err": "Wrong password",
+     "after": 10
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/api-client",
+     "l": "401 Unauthorized",
+     "k": "ret",
+     "d": "",
+     "http": "401 Unauthorized",
+     "err": "Wrong password"
+    },
+    {
+     "a": "web/log-in",
+     "b": "customer",
+     "l": "“Wrong email or password”",
+     "k": "ret",
+     "d": "",
+     "err": "Wrong password"
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/auth-ctl",
+     "l": "Too many attempts",
+     "k": "ret",
+     "d": "",
+     "err": "Lockout",
+     "after": 6
+    },
+    {
+     "a": "api/auth-ctl",
+     "b": "web/api-client",
+     "l": "429 Too Many Requests",
+     "k": "ret",
+     "d": "",
+     "http": "429 Too Many Requests\nRetry-After: 900",
+     "err": "Lockout"
+    },
+    {
+     "a": "web/log-in",
+     "b": "customer",
+     "l": "“Try again in 15 minutes”",
+     "k": "ret",
+     "d": "",
+     "err": "Lockout"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "fewer than 5 attempts",
+     "a": 7,
+     "b": 13
+    },
+    {
+     "t": "alt",
+     "c": "wrong password",
+     "a": 14,
+     "b": 16
+    },
+    {
+     "t": "alt",
+     "c": "5 attempts or more",
+     "a": 17,
+     "b": 19
+    }
+   ]
+  },
+  {
+   "id": "delete-account",
+   "n": "Deleting the account",
+   "g": "Accounts",
+   "d": "The customer deletes the account; open orders block it.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/account",
+     "l": "Delete account",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/account",
+     "b": "web/account",
+     "l": "Password confirmation",
+     "k": "self",
+     "d": ""
+    },
+    {
+     "a": "web/account",
+     "b": "web/api-client",
+     "l": "deleteAccount()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/account-ctl",
+     "l": "DELETE /account",
+     "k": "call",
+     "d": "",
+     "http": "DELETE /account\nCookie: sid=…"
+    },
+    {
+     "a": "api/account-ctl",
+     "b": "api/auth-svc",
+     "l": "deleteAccount()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "openOrders()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "SELECT orders",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT count(*) FROM orders WHERE user_id = $1 AND status IN ('new','paid')"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/auth-svc",
+     "l": "0 open",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/repo",
+     "l": "anonymize()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/users",
+     "l": "UPDATE users",
+     "k": "call",
+     "d": "The personal data is erased; the orders stay for accounting.",
+     "sql": "UPDATE users SET email = 'deleted-' || id, password_hash = '', deleted_at = now() WHERE id = $1"
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "cache",
+     "l": "DEL sessions",
+     "k": "call",
+     "d": "Logs the customer out on every device."
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/events",
+     "l": "AccountDeleted",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "api/events",
+     "b": "db/outbox",
+     "l": "INSERT outbox",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', $1)"
+    },
+    {
+     "a": "api/account-ctl",
+     "b": "web/api-client",
+     "l": "204 No Content",
+     "k": "ret",
+     "d": "",
+     "http": "204 No Content"
+    },
+    {
+     "a": "web/account",
+     "b": "customer",
+     "l": "Goodbye screen",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/outbox",
+     "b": "queue/topic",
+     "l": "AccountDeleted",
+     "k": "async",
+     "d": "The outbox relay publishes the event."
+    },
+    {
+     "a": "queue/topic",
+     "b": "worker/consumer",
+     "l": "AccountDeleted",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/consumer",
+     "b": "worker/mailer",
+     "l": "sendGoodbye()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": "",
+     "http": "POST https://mail.example/v3/messages"
+    },
+    {
+     "a": "api/auth-svc",
+     "b": "api/account-ctl",
+     "l": "Open orders",
+     "k": "ret",
+     "d": "",
+     "err": "Open orders",
+     "after": 7
+    },
+    {
+     "a": "api/account-ctl",
+     "b": "web/api-client",
+     "l": "409 Conflict",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"open_orders\"}",
+     "err": "Open orders"
+    },
+    {
+     "a": "web/account",
+     "b": "customer",
+     "l": "“Finish your orders first”",
+     "k": "ret",
+     "d": "",
+     "err": "Open orders"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "no open orders",
+     "a": 9,
+     "b": 15
+    },
+    {
+     "t": "bg",
+     "c": "goodbye email",
+     "a": 16,
+     "b": 19
+    },
+    {
+     "t": "alt",
+     "c": "open orders exist",
+     "a": 20,
+     "b": 22
+    }
+   ]
+  },
+  {
+   "id": "add-to-cart",
+   "n": "Adding to the cart",
+   "g": "Cart",
+   "d": "The customer adds a product; a product that is out of stock is refused.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/cart",
+     "l": "Add to cart",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/cart",
+     "b": "web/api-client",
+     "l": "addItem(product, 1)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/cart-ctl",
+     "l": "POST /cart/items",
+     "k": "call",
+     "d": "",
+     "http": "POST /cart/items\n{\"product_id\": \"p_17\", \"qty\": 1}"
+    },
+    {
+     "a": "api/cart-ctl",
+     "b": "api/cart-svc",
+     "l": "add()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/cart-svc",
+     "b": "api/repo",
+     "l": "stock(product)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/order_items",
+     "l": "SELECT reserved",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT sum(qty) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE product_id = $1 AND o.status = 'new'"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/cart-svc",
+     "l": "available: 4",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/cart-svc",
+     "b": "api/repo",
+     "l": "saveCart()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/carts",
+     "l": "UPSERT carts",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO carts(user_id, items) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET items = $2, updated_at = now()"
+    },
+    {
+     "a": "api/cart-ctl",
+     "b": "web/api-client",
+     "l": "200 + cart",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK\n{\"items\": [...], \"total\": 129.00}"
+    },
+    {
+     "a": "web/cart",
+     "b": "customer",
+     "l": "Cart counter +1",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/cart-svc",
+     "b": "api/cart-ctl",
+     "l": "OutOfStock",
+     "k": "ret",
+     "d": "",
+     "err": "Out of stock",
+     "after": 7
+    },
+    {
+     "a": "api/cart-ctl",
+     "b": "web/api-client",
+     "l": "422",
+     "k": "ret",
+     "d": "",
+     "http": "422 Unprocessable Entity\n{\"error\": \"out_of_stock\"}",
+     "err": "Out of stock"
+    },
+    {
+     "a": "web/cart",
+     "b": "customer",
+     "l": "“Product unavailable”",
+     "k": "ret",
+     "d": "",
+     "err": "Out of stock"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "in stock",
+     "a": 8,
+     "b": 11
+    },
+    {
+     "t": "alt",
+     "c": "out of stock",
+     "a": 12,
+     "b": 14
+    }
+   ]
+  },
+  {
+   "id": "place-order",
+   "n": "Placing an order",
+   "g": "Orders",
+   "d": "The customer places an order from the cart and proceeds to payment.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/checkout",
+     "l": "Order and pay",
+     "k": "call",
+     "d": "",
+     "bf": "CheckoutPage.submit"
+    },
+    {
+     "a": "web/checkout",
+     "b": "web/checkout",
+     "l": "Address and delivery",
+     "k": "self",
+     "d": "",
+     "af": "CheckoutPage.submit"
+    },
+    {
+     "a": "web/checkout",
+     "b": "web/api-client",
+     "l": "createOrder()",
+     "k": "call",
+     "d": "",
+     "af": "CheckoutPage.submit",
+     "bf": "createOrder"
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/order-ctl",
+     "l": "POST /orders",
+     "k": "call",
+     "d": "",
+     "http": "POST /orders\nIdempotency-Key: 7f3c…\n{\"address\": {...}, \"delivery\": \"courier\"}",
+     "af": "createOrder",
+     "bf": "OrderHandler.Create"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "api/order-svc",
+     "l": "create()",
+     "k": "call",
+     "d": "",
+     "af": "OrderHandler.Create",
+     "bf": "OrderService.Create"
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/repo",
+     "l": "loadCart()",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "Repository.LoadCart"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/carts",
+     "l": "SELECT carts",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT items FROM carts WHERE user_id = $1"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/order-svc",
+     "l": "items",
+     "k": "ret",
+     "d": "",
+     "af": "Repository.LoadCart",
+     "bf": "OrderService.Create"
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/repo",
+     "l": "insertOrder() in a transaction",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "Repository.InsertOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "INSERT orders",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO orders(user_id, status, total, address) VALUES ($1, 'new', $2, $3) RETURNING id",
+     "af": "Repository.InsertOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/order_items",
+     "l": "INSERT order_items",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO order_items(order_id, product_id, qty, price) SELECT …",
+     "af": "Repository.InsertOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/carts",
+     "l": "DELETE carts",
+     "k": "call",
+     "d": "",
+     "sql": "DELETE FROM carts WHERE user_id = $1"
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/payment-svc",
+     "l": "startPayment()",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Create",
+     "bf": "PaymentService.Start"
+    },
+    {
+     "a": "api/payment-svc",
+     "b": "gateway",
+     "l": "POST /v1/payments",
+     "k": "call",
+     "d": "",
+     "http": "POST https://pay.example/v1/payments\n{\"amount\": 12900, \"currency\": \"EUR\", \"return_url\": \"…\"}",
+     "af": "PayClient.CreatePayment"
+    },
+    {
+     "a": "gateway",
+     "b": "api/payment-svc",
+     "l": "redirect_url",
+     "k": "ret",
+     "d": "",
+     "bf": "PayClient.CreatePayment"
+    },
+    {
+     "a": "api/payment-svc",
+     "b": "api/repo",
+     "l": "insertPayment()",
+     "k": "call",
+     "d": "",
+     "af": "PaymentService.Start",
+     "bf": "Repository.InsertPayment"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/payments",
+     "l": "INSERT payments",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO payments(order_id, provider_id, status, amount) VALUES ($1, $2, 'pending', $3)",
+     "af": "Repository.InsertPayment"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "201 + redirect_url",
+     "k": "ret",
+     "d": "",
+     "http": "201 Created\n{\"order_id\": \"o_5521\", \"redirect_url\": \"https://pay.example/…\"}",
+     "af": "OrderHandler.Create"
+    },
+    {
+     "a": "web/checkout",
+     "b": "customer",
+     "l": "Redirect to the gateway",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "api/order-svc",
+     "l": "Empty cart",
+     "k": "ret",
+     "d": "",
+     "err": "Empty cart",
+     "after": 7
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "422",
+     "k": "ret",
+     "d": "",
+     "http": "422 Unprocessable Entity\n{\"error\": \"empty_cart\"}",
+     "err": "Empty cart"
+    },
+    {
+     "a": "web/checkout",
+     "b": "customer",
+     "l": "“Your cart is empty”",
+     "k": "ret",
+     "d": "",
+     "err": "Empty cart"
+    },
+    {
+     "a": "gateway",
+     "b": "api/payment-svc",
+     "l": "timeout 10 s",
+     "k": "ret",
+     "d": "",
+     "err": "Gateway not responding",
+     "after": 14
+    },
+    {
+     "a": "api/payment-svc",
+     "b": "api/repo",
+     "l": "status = payment_failed",
+     "k": "call",
+     "d": "",
+     "err": "Gateway not responding"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "502",
+     "k": "ret",
+     "d": "",
+     "http": "502 Bad Gateway\n{\"error\": \"payment_unavailable\"}",
+     "err": "Gateway not responding"
+    },
+    {
+     "a": "web/checkout",
+     "b": "customer",
+     "l": "“Try paying again in a moment”",
+     "k": "ret",
+     "d": "",
+     "err": "Gateway not responding"
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/order-ctl",
+     "l": "ErrOutOfStock",
+     "k": "ret",
+     "d": "",
+     "err": "Out of stock",
+     "af": "OrderService.Create",
+     "bf": "OrderHandler.Create",
+     "after": 8
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"out_of_stock\", \"product_id\": 812}",
+     "err": "Out of stock",
+     "af": "OrderHandler.Create"
+    },
+    {
+     "a": "web/checkout",
+     "b": "customer",
+     "l": "“A product is out of stock. Update your cart.”",
+     "k": "ret",
+     "d": "",
+     "err": "Out of stock"
+    }
+   ],
+   "frames": [
+    {
+     "t": "opt",
+     "c": "cart not empty",
+     "a": 9,
+     "b": 19
+    },
+    {
+     "t": "alt",
+     "c": "cart empty",
+     "a": 20,
+     "b": 22
+    },
+    {
+     "t": "alt",
+     "c": "gateway silent for 10 s",
+     "a": 23,
+     "b": 26
+    },
+    {
+     "t": "alt",
+     "c": "out of stock",
+     "a": 27,
+     "b": 29
+    }
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "customer",
+      "el": "customer"
+     },
+     {
+      "id": "CheckoutPage",
+      "el": "web/checkout#CheckoutPage"
+     },
+     {
+      "id": "createOrder",
+      "el": "web/api-client#createOrder"
+     },
+     {
+      "id": "OrderHandler",
+      "el": "api/order-ctl#OrderHandler"
+     },
+     {
+      "id": "OrderService",
+      "el": "api/order-svc#OrderService"
+     },
+     {
+      "id": "Repository",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "PaymentService",
+      "el": "api/payment-svc#PaymentService"
+     },
+     {
+      "id": "PayClient",
+      "el": "api/payment-svc#PayClient"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "call",
+      "in": "customer",
+      "l": "Order and pay",
+      "to": "CheckoutPage.submit",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "act",
+      "in": "CheckoutPage",
+      "l": "Address and delivery",
+      "line": 22,
+      "code": "const body = { address, delivery }",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "CheckoutPage",
+      "l": "createOrder()",
+      "to": "createOrder",
+      "line": 25,
+      "code": "const created = await createOrder(body)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "call",
+      "in": "createOrder",
+      "l": "POST /orders",
+      "to": "OrderHandler.Create",
+      "line": 20,
+      "code": "const res = await fetch('/api/orders', { method: 'POST', headers: session(), body: JSON.stringify(body) })",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "act",
+      "in": "OrderHandler",
+      "l": "Read and check the body",
+      "line": 25,
+      "code": "in, err := decodeOrder(r)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "if",
+      "in": "OrderHandler",
+      "c": "body valid?",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no",
+        "do": [
+         {
+          "t": "end",
+          "in": "OrderHandler",
+          "l": "400 Bad Request",
+          "k": "err",
+          "line": 29,
+          "code": "writeError(w, err)"
+         }
+        ]
+       }
+      ],
+      "line": 27,
+      "code": "if err != nil {"
+     },
+     {
+      "t": "call",
+      "in": "OrderHandler",
+      "l": "Create the order",
+      "to": "OrderService.Create",
+      "line": 33,
+      "code": "order, link, err := h.svc.Create(r.Context(), user, in)",
+      "s": [
+       5
+      ]
+     },
+     {
+      "t": "call",
+      "in": "OrderService",
+      "l": "Load the cart",
+      "to": "Repository.LoadCart",
+      "line": 34,
+      "code": "items, err := s.repo.LoadCart(ctx, user)",
+      "s": [
+       6
+      ]
+     },
+     {
+      "t": "act",
+      "in": "Repository",
+      "l": "SELECT items FROM carts",
+      "line": 30,
+      "code": "err := r.db.QueryRowContext(ctx, selectCart, user).Scan(&raw)",
+      "s": [
+       7,
+       8
+      ]
+     },
+     {
+      "t": "if",
+      "in": "OrderService",
+      "c": "cart empty?",
+      "br": [
+       {
+        "g": "no",
+        "do": []
+       },
+       {
+        "g": "yes",
+        "v": "Empty cart",
+        "do": [
+         {
+          "t": "act",
+          "in": "OrderService",
+          "l": "return ErrEmptyCart",
+          "line": 41,
+          "code": "return Order{}, PaymentLink{}, ErrEmptyCart",
+          "s": [
+           20
+          ]
+         },
+         {
+          "t": "act",
+          "in": "OrderHandler",
+          "l": "writeError → 422 empty_cart",
+          "line": 36,
+          "code": "writeError(w, err)",
+          "s": [
+           21
+          ]
+         },
+         {
+          "t": "end",
+          "in": "CheckoutPage",
+          "l": "“Your cart is empty”",
+          "k": "err",
+          "line": 30,
+          "code": "setError(messages[(err as ApiError).code] ?? 'Something went wrong. Try again.')",
+          "s": [
+           22
+          ]
+         }
+        ]
+       }
+      ],
+      "line": 39,
+      "code": "if len(items) == 0 {"
+     },
+     {
+      "t": "act",
+      "in": "OrderService",
+      "l": "New order",
+      "line": 44,
+      "code": "o := NewOrder(user, in.Address, in.Delivery)"
+     },
+     {
+      "t": "loop",
+      "in": "OrderService",
+      "c": "for each item in the cart",
+      "do": [
+       {
+        "t": "if",
+        "in": "OrderService",
+        "c": "product in stock?",
+        "br": [
+         {
+          "g": "yes",
+          "do": []
+         },
+         {
+          "g": "no",
+          "v": "Out of stock",
+          "do": [
+           {
+            "t": "act",
+            "in": "OrderService",
+            "l": "return ErrOutOfStock",
+            "line": 50,
+            "code": "return Order{}, PaymentLink{}, OutOfStock(it.ProductID)",
+            "s": [
+             27
+            ]
+           },
+           {
+            "t": "act",
+            "in": "OrderHandler",
+            "l": "writeError → 409 out_of_stock",
+            "line": 36,
+            "code": "writeError(w, err)",
+            "s": [
+             28
+            ]
+           },
+           {
+            "t": "end",
+            "in": "CheckoutPage",
+            "l": "“A product is out of stock. Update your cart.”",
+            "k": "err",
+            "line": 30,
+            "code": "setError(messages[(err as ApiError).code] ?? 'Something went wrong. Try again.')",
+            "s": [
+             29
+            ]
+           }
+          ]
+         }
+        ],
+        "line": 48,
+        "code": "if it.Stock < it.Qty {"
+       },
+       {
+        "t": "act",
+        "in": "OrderService",
+        "l": "Add the item",
+        "line": 53,
+        "code": "o.Add(it.ProductID, it.Qty, it.Price)"
+       }
+      ],
+      "line": 46,
+      "code": "for _, it := range items {"
+     },
+     {
+      "t": "tx",
+      "in": "OrderService",
+      "c": "transaction: withTx",
+      "do": [
+       {
+        "t": "call",
+        "in": "OrderService",
+        "l": "Save the order",
+        "to": "Repository.InsertOrder",
+        "line": 58,
+        "code": "o.ID, err = s.repo.InsertOrder(ctx, tx, o)",
+        "s": [
+         9
+        ]
+       },
+       {
+        "t": "act",
+        "in": "Repository",
+        "l": "INSERT orders",
+        "line": 43,
+        "code": "err := tx.QueryRowContext(ctx, insertOrder, o.User, o.Total(), o.Address).Scan(&id)",
+        "s": [
+         10
+        ]
+       },
+       {
+        "t": "act",
+        "in": "Repository",
+        "l": "INSERT order_items",
+        "line": 47,
+        "code": "for _, it := range o.Items {",
+        "s": [
+         11
+        ]
+       },
+       {
+        "t": "act",
+        "in": "Repository",
+        "l": "DELETE carts",
+        "line": 53,
+        "code": "_, err = tx.ExecContext(ctx, deleteCart, o.User)",
+        "s": [
+         12
+        ]
+       }
+      ],
+      "line": 56,
+      "code": "err = s.withTx(ctx, func(tx Tx) error {"
+     },
+     {
+      "t": "call",
+      "in": "OrderService",
+      "l": "Start the payment",
+      "to": "PaymentService.Start",
+      "line": 65,
+      "code": "link, err := s.pay.Start(ctx, o)",
+      "s": [
+       13
+      ]
+     },
+     {
+      "t": "call",
+      "in": "PaymentService",
+      "l": "Create the payment at the gateway",
+      "to": "PayClient.CreatePayment",
+      "line": 37,
+      "code": "p, err := s.gw.CreatePayment(ctx, o.Total(), returnURL(o))",
+      "s": [
+       14
+      ]
+     },
+     {
+      "t": "act",
+      "in": "PayClient",
+      "l": "POST /v1/payments, 10 s limit",
+      "line": 32,
+      "code": "resp, err := c.http.Do(req.WithContext(ctx))",
+      "s": [
+       14
+      ]
+     },
+     {
+      "t": "if",
+      "in": "PayClient",
+      "c": "response within 10 s?",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no",
+        "v": "Gateway not responding",
+        "do": [
+         {
+          "t": "act",
+          "in": "PaymentService",
+          "l": "status = payment_failed",
+          "line": 40,
+          "code": "_ = s.repo.SetStatus(ctx, o.ID, \"payment_failed\")",
+          "s": [
+           23,
+           24
+          ]
+         },
+         {
+          "t": "act",
+          "in": "OrderHandler",
+          "l": "writeError → 502 payment_unavailable",
+          "line": 36,
+          "code": "writeError(w, err)",
+          "s": [
+           25
+          ]
+         },
+         {
+          "t": "end",
+          "in": "CheckoutPage",
+          "l": "“Try paying again in a moment”",
+          "k": "err",
+          "line": 30,
+          "code": "setError(messages[(err as ApiError).code] ?? 'Something went wrong. Try again.')",
+          "s": [
+           26
+          ]
+         }
+        ]
+       }
+      ],
+      "line": 34,
+      "code": "if errors.Is(err, context.DeadlineExceeded) {",
+      "s": [
+       15
+      ]
+     },
+     {
+      "t": "call",
+      "in": "PaymentService",
+      "l": "Save the payment",
+      "to": "Repository.InsertPayment",
+      "line": 45,
+      "code": "err = s.repo.InsertPayment(ctx, p)",
+      "s": [
+       16
+      ]
+     },
+     {
+      "t": "act",
+      "in": "Repository",
+      "l": "INSERT payments",
+      "line": 60,
+      "code": "_, err := r.db.ExecContext(ctx, insertPayment, p.Order, p.ProviderID, p.Amount)",
+      "s": [
+       17
+      ]
+     },
+     {
+      "t": "act",
+      "in": "OrderHandler",
+      "l": "201 + redirect_url",
+      "line": 40,
+      "code": "writeJSON(w, http.StatusCreated, created{order.ID, link.URL})",
+      "s": [
+       18
+      ]
+     },
+     {
+      "t": "end",
+      "in": "CheckoutPage",
+      "l": "Redirect to the gateway",
+      "k": "ok",
+      "line": 27,
+      "code": "window.location.assign(created.redirect_url)",
+      "s": [
+       19
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "payment-webhook",
+   "n": "Payment confirmed by a webhook",
+   "g": "Orders",
+   "d": "The gateway confirms the payment; the order is marked as paid and the customer gets an email.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "gateway",
+     "l": "Pays by card",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "gateway",
+     "b": "api/webhook-ctl",
+     "l": "POST /payments/webhook",
+     "k": "async",
+     "d": "The gateway calls us when the payment is finished.",
+     "http": "POST /payments/webhook\nX-Signature: t=…,v1=…\n{\"id\": \"pay_88\", \"status\": \"succeeded\"}",
+     "bf": "WebhookHandler.ServeHTTP"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "api/webhook-ctl",
+     "l": "Check the HMAC signature",
+     "k": "self",
+     "d": "",
+     "af": "WebhookHandler.ServeHTTP",
+     "bf": "verifySignature"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "api/payment-svc",
+     "l": "handle(event)",
+     "k": "call",
+     "d": "",
+     "af": "WebhookHandler.ServeHTTP",
+     "bf": "PaymentService.Handle"
+    },
+    {
+     "a": "api/payment-svc",
+     "b": "api/repo",
+     "l": "markPaid() in a transaction",
+     "k": "call",
+     "d": "",
+     "af": "PaymentService.Handle",
+     "bf": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/payments",
+     "l": "UPDATE payments",
+     "k": "call",
+     "d": "provider_id is unique, so a repeated webhook changes nothing.",
+     "sql": "UPDATE payments SET status = 'succeeded' WHERE provider_id = $1 AND status = 'pending'",
+     "af": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET status = 'paid', version = version + 1 WHERE id = $1",
+     "af": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/outbox",
+     "l": "INSERT OrderPaid",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', '{\"type\":\"OrderPaid\"}')",
+     "af": "Repository.MarkPaid"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "gateway",
+     "l": "200 OK",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK"
+    },
+    {
+     "a": "db/outbox",
+     "b": "queue/topic",
+     "l": "OrderPaid",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "queue/topic",
+     "b": "worker/consumer",
+     "l": "OrderPaid",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/consumer",
+     "b": "worker/mailer",
+     "l": "sendReceipt()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": "",
+     "http": "POST https://mail.example/v3/messages\n{\"template\": \"receipt\"}"
+    },
+    {
+     "a": "email",
+     "b": "customer",
+     "l": "Confirmation email",
+     "k": "ret",
+     "d": "async"
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "gateway",
+     "l": "400 bad signature",
+     "k": "ret",
+     "d": "",
+     "http": "400 Bad Request",
+     "err": "Bad signature",
+     "after": 3
+    },
+    {
+     "a": "api/repo",
+     "b": "api/payment-svc",
+     "l": "0 rows: already paid",
+     "k": "ret",
+     "d": "",
+     "err": "Repeated webhook",
+     "after": 6
+    },
+    {
+     "a": "api/webhook-ctl",
+     "b": "gateway",
+     "l": "200 OK (no change)",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK",
+     "err": "Repeated webhook"
+    }
+   ],
+   "frames": [
+    {
+     "t": "opt",
+     "c": "signature valid",
+     "a": 4,
+     "b": 9
+    },
+    {
+     "t": "bg",
+     "c": "confirmation by email",
+     "a": 10,
+     "b": 14
+    },
+    {
+     "t": "alt",
+     "c": "bad signature",
+     "a": 15,
+     "b": 15
+    },
+    {
+     "t": "alt",
+     "c": "webhook a second time",
+     "a": 16,
+     "b": 17
+    }
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "customer",
+      "el": "customer"
+     },
+     {
+      "id": "gateway",
+      "el": "gateway"
+     },
+     {
+      "id": "w",
+      "el": "api/webhook-ctl#WebhookHandler"
+     },
+     {
+      "id": "v",
+      "el": "api/webhook-ctl#verifySignature"
+     },
+     {
+      "id": "p",
+      "el": "api/payment-svc#PaymentService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "k",
+      "el": "worker/consumer"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "customer",
+      "l": "Pays by card",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "call",
+      "in": "gateway",
+      "l": "POST /payments/webhook",
+      "to": "WebhookHandler.ServeHTTP",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "act",
+      "in": "w",
+      "l": "Read the body",
+      "line": 23,
+      "code": "body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "w",
+      "l": "Check the signature",
+      "to": "verifySignature",
+      "line": 24,
+      "code": "err = verifySignature(body, r.Header.Get(\"X-Signature\"))",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "act",
+      "in": "v",
+      "l": "HMAC-SHA256(t + body)",
+      "line": 60,
+      "code": "mac := hmac.New(sha256.New, secret); mac.Write(signed(t, body))"
+     },
+     {
+      "t": "if",
+      "in": "v",
+      "c": "signature valid and t within 5 min?",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no",
+        "do": [
+         {
+          "t": "end",
+          "in": "w",
+          "l": "400 Bad Request",
+          "line": 26,
+          "code": "http.Error(w, \"bad signature\", 400); return",
+          "s": [
+           15
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Bad signature"
+       }
+      ],
+      "line": 63,
+      "code": "if !hmac.Equal(mac.Sum(nil), sig) || time.Since(t) > 5*time.Minute {"
+     },
+     {
+      "t": "act",
+      "in": "w",
+      "l": "Event from JSON",
+      "line": 28,
+      "code": "var ev Event; err = json.Unmarshal(body, &ev)"
+     },
+     {
+      "t": "call",
+      "in": "w",
+      "l": "Handle the event",
+      "to": "PaymentService.Handle",
+      "line": 31,
+      "code": "err = h.pay.Handle(r.Context(), ev)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "if",
+      "in": "p",
+      "c": "status = succeeded?",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no",
+        "do": [
+         {
+          "t": "end",
+          "in": "p",
+          "l": "other statuses: skip",
+          "line": 74,
+          "code": "return nil",
+          "k": "ok"
+         }
+        ]
+       }
+      ],
+      "line": 73,
+      "code": "if ev.Status != \"succeeded\" {"
+     },
+     {
+      "t": "tx",
+      "in": "p",
+      "c": "transaction: withTx",
+      "do": [
+       {
+        "t": "call",
+        "in": "p",
+        "l": "Mark as paid",
+        "to": "Repository.MarkPaid",
+        "line": 77,
+        "code": "changed, err := s.repo.MarkPaid(ctx, ev.ID)",
+        "s": [
+         5
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "UPDATE payments … AND status = 'pending'",
+        "line": 100,
+        "code": "tag, err := tx.Exec(ctx, markPaid, providerID)",
+        "s": [
+         6
+        ]
+       },
+       {
+        "t": "if",
+        "in": "r",
+        "c": "1 row changed?",
+        "br": [
+         {
+          "g": "yes",
+          "do": []
+         },
+         {
+          "g": "no: already paid",
+          "do": [
+           {
+            "t": "act",
+            "in": "r",
+            "l": "return false",
+            "line": 104,
+            "code": "return false, nil",
+            "s": [
+             16
+            ]
+           },
+           {
+            "t": "end",
+            "in": "w",
+            "l": "200 OK, no change",
+            "line": 33,
+            "code": "w.WriteHeader(200) // idempotent",
+            "s": [
+             17
+            ],
+            "k": "ok"
+           }
+          ],
+          "v": "Repeated webhook"
+         }
+        ],
+        "line": 103,
+        "code": "if tag.RowsAffected() == 0 {"
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "UPDATE orders SET status = 'paid'",
+        "line": 107,
+        "code": "_, err = tx.Exec(ctx, orderPaid, orderID)",
+        "s": [
+         7
+        ]
+       },
+       {
+        "t": "act",
+        "in": "r",
+        "l": "INSERT outbox OrderPaid",
+        "line": 110,
+        "code": "_, err = tx.Exec(ctx, insertOutbox, \"order-events\", paid(orderID))",
+        "s": [
+         8
+        ]
+       }
+      ],
+      "line": 76,
+      "code": "return withTx(ctx, func(tx Tx) error {",
+      "file": "api/payments/service.go"
+     },
+     {
+      "t": "fork",
+      "in": "p",
+      "c": "after the commit",
+      "br": [
+       {
+        "g": "",
+        "do": [
+         {
+          "t": "end",
+          "in": "w",
+          "l": "200 OK",
+          "line": 33,
+          "code": "w.WriteHeader(200)",
+          "s": [
+           9
+          ],
+          "k": "ok"
+         }
+        ]
+       },
+       {
+        "g": "in the background: outbox → queue",
+        "do": [
+         {
+          "t": "act",
+          "in": "k",
+          "l": "OrderPaid from the queue",
+          "line": 41,
+          "code": "case \"OrderPaid\": c.onPaid(ctx, msg)",
+          "file": "worker/consumer.go",
+          "s": [
+           10,
+           11
+          ]
+         },
+         {
+          "t": "act",
+          "in": "k",
+          "l": "Send the confirmation",
+          "line": 58,
+          "code": "err := c.mail.SendReceipt(ctx, ev.Order)",
+          "file": "worker/consumer.go",
+          "s": [
+           12
+          ]
+         },
+         {
+          "t": "end",
+          "in": "k",
+          "l": "email sent",
+          "s": [
+           13,
+           14
+          ],
+          "k": "ok"
+         }
+        ]
+       }
+      ],
+      "join": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "change-order",
+   "n": "Changing an order",
+   "g": "Orders",
+   "d": "The customer changes the address of an unpaid order; a concurrent change causes a conflict.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/orders",
+     "l": "Change address",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/orders",
+     "b": "web/api-client",
+     "l": "updateOrder(id, address, version)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/order-ctl",
+     "l": "PATCH /orders/{id}",
+     "k": "call",
+     "d": "",
+     "http": "PATCH /orders/o_5521\nIf-Match: \"3\"\n{\"address\": {...}}",
+     "bf": "OrderHandler.Update"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "api/order-svc",
+     "l": "update()",
+     "k": "call",
+     "d": "",
+     "af": "OrderHandler.Update",
+     "bf": "OrderService.Update"
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/order-svc",
+     "l": "status = new?",
+     "k": "self",
+     "d": "",
+     "af": "OrderService.Update",
+     "bf": "Order.CanChange"
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/repo",
+     "l": "updateOrder()",
+     "k": "call",
+     "d": "",
+     "af": "OrderService.Update",
+     "bf": "Repository.UpdateOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET address = $2, version = version + 1 WHERE id = $1 AND version = $3",
+     "af": "Repository.UpdateOrder"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/order-svc",
+     "l": "1 row",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "200 OK",
+     "k": "ret",
+     "d": "",
+     "http": "200 OK\nETag: \"4\""
+    },
+    {
+     "a": "web/orders",
+     "b": "customer",
+     "l": "New address",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/order-ctl",
+     "l": "Already paid",
+     "k": "ret",
+     "d": "",
+     "err": "Order paid",
+     "after": 5
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"order_locked\"}",
+     "err": "Order paid"
+    },
+    {
+     "a": "web/orders",
+     "b": "customer",
+     "l": "“Contact the shop staff”",
+     "k": "ret",
+     "d": "",
+     "err": "Order paid"
+    },
+    {
+     "a": "api/repo",
+     "b": "api/order-svc",
+     "l": "0 rows: a different version",
+     "k": "ret",
+     "d": "",
+     "err": "Concurrent change",
+     "after": 7
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "412",
+     "k": "ret",
+     "d": "",
+     "http": "412 Precondition Failed",
+     "err": "Concurrent change"
+    },
+    {
+     "a": "web/orders",
+     "b": "customer",
+     "l": "“Refresh and try again”",
+     "k": "ret",
+     "d": "",
+     "err": "Concurrent change"
+    }
+   ],
+   "frames": [
+    {
+     "t": "alt",
+     "c": "status new",
+     "a": 6,
+     "b": 10
+    },
+    {
+     "t": "alt",
+     "c": "paid",
+     "a": 11,
+     "b": 13
+    },
+    {
+     "t": "alt",
+     "c": "version out of date",
+     "a": 14,
+     "b": 16
+    }
+   ],
+   "logic": {
+    "lanes": [
+     {
+      "id": "customer",
+      "el": "customer"
+     },
+     {
+      "id": "orders",
+      "el": "web/orders"
+     },
+     {
+      "id": "api-client",
+      "el": "web/api-client"
+     },
+     {
+      "id": "h",
+      "el": "api/order-ctl#OrderHandler"
+     },
+     {
+      "id": "s",
+      "el": "api/order-svc#OrderService"
+     },
+     {
+      "id": "r",
+      "el": "api/repo#Repository"
+     },
+     {
+      "id": "p",
+      "el": "api/payment-svc#PaymentService"
+     }
+    ],
+    "nodes": [
+     {
+      "t": "act",
+      "in": "customer",
+      "l": "Change address",
+      "s": [
+       1
+      ]
+     },
+     {
+      "t": "act",
+      "in": "orders",
+      "l": "updateOrder(id, address, version)",
+      "s": [
+       2
+      ]
+     },
+     {
+      "t": "call",
+      "in": "api-client",
+      "l": "PATCH /orders/{id}",
+      "to": "OrderHandler.Update",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "act",
+      "in": "h",
+      "l": "Version from If-Match",
+      "line": 66,
+      "code": "version, err := ifMatch(r)",
+      "s": [
+       3
+      ]
+     },
+     {
+      "t": "if",
+      "in": "h",
+      "c": "If-Match present?",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no",
+        "do": [
+         {
+          "t": "end",
+          "in": "h",
+          "l": "428 Precondition Required",
+          "line": 68,
+          "code": "writeError(w, ErrNoVersion); return",
+          "k": "err"
+         }
+        ]
+       }
+      ],
+      "line": 67,
+      "code": "if err != nil {"
+     },
+     {
+      "t": "call",
+      "in": "h",
+      "l": "Change the order",
+      "to": "OrderService.Update",
+      "line": 72,
+      "code": "order, err := h.svc.Update(r.Context(), id, change, version)",
+      "s": [
+       4
+      ]
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Load the order",
+      "to": "Repository.LoadOrder",
+      "line": 89,
+      "code": "o, err := s.repo.LoadOrder(ctx, id)"
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "SELECT … FROM orders",
+      "line": 45,
+      "code": "err := r.db.QueryRow(ctx, selectOrder, id).Scan(&o)"
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "o.CanChange()? (status = new)",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no",
+        "do": [
+         {
+          "t": "act",
+          "in": "s",
+          "l": "return ErrLocked",
+          "line": 93,
+          "code": "return Order{}, ErrLocked",
+          "s": [
+           11
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 409",
+          "line": 74,
+          "code": "writeError(w, err) // ErrLocked → 409",
+          "s": [
+           12
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "409 order_locked",
+          "line": 75,
+          "code": "return",
+          "s": [
+           13
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Order paid"
+       }
+      ],
+      "line": 92,
+      "code": "if !o.CanChange() {",
+      "s": [
+       5
+      ]
+     },
+     {
+      "t": "act",
+      "in": "s",
+      "l": "Apply the change",
+      "line": 95,
+      "code": "before := o.Total(); o.Apply(change)"
+     },
+     {
+      "t": "if",
+      "in": "s",
+      "c": "total higher?",
+      "br": [
+       {
+        "g": "no",
+        "do": []
+       },
+       {
+        "g": "yes",
+        "do": [
+         {
+          "t": "call",
+          "in": "s",
+          "l": "Extra payment",
+          "to": "PaymentService.Start",
+          "line": 97,
+          "code": "link, err = s.pay.Start(ctx, o.Extra(d))"
+         },
+         {
+          "t": "act",
+          "in": "p",
+          "l": "Payment for the difference",
+          "line": 34,
+          "code": "p, err := s.gw.CreatePayment(ctx, o.Extra, returnURL(o))",
+          "file": "api/payments/service.go"
+         }
+        ]
+       }
+      ],
+      "line": 96,
+      "code": "if d := o.Total() - before; d > 0 {"
+     },
+     {
+      "t": "call",
+      "in": "s",
+      "l": "Save with the version",
+      "to": "Repository.UpdateOrder",
+      "line": 100,
+      "code": "ok, err := s.repo.UpdateOrder(ctx, o, version)",
+      "s": [
+       6
+      ]
+     },
+     {
+      "t": "act",
+      "in": "r",
+      "l": "UPDATE … WHERE version = $3",
+      "line": 68,
+      "code": "tag, err := r.db.Exec(ctx, updateOrder, o.ID, o.Address, version)",
+      "s": [
+       7,
+       8
+      ]
+     },
+     {
+      "t": "if",
+      "in": "r",
+      "c": "1 row changed?",
+      "br": [
+       {
+        "g": "yes",
+        "do": []
+       },
+       {
+        "g": "no: a different version",
+        "do": [
+         {
+          "t": "act",
+          "in": "r",
+          "l": "return false",
+          "line": 72,
+          "code": "return false, nil",
+          "s": [
+           14
+          ]
+         },
+         {
+          "t": "act",
+          "in": "h",
+          "l": "writeError → 412",
+          "line": 74,
+          "code": "writeError(w, ErrVersion) // → 412",
+          "s": [
+           15
+          ]
+         },
+         {
+          "t": "end",
+          "in": "h",
+          "l": "412 Precondition Failed",
+          "line": 75,
+          "code": "return",
+          "s": [
+           16
+          ],
+          "k": "err"
+         }
+        ],
+        "v": "Concurrent change"
+       }
+      ],
+      "line": 71,
+      "code": "if tag.RowsAffected() == 0 {"
+     },
+     {
+      "t": "act",
+      "in": "h",
+      "l": "ETag: the new version",
+      "line": 77,
+      "code": "w.Header().Set(\"ETag\", strconv.Quote(itoa(order.Version)))",
+      "s": [
+       9
+      ]
+     },
+     {
+      "t": "end",
+      "in": "h",
+      "l": "200 OK",
+      "line": 78,
+      "code": "writeJSON(w, 200, order)",
+      "s": [
+       10
+      ],
+      "k": "ok"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cancel-order",
+   "n": "Canceling an order",
+   "g": "Orders",
+   "d": "The customer cancels an order; a paid one is refunded in the background.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "customer",
+     "b": "web/orders",
+     "l": "Cancel",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/orders",
+     "b": "web/api-client",
+     "l": "cancelOrder(id)",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "web/api-client",
+     "b": "api/order-ctl",
+     "l": "POST /orders/{id}/cancel",
+     "k": "call",
+     "d": "",
+     "http": "POST /orders/o_5521/cancel"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "api/order-svc",
+     "l": "cancel()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/repo",
+     "l": "cancelOrder()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET status = 'cancelled' WHERE id = $1 AND status IN ('new','paid') RETURNING status"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/outbox",
+     "l": "INSERT OrderCancelled",
+     "k": "call",
+     "d": "",
+     "sql": "INSERT INTO outbox(topic, payload) VALUES ('order-events', …)"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "202 Accepted",
+     "k": "ret",
+     "d": "",
+     "http": "202 Accepted"
+    },
+    {
+     "a": "web/orders",
+     "b": "customer",
+     "l": "The status “Canceled”",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/outbox",
+     "b": "queue/topic",
+     "l": "OrderCancelled",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "queue/topic",
+     "b": "worker/consumer",
+     "l": "OrderCancelled",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/consumer",
+     "b": "api/payment-svc",
+     "l": "POST /internal/refunds",
+     "k": "call",
+     "d": "Only when the order was paid.",
+     "http": "POST /internal/refunds\n{\"order_id\": \"o_5521\"}"
+    },
+    {
+     "a": "api/payment-svc",
+     "b": "gateway",
+     "l": "POST /v1/refunds",
+     "k": "call",
+     "d": "",
+     "http": "POST https://pay.example/v1/refunds"
+    },
+    {
+     "a": "api/payment-svc",
+     "b": "db/payments",
+     "l": "UPDATE payments",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE payments SET status = 'refunded' WHERE order_id = $1"
+    },
+    {
+     "a": "worker/consumer",
+     "b": "worker/mailer",
+     "l": "sendCancelled()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/order-ctl",
+     "l": "Already shipped",
+     "k": "ret",
+     "d": "",
+     "err": "Parcel shipped",
+     "after": 6
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "web/api-client",
+     "l": "409",
+     "k": "ret",
+     "d": "",
+     "http": "409 Conflict\n{\"error\": \"already_shipped\"}",
+     "err": "Parcel shipped"
+    },
+    {
+     "a": "web/orders",
+     "b": "customer",
+     "l": "“Your order is on its way. Return it instead.”",
+     "k": "ret",
+     "d": "",
+     "err": "Parcel shipped"
+    }
+   ],
+   "frames": [
+    {
+     "t": "bg",
+     "c": "refund and email",
+     "a": 10,
+     "b": 16
+    },
+    {
+     "t": "opt",
+     "c": "order paid",
+     "a": 12,
+     "b": 14
+    },
+    {
+     "t": "alt",
+     "c": "parcel already shipped",
+     "a": 17,
+     "b": 19
+    }
+   ]
+  },
+  {
+   "id": "ship-order",
+   "n": "Shipping by the staff",
+   "g": "Staff",
+   "d": "The staff ships the parcel; the courier returns a tracking number and the customer gets an email.",
+   "v": "plan",
+   "m": [],
+   "steps": [
+    {
+     "a": "staff",
+     "b": "panel/order-list",
+     "l": "Picks a paid order",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "panel/order-list",
+     "b": "api/order-ctl",
+     "l": "GET /orders?status=paid",
+     "k": "call",
+     "d": "",
+     "http": "GET /orders?status=paid"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "api/repo",
+     "l": "listOrders()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "SELECT orders",
+     "k": "call",
+     "d": "",
+     "sql": "SELECT * FROM orders WHERE status = 'paid' ORDER BY created_at"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "panel/order-list",
+     "l": "200 + list",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "staff",
+     "b": "panel/shipping",
+     "l": "Enters weight and size",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "panel/shipping",
+     "b": "api/order-ctl",
+     "l": "POST /orders/{id}/shipment",
+     "k": "call",
+     "d": "",
+     "http": "POST /orders/o_5521/shipment\n{\"weight_kg\": 1.2, \"size\": \"A\"}"
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "api/order-svc",
+     "l": "ship()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/order-svc",
+     "b": "api/repo",
+     "l": "markShipping()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/repo",
+     "b": "db/orders",
+     "l": "UPDATE orders",
+     "k": "call",
+     "d": "",
+     "sql": "UPDATE orders SET status = 'shipping' WHERE id = $1 AND status = 'paid'"
+    },
+    {
+     "a": "api/repo",
+     "b": "db/outbox",
+     "l": "INSERT OrderShipped",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "api/order-ctl",
+     "b": "panel/shipping",
+     "l": "202 Accepted",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "db/outbox",
+     "b": "queue/topic",
+     "l": "OrderShipped",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "queue/topic",
+     "b": "worker/consumer",
+     "l": "OrderShipped",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "worker/consumer",
+     "b": "worker/shipping-svc",
+     "l": "orderPickup()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/shipping-svc",
+     "b": "courier",
+     "l": "POST /shipments",
+     "k": "call",
+     "d": "",
+     "http": "POST https://courier.example/api/shipments"
+    },
+    {
+     "a": "courier",
+     "b": "worker/shipping-svc",
+     "l": "tracking number",
+     "k": "ret",
+     "d": ""
+    },
+    {
+     "a": "worker/shipping-svc",
+     "b": "api/order-ctl",
+     "l": "PATCH /internal/orders/{id}",
+     "k": "call",
+     "d": "",
+     "http": "PATCH /internal/orders/o_5521\n{\"tracking\": \"TRK123…\"}"
+    },
+    {
+     "a": "worker/consumer",
+     "b": "worker/mailer",
+     "l": "sendShipped()",
+     "k": "call",
+     "d": ""
+    },
+    {
+     "a": "worker/mailer",
+     "b": "email",
+     "l": "POST /messages",
+     "k": "async",
+     "d": ""
+    },
+    {
+     "a": "email",
+     "b": "customer",
+     "l": "Email with the tracking number",
+     "k": "ret",
+     "d": "async"
+    },
+    {
+     "a": "courier",
+     "b": "worker/shipping-svc",
+     "l": "503",
+     "k": "ret",
+     "d": "",
+     "err": "Courier unavailable",
+     "after": 16
+    },
+    {
+     "a": "worker/shipping-svc",
+     "b": "queue/topic",
+     "l": "retry in 5 min",
+     "k": "async",
+     "d": "The message goes back to the queue with a delay; after 5 attempts it goes to the staff.",
+     "err": "Courier unavailable"
+    }
+   ],
+   "frames": [
+    {
+     "t": "bg",
+     "c": "booking the courier",
+     "a": 13,
+     "b": 21
+    },
+    {
+     "t": "alt",
+     "c": "courier responds with 503",
+     "a": 22,
+     "b": 23
+    }
+   ]
+  }
+ ]
+}

@@ -5,7 +5,9 @@
 Nieistniejący sklep internetowy jako przykład mapy scenariuszy (`?page=scenario-map`): dwie osoby, trzy systemy
 zewnętrzne, jeden system z siedmioma kontenerami, 30 komponentów i tabel oraz dziewięć scenariuszy (rejestracja,
 logowanie, usunięcie konta, dodanie do koszyka, złożenie, opłacenie przez webhook, edycja i anulowanie zamówienia,
-wysyłka przez obsługę) ze 180 krokami, gałęziami błędów i ramkami.
+wysyłka przez obsługę) ze 180 krokami, gałęziami błędów i ramkami. Treść jest po polsku:
+[examples/test-shop](../test-shop/README.pl.md) to ten sam sklep po angielsku, pokazany na zrzutach w README.md
+repozytorium, a [examples/demo](../demo/README.pl.md) dodaje do obu założenia, zadania i szkice.
 
 - `build_units.py` zapisuje model, `internal/store/pattern/units-sklep-testowy.json`; czytają go testy Go i frontu.
 - `load.sh [URL]` zakłada projekt `sklep-testowy` w działającym Tenetmap i wgrywa model. Uruchamiaj go na podglądzie
