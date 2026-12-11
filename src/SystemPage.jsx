@@ -26,6 +26,7 @@ import { enterMarkAt } from './systemTree.mjs';
 import { AssumptionEditor, ElementAssumptionsEditor, ElementFieldsEditor } from './SystemEdit.jsx';
 import SystemHistory from './SystemHistory.jsx';
 import { FieldDiff, WholeValue } from './TextDiff.jsx';
+import { isWideField } from './textDiff.mjs';
 import SystemStart from './SystemStart.jsx';
 import { CheckBadge, ElementState, LifeBadge, boxClass } from './SystemStates.jsx';
 import './system.css';
@@ -1859,6 +1860,9 @@ function StepsChange({ pid, proposal, address, before, after }) {
 const PART_FIELDS = { d: t('description'), n: t('name'), k: t('kind'), file: t('file'), sig: t('signature'), m: t('methods') };
 
 // The changes of a draft to the System, by element, with before and after.
+// The fields of a draft that have a view of their own instead of the diff of their values.
+const OWN_VIEWS = new Set(['logic', 'parts', 'steps', 'parent']);
+
 function DraftChanges({ ix, changes, onPick, pid, proposal }) {
   if (!changes.length) return <p className="sys-lead">{t('This draft does not change the System.')}</p>;
   const nameOf = draftNames(ix, changes);
@@ -1872,30 +1876,39 @@ function DraftChanges({ ix, changes, onPick, pid, proposal }) {
           const rule = c.type === 'assumption' && c.change !== 'removed';
           const d = c.change !== 'removed' && !rule ? describe(ix, c.address) : null;
           const pick = !onPick ? null : rule ? () => onPick('as:' + c.address, 'assumptions') : d ? () => onPick(c.address, d.open) : null;
+          const diff = lines.length > 0 && (
+            <dl className="sys-diff">
+              {lines.map((l) => (
+                <React.Fragment key={l.field}>
+                  <dt>{l.field}</dt>
+                  <dd>
+                    {l.field === 'logic' ? <LogicChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
+                      : l.field === 'parts' ? <PartsChange before={l.before} after={l.after} />
+                      : l.field === 'steps' ? <StepsChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
+                      : <FieldDiff field={l.field} before={l.before} after={l.after} nameOf={nameOf} />}
+                  </dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          );
+          // A field of many lines gets the whole width of the table in a row of its own under the element (TEN-86), so the
+          // old and the new text side by side are not squeezed next to the element's name.
+          const wide = lines.some((l) => !OWN_VIEWS.has(l.field) && isWideField(l.before, l.after));
           return (
-            <tr key={c.kind + c.address} className={'d-row d-' + c.change + (pick ? ' clk' : '')} onClick={() => pick && pick()}>
-              <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
-              <td>{changeKind(c)}</td>
-              <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
-              <td colSpan={lines.length ? 2 : 1}>
-                {lines.length ? (
-                  <dl className="sys-diff">
-                    {lines.map((l) => (
-                      <React.Fragment key={l.field}>
-                        <dt>{l.field}</dt>
-                        <dd>
-                          {l.field === 'logic' ? <LogicChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
-                            : l.field === 'parts' ? <PartsChange before={l.before} after={l.after} />
-                            : l.field === 'steps' ? <StepsChange pid={pid} proposal={proposal} address={c.address} before={l.before} after={l.after} />
-                            : <FieldDiff field={l.field} before={l.before} after={l.after} nameOf={nameOf} />}
-                        </dd>
-                      </React.Fragment>
-                    ))}
-                  </dl>
-                ) : c.change === 'removed' ? <WholeValue side="removed" title={c.before?.label} place={draftPlace(ix, c, nameOf)} text={c.before?.description} /> : '—'}
-              </td>
-              {!lines.length && <td>{c.change === 'added' ? <WholeValue side="added" title={c.after?.label} place={draftPlace(ix, c, nameOf)} text={c.after?.description} /> : '—'}</td>}
-            </tr>
+            <React.Fragment key={c.kind + c.address}>
+              <tr className={'d-row d-' + c.change + (pick ? ' clk' : '') + (wide ? ' d-has-wide' : '')} onClick={() => pick && pick()}>
+                <td>{c.change === 'removed' ? <s>{c.label || c.address}</s> : c.label || c.address}<small className="sys-where">{c.address}</small></td>
+                <td>{changeKind(c)}</td>
+                <td><span className={'sys-chg d-' + c.change}>{CHANGE_NAMES[c.change]}</span></td>
+                <td colSpan={lines.length ? 2 : 1}>
+                  {wide ? <span className="sys-where">{lines.map((l) => l.field).join(', ')}</span>
+                    : lines.length ? diff
+                    : c.change === 'removed' ? <WholeValue side="removed" title={c.before?.label} place={draftPlace(ix, c, nameOf)} text={c.before?.description} /> : '—'}
+                </td>
+                {!lines.length && <td>{c.change === 'added' ? <WholeValue side="added" title={c.after?.label} place={draftPlace(ix, c, nameOf)} text={c.after?.description} /> : '—'}</td>}
+              </tr>
+              {wide && <tr className={'d-row-wide d-' + c.change}><td colSpan={5}>{diff}</td></tr>}
+            </React.Fragment>
           );
         })}
       </tbody>

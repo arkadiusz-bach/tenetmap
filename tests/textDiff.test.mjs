@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockStats, diffBlocks, fieldParts, isInline, moveNames, splitRows, textOf, unifiedRows, wordParts } from '../src/textDiff.mjs';
+import { blockStats, diffBlocks, fieldParts, isInline, isWideField, moveNames, splitRows, textOf, unifiedRows, wordParts } from '../src/textDiff.mjs';
 
 const lines = (count, label = 'line') => Array.from({ length: count }, (_, i) => `${label} ${i + 1} of the description`);
 
@@ -101,4 +101,17 @@ test('a move names the old and the new parent', () => {
 test('an unchanged text gives no change', () => {
   assert.deepEqual(blockStats(diffBlocks(longBefore, longBefore)), { removed: 0, added: 0 });
   assert.deepEqual(blockStats(diffBlocks('', 'one\ntwo')), { removed: 0, added: 2 });
+});
+
+test('spaces between changed words join them into one marked phrase', () => {
+  const w = wordParts('The server does not yet enforce the rule for keys.', 'The server answers 403 when an agent sends the rule for keys.');
+  assert.deepEqual(w.left.filter((p) => p.changed).map((p) => p.text), ['does not yet enforce']);
+  assert.deepEqual(w.right.filter((p) => p.changed).map((p) => p.text), ['answers 403 when an agent sends']);
+});
+
+test('a field is wide when some part of it shows as lines', () => {
+  assert.ok(isWideField('one\ntwo', 'one\nthree'));
+  assert.ok(!isWideField('plan', 'kod'));
+  assert.ok(!isWideField({ a: { s: 'x' } }, { a: { s: 'y' } }));
+  assert.ok(isWideField({ a: ['x', 'y'] }, { a: ['x'] }));
 });

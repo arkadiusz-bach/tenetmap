@@ -9,9 +9,9 @@ import { diffLines } from './knowledge/diff.mjs';
 export const CONTEXT = 3;
 // A text this long or longer on one line still shows as lines: one line of a list per item, one line of JSON per key.
 const INLINE_LIMIT = 200;
-// Below this share of unchanged characters two paired lines are different lines, not one line changed: marking the
-// few common words would only scatter the eye.
-const WORDS_SIMILAR = 0.3;
+// Below this share of unchanged characters (spaces not counted) two paired lines are different lines, not one line
+// changed: marking the few common words would only scatter the eye.
+const WORDS_SIMILAR = 0.15;
 // A pair of lines longer than this together is compared as whole lines, so a huge line cannot stall the page.
 const WORDS_LIMIT = 20000;
 
@@ -53,15 +53,34 @@ export function wordParts(before, after) {
   if (before.length + after.length > WORDS_LIMIT) return null;
   const parts = diffWordsWithSpace(before, after);
   let common = 0;
-  for (const p of parts) if (!p.added && !p.removed) common += p.value.length;
-  if (common < WORDS_SIMILAR * Math.max(before.length, after.length)) return null;
+  const letters = (text) => text.replace(/\s+/g, '').length;
+  for (const p of parts) if (!p.added && !p.removed) common += letters(p.value);
+  if (common < WORDS_SIMILAR * Math.max(letters(before), letters(after))) return null;
   const left = [];
   const right = [];
   for (const p of parts) {
     if (!p.added) left.push({ text: p.value, changed: Boolean(p.removed) });
     if (!p.removed) right.push({ text: p.value, changed: Boolean(p.added) });
   }
-  return { left, right };
+  return { left: joinParts(left), right: joinParts(right) };
+}
+
+// A run of spaces between two changed words belongs to the change, so it reads as one marked phrase, and neighbours
+// of the same kind join into one part.
+function joinParts(parts) {
+  const out = [];
+  parts.forEach((p, i) => {
+    const changed = p.changed || (!p.text.trim() && parts[i - 1]?.changed && parts[i + 1]?.changed);
+    const last = out.at(-1);
+    if (last && last.changed === changed) last.text += p.text;
+    else out.push({ text: p.text, changed });
+  });
+  // The spaces at the ends of a marked phrase stay unmarked.
+  return out.flatMap((p) => {
+    if (!p.changed) return [p];
+    const [, head, body, tail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(p.text);
+    return [head && { text: head, changed: false }, body && { text: body, changed: true }, tail && { text: tail, changed: false }].filter(Boolean);
+  });
 }
 
 /**
@@ -175,4 +194,9 @@ export function isInline(before, after) {
 export function moveNames(before, after, nameOf = () => undefined) {
   const name = (id) => (isEmpty(id) ? '' : nameOf(id) || String(id));
   return { from: name(before), to: name(after) };
+}
+
+/** Whether a field shows as lines (a text of many lines, or a long one) in some part, not inline. */
+export function isWideField(before, after) {
+  return fieldParts(before, after).some((p) => !isInline(p.before, p.after));
 }

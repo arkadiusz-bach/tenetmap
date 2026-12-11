@@ -34,7 +34,7 @@ function Line({ line, mark }) {
 function Fold({ row, onOpen }) {
   return (
     <tr className="td-fold">
-      <td colSpan={8}>
+      <td colSpan={4}>
         <button type="button" onClick={() => onOpen(row.block)}>
           {tn('Show {count} unchanged line', 'Show {count} unchanged lines', row.count)}
         </button>

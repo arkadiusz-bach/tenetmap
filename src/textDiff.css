@@ -83,10 +83,11 @@
   line-height: 1.5;
   background: var(--panel, transparent);
 }
-.td-table td {
+.td .td-table td {
   padding: 0 6px;
   vertical-align: top;
   border: 0;
+  background: transparent;
 }
 .td-col-n {
   width: 38px;
@@ -108,23 +109,26 @@
   overflow-wrap: anywhere;
   color: var(--ink);
 }
-.td-split td.td-text:nth-child(2) {
+.td .td-split td.td-text:nth-child(2) {
   border-right: 1px solid var(--line);
 }
-.td-del {
+.td-del,
+.td .td-table td.td-del {
   background: var(--td-del-bg);
   color: var(--td-del-ink);
 }
-.td-ins {
+.td-ins,
+.td .td-table td.td-ins {
   background: var(--td-ins-bg);
   color: var(--td-ins-ink);
 }
 .td-n.td-del,
-.td-n.td-ins {
+.td-n.td-ins,
+.td .td-table td.td-ins {
   color: inherit;
   opacity: 0.7;
 }
-td.td-none {
+.td .td-table td.td-none {
   background: var(--td-none);
 }
 .td-word {
@@ -138,7 +142,7 @@ td.td-none {
 .td-ins-word {
   background: var(--td-ins-word);
 }
-.td-fold td {
+.td .td-table .td-fold td {
   padding: 0;
   background: var(--soft);
 }
@@ -226,4 +230,15 @@ td.td-none {
 .td-whole-removed .td-whole-body {
   background: var(--td-del-bg);
   color: var(--td-del-ink);
+}
+/* The column of the element in the list of a draft's changes keeps room for its name beside a wide diff. */
+.sys-changes td:first-child {
+  min-width: 150px;
+}
+/* The row under an element that holds the diff of its fields of many lines: the row above keeps no line under it. */
+.sys-changes tr.d-has-wide td {
+  border-bottom: 0;
+}
+.sys-changes tr.d-row-wide td {
+  padding-top: 0;
 }
