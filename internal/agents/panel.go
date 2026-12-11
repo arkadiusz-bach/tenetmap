@@ -258,7 +258,7 @@ func DemoOps(ctx context.Context, project py.Dict, selected any, prompt string, 
 	_, declined := edges["e-declined"]
 	if containsAny(lowered, retryWords) && containsAny(lowered, paymentWords) && declined && byID["method"] != nil {
 		if byID["retry"] != nil {
-			return nil, apperr.Invalidf(i18n.T(ctx, "This map already has a payment retry."))
+			return nil, apperr.Invalidf(i18n.T(ctx, "This diagram already has a payment retry."))
 		}
 		t := func(s string) string { return i18n.T(ctx, s) }
 		return []any{

@@ -9,9 +9,9 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 | Kto | Jak się łączy | Co może |
 |---|---|---|
 | Właściciel | Przeglądarka na tym samym komputerze, bez logowania | Wszystko: zatwierdza szkice, przyjmuje wyniki zadań, zarządza połączeniami agentów, eksportuje i importuje projekty |
-| Agent przez MCP | `POST /mcp` z tokenem w nagłówku `Authorization: Bearer` | Czyta mapy i założenia, proponuje szkice, tworzy i podejmuje zadania, zgłasza wyniki i zadaje pytania. Nie zatwierdza szkiców ani wyników. Połączenie ograniczone do projektu widzi tylko ten projekt |
-| Hooki sesji Claude Code i Codex | `curl` z repozytorium do `/api/hook/…` | Dostają spis założeń projektu i zapisują, którą rewizję mapy widziała sesja |
-| Asystent w panelu aplikacji | Claude Code albo Codex uruchomiony przez serwer, z tokenem panelu | To samo co agent przez MCP. Działa bez powłoki, a zmiany mapy czekają na zatwierdzenie właściciela |
+| Agent przez MCP | `POST /mcp` z tokenem w nagłówku `Authorization: Bearer` | Czyta projekty i założenia, proponuje szkice, tworzy i podejmuje zadania, zgłasza wyniki i zadaje pytania. Nie zatwierdza szkiców ani wyników. Połączenie ograniczone do projektu widzi tylko ten projekt |
+| Hooki sesji Claude Code i Codex | `curl` z repozytorium do `/api/hook/…` | Dostają spis założeń projektu i zapisują, którą rewizję projektu widziała sesja |
+| Asystent w panelu aplikacji | Claude Code albo Codex uruchomiony przez serwer, z tokenem panelu | To samo co agent przez MCP. Działa bez powłoki, a zmiany projektu czekają na zatwierdzenie właściciela |
 
 ## Zabezpieczenia
 
@@ -30,8 +30,8 @@ Tenetmap w wersjach 0.x jest aplikacją lokalną dla jednej osoby. Ten dokument 
 - **Dostęp do portu daje uprawnienia właściciela.** Interfejs nie ma logowania. Nie wystawiaj portu w sieci, przez tunel ani przez odwrotne proxy. Tryb zespołowy z logowaniem i TLS jest w [planie rozwoju](roadmap.pl.md).
 - **Agent z powłoką na tym samym komputerze może podać się za właściciela.** Nagłówki `Host` i `Origin` chronią przed stronami w przeglądarce, ale lokalny proces ustawi je dowolnie, np. poleceniem `curl`. Agent, który celowo obejdzie MCP, mógłby więc zatwierdzić własny szkic. Zatwierdzanie przez człowieka chroni przed pomyłkami agentów, a nie przed agentem działającym wbrew poleceniom. Ryzyko ogranicza piaskownica, w której polecenia powłoki agenta nie mają dostępu do sieci. Codex w trybie `workspace-write` domyślnie wyłącza sieć w poleceniach, a Claude Code ma tryb sandbox z listą dozwolonych adresów. Hooki i połączenie MCP uruchamia sam klient, a nie polecenia agenta. Po włączeniu piaskownicy sprawdź poleceniem `tenetmap doctor`, czy nadal łączą się z mapą.
 - **Procesy tego samego użytkownika** mogą odczytać pliki tokenów, bazę i kopie eksportu.
-- **Treść mapy trafia do modeli.** Agenci dostają założenia i elementy mapy jako kontekst, więc trafiają one do dostawcy modelu, z którego korzysta agent. Nie zapisuj na mapie haseł ani kluczy.
-- **Plik eksportu** zawiera całą treść projektu z historią i szkicami. Przechowuj go tak jak samą mapę.
+- **Treść projektu trafia do modeli.** Agenci dostają założenia i elementy projektu jako kontekst, więc trafiają one do dostawcy modelu, z którego korzysta agent. Nie zapisuj w projekcie haseł ani kluczy.
+- **Plik eksportu** zawiera całą treść projektu z historią i szkicami. Przechowuj go tak jak sam projekt.
 - **Token GitHuba jest przechowywany jawnie.** Aplikacja potrzebuje samego tokenu, żeby pytać GitHuba, więc baza trzyma go zwykłym tekstem, inaczej niż tokeny agentów. Odczytają go procesy tego samego użytkownika i każdy, kto ma kopię bazy. Daj aplikacji token, który może tylko czytać: token fine-grained ograniczony do repozytoriów projektu, z uprawnieniami tylko do odczytu Pull requests, Commit statuses i Actions. Wymiana albo usunięcie tokenu w ustawieniach, a także usunięcie projektu, nadpisuje go w pliku bazy. Kopie bazy zrobione wcześniej nadal go zawierają, więc gdy token ma przestać działać, odwołaj go także na GitHubie.
 
 ## Artefakty, repozytorium i wiedza agentów

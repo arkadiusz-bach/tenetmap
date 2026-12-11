@@ -1632,8 +1632,8 @@ export function StaleBase({ draft, revision }) {
   const waits = !draft?.status || draft.status === 'pending' || draft.status === 'changes_requested';
   if (!draft || draft.logic_source || !waits || !staleBase(draft, revision)) return null;
   return (
-    <span className="sys-draft-stale" title={t('The map changed since the draft was written: approving it may meet a conflict.')}>
-      {t('Old base: revision {base}, map at {revision}', { base: draft.base_revision, revision })}
+    <span className="sys-draft-stale" title={t('The project changed since the draft was written: approving it may meet a conflict.')}>
+      {t('Old base: revision {base}, project at {revision}', { base: draft.base_revision, revision })}
     </span>
   );
 }

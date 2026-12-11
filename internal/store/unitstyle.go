@@ -455,12 +455,12 @@ func CheckUnits(ctx context.Context, projectID string, units any) (py.Dict, erro
 	}
 	var errs, kept []any
 	if projectID != "" {
-		// @logic act "Wczytaj mapę" s=4
+		// @logic act "Wczytaj projekt" s=4
 		data, err := MapData(ctx, projectID)
 		if err != nil {
 			return nil, err
 		}
-		// @logic if "mapa ma System?"
+		// @logic if "projekt ma System?"
 		if Item(Index(List(data, "nodes")), SystemRoot) != nil {
 			// @logic call "Dołóż brakujące części" -> keepMissingParts s=5
 			merged, left, err := keepMissingParts(ctx, body, data)

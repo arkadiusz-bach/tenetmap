@@ -317,7 +317,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -343,7 +343,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -1525,7 +1525,7 @@
 ### step 13
 {
  "error": "not_found",
- "message": "“missing” is neither an assumption of the project, nor a group of assumptions, nor an element the map has or had."
+ "message": "“missing” is neither an assumption of the project, nor a group of assumptions, nor an element the project has or had."
 }
 ### step 14
 {
@@ -1680,23 +1680,23 @@
 }
 ### step 20
 {
- "ok": "# Assumptions of the project “Order system” · Tenetmap, revision 2\n\nBinding assumptions: 4. The project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`. The proposals and superseded assumptions in the list at the end are not binding.\n\nBefore you change something in the area of a group below, read the full text of its assumptions: MCP `get_rules` with `ids` = [ID of the group or the assumption] or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Search: `query` in MCP or `&q=word`. Before a specific change, describe it in MCP `check_change` or `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=DESCRIPTION OF THE CHANGE'`: you get the assumptions it may touch. Map: http://127.0.0.1:8765/?project=orders\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## On the main map\n- `a-free` Free-standing rule\n\n## Not binding (2)\n- `a-ship` Shipping only after payment (proposal, not binding)\n- `a-old` Karta bez autoryzacji (superseded by `a-pay` Płatność kartą wymaga autoryzacji)\n"
+ "ok": "# Assumptions of the project “Order system” · Tenetmap, revision 2\n\nBinding assumptions: 4. The project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change with MCP `propose_map_change`. The proposals and superseded assumptions in the list at the end are not binding.\n\nBefore you change something in the area of a group below, read the full text of its assumptions: MCP `get_rules` with `ids` = [ID of the group or the assumption] or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Search: `query` in MCP or `&q=word`. Before a specific change, describe it in MCP `check_change` or `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=DESCRIPTION OF THE CHANGE'`: you get the assumptions it may touch. In the app: http://127.0.0.1:8765/?project=orders\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## Without a group\n- `a-free` Free-standing rule\n\n## Not binding (2)\n- `a-ship` Shipping only after payment (proposal, not binding)\n- `a-old` Karta bez autoryzacji (superseded by `a-pay` Płatność kartą wymaga autoryzacji)\n"
 }
 ### step 21
 {
- "ok": "# Assumptions of the project “Order system” · 4 of 4 · revision 2\n\nThe project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- `a-dec` Decyzja w diagramie\n  Krótko.\n\n## Założenia · `rules`\n- `a-pay` Płatność kartą wymaga autoryzacji\n  Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak.\n  - Bank odpowiada w 30 sekund\n  - Autoryzacja jest jednorazowa\n  Rationale: Ryzyko oszustw\n  Decided on: 2026-11-30\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- `a-sec` Tokens are hashed\n  Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. \n\n## On the main map\n- `a-free` Free-standing rule\n  Outside any collection.\n\n## Not binding (2)\n- `a-ship` Shipping only after payment (proposal, not binding)\n- `a-old` Karta bez autoryzacji (superseded by `a-pay` Płatność kartą wymaga autoryzacji)\n"
+ "ok": "# Assumptions of the project “Order system” · 4 of 4 · revision 2\n\nThe project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change with MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- `a-dec` Decyzja w diagramie\n  Krótko.\n\n## Założenia · `rules`\n- `a-pay` Płatność kartą wymaga autoryzacji\n  Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak.\n  - Bank odpowiada w 30 sekund\n  - Autoryzacja jest jednorazowa\n  Rationale: Ryzyko oszustw\n  Decided on: 2026-11-30\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- `a-sec` Tokens are hashed\n  Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. \n\n## Without a group\n- `a-free` Free-standing rule\n  Outside any collection.\n\n## Not binding (2)\n- `a-ship` Shipping only after payment (proposal, not binding)\n- `a-old` Karta bez autoryzacji (superseded by `a-pay` Płatność kartą wymaga autoryzacji)\n"
 }
 ### step 22
 {
- "ok": "# Changed assumptions of the project “Order system” · revisions 1 → 2\n\nThe project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## On the main map\n- `a-free` Free-standing rule\n- PROPOSAL since revision 2: `a-ship` Shipping only after payment (proposal, not binding)\n- SUPERSEDED since revision 2: `a-old` Karta bez autoryzacji (superseded by `a-pay` Płatność kartą wymaga autoryzacji)\n"
+ "ok": "# Changed assumptions of the project “Order system” · revisions 1 → 2\n\nThe project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change with MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## Without a group\n- `a-free` Free-standing rule\n- PROPOSAL since revision 2: `a-ship` Shipping only after payment (proposal, not binding)\n- SUPERSEDED since revision 2: `a-old` Karta bez autoryzacji (superseded by `a-pay` Płatność kartą wymaga autoryzacji)\n"
 }
 ### step 23
 {
- "ok": "# Assumptions of the project “Order system” · Tenetmap, revision 2\n\nBinding assumptions: 4. The project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`. The proposals and superseded assumptions in the list at the end are not binding.\n\n… (list shortened)\n"
+ "ok": "# Assumptions of the project “Order system” · Tenetmap, revision 2\n\nBinding assumptions: 4. The project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change with MCP `propose_map_change`. The proposals and superseded assumptions in the list at the end are not binding.\n\n… (list shortened)\n"
 }
 ### step 24
 {
- "ok": "# Assumptions of the project “Order system” · 4 of 4 · revision 2\n\nThe project map in Tenetmap is the source of truth, not the code or .md files. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nThe full list exceeds 700 characters. A summary follows; get the rest with `ids` or `query`.\n\n## Decyzje · `ad` — 1\n## Założenia · `rules` — 1\n## Założenia › Bezpieczeństwo · `g-sec` — 1\n\n## On the main map\n- `a-free` Free-standing rule\n## Not binding — 2\n"
+ "ok": "# Assumptions of the project “Order system” · 4 of 4 · revision 2\n\nThe project in Tenetmap is the source of truth for the assumptions, not the code, .md files or notes. Do not change or work around these assumptions on your own. When a task needs to depart from an assumption, stop: ask a person or propose a change with MCP `propose_map_change`.\n\nThe full list exceeds 700 characters. A summary follows; get the rest with `ids` or `query`.\n\n## Decyzje · `ad` — 1\n## Założenia · `rules` — 1\n## Założenia › Bezpieczeństwo · `g-sec` — 1\n\n## Without a group\n- `a-free` Free-standing rule\n## Not binding — 2\n"
 }
 ### step 25
 {
@@ -1704,23 +1704,23 @@
 }
 ### step 26
 {
- "ok": "# Założenia projektu „Order system” · Tenetmap, rewizja 2\n\nWiążących założeń: 4. Źródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`. Propozycje i nieaktualne założenia z listy na końcu nie obowiązują.\n\nZanim zmienisz coś w obszarze grupy poniżej, przeczytaj pełną treść jej założeń: MCP `get_rules` z `ids` = [ID grupy lub założenia] albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Wyszukiwanie: `query` w MCP albo `&q=słowo`. Przed konkretną zmianą opisz ją w MCP `check_change` albo `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=OPIS ZMIANY'`: dostaniesz założenia, których może dotyczyć. Mapa: http://127.0.0.1:8765/?project=orders\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## Na mapie głównej\n- `a-free` Free-standing rule\n\n## Nie obowiązują (2)\n- `a-ship` Shipping only after payment (propozycja, nie obowiązuje)\n- `a-old` Karta bez autoryzacji (nieaktualne, zastąpione przez `a-pay` Płatność kartą wymaga autoryzacji)\n"
+ "ok": "# Założenia projektu „Order system” · Tenetmap, rewizja 2\n\nWiążących założeń: 4. Źródłem prawdy dla założeń jest projekt w Tenetmap, nie kod, pliki .md ani notatki. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`. Propozycje i nieaktualne założenia z listy na końcu nie obowiązują.\n\nZanim zmienisz coś w obszarze grupy poniżej, przeczytaj pełną treść jej założeń: MCP `get_rules` z `ids` = [ID grupy lub założenia] albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=ID'`. Wyszukiwanie: `query` w MCP albo `&q=słowo`. Przed konkretną zmianą opisz ją w MCP `check_change` albo `curl -sG http://127.0.0.1:8765/api/check -d project=orders -d format=md --data-urlencode 'text=OPIS ZMIANY'`: dostaniesz założenia, których może dotyczyć. W aplikacji: http://127.0.0.1:8765/?project=orders\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## Bez grupy\n- `a-free` Free-standing rule\n\n## Nie obowiązują (2)\n- `a-ship` Shipping only after payment (propozycja, nie obowiązuje)\n- `a-old` Karta bez autoryzacji (nieaktualne, zastąpione przez `a-pay` Płatność kartą wymaga autoryzacji)\n"
 }
 ### step 27
 {
- "ok": "# Założenia projektu „Order system” · 4 z 4 · rewizja 2\n\nŹródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- `a-dec` Decyzja w diagramie\n  Krótko.\n\n## Założenia · `rules`\n- `a-pay` Płatność kartą wymaga autoryzacji\n  Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak.\n  - Bank odpowiada w 30 sekund\n  - Autoryzacja jest jednorazowa\n  Uzasadnienie: Ryzyko oszustw\n  Data decyzji: 2026-11-30\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- `a-sec` Tokens are hashed\n  Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. \n\n## Na mapie głównej\n- `a-free` Free-standing rule\n  Outside any collection.\n\n## Nie obowiązują (2)\n- `a-ship` Shipping only after payment (propozycja, nie obowiązuje)\n- `a-old` Karta bez autoryzacji (nieaktualne, zastąpione przez `a-pay` Płatność kartą wymaga autoryzacji)\n"
+ "ok": "# Założenia projektu „Order system” · 4 z 4 · rewizja 2\n\nŹródłem prawdy dla założeń jest projekt w Tenetmap, nie kod, pliki .md ani notatki. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- `a-dec` Decyzja w diagramie\n  Krótko.\n\n## Założenia · `rules`\n- `a-pay` Płatność kartą wymaga autoryzacji\n  Każda płatność kartą przechodzi autoryzację w banku. Odmowa kończy zamówienie!\nZgoda zapisuje wynik.  Bank odpowiada szybko?  Tak.\n  - Bank odpowiada w 30 sekund\n  - Autoryzacja jest jednorazowa\n  Uzasadnienie: Ryzyko oszustw\n  Data decyzji: 2026-11-30\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- `a-sec` Tokens are hashed\n  Agent tokens are stored as SHA-256 digests. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. Long text about hashing and storage. \n\n## Bez grupy\n- `a-free` Free-standing rule\n  Outside any collection.\n\n## Nie obowiązują (2)\n- `a-ship` Shipping only after payment (propozycja, nie obowiązuje)\n- `a-old` Karta bez autoryzacji (nieaktualne, zastąpione przez `a-pay` Płatność kartą wymaga autoryzacji)\n"
 }
 ### step 28
 {
- "ok": "# Zmienione założenia projektu „Order system” · rewizje 1 → 2\n\nŹródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## Na mapie głównej\n- `a-free` Free-standing rule\n- PROPOZYCJA od rewizji 2: `a-ship` Shipping only after payment (propozycja, nie obowiązuje)\n- NIEAKTUALNE od rewizji 2: `a-old` Karta bez autoryzacji (nieaktualne, zastąpione przez `a-pay` Płatność kartą wymaga autoryzacji)\n"
+ "ok": "# Zmienione założenia projektu „Order system” · rewizje 1 → 2\n\nŹródłem prawdy dla założeń jest projekt w Tenetmap, nie kod, pliki .md ani notatki. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`.\n\n\n## Decyzje · `ad`\n- Decyzja w diagramie\n\n## Założenia · `rules`\n- Płatność kartą wymaga autoryzacji\n\n## Założenia › Bezpieczeństwo · `g-sec`\n- Tokens are hashed\n\n## Bez grupy\n- `a-free` Free-standing rule\n- PROPOZYCJA od rewizji 2: `a-ship` Shipping only after payment (propozycja, nie obowiązuje)\n- NIEAKTUALNE od rewizji 2: `a-old` Karta bez autoryzacji (nieaktualne, zastąpione przez `a-pay` Płatność kartą wymaga autoryzacji)\n"
 }
 ### step 29
 {
- "ok": "# Założenia projektu „Order system” · Tenetmap, rewizja 2\n\nWiążących założeń: 4. Źródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`. Propozycje i nieaktualne założenia z listy na końcu nie obowiązują.\n\n… (lista skrócona)\n"
+ "ok": "# Założenia projektu „Order system” · Tenetmap, rewizja 2\n\nWiążących założeń: 4. Źródłem prawdy dla założeń jest projekt w Tenetmap, nie kod, pliki .md ani notatki. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`. Propozycje i nieaktualne założenia z listy na końcu nie obowiązują.\n\n… (lista skrócona)\n"
 }
 ### step 30
 {
- "ok": "# Założenia projektu „Order system” · 4 z 4 · rewizja 2\n\nŹródłem prawdy jest mapa projektu w Tenetmap, nie kod ani pliki .md. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nPełna lista przekracza 700 znaków. Poniżej skrót; resztę pobierz przez `ids` lub `query`.\n\n## Decyzje · `ad` — 1\n## Założenia · `rules` — 1\n## Założenia › Bezpieczeństwo · `g-sec` — 1\n\n## Na mapie głównej\n- `a-free` Free-standing rule\n## Nie obowiązują — 2\n"
+ "ok": "# Założenia projektu „Order system” · 4 z 4 · rewizja 2\n\nŹródłem prawdy dla założeń jest projekt w Tenetmap, nie kod, pliki .md ani notatki. Nie zmieniaj ani nie omijaj tych założeń samodzielnie. Gdy zadanie wymaga odejścia od założenia, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`.\n\nPełna lista przekracza 700 znaków. Poniżej skrót; resztę pobierz przez `ids` lub `query`.\n\n## Decyzje · `ad` — 1\n## Założenia · `rules` — 1\n## Założenia › Bezpieczeństwo · `g-sec` — 1\n\n## Bez grupy\n- `a-free` Free-standing rule\n## Nie obowiązują — 2\n"
 }
 ### step 31
 {
@@ -1992,11 +1992,11 @@
 }
 ### step 46
 {
- "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — matches: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Assumptions of the element `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. When the plan breaks an assumption, stop: ask a person or propose a change with MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — matches: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Assumptions of the element `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
 }
 ### step 47
 {
- "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. When the plan breaks an assumption, stop: ask a person or propose a change of the map with MCP `propose_map_change`.\n\nNo assumption matches the description. When the change concerns the rules of the product, look through the list with `get_rules`.\n"
+ "ok": "# Assumptions this change may touch · revision 2\n\nThis matches words; it does not judge compliance. Read the full text of these assumptions and check your plan against them: MCP `get_rules` with `ids` or `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. When the plan breaks an assumption, stop: ask a person or propose a change with MCP `propose_map_change`.\n\nNo assumption matches the description. When the change concerns the rules of the product, look through the list with `get_rules`.\n"
 }
 ### step 48
 {
@@ -2004,11 +2004,11 @@
 }
 ### step 49
 {
- "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — pasuje: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Założenia elementu `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids=a-pay'`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`.\n\n- `a-pay` **Płatność kartą wymaga autoryzacji** (Założenia) — pasuje: autoryzacja, kartą\n  > Każda płatność kartą przechodzi autoryzację w banku.\n  > Autoryzacja jest jednorazowa\n- Założenia elementu `cart` Cart check:\n  - Koszyk ma co najmniej jedną pozycję\n  - Ceny z cennika\n"
 }
 ### step 50
 {
- "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę mapy przez MCP `propose_map_change`.\n\nŻadne założenie nie pasuje do opisu. Gdy zmiana dotyczy zasad produktu, przejrzyj spis przez `get_rules`.\n"
+ "ok": "# Założenia, których może dotyczyć ta zmiana · rewizja 2\n\nTo dopasowanie słów, nie ocena zgodności. Przeczytaj pełną treść tych założeń i sprawdź z nimi plan: MCP `get_rules` z `ids` albo `curl -s 'http://127.0.0.1:8765/api/rules?project=orders&format=md&ids='`. Gdy plan narusza założenie, zatrzymaj się: zapytaj człowieka albo zaproponuj zmianę przez MCP `propose_map_change`.\n\nŻadne założenie nie pasuje do opisu. Gdy zmiana dotyczy zasad produktu, przejrzyj spis przez `get_rules`.\n"
 }
 ### step 51
 {
@@ -3149,7 +3149,7 @@
 ### step 72
 {
  "error": "invalid",
- "message": "These elements are not on the map: nope, nada. Read the map with get_project_map and give existing IDs."
+ "message": "These elements are not in the project: nope, nada. Read the project with get_project_map and give existing IDs."
 }
 ### step 73
 {
@@ -4474,7 +4474,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -5483,7 +5483,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -6529,7 +6529,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -7848,7 +7848,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -9401,7 +9401,7 @@
 ### step 110
 {
  "error": "invalid",
- "message": "The map is at revision 3, not 99."
+ "message": "The project is at revision 3, not 99."
 }
 ### step 111
 {
@@ -12576,7 +12576,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -16190,7 +16190,7 @@
   "diagrams": [
    {
     "id": null,
-    "label": "Main map",
+    "label": "Main diagram",
     "kind": "flow",
     "parent_id": null,
     "tags": [],
@@ -16453,7 +16453,7 @@
 ### step 152
 {
  "error": "conflict",
- "message": "The map is already at revision 5. Get the current map and compare the changes."
+ "message": "The project is already at revision 5. Read the current project and compare the changes."
 }
 ### step 153
 {
@@ -16468,7 +16468,7 @@
 ### step 155
 {
  "error": "invalid",
- "message": "On the map you can only change the anchors of an existing task."
+ "message": "A draft can only change the anchors of an existing task."
 }
 ### step 156
 {

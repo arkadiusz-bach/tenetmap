@@ -359,7 +359,7 @@ func TestFreeTasksLetAnAgentCreateATaskWithoutAnchors(t *testing.T) {
 		t.Fatalf("a free task keeps an empty list of anchors: %s", ojson.DumpsCompact(task))
 	}
 	_, err = CreateTask(ctx, "orders", "t-lost", "Lost", "Codex", NewTask{Anchors: []any{"nowhere"}})
-	wantError(t, err, apperr.Invalid, "These elements are not on the map: nowhere.")
+	wantError(t, err, apperr.Invalid, "These elements are not in the project: nowhere.")
 
 	claimed := must(ClaimTask(ctx, "orders", "t-free", "Codex"))(t)
 	if claimed.Value("status") != "in_progress" {

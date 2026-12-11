@@ -212,9 +212,9 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
    [agents.md](agents.md)) and at its main branch elsewhere. The logic is merged into the project's model in Go
    (`internal/logicrepo`: each scenario the code opens takes the generated logic, each code item of its lanes the
    lines counted from the code), checked (`logicgen.Check` and the rules of the System, `check_only`) and sent as a
-   draft of the map with the task: the next generation of the same task gives a new version of that draft. Errors in
+   draft of the project with the task: the next generation of the same task gives a new version of that draft. Errors in
    the annotations, or a merged model that breaks the rules, give no draft. The answer names the sources (repository,
-   ref, commit), the problems with file, line, column and hint, and the diff against the map: per scenario the nodes
+   ref, commit), the problems with file, line, column and hint, and the diff against the project: per scenario the nodes
    added and removed and how many moved. `logic_check` gives the same without a draft, with the whole report and the
    generated logic. Each run is kept in the table `logic_runs` (made when first needed), with its sources and its
    `include` (the folders read; the next run takes the last one). Limits: 300 MB of archive, 2 GB unpacked,
@@ -223,7 +223,7 @@ The generator gives exactly the model the view reads (`src/scenarioLogic.mjs`), 
    [--check] [--dry-run] [--json]` on the command line.
    The view Logic reads the result with `GET /api/projects/ID/units/logic?scenario=S&source=plan|main|task|draft`
    (`&task=ID`, `&draft=ID&version=N`): the logic of the scenario from that source, the logic it is compared with
-   (a task's branch with main, main and a draft with the map) and, for each repository, the ref, the commit and the
+   (a task's branch with main, main and a draft with the project) and, for each repository, the ref, the commit and the
    paths of its annotated files. The view lays both over the diagram: nodes added, removed, changed and moved to
    another line, each with its line on GitHub at its commit; the address keeps the source as `src=main`,
    `src=task:ID` or `src=draft:ID@N`. A task's panel opens it with "Logic of this branch", and the review of a draft

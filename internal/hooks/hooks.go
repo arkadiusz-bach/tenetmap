@@ -58,13 +58,13 @@ var clientRe = regexp.MustCompile(`^[a-z0-9-]{1,20}$`)
 var Knowledge func(ctx context.Context, projectID string) string
 
 const (
-	changed = "WARNING: the project's binding rules on the map changed during this session. " +
+	changed = "WARNING: the project's binding rules changed during this session. " +
 		"Check your plan and changes so far against them before you go on. " +
 		"If something conflicts with them, tell the human."
-	mentionsIntro = "Comments on the map's tasks call agents by @name and wait for an answer. If one of them is you (the name of " +
+	mentionsIntro = "Comments on the project's tasks call agents by @name and wait for an answer. If one of them is you (the name of " +
 		"your MCP connection), handle it: read the task with get_task and answer in the thread with comment_task " +
 		"reply_to=<comment_id>, or mark it with ack_mention. list_mentions shows your whole inbox."
-	late = "This session did not get the index of the project's binding rules from the map at its start, so it gets it now. " +
+	late = "This session did not get the index of the project's binding rules at its start, so it gets it now. " +
 		"Check your plan and changes so far against them before you go on."
 )
 

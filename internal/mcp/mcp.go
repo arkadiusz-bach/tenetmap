@@ -72,14 +72,14 @@ func init() {
 }
 
 // Instructions are what a client gets from initialize and server/discover.
-const Instructions = "The project map is the source of truth for project assumptions. Before planning or changing code, " +
+const Instructions = "The project in Tenetmap is the source of truth for project assumptions. Before planning or changing code, " +
 	"call get_rules for the project and follow those rules; before a specific change, call check_change " +
 	"with a short description to see which rules it may touch. Never change or work around rules silently. " +
-	"Discover projects with list_projects and diagrams with list_project_diagrams. Map edits go through " +
+	"Discover projects with list_projects and diagrams with list_project_diagrams. Changes of the project go through " +
 	"propose_map_change and human review in the browser. A project moved into the System also has a model by " +
 	"services: read it before work on a service. The whole model (get_units) is large, so start from its outline " +
 	"(get_units with outline: true), read single elements with get_unit and list_units, and change them with " +
-	"propose_unit_change, which sends only the change as a draft of the map for a person to approve; put_units " +
+	"propose_unit_change, which sends only the change as a draft of the project for a person to approve; put_units " +
 	"replaces the whole model. Its elements have fixed addresses, a task pinned to one has the anchor " +
 	"unit:<address>, which get_rules, check_change and get_element_context take like an element id. " +
 	"Choose tools according to the user's request. " +
@@ -90,9 +90,9 @@ const Instructions = "The project map is the source of truth for project assumpt
 	"start, between steps and before you stop, and answer each mention in its thread (comment_task with " +
 	"reply_to) or mark it with ack_mention. Submit a result with code (commits, pull request, summary " +
 	"of the diff and tests). When asked to review tasks, follow the review_queue prompt or call " +
-	"list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to map " +
-	"elements (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the " +
-	"parent's place on the map."
+	"list_reviews; propose better wording of a task with propose_task_change. A new task must be pinned to " +
+	"elements of the project (anchors) unless the project allows free tasks; a subtask of an existing task (parent) takes the " +
+	"parent's anchors."
 
 // --- arguments ---------------------------------------------------------------------------------------------------
 

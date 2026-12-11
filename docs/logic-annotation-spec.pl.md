@@ -107,7 +107,7 @@ Atrybuty:
 | `then=`, `else=` | słowo | strażnicy gałęzi (domyślnie `tak`, `nie`) |
 | `v=`, `ev=` | tekst | wariant błędu scenariusza, którym jest gałąź `then` (`else`) |
 | `up=21,22` | liczby | kroki obsługi, przez które przechodzi `raise`, po kolei |
-| `lane=`, `el=` | nazwa, element | tor funkcji, jej element mapy, gdy model go nie znajduje |
+| `lane=`, `el=` | nazwa, element | tor funkcji, jej element Systemu, gdy model go nie znajduje |
 | `partial` | `true` (albo samo słowo) | tylko część gałęzi funkcji należy do scenariuszy: bez ostrzeżeń o reszcie |
 
 ### Przykłady
